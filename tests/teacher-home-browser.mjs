@@ -177,7 +177,7 @@ test("P1: composição — tabela com largura (52rem de painel), linhas empilhad
       const values = [...document.querySelectorAll(".tp-statuses .tp-filter > strong")].map((s) => Math.round(s.getBoundingClientRect().top));
       return { row: getComputedStyle(tr).display, theadVisible: head.width > 1 && head.height > 1, labels: getComputedStyle(tr.querySelector(".tp-cell-label")).display !== "none",
         sticky: getComputedStyle(thead.querySelector("th")).position, kcAlign: getComputedStyle(tr.querySelector(".tp-avg")).textAlign,
-        frame: getComputedStyle(document.querySelector(".tp-overview")).borderTopWidth, sameRow: new Set(values).size === 1, statusesSide: values.length === 3 && new Set([...document.querySelectorAll(".tp-statuses .tp-filter")].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1 };
+        frame: getComputedStyle(document.querySelector(".tp-overview")).borderTopWidth, sameRow: new Set(values).size === 1, statusesSide: values.length === 4 && new Set([...document.querySelectorAll(".tp-statuses .tp-filter")].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1 };
     });
     const id = `${width}×${height}${text > 1 ? ` a ${text * 100}%` : ""}`;
     assert.equal(m.row, table ? "table-row" : "grid", `${id}: linha`);
@@ -185,7 +185,7 @@ test("P1: composição — tabela com largura (52rem de painel), linhas empilhad
     assert.equal(m.labels, !table, `${id}: rótulo em cada valor só nas linhas empilhadas`);
     if (table) assert.deepEqual([m.sticky, m.kcAlign], ["sticky", "right"], `${id}: cabeçalho fixo e números à direita`);
     assert.equal(await page.locator(".tp-focus, #focus-form, [data-add-focus], [data-remove-focus]").count(), 0, `${id}: editor removido`);
-    // Com as três situações lado a lado, os números ficam na mesma linha mesmo quando um rótulo quebra (subgrid); em coluna
+    // Com as quatro situações lado a lado, os números ficam na mesma linha mesmo quando um rótulo quebra (subgrid); em coluna
     // estreita (celular, texto ampliado) a Situação da turma não tem moldura.
     if (m.statusesSide) assert.ok(m.sameRow, `${id}: números das situações alinhados`);
     assert.equal(m.frame, width <= 390 || text > 1 ? "0px" : "1px", `${id}: moldura da Situação da turma`);

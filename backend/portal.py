@@ -299,7 +299,7 @@ class Portal:
         if operation == "focus-activities" and method == "POST":
             return self._focus_activities(cohort, pk, teach, body)
         if operation in ("reminder-settings", "verify-sender"):
-            return self._reminder_settings(operation, method, teach, body)
+            return self._reminder_settings(operation, method, code, teach, body)
         if operation in ("pending-preview", "send-reminder") and method == "POST":
             return self._reminder_flow(operation, code, cohort, pk, teach, body)
         if operation in ("pending-preview-batch", "send-reminders") and method == "POST":
@@ -641,15 +641,14 @@ class Portal:
         self.repo.transaction([(pk, "METADATA", cohort, cohort), (pk, "FOCUS", focus, previous)])
         return {"focus": focus}
 
-    def _reminder_settings(self, operation, method, teach, body):
+    def _reminder_settings(self, operation, method, code, teach, body):
         require(teach)
-        enabled = os.environ.get("REMINDERS_ENABLED", "false").lower() == "true"
         require(method == ("POST" if operation == "verify-sender" else "GET"), 405, "Método inválido.")
         require(self.user["email"].rsplit("@", 1)[-1] == self.domain, 403,
                 "Use seu e-mail institucional para enviar lembretes.")
-        if not enabled:
+        if not reminders.manual_reminders_enabled(code):
             return {"enabled": False, "sender": self.user["email"], "ready": False,
-                    "reason": "O envio de lembretes está desativado nesta instalação."}
+                    "reason": "O envio de lembretes está desativado para esta turma."}
         mailer = self.mailer or SESMailer()
         if operation == "verify-sender":
             require(not body, 400, "A confirmação usa o e-mail da sua conta.")
@@ -658,7 +657,7 @@ class Portal:
 
     def _reminder_flow(self, operation, code, cohort, pk, teach, body):
         require(teach)
-        reminders_enabled = os.environ.get("REMINDERS_ENABLED", "false").lower() == "true"
+        reminders_enabled = reminders.manual_reminders_enabled(code)
         if operation == "send-reminder":
             require(reminders_enabled, 403, "O envio de e-mails de apoio está desabilitado.")
             require(self.user["email"].rsplit("@", 1)[-1] == self.domain, 403,
@@ -724,7 +723,7 @@ class Portal:
 
     def _reminder_batch(self, operation, code, cohort, pk, teach, body):
         require(teach)
-        require(os.environ.get("REMINDERS_ENABLED", "false").lower() == "true", 403,
+        require(reminders.manual_reminders_enabled(code), 403,
                 "O envio de e-mails de apoio está desabilitado.")
         require(self.user["email"].rsplit("@", 1)[-1] == self.domain, 403,
                 "Use seu e-mail institucional para enviar lembretes.")
@@ -1066,6 +1065,7 @@ class Portal:
                                                for s in class_overview["students"]]
             return {"cohort": code, "publication": publication, "focus": focus, **class_overview,
                     **activity_summary(activity),
+                    "remindersEnabled": reminders.manual_reminders_enabled(code),
                     "updatedAt": cohort.get("updatedAt", publication["publishedAt"]),
                     "updateKind": cohort.get("updateKind", "publish"),
                     "thresholds": thresholds, "canvasCourseId": canvas_course_id,

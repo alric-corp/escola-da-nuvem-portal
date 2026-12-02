@@ -2920,6 +2920,9 @@ components:
             $ref: '#/components/schemas/PublicationRecord'
         canvasEngagement:
           $ref: '#/components/schemas/CanvasEngagement'
+        remindersEnabled:
+          type: boolean
+          description: Indica se o instrutor pode iniciar o fluxo de lembretes manuais nesta turma.
       not:
         anyOf:
           - required:

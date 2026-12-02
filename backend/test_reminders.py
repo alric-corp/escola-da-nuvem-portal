@@ -309,6 +309,35 @@ class ReminderTests(unittest.TestCase):
             self.assertEqual(err.exception.status, 403)
             self.assertEqual(self.mailer.sent, [])
 
+    def test_finished_cohort_blocks_manual_reminders_and_preserves_student_details(self):
+        code = "BRSA0257"
+        self.repo.put("COHORT#" + code, "METADATA", {"code": code, "current": None})
+        path = "/cohorts/" + code + "/"
+        draft = self.admin.dispatch("POST", path + "preview", {
+            "csv": canvas_csv(kc="", lab=""), "activeIds": ["001 KC (123)", "002 Lab (456)"],
+        })["draft"]
+        self.admin.dispatch("POST", path + "publish", {"draftId": draft["id"]})
+
+        with patch.dict("os.environ", {"MANUAL_REMINDER_DISABLED_COHORTS": '["BRSA0257"]'}):
+            with patch.object(self.mailer, "readiness") as readiness, patch.object(self.mailer, "ensure_identity") as verify:
+                report = self.admin.dispatch("GET", path + "report", {})
+                self.assertFalse(report["remindersEnabled"])
+                preview = self.admin.dispatch("POST", path + "pending-preview", {"studentId": "101"})
+                self.assertFalse(preview["remindersEnabled"])
+                self.assertEqual(len(preview["allActivities"]), 2)
+                self.assertNotIn("message", preview)
+                for method, op in (("GET", "reminder-settings"), ("POST", "verify-sender")):
+                    self.assertFalse(self.admin.dispatch(method, path + op, {})["enabled"])
+                for op in ("send-reminder", "pending-preview-batch", "send-reminders"):
+                    with self.subTest(op=op), self.assertRaises(APIError) as error:
+                        self.admin.dispatch("POST", path + op, {})
+                    self.assertEqual(error.exception.status, 403)
+                readiness.assert_not_called()
+                verify.assert_not_called()
+            self.assertTrue(self.preview()["remindersEnabled"])
+        self.assertEqual(self.mailer.sent, [])
+        self.assertEqual(self.repo.list("COHORT#" + code, "REMINDER#"), [])
+
     def test_preview_includes_full_student_detail_for_instructor(self):
         self.publish(kc="7", lab="")  # KC com nota (70%), LAB sem nota
         preview = self.preview()

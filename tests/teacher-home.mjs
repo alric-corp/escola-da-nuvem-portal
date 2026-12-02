@@ -48,9 +48,9 @@ const visible = (values) => withState({ report: report(), ...values }, () => tea
 test("E4-U1: cada atalho da Situação da turma mostra o número que a lista mostra ao escolhê-lo, e só o filtro em uso fica pressionado", () => {
   const html = page();
   const found = shortcuts(html);
-  assert.deepEqual(found.map((s) => s.filter), ["active", "ok", "attention", "critical", "pending", "no-portal"]);
+  assert.deepEqual(found.map((s) => s.filter), ["active", "ok", "attention", "critical", "graduated", "pending", "no-portal"]);
   for (const s of found) assert.equal(Number(s.value), visible({ filter: s.filter }), s.filter);
-  assert.deepEqual(found.map((s) => [s.label, s.value]), [["Alunos ativos", "6"], ["Médias na referência", "1"], ["Atenção", "2"], ["Crítico", "1"],
+  assert.deepEqual(found.map((s) => [s.label, s.value]), [["Alunos ativos", "6"], ["Médias na referência", "1"], ["Atenção", "2"], ["Crítico", "1"], ["Graduados", "1"],
     ["Com atividades sem nota", "3"], ["Ainda não entraram", "1"]]);
   assert.deepEqual(shortcuts(page({ filter: "critical" })).filter((s) => s.pressed).map((s) => s.filter), ["critical"]);
   // Sem desistentes, o total é "Alunos na publicação" e filtra Todos.
@@ -95,11 +95,23 @@ test("E4-U3: situação por texto e forma; cada média abaixo da referência lev
   assert.match(r["Carla Crítica"].html, /<span class="tp-email is-missing">E-mail ausente no Canvas<\/span>/);
 });
 
-test("E4-U4: quem fica fora das três situações é dito com palavras; a régua da turma é proporcional e decorativa", () => {
-  assert.match(strip(page()), /Fora dessas situações: 1 sem avaliação completa e 1 graduado\./);
-  assert.doesNotMatch(page({ report: report(ROSTER.filter((r) => !["insufficient", "graduated"].includes(r.status))) }), /Fora dessas situações/);
+test("E4-U4: a régua inclui graduados e a contagem de alunos sem avaliação completa aparece em texto", () => {
+  assert.match(strip(page()), /1 aluno sem avaliação completa\./);
+  assert.doesNotMatch(page({ report: report(ROSTER.filter((r) => r.status !== "insufficient")) }), /class="tp-others"/);
   const scale = (page().match(/<div class="tp-scale" aria-hidden="true">(.*?)<\/div>/) || ["", ""])[1];
-  assert.deepEqual([...scale.matchAll(/class="is-(\w+)" style="flex-grow:(\d+)"/g)].map(([, k, n]) => [k, Number(n)]), [["ok", 1], ["attention", 2], ["critical", 1], ["other", 2]]);
+  assert.deepEqual([...scale.matchAll(/class="is-(\w+)" style="flex-grow:(\d+)"/g)].map(([, k, n]) => [k, Number(n)]), [["ok", 1], ["attention", 2], ["critical", 1], ["graduated", 1], ["other", 1]]);
+  const students = [...ROSTER, row("8", "Graduada Desistente", { status: "graduated", ...WITHDRAWN })];
+  const graduated = page({ report: report(students), filter: "graduated" });
+  assert.deepEqual(rows(graduated).map((r) => r.name), ["Gil Graduado"]);
+  assert.deepEqual(shortcuts(graduated).find((s) => s.filter === "graduated"), {
+    filter: "graduated", pressed: true, label: "Graduados", value: "1",
+  });
+});
+
+test("A turma com lembretes desativados mantém a lista de pendências sem o botão de envio", () => {
+  const html = page({ report: report(ROSTER, { remindersEnabled: false }), filter: "pending" });
+  assert.equal(rows(html).length, 3);
+  assert.doesNotMatch(html, /data-action="reminders-batch"/);
 });
 
 test("E4-U5: painel não oferece Foco da turma nem controles de edição com dados legados", () => {
