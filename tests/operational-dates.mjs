@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 globalThis.location = { hostname: "portal.test", search: "" };
-const { canvasTimeZone, date, formatOperationalDate, instant, timeZoneLabel } = await import("../frontend/ui.js");
+const { canvasTimeZone, date, formatOperationalDate, instant, nextCanvasSync, timeZoneLabel } = await import("../frontend/ui.js");
 
 test("horários operacionais usam pt-BR e Brasília, inclusive nas viradas do dia e do ano", () => {
   assert.equal(canvasTimeZone, "America/Sao_Paulo");
@@ -31,6 +31,16 @@ test("data civil não ganha hora/fuso presumidos e valores ausentes ou inválido
     assert.equal(instant(value), null);
     assert.equal(formatOperationalDate(value), "Data não informada");
   }
+});
+
+test("próxima verificação no Canvas segue os minutos 15 e 45 de Brasília", () => {
+  for (const [at, expected] of [
+    ["2026-12-02T13:14:59Z", "hoje às 10h15"],
+    ["2026-12-02T13:15:00Z", "hoje às 10h45"],
+    ["2026-12-02T13:45:00Z", "hoje às 11h15"],
+    ["2026-12-03T02:45:00Z", "amanhã às 0h15"],
+    ["2026-12-03T03:00:00Z", "hoje às 0h15"],
+  ]) assert.equal(nextCanvasSync(new Date(at)), expected, at);
 });
 
 const renderInZone = (timeZone) => {

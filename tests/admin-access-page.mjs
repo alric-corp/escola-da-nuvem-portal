@@ -235,8 +235,8 @@ test("AA6: configurações da turma e criação de turma — os mesmos campos, n
   assert.match(settings, /<form id="cohort-settings-form" class="aa-form">/);
   assert.match(settings, /<fieldset class="aa-thresholds"><legend>Referências da turma<\/legend><label>Referência de KC \(%\)<input type="number" name="kc" min="1" max="100" value="60" required><\/label><label>Referência de LAB \(%\)<input type="number" name="lab" min="1" max="100" value="90" required><\/label><\/fieldset>/);
   assert.match(settings, /<label>ID do curso no Canvas \(opcional\)<input name="canvasCourseId" placeholder="Ex\.: 4436" pattern="\[0-9\]\*" value="4436"><\/label>/);
-  assert.match(settings, /<label class="aa-check"><input type="checkbox" name="autoSync" checked> Atualizar e publicar as notas automaticamente pelo Canvas \(6h e 18h\)<\/label>/);
-  assert.match(strip(settings), /Módulos e links das atividades vêm desse curso do Canvas e aparecem para os alunos depois da próxima atualização \(6h ou 18h\), mesmo com a atualização automática desligada\./);
+  assert.match(settings, /<label class="aa-check"><input type="checkbox" name="autoSync" checked> Atualizar e publicar as notas automaticamente pelo Canvas a cada 30 minutos<\/label>/);
+  assert.match(strip(settings), /Módulos e links das atividades vêm desse curso do Canvas e aparecem para os alunos na próxima verificação do Canvas, mesmo com a publicação automática desligada\./);
   assert.match(strip(settings), /Com a opção ligada, o portal publica sozinho as notas do curso acima, sem revisão, usando a mesma regra de atividades liberadas do envio de CSV\. Não publica se nada mudou ou se o Canvas devolver a turma vazia ou bem menor que a atual\. O envio de CSV continua disponível\./);
   assert.match(settings, /<button class="button primary" type="submit">Salvar configurações<\/button>/);
   const defaults = block(page({ code: "BRSA0268" }), "aa-settings");

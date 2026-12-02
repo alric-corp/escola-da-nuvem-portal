@@ -424,9 +424,8 @@ class ScheduledSyncProofTests(unittest.TestCase):
         return {"source": "portal.scheduler", "type": "canvas-sync", "scheduledFor": scheduled,
                 "executionId": "execution-" + str(attempt), "attemptNumber": attempt}
 
-    def execute(self, event=None, **kwargs):
+    def execute(self, event=None, *, at="2026-10-06T21:01:00+00:00", **kwargs):
         client = CanvasClient(BASE, "t", opener=FakeCanvas({"4436": course()}))
-        at = "2026-10-06T21:01:00+00:00"
         with patch("portal.now", return_value=at):
             return run(self.repo, client, event=event, clock=lambda: at, **kwargs)
 
@@ -482,6 +481,15 @@ class ScheduledSyncProofTests(unittest.TestCase):
         before = self.proof()
         self.execute(self.event())  # tentativa atrasada não substitui a prova mais nova
         self.assertEqual(self.proof(), before)
+
+    def test_half_hour_slots_verify_grades_and_publish_only_changes(self):
+        for minute, expected in (("15", "published"), ("45", "unchanged")):
+            scheduled = f"2026-10-06T19:{minute}:00-03:00"
+            at = f"2026-10-06T22:{minute}:30Z"
+            self.assertEqual(self.execute(self.event(scheduled), at=at), ({"BRSA0267": expected}, []))
+            proof = self.proof(f"2026-10-06T22:{minute}:00Z")
+            self.assertEqual(proof["status"], "succeeded")
+            self.assertEqual(proof["stages"]["grades"], expected)
 
     def test_catalog_failure_invalidates_each_cohort_sharing_that_course(self):
         from canvas import CanvasError
@@ -592,7 +600,8 @@ class ScheduledSyncProofTests(unittest.TestCase):
 
     def test_invalid_scheduled_context_cannot_become_proof(self):
         for change in ({"scheduledFor": "bad"}, {"scheduledFor": "2026-10-06T21:00:00"},
-                       {"scheduledFor": "2026-10-06T20:00:00Z"}, {"executionId": ""}, {"attemptNumber": True}):
+                       {"scheduledFor": "2026-10-06T20:00:00Z"}, {"scheduledFor": "2026-10-06T20:14:00Z"},
+                       {"scheduledFor": "2026-10-06T20:45:01Z"}, {"executionId": ""}, {"attemptNumber": True}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.execute({**self.event(), **change})
         self.assertEqual(self.repo.list("COHORT#BRSA0267", "SYNC_RUN#"), [])

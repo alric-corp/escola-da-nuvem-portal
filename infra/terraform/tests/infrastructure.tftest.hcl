@@ -216,8 +216,8 @@ run "private_storage_and_authenticated_api" {
   }
 
   assert {
-    condition     = aws_scheduler_schedule.canvas_sync.state == "DISABLED" && aws_scheduler_schedule.canvas_sync.schedule_expression_timezone == "America/Sao_Paulo" && aws_scheduler_schedule.canvas_sync.schedule_expression == "cron(0 6,18 * * ? *)"
-    error_message = "A atualização pelo Canvas roda às 6h e às 18h de Brasília e nasce desligada até o token ser gravado."
+    condition     = aws_scheduler_schedule.canvas_sync.state == "DISABLED" && aws_scheduler_schedule.canvas_sync.schedule_expression_timezone == "America/Sao_Paulo" && aws_scheduler_schedule.canvas_sync.schedule_expression == "cron(15,45 * * * ? *)"
+    error_message = "A atualização pelo Canvas roda a cada 30 minutos no horário de Brasília e nasce desligada até o token ser gravado."
   }
 
   assert {

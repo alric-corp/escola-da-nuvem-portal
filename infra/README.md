@@ -1,6 +1,6 @@
 # Infraestrutura do portal AWS re/Start
 
-Infraestrutura e backend têm implantação separada com Terraform e credenciais locais do AWS CLI. O frontend é publicado automaticamente pelo GitHub Actions após merge na `main`, com CI aprovado no PR e árvore testada equivalente, conforme o [runbook de releases](FRONTEND-RELEASES.md). A sincronização Canvas existente executa às 6h e às 18h (horário de Brasília), independentemente do deploy da interface.
+Infraestrutura e backend têm implantação separada com Terraform e credenciais locais do AWS CLI. O frontend é publicado automaticamente pelo GitHub Actions após merge na `main`, com CI aprovado no PR e árvore testada equivalente, conforme o [runbook de releases](FRONTEND-RELEASES.md). A sincronização com o Canvas roda a cada 30 minutos, aos 15 e 45 minutos de cada hora (horário de Brasília), independentemente do deploy da interface.
 
 O ambiente da turma `BRSA0267` foi implantado. Consulte o [registro da implantação e verificações](DEPLOYMENT.md) para endereço, recursos e configuração do administrador.
 

@@ -14,7 +14,9 @@ from datetime import datetime, timedelta
 
 import reminders
 from repository import Conflict, Repository
-from sync_runs import SOURCE, TIMEZONE, canonical_time, evening_sync_key, instant, metadata_version, scheduler_event, utc_now
+from sync_runs import (
+    SOURCE, TIMEZONE, canonical_time, evening_sync_key, instant, metadata_version, reminder_sync_keys, scheduler_event, utc_now,
+)
 
 SLOT = (20, 0)  # horário local (America/Sao_Paulo) de toda ocorrência
 LIVE_WEEKDAYS = (1, 4)  # terça e sexta: calendário operacional do envio
@@ -148,8 +150,13 @@ class CohortRun:
         self.cohort = self.repo.get(self.pk, "METADATA")
         if not self.cohort or self.cohort.get("code") != self.code:
             raise Stop("cohort-missing")
-        self.sync_key = evening_sync_key(self.context["scheduledFor"])
-        self.proof = self.repo.get(self.pk, self.sync_key)
+        scheduled_for = self.context["scheduledFor"]
+        sync_keys = (evening_sync_key(scheduled_for),) if self.authorization else reminder_sync_keys(scheduled_for)
+        # Uma tentativa recente com falha bloqueia o envio. A prova das 18h atende as ocorrências legadas.
+        for self.sync_key in sync_keys:
+            self.proof = self.repo.get(self.pk, self.sync_key)
+            if self.proof is not None:
+                break
         proof = self.proof or {}
         try:
             slot = instant(self.sync_key[9:])

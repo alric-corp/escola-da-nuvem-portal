@@ -1,4 +1,4 @@
-import { canvasSyncHours, current, e, formatOperationalDate, heading, instant, labels, nextCanvasSync, percent, percentStudent, plural, syncDiagnostics, teacher, timeZoneLabel, updateInfo } from "../ui.js";
+import { canvasSyncFrequency, current, e, formatOperationalDate, heading, instant, labels, nextCanvasSync, percent, percentStudent, plural, syncDiagnostics, teacher, timeZoneLabel, updateInfo } from "../ui.js";
 import { state } from "../state.js";
 
 export function historyPage(view = {}) {
@@ -64,7 +64,7 @@ function inForce(r, rows, view) {
 function syncInfo(r) {
   const sync = r.canvasSync;
   const body = current()?.autoSync
-    ? `<p>Atualizado automaticamente do Canvas às ${canvasSyncHours.map((h) => `${h}h`).join(" e às ")} (horário de Brasília).</p><dl class="tpub-sync-times">${sync?.at
+    ? `<p>Atualizado automaticamente do Canvas ${canvasSyncFrequency} (horário de Brasília).</p><dl class="tpub-sync-times">${sync?.at
       ? `<div><dt>Última verificação</dt><dd>${dateTime(sync.at)}${sync.status === "unchanged" ? " · sem mudanças" : ""}</dd></div>` : ""}<div><dt>Próxima verificação</dt><dd>${nextCanvasSync()}</dd></div></dl>${sync?.status === "failed"
       ? `<p class="tpub-sync-failed" role="status">A atualização automática pelo Canvas falhou em ${dateTime(sync.at)}: ${e(sync.message)}${r.publication ? " As notas exibidas são da última publicação bem-sucedida." : ""}</p>` : ""}${syncDiagnostics(r, dateTime)}`
     : "<p>Esta turma não tem atualização automática pelo Canvas: as notas mudam quando um CSV é publicado em Atualizar notas.</p>";
@@ -189,7 +189,7 @@ function studentHistoryPage() {
 }
 
 // Datas por extenso no horário de Brasília, como o resto do portal: sem dd/mm ambíguo e com a hora, que separa duas
-// publicações do mesmo dia (o Canvas é verificado às 6h e às 18h).
+// publicações do mesmo dia.
 const longDate = (d) => formatOperationalDate(d, "longDate");
 const dayMonth = (d) => formatOperationalDate(d, "dayMonth");
 const weekdayTime = (d) => formatOperationalDate(d, "weekdayTime");

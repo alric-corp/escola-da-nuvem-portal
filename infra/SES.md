@@ -4,7 +4,7 @@
 
 Há lembretes automáticos nas turmas habilitadas e envio manual em lote com prévia e confirmação. A [AUTO-5](../docs/historico/automacoes/auto-5.md) registra a ativação e as verificações encerradas em 15/10/2026; esse é um registro histórico, não uma nova validação de envios ou entrega nesta revisão.
 
-- Nas turmas habilitadas, o envio automático segue terça e sexta às 20h (horário de Brasília), condicionado à prova da sincronização Canvas das 18h, à configuração da turma, à elegibilidade e às proteções de reserva/deduplicação. Não é um e-mail disparado a cada publicação de notas.
+- Nas turmas habilitadas, o envio automático ocorre terça e sexta às 20h (horário de Brasília). A última verificação agendada registrada entre 18h e 20h precisa estar concluída e corresponder à publicação vigente. O envio também depende da configuração da turma e passa pelos critérios de elegibilidade, reserva e deduplicação.
 - No painel, o filtro **Com atividades sem nota** permite revisar e confirmar um lote. A seleção é revalidada pelo backend; alunos desistentes ou sem elegibilidade não recebem por esse caminho.
 - O detalhe individual mostra pendências e situação da entrega. O modelo, a cópia da mensagem e o botão de envio individual foram retirados da interface; os contratos individuais do backend permanecem preservados, sem necessidade de usá-los para o acompanhamento normal.
 - **Lembretes** mantém a configuração/verificação do remetente do instrutor. Aprovar acesso à turma não dispara a confirmação automaticamente. Cadastro e recuperação de conta usam o remetente da plataforma configurado no Cognito/SES.

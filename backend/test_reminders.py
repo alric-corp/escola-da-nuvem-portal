@@ -789,14 +789,14 @@ class AutomaticReminderWorkerTests(unittest.TestCase):
         self.events = []
         self.prepare()
 
-    def prepare(self, code="BRSA0267", sender="teacher"):
+    def prepare(self, code="BRSA0267", sender="teacher", *, sync_key=None):
         from reminders import reminder_settings
         from sync_runs import SyncRun, scheduled_context, evening_sync_key
         pk = "COHORT#" + code
         self.repo.put(pk, "REMINDER_SETTINGS", reminder_settings(sender, True, 1, self.at))
         self.repo.put(pk, "TEACH#" + sender, {"userId": sender, "code": code, "email": sender + "@escoladanuvem.org"})
         self.repo.put("USER#" + sender, "TEACH#" + code, {"code": code})
-        key = evening_sync_key(self.event["scheduledFor"])
+        key = sync_key or evening_sync_key(self.event["scheduledFor"])
         previous = self.repo.get(pk, key)
         context = scheduled_context({"source": "portal.scheduler", "type": "canvas-sync", "scheduledFor": key[9:],
                                      "executionId": "sync-test", "attemptNumber": (previous or {}).get("attemptNumber", 0) + 1})
@@ -1102,6 +1102,21 @@ class AutomaticReminderWorkerTests(unittest.TestCase):
                 proof["finishedAt"] = self.event["scheduledFor"]  # limite inclusivo: até 20h
                 self.repo.put(*key, proof)
                 self.assertEqual(self.execute()[0]["counts"]["sent"], 1)
+
+    def test_regular_reminders_use_the_latest_evening_slot_for_the_current_publication(self):
+        self.publish(kc="1")
+        self.prepare(sync_key="SYNC_RUN#2026-10-06T22:15:00Z")
+        self.prepare(sync_key="SYNC_RUN#2026-10-06T22:45:00Z")
+        self.assertEqual(self.execute()[0]["counts"]["sent"], 1)
+        self.assertEqual(self.record()["syncKey"], "SYNC_RUN#2026-10-06T22:45:00Z")
+
+    def test_failed_latest_slot_blocks_reminders_even_with_an_earlier_valid_proof(self):
+        pk, key = "COHORT#BRSA0267", "SYNC_RUN#2026-10-06T22:45:00Z"
+        self.prepare(sync_key=key)
+        self.repo.put(pk, key, {**self.repo.get(pk, key), "status": "failed"})
+        self.assertEqual(self.execute()[0]["reason"], "sync-invalid")
+        self.assertIsNone(self.record())
+        self.assertEqual(self.mailer.sent, [])
 
     def test_dry_run_is_read_only_even_with_infrastructure_disabled(self):
         for name in ("terça", "quarta"):
