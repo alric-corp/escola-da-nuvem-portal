@@ -3313,8 +3313,7 @@ details ul, .onboarding ol { padding-left: 24px; }
 /* A situação da turma ocupa a largura disponível, sem uma coluna vazia ao lado. */
 .teacher-home .tp-summary { margin: 0 0 var(--space-6); }
 
-/* Situação da turma: a única superfície da tela (como o resumo do aluno). Régua proporcional dos alunos ativos e, abaixo,
-   as três situações como atalhos de filtro: rótulo com a forma, número, regra. */
+/* Situação da turma: régua proporcional dos alunos ativos e atalhos de filtro com rótulo, número e critério. */
 .teacher-home .tp-overview { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
 .teacher-home .tp-overview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 /* Em coluna estreita, cada atalho é uma linha: rótulo e regra à esquerda, número à direita. Com largura, as situações e o
@@ -3348,18 +3347,18 @@ details ul, .onboarding ol { padding-left: 24px; }
 .teacher-home .tp-filter.is-total > span { color: var(--color-text); }
 .teacher-home .tp-filter.is-total > small { color: var(--color-action); }
 
-/* Régua: verde-água na referência, âmbar tracejado em atenção, âmbar cheio em crítico, cinza para quem não tem as duas
-   médias (sem avaliação completa, graduado). Decorativa: as mesmas contagens estão no texto. */
+/* Régua decorativa: verde-água na referência, âmbar em atenção, vermelho em crítico e cinza para graduação e avaliação incompleta. */
 .teacher-home .tp-scale { display: flex; gap: 2px; height: 0.5rem; overflow: hidden; border-radius: 0.25rem; }
 .teacher-home .tp-scale i { display: block; flex-basis: 0; min-width: 0.375rem; }
 .teacher-home .tp-scale .is-ok { background: var(--color-success); }
 .teacher-home .tp-scale .is-attention { background: repeating-linear-gradient(135deg, var(--color-warning) 0 0.25rem, color-mix(in srgb, var(--color-warning) 45%, transparent) 0.25rem 0.4rem); }
 .teacher-home .tp-scale .is-critical { background: var(--color-danger); }
+.teacher-home .tp-scale .is-graduated { background: var(--color-text-muted); }
 .teacher-home .tp-scale .is-other { background: var(--color-line); }
 .teacher-home .tp-statuses { display: grid; gap: var(--space-1); }
-/* Lado a lado, as três alinham rótulo, número e regra entre si (subgrid), mesmo quando um rótulo quebra a linha. */
+/* Os atalhos na mesma linha alinham rótulo, número e critério, inclusive quando um rótulo quebra a linha. */
 @container teacher (min-width: 30rem) {
-  .teacher-home .tp-statuses { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); row-gap: 0; }
+  .teacher-home .tp-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; }
   .teacher-home .tp-statuses .tp-filter { grid-row: span 3; grid-template-rows: subgrid; }
   .teacher-home .tp-statuses .tp-filter { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "value" "caption"; align-items: start; }
   .teacher-home .tp-statuses .tp-filter > strong { justify-self: start; }
@@ -3367,6 +3366,9 @@ details ul, .onboarding ol { padding-left: 24px; }
   .teacher-home .tp-follow .tp-filter { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "value label" "value caption"; }
   .teacher-home .tp-follow .tp-filter > strong { justify-self: start; }
   .teacher-home .tp-statuses .tp-filter > span { align-self: end; }
+}
+@container teacher (min-width: 42rem) {
+  .teacher-home .tp-statuses { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 /* Coluna estreita (celular, texto ampliado): a situação da turma ocupa a largura toda, sem a moldura. */
 @container teacher (max-width: 30rem) {
@@ -3383,7 +3385,7 @@ details ul, .onboarding ol { padding-left: 24px; }
    anéis vermelhos (as duas abaixo), traço (sem avaliação completa) e visto cinza (graduado). O mesmo anel marca a média
    abaixo da referência (antes do número na tabela; junto do rótulo nas linhas empilhadas, onde meia coluna não comporta
    anel e duas casas): o número de anéis da situação é o número de médias abaixo. */
-.teacher-home :is(.tp-filter.is-ok > span, .tp-state.is-ok, .tp-state.is-graduated)::before {
+.teacher-home :is(.tp-filter:is(.is-ok, .is-graduated) > span, .tp-state:is(.is-ok, .is-graduated))::before {
   content: "";
   flex: none;
   width: 0.3em;
@@ -3393,7 +3395,7 @@ details ul, .onboarding ol { padding-left: 24px; }
   border-width: 0 0.14em 0.14em 0;
   transform: rotate(45deg);
 }
-.teacher-home .tp-state.is-graduated::before { border-color: var(--color-text-muted); }
+.teacher-home :is(.tp-filter.is-graduated > span, .tp-state.is-graduated)::before { border-color: var(--color-text-muted); }
 .teacher-home :is(.tp-filter.is-attention > span, .tp-state.is-attention, .tp-avg.is-below :is(.tp-cell-label, .tp-value))::before,
 .teacher-home :is(.tp-filter.is-critical > span, .tp-state.is-critical)::before {
   content: "";

@@ -91,9 +91,10 @@ try {
     await tab.getByRole("heading", { name: "Painel da BRSA0267", exact: true }).waitFor();
     assert.deepEqual(await cardsOf(tab), [["all", "Alunos na publicação", "5", "Ver todos os alunos"], ["ok", "Médias na referência", "2", "KC ≥ 70% e LAB ≥ 95%"],
       ["attention", "Atenção", "1", "Uma média abaixo da referência"], ["critical", "Crítico", "2", "As duas médias abaixo da referência"],
+      ["graduated", "Graduados", "0", "Graduação registrada no Canvas"],
       ["pending", "Com atividades sem nota", "4", "Ao menos uma atividade liberada sem nota"],
       ["no-portal", "Ainda não entraram", "2", "No portal: sem conta ou com e-mail diferente do Canvas"]]);
-    assert.deepEqual(await optionsOf(tab, "status-filter"), ["all", "missing-email", "pending", "no-portal", "ok", "attention", "critical"]);
+    assert.deepEqual(await optionsOf(tab, "status-filter"), ["all", "missing-email", "pending", "no-portal", "ok", "attention", "critical", "graduated"]);
     assert.deepEqual((await rowsOf(tab)).map(([name, badge]) => [name, badge]), [["Alice Saiu", false], ["Ana Ativa", false], ["Bruno Atenção", false], ["Caio Saiu", false], ["Carla Crítica", false]]);
     assert.doesNotMatch(await tab.locator("main").innerText(), /desistente/i);
     await context.close();
@@ -113,6 +114,7 @@ try {
     await tab.getByRole("heading", { name: "Painel da BRSA0267", exact: true }).waitFor();
     assert.deepEqual(await cardsOf(tab), [["active", "Alunos ativos", "3", "2 desistentes"], ["ok", "Médias na referência", "1", "KC ≥ 70% e LAB ≥ 95%"],
       ["attention", "Atenção", "1", "Uma média abaixo da referência"], ["critical", "Crítico", "1", "As duas médias abaixo da referência"],
+      ["graduated", "Graduados", "0", "Graduação registrada no Canvas"],
       ["pending", "Com atividades sem nota", "3", "Ao menos uma atividade liberada sem nota"],
       ["no-portal", "Ainda não entraram", "1", "No portal: sem conta ou com e-mail diferente do Canvas"]]);
     assert.deepEqual(await rowsOf(tab), [["Ana Ativa", false, "Médias na referência"], ["Bruno Atenção", false, "Atenção"], ["Carla Crítica", false, "Crítico"],
@@ -153,6 +155,9 @@ try {
       ["Alice Saiu", true, "Crítico"], ["Caio Saiu", true, "Médias na referência"]]);
     await tab.locator("#class-status-filter").selectOption("critical");
     assert.deepEqual(await tab.locator("tbody tr th").allTextContents(), ["Carla Crítica"]);
+    await tab.locator("#class-status-filter").selectOption("graduated");
+    assert.equal(await tab.locator("tbody tr").count(), 0);
+    await tab.getByText("Nenhum aluno encontrado neste filtro.", { exact: true }).waitFor();
     assert.deepEqual(log.errors, []);
     await context.close();
   }

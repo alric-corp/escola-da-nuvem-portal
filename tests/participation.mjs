@@ -68,11 +68,12 @@ test("A: zero desistentes mantém cartões, filtros, tabela e ordenação atuais
     { filter: "ok", label: "Médias na referência", value: "2", caption: "KC ≥ 70% e LAB ≥ 95%" },
     { filter: "attention", label: "Atenção", value: "1", caption: "Uma média abaixo da referência" },
     { filter: "critical", label: "Crítico", value: "2", caption: "As duas médias abaixo da referência" },
+    { filter: "graduated", label: "Graduados", value: "0", caption: "Graduação registrada no Canvas" },
     { filter: "pending", label: "Com atividades sem nota", value: "4", caption: "Ao menos uma atividade liberada sem nota" },
     { filter: "no-portal", label: "Ainda não entraram", value: "2", caption: "No portal: sem conta ou com e-mail diferente do Canvas" },
   ]);
   assert.deepEqual(options(html, "status-filter"), [["all", "Todos os status"], ["missing-email", "Sem e-mail no Canvas"], ["pending", "Com atividades sem nota"],
-    ["no-portal", "Ainda não entraram no portal"], ["ok", "Médias na referência"], ["attention", "Atenção"], ["critical", "Crítico"]]);
+    ["no-portal", "Ainda não entraram no portal"], ["ok", "Médias na referência"], ["attention", "Atenção"], ["critical", "Crítico"], ["graduated", "Graduado"]]);
   assert.doesNotMatch(strip(html.match(/<section class="tp-overview"[\s\S]*?<\/section>/)[0]), /desistente|Ativos|withdrawn/i);
   assert.deepEqual(teacherRows(html).map((r) => r.name), ["Abel Sem Média", "Alice Saiu", "Ana Ativa", "Bruno Atenção", "Caio Saiu", "Carla Crítica"]);
   const expected = { all: ["Abel Sem Média", "Alice Saiu", "Ana Ativa", "Bruno Atenção", "Caio Saiu", "Carla Crítica"], ok: ["Ana Ativa", "Caio Saiu"],
@@ -94,7 +95,7 @@ test("B: com desistentes, o primeiro cartão vira Alunos ativos, com legenda sin
 // C e D. Os cartões acadêmicos e "Ainda não entraram" usam só ativos; critérios e referências não mudam.
 test("C/D: cartões acadêmicos e Ainda não entraram excluem desistentes", () => {
   const values = Object.fromEntries(cards(page(rowsWith(["4", "5"]))).map((c) => [c.filter, c.value]));
-  assert.deepEqual(values, { active: "4", ok: "1", attention: "1", critical: "1", pending: "3", "no-portal": "1" });
+  assert.deepEqual(values, { active: "4", ok: "1", attention: "1", critical: "1", graduated: "0", pending: "3", "no-portal": "1" });
   // Alice (desistente, portalLinked=false) não entra em Ainda não entraram; Bruno (ativo, false) entra.
   assert.equal(cards(page(rowsWith(["4"]))).find((c) => c.filter === "no-portal").value, "1");
   assert.equal(cards(page(rowsWith(["2"]))).find((c) => c.filter === "no-portal").value, "1");
@@ -114,7 +115,7 @@ test("E: a linha do desistente ganha o badge Desistente e mantém situação e a
 test("F: filtros Ativos e Desistentes, e desistentes depois dos ativos em Todos", () => {
   const html = page(rowsWith(["4", "5"]));
   assert.deepEqual(options(html, "status-filter").slice(0, 3), [["all", "Todos os status"], ["active", "Ativos"], ["withdrawn", "Desistentes"]]);
-  assert.equal(options(html, "status-filter").length, 9);
+  assert.equal(options(html, "status-filter").length, 10);
   const marks = rowsWith(["4", "5"]);
   assert.deepEqual(visible(marks, { filter: "active" }), ["Abel Sem Média", "Ana Ativa", "Bruno Atenção", "Carla Crítica"]);
   assert.deepEqual(visible(marks, { filter: "withdrawn" }), ["Alice Saiu", "Caio Saiu"]);
@@ -158,6 +159,11 @@ test("H: Notas da turma usa só ativos nos cartões e mantém o desistente na ta
   assert.deepEqual(rows.map((r) => r.status), ["insufficient", "ok", "attention", "critical", "critical", "ok"]);
   assert.deepEqual(classRows(render(["4", "5"], { classFilter: "critical" })).map((r) => r.name), ["Carla Crítica"]);
   assert.deepEqual(classRows(render(["4", "5"], { classFilter: "ok" })).map((r) => r.name), ["Ana Ativa"]);
+  const graduates = render([], { classFilter: "graduated", classReport: { cohort: "BRSA0267", students: [
+    ...classStudents([]), { name: "Lia", status: "graduated" }, { name: "Ivo", status: "graduated", ...WITHDRAWN },
+  ] } });
+  assert.deepEqual(classRows(graduates).map((r) => r.name), ["Lia"]);
+  assert.deepEqual(options(graduates, "class-status-filter").at(-1), ["graduated", "Graduado"]);
 });
 
 // I. Detalhe do aluno: consulta sem envio manual, preservando o aviso de desistência.

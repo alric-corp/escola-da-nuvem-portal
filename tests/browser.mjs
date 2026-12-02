@@ -162,18 +162,21 @@ try {
   // Atalhos de filtro da Situação da turma (Expansão 4; antes, cartões .metric), com o de atividades sem nota.
   assert.deepEqual(
     await page.locator(".teacher-home .tp-filter > span").allTextContents(),
-    ["Alunos na publicação", "Médias na referência", "Atenção", "Crítico", "Com atividades sem nota", "Ainda não entraram"],
+    ["Alunos na publicação", "Médias na referência", "Atenção", "Crítico", "Graduados", "Com atividades sem nota", "Ainda não entraram"],
   );
   assert.deepEqual(
     await page.locator("#status-filter option").allTextContents(),
-    ["Todos os status", "Sem e-mail no Canvas", "Com atividades sem nota", "Ainda não entraram no portal", "Médias na referência", "Atenção", "Crítico"],
+    ["Todos os status", "Sem e-mail no Canvas", "Com atividades sem nota", "Ainda não entraram no portal", "Médias na referência", "Atenção", "Crítico", "Graduado"],
   );
   assert.deepEqual(
     await page.locator(".teacher-home .tp-filter > strong").allTextContents(),
-    ["6", "2", "2", "1", "3", "2"],
+    ["6", "2", "2", "1", "1", "3", "2"],
   );
-  // O graduado não entra nas três situações e é dito com palavras.
-  assert.equal(await page.locator(".tp-others").textContent(), "Fora dessas situações: 1 graduado.");
+  await page.locator('.tp-filter[data-filter="graduated"]').click();
+  assert.equal(await page.locator("#status-filter").inputValue(), "graduated");
+  assert.deepEqual(await page.locator("tbody tr .tp-state").allTextContents(), ["Graduado"]);
+  assert.equal(await page.locator('[data-action="export-csv"]').textContent(), "Exportar CSV (1)");
+  await page.locator("#status-filter").selectOption("all");
 
   await page.screenshot({
     path: `${previewDir}/instrutor.png`,

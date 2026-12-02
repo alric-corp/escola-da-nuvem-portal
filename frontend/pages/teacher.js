@@ -164,21 +164,26 @@ function filterButton(rows, filter, label, caption, kind) {
   return `<button type="button" class="tp-filter is-${kind}" data-filter="${filter}" data-scroll-to="students-heading" data-teacher-shortcut aria-pressed="${active}"><span>${label}</span><strong>${count.toLocaleString("pt-BR")}</strong><small>${caption}</small></button>`;
 }
 
-// Situação da turma: quantos alunos ativos estão na referência, em atenção (uma média abaixo) e críticos (as duas), numa
-// régua proporcional (decorativa: os números estão no texto); quem fica fora dessas três (sem avaliação completa,
-// graduado) é dito com palavras. Acompanhamento: atividades sem nota e quem ainda não entrou no portal.
+// Situação da turma: atalhos de filtro para cada situação e régua proporcional com os alunos ativos.
 function overview(rows, t) {
   const active = rows.filter((r) => !isWithdrawn(r)), withdrawn = rows.length - active.length;
   const count = (status) => active.filter((r) => r.status === status).length;
-  const others = [["insufficient", "sem avaliação completa", "sem avaliação completa"], ["graduated", "graduado", "graduados"]]
-    .filter(([status]) => count(status)).map(([status, one, many]) => plural(count(status), one, many));
-  const scale = [["ok", count("ok")], ["attention", count("attention")], ["critical", count("critical")], ["other", active.length - count("ok") - count("attention") - count("critical")]]
+  const statuses = [
+    ["ok", labels.ok, `KC ≥ ${t.kc}% e LAB ≥ ${t.lab}%`],
+    ["attention", labels.attention, "Uma média abaixo da referência"],
+    ["critical", labels.critical, "As duas médias abaixo da referência"],
+    ["graduated", "Graduados", "Graduação registrada no Canvas"],
+  ];
+  const insufficient = count("insufficient");
+  const segments = statuses.map(([status]) => [status, count(status)]);
+  const other = active.length - segments.reduce((total, [, n]) => total + n, 0);
+  const scale = [...segments, ["other", other]]
     .filter(([, n]) => n).map(([kind, n]) => `<i class="is-${kind}" style="flex-grow:${n}"></i>`).join("");
   const total = withdrawn ? filterButton(rows, "active", "Alunos ativos", plural(withdrawn, "desistente", "desistentes"), "total")
     : filterButton(rows, "all", "Alunos na publicação", "Ver todos os alunos", "total");
   return `<section class="tp-overview" aria-labelledby="tp-overview-title"><div class="tp-overview-head"><h2 id="tp-overview-title">Situação da turma</h2>${total}</div>
-  ${active.length ? `<div class="tp-scale" aria-hidden="true">${scale}</div>` : ""}<div class="tp-statuses">${filterButton(rows, "ok", labels.ok, `KC ≥ ${t.kc}% e LAB ≥ ${t.lab}%`, "ok")}${filterButton(rows, "attention", labels.attention, "Uma média abaixo da referência", "attention")}${filterButton(rows, "critical", labels.critical, "As duas médias abaixo da referência", "critical")}</div>
-  ${others.length ? `<p class="tp-others">Fora dessas situações: ${others.join(" e ")}.</p>` : ""}<div class="tp-follow"><h3 class="tp-follow-title">Acompanhamento</h3>${filterButton(rows, "pending", "Com atividades sem nota", "Ao menos uma atividade liberada sem nota", "pending")}${rows.some((r) => r.portalLinked !== undefined) ? filterButton(rows, "no-portal", "Ainda não entraram", "No portal: sem conta ou com e-mail diferente do Canvas", "portal") : ""}</div></section>`;
+  ${active.length ? `<div class="tp-scale" aria-hidden="true">${scale}</div>` : ""}<div class="tp-statuses">${statuses.map(([status, label, caption]) => filterButton(rows, status, label, caption, status)).join("")}</div>
+  ${insufficient ? `<p class="tp-others">${plural(insufficient, "aluno", "alunos")} sem avaliação completa.</p>` : ""}<div class="tp-follow"><h3 class="tp-follow-title">Acompanhamento</h3>${filterButton(rows, "pending", "Com atividades sem nota", "Ao menos uma atividade liberada sem nota", "pending")}${rows.some((r) => r.portalLinked !== undefined) ? filterButton(rows, "no-portal", "Ainda não entraram", "No portal: sem conta ou com e-mail diferente do Canvas", "portal") : ""}</div></section>`;
 }
 
 // Média numa célula: número, régua em miniatura com a marca da referência (decorativa) e, abaixo dela, o anel âmbar e o
@@ -228,8 +233,9 @@ export function teacherHomeState(html, titled = false) {
 export function teacherStudentResults(filtered = filteredStudents()) {
   const rows = state.report.students || [], t = thresholdsOf(state.report);
   const shown = filtered.length === rows.length ? plural(rows.length, "aluno", "alunos") : `${filtered.length.toLocaleString("pt-BR")} de ${plural(rows.length, "aluno", "alunos")}`;
+  const canSend = state.report.remindersEnabled !== false && state.filter === "pending" && filtered.length;
   const table = `<div class="tp-table"><table role="table"><caption class="sr-only">Alunos da turma ${e(state.code)}: médias, atividades sem nota, situação e atividade registrada no Canvas</caption><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="tp-name">Aluno</th><th scope="col" role="columnheader" class="tp-avg">Média KC <small>referência ${t.kc}%</small></th><th scope="col" role="columnheader" class="tp-avg">Média LAB <small>referência ${t.lab}%</small></th><th scope="col" role="columnheader" class="tp-pending">Sem nota</th><th scope="col" role="columnheader" class="tp-status">Situação</th><th scope="col" role="columnheader" class="tp-last-activity">Última atividade conhecida no Canvas <small>Horário de Brasília</small></th><th scope="col" role="columnheader" class="tp-canvas-time">Tempo no Canvas <small>Acumulado no curso</small></th><th scope="col" role="columnheader" class="tp-action"><span class="sr-only">Ação</span></th></tr></thead><tbody role="rowgroup">${filtered.map((r) => studentRow(r, t)).join("")}</tbody></table></div>`;
-  return `<div class="tp-result"><p class="tp-count" role="status">${shown}</p>${state.filter === "pending" && filtered.length ? `<button class="button primary" data-action="reminders-batch" data-ids="${filtered.map((r) => e(r.id)).join(",")}">Enviar lembrete para ${plural(filtered.length, "aluno", "alunos")}</button>` : ""}</div>${filtered.length ? table : noMatch()}`;
+  return `<div class="tp-result"><p class="tp-count" role="status">${shown}</p>${canSend ? `<button class="button primary" data-action="reminders-batch" data-ids="${filtered.map((r) => e(r.id)).join(",")}">Enviar lembrete para ${plural(filtered.length, "aluno", "alunos")}</button>` : ""}</div>${filtered.length ? table : noMatch()}`;
 }
 
 export function teacherPage() {
@@ -240,7 +246,7 @@ export function teacherPage() {
   const filtered = filteredStudents();
   // Com atualização automática, o envio de CSV é só alternativa (antes do horário ou se a sincronização falhar).
   const auto = !!current()?.autoSync;
-  const filterOptions = [["all", "Todos os status"], ...(withdrawn ? [["active", "Ativos"], ["withdrawn", "Desistentes"]] : []), ["missing-email", "Sem e-mail no Canvas"], ["pending", "Com atividades sem nota"], ["no-portal", "Ainda não entraram no portal"], ...Object.entries(labels).filter(([k]) => ["ok", "attention", "critical"].includes(k))];
+  const filterOptions = [["all", "Todos os status"], ...(withdrawn ? [["active", "Ativos"], ["withdrawn", "Desistentes"]] : []), ["missing-email", "Sem e-mail no Canvas"], ["pending", "Com atividades sem nota"], ["no-portal", "Ainda não entraram no portal"], ...["ok", "attention", "critical", "graduated"].map((key) => [key, labels[key]])];
   const sortOptions = [["name", "Nome A–Z"], ["pending", "Mais atividades sem nota"], ["score", "Menor média geral primeiro"], ["last-activity", "Última atividade mais antiga primeiro"]];
   return `<div class="teacher-home">${heading("", `Painel da ${e(state.code)}`, "", `<div class="tp-actions"><button class="button secondary" data-view="activity-overview">Ver por atividade</button><button class="button ${auto ? "secondary" : "primary"}" data-view="import">${icon("upload")} ${auto ? "Enviar CSV manualmente" : "Atualizar notas"}</button></div>`)}
   ${updateInfo()}${rows.length ? `<div class="tp-summary">${overview(rows, t)}</div>` : ""}

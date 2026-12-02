@@ -9,6 +9,11 @@ from grades import summary
 from repository import Conflict
 
 
+def manual_reminders_enabled(code):
+    return (os.environ.get("REMINDERS_ENABLED", "false").lower() == "true"
+            and code not in json.loads(os.environ.get("MANUAL_REMINDER_DISABLED_COHORTS", "[]")))
+
+
 def reminder_settings(sender_user_id, automatic_enabled, version, updated_at):
     """Modelo fechado: a identidade/e-mail permanece no vínculo, nunca nesta configuração."""
     if (not isinstance(sender_user_id, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{1,128}", sender_user_id)

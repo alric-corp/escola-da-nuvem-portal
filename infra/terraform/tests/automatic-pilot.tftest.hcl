@@ -21,13 +21,13 @@ override_resource {
   }
 }
 
-run "both_approved_cohorts_use_regular_recurrence" {
+run "finished_cohort_keeps_schedule_disabled" {
   command = plan
   assert {
     condition = (
-      var.automatic_reminder_enabled_cohorts == toset(["BRSA0257", "BRSA0267"])
+      var.automatic_reminder_enabled_cohorts == toset(["BRSA0267"])
       && aws_scheduler_schedule.automatic_reminders["BRSA0267"].state == "ENABLED"
-      && aws_scheduler_schedule.automatic_reminders["BRSA0257"].state == "ENABLED"
+      && aws_scheduler_schedule.automatic_reminders["BRSA0257"].state == "DISABLED"
       && aws_scheduler_schedule.automatic_reminders["BRSA0257"].schedule_expression == "cron(0 20 ? * TUE,FRI *)"
       && aws_scheduler_schedule.automatic_reminders["BRSA0267"].schedule_expression == "cron(0 20 ? * TUE,FRI *)"
       && length(aws_scheduler_schedule.automatic_reminders) == 2
@@ -36,7 +36,7 @@ run "both_approved_cohorts_use_regular_recurrence" {
       && aws_lambda_alias.manual_recovery.function_version == "3"
       && length(aws_lambda_alias.manual_recovery.routing_config) == 0
     )
-    error_message = "Both approved cohorts must recur Tuesday/Friday at 20h; manual/alias stay closed."
+    error_message = "Only BRSA0267 must recur Tuesday/Friday at 20h. The manual recovery alias stays closed."
   }
   assert {
     condition = alltrue([for code, schedule in aws_scheduler_schedule.automatic_reminders :
@@ -51,7 +51,14 @@ run "both_approved_cohorts_use_regular_recurrence" {
         attemptNumber = "<aws.scheduler.attempt-number>", dryRun = false
       }
     ])
-    error_message = "Both natural schedules must keep Sao Paulo timezone, OFF window, exact Scheduler input and the unqualified automatic worker."
+    error_message = "Both schedules must keep Sao Paulo timezone, OFF window, exact Scheduler input and the unqualified automatic worker."
+  }
+  assert {
+    condition = (
+      aws_lambda_function.identity.environment[0].variables.REMINDERS_ENABLED == "true"
+      && toset(jsondecode(aws_lambda_function.identity.environment[0].variables.MANUAL_REMINDER_DISABLED_COHORTS)) == toset(["BRSA0257"])
+    )
+    error_message = "The API must disable manual reminders for BRSA0257 only."
   }
 }
 

@@ -44,13 +44,14 @@ resource "aws_lambda_function" "identity" {
   timeout          = 29
   environment {
     variables = {
-      TABLE_NAME                 = aws_dynamodb_table.portal.name
-      IMPORTS_BUCKET             = aws_s3_bucket.imports.id
-      FEEDBACK_BUCKET            = aws_s3_bucket.feedback.id
-      INSTRUCTOR_EMAIL_DOMAIN    = var.instructor_email_domain
-      REMINDERS_ENABLED          = tostring(var.reminders_enabled)
-      REMINDER_CONFIGURATION_SET = aws_sesv2_configuration_set.reminders.configuration_set_name
-      AUTH_DOMAIN                = "https://${aws_cognito_user_pool_domain.portal.domain}.auth.${var.aws_region}.amazoncognito.com"
+      TABLE_NAME                       = aws_dynamodb_table.portal.name
+      IMPORTS_BUCKET                   = aws_s3_bucket.imports.id
+      FEEDBACK_BUCKET                  = aws_s3_bucket.feedback.id
+      INSTRUCTOR_EMAIL_DOMAIN          = var.instructor_email_domain
+      REMINDERS_ENABLED                = tostring(var.reminders_enabled)
+      MANUAL_REMINDER_DISABLED_COHORTS = jsonencode(sort(tolist(var.manual_reminder_disabled_cohorts)))
+      REMINDER_CONFIGURATION_SET       = aws_sesv2_configuration_set.reminders.configuration_set_name
+      AUTH_DOMAIN                      = "https://${aws_cognito_user_pool_domain.portal.domain}.auth.${var.aws_region}.amazoncognito.com"
     }
   }
   depends_on = [aws_iam_role_policy.api_logs, aws_iam_role_policy.portal_data]

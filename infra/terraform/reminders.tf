@@ -4,6 +4,13 @@ variable "reminders_enabled" {
   default     = true
 }
 
+variable "manual_reminder_disabled_cohorts" {
+  description = "Turmas nas quais a API do portal bloqueia os lembretes manuais, individuais e em lote."
+  type        = set(string)
+  default     = ["BRSA0257"]
+  nullable    = false
+}
+
 variable "cognito_sender_email" {
   description = "Remetente SES verificado usado pelo Cognito para e-mails de conta (cadastro, recuperação de senha). Os lembretes de atividades usam a identidade SES de cada instrutor, criada quando o instrutor solicita a confirmação."
   type        = string
