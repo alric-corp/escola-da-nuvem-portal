@@ -18,7 +18,7 @@ As ações abaixo ficam em **Turmas e acessos**. Confira o código da turma sele
 | Remover vínculo de instrutor | Instrutores da turma → remover · `POST /cohorts/{code}/revoke-instructor` | Remove os dois vínculos somente desta turma. Confira o aviso sobre eventual remetente dos lembretes automáticos. |
 | Corrigir vínculo de aluno | Buscar aluno → **Desvincular conta** · `POST /cohorts/{code}/unlink-student` | Remove `OWNER#/STUDY#`, com auditoria; preserva matrícula e notas. O próximo acesso pode refazer o vínculo pelo e-mail do Canvas. |
 | Corrigir nome exibido | Buscar aluno → editar nome · `POST /cohorts/{code}/display-name` | Salva o nome de exibição no portal, sem alterar o Canvas. |
-| Associar curso e atualização de notas | Configurações da turma · `POST /cohorts/{code}/settings` | Configura curso Canvas, referências e atualização automática. Módulos/links chegam pela sincronização das 6h e 18h; ligar a opção também permite publicação automática das notas. |
+| Associar curso e atualização de notas | Configurações da turma · `POST /cohorts/{code}/settings` | Configura curso Canvas, referências e atualização automática. Módulos e links chegam pela sincronização a cada 30 minutos. Ligar a opção também permite publicar as notas automaticamente. |
 
 Solicitações aprovadas permanecem na lista como registro da decisão. A lista de instrutores é a da turma selecionada. Pessoas já vinculadas não aparecem como novas candidatas ao mesmo vínculo; o cancelamento da confirmação não envia a alteração.
 

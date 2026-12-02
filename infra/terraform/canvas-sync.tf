@@ -1,6 +1,6 @@
 # Atualização automática das notas pela API do Canvas (todo/17).
 #
-# Duas vezes por dia, a Lambda lê o token no Secrets Manager e publica as notas das turmas
+# A cada 30 minutos, a Lambda lê o token no Secrets Manager e publica as notas das turmas
 # com "Atualizar automaticamente pelo Canvas" ligado (Turmas e acessos → Configurações).
 # O segredo nasce vazio: coloque o token pelo Console (Secrets Manager → portal canvas-token
 # → Retrieve secret value → Edit), nunca em arquivo versionado. Depois, mude
@@ -117,8 +117,8 @@ resource "aws_iam_role_policy" "canvas_sync_scheduler" {
 
 resource "aws_scheduler_schedule" "canvas_sync" {
   name                         = "${local.name}-canvas-sync"
-  description                  = "Atualiza as notas pelo Canvas às 6h e às 18h (horário de Brasília)."
-  schedule_expression          = "cron(0 6,18 * * ? *)"
+  description                  = "Atualiza as notas pelo Canvas a cada 30 minutos (horário de Brasília)."
+  schedule_expression          = "cron(15,45 * * * ? *)"
   schedule_expression_timezone = "America/Sao_Paulo"
   state                        = var.canvas_sync_enabled ? "ENABLED" : "DISABLED"
   flexible_time_window {

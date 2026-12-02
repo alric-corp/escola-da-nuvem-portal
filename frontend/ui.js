@@ -159,22 +159,17 @@ export function notice(message, error = false) {
   setTimeout(() => item.remove(), 6500);
 }
 
-// Horários da atualização automática pelo Canvas, em horário de Brasília. Espelha o
-// agendamento do Terraform (infra/terraform/canvas-sync.tf, cron(0 6,18 * * ? *) em
-// America/Sao_Paulo); a API não expõe o horário, então mude os dois juntos.
-export const canvasSyncHours = [6, 18];
-const syncZone = canvasTimeZone;
+// Minutos de cada hora no agendamento do Terraform (infra/terraform/canvas-sync.tf).
+const canvasSyncMinutes = [15, 45];
+export const canvasSyncFrequency = "a cada 30 minutos";
 
-// Próximo horário de verificação a partir de agora, como "hoje às 18h" / "amanhã às 6h".
+// Próximo horário de verificação em Brasília, inclusive na virada do dia.
 export function nextCanvasSync(now = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: syncZone, hour: "numeric", minute: "numeric", hourCycle: "h23" })
-    .formatToParts(now).map((p) => [p.type, Number(p.value)]));
-  const minutes = parts.hour * 60 + parts.minute;
-  const hour = canvasSyncHours.find((h) => h * 60 > minutes);
-  return hour === undefined ? `amanhã às ${canvasSyncHours[0]}h` : `hoje às ${hour}h`;
+  const [hour, minute] = dateFormatters.clock.format(now).split(":").map(Number);
+  const nextMinute = canvasSyncMinutes.find((slot) => slot > minute);
+  const nextHour = hour + (nextMinute === undefined ? 1 : 0);
+  return `${nextHour === 24 ? "amanhã" : "hoje"} às ${nextHour % 24}h${nextMinute ?? canvasSyncMinutes[0]}`;
 }
-
-const syncSchedule = () => `às ${canvasSyncHours.map((h) => `${h}h`).join(" e às ")} (horário de Brasília)`;
 
 // A prova descreve somente estas três etapas da sincronização acadêmica. Não é
 // frescor da atividade/entregas nem autorização para lembretes ou publicação.
@@ -216,7 +211,7 @@ export function updateInfo() {
   }
   // "Última atualização" é quando as notas mudaram (updatedAt); a última verificação no
   // Canvas (canvasSync) só vem no relatório do instrutor.
-  return `<section class="update-line" aria-label="Atualização das notas"><div><strong>Atualizado automaticamente do Canvas ${syncSchedule()}</strong>
+  return `<section class="update-line" aria-label="Atualização das notas"><div><strong>Atualizado automaticamente do Canvas ${canvasSyncFrequency} (horário de Brasília)</strong>
   <dl class="sync-times"><div><dt>Última mudança nas notas</dt><dd>${date(r.updatedAt || r.publication.publishedAt)}</dd></div>${instructor && r.canvasSync ? `<div><dt>Última verificação</dt><dd>${date(r.canvasSync.at)}${r.canvasSync.status === "unchanged" ? " · sem mudanças" : ""}</dd></div>` : ""}<div><dt>Próxima verificação</dt><dd>${nextCanvasSync()}</dd></div></dl>
   ${restored}${instructor ? syncDiagnostics(r) : "<p>Uma correção feita no Canvas aparece aqui na verificação seguinte.</p>"}${r.canvasSync?.status === "failed" ? canvasSyncStatus(r.canvasSync) : ""}</div><button class="button secondary" data-action="refresh-report">Consultar atualização</button></section>`;
 }

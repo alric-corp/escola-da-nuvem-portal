@@ -231,7 +231,7 @@ test("V3: em 1440×900 a primeira atividade aparece inteira; ajuda junto das mé
   });
   assert.deepEqual(order, { updateAfterSummary: true, updateBeforeColumns: true, noteAfterList: true });
   // A atualização continua com o mesmo texto e a mesma action.
-  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas às 6h e às 18h \(horário de Brasília\)[\s\S]*Próxima verificação:?\s*(hoje|amanhã) às \d+h/);
+  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas a cada 30 minutos \(horário de Brasília\)[\s\S]*Próxima verificação:?\s*(hoje|amanhã) às \d+h(?:15|45)/);
   const before = calls.report;
   await page.locator('.update-line [data-action="refresh-report"]').click();
   await page.waitForTimeout(300);

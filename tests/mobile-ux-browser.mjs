@@ -119,10 +119,10 @@ try {
     const kcTop = await goals.nth(0).evaluate((el) => el.getBoundingClientRect().top);
     assert.ok(kcTop < 800, `média de KC visível ao abrir em ${width}px`);
 
-    // Atualização automática: horário fixo e próxima verificação (10h em Brasília → hoje às 18h).
+    // Atualização automática: frequência e próxima verificação às 10h15 de Brasília.
     const update = await page.locator(".update-line").innerText();
-    assert.match(update, /Atualizado automaticamente do Canvas às 6h e às 18h \(horário de Brasília\)/);
-    assert.match(update, /Próxima verificação:?\s*hoje às 18h/);
+    assert.match(update, /Atualizado automaticamente do Canvas a cada 30 minutos \(horário de Brasília\)/);
+    assert.match(update, /Próxima verificação:?\s*hoje às 10h15/);
     assert.doesNotMatch(update, /instrutor publica/);
     assert.ok(await noHorizontalScroll(page), `sem rolagem lateral (aluno) em ${width}px`);
     assert.deepEqual(errors, []);
@@ -269,10 +269,10 @@ try {
   assert.equal(await desktop.page.locator(".tp-table tbody tr").first().evaluate((el) => getComputedStyle(el).display), "table-row");
   await desktop.page.close();
 
-  // Depois das 18h a próxima verificação é amanhã às 6h (19h em Brasília = 22h UTC).
-  const night = await open(browser, { width: 390, now: "2026-09-25T22:00:00Z" });
+  // Depois das 23h45 de Brasília, a próxima verificação cai no dia seguinte.
+  const night = await open(browser, { width: 390, now: "2026-09-26T02:50:00Z" });
   await night.page.getByRole("heading", { name: "Seu resumo" }).waitFor();
-  assert.match(await night.page.locator(".update-line").innerText(), /Próxima verificação:?\s*amanhã às 6h/);
+  assert.match(await night.page.locator(".update-line").innerText(), /Próxima verificação:?\s*amanhã às 0h15/);
   await night.page.close();
 
   // Turma sem atualização automática mantém o texto do fluxo manual, sem horários.
@@ -280,7 +280,7 @@ try {
   await manual.page.getByRole("heading", { name: "Seu resumo" }).waitFor();
   const text = await manual.page.locator(".update-line").innerText();
   assert.match(text, /Última atualização das notas/);
-  assert.doesNotMatch(text, /6h|18h|Próxima verificação/);
+  assert.doesNotMatch(text, /a cada 30 minutos|Próxima verificação/);
   await manual.page.close();
 
   console.log("UX mobile: barra inferior, cards do instrutor, médias no resumo e atualização automática em 375/390/430 px e desktop OK.");

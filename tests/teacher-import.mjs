@@ -102,8 +102,8 @@ test("E6-U1: três etapas na ordem da tarefa; antes da prévia, a 2 e a 3 dizem 
 
 test("E6-U2: contexto — a versão em vigor (data, origem, restauração) e de onde mais vêm as notas; carregando, erro e turma sem publicação", () => {
   const ctx = (values) => strip(contextOf(page(values)));
-  assert.match(ctx({}), /(hoje|amanhã) às \d+h/);
-  assert.equal(ctx({}), `Em vigor Publicação de ${time(PUBLICATION.publishedAt)} · Sincronização com o Canvas Esta turma é atualizada automaticamente pelo Canvas. A próxima verificação é ${ctx({}).match(/(hoje|amanhã) às \d+h/)[0]}. Use o envio manual só se precisar publicar antes disso ou se a atualização automática falhar.`);
+  assert.match(ctx({}), /(hoje|amanhã) às \d+h(?:15|45)/);
+  assert.equal(ctx({}), `Em vigor Publicação de ${time(PUBLICATION.publishedAt)} · Sincronização com o Canvas Esta turma é atualizada automaticamente pelo Canvas. A próxima verificação é ${ctx({}).match(/(hoje|amanhã) às \d+h(?:15|45)/)[0]}. Use o envio manual só se precisar publicar antes disso ou se a atualização automática falhar.`);
   const manual = { ...PUBLICATION, id: "p14", filename: "notas <b>.csv", publishedBy: "uid-instrutor" };
   assert.match(ctx({ report: report({ publication: manual }) }), /Publicação de .* · Envio manual notas &lt;b&gt;\.csv/);
   assert.match(page({ report: report({ publication: manual }) }), /notas &lt;b&gt;\.csv/, "nome do arquivo escapado");
@@ -194,7 +194,7 @@ test("E6-U5: atividades — na ordem do curso, com id em cada caixa; tipo, notas
 test("E6-U6: publicação — consequência, confirmação dos removidos junto do botão, motivo quando Publicar está parado e as mesmas condições de antes", () => {
   const publish = (values = {}, view = {}) => steps(page(values, view))[2];
   const ok = publish(ready());
-  assert.match(strip(ok), /^3 Publicação Publicar substitui as notas atuais da turma pelo arquivo completo da BRSA0267\. A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h\) publica uma nova versão\. Publicar atualização$/);
+  assert.match(strip(ok), /^3 Publicação Publicar substitui as notas atuais da turma pelo arquivo completo da BRSA0267\. A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h(?:15|45)\) publica uma nova versão\. Publicar atualização$/);
   assert.match(ok, /<button class="button primary" data-action="publish">Publicar atualização/);
   assert.doesNotMatch(publish(ready({}, { cohorts: [{ code: "BRSA0267", canTeach: true, autoSync: false }] })), /continua ligada/);
   // Removidos: a confirmação (o mesmo id) junto do botão; sem ela, Publicar parado com o motivo, ligado ao botão.
@@ -304,10 +304,10 @@ test("E6-U9: publicação pelo handler — a pergunta diz a turma, os alunos, o 
     const cancelled = await run(false);
     assert.deepEqual([cancelled.result, cancelled.started, calls.length], [false, [], 0], "cancelar: nada enviado, nenhum andamento");
     const [question] = asked;
-    assert.match(question, /próxima verificação \((hoje|amanhã) às \d+h\)/, "a pergunta diz o que a sincronização faz");
+    assert.match(question, /próxima verificação \((hoje|amanhã) às \d+h(?:15|45)\)/, "a pergunta diz o que a sincronização faz");
     assert.equal(question, [`Publicar as notas para 24 alunos da BRSA0267?`, "Arquivo: 2026-10-11T1450_Notas-BRSA0267.csv",
       `A publicação substitui a versão em vigor, de ${time(PUBLICATION.publishedAt)}. Os alunos passam a ver as notas deste arquivo.`,
-      `A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (${question.match(/(hoje|amanhã) às \d+h/)[0]}) publica uma nova versão.`].join("\n\n"));
+      `A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (${question.match(/(hoje|amanhã) às \d+h(?:15|45)/)[0]}) publica uma nova versão.`].join("\n\n"));
     const done = await run(true);
     assert.deepEqual([done.result, done.started], [true, [0]], "o andamento começa depois de confirmar e antes do pedido");
     assert.deepEqual(calls, [["/cohorts/BRSA0267/publish", { draftId: "d1", acknowledgeRemoved: false }]]);
