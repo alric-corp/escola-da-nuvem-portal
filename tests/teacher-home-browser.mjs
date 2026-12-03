@@ -150,7 +150,7 @@ test("TODO29: painel distingue catálogo indisponível de notas sem mudanças e 
   }
 });
 
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const isRing = (c) => !!c && c.every((v, i) => Math.abs(v - RING[i]) <= 45);
 async function ringOnScreen(page) {
   const box = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), s = getComputedStyle(a);
@@ -383,7 +383,7 @@ test("P7: situação por texto e forma, não só por cor — um anel por média 
   assert.equal(shapes["Heitor Holanda"].text, "Graduado");
   // A cor da série não muda com a situação (KC branco, LAB violeta na régua em miniatura).
   const fills = await page.evaluate(() => [...new Set([...document.querySelectorAll(".tp-row .tp-ruler i")].map((i) => `${i.closest(".tp-avg").classList.contains("is-kc") ? "kc" : "lab"} ${getComputedStyle(i).backgroundColor}`))].sort());
-  assert.deepEqual(fills, ["kc rgb(255, 255, 255)", "lab rgb(180, 156, 255)"]);
+  assert.deepEqual(fills, ["kc rgb(20, 30, 47)", "lab rgb(112, 70, 207)"]);
   // Texto para leitura assistiva junto do número abaixo da referência.
   assert.equal(await page.locator(".tp-row").nth(1).locator(".tp-avg.is-kc .tp-value").textContent(), "61,3%, abaixo da referência de 70%");
   assert.deepEqual(errors, []);
@@ -433,7 +433,7 @@ test("P9: o admin vê o mesmo painel; o aluno não tem .teacher-home", async () 
   const admin = await open({ role: "admin" });
   assert.deepEqual(await admin.page.locator(".teacher-home h1").allTextContents(), ["Painel da BRSA0267"]);
   assert.equal(await admin.page.locator(".tp-row").count(), ROSTER.length);
-  assert.match(await admin.page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+  assert.match(await admin.page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
   assert.deepEqual(admin.errors, []);
   await admin.context.close();
   const student = await open({ role: "student" });
@@ -554,7 +554,9 @@ test("Canvas: Crítico vermelho, Atenção âmbar e referência verde-água; des
     assert.deepEqual(colors.overflow, [], `${width}: novas células sem cortes`);
     assert.deepEqual(await clipped(page), [], `${width}: controles sem cortes`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator(".tp-last-activity time").first().getAttribute("aria-label").then(x=>x.endsWith("(Brasília)")), true);
+    const timestamp = page.locator(".tp-last-activity time").first();
+    assert.equal(await timestamp.getAttribute("aria-label"), null);
+    assert.match(await timestamp.ariaSnapshot(), /Brasília/, "fuso no texto acessível do horário");
     // Evidência visual opcional, com dados inteiramente fictícios e sem tokens.
     if (process.env.TEACHER_SCREENSHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.TEACHER_SCREENSHOTS, width === 1440 ? "desktop.png" : "mobile.png"), fullPage: true });
     assert.deepEqual(errors, []);

@@ -1,5 +1,42 @@
 # Direção visual do portal
 
+## Redesign V2 · Fundação visual C
+
+A entrega 1 parte de `670a4951361b` da `main`. A pesquisa compara a composição anterior em `5b84eeb` com as propostas A a D. Os protótipos C de aluno, instrutor e questão orientam a paleta, a hierarquia de superfícies e a legibilidade. A casca mantém os destinos e a composição existentes nesta etapa.
+
+| Estado na base | Evidência no código atual |
+|---|---|
+| Já implementado | Catálogo e dificuldade em `frontend/practice-content.js` e `frontend/practice-navigation.js`. Dica e conteúdo bilíngue em `frontend/pages/practice.js` e `frontend/practice-exams/`. Modo foco e menu nativo em `frontend/practice-focus.js`. |
+| Parcialmente implementado | `frontend/styles.css` já usa papéis semânticos e reflow adaptativo de navegação. `frontend/app.js` já faz gestão de foco e mede a barra inferior. A auditoria encontrou seletor de turma sem nome no celular e tabelas horizontais que precisavam de acesso por teclado. |
+| Ainda ausente | Na base, `frontend/index.html` e `frontend/styles.css` só carregavam o tema original e fontes de reserva. Os grupos recolhíveis e o acesso mobile por gaveta pertencem à próxima entrega. |
+| Dependente de revisão editorial | Os dois simulados continuam acessíveis com classificação pendente. O selo de alinhamento exige conteúdo revisado. A Biblioteca AWS depende de pesquisa e revisão próprias. |
+
+**Marca e superfície.** A navegação usa o azul institucional `#001633`. O conteúdo claro usa `#F5F7F9`, branco e `#141E2F`, com ação `#0068A4`. O escuro usa `#0E1116`, superfícies neutras e ação ciano com texto escuro. As divisórias têm menor destaque que os contornos de campos. Foco, texto sobre ação, preenchimento selecionado, sucesso, atenção, erro, informação, situações acadêmicas e séries KC/LAB têm papéis próprios. Os tokens de produção ficam em `frontend/styles.css`. O CSS e o JSON DTCG da pesquisa servem de referência, sem cópia versionada para sincronizar. A ordem de regras existente foi preservada para que estilos legados fora de camadas e declarações `!important` mantenham a precedência prevista.
+
+**Leitura.** Inter variável latino e licença SIL OFL fazem parte de `frontend/fonts/`. O navegador usa `font-display: swap`, sem preload. Os símbolos ausentes no arquivo, como `→`, `≥` e `✓`, usam a fonte de sistema. A raiz usa `100%`, com 16 px na configuração usual. Os tamanhos em `rem` e as entrelinhas por papel acompanham as preferências do navegador. As métricas, tabelas e cronômetros usam números tabulares. A densidade compacta de operação fica para a etapa dos painéis.
+
+**Aparência.** O seletor temporário no rodapé oferece Claro, Escuro e Sistema. `frontend/theme-init.js` resolve a preferência antes da folha de estilos e acompanha o sistema apenas nessa opção. A preferência explícita é local e separada entre visitante e conta autenticada. Em uma sessão conhecida, o último titular confirmado por `/me` permite antecipar o tema ao recarregar. Em um login novo, a resolução por conta ocorre após `/me`. Com armazenamento indisponível, a escolha vale na aba. A troca atualiza o atributo do documento e preserva o DOM, permitindo manter rascunhos, respostas, foco e leitura.
+
+**Release.** O pacote inclui o inicializador externo, a fonte e a licença. O `index` aponta para o inicializador do mesmo prefixo versionado dos módulos e a folha resolve a fonte por caminho relativo. O manifesto verifica os hashes e serve WOFF2 com `font/woff2`. A baseline e os ponteiros antigos continuam validados na forma original. A resposta pública consultada durante a conferência não fornecia CSP, e o teste local também verifica o inicializador sob `script-src 'self'`. Nenhuma política foi alterada. [Runbook de releases](../infra/FRONTEND-RELEASES.md)
+
+| Entrega | Estado e escopo |
+|---|---|
+| 1 — Fundação visual | Implementada para revisão. Temas, tipografia, acessibilidade e assets versionados. |
+| 2 — Componentes e navegação | Próxima etapa. Padronizar estados e componentes compartilhados, agrupar destinos e implementar recolhimento no desktop, gaveta mobile e detalhes compactos de sincronização. |
+| 3 — Painéis e operação | Melhorar composição e densidade dos painéis e vincular as cinco categorias acadêmicas ao filtro real da tabela. Preservar critérios, cobertura e dados ausentes. |
+| 4 — Experiência de estudo | Refinar simulados, catálogo, dificuldades e Guia sobre os fluxos atuais. Especificar o padrão editorial da Biblioteca AWS. Modo de leitura D adiado. |
+
+Capturas feitas em dois builds locais com a mesma demonstração e as mesmas dimensões.
+
+| Tela | Antes | Claro | Escuro |
+|---|---|---|---|
+| Aluno em 1440 × 900 | [Antes](images/redesign-v2/aluno-desktop-antes.png) | [Claro](images/redesign-v2/aluno-desktop-claro.png) | [Escuro](images/redesign-v2/aluno-desktop-escuro.png) |
+| Aluno em 390 × 844 | [Antes](images/redesign-v2/aluno-mobile-antes.png) | [Claro](images/redesign-v2/aluno-mobile-claro.png) | [Escuro](images/redesign-v2/aluno-mobile-escuro.png) |
+| Instrutor em 1440 × 900 | [Antes](images/redesign-v2/instrutor-desktop-antes.png) | [Claro](images/redesign-v2/instrutor-desktop-claro.png) | [Escuro](images/redesign-v2/instrutor-desktop-escuro.png) |
+| Simulado em 320 px e texto a 200% | | | [Reflow e foco](images/redesign-v2/simulado-320-texto-ampliado.png) |
+
+### Registro visual anterior
+
 **Status:** redesign integrado à `main` pelo PR #3 (merge commit `4126c94`, 18/10/2026), com a CI pós-merge verde
 (run `39098456702`: Backend, Frontend e Terraform). A implantação do frontend **não foi confirmada**. A publicação
 continua condicionada à resolução do risco P2, de cache misto de módulos: com `max-age=300` e arquivos sem hash no nome, o

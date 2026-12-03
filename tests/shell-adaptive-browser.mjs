@@ -31,7 +31,7 @@ const student = { id: "1", name: "Maria Teste", email: "maria.conceicao@example.
 const report = { cohort: "BRSA0267", publication: { id: "p1", publishedAt: "2026-10-09T21:00:00Z" }, updatedAt: "2026-10-10T21:04:00Z", updateKind: "canvas",
   thresholds: { kc: 70, lab: 95 }, student, history: [{ publishedAt: "2026-10-09T21:00:00Z", current: true, kc: 51.25, lab: 96.38, total: 73.81, changes: null }], focus: { activityIds: [], version: null } };
 const ROLES = { student: ["student"], admin: ["admin", "instructor"] };
-const RING = [0, 203, 221];
+const RING = [93, 217, 253]; // --nav-focus
 
 let browser, origin;
 before(async () => {

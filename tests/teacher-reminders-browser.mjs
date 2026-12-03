@@ -211,7 +211,7 @@ const clipped = (page) => page.evaluate(() => {
   return bad;
 });
 // Contorno de foco visível em volta de uma caixa (pixels da captura): a cor do anel nos quatro lados.
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const isRing = (c) => !!c && c.every((v, i) => Math.abs(v - RING[i]) <= 45);
 async function ringAround(page, selector) {
   if (!(await page.locator(selector).count())) return [`sem ${selector}`];
@@ -762,13 +762,13 @@ test("RB12: composição — a moldura só na ação (no celular, sem moldura e 
   const columns = (page, selector) => page.evaluate((s) => { const el = document.querySelector(s); return el ? getComputedStyle(el).gridTemplateColumns.split(" ").length : 0; }, selector);
   const wide = await open();
   await goBatch(wide.page);
-  assert.deepEqual(await style(wide.page, ".trem-send", ["borderTopWidth", "borderLeftWidth", "backgroundColor"]), { borderTopWidth: "1px", borderLeftWidth: "1px", backgroundColor: "rgb(8, 40, 74)" });
+  assert.deepEqual(await style(wide.page, ".trem-send", ["borderTopWidth", "borderLeftWidth", "backgroundColor"]), { borderTopWidth: "1px", borderLeftWidth: "1px", backgroundColor: "rgb(255, 255, 255)" });
   for (const plain of [".trem-summary", ".trem-message", ".trem-recipients"])
     assert.equal((await style(wide.page, plain, ["backgroundColor"]))?.backgroundColor, "rgba(0, 0, 0, 0)", `${plain}: sobre o fundo`);
   assert.ok(await columns(wide.page, ".trem-recipients .trem-names") >= 3, "nomes em colunas em 1440 px");
   wide.control.sendMode = "403";
   await send(wide.page);
-  assert.equal((await style(wide.page, ".trem-op.is-error", ["borderLeftColor"]))?.borderLeftColor, "rgb(217, 107, 120)", "erro em vermelho");
+  assert.equal((await style(wide.page, ".trem-op.is-error", ["borderLeftColor"]))?.borderLeftColor, "rgb(189, 31, 61)", "erro em vermelho");
   await wide.context.close();
   const narrow = await open({ width: 390, height: 844 });
   await goBatch(narrow.page);
@@ -778,7 +778,7 @@ test("RB12: composição — a moldura só na ação (no celular, sem moldura e 
   assert.equal(widths[0], widths[1], "Enviar na largura toda");
   narrow.control.failIds = new Set(["31000"]);
   await send(narrow.page);
-  assert.equal((await style(narrow.page, ".trem-alert", ["borderLeftColor"]))?.borderLeftColor, "rgb(242, 184, 75)", "sem confirmação em âmbar");
+  assert.equal((await style(narrow.page, ".trem-alert", ["borderLeftColor"]))?.borderLeftColor, "rgb(152, 86, 0)", "sem confirmação em âmbar");
   await narrow.context.close();
   for (const [width, count] of [[1440, 2], [390, 1]]) {
     const { context, page } = await open({ width, height: 900, view: "reminders", sender: "pendente" });

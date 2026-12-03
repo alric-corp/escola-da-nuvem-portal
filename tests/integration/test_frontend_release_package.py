@@ -105,9 +105,14 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(meta["size"], len(data))
             self.assertEqual(meta["cache_control"], "public, max-age=31536000, immutable")
         self.assertEqual(files["app.js"]["content_type"], "text/javascript; charset=utf-8")
+        self.assertEqual(files["theme-init.js"]["content_type"], "text/javascript; charset=utf-8")
         self.assertEqual(files["styles.css"]["content_type"], "text/css; charset=utf-8")
         self.assertEqual(files["logo.png"]["content_type"], "image/png")
         self.assertEqual(files["config.json"]["content_type"], "application/json")
+        self.assertEqual(files["fonts/inter-latin.woff2"]["content_type"], "font/woff2")
+        self.assertTrue((release / "fonts/inter-latin.woff2").read_bytes().startswith(b"wOF2"))
+        self.assertEqual(files["fonts/LICENSE-inter.txt"]["content_type"], "text/plain; charset=utf-8")
+        self.assertIn("SIL OPEN FONT LICENSE", (release / "fonts/LICENSE-inter.txt").read_text(encoding="utf-8"))
         document = "documents/normativa-abono-faltas.pdf"
         self.assertEqual(files[document]["content_type"], "application/pdf")
         self.assertGreater(files[document]["size"], 100)
@@ -130,6 +135,8 @@ class PackageTests(unittest.TestCase):
         build(previous, config())
         release = self.make(app=previous, sha=previous_sha, api=routes(previous))
         manifest = fr.validate_release(release, ORIGIN)
+        self.assertNotIn("theme-init.js", {f["path"] for f in manifest["files"]})
+        self.assertNotIn("theme-init.js", (release / "pointer.html").read_text(encoding="utf-8"))
         document = "documents/aula-inaugural-regras-curso.pptx"
         meta = next(f for f in manifest["files"] if f["path"] == document)
         self.assertEqual(meta["content_type"], "application/vnd.openxmlformats-officedocument.presentationml.presentation")
@@ -142,6 +149,8 @@ class PackageTests(unittest.TestCase):
         rid = release.name
         for ref in (f'href="releases/{rid}/logo.png"', f'href="releases/{rid}/styles.css"', f'src="releases/{rid}/app.js"'):
             self.assertIn(ref, pointer)
+        theme_script = f'<script src="releases/{rid}/theme-init.js"></script>'
+        self.assertLess(pointer.index(theme_script), pointer.index(f'href="releases/{rid}/styles.css"'))
         self.assertNotIn("<base", pointer)
         self.assertEqual(fr.pointer_release(pointer.encode()), rid)
         self.assertIsNone(fr.pointer_release((BASE / "frontend" / "dist" / "index.html").read_bytes()))
@@ -150,6 +159,8 @@ class PackageTests(unittest.TestCase):
                             b'<script src="app.js"></script></body></html>', rid)
         with self.assertRaises(fr.ReleaseError):
             fr.make_pointer((release / "pointer.html").read_bytes(), "nao-e-um-id")
+        with self.assertRaises(fr.ReleaseError):
+            fr.make_pointer((BASE / "frontend" / "dist" / "index.html").read_bytes(), rid, {"theme-init.js"})
 
     def test_import_graph_static_dynamic_and_reexports_must_stay_inside_the_release(self):
         assets = {"app.js": b'import { a } from "./a.js";\nconst d = await import("./pages/d.js");\n', "a.js": b'export * from "./b.js";\n',

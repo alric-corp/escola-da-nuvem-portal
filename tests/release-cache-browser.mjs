@@ -20,6 +20,7 @@ const TMP = mkdtempSync(path.join(os.tmpdir(), "release-cache-"));
 const CLONE = path.join(TMP, "clone"), OUT = path.join(TMP, "releases"), BUCKET = path.join(TMP, "bucket");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
 const config = (marker) => ({
   apiUrl: `https://api${marker}teste01.execute-api.us-east-1.amazonaws.com`,
@@ -64,8 +65,9 @@ const flatIndex = readFileSync(path.join(CLONE, "frontend/dist/index.html"));
 // R2: export nomeado novo em ui.js, importado pelo app.js (incompatível com o ui.js de R1).
 writeFileSync(path.join(CLONE, "frontend/ui.js"), readFileSync(path.join(CLONE, "frontend/ui.js"), "utf8") + '\nexport const releaseMarker = "r2";\n');
 const app = readFileSync(path.join(CLONE, "frontend/app.js"), "utf8");
-assert.ok(app.includes('import { $, admin, demo, '));
-writeFileSync(path.join(CLONE, "frontend/app.js"), app.replace("import { $, admin, demo, ", "import { $, admin, demo, releaseMarker, ")
+const uiImport = /^import \{[^}]+\} from "\.\/ui\.js";$/m;
+assert.match(app, uiImport);
+writeFileSync(path.join(CLONE, "frontend/app.js"), app.replace(uiImport, (binding) => binding.replace("{", "{ releaseMarker,"))
   .replace('import { state } from "./state.js";', 'import { state } from "./state.js";\ndocument.documentElement.dataset.releaseMarker = releaseMarker;'));
 git("commit", "--quiet", "-am", "R2: export nomeado novo");
 const R2 = prepare("main", "2");
@@ -115,7 +117,7 @@ async function open(query = "?demo=1", { stale, ready, timeout = 15000 } = {}) {
   await page.goto(`${origin}/${query}`);
   const target = ready || (query.includes("demo") ? ".demo-bar" : "#app .welcome");
   seen.booted = await page.locator(target).first().waitFor({ timeout }).then(() => true, () => false);
-  const assets = () => seen.requests.filter((p) => /\.(js|css)$/.test(p));
+  const assets = () => seen.requests.filter((p) => /\.(js|css|woff2)$/.test(p));
   const prefixes = () => [...new Set(assets().map((p) => (p.startsWith("/releases/") ? p.split("/").slice(0, 3).join("/") : "/")))];
   const configs = () => [...new Set(seen.requests.filter((p) => p.endsWith("config.json")))];
   return { context, page, seen, assets, prefixes, configs, close: () => context.close() };
@@ -191,6 +193,38 @@ test("links e imagens relativos ao documento resolvem contra a raiz", async () =
   assert.equal(await landing.page.locator('link[rel="icon"]').evaluate((l) => l.href), `${origin}/releases/${R1}/logo.png`);
   assert.deepEqual(responses.slice(before).filter((r) => r.status !== 200), [], "nenhum recurso ausente");
   await landing.close();
+});
+
+test("a release moderna aplica a aparência antes do CSS e carrega uma fonte Inter da própria versão", async () => {
+  activate(R1);
+  const run = await open();
+  try {
+    assert.ok(run.seen.booted, run.seen.errors.join("\n"));
+    const prefix = `/releases/${R1}/`;
+    const theme = await run.page.locator('script[src$="/theme-init.js"]').evaluate((script) => ({
+      src: new URL(script.src).pathname,
+      classicBlocking: !script.async && !script.defer && script.type !== "module",
+      beforeCSS: !!(script.compareDocumentPosition(document.querySelector('link[rel="stylesheet"]')) &
+        Node.DOCUMENT_POSITION_FOLLOWING),
+    }));
+    assert.deepEqual(theme, { src: prefix + "theme-init.js", classicBlocking: true, beforeCSS: true });
+    const inter = await run.page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter(({ family }) => family === "Inter").map(({ status }) => status);
+    });
+    assert.deepEqual(inter, ["loaded"]);
+    assert.deepEqual(run.seen.requests.filter((request) => /\.woff2$/.test(request)), [prefix + "fonts/inter-latin.woff2"]);
+    assert.ok(run.seen.requests.includes(prefix + "theme-init.js"));
+    const response = await run.page.request.get(origin + prefix + "fonts/inter-latin.woff2");
+    assert.equal(response.headers()["content-type"], "font/woff2");
+    assert.equal(response.headers()["cache-control"], "public, max-age=31536000, immutable");
+    const font = JSON.parse(readFileSync(path.join(releaseDir(R1), "manifest.json"), "utf8")).files
+      .find(({ path: file }) => file === "fonts/inter-latin.woff2");
+    assert.equal(createHash("sha256").update(await response.body()).digest("hex"), font.sha256);
+    assert.deepEqual(run.seen.external, []);
+  } finally {
+    await run.close();
+  }
 });
 
 test("Guia do curso sem links PDF; normativa preservada no pacote versionado e apresentação removida", async () => {

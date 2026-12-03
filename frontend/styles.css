@@ -432,6 +432,7 @@ select {
   align-items: center;
   gap: 20px;
 }
+.page-heading :is(h1, p) { overflow-wrap: anywhere; }
 .page-heading p {
   font-size: 0.8125rem;
   margin-bottom: 0;

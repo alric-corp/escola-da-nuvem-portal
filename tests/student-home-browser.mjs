@@ -97,17 +97,17 @@ try {
     assert.deepEqual(outline, ["Ver minhas atividades", "solid", "3px"]);
     // A moldura da mesma tela segue o piloto; "Minhas atividades" (Expansão 1) e "Meu histórico" (Expansão 2) têm
     // escopo próprio.
-    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
     await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
     await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
     assert.equal(await page.locator(".student-home").count(), 0);
     assert.equal(await page.locator(".student-activities").count(), 1);
-    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
     await page.getByRole("button", { name: "Meu histórico", exact: true }).click();
     await page.getByRole("heading", { name: "Meu histórico", level: 1 }).waitFor();
     assert.equal(await page.locator(".student-home, .student-activities").count(), 0);
     assert.equal(await page.locator(".student-history").count(), 1);
-    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     await context.close();
@@ -149,7 +149,7 @@ try {
     await page.getByRole("heading", { name: "Painel da BRSA0267", exact: true }).waitFor();
     assert.equal(await page.locator(".student-home").count(), 0);
     assert.equal(await page.locator(".teacher-home").count(), 1);
-    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+    assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
     assert.deepEqual(errors, []);
     await context.close();
   }

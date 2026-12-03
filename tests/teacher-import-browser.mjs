@@ -201,7 +201,7 @@ const clipped = (page) => page.evaluate(() => {
   return bad;
 });
 // Contorno de foco visível em volta de uma caixa (pixels da captura): a cor do anel nos quatro lados.
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const isRing = (c) => !!c && c.every((v, i) => Math.abs(v - RING[i]) <= 45);
 async function ringAround(page, selector) {
   if (!(await page.locator(selector).count())) return [`sem ${selector}`];

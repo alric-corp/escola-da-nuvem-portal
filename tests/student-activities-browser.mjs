@@ -50,7 +50,7 @@ const report = (list = activities) => ({ cohort: "BRSA0267", publication: { id: 
   focus: { activityIds: [], version: null } });
 // Muitos módulos e títulos longos.
 const many = () => { const list = []; for (let m = 1; m <= 8; m++) for (let i = 1; i <= 5; i++) list.push(act(`${m}${i}-MOD${m}-${i % 2 ? "KC" : "Lab"} - Gerenciamento de identidades e acessos com AWS IAM, políticas baseadas em recursos e limites de permissões (${m}.${i})`, i % 2 ? "kc" : "lab", i === 5 ? "pending" : "completed", i === 5 ? null : 60 + i * 8, `Módulo ${m} — Segurança, conformidade e governança na nuvem AWS com práticas recomendadas`, m)); return report(list); };
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 
 let browser, origin;
 before(async () => {
@@ -129,8 +129,8 @@ test("B1: a expansão vale só para Minhas atividades do aluno; o histórico tem
   const { context, page, errors } = await open();
   await toActivities(page);
   assert.equal(await page.locator(".student-activities").count(), 1);
-  assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
-  assert.match(await page.locator(".student-activities .page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+  assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
+  assert.match(await page.locator(".student-activities .page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
   await page.getByRole("button", { name: "Meu histórico", exact: true }).click();
   await page.getByRole("heading", { name: "Meu histórico", level: 1 }).waitFor();
   assert.equal(await page.locator(".student-activities").count(), 0);
@@ -165,7 +165,7 @@ test("B2: registro sem painel em volta; módulos na ordem dos dados, com régua 
   for (const x of m.modules.filter((x) => x.bar)) {
     assert.equal(x.bar.hidden, "true");
     assert.notEqual(x.bar.border, "0px", `${x.name}: régua de cobertura com contorno`);
-    assert.notEqual(x.bar.fill, "rgb(0, 175, 232)", `${x.name}: cobertura em cinza neutro, não no ciano de ação`);
+    assert.notEqual(x.bar.fill, "rgb(0, 104, 164)", `${x.name}: cobertura em cinza neutro, distinta da ação`);
   }
   for (const f of m.modules.flatMap((x) => x.flags)) {
     assert.equal(f.bg, "rgba(0, 0, 0, 0)", `"${f.text}" sem selo`);
@@ -190,21 +190,21 @@ test("B3: atividades em linhas (não cartões), sem ícone em caixa, tipo com a 
   for (const r of rows) {
     assert.equal(r.card, "rgba(0, 0, 0, 0) 0px 0px 0px", `${r.name}: linha sem caixa`);
     assert.equal(r.icon, false, `${r.name}: sem ícone em caixa`);
-    assert.equal(r.series, r.kind === "LABORATÓRIO" ? "rgb(180, 156, 255)" : "rgb(255, 255, 255)", `${r.name}: cor da série`);
+    assert.equal(r.series, r.kind === "LABORATÓRIO" ? "rgb(112, 70, 207)" : "rgb(20, 30, 47)", `${r.name}: cor da série`);
     // Só atividades liberadas (sem nota ou com nota) têm link do Canvas; dispensada e não liberada, não.
     assert.equal(r.link, !r.neutral, `${r.name}: link do Canvas na própria linha`);
   }
   const by = (name) => rows.find((r) => r.name === name);
-  assert.deepEqual([by("254-NF- KC Introdução à rede").status, by("254-NF- KC Introdução à rede").statusColor], ["Sem nota", "rgb(242, 184, 75)"]);
+  assert.deepEqual([by("254-NF- KC Introdução à rede").status, by("254-NF- KC Introdução à rede").statusColor], ["Sem nota", "rgb(152, 86, 0)"]);
   assert.ok(by("254-NF- KC Introdução à rede").statusShape, "sem nota: forma");
-  assert.deepEqual([by("226-LX-KC - Uma introdução ao Linux").status, by("226-LX-KC - Uma introdução ao Linux").statusColor], ["Sugestão de revisão", "rgb(242, 184, 75)"]);
+  assert.deepEqual([by("226-LX-KC - Uma introdução ao Linux").status, by("226-LX-KC - Uma introdução ao Linux").statusColor], ["Sugestão de revisão", "rgb(152, 86, 0)"]);
   assert.ok(by("226-LX-KC - Uma introdução ao Linux").statusShape, "revisão: forma");
-  assert.equal(by("225--Lab - Introdução ao Linux").resultShape, "rgb(0, 235, 210)", "na referência: visto verde-água");
+  assert.equal(by("225--Lab - Introdução ao Linux").resultShape, "rgb(0, 118, 84)", "na referência: visto verde-água");
   // Dispensada e não liberada aparecem pelos filtros: texto em cinza, com forma neutra.
   for (const [filter, text] of [["exempt", "Dispensada"], ["unreleased", "Não liberada"]]) {
     await page.locator(`.student-activities [data-filter="${filter}"]`).click();
     const s = await page.locator(".student-activities .activity-card .badge").first().evaluate((el) => ({ text: el.textContent, color: getComputedStyle(el).color, shape: getComputedStyle(el, "::before").content !== "none" }));
-    assert.deepEqual(s, { text, color: "rgb(185, 203, 218)", shape: true }, filter);
+    assert.deepEqual(s, { text, color: "rgb(75, 83, 94)", shape: true }, filter);
   }
   await context.close();
 });
@@ -217,7 +217,7 @@ test("B4: filtros, busca, seleção, módulos abertos/fechados e limpar filtros 
   await page.locator('.student-activities [data-filter="pending"]').click();
   assert.equal(await page.locator('.student-activities [data-filter="pending"]').getAttribute("aria-pressed"), "true");
   assert.equal(await count(), "1 atividade");
-  const marks = await page.locator(".student-activities .tab").evaluateAll((els) => els.map((el) => ({ pressed: el.getAttribute("aria-pressed"), mark: getComputedStyle(el, "::after").content !== "none" && getComputedStyle(el, "::after").backgroundColor === "rgb(0, 175, 232)" })));
+  const marks = await page.locator(".student-activities .tab").evaluateAll((els) => els.map((el) => ({ pressed: el.getAttribute("aria-pressed"), mark: getComputedStyle(el, "::after").content !== "none" && getComputedStyle(el, "::after").backgroundColor === "rgb(0, 104, 164)" })));
   assert.ok(marks.every((t) => (t.pressed === "true") === t.mark), `marca só no filtro ativo: ${JSON.stringify(marks)}`);
   await page.locator('.student-activities [data-filter="all"]').click();
   await page.getByLabel("Buscar atividade").fill("linux");

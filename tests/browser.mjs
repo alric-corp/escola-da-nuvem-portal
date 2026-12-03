@@ -182,8 +182,8 @@ try {
     path: `${previewDir}/instrutor.png`,
     fullPage: true,
   });
-  // Desktop legibility must grow with the viewport, without page overflow.
-  let previousTableSize = 0;
+  // A tipografia segue o navegador. A largura cresce até o limite de leitura do conteúdo.
+  const tableFontSize = await page.locator("table").evaluate((table) => getComputedStyle(table).fontSize);
   for (const [width, height] of [
     [1366, 768],
     [1920, 1080],
@@ -192,19 +192,18 @@ try {
   ]) {
     await page.setViewportSize({ width, height });
     const sizes = await page.evaluate(() => ({
-      table: parseFloat(
-        getComputedStyle(document.querySelector("table")).fontSize,
-      ),
+      root: getComputedStyle(document.documentElement).fontSize,
+      table: getComputedStyle(document.querySelector("table")).fontSize,
       content: document.querySelector(".main").getBoundingClientRect().width,
       overflow: document.documentElement.scrollWidth > innerWidth,
     }));
-    assert.ok(sizes.table > previousTableSize, `Text must grow at ${width}px`);
+    assert.equal(sizes.root, "16px", `Base tipográfica a ${width}px`);
+    assert.equal(sizes.table, tableFontSize, `Texto da tabela a ${width}px`);
     assert.ok(
-      sizes.content > width * 0.65,
-      `Use the available width at ${width}px`,
+      sizes.content >= Math.min(width * 0.65, 97 * 16),
+      `Largura do conteúdo até o limite de leitura a ${width}px`,
     );
     assert.equal(sizes.overflow, false, `No page overflow at ${width}px`);
-    previousTableSize = sizes.table;
     await page.screenshot({
       path: `${previewDir}/instrutor-${width}.png`,
       fullPage: true,
@@ -457,11 +456,12 @@ try {
     .getByRole("heading", { name: "Atividades sem nota registrada" })
     .waitFor();
   await adminPage.setViewportSize({ width: 390, height: 844 });
-  assert.ok(
-    await adminPage.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  );
+  const pendingWidth = await adminPage.evaluate(async () => {
+    // A casca mede a navegação adaptativa após a mudança de viewport.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return { page: document.documentElement.scrollWidth, viewport: innerWidth };
+  });
+  assert.ok(pendingWidth.page <= pendingWidth.viewport, `Pendências cabem na largura do celular: ${JSON.stringify(pendingWidth)}`);
   await adminPage.screenshot({
     path: `${previewDir}/pendencias-sem-email.png`,
     fullPage: true,

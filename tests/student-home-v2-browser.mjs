@@ -204,10 +204,10 @@ test("V2: cada série tem uma cor fixa em barra, linha, marcadores e legenda; si
   assert.notEqual(first.kc.bar, first.lab.bar, "KC e LAB com cores diferentes");
   for (const key of ["kc", "lab"]) {
     assert.notEqual(first[key].bar, first.action, `${key} não usa a cor de ação`);
-    assert.ok(![rgb("#f2b84b"), rgb("#00ebd2"), rgb("#d96b78")].includes(first[key].bar), `${key} não usa cor de situação`);
+    assert.ok(![rgb("#985600"), rgb("#007654"), rgb("#bd1f3d")].includes(first[key].bar), `${key} tem uma cor distinta das situações de atenção, sucesso e erro`);
   }
-  // Situação: âmbar abaixo, verde-água na referência (com ícone e texto, já cobertos no teste do piloto).
-  assert.deepEqual(first.status.map(([cls, color]) => [cls.match(/goal-(below|reached)/)[1], color]), [["below", rgb("#f2b84b")], ["reached", rgb("#00ebd2")]]);
+  // Situação: âmbar abaixo e verde na referência, com ícone e texto.
+  assert.deepEqual(first.status.map(([cls, color]) => [cls.match(/goal-(below|reached)/)[1], color]), [["below", rgb("#985600")], ["reached", rgb("#007654")]]);
   await context.close();
   // Situações invertidas: as cores das séries não mudam.
   const other = await open({ data: swapped });

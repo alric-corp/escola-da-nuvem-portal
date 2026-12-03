@@ -41,7 +41,7 @@ const report = { cohort: "BRSA0267", publication: { id: "p1", publishedAt: "2026
   updateKind: "canvas", thresholds: { kc: 70, lab: 95 }, student, history, focus: { activityIds: [], version: null } };
 const ROLES = { student: ["student"], instructor: ["instructor"], admin: ["admin", "instructor"] };
 const ADMIN_MENU = ["Painel", "Publicações", "Notas", "Lembretes", "Acessos", "Feedbacks", "Simulados", "Guia"];
-const RING = [0, 203, 221]; // --primary-hover, cor do contorno de foco
+const RING = [93, 217, 253]; // --nav-focus, cor do contorno na barra institucional
 
 let browser, origin;
 before(async () => {
@@ -108,6 +108,8 @@ test("A1: o seletor de turma mostra o código e o Sair continua visível, com te
   for (const o of [{ width: 320, height: 640 }, { width: 320, height: 640, text: 2 }, { width: 390, height: 844 }, { width: 390, height: 844, text: 2 },
     { width: 720, height: 450 }, { width: 640, height: 400 }, { role: "admin", width: 320, height: 640, text: 2 }]) {
     const { context, page, errors } = await open(o);
+    const cohortName = o.role === "admin" ? "Turma selecionada" : "Minha turma";
+    assert.equal(await page.getByRole("combobox", { name: cohortName, exact: true }).getAttribute("id"), "cohort", `${label(o)}: seletor nomeado pelo rótulo`);
     const m = await page.evaluate(() => {
       const sel = document.querySelector("#cohort"), s = getComputedStyle(sel), ctx = document.createElement("canvas").getContext("2d");
       ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
@@ -297,6 +299,37 @@ test("A8: o espaço no fim da página e o recuo do foco acompanham a altura real
       if (!f.ok) hidden.push(f.name);
     }
     assert.deepEqual(hidden, [], `${id}: controles sob a barra ou o degradê`);
+    await context.close();
+  }
+});
+
+test("um aviso libera a barra fixa e muda de posição quando encobre o controle focado", async () => {
+  const { context, page, errors } = await open({ width: 390, height: 844 });
+  try {
+    const guide = page.getByRole("button", { name: "Guia do curso", exact: true });
+    await guide.focus();
+    await page.evaluate(async () => {
+      const { notice } = await import("./ui.js");
+      notice("Não foi possível concluir a operação. Consulte os detalhes e tente novamente.", true);
+    });
+    const unobscured = (locator) => locator.evaluate((element) => {
+      const r = element.getBoundingClientRect();
+      return element === document.activeElement && element.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    assert.equal(await unobscured(guide), true);
+    assert.equal(await page.evaluate(() => document.querySelector("#notices").getBoundingClientRect().bottom < document.querySelector(".sidebar nav").getBoundingClientRect().top), true);
+
+    const action = page.getByRole("button", { name: "Ver minhas atividades", exact: true });
+    await action.evaluate((element) => {
+      // Força uma colisão determinística sem depender da posição do cartão na página.
+      const r = document.querySelector("#notices").getBoundingClientRect();
+      Object.assign(element.style, { position: "fixed", top: `${r.top + 4}px`, left: `${r.left + 4}px` });
+    });
+    await action.focus();
+    assert.equal(await page.locator("#notices").getAttribute("data-placement"), "top");
+    assert.equal(await unobscured(action), true);
+    assert.deepEqual(errors, []);
+  } finally {
     await context.close();
   }
 });

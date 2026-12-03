@@ -10,7 +10,7 @@ const expired = { accessToken: "old", refreshToken: "refresh", expires: Date.now
 const store = (value) => localStorage.setItem("avanca.session", JSON.stringify(value));
 
 test("renova uma única vez para chamadas simultâneas", async () => {
-  store(expired);
+  store({ ...expired, appearanceOwner: "aluno@example.test" });
   let calls = 0;
   globalThis.fetch = async (url, options) => {
     calls++;
@@ -24,6 +24,7 @@ test("renova uma única vez para chamadas simultâneas", async () => {
   assert.equal(results[0].accessToken, "new");
   assert.equal(results[1].accessToken, "new");
   assert.equal(session().refreshToken, "refresh");
+  assert.equal(session().appearanceOwner, "aluno@example.test");
 });
 
 test("não renova token ainda válido", async () => {
