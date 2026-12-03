@@ -18,6 +18,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "practice-exams/clf-c02-easy-03.js", "practice-exams/clf-c02-easy-03-locales.js",
           "practice-exams/clf-c02-easy-04.js", "practice-exams/clf-c02-easy-04-locales.js",
           "practice-exams/clf-c02-easy-05.js", "practice-exams/clf-c02-easy-05-locales.js",
+          "practice-exams/clf-c02-easy-06.js", "practice-exams/clf-c02-easy-06-locales.js",
           "practice-exams/clf-c02-hard-01.js", "practice-exams/clf-c02-hard-01-locales.js",
           "practice-exams/clf-c02-hard-02.js", "practice-exams/clf-c02-hard-02-locales.js",
           "practice-exams/clf-c02-hard-03.js", "practice-exams/clf-c02-hard-03-locales.js",
