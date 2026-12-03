@@ -116,6 +116,9 @@ const refs = {
   "iam-user-groups": { title: "Grupos de usuários do IAM", titleEn: "IAM user groups", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html" },
   "iam-users": { title: "Usuários do IAM", titleEn: "IAM users", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users.html" },
   "what-is-aws-iam-identity-center": { title: "O que é AWS IAM Identity Center", titleEn: "What is AWS IAM Identity Center", url: "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html" },
+  "iam-identity-center-external-identity-providers": { title: "Provedores de identidade externos no IAM Identity Center", titleEn: "External identity providers in IAM Identity Center", url: "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html" },
+  "amazon-cognito-overview": { title: "Visão geral do Amazon Cognito", titleEn: "Amazon Cognito overview", url: "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html" },
+  "aws-organizations-overview": { title: "Visão geral do AWS Organizations", titleEn: "AWS Organizations overview", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_introduction.html" },
   "managed-and-inline-policies": { title: "Políticas gerenciadas e políticas em linha", titleEn: "Managed and inline policies", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-vs-inline.html" },
   "what-is-aws-direct-connect": { title: "O que é AWS Direct Connect", titleEn: "What is AWS Direct Connect", url: "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html" },
   "how-aws-global-accelerator-works": { title: "Como funciona AWS Global Accelerator", titleEn: "How AWS Global Accelerator works", url: "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html" },
@@ -926,6 +929,17 @@ const questions = [
       explanation: "Políticas automáticas permitem acompanhar oscilações de acordo com métricas e limites definidos.", references: [refs["amazon-ec2-auto-scaling-overview"]] },
   ], "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html", "O dimensionamento horizontal pode distribuir a carga por vários recursos. O baixo acoplamento permite evoluir ou escalar componentes separadamente e reduz a propagação de falhas."),
     concepts: ["Escalabilidade horizontal","Baixo acoplamento"] },
+  { ...q(65, "2.3", "Uma empresa quer que os funcionários usem suas credenciais corporativas para acessar várias contas da AWS por meio de um único portal. Cada equipe deve acessar apenas as contas que lhe foram atribuídas. Qual serviço da AWS fornece esse portal e permite administrar esse acesso?", "B", [
+    { id: "A", key: "amazon-cognito", text: "Amazon Cognito",
+      explanation: "O Cognito gerencia a autenticação de usuários de aplicações web e móveis. O portal de acesso dos funcionários às contas é oferecido pelo IAM Identity Center.", references: [refs["amazon-cognito-overview"], refs["what-is-aws-iam-identity-center"]] },
+    { id: "B", key: "aws-iam-identity-center", text: "AWS IAM Identity Center",
+      explanation: "O IAM Identity Center integra o provedor de identidade corporativo e permite atribuir acesso a contas da AWS por usuário ou grupo em um único portal.", references: [refs["what-is-aws-iam-identity-center"], refs["iam-identity-center-external-identity-providers"]] },
+    { id: "C", key: "aws-organizations", text: "AWS Organizations",
+      explanation: "O AWS Organizations agrupa e governa contas. Sua integração com o IAM Identity Center permite administrar o acesso dos funcionários a essas contas.", references: [refs["aws-organizations-overview"], refs["what-is-aws-iam-identity-center"]] },
+    { id: "D", key: "aws-directory-service", text: "AWS Directory Service",
+      explanation: "O Directory Service permite usar o Microsoft Active Directory na AWS. Esse diretório pode servir como fonte de identidades para o IAM Identity Center, que fornece o portal de acesso.", references: [refs["aws-directory-service-overview"], refs["what-is-aws-iam-identity-center"]] },
+  ], "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html", "Uma instância organizacional do IAM Identity Center conecta o provedor de identidade da empresa. O administrador atribui acesso a cada conta por usuário ou grupo. Ao entrar com suas credenciais corporativas, o funcionário vê no portal as contas e as funções que lhe foram atribuídas."),
+    concepts: ["Federação de identidades","Acesso a múltiplas contas","Portal de acesso da AWS"] },
 ];
 
 const id = "clf-c02-easy-02-v1";

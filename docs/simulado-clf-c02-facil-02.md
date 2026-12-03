@@ -1,18 +1,18 @@
 # CLF-C02 · Fácil · Simulado 2
 
-O banco `clf-c02-easy-02-v1` reúne 64 questões do segundo simulado Fácil. O material recebido termina na questão 64. Cada ID local corresponde ao número da questão. Os gabaritos desta matriz usam a ordem de cadastro das alternativas. A configuração da tentativa pode sortear a ordem das questões.
+O banco `clf-c02-easy-02-v1` reúne 65 questões do segundo simulado Fácil. As questões 1 a 64 vieram do material recebido. A questão 65 foi criada para completar o banco. Cada ID local corresponde ao número da questão. Os gabaritos desta matriz usam a ordem de cadastro das alternativas. A configuração da tentativa pode sortear a ordem das questões.
 
-Revisão técnica em 2026-12-03. Cobertura de 64 enunciados e 272 alternativas em português e inglês, com uma explicação geral e destaques nos dois idiomas por questão. As 272 alternativas têm justificativa bilíngue e referência oficial específica no banco. Os marcadores da tentativa de origem foram removidos após identificar os gabaritos. A matriz registra a área temática do material recebido e a tarefa do guia CLF-C02 que corresponde ao conceito avaliado. As questões 23 e 59 servem como prática complementar, pois o guia lista AWS Billing Conductor e AWS Activate fora do escopo. [Serviços fora do escopo do CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-out-of-scope-services.html)
+Revisão técnica em 2026-12-03. Cobertura de 65 enunciados e 276 alternativas em português e inglês, com uma explicação geral e destaques nos dois idiomas por questão. As 276 alternativas têm justificativa bilíngue e referência oficial específica no banco. Os marcadores da tentativa de origem foram removidos após identificar os gabaritos. A matriz registra a área temática do material recebido e a tarefa do guia CLF-C02 que corresponde ao conceito avaliado. As questões 23 e 59 servem como prática complementar, pois o guia lista AWS Billing Conductor e AWS Activate fora do escopo. [Serviços fora do escopo do CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-out-of-scope-services.html)
 
 ## Distribuição por domínio
 
 | ID | Domínio | Questões |
 | --- | --- | ---: |
 | 1 | Conceitos de nuvem | 13 |
-| 2 | Segurança e conformidade | 16 |
+| 2 | Segurança e conformidade | 17 |
 | 3 | Tecnologia e serviços | 22 |
 | 4 | Cobrança, preços e suporte | 13 |
-| | Total | 64 |
+| | Total | 65 |
 
 ## Matriz de rastreabilidade
 
@@ -82,6 +82,7 @@ Revisão técnica em 2026-12-03. Cobertura de 64 enunciados e 272 alternativas e
 | 62 | `clf-c02-easy-02-v1/62` | AWS Analytics | 3 (3.7) | D | D | Delimita o conjunto de capacidades do Glue, pois o Athena também pode transformar dados com SQL. Atualiza Amazon QuickSight para AWS Quick Sight e registra que o S3 Select atende clientes existentes. | Catálogo de dados, Extração, transformação e carga | [Guia do AWS Glue](https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html), [Dashboards e análises no AWS Quick Sight](https://docs.aws.amazon.com/quick/latest/userguide/quick-bi.html), [Consultas com o Amazon S3 Select](https://docs.aws.amazon.com/AmazonS3/latest/userguide/selecting-content-from-objects.html) |
 | 63 | `clf-c02-easy-02-v1/63` | AWS Management & Governance | 2 (2.2) | C | C | Nomeia a operação de exclusão do RDS e distingue a identidade registrada de uma atribuição direta a uma pessoa em qualquer tipo de sessão. | Auditoria de API, Identidade da solicitação | [Registro de chamadas do Amazon RDS no CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html), [Identidade nos eventos do CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html) |
 | 64 | `clf-c02-easy-02-v1/64` | AWS Cloud Architecture & Design | 1 (1.2) | CD | CD | Explicita as metas de escalar e mudar componentes separadamente. Os distratores descrevem escolhas que não atendem diretamente às duas metas. | Escalabilidade horizontal, Baixo acoplamento | [Princípios de confiabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html), [Guia do Amazon EC2 Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html), [Dependências com baixo acoplamento](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html) |
+| 65 | `clf-c02-easy-02-v1/65` | — | 2 (2.3) | — | B | Questão inédita que avalia o acesso centralizado de funcionários a várias contas da AWS com credenciais corporativas. | AWS IAM Identity Center, Federação de identidades, Portal de acesso da AWS | [Visão geral do IAM Identity Center](https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html), [Provedores de identidade externos](https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html), [Guia CLF-C02, domínio 2](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain2.html) |
 
 ## Alterações na versão inglesa
 

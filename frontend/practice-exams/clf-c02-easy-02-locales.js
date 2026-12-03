@@ -848,4 +848,17 @@ export const locales = {
     },
     highlights: { "pt-BR": ["demanda crescente","mudar de forma independente"], en: ["handle growing demand","change independently"] },
   },
+  65: {
+    en: {
+      prompt: "A company wants employees to use their corporate credentials to access multiple AWS accounts through a single portal. Each team should be able to access only the accounts assigned to it. Which AWS service provides this portal and manages this access?",
+      options: {
+        A: ["Amazon Cognito","Cognito handles user authentication for web and mobile applications. IAM Identity Center provides the portal for employee access to AWS accounts."],
+        B: ["AWS IAM Identity Center","IAM Identity Center connects to the corporate identity provider and lets administrators assign users or groups access to AWS accounts through a single portal."],
+        C: ["AWS Organizations","AWS Organizations groups and governs accounts. Its integration with IAM Identity Center supports managing employee access to those accounts."],
+        D: ["AWS Directory Service","Directory Service enables the use of Microsoft Active Directory on AWS. That directory can serve as an identity source for IAM Identity Center, which provides the access portal."],
+      },
+      note: "An organization instance of IAM Identity Center connects to the company's identity provider. The administrator assigns account access to users or groups. When employees sign in with their corporate credentials, the portal shows their assigned accounts and roles.",
+    },
+    highlights: { "pt-BR": ["credenciais corporativas","várias contas da AWS","um único portal"], en: ["corporate credentials","multiple AWS accounts","a single portal"] },
+  },
 };
