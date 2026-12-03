@@ -33,13 +33,15 @@ test("data civil não ganha hora/fuso presumidos e valores ausentes ou inválido
   }
 });
 
-test("próxima verificação no Canvas segue os minutos 15 e 45 de Brasília", () => {
+test("próxima verificação no Canvas segue o agendamento de 15 minutos em Brasília", () => {
   for (const [at, expected] of [
-    ["2026-12-02T13:14:59Z", "hoje às 10h15"],
-    ["2026-12-02T13:15:00Z", "hoje às 10h45"],
-    ["2026-12-02T13:45:00Z", "hoje às 11h15"],
-    ["2026-12-03T02:45:00Z", "amanhã às 0h15"],
-    ["2026-12-03T03:00:00Z", "hoje às 0h15"],
+    ["2026-12-02T13:06:59Z", "hoje às 10h07"],
+    ["2026-12-02T13:07:00Z", "hoje às 10h22"],
+    ["2026-12-02T13:22:00Z", "hoje às 10h37"],
+    ["2026-12-02T13:37:00Z", "hoje às 10h52"],
+    ["2026-12-02T13:52:00Z", "hoje às 11h07"],
+    ["2026-12-03T02:52:00Z", "amanhã às 0h07"],
+    ["2026-12-03T03:00:00Z", "hoje às 0h07"],
   ]) assert.equal(nextCanvasSync(new Date(at)), expected, at);
 });
 

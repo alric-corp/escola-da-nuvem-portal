@@ -1105,13 +1105,13 @@ class AutomaticReminderWorkerTests(unittest.TestCase):
 
     def test_regular_reminders_use_the_latest_evening_slot_for_the_current_publication(self):
         self.publish(kc="1")
-        self.prepare(sync_key="SYNC_RUN#2026-10-06T22:15:00Z")
         self.prepare(sync_key="SYNC_RUN#2026-10-06T22:45:00Z")
+        self.prepare(sync_key="SYNC_RUN#2026-10-06T22:52:00Z")
         self.assertEqual(self.execute()[0]["counts"]["sent"], 1)
-        self.assertEqual(self.record()["syncKey"], "SYNC_RUN#2026-10-06T22:45:00Z")
+        self.assertEqual(self.record()["syncKey"], "SYNC_RUN#2026-10-06T22:52:00Z")
 
     def test_failed_latest_slot_blocks_reminders_even_with_an_earlier_valid_proof(self):
-        pk, key = "COHORT#BRSA0267", "SYNC_RUN#2026-10-06T22:45:00Z"
+        pk, key = "COHORT#BRSA0267", "SYNC_RUN#2026-10-06T22:52:00Z"
         self.prepare(sync_key=key)
         self.repo.put(pk, key, {**self.repo.get(pk, key), "status": "failed"})
         self.assertEqual(self.execute()[0]["reason"], "sync-invalid")

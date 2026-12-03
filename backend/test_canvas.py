@@ -482,8 +482,8 @@ class ScheduledSyncProofTests(unittest.TestCase):
         self.execute(self.event())  # tentativa atrasada não substitui a prova mais nova
         self.assertEqual(self.proof(), before)
 
-    def test_half_hour_slots_verify_grades_and_publish_only_changes(self):
-        for minute, expected in (("15", "published"), ("45", "unchanged")):
+    def test_quarter_hour_slots_verify_grades_and_publish_only_changes(self):
+        for minute, expected in (("07", "published"), ("22", "unchanged"), ("37", "unchanged"), ("52", "unchanged")):
             scheduled = f"2026-10-06T19:{minute}:00-03:00"
             at = f"2026-10-06T22:{minute}:30Z"
             self.assertEqual(self.execute(self.event(scheduled), at=at), ({"BRSA0267": expected}, []))

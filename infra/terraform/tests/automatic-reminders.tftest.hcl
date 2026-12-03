@@ -181,7 +181,7 @@ run "automatic_gate_open_schedules_disabled" {
   assert {
     condition = (
       aws_scheduler_schedule.canvas_sync.state == "ENABLED"
-      && aws_scheduler_schedule.canvas_sync.schedule_expression == "cron(15,45 * * * ? *)"
+      && aws_scheduler_schedule.canvas_sync.schedule_expression == "cron(7,22,37,52 * * * ? *)"
       && aws_scheduler_schedule.canvas_sync.schedule_expression_timezone == "America/Sao_Paulo"
       && aws_scheduler_schedule.canvas_sync.flexible_time_window[0].mode == "OFF"
       && aws_scheduler_schedule.canvas_sync.target[0].retry_policy[0].maximum_retry_attempts == 0
@@ -195,7 +195,7 @@ run "automatic_gate_open_schedules_disabled" {
         executionId = "<aws.scheduler.execution-id>", attemptNumber = "<aws.scheduler.attempt-number>"
       }
     )
-    error_message = "Canvas roda a cada 30 minutos e preserva destino, retentativas e os atributos de contexto do Scheduler."
+    error_message = "Canvas roda a cada 15 minutos e preserva destino, retentativas e os atributos de contexto do Scheduler."
   }
 
   assert {

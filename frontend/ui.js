@@ -160,15 +160,16 @@ export function notice(message, error = false) {
 }
 
 // Minutos de cada hora no agendamento do Terraform (infra/terraform/canvas-sync.tf).
-const canvasSyncMinutes = [15, 45];
-export const canvasSyncFrequency = "a cada 30 minutos";
+const canvasSyncMinutes = [7, 22, 37, 52];
+export const canvasSyncFrequency = "a cada 15 minutos";
 
 // Próximo horário de verificação em Brasília, inclusive na virada do dia.
 export function nextCanvasSync(now = new Date()) {
   const [hour, minute] = dateFormatters.clock.format(now).split(":").map(Number);
   const nextMinute = canvasSyncMinutes.find((slot) => slot > minute);
   const nextHour = hour + (nextMinute === undefined ? 1 : 0);
-  return `${nextHour === 24 ? "amanhã" : "hoje"} às ${nextHour % 24}h${nextMinute ?? canvasSyncMinutes[0]}`;
+  const displayMinute = String(nextMinute ?? canvasSyncMinutes[0]).padStart(2, "0");
+  return `${nextHour === 24 ? "amanhã" : "hoje"} às ${nextHour % 24}h${displayMinute}`;
 }
 
 // A prova descreve somente estas três etapas da sincronização acadêmica. Não é

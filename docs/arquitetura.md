@@ -18,7 +18,7 @@ Navegador ──► CloudFront ──► S3 web (index → releases/<id>/)
 
 Cognito (login) ──► Lambda "auth-trigger" (backend/auth_trigger.py): e-mail no access token
 
-EventBridge Scheduler (a cada 30 min) ──► Lambda "canvas-sync" (backend/canvas_sync.py)
+EventBridge Scheduler (a cada 15 min) ──► Lambda "canvas-sync" (backend/canvas_sync.py)
               ├──► Secrets Manager (token do Canvas)
               ├──► API do Canvas (somente leitura)
               ├──► mesma prévia/publicação do CSV (DynamoDB + S3)
@@ -38,7 +38,7 @@ EventBridge Scheduler (a cada 30 min) ──► Lambda "canvas-sync" (backend/ca
 | Diferenças entre publicações | `backend/changes.py` | Diff da turma (instrutor) e diff pessoal (aluno). |
 | Persistência | `backend/repository.py` | `transaction()` usa comparação do JSON serializado como lock otimista. |
 | Lembretes | `backend/reminders.py`, `backend/delivery.py`, `infra/terraform/reminders.tf` | Envio sem retry automático, individual ou em lote. Eventos SES gravados por `messageId`. |
-| Atualização pelo Canvas | `backend/canvas.py`, `backend/canvas_sync.py`, `infra/terraform/canvas-sync.tf` | A cada 30 minutos, para turmas com `autoSync`: lê a API do Canvas, monta o mesmo CSV da exportação e publica como o fluxo manual, sem revisão humana. Não publica se nada mudou nem se a turma vier vazia ou com menos de 80% dos alunos atuais. Também atualiza o catálogo de módulos e links (`CATALOG#<curso>`) de toda turma com curso configurado; os relatórios anotam módulo e link em cada atividade. Falha aciona alarme por e-mail. |
+| Atualização pelo Canvas | `backend/canvas.py`, `backend/canvas_sync.py`, `infra/terraform/canvas-sync.tf` | A cada 15 minutos, para turmas com `autoSync`: lê a API do Canvas, monta o mesmo CSV da exportação e publica como o fluxo manual, sem revisão humana. Não publica se nada mudou nem se a turma vier vazia ou com menos de 80% dos alunos atuais. Também atualiza o catálogo de módulos e links (`CATALOG#<curso>`) de toda turma com curso configurado; os relatórios anotam módulo e link em cada atividade. Falha aciona alarme por e-mail. |
 | Alarmes | `infra/terraform/monitoring.tf`, `infra/terraform/canvas-sync.tf` | E-mail (tópico SNS `alerts`) quando a API responde 3 ou mais erros 5xx em 15 minutos, quando o gatilho de login do Cognito falha (ninguém consegue entrar), quando o processamento de eventos do SES falha quando a atualização pelo Canvas falha e quando o token do Canvas expira em menos de 15 dias (ou a validade deixa de ser conferida). |
 | Retenção | `infra/terraform/storage.tf` | Prévias não publicadas expiram em 30 dias (tag `portal-status=draft` no S3 + TTL `expiresAt` no DynamoDB); versões antigas do bucket, em 90. |
 

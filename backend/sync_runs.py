@@ -9,7 +9,8 @@ from repository import Conflict
 
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
 SOURCE = "portal.scheduler"
-CANVAS_SYNC_MINUTES = (15, 45)
+# Os minutos 15 e 45 também identificam eventos e provas do agendamento anterior.
+KNOWN_CANVAS_SYNC_MINUTES = (7, 15, 22, 37, 45, 52)
 
 
 def utc_now():
@@ -53,7 +54,7 @@ def scheduled_context(event):
     local = scheduled.astimezone(TIMEZONE)
     execution, attempt = event.get("executionId"), event.get("attemptNumber")
     legacy_slot = local.hour in (6, 18) and local.minute == 0
-    if ((not legacy_slot and local.minute not in CANVAS_SYNC_MINUTES) or local.second or local.microsecond
+    if ((not legacy_slot and local.minute not in KNOWN_CANVAS_SYNC_MINUTES) or local.second or local.microsecond
             or not isinstance(execution, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{1,256}", execution)
             or type(attempt) is not int or attempt < 1):
         raise ValueError("Contexto agendado inválido")
@@ -71,7 +72,7 @@ def reminder_sync_keys(automatic_scheduled_for):
     """Consulta as ocorrências anteriores ao envio das 20h, em ordem decrescente."""
     local = instant(automatic_scheduled_for).astimezone(TIMEZONE)
     for hour in reversed(range(18, local.hour)):
-        for minute in reversed(CANVAS_SYNC_MINUTES):
+        for minute in reversed(KNOWN_CANVAS_SYNC_MINUTES):
             slot = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
             yield "SYNC_RUN#" + canonical_time(slot.isoformat())
     yield evening_sync_key(automatic_scheduled_for)

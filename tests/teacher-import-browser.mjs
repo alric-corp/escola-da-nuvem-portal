@@ -332,7 +332,7 @@ test("IB4: publicar — a pergunta diz turma, alunos, arquivo, versão que sai e
   await settle(page);
   assert.equal(control.dialogs.at(-1), [`Publicar as notas para 24 alunos da BRSA0267?`, `Arquivo: ${FILE}`,
     "A publicação substitui a versão em vigor, de 10/10/2026, 18:04. Os alunos passam a ver as notas deste arquivo.",
-    "A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (hoje às 15h15) publica uma nova versão."].join("\n\n"));
+    "A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (hoje às 15h07) publica uma nova versão."].join("\n\n"));
   assert.equal(await text(page.locator("#timp-publish-status")), "Publicando as notas da BRSA0267…");
   assert.equal(await active(page), "p#timp-publish-status Publicando as notas da BRSA0267…");
   const locked = () => page.evaluate(() => ({ arquivo: document.querySelector("#csv-file")?.disabled, atualizar: document.querySelector('button[form="import-form"]')?.disabled,

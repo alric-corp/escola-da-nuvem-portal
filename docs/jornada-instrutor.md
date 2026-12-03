@@ -25,7 +25,7 @@ O papel é avaliado **por turma**: a mesma conta pode ser instrutora numa turma 
 
 ## 3. Atualizar notas: sincronização ou CSV
 
-Nas turmas com `autoSync` habilitado, a consulta ao Canvas ocorre a cada 30 minutos, no horário de Brasília. O painel distingue a última verificação da última mudança nas notas. Não é necessário importar CSV semanalmente para manter essas turmas atualizadas.
+Nas turmas com `autoSync` habilitado, a consulta ao Canvas ocorre a cada 15 minutos, no horário de Brasília. O painel distingue a última verificação da última mudança nas notas. Não é necessário importar CSV semanalmente para manter essas turmas atualizadas.
 
 O fluxo manual em **Atualizar notas** (`frontend/pages/import.js`) continua disponível para turmas sem sincronização ou quando uma importação for necessária:
 
