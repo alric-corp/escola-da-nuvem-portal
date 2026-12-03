@@ -1,6 +1,8 @@
 // IDs de resposta preservados para tentativas existentes; referências junto da alternativa.
 import { q } from "./question.js";
 import { references as refs } from "./references.js";
+import { locales } from "./clf-c02-01-locales.js";
+import { withQuestionLocales } from "./localization.js";
 
 const questions = [
   q(1, "1.1", "Quais são os benefícios de usar a nuvem AWS?", "AB", [
@@ -679,12 +681,13 @@ const questions = [
   ], "https://aws.amazon.com/pt/artifact/"),
 ];
 
+const id = "clf-c02-65-v1";
 export const exam = {
-  id: "clf-c02-65-v1",
+  id,
   title: "Simulado 1",
   description: "Fundamentos e serviços da nuvem AWS",
   locale: "pt-BR",
   sourceLocale: "pt-BR",
   reviewedAt: "2026-11-06",
-  questions,
+  questions: withQuestionLocales(questions, locales, id),
 };

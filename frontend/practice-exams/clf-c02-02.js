@@ -1,6 +1,8 @@
 // IDs de resposta preservados para tentativas existentes; referências junto da alternativa.
 import { q } from "./question.js";
 import { references as refs } from "./references.js";
+import { locales } from "./clf-c02-02-locales.js";
+import { withQuestionLocales } from "./localization.js";
 
 const questions = [
   q(1, "3.5", "Qual serviço AWS pode detectar a indisponibilidade dos servidores de um site e direcionar os usuários para servidores alternativos por meio de failover de DNS?", "D", [
@@ -675,12 +677,13 @@ const questions = [
   ], "https://docs.aws.amazon.com/pt_br/wellarchitected/latest/framework/sec-design.html"),
 ];
 
+const id = "clf-c02-02-v1";
 export const exam = {
-  id: "clf-c02-02-v1",
+  id,
   title: "Simulado 2",
   description: "Cenários de arquitetura, segurança e operação",
   locale: "pt-BR",
   sourceLocale: "en",
   reviewedAt: "2026-11-06",
-  questions,
+  questions: withQuestionLocales(questions, locales, id),
 };
