@@ -109,16 +109,16 @@ export const locales = {
   },
   9: {
     en: {
-      prompt: "A data analytics company is running a proprietary batch analytics application on AWS and wants to use a storage service which would be accessed by hundreds of EC2 instances simultaneously to append data to existing files in a shared network file system. As a Cloud Practitioner, which AWS service would you suggest for this use-case?",
+      prompt: "A data analytics company is running a proprietary batch analytics application on AWS and wants to use a storage service which would be accessed by hundreds of EC2 instances simultaneously to append data to existing files in a shared network file system. The company requires a standalone file system with no associated object storage bucket. As a Cloud Practitioner, which AWS service would you suggest for this use-case?",
       options: {
         A: ["Amazon Elastic Block Store (Amazon EBS)","EBS is block storage. Multi-Attach allows up to 16 compatible Nitro instances in one AZ for supported volumes, and the workload must coordinate writes. That does not provide a managed network file system for hundreds of instances."],
         B: ["Instance Store","Instance store is temporary block storage tied to an individual EC2 host. Other instances do not mount it as one shared file system."],
         C: ["Amazon Elastic File System (Amazon EFS)","EFS provides a managed NFS file system that multiple instances can mount concurrently. Clients can use file operations, including appending data, to work with the same files."],
-        D: ["Amazon Simple Storage Service (Amazon S3)","S3 Express One Zone supports appends to objects in directory buckets, but the feature uses object storage and does not provide the requested shared NFS file semantics."],
+        D: ["Amazon Simple Storage Service (Amazon S3)","S3 Files offers shared NFS access and requires an associated S3 bucket. S3 Express One Zone also supports appending to objects in directory buckets through an object storage operation. The requirement for a standalone file system rules out both options."],
       },
-      note: "This workload needs file semantics and many concurrent clients. Amazon EFS presents a managed NFS file system that the fleet can mount. Applications still need to coordinate concurrent changes to the same file when data ordering matters.",
+      note: "This workload needs file semantics, many concurrent clients, and storage independent of a bucket. Amazon EFS provides a managed NFS file system that the fleet can mount. Applications still need to coordinate concurrent changes to the same file when data ordering matters.",
     },
-    highlights: { "pt-BR": ["centenas de instâncias EC2 acessem simultaneamente","acrescentar dados ao final de arquivos existentes","sistema de arquivos de rede compartilhado"], en: ["hundreds of EC2 instances simultaneously","append data to existing files","shared network file system"] },
+    highlights: { "pt-BR": ["centenas de instâncias EC2 acessem simultaneamente","acrescentar dados ao final de arquivos existentes","sistema de arquivos de rede compartilhado","sem bucket de objetos associado"], en: ["hundreds of EC2 instances simultaneously","append data to existing files","shared network file system","no associated object storage bucket"] },
   },
   10: {
     en: {
@@ -204,16 +204,16 @@ export const locales = {
   },
   16: {
     en: {
-      prompt: "Which of the following statements are CORRECT regarding the Availability Zone (AZ) specific characteristics of Amazon Elastic Block Store (EBS) without Multi-Attach and a Regional Amazon Elastic File System (Amazon EFS)?",
+      prompt: "Which of the following statements is CORRECT about Availability Zones (AZs) when comparing a single-AZ Amazon Elastic Block Store (EBS) volume without Multi-Attach with a Regional Amazon Elastic File System (Amazon EFS)?",
       options: {
-        A: ["EBS volume can be attached to a single instance in the same Availability Zone (AZ) whereas EFS file system can be mounted on instances across multiple Availability Zones (AZ)","A volume without Multi-Attach attaches to one instance in its own AZ. A Regional EFS file system can serve clients across AZs by exposing NFS mount targets."],
-        B: ["EBS volume can be attached to one or more instances in multiple Availability Zones (AZ) and EFS file system can be mounted on instances across multiple Availability Zones (AZ)","The EFS portion applies to a Regional file system. The EBS portion is incorrect because even EBS Multi-Attach cannot cross AZ boundaries."],
+        A: ["EBS volume can be attached to a single instance in the same Availability Zone (AZ) whereas EFS file system can be mounted on instances across multiple Availability Zones (AZ)","A single-AZ EBS volume without Multi-Attach can attach to one instance in its own AZ. A Regional EFS file system can serve clients across AZs through NFS mount targets."],
+        B: ["EBS volume can be attached to one or more instances in multiple Availability Zones (AZ) and EFS file system can be mounted on instances across multiple Availability Zones (AZ)","The EFS portion applies to a Regional file system. Attaching EBS in two AZs requires a Multi-AZ configuration, which is outside the question's scope. Only its active replica serves reads and writes."],
         C: ["EBS volume can be attached to a single instance in the same Availability Zone (AZ) and EFS file system can only be mounted on instances in the same Availability Zone (AZ)","The EBS portion fits the question's scope. Regional EFS can serve clients in several AZs, so the EFS restriction is incorrect."],
-        D: ["EBS volume can be attached to one or more instances in multiple Availability Zones (AZ) and EFS file system can be mounted on instances in the same Availability Zone (AZ)","An EFS client can mount the file system from the same AZ as a mount target. The claim that one EBS volume can attach to instances spanning several AZs is incorrect."],
+        D: ["EBS volume can be attached to one or more instances in multiple Availability Zones (AZ) and EFS file system can be mounted on instances in the same Availability Zone (AZ)","An EFS client can mount the file system from the same AZ as a mount target. The single-AZ EBS volume in the question can attach only within its own AZ."],
       },
-      note: "An EBS volume is attached to EC2 within the volume's AZ. Multi-Attach can allow several compatible instances to share a supported volume, but the same-AZ limit still applies. A Regional EFS file system is accessed over NFS using mount targets that can be created in multiple AZs.",
+      note: "A single-AZ EBS volume can attach only in its own AZ. Multi-Attach allows compatible instances in that same AZ to share a supported volume. With EBS Multi-AZ, the replica in the second AZ remains on standby until failover. Regional EFS provides NFS access through mount targets in multiple AZs.",
     },
-    highlights: { "pt-BR": ["Zona de Disponibilidade (AZ)","sem Multi-Attach","Amazon Elastic File System (Amazon EFS) Regional"], en: ["Availability Zone (AZ)","without Multi-Attach","Regional Amazon Elastic File System"] },
+    highlights: { "pt-BR": ["Zonas de Disponibilidade (AZs)","de zona única","sem Multi-Attach","Amazon Elastic File System (Amazon EFS) Regional"], en: ["Availability Zones (AZs)","single-AZ","without Multi-Attach","Regional Amazon Elastic File System"] },
   },
   17: {
     en: {
