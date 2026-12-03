@@ -11,6 +11,7 @@ import { practiceExamPath, practicePath } from "../frontend/practice-navigation.
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
 const easyExam = practiceExams.find(({ difficultyId }) => difficultyId === "easy");
+const secondEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-02-v1");
 const hardExam = practiceExams.find(({ difficultyId }) => difficultyId === "hard");
 const secondHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-02-v1");
 const thirdHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-03-v1");
@@ -406,7 +407,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "9 simulados · 585 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "10 simulados · 649 questões únicas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -461,7 +462,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
       assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), ["Em breve"]);
       assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 3);
-      assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "1 simulado · 65 questões únicas");
+      assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "2 simulados · 129 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
@@ -554,6 +555,7 @@ for (const [exam, answers, capture] of [
   [fifthHardExam, "A", "dificil-05-pratica-mobile"],
   [sixthHardExam, "CE", "dificil-06-pratica-mobile"],
   [easyExam, "C", "facil-01-pratica-mobile"],
+  [secondEasyExam, "C", "facil-02-pratica-mobile"],
 ]) test(`${exam.title} (${exam.difficultyId}) corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
   const c = await open({ requestedPath: `clf-c02/${exam.difficultyId}`, width: 390, height: 844 }), { page } = c;
   try {
@@ -621,8 +623,9 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
       assert.equal(await page.locator("#practice-setup, .practice-attempt-meta").count(), 0);
       const entries = page.locator("[data-practice-entry]");
       if (screen === "Fácil") {
-        assert.equal(await entries.count(), 1);
-        assert.equal(practicePath(new URL(await entries.first().getAttribute("href"), origin).search), practiceExamPath(easyExam));
+        const links = await entries.evaluateAll((elements) => elements.map((element) => element.href));
+        assert.deepEqual(links.map((href) => practicePath(new URL(href).search)),
+          [practiceExamPath(easyExam), practiceExamPath(secondEasyExam)]);
       } else {
         assert.equal(await entries.count(), 0);
       }
