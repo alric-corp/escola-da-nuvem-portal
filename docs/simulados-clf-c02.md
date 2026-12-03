@@ -1,10 +1,24 @@
-# Simulados AWS Cloud Practitioner CLF-C02
+# Catálogo de Simulados AWS
 
-A área **Simulados AWS** reúne dois conjuntos independentes de 65 questões, totalizando 130 questões com resoluções em PT-BR. O Simulado 1 é o conjunto originalmente fornecido em português; o Simulado 2 foi traduzido do material em inglês. A numeração de 1 a 65 e as letras são próprias de cada conjunto. As respostas e o desempenho pessoal do material original não integram o banco compartilhado.
+Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** é a certificação disponível nesta entrega, com dois simulados e 130 questões únicas em português. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
-O seletor **Simulado** define o conjunto usado na prática, no exame e na revisão. Cada simulado tem sua própria tentativa em andamento e seu histórico de até 20 tentativas por conta e navegador. Trocar de conjunto e recarregar preservam essas tentativas, sem misturar questões que tenham o mesmo número.
+Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
-Ao iniciar ou repetir um teste, a etapa **Escolha seu modo de teste** oferece duas opções. No **modo de prática**, a seleção pode ser alterada até acionar **Confirmar resposta**. A correção aparece somente depois dessa confirmação: uma alternativa nas questões simples ou duas nas questões de seleção dupla. No **modo de exame**, o usuário responde a todas as perguntas antes de consultar a correção completa. Respostas confirmadas na prática ficam bloqueadas; no exame, podem ser alteradas até a conclusão.
+## Inventário do Cloud Practitioner
+
+| Simulado | ID persistido | Questões únicas | Conceitos de nuvem | Segurança e conformidade | Tecnologia e serviços da nuvem | Cobrança, preços e suporte | Dificuldade |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Classificação pendente |
+| Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Classificação pendente |
+| Total | | 130 | 27 | 41 | 44 | 18 | |
+
+Cada banco usa os IDs 1 a 65. O Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta 130 ocorrências, cada uma com uma identidade distinta de banco e questão.
+
+A revisão registrada abaixo cobre gabaritos, tradução, explicações e referências. A classificação por dificuldade e o alinhamento editorial com o exame ainda estão pendentes. Os dois simulados podem ser iniciados e retomados em **Simulados com classificação pendente**. Os níveis **Fácil**, **Intermediário**, **Difícil** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo classificado.
+
+## Modos, tempo e pontuação
+
+Ao iniciar ou refazer um simulado, **Escolha seu modo de teste** oferece duas opções. No **modo de prática**, o aluno pode ajustar sua seleção até acionar **Confirmar resposta**. A correção fica visível após confirmar uma alternativa nas questões simples ou duas nas questões de seleção dupla. Respostas confirmadas ficam bloqueadas. No **modo de exame**, o aluno pode alterar suas respostas até concluir a tentativa, quando a correção completa fica disponível. Os dois modos podem ser usados em qualquer dificuldade com conteúdo.
 
 O **limite de tempo** padrão é de **90 minutos** nos dois modos. O controle **Estender tempo** abre as opções **1,5× (135 minutos)**, **2× (180 minutos)** e **Sem limite de tempo**. Desativar o controle restaura o padrão de 90 minutos. A configuração escolhida é gravada com a tentativa e mostrada no histórico e no resultado.
 
@@ -54,25 +68,37 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `frontend/practice-content.js` | Catálogo dos conjuntos e dados comuns da certificação e dos domínios. Não contém questões. |
+| `frontend/practice-content.js` | Cadastro de certificações, categorias, dificuldades, bancos e simulados. Valida as associações e calcula os totais. |
 | `frontend/practice-exams/clf-c02-01.js` | Metadados e 65 questões do Simulado 1. |
 | `frontend/practice-exams/clf-c02-02.js` | Metadados e 65 questões traduzidas do Simulado 2. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
 | `docs/simulados-referencias.json` | Registro editorial com seções e trechos conferidos das fontes. |
 
-Para acrescentar um conjunto:
+### Cadastrar uma certificação
 
-1. Crie um arquivo em `frontend/practice-exams/`, exportando `exam` com `id` estável e exclusivo, título, descrição, idioma, data de revisão e `questions`.
-2. Importe o conjunto em `frontend/practice-content.js` e acrescente-o a `practiceExams`.
-3. Inclua o novo módulo na lista explícita de arquivos de `scripts/build_frontend.py`; o teste de arquitetura verifica os módulos alcançáveis pelo catálogo.
-4. Confira gabarito, tradução e referências e execute os testes abaixo.
+1. Acrescente um registro a `certifications` em `frontend/practice-content.js` com `id` estável, `title`, `shortTitle`, `categoryId`, descrição, símbolo neutro e `code` conferido no guia oficial. Registre a categoria em `practiceCategories` se ela for nova.
+2. Use `available: false` para mostrar **Em breve**. Cadastre `domains` com os identificadores usados nas questões e, quando disponíveis, os pesos oficiais. `guideUrl` e `scoreNote` são opcionais.
+3. Passe para `available: true` depois de cadastrar pelo menos um simulado disponível com questões válidas da própria certificação.
 
-Os IDs numéricos das questões são locais a cada simulado. O motor usa também o ID do conjunto para localizar o enunciado e o gabarito. Contagens, filtros e pontuação vêm do conjunto registrado, sem concatenar os bancos numa lista única. Alterar o título não exige mudar o ID; mudar o ID criará outro histórico.
+### Cadastrar e classificar um simulado
+
+1. Cadastre as questões no formato de `question.js` sob `frontend/practice-exams/`. Importe o módulo em `practice-content.js` e inclua o caminho na lista de `scripts/build_frontend.py` para publicação estática.
+2. Em `banks`, registre o banco com `id`, `certificationId` e `questions`. Numere as questões com IDs estáveis e únicos naquele banco. Para reutilizar questões em outro simulado, use o mesmo `bankId`.
+3. Em `exams`, adicione `id` exclusivo, `certificationId`, `bankId`, `title`, `description` e `difficultyId`. Use `questionIds` para selecionar, sem duplicatas, as questões daquele banco. A ausência de `questionIds` usa o banco inteiro. Conteúdos que ainda não devem abrir tentativas podem usar `available: false`. A duração vem de `minutes` no simulado, na certificação ou do padrão de 90 minutos, nessa ordem.
+4. Associe `easy`, `intermediate`, `hard` ou `very-hard` após revisar os itens e o conjunto. A configuração dos nomes, descrições e ordem fica em `practiceLevels`. Use `difficultyId: null` quando a revisão estiver pendente. O catálogo conta cada par `bankId` e ID da questão uma vez, mesmo se ela participar de vários simulados.
+
+Atribua a dificuldade pela interpretação exigida, pela proximidade das alternativas e pelos conceitos envolvidos. Fácil cobre conceitos diretos. Intermediário exige interpretar cenários e requisitos contextualizados. Difícil pede distinções entre serviços próximos. Muito difícil combina requisitos e alternativas plausíveis dentro do mesmo escopo de certificação. Revise o raciocínio necessário em vez de usar o tamanho do enunciado, a quantidade de alternativas ou o tipo de seleção como critério.
+
+Use `alignedWithExam: true` somente em simulados `intermediate` com revisão editorial que sustente estilo, complexidade e distribuição pelos domínios do guia. Registre a revisão junto ao conteúdo. O cartão indica **Alinhado com a prova** quando todos os simulados disponíveis daquele nível tiverem essa validação.
 
 ## Persistência e integração
 
-O portal mantém a tentativa atual e até 20 tentativas concluídas de cada simulado em `localStorage`, em chave própria por e-mail de conta e conjunto. A seleção de simulado também é associada à conta. O Simulado 1 preserva a chave e o identificador anteriores para recuperar os registros já existentes. Não há sincronização entre dispositivos. A demonstração mantém os dados apenas em memória. Se o navegador impedir a gravação, a interface informa que o progresso dura somente enquanto a página estiver aberta.
+O portal mantém a tentativa atual e até 20 tentativas concluídas de cada simulado em `localStorage`, em chave própria por e-mail de conta e conjunto. O Simulado 1 preserva a chave original sem sufixo. A demonstração mantém os dados apenas em memória. Se o navegador impedir a gravação, a interface informa que o progresso dura somente enquanto a página estiver aberta.
+
+A URL guarda a certificação, a dificuldade e o simulado, como em `?simulados=clf-c02/unclassified/clf-c02-65-v1`. Ao abrir o link, recarregar ou voltar pelo navegador, o portal reconstrói o contexto e lê o progresso da conta autenticada. A trilha de navegação liga cada etapa à página anterior. Os cartões mostram tentativa em andamento, último e melhor percentual e total de conclusões a partir do histórico retido de cada simulado.
+
+Para preservar tentativas, mantenha o ID do simulado, os IDs das questões e alternativas, os gabaritos, o conjunto de referências e os limites de tempo da versão publicada. Atualizações de título ou dificuldade mantêm a chave de armazenamento. Se uma nova versão mudar o conjunto, o gabarito ou a duração, cadastre outro ID e mantenha a versão anterior acessível para retomada e leitura do histórico original.
 
 O relógio usa um prazo absoluto; navegar, fechar a aba ou recarregar não reinicia o tempo escolhido. Ao retomar uma tentativa expirada, o resultado é concluído com as respostas salvas. O histórico não duplica a conclusão quando o relógio e uma ação acontecem próximos. Tentativas salvas antes da configuração de tempo preservam o comportamento original: 90 minutos no exame e sem limite na prática. Registros inválidos ou de outra versão do banco são descartados antes da correção.
 
@@ -80,20 +106,24 @@ A página funciona sem matrícula ou publicação acadêmica. Alunos, instrutore
 
 O prazo de uma tentativa de outro conjunto continua correndo. Ao selecioná-lo novamente, o portal verifica o prazo e conclui a tentativa se ele tiver expirado.
 
-O catálogo, os arquivos dos simulados, `practice-focus.js` (navegação modal), `practice.js` (regras), `handlers/practice.js` (operações e persistência) e `pages/practice.js` (apresentação) são incluídos pelo build estático, sem dependências novas. O CSS está na seção 42, sob `.practice-page`. A publicação segue o fluxo existente de PR, CI e release.
+O build estático inclui o cadastro, as questões, `practice-navigation.js` (rotas), `practice-catalog.js` (cartões e navegação contextual), `practice-focus.js` (navegação modal), `practice.js` (regras), `handlers/practice.js` (operações e persistência) e `pages/practice.js` (apresentação). O CSS está na seção 42, sob `.practice-page`. A publicação segue o fluxo existente de PR, CI e release.
 
 ## Validação local
 
 ```sh
+npm ci
+npx playwright install chromium
 npm test
+npm run openapi:check
+npm run build
 npm run test:browser
 ```
 
-Os testes usam dados e identidades fictícios. Cobrem seleção múltipla, correção, filtros, histórico, retomada, expiração, separação por conta, armazenamento indisponível, release em subdiretório e layout em celular e com texto ampliado. Para explorar manualmente, sirva `frontend/dist`, abra `?demo=1` e escolha **Simulados AWS**.
+Os testes usam dados e identidades fictícios. Cobrem disponibilidade, contadores, rotas, seleção múltipla, correção, filtros, histórico, retomada, expiração, separação por conta, armazenamento indisponível, release em subdiretório e layout em desktop, tablet e celular, com teclado e texto ampliado. Para explorar manualmente, sirva `frontend/dist`, abra `?demo=1` e escolha **Simulados AWS**. Atualize as expectativas de inventário e de cartões quando publicar novo conteúdo.
 
 ## Experiência da tentativa
 
-A jornada é **escolha do simulado → configuração → tentativa → confirmação/correção → confirmação da conclusão → resultado/revisão**. Os cartões usam os nomes neutros **Modo de prática** e **Modo de exame**, inclusive no primeiro acesso. O botão de configuração inicia **Iniciar prática** ou **Iniciar exame**; **Nova tentativa** aparece quando existe resultado concluído daquele simulado. **Retomar tentativa** conserva o mesmo identificador, respostas, marcações, ordem e prazo.
+A partir da lista de uma dificuldade, **Iniciar simulado** abre a configuração de prática ou exame. **Refazer simulado** aparece quando há histórico concluído e nenhuma tentativa em andamento. **Continuar simulado** conserva o identificador, as respostas, as marcações, a ordem e o prazo. **Consultar resultado** abre a última conclusão, e a página do simulado lista as demais tentativas salvas.
 
 O modo foco é calculado pela tela e pela tentativa válida em andamento. Iniciar ou retomar recolhe a navegação e libera sua largura. O enunciado e as alternativas mantêm uma largura de leitura limitada. A configuração, a lista e o resultado usam a navegação normal.
 
@@ -137,7 +167,7 @@ O formato anterior de `q` continua aceito. Alternativas legadas sem referência 
 
 O CI valida estrutura, IDs/chaves, associação após reordenação, cobertura e formato de URLs usando os dados locais, sem depender da disponibilidade da AWS. O registro editorial contém 179 fontes, seções consultadas e trechos curtos. Essa conferência de conteúdo é distinta de verificar HTTP 200.
 
-Nenhum gabarito ou identificador de simulado mudou nesta entrega. A resolução D da questão 26 do Simulado 2 ganhou a precisão **GWLB opera na camada 3**, conforme o manual de Gateway Load Balancer. Caso uma revisão futura altere o gabarito, publique outro identificador de versão e mantenha a versão anterior carregável para seus históricos, em vez de reinterpretar respostas antigas.
+O catálogo carrega os mesmos gabaritos e identificadores já publicados. Na revisão editorial das alternativas, a resolução D da questão 26 do Simulado 2 ganhou a precisão **GWLB opera na camada 3**, conforme o manual de Gateway Load Balancer. Alterações futuras de gabarito exigem outro identificador de versão e acesso à versão anterior para o histórico correspondente.
 
 Limitação editorial específica: o manual oficial de **App2Container** continua em inglês mesmo no endereço com prefixo `pt_br`. O título do link informa **em inglês**. A página de produto redireciona para AWS Transform, por isso foi mantido o manual específico. CDK e X-Ray usam manuais em português em vez de páginas de produto sem tradução ou com redirecionamento. O manual do Amazon Connect usa o nome atual **Connect Customer** e documenta a equivalência com o nome legado usado nas questões.
 
@@ -147,6 +177,9 @@ As imagens usam sessão, turma, nome e e-mail fictícios dos testes de navegador
 
 | Estado | Desktop | Celular |
 | --- | --- | --- |
+| Catálogo de certificações | [Desktop](images/simulados-catalogo/catalog-desktop.png) | [Foundational](images/simulados-catalogo/catalog-mobile.png) · [Associate](images/simulados-catalogo/catalog-associate-mobile.png) |
+| Dificuldades Cloud Practitioner | [Desktop](images/simulados-catalogo/levels-desktop.png) | — |
+| Simulados com classificação pendente | — | [Celular](images/simulados-catalogo/exams-mobile.png) |
 | Tentativa em foco | [Desktop](images/simulados-experiencia/focus-desktop.png) | [Celular](images/simulados-experiencia/focus-mobile.png) |
 | Correção no cartão | [Desktop](images/simulados-experiencia/feedback-desktop.png) | [Celular](images/simulados-experiencia/feedback-mobile.png) |
 | Menu sobreposto | — | [Menu](images/simulados-experiencia/menu-mobile.png) |

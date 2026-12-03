@@ -8,6 +8,7 @@ import * as remindersHandlers from "./handlers/reminders.js";
 import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
+import { practiceHref, practicePath } from "./practice-navigation.js";
 import { $, admin, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, roleLabel, sessionContext, studentViewBanner, teacher } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
@@ -883,6 +884,14 @@ async function boot() {
         resetStudentFilters();
       } else forgetStudentView();
     }
+    const requestedPractice = practicePath(location.search);
+    if (!state.studentView && (requestedPractice !== null || state.view === "practice")) {
+      state.view = "practice";
+      if (!wasSignedIn || personOf(me) !== person || !state.practice) {
+        practiceHandlers.navigate(requestedPractice ?? "");
+        if (requestedPractice === null) history.replaceState({}, "", practiceHref(""));
+      }
+    }
     if (!state.cohorts.some((c) => c.code === state.code)) {
       state.code = state.cohorts[0]?.code || "";
       if (!["course-guide", "practice"].includes(state.view)) state.view = "overview";
@@ -1121,6 +1130,7 @@ const actions = {
   "demo-role": async () => {
     demoRole = demoRole === "student" ? "instructor" : "student";
     api.setTransport((await import("./demo.js")).demoAPI(demoRole));
+    if (practicePath(location.search) !== null) history.replaceState({}, "", practiceHref(null));
     state.view = "overview";
     state.filter = "all";
     state.search = "";
@@ -1192,7 +1202,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 function focusPractice(destination) {
-  const selector = { explanation: "#practice-explanation", confirm: "#practice-confirm-title" }[destination];
+  const selector = { explanation: "#practice-explanation", confirm: "#practice-confirm-title", heading: ".practice-page h1" }[destination];
   const target = destination === "question" ? $("#practice-question-title") || $("#practice-result-title") || $(".practice-page h1") : selector && $(selector);
   target?.setAttribute("tabindex", "-1");
   target?.focus({ preventScroll: true });
@@ -1201,13 +1211,81 @@ function focusPractice(destination) {
 function updatePracticeClock() {
   const tick = practiceHandlers.tick();
   if (state.view !== "practice" || !tick) return;
-  if (tick.expired) { render(); focusPractice("question"); }
+  if (tick.expired) {
+    render();
+    if (tick.focusResult) focusPractice("question");
+  }
   else if ($("#practice-clock")) $("#practice-clock").textContent = tick.remaining;
 }
 setInterval(updatePracticeClock, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updatePracticeClock(); });
 window.addEventListener("pageshow", updatePracticeClock);
+
+function visitPractice(path, { push = false, entry, resultId } = {}) {
+  if (!state.me || state.studentView || state.classReport) return;
+  const previous = practicePath(location.search);
+  if (push && path !== previous) {
+    if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+    history.pushState({}, "", practiceHref(path));
+  }
+  state.view = "practice";
+  practiceHandlers.navigate(path);
+  const destination = entry && practiceHandlers.action(entry, resultId);
+  if (!destination) render();
+  focusPractice(destination || "heading");
+}
+
+function selectPortalView(view, button) {
+  const previousView = state.view;
+  if (view === "practice") return visitPractice("", { push: true });
+  if (previousView === "practice" && practicePath(location.search) !== null)
+    history.pushState({ portalView: view }, "", practiceHref(null));
+  const returning = ["student-pending", "reminders-batch", "activity-overview"].includes(previousView) && view === "overview";
+  if (previousView === "overview" && view === "activity-overview")
+    state.teacherFilters = { search: state.search, filter: state.filter, sort: state.sort, canvasActivityFilter: state.canvasActivityFilter };
+  state.view = view;
+  state.search = "";
+  state.activityKind = "all";
+  state.activityModule = "all";
+  state.filter = button?.dataset.activityFilter || (button?.dataset.pending ? "pending" : "all");
+  if (returning && state.teacherFilters) Object.assign(state, state.teacherFilters);
+  if (view === "course-guide") {
+    if (previousView !== "course-guide") state.guideTab = "rules";
+    render();
+    $("main h1")?.scrollIntoView({ block: "start" });
+  } else if (view === "feedback") {
+    // Página de origem: só a última tela antes do Feedback (valores aceitos pelo backend).
+    if (previousView !== "feedback") state.feedbackOrigin = ["course-guide", "practice"].includes(previousView) ? "" : state.code ? previousView : "onboarding";
+    state.feedbackSent = false;
+    feedbackChecked = feedbackFailure = feedbackPicked = null;
+    busy(button, () => feedbackHandlers.loadMine());
+  } else if (view === "admin-feedback") {
+    state.adminFeedback.selectedId = null;
+    busy(button, () => adminFeedbackHandlers.load(true));
+  } else if (view === "access") busy(button, accessHandlers.loadAccess);
+  else if (state.view === "reminders") busy(button, remindersHandlers.loadSender);
+  else if (state.code && !state.report && view !== "import") busy(button, loadReport);
+  else render();
+}
+
+window.addEventListener("popstate", () => {
+  if (!state.me || state.studentView || state.classReport) return;
+  const path = practicePath(location.search);
+  if (path !== null) visitPractice(path);
+  else if (state.view === "practice") {
+    const view = history.state?.portalView;
+    const exists = [...document.querySelectorAll(".sidebar nav button[data-view]")].some((button) => button.dataset.view === view);
+    selectPortalView(exists && view !== "practice" ? view : "overview");
+  }
+});
 document.addEventListener("click", (event) => {
+  const practiceLink = event.target.closest("a[data-practice-route]");
+  if (practiceLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+      && state.me && !state.studentView && !state.classReport) {
+    event.preventDefault();
+    const { practiceRoute, practiceEntry, practiceResult } = practiceLink.dataset;
+    return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult });
+  }
   const button = event.target.closest("button");
   if (!button) return;
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
@@ -1280,37 +1358,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.studentPending)
     return busy(button, () => remindersHandlers.loadPending(button.dataset.studentPending));
   if (button.dataset.view) {
-    const previousView = state.view;
-    const returning = ["student-pending", "reminders-batch", "activity-overview"].includes(state.view) && button.dataset.view === "overview";
-    if (state.view === "overview" && button.dataset.view === "activity-overview")
-      state.teacherFilters = { search: state.search, filter: state.filter, sort: state.sort, canvasActivityFilter: state.canvasActivityFilter };
-    state.view = button.dataset.view;
-    state.search = "";
-    state.activityKind = "all";
-    state.activityModule = "all";
-    state.filter = button.dataset.activityFilter || (button.dataset.pending ? "pending" : "all");
-    if (returning && state.teacherFilters) Object.assign(state, state.teacherFilters);
-    if (state.view === "practice" && !state.studentView) {
-      render();
-      $("main h1")?.scrollIntoView({ block: "start" });
-    } else if (state.view === "course-guide") {
-      if (previousView !== "course-guide") state.guideTab = "rules";
-      render();
-      $("main h1")?.scrollIntoView({ block: "start" });
-    } else if (state.view === "feedback") {
-      // Página de origem: só a última tela antes do Feedback (valores aceitos pelo backend).
-      if (previousView !== "feedback") state.feedbackOrigin = ["course-guide", "practice"].includes(previousView) ? "" : state.code ? previousView : "onboarding";
-      state.feedbackSent = false;
-      feedbackChecked = feedbackFailure = feedbackPicked = null;
-      busy(button, () => feedbackHandlers.loadMine());
-    } else if (state.view === "admin-feedback") {
-      state.adminFeedback.selectedId = null;
-      busy(button, () => adminFeedbackHandlers.load(true));
-    } else if (state.view === "access") busy(button, accessHandlers.loadAccess);
-    else if (state.view === "reminders") busy(button, remindersHandlers.loadSender);
-    else if (state.code && !state.report && state.view !== "import")
-      busy(button, loadReport);
-    else render();
+    selectPortalView(button.dataset.view, button);
     return;
   }
   if (button.dataset.filter) {
@@ -1570,7 +1618,8 @@ async function start() {
     const requestedCohort = new URLSearchParams(location.search).get("turma");
     if (requestedCohort && /^[A-Z0-9-]{3,32}$/.test(requestedCohort))
       localStorage.setItem("avanca.pending-cohort", requestedCohort);
-    await callback(config);
+    const practiceAfterLogin = await callback(config);
+    if (typeof practiceAfterLogin === "string") history.replaceState({}, "", practiceHref(practiceAfterLogin));
     api.configure({ config, onSessionExpired: expireSession });
     if (session() && config.apiUrl) {
       await boot();

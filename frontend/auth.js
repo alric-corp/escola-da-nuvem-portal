@@ -29,9 +29,10 @@ export async function login(config) {
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
     ),
   );
+  const practicePath = new URLSearchParams(location.search).get("simulados");
   localStorage.setItem(
     flowKey,
-    JSON.stringify({ verifier, state, nonce, created: Date.now() }),
+    JSON.stringify({ verifier, state, nonce, created: Date.now(), practicePath }),
   );
   const url = new URL("/oauth2/authorize", config.authDomain);
   url.search = new URLSearchParams({
@@ -97,6 +98,7 @@ export async function callback(config) {
       expires: Date.now() + tokens.expires_in * 1000,
     }),
   );
+  return flow.practicePath;
 }
 export async function validSession(config) {
   const current = session();

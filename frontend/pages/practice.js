@@ -1,15 +1,18 @@
 import { state } from "../state.js";
 import { demo, e, heading } from "../ui.js";
-import { practiceDomains, practiceExamById, practiceExams, practiceMetadata } from "../practice-content.js";
-import { formatRemaining, practiceResult, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
+import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
+import { practiceBreadcrumbs, practiceCatalogPage } from "../practice-catalog.js";
+import { formatRemaining, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
 import { isOfficialReference } from "../practice-exams/question.js";
 
 const button = (action, label, kind = "secondary", value = "", extra = "") => `<button type="button" class="button ${kind}" data-practice-action="${action}" data-practice-value="${e(value)}" ${extra}>${label}</button>`;
 const sourceLink = (question) => isOfficialReference({ title: "Complemento", url: question.source }) ? `<a class="text-link practice-complement" href="${e(question.source)}" target="_blank" rel="noopener noreferrer">Documentação complementar da questão (abre em nova aba)</a>` : "";
 const date = (stamp) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(stamp);
 const modeLabel = (attempt) => attempt.mode === "exam" ? "Modo de exame" : "Modo de prática";
-const timeLabel = (minutes) => minutes === null ? "Sem limite de tempo" : `${minutes} minutos${minutes === 90 ? " (padrão)" : ""}`;
-const domainTitle = (id) => practiceDomains.find((domain) => domain.id === id)?.title || "";
+const timeLabel = (minutes, standard) => minutes === null ? "Sem limite de tempo"
+  : `${minutes.toLocaleString("pt-BR")} minutos${minutes === standard ? " (padrão)" : ""}`;
+const examContext = (exam, certification) => [certification.code, exam.title].filter(Boolean).map(e).join(" · ");
+const backToExam = () => button("home", "Voltar ao simulado");
 const selectedLabel = (attempt, question) => (attempt.answers[question.id] || []).join(" + ") || "Nenhuma alternativa";
 
 function confirmation(ui, result) {
@@ -17,38 +20,41 @@ function confirmation(ui, result) {
   const discard = ui.confirm === "discard";
   return `<section class="practice-confirm" aria-labelledby="practice-confirm-title"><h2 id="practice-confirm-title" tabindex="-1">${discard ? "Descartar esta tentativa?" : "Concluir a tentativa?"}</h2><p>${discard ? "As respostas desta tentativa serão descartadas. Seu histórico de tentativas concluídas será preservado." : `${result.unanswered} de ${result.total} questões estão sem uma resposta completa. Questões incompletas contam como erro; não há crédito parcial.`}</p><div class="practice-actions">${button(discard ? "discard" : "finish", discard ? "Descartar tentativa" : "Concluir e ver resultado", "primary")}${button("cancel", "Continuar respondendo")}</div></section>`;
 }
-function home(ui) {
+function examPage(ui) {
   const active = ui.model.current && !ui.model.current.completedAt ? ui.model.current : null;
-  const exam = practiceExamById(ui.examId), questions = exam.questions;
-  return `${heading("CLF-C02", "Simulados AWS", "Pratique para o AWS Certified Cloud Practitioner com questões e resoluções comentadas.")}
-    <div class="practice-exam-picker"><label for="practice-exam">Simulado<select id="practice-exam" data-practice-setting="exam">${practiceExams.map((item) => `<option value="${e(item.id)}"${item.id === exam.id ? " selected" : ""}>${e(item.title)} · ${item.questions.length} questões</option>`).join("")}</select></label><p>${e(exam.description)} · Português (Brasil)</p></div>
-    <dl class="practice-facts"><div><dt>Questões neste simulado</dt><dd>${questions.length} <span>questões</span></dd></div><div><dt>Conteúdo</dt><dd>${practiceDomains.length} <span>domínios</span></dd></div><div><dt>Tempo padrão</dt><dd>${practiceMetadata.minutes} <span>minutos</span></dd></div></dl>
-    ${active ? `<section class="practice-resume" aria-labelledby="practice-resume-title"><div><h2 id="practice-resume-title">Você tem uma tentativa em andamento</h2><p>${modeLabel(active)} · ${practiceResult(active).answered} de ${active.questionIds.length} questões respondidas${active.deadline ? active.timerVisible === false ? " · Tempo oculto. A contagem continua." : ` · ${formatRemaining(remainingSeconds(active))} restantes` : " · Sem limite de tempo"}.</p></div><div class="practice-actions">${button("resume", "Retomar tentativa", "primary")}${button("request-discard", "Descartar tentativa")}</div></section>${confirmation(ui, practiceResult(active))}` : ""}
-    <section class="practice-launch" aria-labelledby="practice-launch-title"><h2 id="practice-launch-title">Pronto para praticar?</h2><p>Escolha seu modo de teste e defina o limite de tempo antes de começar.</p>${button("setup", ui.model.history.length ? "Nova tentativa" : "Configurar simulado", "primary", "", active ? "disabled" : "")}</section>
-    <section class="practice-section" aria-labelledby="practice-domains-title"><h2 id="practice-domains-title">O que você vai praticar</h2><p>Os pesos abaixo são os do guia do exame. A distribuição deste banco segue o material fornecido.</p><ul class="practice-domains">${practiceDomains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${questions.filter((question) => question.domain === domain.id).length} questões no banco</span></div><span>${domain.weight}% <small>do exame</small></span></li>`).join("")}</ul><a class="text-link" href="${practiceMetadata.guideUrl}" target="_blank" rel="noopener noreferrer">Ver guia oficial CLF-C02 (abre em nova aba)</a></section>
-    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => { const result = practiceResult(attempt); return `<li><div><strong>${modeLabel(attempt)} · ${result.correct}/${result.total} acertos (${result.percent}%)</strong><span>${date(attempt.completedAt)} · Brasília · ${timeLabel(timeLimitFor(attempt))}${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`; }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : state.practice?.storageError ? "O navegador não permitiu salvar seu progresso. Ele ficará disponível somente enquanto esta página estiver aberta." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
+  const { exam, certification, level } = ui.route, { domains } = certification, questions = exam.questions;
+  const guide = certification.guideUrl && isOfficialReference({ title: certification.title, url: certification.guideUrl });
+  return `${heading([certification.code, level.title].filter(Boolean).map(e).join(" · "), e(exam.title), e(exam.description))}
+    <dl class="practice-facts"><div><dt>Questões neste simulado</dt><dd>${questions.length} <span>questões</span></dd></div><div><dt>Conteúdo</dt><dd>${new Set(questions.map(({ domain }) => domain)).size} <span>domínios</span></dd></div><div><dt>Tempo padrão</dt><dd>${exam.minutes} <span>minutos</span></dd></div></dl>
+    ${active ? `<section class="practice-resume" aria-labelledby="practice-resume-title"><div><h2 id="practice-resume-title">Você tem uma tentativa em andamento</h2><p>${modeLabel(active)} · ${practiceResult(active).answered} de ${active.questionIds.length} questões respondidas${active.deadline ? active.timerVisible === false ? " · Tempo oculto. A contagem continua." : ` · ${formatRemaining(remainingSeconds(active))} restantes` : " · Sem limite de tempo"}.</p></div><div class="practice-actions">${button("resume", "Continuar simulado", "primary")}${button("request-discard", "Descartar tentativa")}</div></section>${confirmation(ui, practiceResult(active))}`
+      : `<div class="practice-launch">${button("setup", ui.model.history.length ? "Refazer simulado" : "Iniciar simulado", "primary")}</div>`}
+    <section class="practice-section" aria-labelledby="practice-domains-title"><h2 id="practice-domains-title">O que você vai praticar</h2><ul class="practice-domains">${domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${questions.filter((question) => question.domain === domain.id).length} questões no banco</span></div>${Number.isFinite(domain.weight) ? `<span>${domain.weight}% <small>do exame oficial</small></span>` : ""}</li>`).join("")}</ul>${guide ? `<a class="text-link" href="${e(certification.guideUrl)}" target="_blank" rel="noopener noreferrer">Ver guia oficial ${e(certification.code)} (abre em nova aba)</a>` : ""}</section>
+    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => { const result = practiceResult(attempt); return `<li><div><strong>${modeLabel(attempt)} · ${result.correct}/${result.total} acertos (${result.percent}%)</strong><span>${date(attempt.completedAt)} · Brasília · ${timeLabel(timeLimitFor(attempt), exam.minutes)}${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`; }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
 }
 function setupPage(ui) {
-  const exam = practiceExamById(ui.examId);
-  const setup = ui.setup, minutes = !setup.extended ? 90 : setup.time === "none" ? null : Number(setup.time);
+  const { exam, certification } = ui.route;
+  const [standard, extended, doubled] = practiceTimeLimits(exam.id);
+  const setup = ui.setup, minutes = !setup.extended ? standard : setup.time === "none" ? null : Number(setup.time);
+  const domains = certification.domains.filter(({ id }) => exam.questions.some((question) => question.domain === id));
   const poolCount = setup.questionIds?.length || exam.questions.filter((question) => setup.mode === "exam" || setup.domain === "all" || question.domain === setup.domain).length;
   const count = setup.mode === "exam" || setup.count === "all" ? poolCount : Math.min(poolCount, Number(setup.count));
-  return `${heading(`CLF-C02 · ${e(exam.title)}`, "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : "Configure sua próxima tentativa antes de começar.", button("home", "Voltar aos simulados"))}
+  return `${heading(examContext(exam, certification), "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : "Configure sua próxima tentativa antes de começar.", backToExam())}
     <form id="practice-setup" class="practice-setup">
       <fieldset class="practice-mode-picker"><legend>Modo de teste</legend><div class="practice-modes">${[
         ["study", "Modo de prática", "Responda às questões e consulte as explicações após confirmar cada resposta."],
         ["exam", "Modo de exame", "Responda às questões e consulte o resultado e as explicações ao finalizar."],
       ].map(([mode, title, description]) => `<label class="practice-mode-choice" for="practice-mode-${mode}"><input type="radio" id="practice-mode-${mode}" name="mode" value="${mode}" data-practice-setting="mode" aria-describedby="practice-mode-${mode}-description"${setup.mode === mode ? " checked" : ""}><span class="practice-mode-copy"><strong>${title}</strong><span id="practice-mode-${mode}-description">${description}</span></span></label>`).join("")}</div></fieldset>
-      <fieldset class="practice-time-settings"><legend>Limite de tempo</legend><p class="practice-time-limit">${timeLabel(minutes)}</p>
+      <fieldset class="practice-time-settings"><legend>Limite de tempo</legend><p class="practice-time-limit">${timeLabel(minutes, standard)}</p>
         <label class="practice-time-switch" for="practice-extend"><span>Estender tempo</span><input type="checkbox" role="switch" id="practice-extend" name="extended" data-practice-setting="extended" aria-controls="practice-time-options" aria-checked="${setup.extended}"${setup.extended ? " checked" : ""}></label>
         <div id="practice-time-options" class="practice-time-options"${setup.extended ? "" : " hidden"}>${[
-          ["135", "1,5× o tempo (135 min)"], ["180", "2× o tempo (180 min)"], ["none", "Sem limite de tempo"],
+          [String(extended), `1,5× o tempo (${extended.toLocaleString("pt-BR")} min)`],
+          [String(doubled), `2× o tempo (${doubled.toLocaleString("pt-BR")} min)`], ["none", "Sem limite de tempo"],
         ].map(([time, label]) => `<label class="practice-time-option" for="practice-time-${time}"><input id="practice-time-${time}" type="radio" name="time" value="${time}" data-practice-setting="time"${setup.time === time ? " checked" : ""}${setup.extended ? "" : " disabled"}><span>${label}</span></label>`).join("")}</div>
         <p class="practice-time-help">Quando há limite de tempo, o relógio continua ao sair da tela ou recarregar.</p>
       </fieldset>
-      <section class="practice-custom-settings" aria-labelledby="practice-custom-title"${setup.mode === "study" && !setup.questionIds ? "" : " hidden"}><h2 id="practice-custom-title">Questões da prática</h2><div class="practice-fields"><label for="practice-domain">Domínio<select id="practice-domain" name="domain" data-practice-setting="domain"><option value="all"${setup.domain === "all" ? " selected" : ""}>Todos os domínios</option>${practiceDomains.map((domain) => `<option value="${domain.id}"${setup.domain === domain.id ? " selected" : ""}>${e(domain.title)}</option>`).join("")}</select></label><label for="practice-count">Quantidade de questões<select id="practice-count" name="count" data-practice-setting="count">${[["10", "Até 10 questões"], ["20", "Até 20 questões"], ["all", "Todas as disponíveis"]].map(([value, label]) => `<option value="${value}"${setup.count === value ? " selected" : ""}>${label}</option>`).join("")}</select></label></div><label class="practice-checkbox"><input id="practice-shuffle" name="shuffle" type="checkbox" data-practice-setting="shuffle"${setup.shuffle ? " checked" : ""}> Embaralhar questões</label></section>
-      <p class="practice-setup-summary" role="status">${count} questões · ${modeLabel(setup)} · ${timeLabel(minutes)}</p>
-      ${button("start", setup.mode === "exam" ? "Iniciar exame" : "Iniciar prática", "primary")}
+      <section class="practice-custom-settings" aria-labelledby="practice-custom-title"${setup.mode === "study" && !setup.questionIds ? "" : " hidden"}><h2 id="practice-custom-title">Questões da prática</h2><div class="practice-fields"><label for="practice-domain">Domínio<select id="practice-domain" name="domain" data-practice-setting="domain"><option value="all"${setup.domain === "all" ? " selected" : ""}>Todos os domínios</option>${domains.map((domain) => `<option value="${e(domain.id)}"${setup.domain === domain.id ? " selected" : ""}>${e(domain.title)}</option>`).join("")}</select></label><label for="practice-count">Quantidade de questões<select id="practice-count" name="count" data-practice-setting="count">${[["10", "Até 10 questões"], ["20", "Até 20 questões"], ["all", "Todas as disponíveis"]].map(([value, label]) => `<option value="${value}"${setup.count === value ? " selected" : ""}>${label}</option>`).join("")}</select></label></div><label class="practice-checkbox"><input id="practice-shuffle" name="shuffle" type="checkbox" data-practice-setting="shuffle"${setup.shuffle ? " checked" : ""}> Embaralhar questões</label></section>
+      <p class="practice-setup-summary" role="status">${count} questões · ${modeLabel(setup)} · ${timeLabel(minutes, standard)}</p>
+      ${button("start", setup.mode === "exam" ? "Iniciar exame" : "Iniciar prática", "primary", "", count ? "" : "disabled")}
     </form>`;
 }
 function answerSummary(attempt, question) {
@@ -72,15 +78,17 @@ function explanations(attempt, question) {
 }
 function attemptPage(ui) {
   const attempt = ui.model.current;
-  if (!attempt) return home(ui);
+  if (!attempt) return examPage(ui);
   if (attempt.completedAt) return resultPage(ui, attempt);
+  const { exam, certification } = ui.route;
   const question = questionById(attempt.questionIds[attempt.index], attempt.examId), selected = attempt.answers[question.id] || [];
+  const domain = certification.domains.find(({ id }) => id === question.domain);
   const checked = attempt.checked.includes(question.id), flagged = attempt.flagged.includes(question.id);
   const result = practiceResult(attempt), index = attempt.index;
-  return `${heading("CLF-C02", attempt.mode === "exam" ? "Simulado em andamento" : "Modo de prática", `${practiceExamById(attempt.examId)?.title || "Simulado"} · ${result.answered} de ${result.total} questões com resposta completa.`, button("home", "Voltar aos simulados"))}
+  return `${heading(e(certification.code), attempt.mode === "exam" ? "Simulado em andamento" : "Modo de prática", `${e(exam.title)} · ${result.answered} de ${result.total} questões com resposta completa.`, backToExam())}
     <div class="practice-attempt-meta"><p>${modeLabel(attempt)} · Questão ${index + 1} de ${result.total}</p>${attempt.deadline ? `<div class="practice-time-display"><label class="practice-time-switch" for="practice-show-time"><span>Mostrar tempo</span><input id="practice-show-time" type="checkbox" role="switch" data-practice-setting="timerVisible" aria-controls="practice-clock-region" aria-checked="${attempt.timerVisible !== false}"${attempt.timerVisible !== false ? " checked" : ""}></label><p class="practice-timer" id="practice-clock-region"${attempt.timerVisible === false ? " hidden" : ""}><span>Tempo restante</span><strong id="practice-clock" role="timer" aria-live="off">${formatRemaining(remainingSeconds(attempt))}</strong></p><p id="practice-time-hidden" role="status"${attempt.timerVisible !== false ? " hidden" : ""}>Tempo oculto. A contagem continua.</p></div>` : `<p>Sem limite de tempo</p>`}</div><progress class="practice-progress" max="${result.total}" value="${result.answered}" aria-label="Questões com resposta completa">${result.answered} de ${result.total}</progress>
     ${confirmation(ui, result)}
-    <section class="practice-question" aria-labelledby="practice-question-title"><p class="practice-question-context">Questão ${question.id} do banco${attempt.mode === "study" ? ` · ${e(domainTitle(question.domain))}` : ""}</p><h2 id="practice-question-title" tabindex="-1">${e(question.prompt)}</h2>
+    <section class="practice-question" aria-labelledby="practice-question-title"><p class="practice-question-context">Questão ${question.id} do banco${attempt.mode === "study" && domain ? ` · ${e(domain.title)}` : ""}</p><h2 id="practice-question-title" tabindex="-1">${e(question.prompt)}</h2>
       ${checked ? `<section id="practice-explanation" class="practice-feedback" tabindex="-1" aria-labelledby="practice-feedback-title"><h3 id="practice-feedback-title">${sameAnswers(question, selected) ? "Resposta correta" : "Vamos revisar esta questão"}</h3>${answerSummary(attempt, question)}</section>` : ""}
       <fieldset class="practice-options" aria-describedby="practice-selection-hint"><legend class="sr-only">Alternativas da questão ${question.id}</legend><p id="practice-selection-hint">${question.correct.length === 1 ? "Selecione uma alternativa." : `Selecione ${question.correct.length} alternativas. Todas devem estar corretas para pontuar.`}</p>${question.options.map((option) => alternativeCard(question, option, selected, { graded: checked, interactive: true, disabled: checked || (question.correct.length > 1 && selected.length === question.correct.length && !selected.includes(option.id)) })).join("")}</fieldset>
       <div class="practice-question-actions">${attempt.mode === "study" ? button("check", checked ? "Resposta confirmada" : "Confirmar resposta", "primary", "", `id="practice-check-answer"${checked ? ' aria-disabled="true"' : selected.length !== question.correct.length ? " disabled" : ""}`) : ""}${button("flag", flagged ? "Marcada para revisar" : "Marcar para revisar", "secondary", "", `aria-pressed="${flagged}"`)}</div>
@@ -91,16 +99,21 @@ function attemptPage(ui) {
 }
 function resultPage(ui, supplied) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
-  if (!attempt?.completedAt) return home(ui);
+  if (!attempt?.completedAt) return examPage(ui);
+  const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
-  return `${heading(`CLF-C02 · ${e(practiceExamById(attempt.examId)?.title || "Simulado")}`, "Resultado da tentativa", `${modeLabel(attempt)} concluído em ${date(attempt.completedAt)} (Brasília) · ${timeLabel(timeLimitFor(attempt))}.`, button("home", "Voltar aos simulados"))}
+  return `${heading(examContext(exam, certification), "Resultado da tentativa", `${modeLabel(attempt)} concluído em ${date(attempt.completedAt)} (Brasília) · ${timeLabel(timeLimitFor(attempt), exam.minutes)}.`, backToExam())}
     <section class="practice-result" aria-labelledby="practice-result-title"><div><h2 id="practice-result-title" tabindex="-1">${result.correct} de ${result.total} questões corretas</h2><p>${result.incorrect} para revisar${result.unanswered ? `, incluindo ${result.unanswered} sem resposta completa` : ""}.${attempt.timedOut ? " O tempo do simulado terminou e a tentativa foi concluída automaticamente." : ""}</p></div><strong class="practice-score">${result.percent}<span>% de acertos</span></strong></section>
-    <p class="practice-score-note">Este percentual mede o seu treino. A nota oficial usa uma escala de 100 a 1.000, com aprovação a partir de 700; não há conversão direta entre esse percentual e a nota do exame.</p>
+    <p class="practice-score-note">Este percentual mede os acertos no treino.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}</div>
     ${ids.length ? `<div class="practice-review">${ids.map((id) => { const question = questionById(id, attempt.examId); return `<details><summary><span>Questão ${id} · ${sameAnswers(question, attempt.answers[id]) ? "Correta" : "Revisar"}</span>${e(question.prompt)}</summary><div class="practice-review-body">${explanations(attempt, question)}</div></details>`; }).join("")}</div>` : `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
 export function practicePage(ui) {
   if (!ui || !state.me || state.studentView) return "";
-  return `<div class="practice-page">${ui.storageError && ui.screen !== "home" ? `<p class="practice-content-note" role="status">Seu progresso não pôde ser salvo neste navegador. Mantenha esta página aberta.</p>` : ""}${ui.screen === "setup" ? setupPage(ui) : ui.screen === "attempt" ? attemptPage(ui) : ui.screen === "result" ? resultPage(ui) : home(ui)}</div>`;
+  const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado" }[ui.screen];
+  const content = ui.route.exam ? practiceBreadcrumbs(ui.route, step) +
+    (ui.screen === "setup" ? setupPage(ui) : ui.screen === "attempt" ? attemptPage(ui)
+      : ui.screen === "result" ? resultPage(ui) : examPage(ui)) : practiceCatalogPage(ui);
+  return `<div class="practice-page">${ui.storageError ? `<p class="practice-content-note" role="status">Seu progresso não pôde ser salvo neste navegador. Mantenha esta página aberta.</p>` : ""}${content}</div>`;
 }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { defaultPracticeExamId, practiceDomains, practiceExams } from "../frontend/practice-content.js";
+import { createPracticeCatalog, defaultPracticeExamId, pendingPracticeLevel, practiceCertifications, practiceContentCount,
+  practiceDomains, practiceExams, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
+import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { isOfficialReference, q } from "../frontend/practice-exams/question.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
@@ -9,6 +11,75 @@ import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, pra
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
 const start = (options = {}) => { const model = freshPractice(); startPractice(model, { shuffle: false, ...options }, now, () => .25); return model; };
+
+test("Cloud Practitioner tem 130 questões e dois simulados com classificação pendente", () => {
+  assert.deepEqual(practiceCertifications.map(({ code, categoryId, available }) => [code, categoryId, available]), [
+    ["CLF-C02", "foundational", true], ["AIF-C01", "foundational", false],
+    ["SAA-C03", "associate", false], ["DVA-C03", "associate", false],
+  ]);
+  assert.deepEqual(practiceLevels.map(({ id, order }) => [id, order]), [
+    ["easy", 1], ["intermediate", 2], ["hard", 3], ["very-hard", 4],
+  ]);
+  const legacy = practiceExamsFor("clf-c02", pendingPracticeLevel.id);
+  assert.deepEqual(legacy.map(({ id }) => id), ["clf-c02-65-v1", "clf-c02-02-v1"]);
+  assert.deepEqual(practiceContentCount(legacy), { exams: 2, questions: 130 });
+  for (const level of practiceLevels) assert.deepEqual(practiceExamsFor("clf-c02", level.id), []);
+  for (const cert of practiceCertifications.filter(({ available }) => !available))
+    assert.deepEqual(practiceExamsFor(cert.id), []);
+});
+
+const fixtureCatalog = () => structuredClone({
+  certifications: practiceCertifications.slice(0, 2),
+  banks: [{ id: "shared-bank", certificationId: "clf-c02", questions: practiceQuestions.slice(0, 3) }],
+  exams: [
+    { id: "test-easy", certificationId: "clf-c02", bankId: "shared-bank", difficultyId: "easy", questionIds: [1, 2] },
+    { id: "test-intermediate", certificationId: "clf-c02", bankId: "shared-bank", difficultyId: "intermediate", questionIds: [2, 3] },
+  ],
+});
+test("o catálogo resolve subconjuntos de um mesmo banco e conta a questão repetida uma vez", () => {
+  const config = fixtureCatalog(), { exams } = createPracticeCatalog(config);
+  assert.deepEqual(exams.map(({ difficultyId, questions }) => [difficultyId, questions.map(({ id }) => id)]),
+    [["easy", [1, 2]], ["intermediate", [2, 3]]]);
+  assert.equal(exams[0].questions[1], exams[1].questions[0]);
+  assert.deepEqual(practiceContentCount(exams), { exams: 2, questions: 3 });
+});
+test("validação recusa referências inválidas, conteúdo vazio e classificação inconsistente", () => {
+  for (const [change, expected] of [
+    [(data) => data.certifications.push(data.certifications[0]), /Certificação com identificador inválido ou repetido/],
+    [(data) => data.banks.push(data.banks[0]), /Banco com identificador inválido ou repetido/],
+    [(data) => data.exams.push(data.exams[0]), /Simulado com identificador inválido ou repetido/],
+    [(data) => { data.banks[0].questions[1].id = 1; }, /Questão inválida ou repetida/],
+    [(data) => { data.banks[0].questions[1].domain = "999"; }, /Questão inválida ou repetida/],
+    [(data) => { data.banks[0].certificationId = "inexistente"; }, /Banco sem certificação válida/],
+    [(data) => { data.exams[0].certificationId = "aif-c01"; }, /Banco de outra certificação/],
+    [(data) => { data.exams[0].bankId = "inexistente"; }, /Banco de outra certificação ou inexistente/],
+    [(data) => { data.exams[0].difficultyId = "inexistente"; }, /Dificuldade inválida/],
+    [(data) => { data.exams[0].questionIds = [1, 1]; }, /Referências de questões inválidas ou repetidas/],
+    [(data) => { data.exams[0].questionIds = [4]; }, /Referências de questões inválidas ou repetidas/],
+    [(data) => { data.exams[0].questionIds = []; }, /Simulado disponível sem questões/],
+    [(data) => { data.exams[0].alignedWithExam = true; }, /Recomendação incompatível/],
+    [(data) => { data.certifications[1].available = true; }, /certificação disponível precisa ter um simulado/],
+  ]) {
+    const config = fixtureCatalog();
+    change(config);
+    assert.throws(() => createPracticeCatalog(config), expected);
+  }
+});
+test("rota de simulado é independente de OAuth e recusa certificação, nível e associação inválidos", () => {
+  const path = practiceExamPath(practiceExams[0]);
+  assert.equal(practicePath("?code=cognito&state=pkce"), null);
+  const href = practiceHref(path, "https://portal.test/release/?demo=1#main-content");
+  assert.equal(practicePath(new URL(href, "https://portal.test").search), path);
+  assert.equal(practiceHref(null, "https://portal.test" + href), "/release/?demo=1");
+  assert.equal(resolvePracticeRoute(path).exam.id, defaultPracticeExamId);
+  assert.equal(resolvePracticeRoute("clf-c02/easy").exams.length, 0);
+  for (const [route, screen] of [["aif-c01/easy", "catalog"], ["desconhecida", "catalog"],
+    ["clf-c02/desconhecida", "certification"], [`clf-c02/easy/${defaultPracticeExamId}`, "level"], [path + "/extra", "level"]]) {
+    const resolved = resolvePracticeRoute(route);
+    assert.equal(resolved.screen, screen);
+    assert.ok(resolved.message && !resolved.exam);
+  }
+});
 
 test("130 questões e 542 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
   assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 130);
@@ -251,11 +322,12 @@ test("tentativas ficam separadas por conta; armazenamento indisponível mantém 
   const { state } = await import("../frontend/state.js"), handlers = await import("../frontend/handlers/practice.js");
   handlers.configure({ render() {} });
   Object.assign(state, { view: "practice", studentView: null, practice: null, me: { email: "one@example.test" } });
+  const openFirst = () => handlers.navigate(practiceExamPath(practiceExams[0]));
   const begin = () => { handlers.action("setup"); handlers.setting("shuffle", false); handlers.setting("count", "10"); handlers.action("start"); };
-  begin(); handlers.answer("A");
+  openFirst(); begin(); handlers.answer("A");
   assert.deepEqual(state.practice.model.current.answers[1], ["A"]);
-  state.me = { email: "two@example.test" }; assert.equal(handlers.view().model.current, null);
-  state.me = { email: "one@example.test" }; assert.deepEqual(handlers.view().model.current.answers[1], ["A"]);
+  state.me = { email: "two@example.test" }; assert.equal(openFirst().model.current, null);
+  state.me = { email: "one@example.test" }; assert.deepEqual(openFirst().model.current.answers[1], ["A"]);
   handlers.action("resume");
   assert.equal(state.practice.model.current.checked.length, 0, "não revela explicações com seleção dupla incompleta");
   assert.equal(handlers.answer("B"), undefined);
@@ -269,41 +341,42 @@ test("tentativas ficam separadas por conta; armazenamento indisponível mantém 
   state.studentView = { studentId: "101" }; assert.equal(handlers.view(), null);
   state.studentView = null; state.practice = null;
   globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-  begin(); handlers.answer("A");
+  openFirst(); begin(); handlers.answer("A");
   assert.equal(state.practice.storageError, true); assert.deepEqual(state.practice.model.current.answers[1], ["A"]);
 });
-test("trocar de simulado preserva tentativas, históricos e seleção na própria conta", async () => {
+test("trocar de simulado preserva tentativas, históricos e a seleção da rota na própria conta", async () => {
   globalThis.location = { hostname: "portal.test", search: "" };
   const storage = new Map();
   globalThis.localStorage = { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) };
   const { state } = await import("../frontend/state.js"), handlers = await import("../frontend/handlers/practice.js");
   handlers.configure({ render() {} });
   Object.assign(state, { view: "practice", studentView: null, practice: null, me: { email: "multi@example.test" } });
+  const openExam = (index) => handlers.navigate(practiceExamPath(practiceExams[index]));
   const begin = () => { handlers.action("setup"); handlers.setting("shuffle", false); handlers.setting("count", "10"); handlers.action("start"); };
-  begin(); handlers.answer("A"); handlers.answer("B");
+  openExam(0); begin(); handlers.answer("A"); handlers.answer("B");
   const firstId = state.practice.model.current.id;
-  handlers.action("home"); handlers.setting("exam", practiceExams[1].id);
+  openExam(1);
   assert.equal(state.practice.model.current, null);
   begin(); handlers.answer("D");
   assert.equal(practiceResult(state.practice.model.current).correct, 1);
-  handlers.action("home"); handlers.setting("exam", defaultPracticeExamId);
+  openExam(0);
   assert.equal(state.practice.model.current.id, firstId);
   assert.deepEqual(state.practice.model.current.answers[1], ["A", "B"]);
   assert.equal(practiceResult(state.practice.model.current).correct, 1);
   handlers.action("resume"); handlers.action("request-finish"); handlers.action("finish");
   assert.equal(state.practice.model.history.length, 1);
-  handlers.action("home"); handlers.setting("exam", practiceExams[1].id);
+  openExam(1);
   assert.deepEqual(state.practice.model.current.answers[1], ["D"]);
   assert.equal(state.practice.model.history.length, 0);
   handlers.action("resume"); handlers.action("request-finish"); handlers.action("finish");
   state.practice = null;
-  assert.equal(handlers.view().examId, practiceExams[1].id, "retoma o simulado selecionado após recarga");
+  assert.equal(openExam(1).examId, practiceExams[1].id, "a rota identifica o simulado após recarga");
   assert.equal(state.practice.model.history.length, 1);
   assert.equal(practiceResult(state.practice.model.history[0]).correct, 1);
-  handlers.setting("exam", defaultPracticeExamId);
+  openExam(0);
   assert.equal(state.practice.model.history.length, 1);
   assert.equal(practiceResult(state.practice.model.history[0]).correct, 1);
   state.me = { email: "another@example.test" };
-  assert.equal(handlers.view().model.history.length, 0);
+  assert.equal(openExam(0).model.history.length, 0);
   assert.equal(state.practice.examId, defaultPracticeExamId);
 });

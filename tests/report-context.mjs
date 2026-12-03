@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import { practicePath } from "../frontend/practice-navigation.js";
 const app = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
 const source = (name, async = false) => {
   const match = app.match(new RegExp(`^${async ? "async " : ""}function ${name}\\([^]*?^\\}`, "m"));
@@ -86,21 +87,21 @@ function boots({ holdCohorts = false } = {}) {
     const d = deferred(); cohortCalls.push(d); return d.promise;
   } } };
   const reset = { invalidateReads() {}, resetForUser: (id) => resets.push(id), resetDraftsForUser: (id) => resets.push(id), discardDrafts() {}, hasUnpublishedCsv: () => false };
-  return new Function("h", `
+  return new Function("h", "practicePath", `
     const { state, api, calls, cohortCalls, reset, resets } = h;
     let bootRequest = 0, reportRequest = 0, sessionGeneration = 0, importFailure = null;
     const remindersHandlers = reset, feedbackHandlers = reset, importHandlers = reset, adminFeedbackHandlers = reset;
     const demo = false, config = {}, studentViews = ["overview", "course-guide"];
     const render = () => {}, publicPage = () => {}, clearSession = () => {}, saveContext = () => {};
     const admin = () => false, teacher = () => false, personOf = (me) => me?.userId || "";
-    const localStorage = { getItem: () => null, removeItem() {} }, location = { assign() {} };
+    const localStorage = { getItem: () => null, removeItem() {} }, location = { assign() {}, search: "" };
     const forgetStudentView = () => { state.studentView = null; }, logout = () => {}, confirm = () => true;
     const loadReport = async () => { state.report = { owner: state.me.email }; };
     ${source("expireSession")}
     ${source("signOut")}
     ${source("boot", true)}
     return { state, calls, cohortCalls, resets, boot, expire: expireSession, logout: signOut };
-  `)({ state, api, calls, cohortCalls, reset, resets });
+  `)({ state, api, calls, cohortCalls, reset, resets }, practicePath);
 }
 test("boot: resposta /me antiga não substitui usuário e relatório do boot mais recente", async () => {
   const h = boots(), a = h.boot(), b = h.boot();

@@ -1,0 +1,37 @@
+import { pendingPracticeLevel, practiceCertificationById, practiceExamsFor, practiceLevels } from "./practice-content.js";
+
+const queryKey = "simulados";
+export const practicePath = (search) => new URLSearchParams(search).get(queryKey);
+export const practiceExamPath = (exam) => [exam.certificationId, exam.difficultyId ?? pendingPracticeLevel.id, exam.id].join("/");
+
+export function practiceHref(path, current = location.href) {
+  const url = new URL(current);
+  if (path === null) url.searchParams.delete(queryKey);
+  else url.searchParams.set(queryKey, path);
+  url.hash = "";
+  return url.pathname + url.search;
+}
+
+export function resolvePracticeRoute(path = "") {
+  const catalog = { screen: "catalog", path: "" };
+  if (!path) return catalog;
+
+  const [certificationId, levelId, examId, ...rest] = path.split("/");
+  const certification = practiceCertificationById(certificationId);
+  if (!certification || !certification.available) return { ...catalog,
+    message: certification ? `${certification.title} · Em breve` : "Certificação não encontrada." };
+
+  const certificationPage = { screen: "certification", path: certification.id, certification };
+  if (levelId === undefined) return certificationPage;
+
+  const level = levelId === pendingPracticeLevel.id ? pendingPracticeLevel : practiceLevels.find(({ id }) => id === levelId);
+  if (!level) return { ...certificationPage, message: "Dificuldade não encontrada." };
+
+  const exams = practiceExamsFor(certificationId, level.id);
+  const levelPage = { ...certificationPage, screen: "level", path: `${certificationId}/${level.id}`, level, exams };
+  if (examId === undefined) return levelPage;
+
+  const exam = rest.length === 0 && exams.find(({ id }) => id === examId);
+  if (!exam) return { ...levelPage, message: "Simulado indisponível nesta dificuldade." };
+  return { ...levelPage, screen: "exam", path: practiceExamPath(exam), exam };
+}

@@ -24,15 +24,23 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const jwt = (claims) => `${b64({ alg: "RS256" })}.${b64(claims)}.assinatura`;
 
-async function login(browser, skewMinutes, idClaims = {}) {
+async function login(browser, skewMinutes, idClaims = {}, destination) {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const realNow = Date.now();
   // Relógio do computador da aluna deslocado; o Cognito usa a hora certa.
   await page.clock.setSystemTime(new Date(realNow + skewMinutes * 60000));
-  await page.addInitScript(() => localStorage.setItem("avanca.oauth", JSON.stringify({
+  let nonce = "nonce-certo";
+  if (destination === undefined) await page.addInitScript(() => localStorage.setItem("avanca.oauth", JSON.stringify({
     verifier: "v", state: "estado", nonce: "nonce-certo", created: Date.now() })));
+  else await page.route("**/oauth2/authorize*", (route) => {
+    const request = new URL(route.request().url());
+    nonce = request.searchParams.get("nonce");
+    const target = new URL(request.searchParams.get("redirect_uri"));
+    target.search = new URLSearchParams({ code: "codigo", state: request.searchParams.get("state") });
+    return route.fulfill({ status: 302, headers: { location: target.href } });
+  });
   await page.route("**/config.json", (route) => route.fulfill({ json: {
     apiUrl: origin + "/api", authDomain: origin, userPoolClientId: "cliente", redirectUri: origin + "/", scopes: ["openid"] } }));
   let exchanged = 0;
@@ -40,7 +48,7 @@ async function login(browser, skewMinutes, idClaims = {}) {
     exchanged++;
     const iat = Math.floor(realNow / 1000);
     return route.fulfill({ json: { access_token: "acesso", refresh_token: "renovacao", expires_in: 900,
-      id_token: jwt({ nonce: "nonce-certo", aud: "cliente", iat, exp: iat + 900, ...idClaims }) } });
+      id_token: jwt({ nonce, aud: "cliente", iat, exp: iat + 900, ...idClaims }) } });
   });
   await page.route("**/api/**", (route) => {
     const endpoint = new URL(route.request().url()).pathname.slice(4);
@@ -48,7 +56,11 @@ async function login(browser, skewMinutes, idClaims = {}) {
     if (endpoint === "/cohorts") return route.fulfill({ json: { cohorts: [] } });
     return route.fulfill({ status: 404, json: { error: "não usado" } });
   });
-  await page.goto(origin + "/?code=codigo&state=estado");
+  if (destination === undefined) await page.goto(origin + "/?code=codigo&state=estado");
+  else {
+    await page.goto(`${origin}/?${new URLSearchParams({ simulados: destination })}`);
+    await page.getByRole("button", { name: "Entrar no meu portal" }).click();
+  }
   return { page, errors, exchanged: () => exchanged };
 }
 
@@ -68,6 +80,13 @@ try {
   await page.getByText("Sessão inválida. Entre novamente.", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("avanca.session")), null);
   console.log("Login com relógio do computador errado (±3 h) funciona; nonce diferente continua recusado. OK.");
+  const destination = "clf-c02/unclassified/clf-c02-02-v1";
+  const deepLink = await login(browser, 0, {}, destination);
+  await deepLink.page.getByRole("heading", { name: "Simulado 2", exact: true }).waitFor();
+  assert.deepEqual([...new URL(deepLink.page.url()).searchParams], [["simulados", destination]]);
+  assert.equal(deepLink.exchanged(), 1);
+  assert.deepEqual(deepLink.errors, []);
+  console.log("Link direto de Simulados AWS retomado após autenticação. OK.");
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
