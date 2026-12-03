@@ -3,8 +3,8 @@ import { exam as exam02 } from "./practice-exams/clf-c02-02.js";
 import { exam as examHard01 } from "./practice-exams/clf-c02-hard-01.js";
 
 export const practiceCategories = [
-  { id: "foundational", title: "Foundational" },
-  { id: "associate", title: "Associate" },
+  { id: "foundational", title: "Foundational", description: "Certificações de entrada em nuvem e inteligência artificial." },
+  { id: "associate", title: "Associate", description: "Certificações para funções técnicas na AWS." },
 ];
 
 export const practiceLevels = [
@@ -23,12 +23,9 @@ export const practiceLevels = [
     focus: "Pondere múltiplos requisitos e alternativas aparentemente válidas." },
 ];
 
-export const pendingPracticeLevel = { id: "unclassified", title: "Classificação pendente",
-  description: "Os simulados existentes estão disponíveis enquanto a dificuldade passa por revisão editorial." };
-
 const certifications = [
   { id: "clf-c02", title: "AWS Certified Cloud Practitioner", shortTitle: "Cloud Practitioner", code: "CLF-C02",
-    categoryId: "foundational", symbol: "CP", available: true, minutes: 90,
+    categoryId: "foundational", symbol: "CP", badge: "./assets/practitioner.png", available: true, minutes: 90,
     description: "Pratique fundamentos da nuvem AWS, segurança, serviços e cobrança com resoluções comentadas em português.",
     guideUrl: "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html",
     scoreNote: "A nota oficial usa uma escala de 100 a 1.000, com aprovação a partir de 700.",
@@ -39,11 +36,11 @@ const certifications = [
       { id: "4", title: "Cobrança, preços e suporte", weight: 12 },
     ] },
   { id: "aif-c01", title: "AWS Certified AI Practitioner", code: "AIF-C01", categoryId: "foundational",
-    symbol: "AI", available: false },
+    symbol: "AI", badge: "./assets/ai-practitioner.png", available: false },
   { id: "saa-c03", title: "AWS Certified Solutions Architect – Associate", code: "SAA-C03", categoryId: "associate",
-    symbol: "SA", available: false },
+    symbol: "SA", badge: "./assets/solutions-architect.png", available: false },
   { id: "dva-c03", title: "AWS Certified Developer – Associate", code: "DVA-C03", categoryId: "associate",
-    symbol: "DV", available: false },
+    symbol: "DV", badge: "./assets/developer.png", available: false },
 ];
 
 // Os bancos anteriores conservam seus objetos e a numeração local de cada questão.
@@ -55,7 +52,7 @@ const banks = [
 ];
 const exams = [
   ...previousExams.map(({ questions, ...exam }) => ({
-    ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: null,
+    ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",
   })),
   { ...hardExam, bankId: hardExam.id, certificationId: "clf-c02", difficultyId: "hard" },
 ];
@@ -103,7 +100,7 @@ export function createPracticeCatalog({ certifications, banks, exams }) {
     const certification = byCertification.get(exam.certificationId), bank = byBank.get(exam.bankId);
     if (!certification || bank?.certificationId !== exam.certificationId)
       throw new Error(`Banco de outra certificação ou inexistente: ${exam.id}`);
-    if (exam.difficultyId !== null && !practiceLevels.some(({ id }) => id === exam.difficultyId))
+    if (!practiceLevels.some(({ id }) => id === exam.difficultyId))
       throw new Error(`Dificuldade inválida: ${exam.id}`);
     if (exam.alignedWithExam && exam.difficultyId !== "intermediate")
       throw new Error(`Recomendação incompatível com a dificuldade: ${exam.id}`);
@@ -130,7 +127,7 @@ export const practiceCertificationById = (id) => practiceCertifications.find((ce
 export const practiceExamById = (id) => practiceExams.find((exam) => exam.id === id);
 export const practiceCertificationForExam = (examId) => practiceCertificationById(practiceExamById(examId)?.certificationId);
 export const practiceExamsFor = (certificationId, levelId) => practiceExams.filter((exam) => exam.available && exam.certificationId === certificationId &&
-  (levelId === undefined || (exam.difficultyId ?? pendingPracticeLevel.id) === levelId));
+  (levelId === undefined || exam.difficultyId === levelId));
 
 export function practiceContentCount(exams) {
   const unique = new Set(exams.flatMap((exam) => exam.questions.map(({ id }) => `${exam.bankId}/${id}`)));

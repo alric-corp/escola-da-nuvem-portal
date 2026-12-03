@@ -1,5 +1,5 @@
 import { e, heading, plural } from "./ui.js";
-import { pendingPracticeLevel, practiceCategories, practiceCertifications,
+import { practiceCategories, practiceCertifications,
   practiceContentCount, practiceExamsFor, practiceLevels } from "./practice-content.js";
 import { practiceExamPath, practiceHref } from "./practice-navigation.js";
 import { practiceResult } from "./practice.js";
@@ -23,18 +23,30 @@ const contentSummary = ({ exams, questions }) => `${plural(exams, "simulado", "s
 const message = (route) => route.message ? `<p class="practice-catalog-notice" role="status">${e(route.message)}</p>` : "";
 const upcoming = '<span class="practice-catalog-status">Em breve</span>';
 
-function certificationCard(certification) {
-  const titleId = `practice-cert-${certification.id}`;
-  const text = `<div class="practice-card-top"><span class="practice-cert-symbol" aria-hidden="true">${e(certification.symbol)}</span>
-    ${certification.available ? '<span class="practice-catalog-status is-available">Disponível</span>' : upcoming}</div>
-    <h3 id="${e(titleId)}">${e(certification.title)}</h3>
-    ${certification.code ? `<p class="practice-exam-code">${e(certification.code)}</p>` : ""}`;
-  if (!certification.available) return `<article class="practice-catalog-card is-upcoming">${text}</article>`;
-  const totals = practiceContentCount(practiceExamsFor(certification.id));
-  return `<a class="practice-catalog-card is-available" href="${e(practiceHref(certification.id))}"
-    data-practice-route="${e(certification.id)}" aria-labelledby="${e(titleId)}" aria-describedby="${e(titleId)}-totals">${text}
-    <p id="${e(titleId)}-totals" class="practice-card-totals">${contentSummary(totals)}</p>
-    <span class="practice-card-link">Ver certificação <span aria-hidden="true">→</span></span></a>`;
+function certificationCard(certification, category) {
+  const titleId = e(`practice-cert-${certification.id}`);
+  const badge = certification.badge
+    ? `<img class="practice-certification-badge" src="${e(new URL(certification.badge, import.meta.url).href)}"
+        alt="Insígnia de ${e(certification.title)}" width="120" height="120" decoding="async">`
+    : `<span class="practice-cert-symbol" aria-hidden="true">${e(certification.symbol)}</span>`;
+  const availability = certification.available
+    ? `<span id="${titleId}-status" class="practice-catalog-status is-available">Disponível</span>` : upcoming;
+  const details = certification.available
+    ? `<p id="${titleId}-totals" class="practice-card-totals">${contentSummary(practiceContentCount(practiceExamsFor(certification.id)))}</p>
+      <span id="${titleId}-action" class="practice-certification-cta">Ver certificação <span aria-hidden="true">→</span></span>` : "";
+  const content = `<div class="practice-certification-art">${badge}</div>
+    <div class="practice-certification-summary">
+      <div class="practice-certification-tags">
+        <span class="practice-certification-tier">${e(category.title)}</span>${availability}
+      </div>
+      <h3 id="${titleId}">${e(certification.title)}</h3>
+      ${certification.code ? `<p class="practice-exam-code">${e(certification.code)}</p>` : ""}
+      ${details}
+    </div>`;
+  if (!certification.available) return `<article class="practice-catalog-card practice-certification-card is-upcoming">${content}</article>`;
+  return `<a class="practice-catalog-card practice-certification-card is-available" href="${e(practiceHref(certification.id))}"
+    data-practice-route="${e(certification.id)}" aria-labelledby="${titleId}-action ${titleId}"
+    aria-describedby="${titleId}-status ${titleId}-totals">${content}</a>`;
 }
 
 function catalogPage(route) {
@@ -42,10 +54,11 @@ function catalogPage(route) {
     ...category, items: practiceCertifications.filter((certification) => certification.categoryId === category.id),
   })).filter(({ items }) => items.length);
   return `${heading("", "Simulados AWS", "Escolha uma certificação e prepare-se para seu próximo desafio.")}
-    ${message(route)}${categories.map(({ id, title, items }) =>
-    `<section class="practice-catalog-section" aria-labelledby="practice-category-${id}">
-      <h2 id="practice-category-${id}">${e(title)}</h2>
-      <ul class="practice-catalog-grid">${items.map((certification) => `<li>${certificationCard(certification)}</li>`).join("")}</ul>
+    ${message(route)}${categories.map((category) =>
+    `<section class="practice-catalog-section practice-certification-section is-${e(category.id)}" aria-labelledby="practice-category-${e(category.id)}">
+      <h2 id="practice-category-${e(category.id)}">${e(category.title)}</h2>
+      <p class="practice-certification-description">${e(category.description)}</p>
+      <ul class="practice-catalog-grid">${category.items.map((certification) => `<li>${certificationCard(certification, category)}</li>`).join("")}</ul>
     </section>`).join("")}`;
 }
 
@@ -67,14 +80,9 @@ function certificationPage(route) {
   const { certification } = route;
   const category = practiceCategories.find(({ id }) => id === certification.categoryId);
   const totals = practiceContentCount(practiceExamsFor(certification.id));
-  const pending = practiceExamsFor(certification.id, pendingPracticeLevel.id);
   return `${heading([category.title, certification.code].filter(Boolean).map(e).join(" · "), e(certification.title), e(certification.description))}
     ${message(route)}
     <p class="practice-cert-totals">${contentSummary(totals)}</p>
-    ${pending.length ? `<section class="practice-pending-classification" aria-labelledby="practice-classification-title">
-      <div><h2 id="practice-classification-title">Simulados com classificação pendente</h2><p>${e(pendingPracticeLevel.description)}</p></div>
-      ${practiceLink(`${certification.id}/${pendingPracticeLevel.id}`, "Ver simulados existentes", "button secondary")}
-    </section>` : ""}
     <section class="practice-catalog-section" aria-labelledby="practice-levels-title">
       <h2 id="practice-levels-title">Escolha a dificuldade</h2>
       <ul class="practice-catalog-grid">${practiceLevels.map((level) => `<li>${levelCard(certification, level)}</li>`).join("")}</ul>

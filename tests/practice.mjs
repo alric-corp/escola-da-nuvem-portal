@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { createPracticeCatalog, defaultPracticeExamId, pendingPracticeLevel, practiceCertifications, practiceContentCount,
+import { createPracticeCatalog, defaultPracticeExamId, practiceCertifications, practiceContentCount,
   practiceDomains, practiceExams, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { isOfficialReference, q } from "../frontend/practice-exams/question.js";
@@ -12,7 +12,7 @@ import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, pra
 
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
-const legacyExams = practiceExamsFor("clf-c02", pendingPracticeLevel.id);
+const legacyExams = practiceExamsFor("clf-c02", "intermediate");
 const hardExamId = "clf-c02-hard-01-v1";
 const start = (options = {}) => { const model = freshPractice(); startPractice(model, { shuffle: false, ...options }, now, () => .25); return model; };
 
@@ -108,7 +108,7 @@ test("normaliza idioma ausente ou inválido em tentativas legadas e mantém o me
   assert.equal(model.current.contentLanguage, "pt-BR");
 });
 
-test("Cloud Practitioner separa o simulado difícil e os dois simulados com classificação pendente", () => {
+test("Cloud Practitioner oferece dois simulados intermediários e um difícil em grupos separados", () => {
   assert.deepEqual(practiceCertifications.map(({ code, categoryId, available }) => [code, categoryId, available]), [
     ["CLF-C02", "foundational", true], ["AIF-C01", "foundational", false],
     ["SAA-C03", "associate", false], ["DVA-C03", "associate", false],
@@ -116,12 +116,16 @@ test("Cloud Practitioner separa o simulado difícil e os dois simulados com clas
   assert.deepEqual(practiceLevels.map(({ id, order }) => [id, order]), [
     ["easy", 1], ["intermediate", 2], ["hard", 3], ["very-hard", 4],
   ]);
-  assert.deepEqual(legacyExams.map(({ id }) => id), ["clf-c02-65-v1", "clf-c02-02-v1"]);
+  const legacyIds = ["clf-c02-65-v1", "clf-c02-02-v1"];
+  assert.deepEqual(legacyExams.map(({ id }) => id), legacyIds);
+  assert.deepEqual(legacyExams.map(({ bankId }) => bankId), legacyIds);
+  assert.ok(legacyExams.every(({ alignedWithExam }) => !alignedWithExam));
   assert.deepEqual(practiceContentCount(legacyExams), { exams: 2, questions: 130 });
   assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 3, questions: 195 });
+  assert.deepEqual(practiceExamsFor("clf-c02", "unclassified"), []);
+  const idsByLevel = { intermediate: legacyIds, hard: [hardExamId] };
   for (const level of practiceLevels) {
-    assert.deepEqual(practiceExamsFor("clf-c02", level.id).map(({ id }) => id),
-      level.id === "hard" ? [hardExamId] : []);
+    assert.deepEqual(practiceExamsFor("clf-c02", level.id).map(({ id }) => id), idsByLevel[level.id] || []);
   }
   for (const cert of practiceCertifications.filter(({ available }) => !available))
     assert.deepEqual(practiceExamsFor(cert.id), []);
@@ -236,6 +240,21 @@ test("rota de simulado é independente de OAuth e recusa certificação, nível 
     const resolved = resolvePracticeRoute(route);
     assert.equal(resolved.screen, screen);
     assert.ok(resolved.message && !resolved.exam);
+  }
+});
+
+test("links da classificação anterior levam aos mesmos bancos no nível intermediário", () => {
+  const fromOldList = resolvePracticeRoute("clf-c02/unclassified");
+  assert.equal(fromOldList.screen, "level");
+  assert.equal(fromOldList.path, "clf-c02/intermediate");
+  assert.deepEqual(fromOldList.exams, legacyExams);
+  for (const exam of legacyExams) {
+    const canonical = `clf-c02/intermediate/${exam.id}`;
+    const route = resolvePracticeRoute(`clf-c02/unclassified/${exam.id}`);
+    assert.equal(practiceExamPath(exam), canonical);
+    assert.equal(route.screen, "exam");
+    assert.equal(route.path, canonical);
+    assert.equal(route.exam, exam);
   }
 });
 

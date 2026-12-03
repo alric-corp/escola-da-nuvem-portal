@@ -14,6 +14,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "practice-exams/clf-c02-01.js", "practice-exams/clf-c02-01-locales.js",
           "practice-exams/clf-c02-02.js", "practice-exams/clf-c02-02-locales.js",
           "practice-exams/clf-c02-hard-01.js", "practice-exams/clf-c02-hard-01-locales.js",
+          "assets/practitioner.png", "assets/ai-practitioner.png", "assets/solutions-architect.png", "assets/developer.png",
           "theme-init.js", "fonts/inter-latin.woff2", "fonts/LICENSE-inter.txt",
           "documents/normativa-abono-faltas.pdf"]
 

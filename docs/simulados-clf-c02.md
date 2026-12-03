@@ -8,14 +8,14 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 
 | Simulado | ID persistido | Questões únicas | Conceitos de nuvem | Segurança e conformidade | Tecnologia e serviços da nuvem | Cobrança, preços e suporte | Dificuldade |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Classificação pendente |
-| Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Classificação pendente |
+| Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Intermediário |
+| Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Intermediário |
 | Simulado 1 | `clf-c02-hard-01-v1` | 65 | 13 | 16 | 25 | 11 | Difícil |
 | Total | | 195 | 40 | 57 | 69 | 29 | |
 
-Cada banco usa os IDs 1 a 65. Entre os bancos sem classificação, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
+Cada banco usa os IDs 1 a 65. Entre os bancos do nível **Intermediário**, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
 
-A revisão dos dois bancos anteriores cobre gabaritos, tradução, explicações e referências. Os dois ainda podem ser iniciados e retomados em **Simulados com classificação pendente**. Os níveis **Fácil**, **Intermediário** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo classificado. A ordem, os gabaritos e as alterações técnicas do novo banco estão na [matriz do Simulado 1 · Difícil](simulado-clf-c02-dificil-01.md).
+Os dois simulados do nível **Intermediário** podem ser iniciados e retomados na página dessa dificuldade. A revisão dos bancos cobre gabaritos, tradução, explicações e referências. Os níveis **Fácil** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo. A ordem, os gabaritos e as alterações técnicas do banco do nível Difícil estão na [matriz do Simulado 1 · Difícil](simulado-clf-c02-dificil-01.md).
 
 ## Modos, tempo e pontuação
 
@@ -77,7 +77,7 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
-| `docs/simulados-referencias.json` | Registro das fontes dos dois simulados com classificação pendente. |
+| `docs/simulados-referencias.json` | Registro das fontes dos dois simulados do nível Intermediário. |
 
 ### Cadastrar uma certificação
 
@@ -90,7 +90,7 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 1. Cadastre as questões no formato de `question.js` sob `frontend/practice-exams/`. Importe o módulo em `practice-content.js` e inclua o caminho na lista de `scripts/build_frontend.py` para publicação estática.
 2. Em `banks`, registre o banco com `id`, `certificationId` e `questions`. Numere as questões com IDs estáveis e únicos naquele banco. Para reutilizar questões em outro simulado, use o mesmo `bankId`.
 3. Em `exams`, adicione `id` exclusivo, `certificationId`, `bankId`, `title`, `description` e `difficultyId`. Use `questionIds` para selecionar, sem duplicatas, as questões daquele banco. A ausência de `questionIds` usa o banco inteiro. Conteúdos que ainda não devem abrir tentativas podem usar `available: false`. A duração vem de `minutes` no simulado, na certificação ou do padrão de 90 minutos, nessa ordem.
-4. Associe `easy`, `intermediate`, `hard` ou `very-hard` após revisar os itens e o conjunto. A configuração dos nomes, descrições e ordem fica em `practiceLevels`. Use `difficultyId: null` quando a revisão estiver pendente. O catálogo conta cada par `bankId` e ID da questão uma vez, mesmo se ela participar de vários simulados.
+4. Escolha `easy`, `intermediate`, `hard` ou `very-hard` para `difficultyId` após revisar os itens e o conjunto. A dificuldade é obrigatória no cadastro. A configuração dos nomes, descrições e ordem fica em `practiceLevels`. O catálogo conta cada par `bankId` e ID da questão uma vez, mesmo se ela participar de vários simulados.
 
 Atribua a dificuldade pela interpretação exigida, pela proximidade das alternativas e pelos conceitos envolvidos. Fácil cobre conceitos diretos. Intermediário exige interpretar cenários e requisitos contextualizados. Difícil pede distinções entre serviços próximos. Muito difícil combina requisitos e alternativas plausíveis dentro do mesmo escopo de certificação. Revise o raciocínio necessário em vez de usar o tamanho do enunciado, a quantidade de alternativas ou o tipo de seleção como critério.
 
@@ -100,7 +100,7 @@ Use `alignedWithExam: true` somente em simulados `intermediate` com revisão edi
 
 O portal mantém a tentativa atual e até 20 tentativas concluídas de cada simulado em `localStorage`, em chave própria por e-mail de conta e conjunto. O Simulado 1 preserva a chave original sem sufixo. A demonstração mantém os dados apenas em memória. Se o navegador impedir a gravação, a interface informa que o progresso dura somente enquanto a página estiver aberta.
 
-A URL guarda a certificação, a dificuldade e o simulado, como em `?simulados=clf-c02/unclassified/clf-c02-65-v1`. Ao abrir o link, recarregar ou voltar pelo navegador, o portal reconstrói o contexto e lê o progresso da conta autenticada. A trilha de navegação liga cada etapa à página anterior. Os cartões mostram tentativa em andamento, último e melhor percentual e total de conclusões a partir do histórico retido de cada simulado.
+A URL guarda a certificação, a dificuldade e o simulado, como em `?simulados=clf-c02/intermediate/clf-c02-65-v1`. Os links anteriores do Cloud Practitioner com `unclassified` continuam abrindo a lista ou o simulado correspondente em **Intermediário**. Ao abrir o link, recarregar ou voltar pelo navegador, o portal reconstrói o contexto e lê o progresso da conta autenticada. A trilha de navegação liga cada etapa à página anterior. Os cartões mostram tentativa em andamento, último e melhor percentual e total de conclusões a partir do histórico retido de cada simulado.
 
 Para preservar tentativas, mantenha o ID do simulado, os IDs das questões e alternativas, os gabaritos, o conjunto de referências e os limites de tempo da versão publicada. Atualizações de título ou dificuldade mantêm a chave de armazenamento. Se uma nova versão mudar o conjunto, o gabarito ou a duração, cadastre outro ID e mantenha a versão anterior acessível para retomada e leitura do histórico original.
 
@@ -153,7 +153,7 @@ Uma tentativa nova começa em português brasileiro. O idioma escolhido acompanh
 
 ## Alternativas e referências: cadastro e compatibilidade
 
-As 130 questões com classificação pendente e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
+As 130 questões do nível **Intermediário** e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
 
 ### Cobertura bilíngue
 
@@ -163,7 +163,7 @@ As 130 questões com classificação pendente e suas **542 alternativas** têm e
 | Simulado 2 | 65/65 | 270/270 | 65/65 | 10 |
 | **Total** | **130/130** | **542/542** | **130/130** | **13** |
 
-Antes da entrega de conteúdo bilíngue, os dois bancos anteriores somavam 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês. Os dois simulados seguem em classificação pendente.
+Antes da entrega de conteúdo bilíngue, os dois bancos anteriores somavam 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês.
 
 Na revisão bilíngue foram conferidos, entre outros casos, o critério de menor custo e o acesso a suporte e TAM, o failover de origem do CloudFront e o de DNS, as métricas nativas do EC2 e a associação de ACL da web do WAF ao ALB. Os enunciados e gabaritos publicados continuam associados aos mesmos IDs. [Planos do AWS Support](https://aws.amazon.com/pt/premiumsupport/plans/) · [Failover de origem do CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html) · [Métricas nativas do EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html) · [Recursos aceitos pelo AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
 
@@ -246,14 +246,14 @@ Limitação editorial específica: o manual oficial de **App2Container** continu
 
 ## Capturas de revisão
 
-As imagens usam sessão, turma, nome e e-mail fictícios dos testes de navegador.
+As imagens usam sessão, turma, nome e e-mail fictícios dos testes de navegador. As capturas identificadas como históricas registram o catálogo anterior aos badges e à classificação dos dois bancos no nível Intermediário.
 
 | Estado | Desktop | Celular |
 | --- | --- | --- |
 | Dica e alternância de idioma | [Dica no enunciado em português](images/simulados-bilingues/hints-desktop.png) | [Enunciado e alternativas em inglês](images/simulados-bilingues/language-mobile.png) |
-| Catálogo de certificações | [Desktop](images/simulados-catalogo/catalog-desktop.png) | [Foundational](images/simulados-catalogo/catalog-mobile.png) · [Associate](images/simulados-catalogo/catalog-associate-mobile.png) |
-| Dificuldades Cloud Practitioner | [Desktop](images/simulados-catalogo/levels-desktop.png) | — |
-| Simulados com classificação pendente | — | [Celular](images/simulados-catalogo/exams-mobile.png) |
+| Catálogo de certificações, captura histórica | [Desktop](images/simulados-catalogo/catalog-desktop.png) | [Foundational](images/simulados-catalogo/catalog-mobile.png) · [Associate](images/simulados-catalogo/catalog-associate-mobile.png) |
+| Dificuldades Cloud Practitioner, captura histórica | [Desktop](images/simulados-catalogo/levels-desktop.png) | — |
+| Lista dos dois primeiros simulados, captura histórica | — | [Celular](images/simulados-catalogo/exams-mobile.png) |
 | Tentativa em foco | [Desktop](images/simulados-experiencia/focus-desktop.png) | [Celular](images/simulados-experiencia/focus-mobile.png) |
 | Correção no cartão | [Desktop](images/simulados-experiencia/feedback-desktop.png) | [Celular](images/simulados-experiencia/feedback-mobile.png) |
 | Menu sobreposto | — | [Menu](images/simulados-experiencia/menu-mobile.png) |
