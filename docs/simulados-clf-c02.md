@@ -1,6 +1,6 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** é a certificação disponível nesta entrega, com dois simulados e 130 questões únicas em português. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem três simulados e 195 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
@@ -10,15 +10,16 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Classificação pendente |
 | Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Classificação pendente |
-| Total | | 130 | 27 | 41 | 44 | 18 | |
+| Simulado 1 | `clf-c02-hard-01-v1` | 65 | 13 | 16 | 25 | 11 | Difícil |
+| Total | | 195 | 40 | 57 | 69 | 29 | |
 
-Cada banco usa os IDs 1 a 65. O Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta 130 ocorrências, cada uma com uma identidade distinta de banco e questão.
+Cada banco usa os IDs 1 a 65. Entre os bancos sem classificação, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
 
-A revisão registrada abaixo cobre gabaritos, tradução, explicações e referências. A classificação por dificuldade e o alinhamento editorial com o exame ainda estão pendentes. Os dois simulados podem ser iniciados e retomados em **Simulados com classificação pendente**. Os níveis **Fácil**, **Intermediário**, **Difícil** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo classificado.
+A revisão dos dois bancos anteriores cobre gabaritos, tradução, explicações e referências. Os dois ainda podem ser iniciados e retomados em **Simulados com classificação pendente**. Os níveis **Fácil**, **Intermediário** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo classificado. A ordem, os gabaritos e as alterações técnicas do novo banco estão na [matriz do Simulado 1 · Difícil](simulado-clf-c02-dificil-01.md).
 
 ## Modos, tempo e pontuação
 
-Ao iniciar ou refazer um simulado, **Escolha seu modo de teste** oferece duas opções. No **modo de prática**, o aluno pode ajustar sua seleção até acionar **Confirmar resposta**. A correção fica visível após confirmar uma alternativa nas questões simples ou duas nas questões de seleção dupla. Respostas confirmadas ficam bloqueadas. No **modo de exame**, o aluno pode alterar suas respostas até concluir a tentativa, quando a correção completa fica disponível. Os dois modos podem ser usados em qualquer dificuldade com conteúdo.
+Ao iniciar ou refazer um simulado, **Escolha seu modo de teste** oferece duas opções. No **modo de prática**, o aluno pode ajustar sua seleção até acionar **Confirmar resposta**. A correção fica visível após confirmar a quantidade indicada na questão, que pode exigir uma, duas ou três alternativas. Respostas confirmadas ficam bloqueadas. No **modo de exame**, o aluno pode alterar suas respostas até concluir a tentativa, quando a correção completa fica disponível. Os dois modos podem ser usados em qualquer dificuldade com conteúdo.
 
 O **limite de tempo** padrão é de **90 minutos** nos dois modos. O controle **Estender tempo** abre as opções **1,5× (135 minutos)**, **2× (180 minutos)** e **Sem limite de tempo**. Desativar o controle restaura o padrão de 90 minutos. A configuração escolhida é gravada com a tentativa e mostrada no histórico e no resultado.
 
@@ -72,10 +73,11 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/clf-c02-01.js` | Metadados e 65 questões do Simulado 1. |
 | `frontend/practice-exams/clf-c02-02.js` | Metadados e 65 questões traduzidas do Simulado 2. |
 | `frontend/practice-exams/clf-c02-01-locales.js` e `clf-c02-02-locales.js` | Traduções e destaques associados aos IDs dos bancos existentes. |
+| `frontend/practice-exams/clf-c02-hard-01.js` e `clf-c02-hard-01-locales.js` | Simulado 1 da dificuldade Difícil, com conteúdo em português e inglês, dicas e explicação geral e por alternativa. |
 | `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
-| `docs/simulados-referencias.json` | Registro editorial com seções e trechos conferidos das fontes. |
+| `docs/simulados-referencias.json` | Registro das fontes dos dois simulados com classificação pendente. |
 
 ### Cadastrar uma certificação
 
@@ -151,7 +153,7 @@ Uma tentativa nova começa em português brasileiro. O idioma escolhido acompanh
 
 ## Alternativas e referências: cadastro e compatibilidade
 
-As 130 questões e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
+As 130 questões com classificação pendente e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
 
 ### Cobertura bilíngue
 
@@ -161,7 +163,7 @@ As 130 questões e suas **542 alternativas** têm explicação e referências es
 | Simulado 2 | 65/65 | 270/270 | 65/65 | 10 |
 | **Total** | **130/130** | **542/542** | **130/130** | **13** |
 
-Antes desta entrega, o repositório tinha 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês. Os dois simulados seguem em classificação pendente.
+Antes da entrega de conteúdo bilíngue, os dois bancos anteriores somavam 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês. Os dois simulados seguem em classificação pendente.
 
 Na revisão bilíngue foram conferidos, entre outros casos, o critério de menor custo e o acesso a suporte e TAM, o failover de origem do CloudFront e o de DNS, as métricas nativas do EC2 e a associação de ACL da web do WAF ao ALB. Os enunciados e gabaritos publicados continuam associados aos mesmos IDs. [Planos do AWS Support](https://aws.amazon.com/pt/premiumsupport/plans/) · [Failover de origem do CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html) · [Métricas nativas do EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html) · [Recursos aceitos pelo AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
 
