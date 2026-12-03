@@ -15,6 +15,7 @@ const practiceQuestions = practiceExams[0].questions;
 const legacyExams = practiceExamsFor("clf-c02", "intermediate");
 const easyExamId = "clf-c02-easy-01-v1";
 const secondEasyExamId = "clf-c02-easy-02-v1";
+const thirdEasyExamId = "clf-c02-easy-03-v1";
 const hardExamId = "clf-c02-hard-01-v1";
 const secondHardExamId = "clf-c02-hard-02-v1";
 const thirdHardExamId = "clf-c02-hard-03-v1";
@@ -115,7 +116,7 @@ test("normaliza idioma ausente ou inválido em tentativas legadas e mantém o me
   assert.equal(model.current.contentLanguage, "pt-BR");
 });
 
-test("Cloud Practitioner oferece dois simulados Fáceis, dois Intermediários e seis Difíceis", () => {
+test("Cloud Practitioner oferece três simulados Fáceis, dois Intermediários e seis Difíceis", () => {
   assert.deepEqual(practiceCertifications.map(({ code, categoryId, available }) => [code, categoryId, available]), [
     ["CLF-C02", "foundational", true], ["AIF-C01", "foundational", false],
     ["SAA-C03", "associate", false], ["DVA-C03", "associate", false],
@@ -128,10 +129,10 @@ test("Cloud Practitioner oferece dois simulados Fáceis, dois Intermediários e 
   assert.deepEqual(legacyExams.map(({ bankId }) => bankId), legacyIds);
   assert.ok(legacyExams.every(({ alignedWithExam }) => !alignedWithExam));
   assert.deepEqual(practiceContentCount(legacyExams), { exams: 2, questions: 130 });
-  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 10, questions: 649 });
+  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 11, questions: 714 });
   assert.deepEqual(practiceExamsFor("clf-c02", "unclassified"), []);
   const idsByLevel = {
-    easy: [easyExamId, secondEasyExamId],
+    easy: [easyExamId, secondEasyExamId, thirdEasyExamId],
     intermediate: legacyIds,
     hard: [hardExamId, secondHardExamId, thirdHardExamId, fourthHardExamId, fifthHardExamId, sixthHardExamId],
   };
@@ -204,6 +205,15 @@ for (const bank of [
       "A", "D", "B", "C", "D", "D", "B", "CE", "D", "BD", "B", "C", "AD", "B", "A", "BC", "CE",
       "CE", "D", "C", "AE", "C", "A", "D", "A", "C", "A", "C", "A", "AD", "B", "C", "A", "C",
       "B", "D", "B", "B", "C", "A", "D", "C", "A", "C", "D", "C", "CD",
+    ],
+  },
+  {
+    id: thirdEasyExamId, difficultyId: "easy", title: "Simulado 3", optionCount: 268, domainCounts: [10, 20, 24, 11],
+    keys: [
+      "D", "D", "DE", "A", "AE", "B", "D", "AE", "B", "B", "A", "A", "B", "A", "A", "B", "D",
+      "A", "B", "A", "A", "DE", "D", "C", "D", "B", "A", "A", "C", "D", "D", "CE", "D", "A",
+      "A", "D", "D", "C", "C", "B", "B", "D", "B", "C", "A", "B", "D", "CE", "C", "A", "D",
+      "D", "C", "A", "A", "D", "C", "C", "AE", "A", "D", "D", "A", "AE", "A",
     ],
   },
 ]) test(`o ${bank.title} (${bank.id}) mantém as questões em ordem com gabarito e cobertura bilíngue`, () => {
@@ -369,10 +379,10 @@ test("links da classificação anterior levam aos mesmos bancos no nível interm
   }
 });
 
-test("649 questões e 2750 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
-  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 649);
+test("714 questões e 3018 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
+  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 714);
   const options = practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options));
-  assert.equal(options.length, 2750);
+  assert.equal(options.length, 3018);
   for (const exam of practiceExams) for (const question of exam.questions) {
     assert.equal(new Set(question.options.map(({ key }) => key)).size, question.options.length);
     for (const option of question.options) {
