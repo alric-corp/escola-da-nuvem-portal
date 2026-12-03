@@ -1,6 +1,6 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem três simulados e 195 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem oito simulados e 520 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
@@ -11,11 +11,16 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 | Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Intermediário |
 | Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Intermediário |
 | Simulado 1 | `clf-c02-hard-01-v1` | 65 | 13 | 16 | 25 | 11 | Difícil |
-| Total | | 195 | 40 | 57 | 69 | 29 | |
+| Simulado 2 | `clf-c02-hard-02-v1` | 65 | 9 | 13 | 31 | 12 | Difícil |
+| Simulado 3 | `clf-c02-hard-03-v1` | 65 | 5 | 12 | 34 | 14 | Difícil |
+| Simulado 4 | `clf-c02-hard-04-v1` | 65 | 6 | 12 | 30 | 17 | Difícil |
+| Simulado 5 | `clf-c02-hard-05-v1` | 65 | 9 | 17 | 28 | 11 | Difícil |
+| Simulado 6 | `clf-c02-hard-06-v1` | 65 | 6 | 17 | 34 | 8 | Difícil |
+| Total | | 520 | 75 | 128 | 226 | 91 | |
 
 Cada banco usa os IDs 1 a 65. Entre os bancos do nível **Intermediário**, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
 
-Os dois simulados do nível **Intermediário** podem ser iniciados e retomados na página dessa dificuldade. A revisão dos bancos cobre gabaritos, tradução, explicações e referências. Os níveis **Fácil** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo. A ordem, os gabaritos e as alterações técnicas do banco do nível Difícil estão na [matriz do Simulado 1 · Difícil](simulado-clf-c02-dificil-01.md).
+O nível **Intermediário** tem dois simulados e o nível **Difícil** tem seis. Os níveis **Fácil** e **Muito difícil** aparecem como **Em breve** até receberem conteúdo. As matrizes registram a ordem, os gabaritos, as traduções e as alterações técnicas dos bancos Difícil. [Simulado 1](simulado-clf-c02-dificil-01.md) · [Simulado 2](simulado-clf-c02-dificil-02.md) · [Simulado 3](simulado-clf-c02-dificil-03.md) · [Simulado 4](simulado-clf-c02-dificil-04.md) · [Simulado 5](simulado-clf-c02-dificil-05.md) · [Simulado 6](simulado-clf-c02-dificil-06.md)
 
 ## Modos, tempo e pontuação
 
@@ -74,6 +79,11 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/clf-c02-02.js` | Metadados e 65 questões traduzidas do Simulado 2. |
 | `frontend/practice-exams/clf-c02-01-locales.js` e `clf-c02-02-locales.js` | Traduções e destaques associados aos IDs dos bancos existentes. |
 | `frontend/practice-exams/clf-c02-hard-01.js` e `clf-c02-hard-01-locales.js` | Simulado 1 da dificuldade Difícil, com conteúdo em português e inglês, dicas e explicação geral e por alternativa. |
+| `frontend/practice-exams/clf-c02-hard-02.js` e `clf-c02-hard-02-locales.js` | Simulado 2 da dificuldade Difícil, com conteúdo em português e inglês, dicas e explicação geral e por alternativa. |
+| `frontend/practice-exams/clf-c02-hard-03.js` e `clf-c02-hard-03-locales.js` | Simulado 3 da dificuldade Difícil, com 65 questões, 278 alternativas comentadas e referências por alternativa. |
+| `frontend/practice-exams/clf-c02-hard-04.js` e `clf-c02-hard-04-locales.js` | Simulado 4 da dificuldade Difícil, com 65 questões, 281 alternativas comentadas e referências por alternativa. |
+| `frontend/practice-exams/clf-c02-hard-05.js` e `clf-c02-hard-05-locales.js` | Simulado 5 da dificuldade Difícil, com 65 questões, 272 alternativas comentadas e referências por alternativa. |
+| `frontend/practice-exams/clf-c02-hard-06.js` e `clf-c02-hard-06-locales.js` | Simulado 6 da dificuldade Difícil, com 65 questões, 275 alternativas comentadas e referências por alternativa. |
 | `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
