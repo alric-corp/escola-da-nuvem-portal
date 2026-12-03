@@ -9,6 +9,7 @@ globalThis.location = { hostname: "portal.test", search: "" };
 const app = { innerHTML: "" };
 globalThis.document = {
   querySelector: (selector) => (selector === "#app" ? app : selector === "#notices" ? { replaceChildren() {} } : null),
+  querySelectorAll: () => [],
   createElement: () => ({ setAttribute() {}, addEventListener() {}, append() {}, remove() {} }),
 };
 const { state } = await import("../frontend/state.js");

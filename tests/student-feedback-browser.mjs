@@ -47,7 +47,7 @@ const LONG = [item(1, { title: "Atividade 254-NF- KC Introdução à rede aparec
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const image = (name, mimeType = "image/png", buffer = PIXEL) => ({ name, mimeType, buffer });
 const LONG_FILE = `captura-${"da-tela-minhas-atividades-".repeat(5)}final.png`;
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 
 let browser, origin;
@@ -200,7 +200,7 @@ test("F1: Feedback do aluno na composição própria (formulário e Meus feedbac
   const { context, page, api } = await open();
   assert.equal(await page.locator(".student-feedback").count(), 1);
   // Título na escala das telas do aluno (seção 30, a mesma de Minhas atividades e Meu histórico).
-  assert.deepEqual(await page.locator(".student-feedback .page-heading h1").evaluate((el) => { const s = getComputedStyle(el); return [/^system-ui/.test(s.fontFamily), s.fontWeight, Math.round(parseFloat(s.letterSpacing) / parseFloat(s.fontSize) * 1000) / 1000]; }),
+  assert.deepEqual(await page.locator(".student-feedback .page-heading h1").evaluate((el) => { const s = getComputedStyle(el); return [/^Inter, system-ui/.test(s.fontFamily), s.fontWeight, Math.round(parseFloat(s.letterSpacing) / parseFloat(s.fontSize) * 1000) / 1000]; }),
     [true, "650", -0.01]);
   assert.deepEqual(await page.locator(".student-feedback h2").allInnerTexts(), ["Novo feedback", "Meus feedbacks"]);
   assert.equal(await page.locator(".student-feedback .fb-required").innerText(), "Tipo, título e descrição são obrigatórios.");
@@ -236,7 +236,7 @@ test("F1: Feedback do aluno na composição própria (formulário e Meus feedbac
   const home = await open({ from: null });
   assert.match(await home.page.locator(".feedback-origin").innerText(), /a tela de origem, Meu desempenho\.$/);
   await home.context.close();
-  // Instrutor e admin, pelo rodapé: a tela antiga (painel, "Sobre:", pílulas sem explicação, fonte antiga).
+  // Instrutor e admin, pelo rodapé: a tela antiga (painel, "Sobre:", pílulas sem explicação, com Inter).
   for (const role of ["instructor", "admin"]) {
     const other = await open({ role });
     const old = await other.page.evaluate(() => ({ scoped: document.querySelectorAll(".student-feedback").length, panel: !!document.querySelector("section.panel.feedback-form-panel"),
@@ -244,7 +244,7 @@ test("F1: Feedback do aluno na composição própria (formulário e Meus feedbac
       font: getComputedStyle(document.querySelector("main h1")).fontFamily, h2: [...document.querySelectorAll("main h2")].map((h) => h.textContent) }));
     const { font, ...rest } = old;
     assert.deepEqual(rest, { scoped: 0, panel: true, origin: "Sobre: Painel do instrutor", hints: 0, h2: ["Meus feedbacks"] }, role);
-    assert.doesNotMatch(font, /^system-ui/, `${role}: conteúdo fora do piloto continua na fonte antiga`);
+    assert.match(font, /^Inter, system-ui/, `${role}: o formulário anterior usa a fonte compartilhada`);
     // Validação do instrutor como antes: pelo aviso, sem marcar campos.
     await other.page.locator('#feedback-form button[type="submit"]').click();
     await other.page.getByText("Escolha o tipo do feedback.").waitFor();
@@ -276,8 +276,8 @@ test("F2: validação junto dos campos — todos os problemas de uma vez, sem en
   assert.deepEqual(await active(page), { tag: "INPUT", id: "fb-type-bug", text: "", name: "fb-type" }, "foco no primeiro campo com problema");
   // Não só cor: o texto do problema na cor do texto, a marca "!" e a borda do campo.
   const look = await page.locator("#fb-title-error").evaluate((el) => ({ color: getComputedStyle(el).color, field: getComputedStyle(document.getElementById("fb-title")).borderTopColor }));
-  assert.equal(look.color, "rgb(255, 255, 255)");
-  assert.equal(look.field, "rgb(217, 107, 120)");
+  assert.equal(look.color, "rgb(20, 30, 47)");
+  assert.equal(look.field, "rgb(189, 31, 61)");
   // Corrigir o título tira só o problema dele, na hora, sem redesenhar: o foco e o cursor ficam onde estão.
   await page.locator("#fb-title").click();
   await page.keyboard.press("End");
@@ -401,7 +401,7 @@ test("F4: Meus feedbacks — título, situação por texto e forma, tipo, data p
   const shapes = await page.locator(".student-feedback .fb-state").evaluateAll((els) => els.map((el) => { const b = getComputedStyle(el, "::before");
     return [b.borderRadius, b.backgroundImage === "none" ? "vazio" : "metade", b.borderTopWidth, b.transform === "none" ? "reto" : "girado", getComputedStyle(el).color]; }));
   assert.equal(new Set(shapes.map((s) => s.slice(0, 4).join())).size, 4, JSON.stringify(shapes));
-  assert.ok(shapes.every((s) => s[4] !== "rgb(0, 175, 232)" && s[4] !== "rgb(0, 203, 221)"), "situação sem a cor de ação");
+  assert.ok(shapes.every((s) => s[4] !== "rgb(0, 104, 164)" && s[4] !== "rgb(0, 119, 186)"), "situação sem a cor de ação");
   // Registro: linhas finas entre os feedbacks, sem moldura nem fundo de cartão.
   const frame = await page.locator(".student-feedback .feedback-list > li").first().evaluate((el) => { const s = getComputedStyle(el);
     return [s.borderTopWidth, s.borderLeftWidth, s.borderRightWidth, s.borderBottomWidth, s.backgroundColor, s.borderRadius]; });

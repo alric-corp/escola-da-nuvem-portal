@@ -207,7 +207,7 @@ const clipped = (page) => page.evaluate(() => {
   }
   return bad;
 });
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const isRing = (c) => !!c && c.every((v, i) => Math.abs(v - RING[i]) <= 45);
 async function ringOnScreen(page) {
   const box = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), s = getComputedStyle(a);
@@ -579,7 +579,7 @@ test("PB11: o admin vê a mesma tela; Meu histórico do aluno continua o do alun
   const admin = await open({ role: "admin" });
   assert.equal(await read(admin.page.locator(".teacher-publications h1")), "Publicações da turma");
   assert.equal(await admin.page.locator("[data-restore]").count(), HISTORY.length - 1);
-  assert.match(await admin.page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+  assert.match(await admin.page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
   assert.deepEqual(admin.errors, []);
   await admin.context.close();
   const student = await open({ role: "student" });

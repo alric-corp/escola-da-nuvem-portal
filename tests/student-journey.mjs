@@ -91,7 +91,7 @@ test("visão por atividade mantém notas e filtros sem coluna ou ações de Foco
   try {
     const html = activityOverviewPage();
     assert.doesNotMatch(html, /Foco|foco|data-add-focus|data-remove-focus/);
-    assert.equal((html.match(/<th>/g) || []).length, 7);
+    assert.equal((html.match(/<th scope="col">/g) || []).length, 7);
     assert.equal((html.match(/<td>/g) || []).length, 7);
     assert.match(html, /<td>25%<\/td><td>75%<\/td><td>100%<\/td><td>50%<\/td>/);
     assert.doesNotMatch(html, /Ainda não liberada/);

@@ -197,7 +197,7 @@ function averageCell(kind, label, value, reference) {
 // Abaixo de 46rem de largura o CSS empilha a linha; os rótulos visíveis das células só existem nesse modo.
 function canvasCells(r) {
   const value = r.canvasActivity?.lastActivityAt, valid = canvasActivityStatus(r) !== "unknown";
-  const last = valid ? `<time datetime="${e(value)}" title="${canvasDateText(value, true)} (Brasília)" aria-label="${canvasDateText(value, true)} (Brasília)">${canvasDateText(value)}<small>${formatOperationalDate(value, "clock")}</small></time>` : "Sem informação";
+  const last = valid ? `<time datetime="${e(value)}" title="${canvasDateText(value, true)} (Brasília)">${canvasDateText(value)} <small>${formatOperationalDate(value, "clock")}<span class="sr-only"> (Brasília)</span></small></time>` : "Sem informação";
   const quality = (field) => {
     const observation = canvasFieldObservation(r, field);
     if (!observation.valid) return "";

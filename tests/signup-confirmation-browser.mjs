@@ -625,11 +625,15 @@ try {
     await page.keyboard.press("Shift+Tab");
     assert.equal(await focused(page), "a:Escola da Nuvem");
     const order = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");
       order.push(await focused(page));
     }
-    assert.deepEqual(order, ["input:E-mail", "button:Enviar código", "button:Voltar", "body"], "ordem natural e saída livre");
+    assert.deepEqual(order, ["input:E-mail", "button:Enviar código", "button:Voltar"], "ordem natural do formulário");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.getByRole("combobox", { name: "Aparência", exact: true }).evaluate((node) => document.activeElement === node), true);
+    await page.keyboard.press("Tab");
+    assert.equal(await focused(page), "body", "a preferência no rodapé mantém a saída livre");
     await emailField(page).focus();
     await page.keyboard.type(EMAIL);
     await page.keyboard.press("Enter");

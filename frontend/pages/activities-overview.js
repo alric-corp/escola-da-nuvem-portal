@@ -38,7 +38,7 @@ export function activityOverviewPage() {
     ["review", "Mais em revisão"],
   ]
     .map(([value, label]) => `<option value="${value}" ${state.activityOverviewSort === value ? "selected" : ""}>${label}</option>`)
-    .join("")}</select></div><p class="small">Só atividades já liberadas na publicação atual aparecem aqui.</p><div class="table-scroll"><table><thead><tr><th>Atividade</th><th>Módulo</th><th>Tipo</th><th>Com nota</th><th>Sem nota</th><th>Em revisão</th><th>Média</th></tr></thead><tbody>${sorted
+    .join("")}</select></div><p class="small">Só atividades já liberadas na publicação atual aparecem aqui.</p><div class="table-scroll" data-scroll-label="activity-overview-caption"><table><caption id="activity-overview-caption" class="sr-only">Desempenho por atividade</caption><thead><tr><th scope="col">Atividade</th><th scope="col">Módulo</th><th scope="col">Tipo</th><th scope="col">Com nota</th><th scope="col">Sem nota</th><th scope="col">Em revisão</th><th scope="col">Média</th></tr></thead><tbody>${sorted
     .map((a) => {
       const total = a.completed + a.pending;
       const pctCompleted = total ? (a.completed / total) * 100 : null;

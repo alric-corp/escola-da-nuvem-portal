@@ -151,26 +151,21 @@ test("S2: o item ativo do menu leva a marca de referência (régua + triângulo)
   }
 });
 
-test("S3: a casca usa a fonte do sistema em todas as telas; o conteúdo das telas fora do piloto não muda", async () => {
+test("S3: casca e títulos usam Inter com fallback local em todas as telas", async () => {
   for (const role of ["student", "instructor", "admin"]) {
     const { context, page } = await open({ role });
     for (const [label, title] of VIEWS[role]) {
       await go(page, label, title);
       const fonts = await page.evaluate(() => Object.fromEntries([".sidebar", ".topline", ".main-footer"].map((s) => [s, getComputedStyle(document.querySelector(s)).fontFamily])));
-      for (const [part, family] of Object.entries(fonts)) assert.match(family, /^system-ui/, `${role} · ${label} · ${part}`);
+      for (const [part, family] of Object.entries(fonts)) assert.match(family, /^Inter, system-ui/, `${role} · ${label} · ${part}`);
       // Cada texto da casca, não só os contêineres (regras antigas davam monoespaçada a rótulos). Monoespaçada só em
       // códigos: o seletor da turma e as iniciais da conta.
       const odd = await page.evaluate(() => [...document.querySelectorAll(".sidebar *, .topline *, .main-footer *")]
         .filter((el) => el.getClientRects().length && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !el.matches("#cohort, #cohort *, .avatar"))
-        .filter((el) => !/^system-ui/.test(getComputedStyle(el).fontFamily)).map((el) => `${el.className || el.tagName}: ${getComputedStyle(el).fontFamily.split(",")[0]}`));
-      assert.deepEqual(odd, [], `${role} · ${label}: textos da casca fora da fonte do sistema`);
-      // Expandidas: Meu desempenho, Minhas atividades, (Expansão 2) Meu histórico, (Expansão 3) Feedback do aluno,
-      // (Expansão 4) o Painel do instrutor, (Expansão 5) Publicações da turma, (Expansão 6) Atualizar notas e (Expansão 7)
-      // Lembretes, de instrutor e admin. As demais telas, e o Feedback de instrutor e admin, ficam como estavam. A leitura é de
-      // uma vez só: a lista do Feedback pode chegar e recriar o título entre localizar e ler o estilo (um elemento já fora da
-      // página tem estilo vazio).
-      const expanded = label === "Guia do curso" || (role === "student" ? ["Meu desempenho", "Minhas atividades", "Meu histórico", "Feedback"].includes(label) : ["Painel do instrutor", "Publicações da turma", "Atualizar notas", "Lembretes"].includes(label));
-      (expanded ? assert.match : assert.doesNotMatch)(await page.evaluate(() => getComputedStyle(document.querySelector(".page-heading h1")).fontFamily), /^system-ui/, `conteúdo de ${label}: ${expanded ? "expandido" : "fica para a expansão"}`);
+        .filter((el) => !/^Inter, system-ui/.test(getComputedStyle(el).fontFamily)).map((el) => `${el.className || el.tagName}: ${getComputedStyle(el).fontFamily.split(",")[0]}`));
+      assert.deepEqual(odd, [], `${role} · ${label}: textos da casca fora da pilha tipográfica do portal`);
+      // Os títulos e a casca usam a mesma fonte, inclusive nas telas anteriores à expansão.
+      assert.match(await page.evaluate(() => getComputedStyle(document.querySelector(".page-heading h1")).fontFamily), /^Inter, system-ui/, `conteúdo de ${label}`);
     }
     await context.close();
   }

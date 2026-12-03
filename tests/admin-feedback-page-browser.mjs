@@ -226,7 +226,7 @@ const clipped = (page) => page.evaluate(() => {
   }
   return bad;
 });
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 const isRing = (c) => !!c && c.every((v, i) => Math.abs(v - RING[i]) <= 45);
 async function ringAround(page, selector) {
   if (!(await page.locator(selector).count())) return [`sem ${selector}`];

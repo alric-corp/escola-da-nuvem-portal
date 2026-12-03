@@ -85,7 +85,7 @@ const SETS = {
     pub("2026-10-02T21:02:00Z", 55, 90, { kc: 0, lab: 0, pendingAfter: 1, activities: [], removed: [] }), pub("2026-09-25T21:02:00Z", 55, 90, null)]),
   html: report([pub("2026-10-09T21:03:00Z", 50, 90, ch(1, 0, 0, 0, [a('<img src=x onerror="window.__xss=1">Atividade & "teste"', "pending", null, "completed", 50)], ["<b>removida</b>"]), true)]),
 };
-const RING = [0, 203, 221];
+const RING = [0, 119, 186]; // Contorno de foco da área de conteúdo no tema claro.
 
 let browser, origin;
 before(async () => {
@@ -178,8 +178,8 @@ async function colorsAt(page, points) {
 test("H1: Meu histórico do aluno é um registro cronológico (lista com uma publicação por título), não uma tabela; o instrutor tem a tela dele", async () => {
   const { context, page, errors } = await open();
   assert.equal(await page.locator(".student-history").count(), 1);
-  assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
-  assert.match(await page.locator(".student-history .page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/);
+  assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
+  assert.match(await page.locator(".student-history .page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
   assert.equal(await page.locator(".student-history table").count(), 0, "sem tabela");
   assert.equal(await page.locator(".student-history .history-list").getAttribute("role"), "list");
   const list = await read(page);
@@ -210,7 +210,7 @@ test("H1: Meu histórico do aluno é um registro cronológico (lista com uma pub
   assert.equal(await teacher.page.locator(".student-history").count(), 0);
   assert.equal(await teacher.page.locator(".teacher-publications .tpub-entry").count(), 2);
   assert.equal(await teacher.page.getByRole("button", { name: "Restaurar" }).count(), 1);
-  assert.match(await teacher.page.locator(".page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^system-ui/, "Publicações da turma expandida (Expansão 5)");
+  assert.match(await teacher.page.locator(".page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/, "Publicações da turma expandida (Expansão 5)");
   await teacher.context.close();
 });
 

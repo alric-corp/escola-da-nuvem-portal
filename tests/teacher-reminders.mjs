@@ -317,7 +317,7 @@ test("TR9: a pergunta do envio em lote — a mesma confirmação, no mesmo ponto
   assert.deepEqual(await sendWith(preview([R("31003", "Diego Melo", 3, "withdrawn")])), [], "sem aprovados: nem pergunta");
 });
 
-// As impressões digitais abaixo preservam o detalhe anterior, removendo somente a seção de lembrete.
+// As impressões digitais abaixo preservam o detalhe anterior, com os atributos semânticos do histórico normalizados.
 // As novas asserções cobrem a seção de consulta e impedem o retorno do envio/composição manuais.
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 test("TR10: detalhes preservam notas/participação/histórico e substituem o modelo por consulta da automação", () => {
@@ -336,7 +336,11 @@ test("TR10: detalhes preservam notas/participação/histórico e substituem o mo
   for (const [name, p] of Object.entries(cases)) {
     const html = withState({ view: "student-pending", pendingPreview: p, pendingError: "", pendingStudentId: "31007" }, () => pages.pendingPage());
     const status = pages.reminderPreview(p);
-    assert.equal(sha(html.replace(status, "")), withoutReminder[name === "desistente" ? "desistente" : "ativo"], `${name}: somente a seção de lembrete mudou`);
+    assert.match(html, /<h2 id="pending-history-heading">Histórico do aluno<\/h2><div class="table-scroll" data-scroll-label="pending-history-heading">/);
+    assert.equal((html.match(/<th scope="col">/g) || []).length, 4);
+    const priorDetail = html.replace(status, "").replace(' id="pending-history-heading"', "")
+      .replace(' data-scroll-label="pending-history-heading"', "").replaceAll('<th scope="col">', "<th>");
+    assert.equal(sha(priorDetail), withoutReminder[name === "desistente" ? "desistente" : "ativo"], `${name}: dados e conteúdo do detalhe preservados`);
     assert.match(strip(status), /Lembretes automáticos Nas turmas habilitadas/);
     assert.match(strip(status), /terças e sextas, às 20h/);
     assert.match(status, /data-student-pending="31007"/);

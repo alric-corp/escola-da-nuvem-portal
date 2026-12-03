@@ -72,8 +72,29 @@ try {
     "229--Lab - Usuários e grupos", "226-LX-KC - Uma introdução ao Linux", "999-KC - Sem módulo",
   ]);
 
+  const tableArea = page.locator(".table-scroll");
+  assert.equal(await tableArea.getAttribute("tabindex"), null, "a tabela inteira no desktop não cria uma parada no Tab");
+  await page.setViewportSize({ width: 320, height: 640 });
+  const scrollRegion = page.getByRole("region", { name: "Desempenho por atividade", exact: true });
+  await scrollRegion.waitFor();
+  assert.equal(await scrollRegion.getAttribute("tabindex"), "0");
+  await page.locator("#activity-overview-sort").focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await scrollRegion.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await scrollRegion.evaluate((element) => {
+    const nav = document.querySelector(".sidebar nav"), bounds = element.getBoundingClientRect();
+    const availableBottom = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    return bounds.top >= 0 && bounds.top < availableBottom;
+  }), true, "o início da região focada fica visível acima do menu");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => document.querySelector(".table-scroll").scrollLeft > 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "somente a tabela rola horizontalmente");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction(() => !document.querySelector(".table-scroll").hasAttribute("tabindex"));
+  assert.equal(await scrollRegion.count(), 0);
+
   assert.deepEqual(errors, []);
-  console.log("Visão por atividade: filtro por módulo/tipo e ordenação por pendência/revisão OK.");
+  console.log("Visão por atividade: filtros, ordenação e rolagem por teclado OK.");
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
