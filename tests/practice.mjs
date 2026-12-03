@@ -12,6 +12,8 @@ import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, pra
 
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
+const legacyExams = practiceExamsFor("clf-c02", pendingPracticeLevel.id);
+const hardExamId = "clf-c02-hard-01-v1";
 const start = (options = {}) => { const model = freshPractice(); startPractice(model, { shuffle: false, ...options }, now, () => .25); return model; };
 
 test("os dois bancos publicados preservam o conteúdo original e agregam 130 traduções e dicas com 542 alternativas comentadas", () => {
@@ -106,7 +108,7 @@ test("normaliza idioma ausente ou inválido em tentativas legadas e mantém o me
   assert.equal(model.current.contentLanguage, "pt-BR");
 });
 
-test("Cloud Practitioner tem 130 questões e dois simulados com classificação pendente", () => {
+test("Cloud Practitioner separa o simulado difícil e os dois simulados com classificação pendente", () => {
   assert.deepEqual(practiceCertifications.map(({ code, categoryId, available }) => [code, categoryId, available]), [
     ["CLF-C02", "foundational", true], ["AIF-C01", "foundational", false],
     ["SAA-C03", "associate", false], ["DVA-C03", "associate", false],
@@ -114,12 +116,74 @@ test("Cloud Practitioner tem 130 questões e dois simulados com classificação 
   assert.deepEqual(practiceLevels.map(({ id, order }) => [id, order]), [
     ["easy", 1], ["intermediate", 2], ["hard", 3], ["very-hard", 4],
   ]);
-  const legacy = practiceExamsFor("clf-c02", pendingPracticeLevel.id);
-  assert.deepEqual(legacy.map(({ id }) => id), ["clf-c02-65-v1", "clf-c02-02-v1"]);
-  assert.deepEqual(practiceContentCount(legacy), { exams: 2, questions: 130 });
-  for (const level of practiceLevels) assert.deepEqual(practiceExamsFor("clf-c02", level.id), []);
+  assert.deepEqual(legacyExams.map(({ id }) => id), ["clf-c02-65-v1", "clf-c02-02-v1"]);
+  assert.deepEqual(practiceContentCount(legacyExams), { exams: 2, questions: 130 });
+  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 3, questions: 195 });
+  for (const level of practiceLevels) {
+    assert.deepEqual(practiceExamsFor("clf-c02", level.id).map(({ id }) => id),
+      level.id === "hard" ? [hardExamId] : []);
+  }
   for (const cert of practiceCertifications.filter(({ available }) => !available))
     assert.deepEqual(practiceExamsFor(cert.id), []);
+});
+
+test("o banco difícil preserva a sequência e os 65 gabaritos, com tradução, dicas e explicações completas", () => {
+  const exam = practiceExamsFor("clf-c02", "hard")[0];
+  const { questions } = exam;
+  assert.equal(exam.minutes, 90);
+  assert.equal(exam.bankId, hardExamId);
+  assert.equal(practiceExamPath(exam), `clf-c02/hard/${hardExamId}`);
+  assert.equal(resolvePracticeRoute(practiceExamPath(exam)).exam, exam);
+  assert.equal(resolvePracticeRoute(`clf-c02/unclassified/${hardExamId}`).exam, undefined);
+  assert.deepEqual(questions.map(({ id }) => id), Array.from({ length: 65 }, (_, index) => index + 1));
+  assert.deepEqual(questions.map(({ correct }) => correct.join("")), [
+    "D", "CD", "D", "C", "D", "B", "CD", "AD", "C", "BDF", "B", "C", "AC", "C", "DE", "A",
+    "D", "A", "A", "D", "D", "D", "A", "B", "A", "A", "AC", "D", "BDE", "C", "B", "AE",
+    "D", "B", "B", "B", "BC", "AC", "C", "AC", "C", "B", "D", "C", "AD", "C", "C", "CD",
+    "C", "B", "A", "B", "C", "C", "BD", "B", "BC", "C", "DE", "AD", "B", "C", "B", "B", "D",
+  ]);
+  assert.deepEqual(practiceDomains.map(({ id }) => questions.filter(({ domain }) => domain === id).length), [13, 16, 25, 11]);
+  assert.equal(questions.flatMap(({ options }) => options).length, 280);
+  for (const question of questions) {
+    const pt = questionContent(question, "pt-BR"), en = questionContent(question, "en");
+    assert.equal(en.lang, "en", question.id);
+    assert.notEqual(pt.prompt, en.prompt, question.id);
+    assert.ok(pt.note.trim() && en.note.trim(), question.id);
+    assert.ok(pt.highlights.length && pt.highlights.length === en.highlights.length, question.id);
+    assert.ok(question.concepts.length >= 2, question.id);
+    assert.deepEqual(Object.keys(en.options), question.options.map(({ id }) => id));
+    assert.doesNotMatch([pt.prompt, en.prompt, ...question.options.map(({ text }) => text)].join(" "),
+      /Sua (?:resposta|seleção) está (?:in)?correta|Seleção correta:/i);
+    for (const { id, text, references } of question.options) {
+      assert.ok(text.trim() && en.options[id].every((entry) => entry.trim()), `${question.id}/${id}`);
+      assert.ok(references.every(({ titleEn }) => titleEn.trim()), `${question.id}/${id}`);
+    }
+  }
+});
+
+test("a tentativa difícil registra três seleções, pontua por domínio e preserva o banco ao retomar", () => {
+  for (const mode of ["study", "exam"]) {
+    const model = freshPractice(hardExamId);
+    assert.equal(startPractice(model, { mode, questionIds: [10, 29], shuffle: false }, now, () => .25), true);
+    const { current } = model;
+    assert.deepEqual(current.questionIds, mode === "exam" ? [29, 10] : [10, 29]);
+    current.index = current.questionIds.indexOf(10);
+    current.contentLanguage = "en";
+    current.flagged.push(10);
+    for (const id of ["F", "D", "B"]) assert.equal(selectPracticeAnswer(current, id, now), true);
+    assert.equal(selectPracticeAnswer(current, "A", now), false);
+    assert.equal(checkPracticeAnswer(current), mode === "study");
+    const recovered = restorePractice(JSON.stringify(model), hardExamId);
+    assert.deepEqual(recovered.current, current);
+    assert.equal(recovered.current.deadline - now, 90 * 60000);
+    assert.equal(finishPractice(recovered, now + 1200), true);
+    const result = practiceResult(recovered.history[0]);
+    assert.equal(result.correct, 1);
+    assert.equal(result.domains.find(({ id }) => id === "4").correct, 1);
+    assert.deepEqual(result.wrongIds, [29]);
+  }
+  assert.notEqual(practiceKey("aluno@example.test", hardExamId), practiceKey("outra@example.test", hardExamId));
+  for (const { id } of legacyExams) assert.notEqual(practiceKey("aluno@example.test", hardExamId), practiceKey("aluno@example.test", id));
 });
 
 const fixtureCatalog = () => structuredClone({
@@ -175,10 +239,10 @@ test("rota de simulado é independente de OAuth e recusa certificação, nível 
   }
 });
 
-test("130 questões e 542 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
-  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 130);
+test("195 questões e 822 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
+  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 195);
   const options = practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options));
-  assert.equal(options.length, 542);
+  assert.equal(options.length, 822);
   for (const exam of practiceExams) for (const question of exam.questions) {
     assert.equal(new Set(question.options.map(({ key }) => key)).size, question.options.length);
     for (const option of question.options) {
@@ -194,9 +258,9 @@ test("130 questões e 542 alternativas têm chaves estáveis, explicações e re
   assert.match(practiceExams[1].questions[25].options[3].explanation, /camada 3/);
 });
 
-test("registro editorial cobre todas as referências sem consultar serviços externos", () => {
+test("registro editorial dos bancos anteriores continua cobrindo todas as suas referências", () => {
   const audit = JSON.parse(readFileSync(new URL("../docs/simulados-referencias.json", import.meta.url), "utf8"));
-  const used = new Set(practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options.flatMap((option) => option.references.map(({ url }) => url)))));
+  const used = new Set(legacyExams.flatMap((exam) => exam.questions.flatMap((question) => question.options.flatMap((option) => option.references.map(({ url }) => url)))));
   assert.equal(audit.questions, 130); assert.equal(audit.options, 542);
   assert.equal(audit.sources.length, 179); assert.equal(used.size, 179);
   assert.deepEqual(new Set(audit.sources.map(({ url }) => url)), used);
@@ -263,13 +327,13 @@ test("múltipla escolha exige o conjunto exato, sem crédito parcial nem duplica
   assert.equal(selectPracticeAnswer(attempt, "A", now), false, "resposta conferida não é alterada");
   assert.equal(practiceResult(attempt).correct, 1);
 });
-test("os dois simulados têm 65 questões em PT-BR, gabaritos próprios e referências em português", () => {
-  assert.equal(practiceExams.length, 2);
-  assert.equal(new Set(practiceExams.map(({ id }) => id)).size, 2);
+test("os dois simulados anteriores mantêm 65 questões em PT-BR, gabaritos próprios e referências em português", () => {
+  assert.equal(legacyExams.length, 2);
+  assert.equal(new Set(legacyExams.map(({ id }) => id)).size, 2);
   const expectedSecond = "D A B A B AC C B B C A C B B A B D C C A B D B D AE C C A B A C C A BE D A D C B AD A D B C CD A B D D AE A A B A D DE B A B A C AD C BC BE".split(" ");
   assert.deepEqual(practiceExams[1].questions.map(({ correct }) => correct.join("")), expectedSecond);
   assert.deepEqual(practiceDomains.map(({ id }) => practiceExams[1].questions.filter((question) => question.domain === id).length), [14, 20, 22, 9]);
-  for (const exam of practiceExams) {
+  for (const exam of legacyExams) {
     assert.equal(exam.locale, "pt-BR");
     assert.deepEqual(exam.questions.map(({ id }) => id), Array.from({ length: 65 }, (_, i) => i + 1));
     for (const question of exam.questions) {

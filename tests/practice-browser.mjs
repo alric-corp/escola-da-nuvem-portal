@@ -10,6 +10,7 @@ import { finishPractice, freshPractice, practiceKey, practiceResult, selectPract
 import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
+const hardExam = practiceExams.find(({ difficultyId }) => difficultyId === "hard");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist"), prefix = "/releases/practice-test/", email = "student@example.test";
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css" };
@@ -27,9 +28,9 @@ before(async () => {
   browser = await chromium.launch({ headless: true });
 });
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
-async function open({ width = 1440, text = 1, role = "student", cohorts = true, blockedStorage = false,
+async function open({ width = 1440, height = 900, text = 1, role = "student", cohorts = true, blockedStorage = false,
   corruptStorage = false, catalog = false, requestedPath = null, classified = false, legacyQuestion = false, clockAt = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "pt-BR" });
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR" });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (clockAt) {
@@ -371,7 +372,7 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
       assert.deepEqual(await page.locator(".practice-catalog-card.is-upcoming .practice-exam-code").allTextContents(), ["AIF-C01", "SAA-C03", "DVA-C03"]);
       assert.deepEqual(await page.locator(".practice-catalog-card.is-upcoming .practice-catalog-status").allTextContents(), ["Em breve", "Em breve", "Em breve"]);
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "3 simulados · 195 questões únicas");
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       assert.ok(await fits(), JSON.stringify(options));
       if (options.width === 1440) await evidence(page, "catalog-desktop");
@@ -393,8 +394,9 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
-      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(4).fill("Em breve"));
-      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 0);
+      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(3).fill("Em breve"));
+      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 1);
+      assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "1 simulado · 65 questões únicas");
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
       if (options.width === 1440 && process.env.PRACTICE_EVIDENCE) {
@@ -409,6 +411,69 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
       assert.deepEqual(c.errors, []);
     } finally { await c.close(); }
   }
+});
+
+test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revisão", async () => {
+  const desktop = await open({ catalog: true, width: 1440 }), { page } = desktop;
+  try {
+    await page.getByRole("link", { name: "AWS Certified Cloud Practitioner", exact: true }).click();
+    const hardLink = page.getByRole("link", { name: "Ver simulados de dificuldade Difícil", exact: true });
+    await hardLink.focus();
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1"]);
+    assert.equal(await page.locator(".practice-exam-card .practice-card-totals").innerText(), "65 questões · 90 min");
+    await evidence(page, "dificil-desktop");
+    await openExamCard(page, hardExam);
+    await startStudy(page, "all");
+    const before = (await saved(page, hardExam.id)).current;
+    assert.equal(before.timeLimitMinutes, 90);
+    assert.deepEqual(before.questionIds, hardExam.questions.map(({ id }) => id));
+    assert.equal(await page.locator(".practice-focus").count(), 1);
+    const flag = page.locator('[data-practice-action="flag"]');
+    await flag.click();
+    await page.locator("#practice-option-D").check();
+    await page.getByRole("button", { name: "Dica", exact: true }).click();
+    const prompt = page.locator("#practice-question-title");
+    assert.ok(await prompt.locator("mark").count());
+    await page.locator("#practice-language").click();
+    assert.equal(await prompt.innerText(), hardExam.questions[0].locales.en.prompt);
+    assert.ok(await prompt.locator('mark').count());
+    assert.equal(await page.locator("#practice-option-D").isChecked(), true);
+    assert.equal((await saved(page, hardExam.id)).current.deadline, before.deadline);
+    await evidence(page, "dificil-pratica-desktop", { fullPage: false });
+    await page.getByRole("button", { name: "Confirmar resposta", exact: true }).click();
+    assert.equal(await page.locator("[data-practice-question-note]").innerText(), hardExam.questions[0].locales.en.note);
+    assert.ok(await page.locator(".practice-option-feedback a").count());
+    await page.reload();
+    await page.locator('[data-practice-action="resume"]').click();
+    assert.equal(await prompt.getAttribute("lang"), "en");
+    assert.equal(await flag.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("#practice-option-D").isChecked(), true);
+    assert.equal((await saved(page, hardExam.id)).current.deadline, before.deadline);
+    assert.equal(await saved(page, practiceExams[0].id), null);
+    assert.deepEqual(desktop.errors, []);
+  } finally { await desktop.close(); }
+
+  const mobile = await open({ requestedPath: practiceExamPath(hardExam), width: 390, height: 844 });
+  try {
+    const { page } = mobile;
+    await startExam(page);
+    await page.locator("#practice-language").click();
+    assert.equal(await page.locator("#practice-question-title").getAttribute("lang"), "en");
+    assert.equal(await page.getByRole("button", { name: "Dica", exact: true }).count(), 0);
+    assert.equal(await page.locator(".practice-option-feedback, #practice-question-title mark").count(), 0);
+    assert.equal(await page.locator(".practice-focus").count(), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.PRACTICE_EVIDENCE) await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await evidence(page, "dificil-exame-mobile", { fullPage: false });
+    await finish(page);
+    await page.getByRole("heading", { name: "Desempenho por domínio", exact: true }).waitFor();
+    assert.equal(await page.locator(".practice-breakdown li").count(), 4);
+    await page.locator(".practice-review details").first().locator("summary").click();
+    assert.ok(await page.locator(".practice-review details[open] .practice-option-feedback a").count());
+    assert.equal((await saved(page, hardExam.id)).history[0].examId, hardExam.id);
+    assert.deepEqual(mobile.errors, []);
+  } finally { await mobile.close(); }
 });
 
 test("links diretos, reload e voltar recuperam o nível correto e recusam rotas indisponíveis", async () => {
