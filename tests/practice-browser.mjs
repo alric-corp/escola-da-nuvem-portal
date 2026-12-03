@@ -28,9 +28,9 @@ before(async () => {
   browser = await chromium.launch({ headless: true });
 });
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
-async function open({ width = 1440, height = 900, text = 1, role = "student", cohorts = true, blockedStorage = false,
+async function open({ width = 1440, height = 900, text = 1, colorScheme = "light", role = "student", cohorts = true, blockedStorage = false,
   corruptStorage = false, catalog = false, requestedPath = null, classified = false, legacyQuestion = false, clockAt = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR" });
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (clockAt) {
@@ -92,8 +92,9 @@ async function openCatalog(page) {
   await page.getByRole("button", { name: "Simulados AWS", exact: true }).click();
   await page.getByRole("heading", { name: "Simulados AWS", exact: true }).waitFor();
 }
+const practitionerLink = (page) => page.getByRole("link", { name: "Ver certificação AWS Certified Cloud Practitioner", exact: true });
 async function openExistingList(page) {
-  await page.getByRole("link", { name: "AWS Certified Cloud Practitioner", exact: true }).click();
+  await practitionerLink(page).click();
   await page.getByRole("link", { name: "Ver simulados existentes", exact: true }).click();
   await page.getByRole("heading", { name: "Classificação pendente", exact: true }).waitFor();
 }
@@ -360,22 +361,79 @@ test("controles bilíngues refluem no celular com contraste e texto ampliado", a
   }
 });
 
-test("catálogo responsivo agrupa certificações, tem foco visível e abre os simulados existentes por teclado", async () => {
-  for (const options of [{ width: 1440 }, { width: 820 }, { width: 390 }, { width: 320, text: 2 }]) {
+test("catálogo responsivo carrega badges da release, diferencia níveis e abre certificação por teclado", async () => {
+  const badges = ["practitioner.png", "ai-practitioner.png", "solutions-architect.png", "developer.png"];
+  for (const options of [{ width: 1440 }, { width: 1440, colorScheme: "dark" }, { width: 820 },
+    { width: 390, height: 844, colorScheme: "dark" }, { width: 320, text: 2 }]) {
     const c = await open({ ...options, catalog: true }), { page } = c;
     try {
-      assert.deepEqual(await page.locator(".practice-catalog-section > h2").allTextContents(), ["Foundational", "Associate"]);
+      assert.equal(await page.locator("html").getAttribute("data-theme"), options.colorScheme || "light");
+      assert.deepEqual(await page.locator(".practice-certification-section > h2").allTextContents(), ["Foundational", "Associate"]);
       assert.equal(await page.locator(".practice-catalog-card").count(), 4);
+      const badgeImages = page.locator(".practice-certification-card img");
+      assert.equal(await badgeImages.count(), badges.length);
+      for (const [index, filename] of badges.entries()) {
+        const badge = badgeImages.nth(index);
+        await badge.scrollIntoViewIfNeeded();
+        const image = await badge.evaluate(async (element) => {
+          await element.decode();
+          return { src: element.currentSrc, alt: element.alt, width: element.naturalWidth };
+        });
+        assert.equal(image.src, `${origin}${prefix}assets/${filename}`);
+        assert.ok(image.alt.trim(), filename);
+        assert.ok(image.width > 0, filename);
+      }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      assert.deepEqual(await page.locator(".practice-certification-card .practice-exam-code").allTextContents(),
+        ["CLF-C02", "AIF-C01", "SAA-C03", "DVA-C03"]);
+      const tiers = page.locator(".practice-certification-tier");
+      assert.deepEqual(await tiers.allTextContents(), ["Foundational", "Foundational", "Associate", "Associate"]);
+      const tierColors = await tiers.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).color));
+      assert.equal(tierColors[0], tierColors[1]);
+      assert.equal(tierColors[2], tierColors[3]);
+      assert.notEqual(tierColors[0], tierColors[2]);
       assert.deepEqual(await page.locator(".practice-catalog-card.is-upcoming h3").allTextContents(), [
         "AWS Certified AI Practitioner", "AWS Certified Solutions Architect – Associate", "AWS Certified Developer – Associate",
       ]);
-      assert.deepEqual(await page.locator(".practice-catalog-card.is-upcoming .practice-exam-code").allTextContents(), ["AIF-C01", "SAA-C03", "DVA-C03"]);
       assert.deepEqual(await page.locator(".practice-catalog-card.is-upcoming .practice-catalog-status").allTextContents(), ["Em breve", "Em breve", "Em breve"]);
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
+      assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
+      assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
       assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "3 simulados · 195 questões únicas");
+      const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
+        .evaluateAll((elements) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1;
+          const paint = canvas.getContext("2d", { willReadFrequently: true });
+          const luminance = () => {
+            const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n / 255)
+              .map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          return elements.map((element) => {
+            const backgrounds = [];
+            for (let current = element; current; current = current.parentElement)
+              backgrounds.unshift(getComputedStyle(current).backgroundColor);
+            paint.clearRect(0, 0, 1, 1);
+            for (const color of backgrounds) {
+              paint.fillStyle = color;
+              paint.fillRect(0, 0, 1, 1);
+            }
+            const background = luminance();
+            paint.fillStyle = getComputedStyle(element).color;
+            paint.fillRect(0, 0, 1, 1);
+            const foreground = luminance();
+            return { text: element.textContent.trim(), ratio: (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) };
+          });
+        });
+      assert.ok(contrast.every(({ ratio }) => ratio >= 4.5), JSON.stringify(contrast));
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       assert.ok(await fits(), JSON.stringify(options));
-      if (options.width === 1440) await evidence(page, "catalog-desktop");
+      if (options.width === 1440) await evidence(page, options.colorScheme === "dark" ? "catalog-desktop-dark" : "catalog-desktop");
+      if (options.width === 320 && process.env.PRACTICE_EVIDENCE) {
+        await practitionerLink(page).evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+        await evidence(page, "catalog-mobile-texto-ampliado", { fullPage: false });
+      }
       if (options.width === 390) {
         const columns = await page.locator(".practice-catalog-grid").first().evaluate((grid) => getComputedStyle(grid).gridTemplateColumns);
         assert.equal(columns.trim().split(/\s+/).length, 1, "cartões empilhados no celular");
@@ -389,7 +447,7 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
 
       await page.locator(".practice-page h1").focus();
       await page.keyboard.press("Tab");
-      const card = page.getByRole("link", { name: "AWS Certified Cloud Practitioner", exact: true });
+      const card = practitionerLink(page);
       assert.equal(await card.evaluate((element) => element === document.activeElement && getComputedStyle(element).outlineWidth !== "0px"), true);
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
@@ -399,7 +457,7 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "1 simulado · 65 questões únicas");
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
-      if (options.width === 1440 && process.env.PRACTICE_EVIDENCE) {
+      if (options.width === 1440 && !options.colorScheme && process.env.PRACTICE_EVIDENCE) {
         await page.locator(".practice-page h1").blur();
         await evidence(page, "levels-desktop");
       }
@@ -409,6 +467,7 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
       assert.ok(await fits(), JSON.stringify(options));
       if (options.width === 390) await evidence(page, "exams-mobile", { fullPage: false });
       assert.deepEqual(c.errors, []);
+      assert.deepEqual(c.external, []);
     } finally { await c.close(); }
   }
 });
@@ -416,7 +475,7 @@ test("catálogo responsivo agrupa certificações, tem foco visível e abre os s
 test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revisão", async () => {
   const desktop = await open({ catalog: true, width: 1440 }), { page } = desktop;
   try {
-    await page.getByRole("link", { name: "AWS Certified Cloud Practitioner", exact: true }).click();
+    await practitionerLink(page).click();
     const hardLink = page.getByRole("link", { name: "Ver simulados de dificuldade Difícil", exact: true });
     await hardLink.focus();
     await page.keyboard.press("Enter");
@@ -514,7 +573,7 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
 test("níveis com conteúdo separam os conjuntos e permitem os modos de prática e exame", async () => {
   const c = await open({ catalog: true, classified: true }), { page } = c;
   try {
-    await page.getByRole("link", { name: "AWS Certified Cloud Practitioner", exact: true }).click();
+    await practitionerLink(page).click();
     assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 1);
     await page.getByRole("link", { name: "Ver simulados de dificuldade Fácil", exact: true }).click();
     assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1"]);

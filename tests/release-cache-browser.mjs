@@ -227,6 +227,38 @@ test("a release moderna aplica a aparência antes do CSS e carrega uma fonte Int
   }
 });
 
+test("as insígnias do catálogo carregam da própria release com MIME e cache corretos", async () => {
+  activate(R1);
+  const run = await open();
+  try {
+    assert.ok(run.seen.booted, run.seen.errors.join("\n"));
+    const { page } = run;
+    await page.getByRole("button", { name: "Simulados AWS", exact: true }).click();
+    await page.getByRole("heading", { name: "Simulados AWS", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => location.pathname), "/");
+    const prefix = `/releases/${R1}/`;
+    const files = ["practitioner", "ai-practitioner", "solutions-architect", "developer"].map((id) => `assets/${id}.png`);
+    const badges = await page.locator(".practice-certification-badge").evaluateAll((images) => Promise.all(images.map(async (img) => {
+      await img.decode();
+      return new URL(img.currentSrc).pathname;
+    })));
+    assert.deepEqual(badges, files.map((file) => prefix + file));
+    const manifest = JSON.parse(readFileSync(path.join(releaseDir(R1), "manifest.json"), "utf8"));
+    for (const file of files) {
+      const entry = manifest.files.find(({ path }) => path === file);
+      assert.ok(entry, file);
+      const response = await page.request.get(origin + prefix + file);
+      assert.equal(response.status(), 200, file);
+      assert.equal(response.headers()["content-type"], "image/png", file);
+      assert.equal(response.headers()["cache-control"], "public, max-age=31536000, immutable", file);
+      assert.equal(createHash("sha256").update(await response.body()).digest("hex"), entry.sha256, file);
+    }
+    assert.deepEqual([run.seen.errors, run.seen.external], [[], []]);
+  } finally {
+    await run.close();
+  }
+});
+
 test("Guia do curso sem links PDF; normativa preservada no pacote versionado e apresentação removida", async () => {
   activate(R1);
   const guide = await open();

@@ -3,8 +3,8 @@ import { exam as exam02 } from "./practice-exams/clf-c02-02.js";
 import { exam as examHard01 } from "./practice-exams/clf-c02-hard-01.js";
 
 export const practiceCategories = [
-  { id: "foundational", title: "Foundational" },
-  { id: "associate", title: "Associate" },
+  { id: "foundational", title: "Foundational", description: "Certificações de entrada em nuvem e inteligência artificial." },
+  { id: "associate", title: "Associate", description: "Certificações para funções técnicas na AWS." },
 ];
 
 export const practiceLevels = [
@@ -28,7 +28,7 @@ export const pendingPracticeLevel = { id: "unclassified", title: "Classificaçã
 
 const certifications = [
   { id: "clf-c02", title: "AWS Certified Cloud Practitioner", shortTitle: "Cloud Practitioner", code: "CLF-C02",
-    categoryId: "foundational", symbol: "CP", available: true, minutes: 90,
+    categoryId: "foundational", symbol: "CP", badge: "./assets/practitioner.png", available: true, minutes: 90,
     description: "Pratique fundamentos da nuvem AWS, segurança, serviços e cobrança com resoluções comentadas em português.",
     guideUrl: "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html",
     scoreNote: "A nota oficial usa uma escala de 100 a 1.000, com aprovação a partir de 700.",
@@ -39,11 +39,11 @@ const certifications = [
       { id: "4", title: "Cobrança, preços e suporte", weight: 12 },
     ] },
   { id: "aif-c01", title: "AWS Certified AI Practitioner", code: "AIF-C01", categoryId: "foundational",
-    symbol: "AI", available: false },
+    symbol: "AI", badge: "./assets/ai-practitioner.png", available: false },
   { id: "saa-c03", title: "AWS Certified Solutions Architect – Associate", code: "SAA-C03", categoryId: "associate",
-    symbol: "SA", available: false },
+    symbol: "SA", badge: "./assets/solutions-architect.png", available: false },
   { id: "dva-c03", title: "AWS Certified Developer – Associate", code: "DVA-C03", categoryId: "associate",
-    symbol: "DV", available: false },
+    symbol: "DV", badge: "./assets/developer.png", available: false },
 ];
 
 // Os bancos anteriores conservam seus objetos e a numeração local de cada questão.
