@@ -1,49 +1,68 @@
 import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
-  practiceResult, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
-import { defaultPracticeExamId, practiceDomains, practiceExamById } from "../practice-content.js";
+  practiceResult, practiceTimeLimits, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
+import { practiceCertificationForExam } from "../practice-content.js";
+import { resolvePracticeRoute } from "../practice-navigation.js";
 
 let render = () => {};
 const owner = () => state.me?.email?.trim().toLowerCase() || "";
 const allowed = () => !!owner() && !state.studentView;
-const freshSetup = (questionIds = null) => ({ mode: "study", extended: false, time: "135", domain: "all", count: "all", shuffle: true, questionIds });
+const freshSetup = (examId, questionIds = null) => ({ mode: "study", extended: false,
+  time: String(practiceTimeLimits(examId)[1]), domain: "all", count: "all", shuffle: true, questionIds });
+
 function ensure() {
   if (!allowed()) return null;
   if (state.practice?.owner !== owner()) {
-    let examId = defaultPracticeExamId, storageError = false;
-    if (!demo) {
-      try {
-        const saved = localStorage.getItem(practiceSelectionKey(owner()));
-        if (practiceExamById(saved)) examId = saved;
-      }
-      catch { storageError = true; }
-    }
-    let model = freshPractice(examId);
-    if (!demo) {
-      try { model = restorePractice(localStorage.getItem(practiceKey(owner(), examId)), examId); }
-      catch { storageError = true; }
-    }
-    state.practice = { owner: owner(), examId, model, models: { [examId]: model }, screen: "home", reviewId: "", filter: "wrong", confirm: "", storageError, setup: freshSetup() };
-  }
-  if (expirePractice(state.practice.model)) {
-    if (state.practice.screen === "attempt") {
-      state.practice.screen = "result";
-      state.practice.reviewId = state.practice.model.current.id;
-      state.practice.confirm = "";
-    }
-    save();
+    state.practice = { owner: owner(), examId: "", model: null, models: new Map(), route: resolvePracticeRoute(),
+      screen: "catalog", reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null };
   }
   return state.practice;
 }
-function save() {
+
+function save(model = state.practice?.model) {
   if (!allowed() || state.practice?.owner !== owner() || demo) return;
   try {
-    localStorage.setItem(practiceKey(owner(), state.practice.examId), JSON.stringify(state.practice.model));
-    localStorage.setItem(practiceSelectionKey(owner()), state.practice.examId);
+    localStorage.setItem(practiceKey(owner(), model.bank), JSON.stringify(model));
+    if (state.practice.model === model) localStorage.setItem(practiceSelectionKey(owner()), model.bank);
     state.practice.storageError = false;
   } catch { state.practice.storageError = true; }
 }
+
+function expireModel(ui, model) {
+  if (!expirePractice(model)) return false;
+  if (ui.model === model && ui.screen === "attempt") {
+    Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong" });
+  }
+  save(model);
+  return true;
+}
+
+function modelFor(ui, examId) {
+  if (!ui.models.has(examId)) {
+    let model = freshPractice(examId);
+    if (!demo) {
+      try { model = restorePractice(localStorage.getItem(practiceKey(owner(), examId)), examId); }
+      catch { ui.storageError = true; }
+    }
+    ui.models.set(examId, model);
+  }
+  const model = ui.models.get(examId);
+  expireModel(ui, model);
+  return model;
+}
+
+export function navigate(path) {
+  const ui = ensure();
+  if (!ui) return null;
+  const route = resolvePracticeRoute(path);
+  Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
+    reviewId: "", filter: "wrong", confirm: "", setup: null });
+  if (route.exam) ui.model = modelFor(ui, route.exam.id);
+  else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
+  return ui;
+}
+
 export function view() { return ensure(); }
 export function setting(name, value) {
   if (!allowed() || state.view !== "practice") return;
@@ -53,24 +72,11 @@ export function setting(name, value) {
     save();
     return true;
   }
-  if (name === "exam" && ui.screen === "home" && practiceExamById(value)) {
-    save();
-    let model = ui.models[value];
-    if (!model) {
-      model = freshPractice(value);
-      if (!demo) {
-        try { model = restorePractice(localStorage.getItem(practiceKey(owner(), value)), value); }
-        catch { ui.storageError = true; }
-      }
-      ui.models[value] = model;
-    }
-    ui.examId = value; ui.model = model; ui.reviewId = ""; ui.filter = "wrong"; ui.confirm = ""; ui.setup = freshSetup();
-    expirePractice(model);
-    save(); render();
-    return;
-  }
   if (ui.screen !== "setup") return;
-  const valid = { mode: ["study", "exam"], time: ["135", "180", "none"], domain: ["all", ...practiceDomains.map(({ id }) => id)], count: ["10", "20", "all"], extended: [true, false], shuffle: [true, false] };
+  const [, extended, doubled] = practiceTimeLimits(ui.examId);
+  const domains = practiceCertificationForExam(ui.examId).domains;
+  const valid = { mode: ["study", "exam"], time: [String(extended), String(doubled), "none"],
+    domain: ["all", ...domains.map(({ id }) => id)], count: ["10", "20", "all"], extended: [true, false], shuffle: [true, false] };
   if (!valid[name]?.includes(value)) return;
   ui.setup[name] = value;
   render();
@@ -80,14 +86,16 @@ export function configure(options) {
 }
 export function tick() {
   if (!allowed() || state.practice?.owner !== owner()) return null;
-  const attempt = state.practice.model.current;
-  if (!attempt || attempt.completedAt || !attempt.deadline) return null;
-  if (expirePractice(state.practice.model)) {
-    state.practice.confirm = "";
-    save();
-    if (state.view === "practice") { state.practice.screen = "result"; state.practice.reviewId = attempt.id; }
-    return { expired: true };
+  const ui = state.practice;
+  const wasTaking = ui.screen === "attempt";
+  let redraw = false;
+  for (const model of ui.models.values()) {
+    if (expireModel(ui, model) && (model === ui.model ||
+        (ui.screen === "level" && ui.route.exams.some(({ id }) => id === model.bank)))) redraw = true;
   }
+  if (redraw) return { expired: true, focusResult: wasTaking && ui.screen === "result" };
+  const attempt = ui.model?.current;
+  if (!attempt || attempt.completedAt || !attempt.deadline) return null;
   return { remaining: formatRemaining(remainingSeconds(attempt)) };
 }
 export function answer(optionId) {
@@ -100,15 +108,18 @@ export function answer(optionId) {
 }
 export function action(name, value = "") {
   if (!allowed() || state.view !== "practice") return;
-  const ui = ensure(), attempt = ui.model.current;
+  const ui = ensure();
+  if (!ui.model) return;
+  expireModel(ui, ui.model);
+  const attempt = ui.model.current;
   let moveFocus = false;
-  if (name === "home") { ui.screen = "home"; ui.confirm = ""; moveFocus = true; }
-  else if (name === "resume" && attempt && !attempt.completedAt) { ui.screen = "attempt"; moveFocus = true; }
+  if (name === "home") { ui.screen = "exam"; ui.confirm = ""; moveFocus = true; }
+  else if (name === "resume" && attempt && !attempt.completedAt) { ui.screen = "attempt"; ui.confirm = ""; moveFocus = true; }
   else if (name === "setup" && (!attempt || attempt.completedAt)) {
-    ui.setup = freshSetup(); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
+    ui.setup = freshSetup(ui.examId); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
   } else if (name === "start" && ui.screen === "setup") {
     const settings = ui.setup;
-    const timeLimitMinutes = !settings.extended ? 90 : settings.time === "none" ? null : Number(settings.time);
+    const timeLimitMinutes = !settings.extended ? practiceTimeLimits(ui.examId)[0] : settings.time === "none" ? null : Number(settings.time);
     if (startPractice(ui.model, { ...settings, timeLimitMinutes })) {
       ui.screen = "attempt"; ui.confirm = ""; ui.reviewId = ""; moveFocus = true;
     }
@@ -122,9 +133,9 @@ export function action(name, value = "") {
     if (!result) return;
     const wrong = practiceResult(result).wrongIds;
     if (!wrong.length || (attempt && !attempt.completedAt)) return;
-    ui.setup = freshSetup(wrong); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
+    ui.setup = freshSetup(ui.examId, wrong); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
   } else if (name === "request-discard" && attempt && !attempt.completedAt) ui.confirm = "discard";
-  else if (name === "discard" && ui.confirm === "discard") { ui.model.current = null; ui.screen = "home"; ui.confirm = ""; }
+  else if (name === "discard" && ui.confirm === "discard") { ui.model.current = null; ui.screen = "exam"; ui.confirm = ""; moveFocus = true; }
   else if (name === "cancel") ui.confirm = "";
   else if (ui.screen === "attempt" && attempt && !attempt.completedAt) {
     if (name === "check") {

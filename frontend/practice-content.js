@@ -12,7 +12,7 @@ export const practiceLevels = [
     focus: "Perguntas diretas e distinções básicas." },
   { id: "intermediate", title: "Intermediário", order: 2,
     description: "Pratique questões com estilo e complexidade representativos da preparação para a certificação.",
-    focus: "Cenários contextualizados, alternativas plausíveis e interpretação de requisitos.",
+    focus: "Cenários contextualizados, alternativas plausíveis, interpretação de requisitos e cobertura dos domínios do exame.",
     recommendation: "Alinhado com a prova" },
   { id: "hard", title: "Difícil", order: 3,
     description: "Enfrente cenários mais elaborados e aprenda a diferenciar serviços com características semelhantes.",
