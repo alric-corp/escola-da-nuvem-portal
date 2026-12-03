@@ -282,7 +282,7 @@ test("PB3: em vigor é a publicação do relatório; restaurada com as duas data
   assert.match(lead, /^Em vigor · versão restaurada Publicação de 7 de outubro de 2026,? quarta-feira, 18:05 /);
   assert.match(lead, /Restaurada em 11 de outubro de 2026, 09:10\. A restauração não cria uma nova publicação: voltou a valer a versão de 7 de outubro de 2026, com as notas daquela publicação\./);
   assert.match(lead, /As 3 publicações mais recentes que ela não estão em vigor\. Ver no histórico/);
-  assert.match(lead, /A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \(hoje às 15h15\) publica uma nova versão\./);
+  assert.match(lead, /A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \(hoje às 15h07\) publica uma nova versão\./);
   // "Ver no histórico" leva a vista e o foco à publicação em vigor, no meio da lista.
   const link = page.getByRole("link", { name: "Ver no histórico" });
   assert.equal(await link.count(), 1, "atalho para a publicação em vigor");
@@ -308,7 +308,7 @@ test("PB4: restaurar — a pergunta diz qual publicação e a consequência; and
   await restoreButton(page, "p11").focus();
   await page.keyboard.press("Enter");
   await h.arrived.promise;
-  assert.deepEqual(control.dialogs, ["Restaurar a publicação de 9 de outubro de 2026, 06:03?\n\nOs alunos passarão a ver as notas desta versão. A versão em vigor agora, publicada em 10 de outubro de 2026, 18:04, continua no histórico.\n\nA atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (hoje às 15h15) publica uma nova versão."]);
+  assert.deepEqual(control.dialogs, ["Restaurar a publicação de 9 de outubro de 2026, 06:03?\n\nOs alunos passarão a ver as notas desta versão. A versão em vigor agora, publicada em 10 de outubro de 2026, 18:04, continua no histórico.\n\nA atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação (hoje às 15h07) publica uma nova versão."]);
   assert.deepEqual(control.restores, [{ code: "BRSA0267", publicationId: "p11", expectedCurrent: "p13" }]);
   await settle(page);
   assert.equal(await active(page), "#tpub-restore-status Restaurando a publicação de 9 de outubro de 2026, 06:03…");
@@ -493,7 +493,7 @@ test("PB8: estados — carregando, erro com o título, turma sem publicação, p
   for (const autoSync of [true, false]) {
     const empty = await open({ data: { cohort: "BRSA0267", publication: null, students: [], history: [], thresholds: { kc: 70, lab: 95 }, canvasCourseId: "4436" }, autoSync });
     assert.equal(await text(empty.page.locator(".tpub-empty")), autoSync
-      ? "As atualizações publicadas aparecerão aqui. A primeira chega pela sincronização com o Canvas (próxima verificação: hoje às 15h15) ou por um CSV publicado em Atualizar notas."
+      ? "As atualizações publicadas aparecerão aqui. A primeira chega pela sincronização com o Canvas (próxima verificação: hoje às 15h07) ou por um CSV publicado em Atualizar notas."
       : "As atualizações publicadas aparecerão aqui. Publique o CSV do Canvas em Atualizar notas para criar a primeira.");
     assert.equal(await empty.page.locator(".tpub-current, .tpub-history").count(), 0);
     await empty.context.close();

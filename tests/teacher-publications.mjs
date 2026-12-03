@@ -88,7 +88,7 @@ test("E5-U2: restauração com a data original da publicação e a data da resta
   // Versão em vigor fora da lista do relatório: o aviso continua, sem atalho para um lugar que não existe.
   assert.doesNotMatch(page({ report: restored({ history: [P5, P4, P2, P1] }) }), /Ver no histórico/);
   // A sincronização automática continua: a consequência é dita, com o horário da próxima verificação.
-  assert.match(text, /A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h(?:15|45)\) publica uma nova versão\./);
+  assert.match(text, /A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h\d{2}\) publica uma nova versão\./);
   assert.doesNotMatch(region(page({ report: restored(), cohorts: [{ code: "BRSA0267", canTeach: true, autoSync: false }] })), /continua ligada/);
   // Sem curso do Canvas a sincronização não roda (backend/canvas_sync.py): nada de consequência, mesmo com autoSync.
   assert.doesNotMatch(region(page({ report: restored(), cohorts: [{ code: "BRSA0267", canTeach: true, autoSync: true, canvasCourseId: null }] })), /continua ligada/);
@@ -180,7 +180,7 @@ test("E5-U6: histórico por mês, com quantas publicações e o período; datas 
 test("E5-U7: estados — sem publicação, carregamento e erro na composição da tela", () => {
   assert.equal(typeof history.teacherPublicationsState, "function", "composição dos estados da tela");
   const empty = withState({ report: { cohort: "BRSA0267", publication: null, students: [], history: [], thresholds: { kc: 70, lab: 95 } } }, () => history.historyPage());
-  assert.match(strip(empty), /^Publicações da turma .* As atualizações publicadas aparecerão aqui\. A primeira chega pela sincronização com o Canvas \(próxima verificação: (hoje|amanhã) às \d+h(?:15|45)\) ou por um CSV publicado em Atualizar notas\.$/);
+  assert.match(strip(empty), /^Publicações da turma .* As atualizações publicadas aparecerão aqui\. A primeira chega pela sincronização com o Canvas \(próxima verificação: (hoje|amanhã) às \d+h\d{2}\) ou por um CSV publicado em Atualizar notas\.$/);
   assert.doesNotMatch(empty, /tpub-current|Histórico de publicações/);
   const manual = withState({ cohorts: [{ code: "BRSA0267", canTeach: true, autoSync: false }], report: { cohort: "BRSA0267", publication: null, students: [], history: [] } }, () => history.historyPage());
   assert.match(strip(manual), /As atualizações publicadas aparecerão aqui\. Publique o CSV do Canvas em Atualizar notas para criar a primeira\.$/);
@@ -201,7 +201,7 @@ test("E5-U8: confirmação da restauração diz qual publicação, qual sai de v
   const question = withState({ report: report() }, () => history.restoreQuestion("p3"));
   assert.equal(question.split("\n\n")[0], `Restaurar a publicação de 7 de outubro de 2026, ${time(P3.publishedAt)}?`);
   assert.equal(question.split("\n\n")[1], `Os alunos passarão a ver as notas desta versão. A versão em vigor agora, publicada em 10 de outubro de 2026, ${time(P5.publishedAt)}, continua no histórico.`);
-  assert.match(question.split("\n\n")[2], /^A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h(?:15|45)\) publica uma nova versão\.$/);
+  assert.match(question.split("\n\n")[2], /^A atualização automática pelo Canvas continua ligada: se os dados do Canvas forem diferentes desta versão, a próxima verificação \((hoje|amanhã) às \d+h\d{2}\) publica uma nova versão\.$/);
   const manual = withState({ report: report(), cohorts: [{ code: "BRSA0267", canTeach: true, autoSync: false }] }, () => history.restoreQuestion("p3"));
   assert.equal(manual.split("\n\n").length, 2);
   // Publicação desconhecida: a pergunta de antes.

@@ -79,7 +79,7 @@ try {
   await page.getByRole("heading", { name: "Painel da BRSA0267", exact: true }).waitFor();
 
   // 17: instrutor vê que as notas vieram do Canvas e o motivo da última falha.
-  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas a cada 30 minutos/);
+  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas a cada 15 minutos/);
   assert.match(await page.locator(".update-line .sync-failed").innerText(), /Token do Canvas recusado/);
 
   // 19: busca sem acento encontra "João".
@@ -140,7 +140,7 @@ try {
   await page.reload();
   await page.getByRole("heading", { name: "Por onde começar", exact: true }).waitFor();
   assert.match(await page.locator(".next-steps .activity-card").first().innerText(), /226-LX-KC/);
-  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas a cada 30 minutos/);
+  assert.match(await page.locator(".update-line").innerText(), /Atualizado automaticamente do Canvas a cada 15 minutos/);
   assert.equal(await page.locator(".update-line .sync-failed").count(), 0);
   assert.equal(await page.locator(".evolution path.evo-kc").count(), 1);
   assert.equal(await page.locator(".evolution path.evo-lab").count(), 1);

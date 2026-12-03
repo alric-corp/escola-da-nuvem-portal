@@ -118,7 +118,7 @@ Em **Lembretes**, o instrutor configura e confirma seu remetente institucional. 
 
 ## Atualizar notas: sincronização ou importação
 
-Para turmas com `autoSync` habilitado, o Canvas é consultado a cada 30 minutos, no horário de Brasília. Não é necessário exportar/importar CSV como rotina obrigatória. Confira a última mudança nas notas e a última verificação no painel.
+Para turmas com `autoSync` habilitado, o Canvas é consultado a cada 15 minutos, no horário de Brasília. Não é necessário exportar/importar CSV como rotina obrigatória. Confira a última mudança nas notas e a última verificação no painel.
 
 Para turmas sem sincronização, ou quando houver necessidade de importação manual:
 
