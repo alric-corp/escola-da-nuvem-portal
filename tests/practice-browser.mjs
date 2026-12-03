@@ -10,6 +10,12 @@ import { finishPractice, freshPractice, practiceKey, practiceResult, selectPract
 import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
+const easyExam = practiceExams.find(({ difficultyId }) => difficultyId === "easy");
+const secondEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-02-v1");
+const thirdEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-03-v1");
+const fourthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-04-v1");
+const fifthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-05-v1");
+const sixthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-06-v1");
 const hardExam = practiceExams.find(({ difficultyId }) => difficultyId === "hard");
 const secondHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-02-v1");
 const thirdHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-03-v1");
@@ -68,7 +74,7 @@ async function open({ width = 1440, height = 900, text = 1, colorScheme = "light
       assert.equal(source.split(marker).length, 2);
       // Usa os mesmos bancos para testar uma distribuição diferente e o selo editorial.
       return route.fulfill({ contentType: "text/javascript", body: source.replace(marker,
-        'bankId: exam.id, certificationId: "clf-c02", difficultyId: exam.id === exam01.id ? "easy" : "intermediate", alignedWithExam: exam.id === exam02.id,') });
+        'bankId: exam.id, certificationId: "clf-c02", difficultyId: exam.id === exam01.id ? "very-hard" : "intermediate", alignedWithExam: exam.id === exam02.id,') });
     }
     if (!url.pathname.startsWith("/api/")) return route.continue();
     calls.push(`${request.method()} ${url.pathname}`);
@@ -405,7 +411,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "8 simulados · 520 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "14 simulados · 910 questões únicas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -458,8 +464,9 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
-      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(2).fill("Em breve"));
-      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 2);
+      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), ["Em breve"]);
+      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 3);
+      assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
@@ -551,8 +558,14 @@ for (const [exam, answers, capture] of [
   [fourthHardExam, "D", "dificil-04-pratica-mobile"],
   [fifthHardExam, "A", "dificil-05-pratica-mobile"],
   [sixthHardExam, "CE", "dificil-06-pratica-mobile"],
-]) test(`${exam.title} de Difícil corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
-  const c = await open({ requestedPath: "clf-c02/hard", width: 390, height: 844 }), { page } = c;
+  [easyExam, "C", "facil-01-pratica-mobile"],
+  [secondEasyExam, "C", "facil-02-pratica-mobile"],
+  [thirdEasyExam, "D", "facil-03-pratica-mobile"],
+  [fourthEasyExam, "D", "facil-04-pratica-mobile"],
+  [fifthEasyExam, "BD", "facil-05-pratica-mobile"],
+  [sixthEasyExam, "A", "facil-06-pratica-mobile"],
+]) test(`${exam.title} (${exam.difficultyId}) corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
+  const c = await open({ requestedPath: `clf-c02/${exam.difficultyId}`, width: 390, height: 844 }), { page } = c;
   try {
     await openExamCard(page, exam);
     await startStudy(page, "all");
@@ -609,13 +622,22 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
       ["aif-c01/easy/inexistente", "Simulados AWS", "AWS Certified AI Practitioner · Em breve"],
       ["inexistente", "Simulados AWS", "Certificação não encontrada."],
       ["clf-c02/inexistente", "AWS Certified Cloud Practitioner", "Dificuldade não encontrada."],
-      ["clf-c02/easy", "Fácil", "Novos simulados serão disponibilizados para esta dificuldade."],
+      ["clf-c02/very-hard", "Muito difícil", "Novos simulados serão disponibilizados para esta dificuldade."],
       [`clf-c02/easy/${practiceExams[0].id}`, "Fácil", "Simulado indisponível nesta dificuldade."],
     ]) {
       await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: badPath }));
       await page.getByRole("heading", { name: screen, exact: true }).waitFor();
       assert.equal(await page.getByText(info, { exact: true }).isVisible(), true);
-      assert.equal(await page.locator("#practice-setup, .practice-attempt-meta, [data-practice-entry]").count(), 0);
+      assert.equal(await page.locator("#practice-setup, .practice-attempt-meta").count(), 0);
+      const entries = page.locator("[data-practice-entry]");
+      if (screen === "Fácil") {
+        const links = await entries.evaluateAll((elements) => elements.map((element) => element.href));
+        const expected = [easyExam, secondEasyExam, thirdEasyExam, fourthEasyExam, fifthEasyExam, sixthEasyExam]
+          .map(practiceExamPath);
+        assert.deepEqual(links.map((href) => practicePath(new URL(href).search)), expected);
+      } else {
+        assert.equal(await entries.count(), 0);
+      }
     }
     assert.equal(await saved(page), null, "consultar rotas não cria tentativas");
     assert.deepEqual(c.errors, []);
@@ -627,7 +649,7 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
   try {
     await practitionerLink(page).click();
     assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 1);
-    await page.getByRole("link", { name: "Ver simulados de dificuldade Fácil", exact: true }).click();
+    await page.getByRole("link", { name: "Ver simulados de dificuldade Muito difícil", exact: true }).click();
     assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1"]);
     await page.getByRole("link", { name: "Iniciar simulado — Simulado 1", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha seu modo de teste", exact: true }).waitFor();
