@@ -13,6 +13,7 @@ const practiceQuestions = practiceExams[0].questions;
 const hardExam = practiceExams.find(({ difficultyId }) => difficultyId === "hard");
 const secondHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-02-v1");
 const thirdHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-03-v1");
+const fourthHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-04-v1");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist"), prefix = "/releases/practice-test/", email = "student@example.test";
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css" };
@@ -402,7 +403,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "5 simulados · 325 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -458,7 +459,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(2).fill("Em breve"));
       assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 2);
       assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
-      assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "3 simulados · 195 questões únicas");
+      assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "4 simulados · 260 questões únicas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
@@ -484,9 +485,9 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
     const hardLink = page.getByRole("link", { name: "Ver simulados de dificuldade Difícil", exact: true });
     await hardLink.focus();
     await page.keyboard.press("Enter");
-    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2", "Simulado 3"]);
+    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2", "Simulado 3", "Simulado 4"]);
     assert.deepEqual(await page.locator(".practice-exam-card .practice-card-totals").allTextContents(),
-      ["65 questões · 90 min", "65 questões · 90 min", "65 questões · 90 min"]);
+      Array(4).fill("65 questões · 90 min"));
     await evidence(page, "dificil-desktop");
     await openExamCard(page, hardExam);
     await startStudy(page, "all");
@@ -544,6 +545,7 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
 for (const [exam, answer, capture] of [
   [secondHardExam, "A", "dificil-02-pratica-mobile"],
   [thirdHardExam, "C", "dificil-03-pratica-mobile"],
+  [fourthHardExam, "D", "dificil-04-pratica-mobile"],
 ]) test(`${exam.title} de Difícil corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
   const c = await open({ requestedPath: "clf-c02/hard", width: 390, height: 844 }), { page } = c;
   try {

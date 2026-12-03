@@ -3,6 +3,7 @@ import { exam as exam02 } from "./practice-exams/clf-c02-02.js";
 import { exam as examHard01 } from "./practice-exams/clf-c02-hard-01.js";
 import { exam as examHard02 } from "./practice-exams/clf-c02-hard-02.js";
 import { exam as examHard03 } from "./practice-exams/clf-c02-hard-03.js";
+import { exam as examHard04 } from "./practice-exams/clf-c02-hard-04.js";
 
 export const practiceCategories = [
   { id: "foundational", title: "Foundational", description: "Certificações de entrada em nuvem e inteligência artificial." },
@@ -47,7 +48,7 @@ const certifications = [
 
 // Os bancos anteriores conservam seus objetos e a numeração local de cada questão.
 const previousExams = [exam01, exam02];
-const hardExams = [examHard01, examHard02, examHard03];
+const hardExams = [examHard01, examHard02, examHard03, examHard04];
 const banks = [...previousExams, ...hardExams].map(({ id, questions }) => ({ id, certificationId: "clf-c02", questions }));
 const exams = [
   ...previousExams.map(({ questions, ...exam }) => ({
