@@ -1,8 +1,8 @@
-import { pendingPracticeLevel, practiceCertificationById, practiceExamsFor, practiceLevels } from "./practice-content.js";
+import { practiceCertificationById, practiceExamsFor, practiceLevels } from "./practice-content.js";
 
 const queryKey = "simulados";
 export const practicePath = (search) => new URLSearchParams(search).get(queryKey);
-export const practiceExamPath = (exam) => [exam.certificationId, exam.difficultyId ?? pendingPracticeLevel.id, exam.id].join("/");
+export const practiceExamPath = (exam) => [exam.certificationId, exam.difficultyId, exam.id].join("/");
 
 export function practiceHref(path, current = location.href) {
   const url = new URL(current);
@@ -16,15 +16,17 @@ export function resolvePracticeRoute(path = "") {
   const catalog = { screen: "catalog", path: "" };
   if (!path) return catalog;
 
-  const [certificationId, levelId, examId, ...rest] = path.split("/");
+  const [certificationId, requestedLevelId, examId, ...rest] = path.split("/");
   const certification = practiceCertificationById(certificationId);
   if (!certification || !certification.available) return { ...catalog,
     message: certification ? `${certification.title} · Em breve` : "Certificação não encontrada." };
 
   const certificationPage = { screen: "certification", path: certification.id, certification };
-  if (levelId === undefined) return certificationPage;
+  if (requestedLevelId === undefined) return certificationPage;
 
-  const level = levelId === pendingPracticeLevel.id ? pendingPracticeLevel : practiceLevels.find(({ id }) => id === levelId);
+  // Preserva os links compartilhados antes da classificação dos dois primeiros simulados.
+  const levelId = certificationId === "clf-c02" && requestedLevelId === "unclassified" ? "intermediate" : requestedLevelId;
+  const level = practiceLevels.find(({ id }) => id === levelId);
   if (!level) return { ...certificationPage, message: "Dificuldade não encontrada." };
 
   const exams = practiceExamsFor(certificationId, level.id);

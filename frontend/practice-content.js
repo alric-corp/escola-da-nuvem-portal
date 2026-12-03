@@ -23,9 +23,6 @@ export const practiceLevels = [
     focus: "Pondere múltiplos requisitos e alternativas aparentemente válidas." },
 ];
 
-export const pendingPracticeLevel = { id: "unclassified", title: "Classificação pendente",
-  description: "Os simulados existentes estão disponíveis enquanto a dificuldade passa por revisão editorial." };
-
 const certifications = [
   { id: "clf-c02", title: "AWS Certified Cloud Practitioner", shortTitle: "Cloud Practitioner", code: "CLF-C02",
     categoryId: "foundational", symbol: "CP", badge: "./assets/practitioner.png", available: true, minutes: 90,
@@ -55,7 +52,7 @@ const banks = [
 ];
 const exams = [
   ...previousExams.map(({ questions, ...exam }) => ({
-    ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: null,
+    ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",
   })),
   { ...hardExam, bankId: hardExam.id, certificationId: "clf-c02", difficultyId: "hard" },
 ];
@@ -103,7 +100,7 @@ export function createPracticeCatalog({ certifications, banks, exams }) {
     const certification = byCertification.get(exam.certificationId), bank = byBank.get(exam.bankId);
     if (!certification || bank?.certificationId !== exam.certificationId)
       throw new Error(`Banco de outra certificação ou inexistente: ${exam.id}`);
-    if (exam.difficultyId !== null && !practiceLevels.some(({ id }) => id === exam.difficultyId))
+    if (!practiceLevels.some(({ id }) => id === exam.difficultyId))
       throw new Error(`Dificuldade inválida: ${exam.id}`);
     if (exam.alignedWithExam && exam.difficultyId !== "intermediate")
       throw new Error(`Recomendação incompatível com a dificuldade: ${exam.id}`);
@@ -130,7 +127,7 @@ export const practiceCertificationById = (id) => practiceCertifications.find((ce
 export const practiceExamById = (id) => practiceExams.find((exam) => exam.id === id);
 export const practiceCertificationForExam = (examId) => practiceCertificationById(practiceExamById(examId)?.certificationId);
 export const practiceExamsFor = (certificationId, levelId) => practiceExams.filter((exam) => exam.available && exam.certificationId === certificationId &&
-  (levelId === undefined || (exam.difficultyId ?? pendingPracticeLevel.id) === levelId));
+  (levelId === undefined || exam.difficultyId === levelId));
 
 export function practiceContentCount(exams) {
   const unique = new Set(exams.flatMap((exam) => exam.questions.map(({ id }) => `${exam.bankId}/${id}`)));

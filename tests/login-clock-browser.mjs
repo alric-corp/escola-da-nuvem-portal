@@ -84,6 +84,9 @@ try {
   const deepLink = await login(browser, 0, {}, destination);
   await deepLink.page.getByRole("heading", { name: "Simulado 2", exact: true }).waitFor();
   assert.deepEqual([...new URL(deepLink.page.url()).searchParams], [["simulados", destination]]);
+  const levelLink = deepLink.page.getByRole("navigation", { name: "Caminho dos simulados" })
+    .getByRole("link", { name: "Intermediário", exact: true });
+  assert.equal(new URL(await levelLink.getAttribute("href"), origin).searchParams.get("simulados"), "clf-c02/intermediate");
   assert.equal(deepLink.exchanged(), 1);
   assert.deepEqual(deepLink.errors, []);
   console.log("Link direto de Simulados AWS retomado após autenticação. OK.");

@@ -59,9 +59,9 @@ async function open({ width = 1440, height = 900, text = 1, colorScheme = "light
     }
     if (classified && url.pathname.endsWith("/practice-content.js")) {
       const source = await readFile(path.join(root, "practice-content.js"), "utf8");
-      const marker = 'bankId: exam.id, certificationId: "clf-c02", difficultyId: null,';
+      const marker = 'bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",';
       assert.equal(source.split(marker).length, 2);
-      // Os mesmos conjuntos são usados aqui para verificar o fluxo futuro por dificuldade.
+      // Usa os mesmos bancos para testar uma distribuição diferente e o selo editorial.
       return route.fulfill({ contentType: "text/javascript", body: source.replace(marker,
         'bankId: exam.id, certificationId: "clf-c02", difficultyId: exam.id === exam01.id ? "easy" : "intermediate", alignedWithExam: exam.id === exam02.id,') });
     }
@@ -82,7 +82,7 @@ async function open({ width = 1440, height = 900, text = 1, colorScheme = "light
   if (requestedPath === null) {
     await openCatalog(page);
     if (!catalog) {
-      await openExistingList(page);
+      await openIntermediateList(page);
       await openExamCard(page, practiceExams[0]);
     }
   }
@@ -93,17 +93,18 @@ async function openCatalog(page) {
   await page.getByRole("heading", { name: "Simulados AWS", exact: true }).waitFor();
 }
 const practitionerLink = (page) => page.getByRole("link", { name: "Ver certificação AWS Certified Cloud Practitioner", exact: true });
-async function openExistingList(page) {
+const intermediateLink = (page) => page.getByRole("link", { name: "Ver simulados de dificuldade Intermediário", exact: true });
+async function openIntermediateList(page) {
   await practitionerLink(page).click();
-  await page.getByRole("link", { name: "Ver simulados existentes", exact: true }).click();
-  await page.getByRole("heading", { name: "Classificação pendente", exact: true }).waitFor();
+  await intermediateLink(page).click();
+  await page.getByRole("heading", { name: "Intermediário", exact: true }).waitFor();
 }
 async function openExamCard(page, exam) {
   await page.locator(".practice-exam-card").getByRole("link", { name: exam.title, exact: true }).click();
   await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
 }
-async function backToExistingList(page) {
-  await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Classificação pendente", exact: true }).click();
+async function backToIntermediateList(page) {
+  await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Intermediário", exact: true }).click();
 }
 const saved = (page, examId) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), practiceKey(email, examId));
 const finish = async (page) => {
@@ -452,16 +453,18 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
-      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(3).fill("Em breve"));
-      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 1);
+      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), Array(2).fill("Em breve"));
+      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 2);
+      assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "1 simulado · 65 questões únicas");
+      assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
       if (options.width === 1440 && !options.colorScheme && process.env.PRACTICE_EVIDENCE) {
         await page.locator(".practice-page h1").blur();
         await evidence(page, "levels-desktop");
       }
-      await page.getByRole("link", { name: "Ver simulados existentes", exact: true }).click();
+      await intermediateLink(page).click();
       assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2"]);
       assert.equal(await page.getByRole("link", { name: /^Refazer/ }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
@@ -536,22 +539,25 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
 });
 
 test("links diretos, reload e voltar recuperam o nível correto e recusam rotas indisponíveis", async () => {
-  const path = practiceExamPath(practiceExams[0]);
+  const path = `clf-c02/unclassified/${practiceExams[0].id}`;
   const c = await open({ requestedPath: path, cohorts: false }), { page } = c;
   try {
     assert.equal(await page.getByRole("heading", { name: "Simulado 1", exact: true }).count(), 1);
     assert.deepEqual(await page.locator(".practice-breadcrumbs li").allTextContents(),
-      ["Simulados AWS", "Cloud Practitioner", "Classificação pendente", "Simulado 1"]);
-    await backToExistingList(page);
+      ["Simulados AWS", "Cloud Practitioner", "Intermediário", "Simulado 1"]);
+    assert.equal(practicePath(new URL(page.url()).search), path);
+    await backToIntermediateList(page);
+    assert.equal(practicePath(new URL(page.url()).search), "clf-c02/intermediate");
     await openExamCard(page, practiceExams[1]);
+    assert.equal(practicePath(new URL(page.url()).search), practiceExamPath(practiceExams[1]));
     await page.reload();
     await page.getByRole("heading", { name: "Simulado 2", exact: true }).waitFor();
     await page.goBack();
-    await page.getByRole("heading", { name: "Classificação pendente", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Intermediário", exact: true }).waitFor();
     await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
     await page.goBack();
-    await page.getByRole("heading", { name: "Classificação pendente", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Intermediário", exact: true }).waitFor();
 
     for (const [badPath, screen, info] of [
       ["aif-c01/easy/inexistente", "Simulados AWS", "AWS Certified AI Practitioner · Em breve"],
@@ -591,7 +597,7 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
     assert.equal((await saved(page, practiceExams[0].id)).current.mode, "study");
 
     await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
-    await page.getByRole("link", { name: "Ver simulados de dificuldade Intermediário", exact: true }).click();
+    await intermediateLink(page).click();
     assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 2"]);
     await openExamCard(page, practiceExams[1]);
     await startExam(page);
@@ -610,6 +616,7 @@ test("tentativa e resultado legados reaparecem nos cartões e preservam a respos
   const [exam] = practiceExams, key = practiceKey(email, exam.id);
   const c = await open({ requestedPath: "clf-c02/unclassified", cohorts: false }), { page } = c;
   try {
+    await page.getByRole("heading", { name: "Intermediário", exact: true }).waitFor();
     const model = freshPractice(exam.id), started = Date.now() - 6000;
     const options = { shuffle: false, count: 10, timeLimitMinutes: null };
     startPractice(model, options, started);
@@ -629,7 +636,7 @@ test("tentativa e resultado legados reaparecem nos cartões e preservam a respos
     assert.match(await card.innerText(), /Em andamento[\s\S]*Tentativas concluídas\s+1[\s\S]*Último resultado\s+10%[\s\S]*Melhor resultado\s+10%/);
     await card.getByRole("link", { name: "Consultar resultado — Simulado 1", exact: true }).click();
     await page.getByRole("heading", { name: "1 de 10 questões corretas", exact: true }).waitFor();
-    await backToExistingList(page);
+    await backToIntermediateList(page);
     await card.getByRole("link", { name: "Continuar simulado — Simulado 1", exact: true }).click();
     assert.equal(await page.locator("#practice-option-A").isChecked(), true);
     assert.equal(await page.locator("#practice-option-B").isChecked(), false);
@@ -808,7 +815,7 @@ test("primeira configuração tem nomes neutros; retomada mantém a tentativa e 
     await finish(page);
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
     assert.equal(await page.getByRole("button", { name: "Refazer simulado", exact: true }).count(), 1);
-    await backToExistingList(page);
+    await backToIntermediateList(page);
     await openExamCard(page, practiceExams[1]);
     assert.equal(await page.getByRole("button", { name: "Iniciar simulado", exact: true }).count(), 1);
     assert.equal(await page.getByRole("button", { name: "Refazer simulado", exact: true }).count(), 0);
@@ -857,7 +864,7 @@ test("modo foco reutiliza a navegação modal, preserva questão e prazo e resta
       assert.equal(await page.locator(".practice-focus").count(), 0);
       assert.equal(await page.locator(".layout > .sidebar").count(), 1);
       await openCatalog(page);
-      await openExistingList(page);
+      await openIntermediateList(page);
       await openExamCard(page, practiceExams[0]);
       await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
       assert.equal(await page.locator(".practice-focus").count(), 1);
@@ -1030,7 +1037,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
   const c = await open(), { page } = c;
   const [first, second] = practiceExams;
   try {
-    await backToExistingList(page);
+    await backToIntermediateList(page);
     assert.equal(await page.locator(".practice-exam-card").count(), 2);
     await openExamCard(page, first);
     await startStudy(page);
@@ -1039,7 +1046,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
     await page.getByRole("heading", { name: "Resposta correta", exact: true }).waitFor();
     const firstAttempt = (await saved(page, first.id)).current;
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
-    await backToExistingList(page);
+    await backToIntermediateList(page);
     await openExamCard(page, second);
     assert.equal(await page.getByRole("button", { name: "Continuar simulado", exact: true }).count(), 0);
     await evidence(page, "second-exam-home-desktop");
@@ -1065,7 +1072,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
     await page.getByRole("heading", { name: "1 de 10 questões corretas", exact: true }).waitFor();
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
     assert.equal(await page.locator(".practice-history li").count(), 1);
-    await backToExistingList(page);
+    await backToIntermediateList(page);
     await openExamCard(page, first);
     assert.equal(await page.locator(".practice-history li").count(), 0);
     await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();

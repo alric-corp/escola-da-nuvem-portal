@@ -4558,10 +4558,6 @@ details ul, .onboarding ol { padding-left: 24px; }
   .practice-page .practice-certification-badge { inline-size: min(100%, 5.5rem); }
 }
 
-.practice-page .practice-pending-classification { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3) var(--space-5); padding: var(--space-4) var(--space-5); border: 1px solid var(--color-line); border-inline-start: 3px solid var(--color-action); border-radius: var(--radius-md); background: var(--color-surface); }
-.practice-page .practice-pending-classification > div { flex: 1 1 19em; min-width: 0; }
-.practice-page .practice-pending-classification h2, .practice-page .practice-pending-classification p { margin: 0; }
-.practice-page .practice-pending-classification h2 { margin-bottom: var(--space-1); font-size: 1.0625rem; }
 .practice-page .practice-level-card.is-easy { --practice-level-color: var(--color-success); }
 .practice-page .practice-level-card.is-intermediate { --practice-level-color: var(--color-action); }
 .practice-page .practice-level-card.is-hard { --practice-level-color: var(--color-warning); }

@@ -1,5 +1,5 @@
 import { e, heading, plural } from "./ui.js";
-import { pendingPracticeLevel, practiceCategories, practiceCertifications,
+import { practiceCategories, practiceCertifications,
   practiceContentCount, practiceExamsFor, practiceLevels } from "./practice-content.js";
 import { practiceExamPath, practiceHref } from "./practice-navigation.js";
 import { practiceResult } from "./practice.js";
@@ -80,14 +80,9 @@ function certificationPage(route) {
   const { certification } = route;
   const category = practiceCategories.find(({ id }) => id === certification.categoryId);
   const totals = practiceContentCount(practiceExamsFor(certification.id));
-  const pending = practiceExamsFor(certification.id, pendingPracticeLevel.id);
   return `${heading([category.title, certification.code].filter(Boolean).map(e).join(" · "), e(certification.title), e(certification.description))}
     ${message(route)}
     <p class="practice-cert-totals">${contentSummary(totals)}</p>
-    ${pending.length ? `<section class="practice-pending-classification" aria-labelledby="practice-classification-title">
-      <div><h2 id="practice-classification-title">Simulados com classificação pendente</h2><p>${e(pendingPracticeLevel.description)}</p></div>
-      ${practiceLink(`${certification.id}/${pendingPracticeLevel.id}`, "Ver simulados existentes", "button secondary")}
-    </section>` : ""}
     <section class="practice-catalog-section" aria-labelledby="practice-levels-title">
       <h2 id="practice-levels-title">Escolha a dificuldade</h2>
       <ul class="practice-catalog-grid">${practiceLevels.map((level) => `<li>${levelCard(certification, level)}</li>`).join("")}</ul>
