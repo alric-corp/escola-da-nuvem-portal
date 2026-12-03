@@ -540,7 +540,7 @@ export const locales = {
         A: ["AWS Cost Explorer", "Cost Explorer provides visualizations and filters for analyzing historical AWS spending and usage, identifying trends, and understanding changes over time."],
         B: ["AWS Budgets", "Budgets lets you define budgets and receive cost or usage alerts. Cost Explorer provides the visual analysis requested here."],
         C: ["Amazon CloudWatch", "CloudWatch monitors metrics, logs, and workload operations. It is not the spending analysis tool requested here."],
-        D: ["AWS Trusted Advisor", "Trusted Advisor recommends environmental improvements, including cost improvements. It does not replace Cost Explorer's analysis of spending over time."],
+        D: ["AWS Trusted Advisor", "Trusted Advisor recommends improvements to the AWS environment, including cost improvements. It does not replace Cost Explorer's analysis of spending over time."],
       },
     },
     highlights: {

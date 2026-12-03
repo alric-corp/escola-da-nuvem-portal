@@ -20,7 +20,7 @@ function englishContent(question, translation, context) {
   if (typeof translation !== "object" || Object.keys(translation).some((key) => !["prompt", "options", "note"].includes(key)))
     throw new Error(`Campos em inglês inválidos em ${context}.`);
   const { prompt, options, note } = translation;
-  if (!plainText(prompt) || (question.note && !plainText(note)) || (note !== undefined && !plainText(note)))
+  if (!plainText(prompt) || (question.note ? !plainText(note) : note !== undefined))
     throw new Error(`Enunciado ou nota em inglês ausente ou inválido em ${context}.`);
   if (!options || Array.isArray(options) || Object.keys(options).length !== question.options.length ||
       !question.options.every(({ id }) => Object.hasOwn(options, id)))

@@ -25,7 +25,7 @@ import { accessPage } from "./pages/access.js";
 import { DESCRIPTION_MAX, TITLE_MAX, feedbackPage, feedbackProblems } from "./pages/feedback.js";
 import { adminFeedbackPage } from "./pages/admin-feedback.js";
 import { courseGuidePage } from "./pages/course-guide.js";
-import { practicePage } from "./pages/practice.js";
+import { practicePage, updatePracticeContent } from "./pages/practice.js";
 
 accessHandlers.configure({ render });
 importHandlers.configure({ render });
@@ -1291,6 +1291,12 @@ document.addEventListener("click", (event) => {
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
   if (state.studentView && !allowedWhileViewing(button)) return;
+  if (button.dataset.practiceDisplay) {
+    const change = practiceHandlers.changeContent(button.dataset.practiceDisplay);
+    if (change?.expired) focusPractice("question");
+    else if (change) updatePracticeContent(button, change);
+    return;
+  }
   if (button.dataset.practiceAction) {
     const destination = practiceHandlers.action(button.dataset.practiceAction, button.dataset.practiceValue);
     if (destination) focusPractice(destination);
