@@ -4,6 +4,35 @@
 import { state } from "./state.js";
 
 export const $ = (selector) => document.querySelector(selector);
+
+const tableRegionSelector = ".table-scroll[data-scroll-label]";
+function syncTableRegion(region) {
+  const overflows = region.scrollWidth > region.clientWidth || region.scrollHeight > region.clientHeight;
+  if (overflows) {
+    region.tabIndex = 0;
+    region.setAttribute("role", "region");
+    region.setAttribute("aria-labelledby", region.dataset.scrollLabel);
+  } else {
+    region.removeAttribute("tabindex");
+    region.removeAttribute("role");
+    region.removeAttribute("aria-labelledby");
+  }
+}
+
+const tableRegionObserver = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+  for (const { target } of entries) syncTableRegion(target.closest(tableRegionSelector));
+}) : null;
+
+// Recalcula se a tabela passa a rolar ao trocar o tamanho da janela, do texto ou da fonte.
+export function watchTableRegions() {
+  tableRegionObserver?.disconnect();
+  for (const region of document.querySelectorAll(tableRegionSelector)) {
+    syncTableRegion(region);
+    tableRegionObserver?.observe(region);
+    tableRegionObserver?.observe(region.querySelector("table"));
+  }
+}
+
 export const e = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -146,6 +175,20 @@ export function errorPanel(message, action) {
   return `<section class="panel empty" role="alert"><h2>Não foi possível carregar</h2><p>${e(message)}</p><button class="button primary" data-action="${action}">Tentar novamente</button></section>`;
 }
 
+export function positionNotice() {
+  const container = $("#notices"), focused = document.activeElement;
+  if (!container?.firstElementChild || !focused || focused === document.body || container.contains(focused)) return;
+  const focus = focused.getBoundingClientRect();
+  const overlap = ({ left, right, top, bottom }) =>
+    Math.max(0, Math.min(right, focus.right + 4) - Math.max(left, focus.left - 4)) *
+    Math.max(0, Math.min(bottom, focus.bottom + 4) - Math.max(top, focus.top - 4));
+  delete container.dataset.placement;
+  const defaultOverlap = overlap(container.getBoundingClientRect());
+  if (!defaultOverlap) return;
+  container.dataset.placement = "top";
+  if (overlap(container.getBoundingClientRect()) >= defaultOverlap) delete container.dataset.placement;
+}
+
 export function notice(message, error = false) {
   const item = document.createElement("div");
   item.className = `notice ${error ? "error" : ""}`;
@@ -159,6 +202,7 @@ export function notice(message, error = false) {
   close.addEventListener("click", () => item.remove());
   item.append(text, close);
   $("#notices").replaceChildren(item);
+  positionNotice();
   setTimeout(() => item.remove(), 6500);
 }
 
@@ -248,6 +292,13 @@ export function roleLabel() {
     : state.me?.roles.includes("instructor")
       ? "Instrutor"
       : "Aluno";
+}
+export function appearanceControl() {
+  const preference = globalThis.portalAppearance?.preference ?? "system";
+  return `<label class="appearance-control"><span>Aparência</span><select id="appearance">${
+    [["system", "Sistema"], ["light", "Claro"], ["dark", "Escuro"]].map(([value, label]) =>
+      `<option value="${value}"${preference === value ? " selected" : ""}>${label}</option>`).join("")
+  }</select></label>`;
 }
 export function sessionContext() {
   if (state.me && state.studentView)

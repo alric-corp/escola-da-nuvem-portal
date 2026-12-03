@@ -9,7 +9,7 @@ import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
 import { practiceHref, practicePath } from "./practice-navigation.js";
-import { $, admin, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, roleLabel, sessionContext, studentViewBanner, teacher } from "./ui.js";
+import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
 import { landing } from "./pages/landing.js";
@@ -68,9 +68,11 @@ const guideTabs = ["rules", "support", "requests"];
 
 function saveContext() {
   if (!state.me || demo || state.studentView) return;
-  localStorage.setItem("avanca.context", JSON.stringify({ owner: state.me.email, code: state.code,
-    view: ["student-pending", "reminders-batch"].includes(state.view) ? "overview" : state.view,
-    guideTab: state.guideTab, filter: state.filter, search: state.search, sort: state.sort, canvasActivityFilter: state.canvasActivityFilter, activityKind: state.activityKind, activityModule: state.activityModule }));
+  try {
+    localStorage.setItem("avanca.context", JSON.stringify({ owner: state.me.email, code: state.code,
+      view: ["student-pending", "reminders-batch"].includes(state.view) ? "overview" : state.view,
+      guideTab: state.guideTab, filter: state.filter, search: state.search, sort: state.sort, canvasActivityFilter: state.canvasActivityFilter, activityKind: state.activityKind, activityModule: state.activityModule }));
+  } catch { /* A navegação continua disponível na aba. */ }
 }
 function persistStudentView() {
   try {
@@ -176,6 +178,8 @@ function syncShell() {
   if (readingTop < 0 && Math.abs(shift) >= 1) scrollBy(0, shift);
 }
 window.addEventListener("resize", syncShell);
+document.addEventListener("focusin", positionNotice);
+window.addEventListener("resize", positionNotice);
 
 async function loadClassReport(value) {
   const code = String(value || "")
@@ -262,9 +266,10 @@ function render() {
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
-  ${studentViewBanner()}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  ${studentViewBanner()}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   fitFeedbackMessages();
   mountPracticeNavigation();
+  watchTableRegions();
   // Foco que continua na página depois do render (fora de #app, como o aviso) é escolha do usuário: não muda.
   const lost = focused === document.body || !focused?.isConnected;
   if (changedView || titleFocused) {
@@ -307,7 +312,10 @@ function publicPage() {
   const wait = s.step === signupConfirmationHandlers.SIGNUP_STEPS.CODE ? Math.max(0, s.resendAvailableAt - Date.now()) : 0;
   clearTimeout(resendTimer);
   if (wait) resendTimer = setTimeout(render, wait);
-  if (!s.step || !$(".welcome-grid > section")) landing();
+  if (!s.step || !$(".welcome-grid > section")) {
+    landing();
+    watchTableRegions();
+  }
   if (s.step) $(".welcome-grid > section").innerHTML = signupConfirmationPage(wait);
   else if (config.region && config.userPoolClientId) $(".first-access")?.insertAdjacentHTML("afterend", signupConfirmationEntry());
   // O código digitado e ainda não enviado continua no campo; o envio o limpa antes de confirmar.
@@ -854,9 +862,11 @@ async function boot() {
   try {
     const wasSignedIn = !!state.me;
     const person = personOf(state.me);
+    const appearanceSession = globalThis.portalAppearance && session();
     const me = await api.me.get();
     if (!current()) return;
     state.me = me;
+    globalThis.portalAppearance?.account(me.email, demo, appearanceSession);
     if (person && personOf(state.me) !== person) sessionGeneration++;
     importHandlers.resetDraftsForUser(state.me.email);
     feedbackHandlers.resetForUser(state.me.email);
@@ -1153,6 +1163,7 @@ function expireSession() {
   sessionGeneration++;
   saveContext();
   clearSession();
+  globalThis.portalAppearance?.account(null);
   state.me = null;
   state.classReport = null;
   state.report = null;
@@ -1622,8 +1633,9 @@ async function start() {
       return;
     }
     const requestedCohort = new URLSearchParams(location.search).get("turma");
-    if (requestedCohort && /^[A-Z0-9-]{3,32}$/.test(requestedCohort))
-      localStorage.setItem("avanca.pending-cohort", requestedCohort);
+    if (requestedCohort && /^[A-Z0-9-]{3,32}$/.test(requestedCohort)) {
+      try { localStorage.setItem("avanca.pending-cohort", requestedCohort); } catch { /* Preferência de navegação. */ }
+    }
     const practiceAfterLogin = await callback(config);
     if (typeof practiceAfterLogin === "string") history.replaceState({}, "", practiceHref(practiceAfterLogin));
     api.configure({ config, onSessionExpired: expireSession });
@@ -1633,7 +1645,8 @@ async function start() {
       localStorage.removeItem("avanca.pending-cohort");
       if (code && teacher()) await loadClassReport(code);
     } else {
-      clearSession();
+      try { clearSession(); } catch { /* A entrada pública também funciona sem armazenamento. */ }
+      globalThis.portalAppearance?.account(null);
       publicPage();
     }
   } catch (err) {

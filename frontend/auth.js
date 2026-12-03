@@ -123,10 +123,12 @@ export async function validSession(config) {
     if (!tokens.access_token || !(tokens.expires_in > 0))
       throw new Error("Não foi possível renovar a sessão. Tente novamente.");
     // Um logout ou uma troca de conta durante a requisição não pode ser desfeito.
-    if (session()?.refreshToken !== current.refreshToken) return null;
+    const latest = session();
+    if (latest?.refreshToken !== current.refreshToken) return null;
     const next = { accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token || current.refreshToken,
-      expires: Date.now() + tokens.expires_in * 1000 };
+      expires: Date.now() + tokens.expires_in * 1000,
+      ...(latest.appearanceOwner ? { appearanceOwner: latest.appearanceOwner } : {}) };
     localStorage.setItem(key, JSON.stringify(next));
     return next;
   })();

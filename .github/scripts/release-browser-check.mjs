@@ -16,7 +16,10 @@ const id = manifest.release_id;
 const prefix = `/releases/${id}/`;
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+const hasThemeInit = manifest.files.some(({ path: file }) => file === "theme-init.js");
+const hasInter = manifest.files.some(({ path: file }) => file === "fonts/inter-latin.woff2");
 // Raiz simulada: só o ponteiro e as dependências relativas ao documento (a baseline lê /config.json; demo usa {}).
 const rootFiles = { "/index.html": readFileSync(path.join(releaseDir, "pointer.html")), "/logo.png": readFileSync(path.join(releaseDir, "logo.png")) };
 if (manifest.document_relative.includes("config.json")) rootFiles["/config.json"] = Buffer.from("{}");
@@ -58,12 +61,18 @@ try {
     const ready = query === "?demo=1" ? ".demo-bar" : "#app main, #app .welcome, #app section, #app .panel";
     const booted = await page.locator(ready).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
     const where = await page.evaluate(() => location.pathname);
-    const assets = requests.filter((p) => /\.(js|css)$/.test(p));
+    const interLoaded = hasInter && await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].some((face) => face.family === "Inter" && face.status === "loaded");
+    });
+    const assets = requests.filter((p) => /\.(js|css|woff2)$/.test(p));
     const configs = requests.filter((p) => p.endsWith("config.json"));
     const expectedConfig = manifest.mode === "modern" ? `${prefix}config.json` : "/config.json";
     if (!booted) problems.push(`${query}: app não subiu`);
     if (where !== "/") problems.push(`${query}: documento saiu da raiz (${where})`);
-    if (assets.some((p) => !p.startsWith(prefix))) problems.push(`${query}: JS/CSS fora da release: ${assets.filter((p) => !p.startsWith(prefix))}`);
+    if (assets.some((p) => !p.startsWith(prefix))) problems.push(`${query}: JS/CSS/fonte fora da release: ${assets.filter((p) => !p.startsWith(prefix))}`);
+    if (hasThemeInit && !requests.includes(`${prefix}theme-init.js`)) problems.push(`${query}: inicializador de tema ausente`);
+    if (hasInter && (!requests.includes(`${prefix}fonts/inter-latin.woff2`) || !interLoaded)) problems.push(`${query}: fonte Inter não carregou`);
     if (configs.some((p) => p !== expectedConfig) || !configs.length) problems.push(`${query}: config lida de ${configs}, esperado ${expectedConfig}`);
     if (errors.length) problems.push(`${query}: erros de página: ${errors.slice(0, 2)}`);
     if (external.length) problems.push(`${query}: requisições externas bloqueadas: ${[...new Set(external)]}`);
@@ -77,4 +86,4 @@ if (problems.length) {
   console.error(`Release ${id} reprovada no navegador:\n- ${problems.join("\n- ")}`);
   process.exit(1);
 }
-console.log(`Release ${id}: demonstração, ?turma= e retorno OAuth na raiz; todo JS/CSS de ${prefix}; config conforme o modo.`);
+console.log(`Release ${id}: demonstração, ?turma= e retorno OAuth na raiz; JS, CSS e fontes de ${prefix}; config conforme o modo.`);

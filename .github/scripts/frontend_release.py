@@ -34,11 +34,13 @@ MIME = {
     ".png": "image/png",
     ".pdf": "application/pdf",
     ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".txt": "text/plain; charset=utf-8",
+    ".woff2": "font/woff2",
 }
 IMMUTABLE = "public, max-age=31536000, immutable"
 INDEX_CACHE = "no-cache"
 INVALIDATION_PATHS = ["/", "/index.html"]
-# O ponteiro reescreve exatamente estes três atributos do index.html da versão.
+# Referências obrigatórias do ponteiro também presentes nas releases históricas.
 POINTER_REWRITES = (("href", "logo.png"), ("href", "styles.css"), ("src", "app.js"))
 CONFIG_KEYS = ("apiUrl", "authDomain", "instructorEmailDomain", "logoutUri", "redirectUri", "region", "scopes",
                "userPoolClientId", "userPoolId")
@@ -236,16 +238,22 @@ def sensitive_problems(assets: dict) -> list:
 _LOCAL_REF_RE = re.compile(r"""(?:src|href)="([^"]+)\"""")
 
 
-def make_pointer(index_html: bytes, release_id: str) -> bytes:
-    """index.html da versão com logo, CSS e app.js apontando para releases/<id>/; o documento continua na raiz."""
+def pointer_rewrites(assets) -> tuple:
+    # Releases anteriores ao Redesign V2 não empacotam o inicializador.
+    return POINTER_REWRITES + (("src", "theme-init.js"),) if "theme-init.js" in assets else POINTER_REWRITES
+
+
+def make_pointer(index_html: bytes, release_id: str, assets=()) -> bytes:
+    """Reescreve as referências locais aprovadas para releases/<id>/ e mantém o documento na raiz."""
     if not RELEASE_ID_RE.fullmatch(release_id):
         raise ReleaseError("release_id inválido.")
     html = index_html.decode("utf-8")
     refs = _LOCAL_REF_RE.findall(html)
-    expected = sorted(f for _, f in POINTER_REWRITES)
+    rewrites = pointer_rewrites(assets)
+    expected = sorted(f for _, f in rewrites)
     if sorted(r for r in refs if not r.startswith(("https://", "#", "data:"))) != expected:
         raise ReleaseError(f"index.html com referências locais inesperadas: {refs}.")
-    for attr, file in POINTER_REWRITES:
+    for attr, file in rewrites:
         before = f'{attr}="{file}"'
         if html.count(before) != 1:
             raise ReleaseError(f"index.html sem {before} exatamente uma vez.")
@@ -306,7 +314,7 @@ def build_release(mode: str, source_sha: str, dist: Path, builder: Path, api: di
     assets = collect_assets(dist, mode, files)
     core = manifest_core(mode, source_sha, assets, sha256_hex(builder.read_bytes()), api)
     release_id, digest = release_id_for(core)
-    pointer = make_pointer((dist / "index.html").read_bytes(), release_id)
+    pointer = make_pointer((dist / "index.html").read_bytes(), release_id, assets)
     manifest = dict(core, release_id=release_id, content_digest=digest,
                     pointer={"sha256": sha256_hex(pointer), "md5": md5_hex(pointer), "size": len(pointer)})
     return manifest, assets, pointer
@@ -395,7 +403,7 @@ def validate_release(release_dir: Path, public_origin=None, baseline=None, live_
     problems += path_problems(assets, manifest["mode"])
     problems += sensitive_problems(dict(assets, **{"pointer.html": pointer}))
     pointer_refs = [r for r in _LOCAL_REF_RE.findall(pointer.decode("utf-8")) if not r.startswith(("https://", "#", "data:"))]
-    if sorted(pointer_refs) != sorted(f"{RELEASES_PREFIX}{manifest['release_id']}/{f}" for _, f in POINTER_REWRITES):
+    if sorted(pointer_refs) != sorted(f"{RELEASES_PREFIX}{manifest['release_id']}/{f}" for _, f in pointer_rewrites(assets)):
         problems.append("Ponteiro referencia caminhos fora da própria release.")
     if pointer_release(pointer) != manifest["release_id"]:
         problems.append("Ponteiro sem o meta portal-release da própria release.")
