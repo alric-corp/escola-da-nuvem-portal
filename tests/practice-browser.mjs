@@ -6,7 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { practiceExams } from "../frontend/practice-content.js";
-import { finishPractice, freshPractice, practiceKey, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
@@ -28,10 +28,14 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
 async function open({ width = 1440, text = 1, role = "student", cohorts = true, blockedStorage = false,
-  corruptStorage = false, catalog = false, requestedPath = null, classified = false } = {}) {
+  corruptStorage = false, catalog = false, requestedPath = null, classified = false, legacyQuestion = false, clockAt = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "pt-BR" });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  if (clockAt) {
+    await page.clock.install({ time: clockAt.getTime() - 1000 });
+    await page.clock.pauseAt(clockAt);
+  }
   if (text !== 1) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Page.enable"); await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * text, fixed: 13 * text } });
@@ -48,6 +52,10 @@ async function open({ width = 1440, text = 1, role = "student", cohorts = true, 
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== origin) { external.push(url.href); return route.abort(); }
     if (url.pathname.endsWith("/config.json")) return route.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (legacyQuestion && url.pathname.endsWith("/clf-c02-01-locales.js")) {
+      const source = await readFile(path.join(root, "practice-exams/clf-c02-01-locales.js"), "utf8");
+      return route.fulfill({ contentType: "text/javascript", body: source + "\ndelete locales[2];" });
+    }
     if (classified && url.pathname.endsWith("/practice-content.js")) {
       const source = await readFile(path.join(root, "practice-content.js"), "utf8");
       const marker = 'bankId: exam.id, certificationId: "clf-c02", difficultyId: null,';
@@ -127,6 +135,229 @@ async function evidence(page, name, { fullPage = true } = {}) {
   await mkdir(process.env.PRACTICE_EVIDENCE, { recursive: true });
   await page.screenshot({ path: path.join(process.env.PRACTICE_EVIDENCE, name + ".png"), fullPage });
 }
+
+test("Dica e idioma na prática mantêm foco, alternativas, marcação e cronômetro durante a correção", async () => {
+  const c = await open({ clockAt: new Date("2026-12-03T12:00:00Z") }), { page } = c;
+  try {
+    await startStudy(page);
+    const prompt = page.locator("#practice-question-title"), marks = prompt.locator("mark");
+    const hint = page.getByRole("button", { name: "Dica", exact: true });
+    const language = page.locator("#practice-language");
+    const flag = page.locator('[data-practice-action="flag"]');
+    const options = page.locator("[data-practice-option-text]");
+    assert.equal(await prompt.innerText(), practiceQuestions[0].prompt);
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    assert.equal(await hint.getAttribute("aria-pressed"), "false");
+    assert.equal(await marks.count(), 0);
+    await flag.click();
+    await page.locator("#practice-option-A").check();
+    const before = (await saved(page)).current;
+    const ids = () => page.locator(".practice-options input").evaluateAll((nodes) => nodes.map(({ value }) => value));
+    const originalOrder = await ids();
+    await page.evaluate(() => {
+      window.displayNodes = ["#practice-language", "#practice-clock", "#practice-option-A", "#practice-question-title", "#practice-menu-toggle"]
+        .map((selector) => [selector, document.querySelector(selector)]);
+    });
+    await prompt.focus();
+    await page.keyboard.press("Tab");
+    assert.ok(await hint.evaluate((button) => button === document.activeElement && button.matches(":focus-visible")));
+    await page.keyboard.press("Space");
+    assert.deepEqual(await marks.allTextContents(), ["benefícios de usar a nuvem AWS"]);
+    assert.equal(await prompt.innerText(), practiceQuestions[0].prompt);
+    assert.equal(await hint.getAttribute("aria-pressed"), "true");
+    assert.deepEqual((await saved(page)).current, before, "a dica é apenas visual");
+    await page.keyboard.press("Tab");
+    assert.ok(await language.evaluate((button) => button === document.activeElement));
+    await page.keyboard.press("Space");
+    const question = practiceQuestions[0];
+    assert.equal(await language.innerText(), "Ver em português");
+    assert.equal(await prompt.innerText(), question.locales.en.prompt);
+    assert.equal(await prompt.getAttribute("lang"), "en");
+    assert.equal(await page.locator("#practice-selection-hint").innerText(), "Select 2 options. All must be correct to earn the point.");
+    assert.deepEqual(await marks.allTextContents(), ["benefits of using the AWS Cloud"]);
+    assert.deepEqual(await options.allTextContents(), originalOrder.map((id) => question.locales.en.options[id][0]));
+    assert.deepEqual(await ids(), originalOrder);
+    assert.ok(await page.evaluate(() => window.displayNodes.every(([s, node]) => document.querySelector(s) === node)));
+    assert.ok(await language.evaluate((button) => button === document.activeElement));
+    assert.equal(await page.locator("#practice-option-A").isChecked(), true);
+    assert.equal(await flag.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".practice-option-feedback").count(), 0);
+    assert.equal(await page.locator(".practice-focus").count(), 1);
+    assert.deepEqual((await saved(page)).current, { ...before, contentLanguage: "en" });
+    await page.clock.fastForward(3000);
+    assert.equal(await page.locator("#practice-clock").innerText(), "89:57");
+    await page.locator("#practice-option-B").check();
+    await page.getByRole("button", { name: "Confirmar resposta", exact: true }).click();
+    const scored = (await saved(page)).current;
+    assert.equal(practiceResult(scored).correct, 1);
+    const optionA = page.locator('[data-practice-option-id="A"]'), ref = optionA.locator("[data-practice-reference-title]").first();
+    const href = await optionA.getByRole("link").first().getAttribute("href");
+    assert.equal(await ref.innerText(), question.options[0].references[0].titleEn);
+    assert.equal(await ref.getAttribute("lang"), "en");
+    assert.equal(await optionA.locator("[data-practice-option-explanation]").innerText(), question.locales.en.options.A[1]);
+    await language.click();
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    assert.equal(await ref.innerText(), question.options[0].references[0].title);
+    assert.equal(await optionA.getByRole("link").first().getAttribute("href"), href);
+    assert.equal(await optionA.locator("[data-practice-option-explanation]").innerText(), question.options[0].explanation);
+    assert.deepEqual(practiceResult((await saved(page)).current), practiceResult(scored));
+    await hint.click();
+    assert.equal(await hint.getAttribute("aria-pressed"), "false");
+    assert.equal(await marks.count(), 0);
+    await hint.click();
+    await language.click();
+    await page.getByRole("button", { name: "Próxima questão", exact: true }).click();
+    assert.equal(await page.locator("#practice-selection-hint").innerText(), "Select one option.");
+    assert.equal(await prompt.innerText(), practiceQuestions[1].locales.en.prompt);
+    assert.equal(await marks.count(), 0);
+    assert.equal(await hint.getAttribute("aria-pressed"), "false");
+    await page.locator('[data-practice-action="jump"][data-practice-value="6"]').click();
+    await language.click();
+    await hint.click();
+    assert.deepEqual(await marks.allTextContents(), ["menor custo", "suporte técnico por telefone"]);
+    if (process.env.PRACTICE_EVIDENCE) await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await evidence(page, "hints-desktop", { fullPage: false });
+    await page.locator("#practice-option-C").check();
+    await page.getByRole("button", { name: "Confirmar resposta", exact: true }).click();
+    const note = page.locator("[data-practice-question-note]");
+    assert.equal(await note.innerText(), practiceQuestions[6].note);
+    await language.click();
+    assert.equal(await note.innerText(), practiceQuestions[6].locales.en.note);
+    assert.equal(await note.getAttribute("lang"), "en");
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("exame bilíngue mantém gabarito oculto, restringe dicas e expira durante a alternância", async () => {
+  const c = await open({ clockAt: new Date("2026-12-03T12:00:00Z") }), { page } = c;
+  try {
+    await startExam(page);
+    const first = (await saved(page)).current, id = first.questionIds[0], question = practiceQuestions[id - 1];
+    const prompt = page.locator("#practice-question-title");
+    assert.equal(await page.getByRole("button", { name: "Dica", exact: true }).count(), 0);
+    // Mesmo uma ação inserida no DOM não habilita dicas em uma tentativa de exame.
+    await page.evaluate(() => {
+      const fake = document.createElement("button");
+      fake.dataset.practiceDisplay = "hint";
+      document.querySelector(".practice-question-controls").append(fake);
+      fake.click();
+      fake.remove();
+    });
+    assert.equal(await prompt.locator("mark").count(), 0);
+    for (const option of question.correct) await page.locator(`#practice-option-${option}`).check();
+    await page.locator('[data-practice-action="flag"]').click();
+    const before = (await saved(page)).current;
+    await page.locator("#practice-language").click();
+    assert.equal(await prompt.innerText(), question.locales.en.prompt);
+    assert.equal(await prompt.locator("mark").count(), 0);
+    assert.equal(await page.locator(".practice-option-feedback").count(), 0);
+    assert.deepEqual((await saved(page)).current, { ...before, contentLanguage: "en" });
+    await page.clock.fastForward(5400000 - 500);
+    await page.locator("#practice-language").click();
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    await page.clock.setSystemTime(first.deadline);
+    await page.locator("#practice-language").click();
+    await page.getByRole("heading", { name: "Resultado da tentativa", exact: true }).waitFor();
+    const finished = await saved(page);
+    assert.equal(finished.current.timedOut, true);
+    assert.equal(finished.current.completedAt, first.deadline);
+    assert.equal(finished.history.length, 1);
+    assert.deepEqual(finished.current.answers, before.answers);
+    assert.deepEqual(finished.current.flagged, before.flagged);
+    assert.deepEqual(finished.current.questionIds, first.questionIds);
+    assert.equal(finished.current.contentLanguage, "pt-BR", "o clique no prazo encerrou o exame");
+    assert.equal(practiceResult(finished.current).correct, 1);
+    await page.getByRole("button", { name: /^Todas \(/ }).click();
+    const detail = page.locator(`.practice-review [data-practice-item="${id}"]`);
+    await detail.locator("summary").click();
+    const rendered = detail.locator("[data-practice-option-explanation]").first();
+    assert.equal(await rendered.innerText(), question.options[0].explanation);
+    await page.locator("#practice-language").click();
+    assert.notEqual(await detail.getAttribute("open"), null);
+    assert.equal(await rendered.getAttribute("lang"), "en");
+    assert.equal(await rendered.innerText(), question.locales.en.options[question.options[0].id][1]);
+    assert.equal(await saved(page).then(({ history }) => history[0].contentLanguage), "en");
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("idioma de uma tentativa legada sobrevive à recarga, com fallback por questão e isolamento por conta", async () => {
+  const c = await open({ legacyQuestion: true }), { page } = c;
+  try {
+    const legacy = freshPractice();
+    startPractice(legacy, { count: 10, shuffle: false, timeLimitMinutes: null }, Date.now());
+    selectPracticeAnswer(legacy.current, "A");
+    legacy.current.flagged.push(1);
+    delete legacy.current.contentLanguage;
+    await page.evaluate(({ legacy, key }) => localStorage.setItem(key, JSON.stringify(legacy)), { legacy, key: practiceKey(email) });
+    const resume = () => page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
+    await page.reload(); await resume();
+    const prompt = page.locator("#practice-question-title"), language = page.locator("#practice-language");
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    assert.equal(await page.locator("#practice-option-A").isChecked(), true);
+    await language.click();
+    await page.getByRole("button", { name: "Próxima questão", exact: true }).click();
+    assert.equal(await prompt.innerText(), practiceQuestions[1].prompt);
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    assert.equal(await page.getByText("A versão em inglês ainda não está disponível para esta questão.").isVisible(), true);
+    assert.equal(await page.getByRole("button", { name: "Dica", exact: true }).count(), 0);
+    assert.equal(await language.innerText(), "Ver em português");
+    assert.equal((await saved(page)).current.contentLanguage, "en");
+    await page.getByRole("button", { name: "Próxima questão", exact: true }).click();
+    assert.equal(await prompt.innerText(), practiceQuestions[2].locales.en.prompt);
+    await page.reload(); await resume();
+    assert.equal(await prompt.getAttribute("lang"), "en");
+    const continued = (await saved(page)).current;
+    for (const key of ["id", "answers", "flagged", "deadline", "questionIds"]) assert.deepEqual(continued[key], legacy.current[key]);
+    await page.route("**/api/me", (route) => route.fulfill({ json: { email: "other@example.test", roles: ["student"] } }));
+    await page.reload(); await startStudy(page);
+    assert.equal(await prompt.getAttribute("lang"), "pt-BR");
+    assert.equal(await page.locator("#practice-option-A").isChecked(), false);
+    await page.unroute("**/api/me"); await page.reload(); await resume();
+    assert.equal(await prompt.getAttribute("lang"), "en");
+    assert.deepEqual((await saved(page)).current, continued);
+    await finish(page);
+    const fallbackReview = page.locator('.practice-review [data-practice-item="2"]');
+    await fallbackReview.locator("summary").click();
+    assert.ok(await fallbackReview.getByText("A versão em inglês ainda não está disponível para esta questão.").isVisible());
+    assert.equal(await fallbackReview.locator("[data-practice-option-explanation]").first().getAttribute("lang"), "pt-BR");
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("controles bilíngues refluem no celular com contraste e texto ampliado", async () => {
+  for (const options of [{ width: 390 }, { width: 320, text: 2 }]) {
+    const c = await open(options), { page } = c;
+    try {
+      await startStudy(page);
+      await page.getByRole("button", { name: "Próxima questão", exact: true }).click();
+      await page.locator("#practice-hint").click();
+      await page.locator("#practice-language").click();
+      const metrics = await page.locator("#practice-question-title mark").first().evaluate((mark) => {
+        const css = getComputedStyle(mark);
+        const luminance = (color) => {
+          const [r, g, b] = color.match(/\d+/g).slice(0, 3).map(Number).map((n) => n / 255)
+            .map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const light = luminance(css.backgroundColor), dark = luminance(css.color);
+        const buttons = [...document.querySelectorAll(".practice-question-controls button")];
+        return { width: innerWidth, scroll: document.documentElement.scrollWidth,
+          fits: buttons.every((button) => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth; }),
+          contrast: (light + .05) / (dark + .05), weight: css.fontWeight, inheritedWeight: getComputedStyle(mark.parentElement).fontWeight };
+      });
+      assert.ok(metrics.scroll <= metrics.width + 1 && metrics.fits, JSON.stringify(metrics));
+      assert.ok(metrics.contrast >= 4.5, JSON.stringify(metrics));
+      assert.equal(metrics.weight, metrics.inheritedWeight);
+      if (options.width === 390) {
+        if (process.env.PRACTICE_EVIDENCE)
+          await page.locator(".practice-attempt-meta").evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+        await evidence(page, "language-mobile", { fullPage: false });
+      }
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
+});
 
 test("catálogo responsivo agrupa certificações, tem foco visível e abre os simulados existentes por teclado", async () => {
   for (const options of [{ width: 1440 }, { width: 820 }, { width: 390 }, { width: 320, text: 2 }]) {

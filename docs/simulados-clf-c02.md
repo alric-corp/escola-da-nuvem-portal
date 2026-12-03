@@ -71,6 +71,8 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-content.js` | Cadastro de certificações, categorias, dificuldades, bancos e simulados. Valida as associações e calcula os totais. |
 | `frontend/practice-exams/clf-c02-01.js` | Metadados e 65 questões do Simulado 1. |
 | `frontend/practice-exams/clf-c02-02.js` | Metadados e 65 questões traduzidas do Simulado 2. |
+| `frontend/practice-exams/clf-c02-01-locales.js` e `clf-c02-02-locales.js` | Traduções e destaques associados aos IDs dos bancos existentes. |
+| `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
 | `docs/simulados-referencias.json` | Registro editorial com seções e trechos conferidos das fontes. |
@@ -139,29 +141,98 @@ Na prática, selecionar não entrega gabarito. A confirmação explícita revela
 
 Os cartões distinguem **Sua escolha · Correta**, **Sua escolha · Incorreta**, **Resposta correta · Não selecionada** e **Não selecionada**. Apenas a escolha errada recebe indicação de erro; distratores não escolhidos permanecem neutros. Texto e símbolos acompanham as cores. A seleção dupla continua exigindo o conjunto exato; não há crédito parcial. A posição da questão e a quantidade de respostas completas são contadores distintos.
 
+### Dica e idioma
+
+Na prática, **Dica** marca no enunciado os requisitos revisados para aquela questão. Começa desligada, pode ser desligada e volta ao estado inicial ao mudar de questão ou retomar. Se a pessoa trocar de idioma com a dica ativa, os destaques acompanham o enunciado exibido. Durante o exame, o controle e as marcações ficam indisponíveis. Essa é uma regra da interface, e os dados didáticos fazem parte do pacote estático.
+
+**Ver em inglês** e **Ver em português** alternam enunciado, alternativas, instrução de seleção e comentários já liberados. Os títulos das referências acompanham o idioma quando há tradução e apontam para as mesmas fontes revisadas. A navegação geral permanece em português. No exame, a troca funciona durante a tentativa e a correção continua reservada ao resultado. A revisão de um resultado também pode ser lida nos dois idiomas. [Política de alternância da AWS](https://aws.amazon.com/pt/certification/policies/before-testing/)
+
+Uma tentativa nova começa em português brasileiro. O idioma escolhido acompanha a tentativa ao avançar, recarregar e retomar, no campo opcional `contentLanguage` do mesmo registro por conta e simulado. Questões legadas sem inglês continuam disponíveis em português com uma indicação, e as demais reaproveitam a preferência escolhida. Questões sem destaques ficam sem o controle **Dica**. Ordem e IDs, respostas, marcações, prazo e pontuação continuam vinculados à tentativa original.
+
 ## Alternativas e referências: cadastro e compatibilidade
 
 As 130 questões e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
 
-Exemplo do formato para cadastrar uma questão:
+### Cobertura bilíngue
+
+| Simulado | Questões PT-BR e EN | Alternativas e explicações traduzidas | Questões com destaques nos dois idiomas | Notas editoriais traduzidas |
+| --- | ---: | ---: | ---: | ---: |
+| Simulado 1 | 65/65 | 272/272 | 65/65 | 3 |
+| Simulado 2 | 65/65 | 270/270 | 65/65 | 10 |
+| **Total** | **130/130** | **542/542** | **130/130** | **13** |
+
+Antes desta entrega, o repositório tinha 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês. Os dois simulados seguem em classificação pendente.
+
+Na revisão bilíngue foram conferidos, entre outros casos, o critério de menor custo e o acesso a suporte e TAM, o failover de origem do CloudFront e o de DNS, as métricas nativas do EC2 e a associação de ACL da web do WAF ao ALB. Os enunciados e gabaritos publicados continuam associados aos mesmos IDs. [Planos do AWS Support](https://aws.amazon.com/pt/premiumsupport/plans/) · [Failover de origem do CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html) · [Métricas nativas do EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html) · [Recursos aceitos pelo AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
+
+### Cadastro bilíngue e destaques
+
+1. Cadastre a questão em português com `q`, indicando IDs, domínio, enunciado, gabarito, alternativas, comentários e referências. Use os mesmos IDs ao traduzir. O texto e a explicação em inglês ficam no par `[texto, explicação]`, indexado pelo ID da alternativa em `en.options`. Se houver uma nota geral em português, inclua `en.note`.
+2. Em `highlights`, liste trechos literais dos dois enunciados. Escolha termos que alterem a interpretação, como uma negação, uma restrição de prazo ou uma condição de custo. Inclua a negação junto ao requisito. Use um trecho maior quando a mesma expressão aparecer mais de uma vez. Os destaques devem caber no enunciado sem se sobrepor, e as duas listas devem marcar os mesmos requisitos.
+3. Aplique `withQuestionLocales(questions, locales, bankId)` ao cadastrar o banco. Se os complementos estiverem em módulos próprios, inclua-os em `scripts/build_frontend.py`. Para novos simulados em qualquer nível, use a configuração de [cadastro e classificação](#cadastrar-e-classificar-um-simulado).
+4. Use `npm test` para validar IDs, campos obrigatórios, trechos e cobertura. Se precisar alterar o sentido de uma questão publicada, sua seleção correta ou seu conjunto de itens, publique uma versão com outro ID de simulado e mantenha a anterior acessível. Traduções equivalentes e destaques podem ser anexados ao mesmo ID.
+
+Exemplos completos de resposta única e de múltipla seleção para um novo banco.
 
 ```js
 import { q } from "./question.js";
 import { references as refs } from "./references.js";
+import { withQuestionLocales } from "./localization.js";
 
-q(66, "3.3", "Qual serviço fornece instâncias de computação virtual?", "A", [
-  { id: "A", key: "ec2", text: "Amazon EC2",
-    explanation: "EC2 fornece instâncias de computação virtual.", references: [refs.ec2] },
-  { id: "B", key: "s3", text: "Amazon S3",
-    explanation: "S3 armazena objetos; não provisiona instâncias EC2.", references: [refs.s3] },
-  { id: "C", key: "route-53", text: "Amazon Route 53",
-    explanation: "Route 53 oferece DNS e roteamento de nomes.", references: [refs.route53] },
-  { id: "D", key: "rds", text: "Amazon RDS",
-    explanation: "RDS gerencia bancos relacionais.", references: [refs.rds] },
-], refs.ec2.url);
+const questions = [
+  q(1, "3.3", "Qual serviço fornece uma fila de mensagens gerenciada?", "A", [
+    { id: "A", key: "sqs", text: "Amazon SQS",
+      explanation: "SQS oferece filas de mensagens gerenciadas.", references: [refs.sqs] },
+    { id: "B", key: "s3", text: "Amazon S3",
+      explanation: "S3 oferece armazenamento de objetos.", references: [refs.s3] },
+    { id: "C", key: "ec2", text: "Amazon EC2",
+      explanation: "EC2 fornece instâncias de computação.", references: [refs.ec2] },
+    { id: "D", key: "rds", text: "Amazon RDS",
+      explanation: "RDS gerencia bancos relacionais.", references: [refs.rds] },
+  ], refs.sqs.url),
+  q(2, "2.1", "Ao usar Amazon EC2, quais tarefas de segurança são responsabilidade do cliente?", "AC", [
+    { id: "A", key: "patch-guest", text: "Aplicar patches ao sistema operacional convidado.",
+      explanation: "O cliente mantém o sistema operacional convidado.", references: [refs.shared] },
+    { id: "B", key: "protect-building", text: "Controlar o acesso físico ao data center.",
+      explanation: "A AWS protege fisicamente suas instalações.", references: [refs.shared] },
+    { id: "C", key: "grant-access", text: "Definir permissões para acessar os dados do cliente.",
+      explanation: "O cliente define quem pode acessar seus dados.", references: [refs.shared] },
+    { id: "D", key: "patch-hypervisor", text: "Aplicar patches no hipervisor.",
+      explanation: "A AWS mantém o hipervisor da infraestrutura.", references: [refs.shared] },
+  ], refs.shared.url),
+];
+
+const locales = {
+  1: {
+    en: {
+      prompt: "Which service provides a managed message queue?",
+      options: {
+        A: ["Amazon SQS", "SQS provides managed message queues."],
+        B: ["Amazon S3", "S3 provides object storage."],
+        C: ["Amazon EC2", "EC2 provides compute instances."],
+        D: ["Amazon RDS", "RDS manages relational databases."],
+      },
+    },
+    highlights: { "pt-BR": ["fila de mensagens gerenciada"], en: ["managed message queue"] },
+  },
+  2: {
+    en: {
+      prompt: "When using Amazon EC2, which security tasks are the customer's responsibility?",
+      options: {
+        A: ["Patch the guest operating system.", "The customer maintains the guest operating system."],
+        B: ["Control physical access to the data center.", "AWS physically secures its facilities."],
+        C: ["Set permissions for accessing customer data.", "The customer defines who can access their data."],
+        D: ["Patch the hypervisor.", "AWS maintains the infrastructure hypervisor."],
+      },
+    },
+    highlights: { "pt-BR": ["responsabilidade do cliente"], en: ["the customer's responsibility"] },
+  },
+};
+
+export const localizedQuestions = withQuestionLocales(questions, locales, "exemplo-clf-c02");
 ```
 
-Cada referência contém `title` e `url`. Antes de adicioná-la ao catálogo, confira a página e a seção que fundamentam a explicação e registre a revisão em `docs/simulados-referencias.json`. Uma comparação de planos, perspectivas, controles ou tipos de política pode sustentar várias alternativas quando documentar efetivamente esses conceitos. Não copiar a fonte geral da questão para preencher opções sem conferir sua pertinência.
+Cada referência contém `title` e `url`. Use `titleEn` para o título em inglês da mesma referência. Antes de cadastrá-la, confira a página e a seção que fundamentam a explicação e registre a revisão em `docs/simulados-referencias.json`. Uma comparação de planos, perspectivas, controles ou tipos de política pode sustentar várias alternativas quando documentar efetivamente esses conceitos.
 
 O formato anterior de `q` continua aceito. Alternativas legadas sem referência mantêm sua explicação e mostram **Referência específica indisponível para esta alternativa**; o material complementar da questão fica identificado separadamente. O fallback não é usado pelas 542 alternativas atuais. Links só aceitam HTTPS nos hosts oficiais `aws.amazon.com` e `docs.aws.amazon.com`; títulos, textos e atributos são escapados, sem HTML arbitrário. Abrir documentação é uma ação do usuário em nova aba com `noopener noreferrer`; renderizar referências não consulta páginas externas.
 
@@ -177,6 +248,7 @@ As imagens usam sessão, turma, nome e e-mail fictícios dos testes de navegador
 
 | Estado | Desktop | Celular |
 | --- | --- | --- |
+| Dica e alternância de idioma | [Dica no enunciado em português](images/simulados-bilingues/hints-desktop.png) | [Enunciado e alternativas em inglês](images/simulados-bilingues/language-mobile.png) |
 | Catálogo de certificações | [Desktop](images/simulados-catalogo/catalog-desktop.png) | [Foundational](images/simulados-catalogo/catalog-mobile.png) · [Associate](images/simulados-catalogo/catalog-associate-mobile.png) |
 | Dificuldades Cloud Practitioner | [Desktop](images/simulados-catalogo/levels-desktop.png) | — |
 | Simulados com classificação pendente | — | [Celular](images/simulados-catalogo/exams-mobile.png) |
