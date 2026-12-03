@@ -1,4 +1,4 @@
-import { defaultPracticeExamId, practiceDomains, practiceExamById, practiceExams, practiceMetadata } from "./practice-content.js";
+import { defaultPracticeExamId, practiceCertificationForExam, practiceExamById, practiceExams, practiceMetadata } from "./practice-content.js";
 
 const questionsByExam = new Map(practiceExams.map((exam) => [exam.id, new Map(exam.questions.map((question) => [question.id, question]))]));
 export const questionById = (id, examId = defaultPracticeExamId) => questionsByExam.get(examId)?.get(id);
@@ -6,7 +6,10 @@ export const freshPractice = (examId = defaultPracticeExamId) => ({ bank: examId
 // O primeiro conjunto mantém a chave anterior para preservar tentativas já salvas.
 export const practiceKey = (owner, examId = defaultPracticeExamId) => `avanca.practice.${encodeURIComponent(owner.trim().toLowerCase())}${examId === defaultPracticeExamId ? "" : `.exam.${encodeURIComponent(examId)}`}`;
 export const practiceSelectionKey = (owner) => `${practiceKey(owner)}.selected`;
-export const practiceTimeLimits = [90, 135, 180, null];
+export function practiceTimeLimits(examId) {
+  const minutes = practiceExamById(examId)?.minutes ?? practiceMetadata.minutes;
+  return [minutes, minutes * 1.5, minutes * 2, null];
+}
 // Tentativas anteriores à escolha de tempo: exame com 90 min e prática sem limite.
 export const timeLimitFor = (attempt) => attempt.timeLimitMinutes === undefined ? attempt.deadline === null ? null : practiceMetadata.minutes : attempt.timeLimitMinutes;
 export function sameAnswers(question, answers = []) {
@@ -22,11 +25,11 @@ export function shuffleQuestions(ids, random = Math.random) {
   return shuffled;
 }
 export function startPractice(model, { mode = "study", domain = "all", count = "all", shuffle = true,
-  timeLimitMinutes = practiceMetadata.minutes, questionIds = null } = {}, now = Date.now(), random = Math.random) {
+  timeLimitMinutes = practiceTimeLimits(model.bank)[0], questionIds = null } = {}, now = Date.now(), random = Math.random) {
   if (model.current && !model.current.completedAt) return false;
   const exam = practiceExamById(model.bank), byId = questionsByExam.get(model.bank);
-  if (!exam) return false;
-  if (!["study", "exam"].includes(mode) || !practiceTimeLimits.includes(timeLimitMinutes)) return false;
+  if (!exam?.available) return false;
+  if (!["study", "exam"].includes(mode) || !practiceTimeLimits(exam.id).includes(timeLimitMinutes)) return false;
   if (questionIds !== null && (!Array.isArray(questionIds) || new Set(questionIds).size !== questionIds.length || !questionIds.every((id) => byId.has(id)))) return false;
   const pool = questionIds || exam.questions.filter((question) => mode === "exam" || domain === "all" || question.domain === domain).map(({ id }) => id);
   if (!pool.length) return false;
@@ -73,10 +76,11 @@ export function expirePractice(model, now = Date.now()) {
   return !!(model.current && !model.current.completedAt && model.current.deadline && now >= model.current.deadline && finishPractice(model, now, true));
 }
 export function practiceResult(attempt) {
-  const questions = attempt.questionIds.map((id) => questionById(id, attempt.examId));
+  const examId = attempt.examId ?? defaultPracticeExamId;
+  const questions = attempt.questionIds.map((id) => questionById(id, examId));
   const answered = questions.filter((question) => (attempt.answers[question.id] || []).length === question.correct.length).length;
   const correct = questions.filter((question) => sameAnswers(question, attempt.answers[question.id])).length;
-  const domains = practiceDomains.map((domain) => {
+  const domains = practiceCertificationForExam(examId).domains.map((domain) => {
     const items = questions.filter((question) => question.domain === domain.id);
     const hits = items.filter((question) => sameAnswers(question, attempt.answers[question.id])).length;
     return { ...domain, total: items.length, correct: hits, percent: items.length ? Math.round(hits / items.length * 100) : null };
@@ -96,7 +100,7 @@ function validAttempt(attempt, examId, completed = false) {
   if (!Number.isInteger(attempt.index) || attempt.index < 0 || attempt.index >= ids.length) return false;
   if (!Number.isFinite(attempt.startedAt) || attempt.startedAt <= 0 || attempt.startedAt > 8640000000000000 || typeof attempt.timedOut !== "boolean") return false;
   const minutes = timeLimitFor(attempt);
-  if (!practiceTimeLimits.includes(minutes) || attempt.deadline !== (minutes === null ? null : attempt.startedAt + minutes * 60000)) return false;
+  if (!practiceTimeLimits(examId).includes(minutes) || attempt.deadline !== (minutes === null ? null : attempt.startedAt + minutes * 60000)) return false;
   if (attempt.timedOut && (attempt.deadline === null || attempt.completedAt !== attempt.deadline)) return false;
   if (attempt.completedAt !== null && (!Number.isFinite(attempt.completedAt) || attempt.completedAt < attempt.startedAt || attempt.completedAt > 8640000000000000)) return false;
   if (completed && attempt.completedAt === null) return false;
