@@ -123,6 +123,9 @@ export const icon = (name, size = 20) =>
       users:
         '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 3 5"/>',
       arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+      bulb: '<path d="M9 18h6m-5 3h4M9 15a6 6 0 1 1 6 0v1H9z"/>',
+      globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+      flag: '<path d="M5 21V4m0 1c4-3 7 2 12 0v10c-5 2-8-3-12 0"/>',
       external: '<path d="M14 3h7v7m0-7L10 14M10 3H3v18h18v-7"/>',
       check: '<path d="m5 12 4 4L19 6"/>',
       network:

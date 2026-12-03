@@ -1,9 +1,10 @@
 import { state } from "../state.js";
-import { demo, e, heading } from "../ui.js";
+import { demo, e, heading, icon } from "../ui.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { practiceBreadcrumbs, practiceCatalogPage } from "../practice-catalog.js";
 import { formatRemaining, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
 import { isOfficialReference } from "../practice-exams/question.js";
+import { questionContent } from "../practice-exams/localization.js";
 
 const button = (action, label, kind = "secondary", value = "", extra = "") => `<button type="button" class="button ${kind}" data-practice-action="${action}" data-practice-value="${e(value)}" ${extra}>${label}</button>`;
 const sourceLink = (question) => isOfficialReference({ title: "Complemento", url: question.source }) ? `<a class="text-link practice-complement" href="${e(question.source)}" target="_blank" rel="noopener noreferrer">Documentação complementar da questão (abre em nova aba)</a>` : "";
@@ -14,6 +15,37 @@ const timeLabel = (minutes, standard) => minutes === null ? "Sem limite de tempo
 const examContext = (exam, certification) => [certification.code, exam.title].filter(Boolean).map(e).join(" · ");
 const backToExam = () => button("home", "Voltar ao simulado");
 const selectedLabel = (attempt, question) => (attempt.answers[question.id] || []).join(" + ") || "Nenhuma alternativa";
+const languageLabel = (language) => language === "en" ? "Ver em português" : "Ver em inglês";
+const storageWarning = "Seu progresso não pôde ser salvo neste navegador. Mantenha esta página aberta.";
+
+function displayButton(action, label, symbol, attributes = "") {
+  return `<button type="button" class="button secondary practice-display-button" id="practice-${action}" data-practice-display="${action}" ${attributes}>${icon(symbol, 17)}<span>${label}</span></button>`;
+}
+
+function languageButton(attempt, available) {
+  return available || attempt.contentLanguage === "en" ? displayButton("language", languageLabel(attempt.contentLanguage), "globe") : "";
+}
+
+function promptText({ prompt, highlights }, showHint) {
+  if (!showHint) return e(prompt);
+  let cursor = 0, html = "";
+  for (const { start, end } of highlights) {
+    html += `${e(prompt.slice(cursor, start))}<mark>${e(prompt.slice(start, end))}</mark>`;
+    cursor = end;
+  }
+  return html + e(prompt.slice(cursor));
+}
+
+function selectionInstruction(count, lang) {
+  if (lang === "en") return count === 1 ? "Select one option." : `Select ${count} options. All must be correct to earn the point.`;
+  return count === 1 ? "Selecione uma alternativa." : `Selecione ${count} alternativas. Todas devem estar corretas para pontuar.`;
+}
+
+const optionLegend = (id, lang) => lang === "en" ? `Options for question ${id}` : `Alternativas da questão ${id}`;
+const unavailableTranslation = (question) => question.locales?.en ? "" :
+  '<p class="practice-language-note">A versão em inglês ainda não está disponível para esta questão.</p>';
+const questionNote = (content) => content.note ?
+  `<p class="practice-content-note" data-practice-question-note lang="${content.lang}">${e(content.note)}</p>` : "";
 
 function confirmation(ui, result) {
   if (!ui.confirm) return "";
@@ -60,21 +92,81 @@ function setupPage(ui) {
 function answerSummary(attempt, question) {
   return `<p class="practice-answer-summary">Sua resposta: <strong>${e(selectedLabel(attempt, question))}</strong> · Gabarito: <strong>${e(question.correct.join(" + "))}</strong></p>`;
 }
-function optionReferences(option) {
-  const references = Array.isArray(option.references) ? option.references.filter(isOfficialReference) : [];
-  return references.length ? `<ul class="practice-option-references">${references.map((reference) => `<li><a class="text-link" href="${e(reference.url)}" target="_blank" rel="noopener noreferrer">Documentação: ${e(reference.title)}<span class="sr-only"> (abre em nova aba)</span></a></li>`).join("")}</ul>` : `<p class="practice-reference-missing">Referência específica indisponível para esta alternativa.</p>`;
+const officialReferences = (option) => Array.isArray(option.references) ? option.references.filter(isOfficialReference) : [];
+function referenceCaption(reference, lang) {
+  return lang === "en" && typeof reference.titleEn === "string" && reference.titleEn.trim() ?
+    { lang, text: reference.titleEn } : { lang: "pt-BR", text: reference.title };
 }
-export function alternativeCard(question, option, selected, { graded = false, interactive = false, disabled = false } = {}) {
+function optionReferences(option, lang) {
+  const references = officialReferences(option);
+  return references.length ? `<ul class="practice-option-references">${references.map((reference) => {
+    const caption = referenceCaption(reference, lang);
+    return `<li><a class="text-link" href="${e(reference.url)}" target="_blank" rel="noopener noreferrer">Documentação: <span data-practice-reference-title lang="${caption.lang}">${e(caption.text)}</span><span class="sr-only"> (abre em nova aba)</span></a></li>`;
+  }).join("")}</ul>` : `<p class="practice-reference-missing">Referência específica indisponível para esta alternativa.</p>`;
+}
+function optionContent(option, content) {
+  const [text, explanation] = content.options?.[option.id] ?? [option.text, option.explanation];
+  return { text, explanation: explanation || (content.lang === "en" ? "Explanation unavailable for this option." : "Explicação indisponível para esta alternativa.") };
+}
+export function alternativeCard(question, option, selected, { graded = false, interactive = false, disabled = false, content = questionContent(question) } = {}) {
   const chosen = selected.includes(option.id), correct = question.correct.includes(option.id);
   const stateClass = !graded ? "" : correct ? " is-correct" : chosen ? " is-incorrect" : "";
   const status = !graded ? "" : correct ? chosen ? "✓ Sua escolha · Correta" : "✓ Resposta correta · Não selecionada" : chosen ? "× Sua escolha · Incorreta" : "— Não selecionada";
-  const text = `<span><strong>${e(option.id)}.</strong> ${e(option.text)}</span>`;
-  return `<article class="practice-option${chosen ? " is-selected" : ""}${stateClass}" data-option-key="${e(option.key || option.id)}">${interactive ? `<label class="practice-option-label" for="practice-option-${e(option.id)}"><input id="practice-option-${e(option.id)}" type="${question.correct.length > 1 ? "checkbox" : "radio"}" name="practice-answer" value="${e(option.id)}" data-practice-option="${e(option.id)}"${chosen ? " checked" : ""}${disabled ? " disabled" : ""}>${text}</label>` : `<div class="practice-option-label">${text}</div>`}
-    ${graded ? `<div class="practice-option-feedback"><p class="practice-option-status">${status}</p><p>${e(option.explanation || "Explicação indisponível para esta alternativa.")}</p>${optionReferences(option)}</div>` : ""}</article>`;
+  const words = optionContent(option, content);
+  const text = `<span lang="${content.lang}" data-practice-option-label><strong>${e(option.id)}.</strong> <span data-practice-option-text>${e(words.text)}</span></span>`;
+  return `<article class="practice-option${chosen ? " is-selected" : ""}${stateClass}" data-option-key="${e(option.key || option.id)}" data-practice-option-id="${e(option.id)}">${interactive ? `<label class="practice-option-label" for="practice-option-${e(option.id)}"><input id="practice-option-${e(option.id)}" type="${question.correct.length > 1 ? "checkbox" : "radio"}" name="practice-answer" value="${e(option.id)}" data-practice-option="${e(option.id)}"${chosen ? " checked" : ""}${disabled ? " disabled" : ""}>${text}</label>` : `<div class="practice-option-label">${text}</div>`}
+    ${graded ? `<div class="practice-option-feedback"><p class="practice-option-status">${status}</p><p data-practice-option-explanation lang="${content.lang}">${e(words.explanation)}</p>${optionReferences(option, content.lang)}</div>` : ""}</article>`;
 }
-function explanations(attempt, question) {
+function explanations(attempt, question, content) {
   const selected = attempt.answers[question.id] || [];
-  return `${answerSummary(attempt, question)}${question.options.map((option) => alternativeCard(question, option, selected, { graded: true })).join("")}${question.note ? `<p class="practice-content-note">${e(question.note)}</p>` : ""}${sourceLink(question)}`;
+  return `${answerSummary(attempt, question)}${question.options.map((option) => alternativeCard(question, option, selected, { graded: true, content })).join("")}${questionNote(content)}${sourceLink(question)}`;
+}
+
+function setLocalizedText(node, text, lang) {
+  if (!node) return;
+  node.textContent = text;
+  node.lang = lang;
+}
+
+function updateQuestionLanguage(root, question, content, showHint) {
+  const prompt = root.querySelector("[data-practice-prompt]");
+  prompt.lang = content.lang;
+  prompt.innerHTML = promptText(content, showHint);
+  setLocalizedText(root.querySelector("#practice-selection-hint"), selectionInstruction(question.correct.length, content.lang), content.lang);
+  setLocalizedText(root.querySelector("[data-practice-option-legend]"), optionLegend(question.id, content.lang), content.lang);
+  setLocalizedText(root.querySelector("[data-practice-question-note]"), content.note, content.lang);
+  for (const card of root.querySelectorAll("[data-practice-option-id]")) {
+    const option = question.options.find(({ id }) => id === card.dataset.practiceOptionId);
+    const words = optionContent(option, content);
+    card.querySelector("[data-practice-option-label]").lang = content.lang;
+    card.querySelector("[data-practice-option-text]").textContent = words.text;
+    setLocalizedText(card.querySelector("[data-practice-option-explanation]"), words.explanation, content.lang);
+    const references = officialReferences(option);
+    card.querySelectorAll("[data-practice-reference-title]").forEach((node, index) => {
+      const caption = referenceCaption(references[index], content.lang);
+      setLocalizedText(node, caption.text, caption.lang);
+    });
+  }
+}
+
+// Atualiza o texto mantendo os controles, os detalhes abertos e o foco na mesma página.
+export function updatePracticeContent(button, { attempt, question, showHint, storageError }) {
+  const root = button.closest("[data-practice-item]");
+  if (button.dataset.practiceDisplay === "hint") {
+    root.querySelector("[data-practice-prompt]").innerHTML = promptText(questionContent(question, attempt.contentLanguage), showHint);
+    button.setAttribute("aria-pressed", String(showHint));
+    return;
+  }
+  button.querySelector("span").textContent = languageLabel(attempt.contentLanguage);
+  button.closest(".practice-page").querySelector("[data-practice-storage-warning]").hidden = !storageError;
+  if (question) {
+    updateQuestionLanguage(root, question, questionContent(question, attempt.contentLanguage), showHint);
+  } else {
+    for (const detail of button.closest(".practice-section").querySelectorAll("[data-practice-item]")) {
+      const item = questionById(Number(detail.dataset.practiceItem), attempt.examId);
+      updateQuestionLanguage(detail, item, questionContent(item, attempt.contentLanguage), false);
+    }
+  }
 }
 function attemptPage(ui) {
   const attempt = ui.model.current;
@@ -82,17 +174,33 @@ function attemptPage(ui) {
   if (attempt.completedAt) return resultPage(ui, attempt);
   const { exam, certification } = ui.route;
   const question = questionById(attempt.questionIds[attempt.index], attempt.examId), selected = attempt.answers[question.id] || [];
+  const content = questionContent(question, attempt.contentLanguage);
   const domain = certification.domains.find(({ id }) => id === question.domain);
   const checked = attempt.checked.includes(question.id), flagged = attempt.flagged.includes(question.id);
+  const canHint = attempt.mode === "study" && content.highlights.length > 0;
+  const showHint = canHint && ui.showHint;
   const result = practiceResult(attempt), index = attempt.index;
   return `${heading(e(certification.code), attempt.mode === "exam" ? "Simulado em andamento" : "Modo de prática", `${e(exam.title)} · ${result.answered} de ${result.total} questões com resposta completa.`, backToExam())}
     <div class="practice-attempt-meta"><p>${modeLabel(attempt)} · Questão ${index + 1} de ${result.total}</p>${attempt.deadline ? `<div class="practice-time-display"><label class="practice-time-switch" for="practice-show-time"><span>Mostrar tempo</span><input id="practice-show-time" type="checkbox" role="switch" data-practice-setting="timerVisible" aria-controls="practice-clock-region" aria-checked="${attempt.timerVisible !== false}"${attempt.timerVisible !== false ? " checked" : ""}></label><p class="practice-timer" id="practice-clock-region"${attempt.timerVisible === false ? " hidden" : ""}><span>Tempo restante</span><strong id="practice-clock" role="timer" aria-live="off">${formatRemaining(remainingSeconds(attempt))}</strong></p><p id="practice-time-hidden" role="status"${attempt.timerVisible !== false ? " hidden" : ""}>Tempo oculto. A contagem continua.</p></div>` : `<p>Sem limite de tempo</p>`}</div><progress class="practice-progress" max="${result.total}" value="${result.answered}" aria-label="Questões com resposta completa">${result.answered} de ${result.total}</progress>
     ${confirmation(ui, result)}
-    <section class="practice-question" aria-labelledby="practice-question-title"><p class="practice-question-context">Questão ${question.id} do banco${attempt.mode === "study" && domain ? ` · ${e(domain.title)}` : ""}</p><h2 id="practice-question-title" tabindex="-1">${e(question.prompt)}</h2>
+    <section class="practice-question" aria-labelledby="practice-question-title" data-practice-item="${question.id}">
+      <p class="practice-question-context">Questão ${question.id} do banco${attempt.mode === "study" && domain ? ` · ${e(domain.title)}` : ""}</p>
+      <h2 id="practice-question-title" tabindex="-1" data-practice-prompt lang="${content.lang}">${promptText(content, showHint)}</h2>
+      <div class="practice-question-controls">
+        ${canHint ? displayButton("hint", "Dica", "bulb", `aria-pressed="${showHint}" aria-controls="practice-question-title"`) : ""}
+        ${languageButton(attempt, !!question.locales?.en)}
+        ${button("flag", `${icon("flag", 17)}<span>${flagged ? "Marcada para revisar" : "Marcar para revisar"}</span>`, "secondary", "", `aria-pressed="${flagged}"`)}
+      </div>
+      ${unavailableTranslation(question)}
       ${checked ? `<section id="practice-explanation" class="practice-feedback" tabindex="-1" aria-labelledby="practice-feedback-title"><h3 id="practice-feedback-title">${sameAnswers(question, selected) ? "Resposta correta" : "Vamos revisar esta questão"}</h3>${answerSummary(attempt, question)}</section>` : ""}
-      <fieldset class="practice-options" aria-describedby="practice-selection-hint"><legend class="sr-only">Alternativas da questão ${question.id}</legend><p id="practice-selection-hint">${question.correct.length === 1 ? "Selecione uma alternativa." : `Selecione ${question.correct.length} alternativas. Todas devem estar corretas para pontuar.`}</p>${question.options.map((option) => alternativeCard(question, option, selected, { graded: checked, interactive: true, disabled: checked || (question.correct.length > 1 && selected.length === question.correct.length && !selected.includes(option.id)) })).join("")}</fieldset>
-      <div class="practice-question-actions">${attempt.mode === "study" ? button("check", checked ? "Resposta confirmada" : "Confirmar resposta", "primary", "", `id="practice-check-answer"${checked ? ' aria-disabled="true"' : selected.length !== question.correct.length ? " disabled" : ""}`) : ""}${button("flag", flagged ? "Marcada para revisar" : "Marcar para revisar", "secondary", "", `aria-pressed="${flagged}"`)}</div>
-      ${checked ? `${question.note ? `<p class="practice-content-note">${e(question.note)}</p>` : ""}${sourceLink(question)}` : ""}
+      <fieldset class="practice-options" aria-describedby="practice-selection-hint">
+        <legend class="sr-only" data-practice-option-legend lang="${content.lang}">${optionLegend(question.id, content.lang)}</legend>
+        <p id="practice-selection-hint" lang="${content.lang}">${selectionInstruction(question.correct.length, content.lang)}</p>
+        ${question.options.map((option) => alternativeCard(question, option, selected, { content, graded: checked, interactive: true,
+          disabled: checked || (question.correct.length > 1 && selected.length === question.correct.length && !selected.includes(option.id)) })).join("")}
+      </fieldset>
+      ${attempt.mode === "study" ? `<div class="practice-question-actions">${button("check", checked ? "Resposta confirmada" : "Confirmar resposta", "primary", "", `id="practice-check-answer"${checked ? ' aria-disabled="true"' : selected.length !== question.correct.length ? " disabled" : ""}`)}</div>` : ""}
+      ${checked ? questionNote(content) + sourceLink(question) : ""}
     </section>
     <div class="practice-navigation">${button("jump", "Questão anterior", "secondary", index - 1, index ? "" : "disabled")}${index + 1 < result.total ? button("jump", "Próxima questão", "primary", index + 1) : button("request-finish", "Revisar e concluir", "primary")}</div>
     <section class="practice-section" aria-labelledby="practice-map-title"><h2 id="practice-map-title">Navegar pelas questões</h2><p>Respondida · Marcada para revisar · Sem resposta completa</p><div class="practice-map">${attempt.questionIds.map((id, itemIndex) => { const item = questionById(id, attempt.examId), answered = (attempt.answers[id] || []).length === item.correct.length, marked = attempt.flagged.includes(id); return `<button type="button" class="practice-map-item${answered ? " is-answered" : ""}${marked ? " is-flagged" : ""}" data-practice-action="jump" data-practice-value="${itemIndex}"${itemIndex === index ? ' aria-current="step"' : ""} aria-label="Questão ${itemIndex + 1}, ${answered ? "respondida" : "sem resposta completa"}${marked ? ", marcada para revisar" : ""}">${itemIndex + 1}<span aria-hidden="true">${marked ? "★" : answered ? "✓" : "·"}</span></button>`; }).join("")}</div><div class="practice-finish">${button("request-finish", "Revisar e concluir tentativa")}</div></section>`;
@@ -106,8 +214,14 @@ function resultPage(ui, supplied) {
     <section class="practice-result" aria-labelledby="practice-result-title"><div><h2 id="practice-result-title" tabindex="-1">${result.correct} de ${result.total} questões corretas</h2><p>${result.incorrect} para revisar${result.unanswered ? `, incluindo ${result.unanswered} sem resposta completa` : ""}.${attempt.timedOut ? " O tempo do simulado terminou e a tentativa foi concluída automaticamente." : ""}</p></div><strong class="practice-score">${result.percent}<span>% de acertos</span></strong></section>
     <p class="practice-score-note">Este percentual mede os acertos no treino.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
-    <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}</div>
-    ${ids.length ? `<div class="practice-review">${ids.map((id) => { const question = questionById(id, attempt.examId); return `<details><summary><span>Questão ${id} · ${sameAnswers(question, attempt.answers[id]) ? "Correta" : "Revisar"}</span>${e(question.prompt)}</summary><div class="practice-review-body">${explanations(attempt, question)}</div></details>`; }).join("")}</div>` : `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
+    <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
+      ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
+    </div>
+    ${ids.length ? `<div class="practice-review">${ids.map((id) => {
+      const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
+      return `<details data-practice-item="${id}"><summary><span class="practice-review-caption">Questão ${id} · ${sameAnswers(question, attempt.answers[id]) ? "Correta" : "Revisar"}</span><span data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></summary>
+        <div class="practice-review-body">${unavailableTranslation(question)}${explanations(attempt, question, content)}</div></details>`;
+    }).join("")}</div>` : `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
 export function practicePage(ui) {
   if (!ui || !state.me || state.studentView) return "";
@@ -115,5 +229,5 @@ export function practicePage(ui) {
   const content = ui.route.exam ? practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui) : ui.screen === "attempt" ? attemptPage(ui)
       : ui.screen === "result" ? resultPage(ui) : examPage(ui)) : practiceCatalogPage(ui);
-  return `<div class="practice-page">${ui.storageError ? `<p class="practice-content-note" role="status">Seu progresso não pôde ser salvo neste navegador. Mantenha esta página aberta.</p>` : ""}${content}</div>`;
+  return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}</div>`;
 }

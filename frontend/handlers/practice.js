@@ -1,9 +1,10 @@
 import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
-  practiceResult, practiceTimeLimits, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
+  practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceCertificationForExam } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
+import { questionContent } from "../practice-exams/localization.js";
 
 let render = () => {};
 const owner = () => state.me?.email?.trim().toLowerCase() || "";
@@ -15,7 +16,7 @@ function ensure() {
   if (!allowed()) return null;
   if (state.practice?.owner !== owner()) {
     state.practice = { owner: owner(), examId: "", model: null, models: new Map(), route: resolvePracticeRoute(),
-      screen: "catalog", reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null };
+      screen: "catalog", reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
   }
   return state.practice;
 }
@@ -32,7 +33,7 @@ function save(model = state.practice?.model) {
 function expireModel(ui, model) {
   if (!expirePractice(model)) return false;
   if (ui.model === model && ui.screen === "attempt") {
-    Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong" });
+    Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong", showHint: false });
   }
   save(model);
   return true;
@@ -57,7 +58,7 @@ export function navigate(path) {
   if (!ui) return null;
   const route = resolvePracticeRoute(path);
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
-    reviewId: "", filter: "wrong", confirm: "", setup: null });
+    reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false });
   if (route.exam) ui.model = modelFor(ui, route.exam.id);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   return ui;
@@ -106,6 +107,32 @@ export function answer(optionId) {
     save(); render();
   }
 }
+
+export function changeContent(action) {
+  if (!allowed() || state.view !== "practice") return;
+  const ui = ensure(), { model } = ui;
+  if (!model || !["attempt", "result"].includes(ui.screen)) return;
+  const taking = ui.screen === "attempt";
+  if (expireModel(ui, model) && taking) { render(); return { expired: true }; }
+  const attempt = taking ? model.current : model.history.find(({ id }) => id === ui.reviewId) || model.current;
+  if (!attempt) return;
+  const question = taking ? questionById(attempt.questionIds[attempt.index], attempt.examId) : null;
+
+  if (action === "hint") {
+    if (!question || attempt.mode !== "study" || !questionContent(question, attempt.contentLanguage).highlights.length) return;
+    ui.showHint = !ui.showHint;
+  } else if (action === "language") {
+    const toEnglish = attempt.contentLanguage !== "en";
+    const available = question ? !!question.locales?.en :
+      attempt.questionIds.some((id) => questionById(id, attempt.examId)?.locales?.en);
+    if (toEnglish && !available) return;
+    attempt.contentLanguage = toEnglish ? "en" : "pt-BR";
+    if (model.current?.id === attempt.id) model.current.contentLanguage = attempt.contentLanguage;
+    save();
+  } else return;
+  return { attempt, question, showHint: taking && attempt.mode === "study" && ui.showHint, storageError: ui.storageError };
+}
+
 export function action(name, value = "") {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
@@ -113,15 +140,15 @@ export function action(name, value = "") {
   expireModel(ui, ui.model);
   const attempt = ui.model.current;
   let moveFocus = false;
-  if (name === "home") { ui.screen = "exam"; ui.confirm = ""; moveFocus = true; }
-  else if (name === "resume" && attempt && !attempt.completedAt) { ui.screen = "attempt"; ui.confirm = ""; moveFocus = true; }
+  if (name === "home") { ui.screen = "exam"; ui.confirm = ""; ui.showHint = false; moveFocus = true; }
+  else if (name === "resume" && attempt && !attempt.completedAt) { ui.screen = "attempt"; ui.confirm = ""; ui.showHint = false; moveFocus = true; }
   else if (name === "setup" && (!attempt || attempt.completedAt)) {
     ui.setup = freshSetup(ui.examId); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
   } else if (name === "start" && ui.screen === "setup") {
     const settings = ui.setup;
     const timeLimitMinutes = !settings.extended ? practiceTimeLimits(ui.examId)[0] : settings.time === "none" ? null : Number(settings.time);
     if (startPractice(ui.model, { ...settings, timeLimitMinutes })) {
-      ui.screen = "attempt"; ui.confirm = ""; ui.reviewId = ""; moveFocus = true;
+      ui.screen = "attempt"; ui.confirm = ""; ui.reviewId = ""; ui.showHint = false; moveFocus = true;
     }
   } else if (name === "open-result") {
     const result = ui.model.history.find(({ id }) => id === value);
@@ -145,6 +172,7 @@ export function action(name, value = "") {
     } else if (name === "jump") {
       const index = Number(value);
       if (!Number.isInteger(index) || index < 0 || index >= attempt.questionIds.length) return;
+      if (index !== attempt.index) ui.showHint = false;
       attempt.index = index; ui.confirm = ""; moveFocus = true;
     } else if (name === "flag") {
       const id = attempt.questionIds[attempt.index];

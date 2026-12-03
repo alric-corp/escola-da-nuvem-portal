@@ -1,16 +1,110 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { createPracticeCatalog, defaultPracticeExamId, pendingPracticeLevel, practiceCertifications, practiceContentCount,
   practiceDomains, practiceExams, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { isOfficialReference, q } from "../frontend/practice-exams/question.js";
+import { questionContent, withQuestionLocales } from "../frontend/practice-exams/localization.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
 const start = (options = {}) => { const model = freshPractice(); startPractice(model, { shuffle: false, ...options }, now, () => .25); return model; };
+
+test("os dois bancos publicados preservam o conteúdo original e agregam 130 traduções e dicas com 542 alternativas comentadas", () => {
+  const banks = new Map([
+    ["clf-c02-65-v1", "3eaa83cd811286f06267679893d1470a50f62ce33fb0a0a6e182e0c171083cae"],
+    ["clf-c02-02-v1", "2d5c1e60381f92feb9d4d8ee3e9e1befc9c7cc8d89429e628ee5b9381a90285b"],
+  ]);
+  let translated = 0, explained = 0, hints = 0, notes = 0;
+  const referenceTitles = new Set();
+  for (const [id, digest] of banks) {
+    const { questions } = practiceExams.find((exam) => exam.id === id);
+    const published = JSON.stringify(questions, (key, value) => ["locales", "titleEn"].includes(key) ? undefined : value);
+    assert.equal(createHash("sha256").update(published).digest("hex"), digest, id);
+    for (const question of questions) {
+      const en = questionContent(question, "en"), pt = questionContent(question, "pt-BR");
+      assert.equal(en.lang, "en", `${id}/${question.id}`);
+      assert.equal(pt.prompt, question.prompt);
+      assert.notEqual(en.prompt, pt.prompt);
+      assert.deepEqual(Object.keys(en.options).sort(), question.options.map(({ id }) => id).sort());
+      for (const option of question.options) {
+        assert.ok(en.options[option.id][0].trim());
+        translated++;
+        assert.ok(en.options[option.id][1].trim());
+        explained++;
+        for (const ref of option.references) {
+          assert.ok(ref.titleEn.trim());
+          assert.ok(isOfficialReference(ref));
+          referenceTitles.add(ref.url);
+        }
+      }
+      assert.ok(en.highlights.length && en.highlights.length === pt.highlights.length);
+      hints++;
+      if (question.note) { assert.ok(en.note && en.note !== question.note); notes++; }
+    }
+  }
+  assert.deepEqual({ translated, explained, hints, notes, references: referenceTitles.size }, {
+    translated: 542, explained: 542, hints: 130, notes: 13, references: 179,
+  });
+  const negative = practiceExams[1].questions.find(({ id }) => id === 42);
+  for (const [lang, expected] of [
+    ["pt-BR", "sem abrir portas SSH de entrada nem administrar chaves SSH"],
+    ["en", "without opening inbound SSH ports or managing SSH keys"],
+  ]) {
+    const { prompt, highlights } = questionContent(negative, lang);
+    assert.ok(highlights.some(({ start, end }) => prompt.slice(start, end) === expected));
+  }
+});
+
+test("individualiza alternativas por ID e rejeita traduções incompletas e destaques ausentes, ambíguos ou sobrepostos", () => {
+  const { locales, ...question } = practiceQuestions[1];
+  const english = { prompt: "A company needs physical isolation.", options: structuredClone(locales.en.options) };
+  const highlights = { "pt-BR": ["isolamento físico"], en: ["physical isolation"] };
+  const fixture = () => ({ [question.id]: { en: structuredClone(english), highlights: structuredClone(highlights) } });
+  const [item] = withQuestionLocales([question], fixture(), "fixture");
+  assert.equal(item.correct, question.correct);
+  assert.equal(item.options, question.options);
+  const original = questionContent(question, "en");
+  assert.equal(original.lang, "pt-BR");
+  assert.deepEqual(original.highlights, []);
+  for (const [alter, error] of [
+    [(data) => { data.en.options.Z = data.en.options.A; delete data.en.options.A; }, /IDs de alternativas/],
+    [(data) => { data.en.options.A[0] = " "; }, /Texto ou explicação/],
+    [(data) => { data.en.options.C[1] = ""; }, /Texto ou explicação/],
+    [(data) => { data.en.correct = ["A"]; }, /Campos em inglês inválidos/],
+    [(data) => { data.en.prompt = ""; }, /Enunciado ou nota/],
+    [(data) => { data.highlights.en = ["data residency"]; }, /Destaque ausente/],
+    [(data) => { data.en.prompt += " Another company needs physical isolation."; }, /Destaque ambíguo/],
+    [(data) => { data.highlights.en.push("isolation"); data.highlights["pt-BR"].push("instâncias do Amazon EC2"); }, /Destaques sobrepostos/],
+    [(data) => { delete data.highlights.en; }, /Quantidade de destaques divergente/],
+  ]) {
+    const entries = fixture();
+    alter(entries[question.id]);
+    assert.throws(() => withQuestionLocales([question], entries, "fixture"), error);
+  }
+  assert.throws(() => withQuestionLocales([question], { 99: fixture()[question.id] }, "fixture"), /Questão desconhecida/);
+});
+
+test("normaliza idioma ausente ou inválido em tentativas legadas e mantém o mesmo resultado e prazo", () => {
+  const model = start({ count: 10 }), attempt = model.current;
+  for (const id of ["A", "B"]) selectPracticeAnswer(attempt, id, now);
+  attempt.flagged.push(1);
+  const original = structuredClone(attempt), score = practiceResult(attempt);
+  for (const language of [undefined, "fr", false, "pt-BR", "en"]) {
+    attempt.contentLanguage = language;
+    const restored = restorePractice(JSON.stringify(model)).current;
+    assert.deepEqual(restored, { ...original, contentLanguage: language === "en" ? "en" : "pt-BR" });
+    assert.deepEqual(practiceResult(restored), score);
+  }
+  finishPractice(model, now + 1000);
+  assert.equal(restorePractice(JSON.stringify(model)).history[0].contentLanguage, "en");
+  startPractice(model, {}, now + 2000);
+  assert.equal(model.current.contentLanguage, "pt-BR");
+});
 
 test("Cloud Practitioner tem 130 questões e dois simulados com classificação pendente", () => {
   assert.deepEqual(practiceCertifications.map(({ code, categoryId, available }) => [code, categoryId, available]), [
