@@ -16,6 +16,7 @@ import { exam as examVeryHard01 } from "./practice-exams/clf-c02-very-hard-01.js
 import { exam as examVeryHard02 } from "./practice-exams/clf-c02-very-hard-02.js";
 import { exam as examVeryHard03 } from "./practice-exams/clf-c02-very-hard-03.js";
 import { exam as examVeryHard04 } from "./practice-exams/clf-c02-very-hard-04.js";
+import { exam as examVeryHard05 } from "./practice-exams/clf-c02-very-hard-05.js";
 
 export const practiceCategories = [
   { id: "foundational", title: "Foundational", description: "Certificações de entrada em nuvem e inteligência artificial." },
@@ -62,7 +63,7 @@ const certifications = [
 const previousExams = [exam01, exam02];
 const hardExams = [examHard01, examHard02, examHard03, examHard04, examHard05, examHard06];
 const easyExams = [examEasy01, examEasy02, examEasy03, examEasy04, examEasy05, examEasy06];
-const veryHardExams = [examVeryHard01, examVeryHard02, examVeryHard03, examVeryHard04];
+const veryHardExams = [examVeryHard01, examVeryHard02, examVeryHard03, examVeryHard04, examVeryHard05];
 const banks = [...previousExams, ...hardExams, ...easyExams, ...veryHardExams]
   .map(({ id, questions }) => ({ id, certificationId: "clf-c02", questions }));
 const exams = [
