@@ -301,6 +301,8 @@
 }
 
 .aws-library-detail-heading p, .aws-library-detail-section p { max-inline-size: 70ch; }
+.aws-library-detail-heading .aws-library-keywords { font-size: var(--type-compact); }
+.aws-library-keywords strong { margin-inline-end: var(--space-1); color: var(--color-text); }
 .aws-library-detail-heading h1 { font-size: clamp(var(--type-h1), 2.65vw, 2.55rem); }
 .aws-library-detail-section:has(#aws-library-pitfalls) { border-inline-start: 3px solid var(--color-warning); }
 
@@ -346,6 +348,61 @@
 }
 .aws-library-architecture-fields dt { margin-block-end: var(--space-1); font-weight: 650; }
 .aws-library-architecture-fields dd { margin: 0; color: var(--color-text-muted); }
+
+.aws-library-architecture-flow, .aws-library-architecture-result { grid-column: 1 / -1; }
+.aws-library-architecture-flow { container-type: inline-size; }
+
+.aws-library-architecture-flow .aws-library-flow {
+  --flow-gap: var(--space-5);
+  display: grid;
+  gap: var(--flow-gap);
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.aws-library-flow > li {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-inline-start: 3px solid var(--library-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.aws-library-flow > li + li { margin-block-start: 0; }
+.aws-library-flow-nodes > li { font-weight: 650; }
+
+.aws-library-flow-arrow {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: var(--flow-gap);
+  block-size: var(--flow-gap);
+  color: var(--library-accent);
+  line-height: 1;
+  transform: translateX(-50%) rotate(90deg);
+}
+
+.aws-library-architecture-flow .aws-library-flow-detail { margin-block-start: var(--space-3); }
+.aws-library-flow-detail, .aws-library-architecture-result dd { max-inline-size: 70ch; }
+
+@container (min-width: 45rem) {
+  .aws-library-flow-nodes {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .aws-library-flow-nodes .aws-library-flow-arrow {
+    inset-block-start: 50%;
+    inset-inline-start: 100%;
+    transform: translateY(-50%);
+  }
+}
 
 .aws-library-related-links {
   display: flex;

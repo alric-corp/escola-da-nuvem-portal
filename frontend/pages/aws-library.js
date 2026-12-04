@@ -151,14 +151,23 @@ const list = (items) => `<ul>${items.map((item) => `<li>${e(item)}</li>`).join("
 const section = (id, title, contents) =>
   `<section class="aws-library-detail-section" aria-labelledby="aws-library-${id}"><h2 id="aws-library-${id}">${title}</h2>${contents}</section>`;
 
-function architecture({ title, scenario, components, flow, result }) {
+function architectureFlow(flow, nodes) {
+  const schematic = Boolean(nodes?.length);
+  const steps = schematic ? nodes : flow;
+  return `<ol class="aws-library-flow${schematic ? " aws-library-flow-nodes" : ""}" role="list" aria-label="${schematic ? "Percurso do fluxo" : "Etapas do fluxo"}">
+    ${steps.map((step, index) => `<li><span>${e(step)}</span>${index < steps.length - 1 ? '<span class="aws-library-flow-arrow" aria-hidden="true">→</span>' : ""}</li>`).join("")}
+  </ol>
+  ${schematic ? `<ol class="aws-library-flow-detail" aria-label="Etapas do fluxo">${flow.map((step) => `<li>${e(step)}</li>`).join("")}</ol>` : ""}`;
+}
+
+function architecture({ title, scenario, components, flow, nodes, result }) {
   return `<div class="aws-library-architecture">
     ${title ? `<p class="aws-library-architecture-title">${e(title)}</p>` : ""}
     <dl class="aws-library-architecture-fields">
       <div><dt>Cenário</dt><dd>${e(scenario)}</dd></div>
       <div><dt>Componentes</dt><dd>${list(components)}</dd></div>
-      <div><dt>Fluxo</dt><dd><ol>${flow.map((step) => `<li>${e(step)}</li>`).join("")}</ol></dd></div>
-      <div><dt>Resultado</dt><dd>${e(result)}</dd></div>
+      <div class="aws-library-architecture-flow"><dt>Fluxo</dt><dd>${architectureFlow(flow, nodes)}</dd></div>
+      <div class="aws-library-architecture-result"><dt>Resultado</dt><dd>${e(result)}</dd></div>
     </dl>
   </div>`;
 }
@@ -189,6 +198,7 @@ function detailPage(certification, service) {
         </div>
         <h1 tabindex="-1">${e(service.name)}</h1>
         ${service.summary && service.summary !== service.whatIs ? paragraph(service.summary) : ""}
+        ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}
         ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
       </header>
       <div class="aws-library-detail-intro">

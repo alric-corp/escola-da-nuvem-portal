@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
@@ -1228,6 +1229,15 @@ test("interface em celular e texto ampliado não transborda no início, configur
   }
 });
 
+async function checkLibraryArchitecture(library, slug) {
+  const { architectureExample: { flow, nodes } } = awsLibraryCertifications[0].services.find((service) => service.slug === slug);
+  const diagram = library.locator(".aws-library-flow");
+  assert.deepEqual(await diagram.locator("li > span:first-child").allTextContents(), nodes || flow);
+  assert.deepEqual(await diagram.locator(".aws-library-flow-arrow").evaluateAll((arrows) =>
+    arrows.map((arrow) => arrow.getAttribute("aria-hidden"))), (nodes || flow).slice(1).map(() => "true"));
+  if (nodes) assert.deepEqual(await library.locator(".aws-library-flow-detail li").allTextContents(), flow);
+}
+
 test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre serviços", async () => {
   const c = await open({ catalog: true }), { page } = c;
   try {
@@ -1261,7 +1271,11 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await essentials.isChecked(), false);
     assert.equal(await cards.count(), allServices);
     await search.fill("amazon EC2");
-    await cards.getByRole("heading", { name: "Amazon EC2", exact: true }).click();
+    await library.getByLabel("Categoria", { exact: true }).selectOption("compute");
+    await essentials.check();
+    const ec2 = cards.filter({ has: page.getByRole("heading", { name: "Amazon EC2", exact: true }) });
+    await ec2.focus();
+    await ec2.press("Enter");
     assert.equal(studyRoute(), "clf-c02/ec2");
     assert.deepEqual(await library.locator(".aws-library-detail-section h2").allTextContents(), [
       "O que é", "Para que serve", "Analogia", "Exemplo concreto", "Arquitetura simplificada",
@@ -1270,15 +1284,25 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
       "Cenário", "Componentes", "Fluxo", "Resultado",
     ]);
+    await checkLibraryArchitecture(library, "ec2");
+    const desktops = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
+      steps.map((step) => step.getBoundingClientRect().top));
+    assert.ok(desktops.length > 1);
+    assert.equal(new Set(desktops).size, 1, "percurso em uma linha quando o cartão tem largura");
     assert.match(await library.locator(".aws-library-source-links a").first().getAttribute("href"), /^https:\/\/docs\.aws\.amazon\.com\//);
     const related = library.locator(".aws-library-related-links").getByRole("link", { name: "AWS Lambda", exact: true });
     await related.click();
     assert.equal(studyRoute(), "clf-c02/lambda");
+    await checkLibraryArchitecture(library, "lambda");
     assert.ok(await library.getByRole("navigation", { name: "Navegar entre serviços" }).getByRole("link").count() > 0);
     await page.goBack();
     await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
     await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
     assert.equal(studyRoute(), "clf-c02");
+    assert.equal(await search.inputValue(), "amazon EC2");
+    assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "compute");
+    assert.equal(await essentials.isChecked(), true);
+    assert.equal(await ec2.count(), 1);
     await navigation.getByRole("button", { name: "Simulados AWS", exact: true }).click();
     assert.equal(studyRoute(), null);
     assert.equal(practicePath(new URL(page.url()).search), "");
@@ -1296,6 +1320,10 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
     try {
       await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
       assert.equal(await fits(), true, JSON.stringify(options));
+      await checkLibraryArchitecture(library, "ec2");
+      const mobile = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
+        steps.map((step) => step.getBoundingClientRect().top));
+      assert.equal(new Set(mobile).size, mobile.length, "percurso empilhado nas telas móveis");
       assert.ok(c.calls.every((call) => !call.endsWith("/report")));
       await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
       await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner" }).waitFor();

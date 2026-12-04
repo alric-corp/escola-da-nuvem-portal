@@ -30,6 +30,10 @@ test("CLF-C02 cobre as categorias oficiais com fichas completas e rotas únicas"
     for (const values of [service.useCases, service.commonPitfalls, architectureExample.components, architectureExample.flow]) {
       assert.ok(values.length >= 2 && values.every((value) => value.trim()), slug);
     }
+    if (architectureExample.nodes) {
+      assert.ok(architectureExample.nodes.length >= 2 && architectureExample.nodes.length <= 6, slug);
+      assert.ok(architectureExample.nodes.every((label) => label.trim()), slug);
+    }
     assert.ok(relatedServices.length >= 2, slug);
     assert.equal(relatedServices.length, new Set(relatedServices).size, slug);
     for (const related of relatedServices) {

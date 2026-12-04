@@ -4,7 +4,7 @@ import { operationsServices } from "./clf-c02/operations.js";
 import { connectedServices } from "./clf-c02/connected-services.js";
 
 /** @typedef {{ label: string, url: string }} OfficialLink */
-/** @typedef {{ scenario: string, components: string[], flow: string[], result: string }} ArchitectureExample */
+/** @typedef {{ scenario: string, nodes?: string[], components: string[], flow: string[], result: string }} ArchitectureExample */
 /**
  * @typedef {Object} ServiceContent
  * @property {string} slug

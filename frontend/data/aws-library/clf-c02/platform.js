@@ -106,7 +106,7 @@ export const platformServices = {
       aliases: ["Amazon Quick", "AWS Quick Sight", "Amazon QuickSight", "QuickSight", "Amazon Quick Sight", "Amazon Quick Suite"],
       examRelevance: "importante",
       summary: "Cria painéis e visualizações para analisar dados de negócio.",
-      whatIs: "AWS Quick reúne análise e recursos de IA. Para visualização e inteligência de negócios, oferece o componente AWS Quick Sight, que mantém a funcionalidade do antigo Amazon QuickSight.",
+      whatIs: "AWS Quick reúne ferramentas de análise e IA. Seu componente de inteligência de negócios, AWS Quick Sight, é a evolução do Amazon QuickSight e reúne conjuntos de dados, análises e painéis.",
       useCases: ["Compartilhar painéis de indicadores com equipes de negócio.", "Incorporar visualizações de dados em uma aplicação."],
       analogy: "É um painel de controle que transforma muitas planilhas em gráficos que a equipe filtra e interpreta.",
       concreteExample: "Uma gerente filtra um painel por loja e mês para comparar a receita e a quantidade de pedidos.",
@@ -116,7 +116,7 @@ export const platformServices = {
         flow: ["A equipe conecta o Quick Sight ao Athena e define um conjunto de dados.", "O painel apresenta os totais com filtros que os usuários podem ajustar."],
         result: "A equipe usa os indicadores sem precisar escrever SQL para cada pergunta."
       },
-      commonPitfalls: ["O guia do exame lista Amazon Quick. O nome atual da plataforma é AWS Quick, e o componente de BI é AWS Quick Sight.", "O painel apresenta dados. Athena faz consultas sobre arquivos e Redshift armazena conjuntos analíticos."],
+      commonPitfalls: ["O guia lista Amazon Quick. AWS Quick é a plataforma atual e AWS Quick Sight é seu componente de BI. Amazon Quick Suite e Amazon QuickSight aparecem em materiais anteriores.", "Quick Sight apresenta dados em painéis. Athena consulta arquivos em SQL e Redshift executa análises no data warehouse."],
       relatedServices: ["athena", "redshift", "s3"],
       officialLinks: [
         { label: "Guia do AWS Quick", url: "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html" },
@@ -168,7 +168,7 @@ export const platformServices = {
     {
       slug: "ec2",
       name: "Amazon EC2",
-      aliases: ["Elastic Compute Cloud", "instância", "máquina virtual", "AMI", "Spot"],
+      aliases: ["Elastic Compute Cloud", "instância", "máquina virtual", "AMI", "Spot", "On-Demand", "Reserved Instances", "Savings Plans", "Instance Store"],
       examRelevance: "essencial",
       summary: "Fornece servidores virtuais configuráveis na nuvem.",
       whatIs: "Uma instância EC2 é uma máquina virtual. Você escolhe recursos como CPU e memória, parte de uma imagem de sistema e administra o sistema operacional e as aplicações.",
@@ -177,13 +177,23 @@ export const platformServices = {
       concreteExample: "Uma empresa coloca o backend de catálogo em instâncias EC2 e guarda os dados da aplicação no RDS.",
       architectureExample: {
         scenario: "Manter um backend disponível mesmo com falha de uma zona.",
-        components: ["Balanceador de carga", "Grupo de Auto Scaling com instâncias EC2 em duas zonas", "RDS Multi-AZ para os dados persistentes"],
-        flow: ["O balanceador envia requisições às instâncias saudáveis.", "Os backends acessam o banco, e o grupo repõe instâncias que deixam de funcionar."],
+        components: ["Application Load Balancer", "Grupo de Auto Scaling com instâncias EC2 em duas zonas", "RDS Multi-AZ para os dados persistentes"],
+        nodes: ["Usuários", "Application Load Balancer", "EC2 em duas zonas", "Amazon RDS"],
+        flow: ["O balanceador recebe requisições e as envia às instâncias saudáveis nas zonas disponíveis.", "O backend roda em EC2 e consulta o banco. O grupo de Auto Scaling repõe instâncias indisponíveis."],
         result: "As operações continuam quando parte das instâncias fica indisponível."
       },
-      commonPitfalls: ["Em EC2, o cliente cuida das atualizações do sistema convidado. Em Lambda, a AWS administra a infraestrutura de execução.", "Spot pode ser interrompida. Sob demanda evita compromisso. Reserved Instances e Savings Plans são opções de desconto com compromisso."],
-      relatedServices: ["ebs", "lambda", "elastic-beanstalk", "batch"],
-      officialLinks: [{ label: "Guia do Amazon EC2", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html" }]
+      commonPitfalls: [
+        "Em EC2, você configura e atualiza o sistema convidado. Lambda executa funções em resposta a invocações e Fargate fornece capacidade gerenciada para contêineres.",
+        "Sob demanda evita compromisso de longo prazo. Spot usa capacidade ociosa e pode ser interrompida.",
+        "Reserved Instances e Savings Plans oferecem descontos com compromisso de um ou três anos. Uma RI zonal reserva capacidade na zona escolhida. RI regional e Savings Plans dão desconto sem reservar capacidade.",
+        "Savings Plans exigem um compromisso de valor por hora. O Compute Savings Plans também pode cobrir uso elegível de Fargate e Lambda."
+      ],
+      relatedServices: ["ebs", "lambda", "fargate", "elastic-beanstalk", "batch"],
+      officialLinks: [
+        { label: "Guia do Amazon EC2", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html" },
+        { label: "Reserved Instances e reserva de capacidade", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html" },
+        { label: "Compromissos do AWS Savings Plans", url: "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html" }
+      ]
     },
     {
       slug: "elastic-beanstalk",
@@ -263,8 +273,8 @@ export const platformServices = {
         flow: ["ECS inicia tarefas com a imagem do ECR e os limites de recursos.", "Fargate fornece capacidade, e o ECS mantém as tarefas do serviço em execução."],
         result: "A equipe entrega o contêiner e opera a aplicação sem administrar servidores de cluster."
       },
-      commonPitfalls: ["ECS e EKS orquestram contêineres. Fargate fornece a capacidade de computação.", "Fargate executa tarefas ou pods. Lambda executa funções com um modelo de invocação e limite de duração."],
-      relatedServices: ["ecs", "eks", "ecr", "lambda"],
+      commonPitfalls: ["ECS e EKS orquestram contêineres. Fargate fornece capacidade para as tarefas ou os pods, com os tamanhos de CPU e memória compatíveis.", "Uma imagem também pode empacotar uma função Lambda, que ainda segue o modelo de invocação. Fargate executa o processo do contêiner. Em EC2 você controla o host."],
+      relatedServices: ["ecs", "eks", "ecr", "lambda", "ec2"],
       officialLinks: [{ label: "AWS Fargate com Amazon ECS", url: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html" }]
     },
     {
@@ -273,19 +283,28 @@ export const platformServices = {
       aliases: ["função serverless", "FaaS", "computação por evento"],
       examRelevance: "essencial",
       summary: "Executa funções sob demanda em resposta a eventos.",
-      whatIs: "Você envia a função e configura suas permissões e acionadores. A AWS administra os servidores e adapta a capacidade às invocações, respeitando as cotas e a configuração.",
+      whatIs: "Você envia a função e configura suas permissões e acionadores. No modo sob demanda, a AWS administra os servidores e adapta a capacidade às invocações, respeitando as cotas e a configuração.",
       useCases: ["Criar miniaturas quando imagens chegam ao S3.", "Atender uma API de tráfego variável com API Gateway."],
       analogy: "É chamar um técnico para executar uma tarefa específica sempre que chega um pedido.",
       concreteExample: "Ao receber uma imagem, o Lambda gera uma versão pequena para o catálogo de uma loja.",
       architectureExample: {
         scenario: "Gerar miniaturas automaticamente para cada imagem nova.",
         components: ["S3 para imagens originais", "Lambda com o código de redimensionamento", "S3 de destino para miniaturas"],
+        nodes: ["Evento de objeto no S3", "Função Lambda", "Miniatura no S3"],
         flow: ["Um evento do bucket de origem aciona a função.", "Lambda lê a imagem e grava o resultado no bucket de destino."],
         result: "O site pode apresentar imagens leves sem manter um servidor dedicado a esse processo."
       },
-      commonPitfalls: ["Uma invocação padrão do Lambda dura até 15 minutos. Processos que precisam rodar continuamente podem se encaixar em Fargate ou EC2.", "A função usa um papel IAM para acessar recursos. Dados guardados apenas na memória da execução podem desaparecer entre invocações."],
+      commonPitfalls: [
+        "Event Functions sob demanda têm limite configurável de até 30 minutos por invocação. Em Lambda Managed Instances, certas invocações assíncronas e de mapeamentos de origem de eventos podem chegar a 90 minutos.",
+        "Funções duráveis podem retomar fluxos após pausas, preservando o progresso entre invocações. Para um processo que precisa permanecer ativo continuamente, avalie Fargate ou EC2.",
+        "A função usa um papel IAM para acessar recursos. Dados guardados apenas na memória da execução podem desaparecer entre invocações."
+      ],
       relatedServices: ["s3", "ec2", "fargate", "iam"],
-      officialLinks: [{ label: "Guia do AWS Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html" }]
+      officialLinks: [
+        { label: "Guia do AWS Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html" },
+        { label: "Limites de duração por invocação", url: "https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html" },
+        { label: "Modelos de programação do Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/foundation-progmodel.html" }
+      ]
     }
   ],
   storage: [
@@ -312,10 +331,10 @@ export const platformServices = {
     {
       slug: "ebs",
       name: "Amazon Elastic Block Store (Amazon EBS)",
-      aliases: ["EBS", "volume em bloco", "disco para EC2", "snapshot EBS"],
+      aliases: ["EBS", "volume em bloco", "disco para EC2", "snapshot EBS", "EBS Multi-AZ", "Multi-Attach", "Instance Store"],
       examRelevance: "essencial",
       summary: "Fornece volumes persistentes em blocos para instâncias EC2.",
-      whatIs: "O sistema operacional usa o volume EBS como um disco. Ele é criado em uma zona de disponibilidade e pode manter seus dados quando a instância é parada.",
+      whatIs: "O sistema operacional usa o volume EBS como um disco que mantém os dados quando a instância é parada. Em um volume de zona única, os dados são replicados na própria zona. Volumes gp3 e io2 compatíveis podem ser configurados como Multi-AZ, com replicação síncrona em duas zonas da mesma Região.",
       useCases: ["Guardar o sistema operacional de uma instância.", "Hospedar dados de um banco autogerenciado em EC2."],
       analogy: "É como o disco de um computador, com a possibilidade de criar uma cópia do conteúdo para recuperar os dados depois.",
       concreteExample: "Uma equipe para sua máquina de homologação durante a noite e reencontra nela o banco de testes no dia seguinte.",
@@ -325,9 +344,18 @@ export const platformServices = {
         flow: ["O sistema operacional monta o volume e o banco grava nele.", "A equipe cria snapshots para poder restaurar um volume se necessário."],
         result: "Os dados persistem independentemente de reinicializações e podem ser recuperados de uma cópia."
       },
-      commonPitfalls: ["EBS oferece blocos para uma instância. EFS fornece um sistema de arquivos compartilhado e S3 armazena objetos em buckets.", "Parar e terminar uma instância são ações diferentes. Na terminação, volumes com exclusão configurada são apagados."],
+      commonPitfalls: [
+        "EBS fornece blocos persistentes. EFS oferece arquivos compartilhados e S3 guarda objetos em buckets. O Instance Store é armazenamento local temporário. Os dados podem sobreviver a um reboot, mas se perdem ao parar, hibernar ou terminar a instância.",
+        "Multi-Attach permite o acesso de instâncias compatíveis a certos volumes na mesma zona e exige coordenação de gravações. Com Multi-AZ, apenas a réplica ativa atende leituras e gravações até que o failover seja acionado.",
+        "Um snapshot pode restaurar um volume em outra zona da Região. Para outra Região, copie primeiro o snapshot. Na terminação da instância, a opção de exclusão determina se o volume é apagado."
+      ],
       relatedServices: ["ec2", "efs", "s3", "backup"],
-      officialLinks: [{ label: "Guia do Amazon EBS", url: "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html" }]
+      officialLinks: [
+        { label: "Guia do Amazon EBS", url: "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html" },
+        { label: "Volumes EBS Multi-AZ", url: "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html" },
+        { label: "Requisitos do EBS Multi-Attach", url: "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html" },
+        { label: "Persistência no Instance Store", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html" }
+      ]
     },
     {
       slug: "efs",
@@ -372,11 +400,11 @@ export const platformServices = {
     {
       slug: "fsx",
       name: "Amazon FSx",
-      aliases: ["FSx for Windows File Server", "FSx for Lustre", "FSx for NetApp ONTAP", "FSx for OpenZFS", "SMB"],
+      aliases: ["FSx for Windows File Server", "FSx for NetApp ONTAP", "FSx for OpenZFS", "SMB"],
       examRelevance: "importante",
       summary: "Executa sistemas de arquivos gerenciados para diferentes cargas.",
-      whatIs: "É uma família de sistemas de arquivos. A escolha depende do protocolo e da carga de trabalho, como Windows File Server para compartilhamento SMB ou Lustre para processamento de alto desempenho.",
-      useCases: ["Hospedar pastas compartilhadas de uma equipe Windows.", "Alimentar simulações paralelas com um sistema de arquivos de alto desempenho."],
+      whatIs: "É uma família de sistemas de arquivos gerenciados. Uma opção é FSx for Windows File Server, que oferece compartilhamentos pelo protocolo SMB e integração com o Active Directory.",
+      useCases: ["Hospedar pastas compartilhadas de uma equipe Windows.", "Migrar uma aplicação que depende de compartilhamentos SMB e de permissões de domínio."],
       analogy: "É um balcão que oferece diferentes tipos de armário. Você escolhe o modelo compatível com o que precisa guardar e como vai acessar.",
       concreteExample: "Uma empresa usa FSx for Windows File Server para oferecer aos funcionários os mesmos compartilhamentos SMB usados no escritório.",
       architectureExample: {
@@ -385,14 +413,14 @@ export const platformServices = {
         flow: ["O sistema de arquivos é associado ao domínio.", "As aplicações montam o compartilhamento, e as permissões de domínio controlam o acesso."],
         result: "A equipe mantém seu modelo de permissões em um sistema de arquivos gerenciado."
       },
-      commonPitfalls: ["FSx é uma família. Windows File Server e Lustre atendem protocolos e necessidades diferentes.", "Para NFS elástico e compartilhado, EFS é outra opção. Para objetos em buckets, use S3."],
+      commonPitfalls: ["FSx é uma família. O guia lista Amazon FSx em escopo e exclui explicitamente a variante FSx for Lustre.", "FSx for Windows File Server atende compartilhamentos SMB. EFS fornece NFS compartilhado e S3 armazena objetos em buckets."],
       relatedServices: ["efs", "s3", "directory-service"],
       officialLinks: [{ label: "Família Amazon FSx", url: "https://aws.amazon.com/fsx/" }]
     },
     {
       slug: "s3",
       name: "Amazon S3",
-      aliases: ["Simple Storage Service", "bucket", "objetos", "armazenamento de objetos", "S3 Standard"],
+      aliases: ["Simple Storage Service", "bucket", "objetos", "armazenamento de objetos", "S3 Standard", "S3 Intelligent-Tiering", "S3 Lifecycle"],
       examRelevance: "essencial",
       summary: "Armazena objetos em buckets com acesso pela API do S3.",
       whatIs: "Um objeto reúne os dados, uma chave para identificá-lo e metadados. Buckets organizam os objetos e permitem controlar acesso, ciclo de vida e proteção dos dados.",
@@ -402,18 +430,21 @@ export const platformServices = {
       architectureExample: {
         scenario: "Publicar imagens de produtos sem abrir o bucket ao público.",
         components: ["S3 com acesso público bloqueado", "CloudFront com controle de acesso à origem", "Navegador do cliente"],
+        nodes: ["Navegador", "Amazon CloudFront", "Bucket S3 privado"],
         flow: ["O navegador solicita a imagem à distribuição do CloudFront.", "Quando precisa buscar na origem, CloudFront autentica a requisição ao bucket."],
         result: "O conteúdo é entregue pela distribuição, enquanto o bucket permanece privado."
       },
       commonPitfalls: [
         "S3 armazena objetos. EBS oferece um volume em blocos e EFS oferece um sistema de arquivos compartilhado.",
         "Durabilidade mede a proteção contra perda de dados. Disponibilidade mede a capacidade de responder a pedidos de acesso.",
-        "Standard atende acesso frequente. Standard-IA cobra por recuperação. One Zone-IA mantém dados em uma única zona, adequada para cópias que podem ser recriadas."
+        "Standard atende acesso frequente. Standard-IA cobra por recuperação. One Zone-IA mantém dados em uma única zona, adequada para cópias que podem ser recriadas.",
+        "Intelligent-Tiering adapta os níveis de acesso ao uso real e cobra pelo monitoramento de objetos elegíveis. Objetos menores que 128 KB ficam no nível de acesso frequente. Os níveis opcionais Archive Access e Deep Archive Access exigem restauração."
       ],
       relatedServices: ["s3-glacier", "cloudfront", "ebs", "efs"],
       officialLinks: [
         { label: "Guia do Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html" },
-        { label: "Comparativo de classes do S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html" }
+        { label: "Comparativo de classes do S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html" },
+        { label: "Níveis e regras do S3 Intelligent-Tiering", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html" }
       ]
     },
     {
@@ -432,9 +463,17 @@ export const platformServices = {
         flow: ["A aplicação escreve os logs na classe inicial do bucket.", "A regra de ciclo de vida move os objetos elegíveis para Deep Archive. Uma auditoria pode solicitar a restauração."],
         result: "A organização preserva o histórico por um custo menor de armazenamento e planeja o tempo de recuperação."
       },
-      commonPitfalls: ["Instant Retrieval oferece acesso em milissegundos. Flexible Retrieval e Deep Archive requerem restauração para acesso ao objeto.", "As classes Glacier ficam em buckets S3. O serviço legado Amazon Glacier armazena arquivos em cofres com uma API própria."],
+      commonPitfalls: [
+        "Instant Retrieval oferece acesso em milissegundos. Flexible Retrieval e Deep Archive exigem solicitar restauração e aguardar uma cópia temporária disponível para leitura.",
+        "Custos variam conforme a classe e a opção de recuperação. Flexible Retrieval tem recuperação Bulk gratuita, e a cópia temporária pode gerar cobrança de armazenamento no S3 Standard.",
+        "As classes S3 Glacier usam buckets S3. O serviço legado Amazon Glacier usa cofres e deixou de aceitar novos clientes."
+      ],
       relatedServices: ["s3", "backup", "storage-gateway"],
-      officialLinks: [{ label: "Classes S3 Glacier", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/glacier-storage-classes.html" }]
+      officialLinks: [
+        { label: "Classes S3 Glacier", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/glacier-storage-classes.html" },
+        { label: "Recuperação de objetos arquivados", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html" },
+        { label: "Serviço legado Amazon Glacier", url: "https://docs.aws.amazon.com/amazonglacier/latest/dev/introduction.html" }
+      ]
     },
     {
       slug: "storage-gateway",
@@ -527,7 +566,7 @@ export const platformServices = {
       aliases: ["user pools", "identity pools", "login de usuário", "login social"],
       examRelevance: "essencial",
       summary: "Gerencia o cadastro e o login de usuários em aplicações web e mobile.",
-      whatIs: "Grupos de usuários, ou user pools, autenticam pessoas e emitem tokens. Grupos de identidades, ou identity pools, podem trocar uma identidade autenticada por credenciais temporárias da AWS.",
+      whatIs: "Grupos de usuários, ou user pools, autenticam pessoas e emitem tokens para a aplicação. Grupos de identidades, ou identity pools, podem associar identidades a papéis IAM e fornecer credenciais temporárias para acessar recursos AWS.",
       useCases: ["Adicionar autenticação e recuperação de conta a um aplicativo.", "Permitir login com um provedor externo e conceder acesso temporário a recursos autorizados."],
       analogy: "É a portaria de um clube que confirma quem é o visitante e lhe dá um crachá com as áreas a que pode entrar.",
       concreteExample: "Clientes acessam um aplicativo de entrega com um provedor de identidade próprio ou com uma conta social.",
@@ -537,7 +576,7 @@ export const platformServices = {
         flow: ["O cliente faz login e recebe um token emitido pelo user pool.", "O aplicativo envia o token à API, que verifica a identidade antes de continuar."],
         result: "A API restringe as operações a clientes autenticados e autorizados."
       },
-      commonPitfalls: ["Cognito atende os usuários da aplicação. IAM Identity Center é usado para o acesso da força de trabalho a contas e aplicações.", "User pool gerencia login e tokens. Identity pool fornece credenciais temporárias de AWS para ações permitidas."],
+      commonPitfalls: ["Cognito atende os usuários da aplicação. IAM Identity Center centraliza o acesso da equipe a contas e aplicações. Papéis e políticas IAM controlam as ações permitidas sobre recursos AWS.", "User pool gerencia login e tokens. Identity pool fornece credenciais temporárias para ações AWS permitidas pelo papel IAM."],
       relatedServices: ["iam-identity-center", "iam", "api-gateway"],
       officialLinks: [{ label: "Guia do Amazon Cognito", url: "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html" }]
     },
@@ -617,29 +656,38 @@ export const platformServices = {
         flow: ["GuardDuty analisa fontes de atividade e registra um achado.", "A equipe investiga o alerta, correlaciona o histórico e decide a contenção apropriada."],
         result: "O time recebe um sinal acionável e pode investigar a origem do evento."
       },
-      commonPitfalls: ["GuardDuty detecta ameaças a partir de sinais de atividade. Inspector procura vulnerabilidades em recursos compatíveis.", "Achados direcionam investigação e resposta. Uma política de bloqueio de tráfego HTTP é configurada no WAF, quando isso se aplica."],
+      commonPitfalls: ["GuardDuty detecta ameaças a partir de atividade suspeita. Inspector procura vulnerabilidades em cargas compatíveis e Macie identifica exposição de dados sensíveis no S3.", "O achado do GuardDuty indica o que investigar. Security Hub correlaciona esse sinal com outros e ajuda a priorizar a resposta."],
       relatedServices: ["detective", "inspector", "security-hub", "waf"],
       officialLinks: [{ label: "Guia do Amazon GuardDuty", url: "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html" }]
     },
     {
       slug: "iam",
       name: "AWS Identity and Access Management (IAM)",
-      aliases: ["IAM", "papel", "política", "role", "permissão", "MFA"],
+      aliases: ["IAM", "papel", "política", "role", "permissão", "MFA", "AWS STS", "AssumeRole", "credencial temporária", "privilégio mínimo"],
       examRelevance: "essencial",
       summary: "Define quem pode realizar quais ações em recursos da AWS.",
-      whatIs: "Usa identidades, papéis e políticas para controlar autenticação e autorização na AWS. Um papel assumido fornece credenciais temporárias para as ações autorizadas.",
+      whatIs: "Usa identidades e políticas para controlar o acesso à AWS. Em um papel IAM, a política de confiança define quem pode assumi-lo e as políticas de permissões definem o que a sessão pode acessar. O AWS STS fornece credenciais temporárias para a sessão.",
       useCases: ["Dar a uma função Lambda acesso somente a um bucket necessário.", "Delegar acesso temporário a uma equipe ou serviço de outra conta."],
       analogy: "É o sistema de chaves de um prédio, com autorizações que especificam as portas e quem está autorizado a abri-las.",
       concreteExample: "A função que gera comprovantes pode gravar em um bucket de resultados. Seu papel IAM limita a gravação ao local previsto.",
       architectureExample: {
         scenario: "Dar a uma função acesso ao armazenamento com privilégio mínimo.",
         components: ["Função Lambda", "Papel de execução IAM", "Bucket S3 de comprovantes"],
+        nodes: ["Função Lambda", "Sessão do papel IAM", "Bucket S3 autorizado"],
         flow: ["Lambda assume o papel de execução configurado.", "A função grava arquivos no local autorizado pela política do papel e pelas regras aplicáveis do bucket."],
         result: "A função usa acesso temporário e limitado, sem guardar uma chave permanente no código."
       },
-      commonPitfalls: ["Uma negação explícita prevalece sobre permissões concedidas. A ausência de permissão também bloqueia o acesso por padrão.", "IAM fornece permissões para recursos AWS. Cognito é voltado a cadastro e autenticação dos usuários da aplicação."],
+      commonPitfalls: [
+        "Uma negação explícita prevalece sobre permissões concedidas. Por padrão, a ausência de permissão também bloqueia o acesso.",
+        "Credenciais de um papel expiram. Para uma carga que roda na AWS, use o papel de execução com privilégio mínimo em vez de gravar chaves permanentes no código.",
+        "IAM controla ações em recursos AWS. IAM Identity Center organiza o acesso da equipe a contas e aplicações, e Cognito gerencia a identidade de usuários de aplicações."
+      ],
       relatedServices: ["iam-identity-center", "cognito", "kms", "ram"],
-      officialLinks: [{ label: "Guia do AWS IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html" }]
+      officialLinks: [
+        { label: "Guia do AWS IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html" },
+        { label: "Papéis IAM e políticas de confiança", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html" },
+        { label: "Credenciais temporárias do AWS STS", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html" }
+      ]
     },
     {
       slug: "iam-identity-center",
@@ -657,7 +705,7 @@ export const platformServices = {
         flow: ["A pessoa se autentica no provedor de identidade.", "Ela escolhe a conta autorizada no portal do Identity Center e recebe uma sessão com as permissões atribuídas."],
         result: "O acesso por conta segue a função do colaborador sem credenciais AWS permanentes para cada conta."
       },
-      commonPitfalls: ["Identity Center atende à força de trabalho. Cognito atende clientes e outros usuários de uma aplicação.", "AWS Organizations organiza contas e políticas. IAM Identity Center fornece o portal e as atribuições para entrar nas contas autorizadas."],
+      commonPitfalls: ["Identity Center atende à força de trabalho. Cognito gerencia clientes e outros usuários de uma aplicação. Em cada conta, as permissões de recursos continuam sendo aplicadas pelo IAM.", "AWS Organizations organiza contas e políticas. O Identity Center usa conjuntos de permissões para as sessões da equipe nas contas autorizadas."],
       relatedServices: ["iam", "cognito", "organizations", "directory-service"],
       officialLinks: [{ label: "Guia do IAM Identity Center", url: "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html" }]
     },
@@ -677,8 +725,8 @@ export const platformServices = {
         flow: ["A equipe envia uma imagem para um repositório com verificação aprimorada.", "Inspector avalia pacotes compatíveis e registra achados que a equipe usa para corrigir a imagem."],
         result: "Falhas conhecidas podem ser priorizadas pela equipe antes de usar a imagem em produção."
       },
-      commonPitfalls: ["Inspector verifica vulnerabilidades nos recursos compatíveis. GuardDuty detecta sinais de ameaças na atividade da conta.", "Gerar um achado não corrige a dependência. Atualizações e novas versões ainda precisam ser aplicadas."],
-      relatedServices: ["guardduty", "security-hub", "ecr", "ec2"],
+      commonPitfalls: ["Inspector identifica vulnerabilidades nos recursos compatíveis. GuardDuty detecta atividade suspeita, e Macie procura dados sensíveis no S3.", "Security Hub pode correlacionar os achados do Inspector com outros sinais. A equipe ainda precisa corrigir as dependências e implantar novas versões."],
+      relatedServices: ["guardduty", "macie", "security-hub", "ecr", "ec2"],
       officialLinks: [{ label: "Guia do Amazon Inspector", url: "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html" }]
     },
     {
@@ -717,8 +765,8 @@ export const platformServices = {
         flow: ["Macie analisa os objetos compatíveis selecionados para a tarefa.", "A equipe revisa os achados e decide como aplicar os controles de retenção e acesso."],
         result: "A organização sabe onde há dados que merecem proteção ou tratamento adicional."
       },
-      commonPitfalls: ["Macie foca em dados do S3. Inspector avalia vulnerabilidades nas cargas compatíveis.", "A descoberta de dados sensíveis ajuda a localizar o risco. Permissões e regras de retenção precisam ser configuradas nos recursos apropriados."],
-      relatedServices: ["s3", "inspector", "security-hub"],
+      commonPitfalls: ["Macie identifica dados sensíveis no S3. GuardDuty detecta atividade suspeita, e Inspector avalia vulnerabilidades nas cargas compatíveis.", "Security Hub pode combinar sinais do Macie com outros achados. A equipe ainda precisa configurar os controles de acesso e retenção."],
+      relatedServices: ["s3", "guardduty", "inspector", "security-hub"],
       officialLinks: [{ label: "Guia do Amazon Macie", url: "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html" }]
     },
     {
@@ -767,19 +815,22 @@ export const platformServices = {
       aliases: ["Security Hub CSPM", "postura de segurança", "achados de segurança"],
       examRelevance: "essencial",
       summary: "Reúne e correlaciona sinais de segurança para ajudar a priorizar ações.",
-      whatIs: "Security Hub consolida sinais de serviços de segurança e ajuda a encontrar exposições relevantes. Security Hub CSPM é um serviço complementar que verifica controles e boas práticas de configuração.",
+      whatIs: "Security Hub correlaciona sinais de segurança para identificar e priorizar exposições. Security Hub CSPM verifica controles de configuração e aparece em materiais antigos com o nome AWS Security Hub.",
       useCases: ["Reunir resultados de vários serviços em uma visão central.", "Priorizar correções quando vulnerabilidades e configurações indicam uma exposição relevante."],
       analogy: "É uma mesa de triagem que junta avisos de vários especialistas e ajuda a decidir quais problemas cuidar primeiro.",
       concreteExample: "A equipe prioriza uma aplicação com vulnerabilidades e configurações que aumentam sua exposição.",
       architectureExample: {
         scenario: "Priorizar as exposições mais relevantes de várias aplicações.",
-        components: ["Amazon Inspector", "GuardDuty e Security Hub CSPM como fontes de achados", "AWS Security Hub"],
+        components: ["Inspector, GuardDuty e Macie como fontes de achados", "AWS Security Hub CSPM", "AWS Security Hub"],
         flow: ["Os serviços de origem geram achados em seus respectivos escopos.", "Security Hub correlaciona os sinais disponíveis e ajuda a equipe a identificar os riscos prioritários."],
         result: "O time começa pelas exposições com maior impacto potencial e acompanha a cobertura."
       },
-      commonPitfalls: ["Inspector avalia vulnerabilidades e GuardDuty detecta ameaças. Security Hub reúne e relaciona sinais de diferentes fontes.", "Security Hub CSPM verifica controles de configuração. O Security Hub correlaciona exposições e auxilia na priorização dos problemas."],
+      commonPitfalls: ["Inspector avalia vulnerabilidades, GuardDuty detecta ameaças e Macie identifica exposição de dados sensíveis no S3. Security Hub cruza esses sinais e ajuda a decidir o que corrigir primeiro.", "Security Hub CSPM verifica padrões e controles de postura. A cobertura de sinais no Security Hub depende das contas integradas e dos serviços habilitados."],
       relatedServices: ["guardduty", "inspector", "macie", "artifact"],
-      officialLinks: [{ label: "Guia do AWS Security Hub e Security Hub CSPM", url: "https://docs.aws.amazon.com/securityhub/latest/userguide/" }]
+      officialLinks: [
+        { label: "Exposições e fontes de achados no Security Hub", url: "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html" },
+        { label: "Distinção entre Security Hub e Security Hub CSPM", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/security-tooling.html" }
+      ]
     },
     {
       slug: "shield",
@@ -797,9 +848,12 @@ export const platformServices = {
         flow: ["O tráfego chega às bordas da rede da AWS por meio do CloudFront.", "Shield ajuda a identificar e mitigar ataques de DDoS compatíveis."],
         result: "O site tem proteção adicional contra tentativas de interromper o atendimento."
       },
-      commonPitfalls: ["Shield se destaca pela mitigação de DDoS. Para fazer regras sobre cabeçalhos, caminhos de URL ou outros atributos HTTP, use WAF.", "Shield Standard oferece proteção básica automática. Shield Advanced depende de configuração e possui custos próprios."],
+      commonPitfalls: ["Shield se destaca pela mitigação de DDoS. WAF aplica regras a requisições HTTP e também pode mitigar inundações de requisições com um grupo gerenciado anti-DDoS.", "Shield Standard oferece proteção básica automática. Shield Advanced requer assinatura e pode complementar a proteção na camada de aplicação com AWS WAF."],
       relatedServices: ["waf", "cloudfront", "firewall-manager"],
-      officialLinks: [{ label: "Como funcionam o AWS Shield e o Shield Advanced", url: "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html" }]
+      officialLinks: [
+        { label: "Como funcionam o AWS Shield e o Shield Advanced", url: "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html" },
+        { label: "Escolher e combinar AWS WAF e AWS Shield", url: "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/waf-or-shield.html" }
+      ]
     },
     {
       slug: "waf",
@@ -817,7 +871,7 @@ export const platformServices = {
         flow: ["CloudFront recebe a requisição e ela é avaliada pelas regras da ACL web.", "Requisições permitidas seguem para atendimento pela distribuição ou pela origem."],
         result: "Requisições que correspondem às regras de bloqueio são filtradas antes de alcançar a aplicação."
       },
-      commonPitfalls: ["WAF inspeciona requisições web. Grupos de segurança e ACLs de rede filtram tráfego com critérios de rede, como portas e endereços.", "WAF é indicado para regras HTTP. Shield é a referência para mitigação de DDoS."],
+      commonPitfalls: ["WAF inspeciona requisições web. Grupos de segurança e ACLs de rede filtram tráfego com critérios de rede, como portas e endereços.", "Para filtrar caminhos e cabeçalhos, use WAF. Shield foca mitigação de DDoS e pode usar proteções do WAF ao atuar na camada de aplicação."],
       relatedServices: ["shield", "firewall-manager", "cloudfront", "vpc"],
       officialLinks: [{ label: "Guia do AWS WAF", url: "https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html" }]
     }
