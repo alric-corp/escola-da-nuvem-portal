@@ -47,9 +47,11 @@ Backend e infraestrutura seguem o [processo separado](../infra/README.md#5-opera
 
 ## Fluxos implementados
 
-**Biblioteca AWS** abre o estudo do CLF-C02 pelo menu do portal, com as áreas **Serviços AWS**, **Fundamentos** e **Comparador**. As fichas canônicas se conectam às comparações relacionadas. [Catálogo de serviços](../docs/biblioteca-aws.md) · [Fundamentos e matriz por tarefa](../docs/biblioteca-aws-fundamentos.md) · [Comparador interativo](../docs/biblioteca-aws-comparador.md)
+**Biblioteca AWS** abre o estudo do CLF-C02 pelo menu do portal, com as áreas **Serviços AWS**, **Fundamentos**, **Comparador** e **Flashcards**. As fichas canônicas se conectam às comparações relacionadas. [Catálogo de serviços](../docs/biblioteca-aws.md) · [Fundamentos e matriz por tarefa](../docs/biblioteca-aws-fundamentos.md) · [Comparador interativo](../docs/biblioteca-aws-comparador.md)
 
 **Simulados AWS** reúne vinte simulados CLF-C02 em uma área autenticada. O catálogo tem seis simulados Fáceis, dois Intermediários, seis Difíceis e seis no nível Muito difícil. Enunciados, alternativas e correções estão disponíveis em PT-BR e inglês. Cada banco tem suas próprias questões, tentativas e histórico. Antes de iniciar ou repetir, o usuário escolhe o modo de prática (explicação imediata após responder) ou de exame (correção ao final), e o limite de tempo: 90 minutos por padrão, com Estender tempo desligado, ou 135, 180 e sem limite ao ativá-lo. Há estudo por domínio, marcação de dúvidas, retomada, revisão de erros e até 20 tentativas concluídas por conta, simulado e navegador. Os resultados são percentuais de treino e não representam a nota escalonada oficial nem alteram notas, graduação ou voucher. Os vínculos com a Biblioteca aparecem após confirmar uma resposta na prática e na revisão final, com plano de revisão baseado nas respostas incorretas. [Simulados e inclusão de bancos](../docs/simulados-clf-c02.md) · [Aprendizagem integrada](../docs/aprendizagem-integrada-clf-c02.md).
+
+**Flashcards AWS** apresenta cartões de revisão ativa do CLF-C02. A avaliação de lembrança agenda a próxima revisão neste navegador. Há sessões diárias, filtros de estudo e filas baseadas nos erros de tentativas concluídas. [Agendamento e persistência](../docs/flashcards-clf-c02.md)
 
 **Administrador:** criar turmas, consultar solicitações institucionais, aprovar/vincular instrutores, remover vínculos e operar as turmas. Administração global é uma concessão manual no Cognito.
 

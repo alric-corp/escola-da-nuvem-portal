@@ -1,0 +1,361 @@
+import {
+  cardsForMistakes, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
+  matchingFlashcards, minute, recallLabels, selectFlashcards, sessionSizes,
+} from "../aws-flashcards.js";
+import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
+import { createFlashStorage } from "../aws-flashcards-storage.js";
+import { demo, e, icon, plural } from "../ui.js";
+import { officialLink, routeAttrs } from "./aws-library.js";
+import { flashcardReferences } from "./flashcard-links.js";
+
+const response = await fetch(new URL("../data/aws-flashcards/deck.json", import.meta.url));
+if (!response.ok) throw new Error("Baralho indisponível.");
+const { cards, categories, domains } = await response.json();
+const byKey = new Map(cards.map((card) => [flashCardKey(card), card]));
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const shortDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" });
+let current;
+
+const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
+const routeKey = (segments) => segments.join("/");
+const button = (action, label, kind = "secondary", attrs = "") =>
+  `<button type="button" class="button ${kind}" data-flashcard-action="${e(action)}" ${attrs}>${label}</button>`;
+
+function storage(name) {
+  try { return window[name]; } catch { return null; }
+}
+
+function viewFor(me, certificationId, segments) {
+  const owner = me.userId || me.email;
+  if (!current || current.owner !== owner || current.certificationId !== certificationId) {
+    const store = createFlashStorage({
+      ownerId: me.userId || "local", certificationId, local: storage("localStorage"), session: storage("sessionStorage"),
+      locks: navigator.locks, memoryOnly: demo || !me.userId,
+    });
+    current = { owner, certificationId, store, screen: "home", size: defaultSessionSize,
+      session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: Date.now() };
+  }
+  const route = routeKey(segments);
+  if (current.route !== route) {
+    const selection = resolveFlashcardFilter(segments);
+    Object.assign(current, {
+      route, screen: "home", mode: selection?.mode || "daily", refs: selection?.refs || [],
+      invalid: !selection || selection.refs.some((ref) => !flashcardReferences[ref]?.count),
+      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: Date.now(),
+    });
+    if (current.invalid) Object.assign(current, { mode: "daily", refs: [] });
+  }
+  return current;
+}
+
+export function flashcardFocus(me, certificationId, segments) {
+  const ui = viewFor(me, certificationId, segments);
+  return ui.screen === "study" && ui.session?.focus;
+}
+
+function modeSettings(ui, getMissedQuestions) {
+  const available = cards.filter((card) => card.certification === ui.certificationId);
+  const progress = ui.store.progress(available);
+  if (ui.mode === "mistakes" && !ui.missed) {
+    const history = getMissedQuestions();
+    if (history) ui.missed = cardsForMistakes(available, history);
+  }
+  const misses = ui.missed || new Map();
+  const pool = (ui.mode === "category" && !ui.category) || (ui.mode === "domain" && !ui.domain)
+    ? [] : matchingFlashcards(available, ui, misses);
+  const selected = selectFlashcards(pool, ui.mode, progress, ui.clock, ui.size, misses);
+  const stats = flashStats(available, progress, ui.clock);
+  const midnight = new Date(ui.clock);
+  midnight.setHours(24, 0, 0, 0);
+  ui.refreshAt = Math.min(stats.upcoming[0] ?? Infinity, midnight.getTime());
+  return { available, pool, selected, stats };
+}
+
+function storageNotice(ui) {
+  const warning = ui.store.warning();
+  if (demo) return '<p class="flashcards-note">Na demonstração, o progresso dura enquanto esta página estiver aberta.</p>';
+  if (warning.progress) return '<p class="flashcards-note" role="status">O progresso ficará nesta aba. O armazenamento seguro entre abas está indisponível.</p>';
+  if (warning.session) return '<p class="flashcards-note" role="status">As avaliações são salvas neste navegador. Esta sessão será descartada ao recarregar.</p>';
+  return '<p class="flashcards-note">Seu progresso fica neste navegador. Limpar os dados do site remove as avaliações.</p>';
+}
+
+function flashBreadcrumbs(certification, tail) {
+  return `<nav class="aws-library-breadcrumbs" aria-label="Caminho dos Flashcards"><ol>
+    <li><a class="text-link" ${routeAttrs(certification.id)}>Biblioteca AWS</a></li>
+    <li>${tail ? `<a class="text-link" ${routeAttrs(`${certification.id}/flashcards`)}>Flashcards</a>` : '<span aria-current="page">Flashcards</span>'}</li>
+    ${tail ? `<li><span aria-current="page">${e(tail)}</span></li>` : ""}</ol></nav>`;
+}
+
+function metrics(available, stats) {
+  const dueTimes = [...new Set(stats.upcoming)].slice(0, 3);
+  return `<div class="flashcards-metrics">
+    <dl>${[["Cartões disponíveis", available.length], ["Novos", stats.newCards], ["Revisões pendentes", stats.due], ["Revisados hoje", stats.today]]
+      .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    <div class="flashcards-next"><h2>Próximas revisões</h2>
+      <p>${dueTimes.length ? `A partir de ${time(dueTimes[0])}.` : "Os horários aparecem depois das avaliações."}</p>
+      ${dueTimes.length > 1 ? `<ul>${dueTimes.slice(1).map((value) => `<li>${time(value)}</li>`).join("")}</ul>` : ""}
+    </div>
+  </div>`;
+}
+
+function selectField(id, label, values, selected, option) {
+  return `<div class="aws-library-field">
+    <label for="flashcard-${e(id)}">${e(label)}</label>
+    <select id="flashcard-${e(id)}" data-flashcard-setting="${e(id)}">${option ? `<option value="">${e(option)}</option>` : ""}
+      ${values.map(({ id, name }) => `<option value="${e(id)}"${String(id) === String(selected) ? " selected" : ""}>${e(name)}</option>`).join("")}
+    </select></div>`;
+}
+
+function setup(ui, pool, selected) {
+  let status = plural(selected.length, "cartão nesta sessão", "cartões nesta sessão") + ".";
+  if (!selected.length) status = {
+    daily: "Você está em dia com as revisões programadas.",
+    category: ui.category ? "Nenhum cartão nesta categoria." : "Escolha uma categoria para ver seus cartões.",
+    domain: ui.domain ? "Nenhum cartão neste domínio." : "Escolha um domínio para ver seus cartões.",
+    mistakes: "Nenhuma dificuldade com cartões relacionados nas suas tentativas concluídas.",
+    free: "Nenhum cartão encontrado com esses filtros.",
+    related: "Nenhum cartão relacionado foi encontrado.",
+  }[ui.mode];
+  const referenceLinks = ui.mode === "related" ? ui.refs.map((ref) => flashcardReferences[ref]).filter(Boolean) : [];
+  const original = history.state?.flashOrigin;
+  const reference = referenceLinks.length === 1 ? referenceLinks[0] : null;
+  const returnPath = reference && (original === reference.path ||
+    (reference.path.includes("/comparador/") && typeof original === "string" && original.startsWith(reference.path + "/")) ? original : reference.path);
+  return `
+    <p id="flashcard-available" role="status">${e(status)}</p>
+    ${ui.mode === "mistakes" ? `<p>${e(plural(pool.length, "cartão associado", "cartões associados"))} aos erros de tentativas concluídas.</p>` : ""}
+    ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore"><summary>Ver perguntas (${pool.length})</summary>
+      <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
+    ${reference ? `<a class="text-link" ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>` : ""}
+    ${ui.session && !ui.session.finished ? '<p>Encerre a sessão anterior para iniciar outra.</p>' : ""}
+    ${button("start", "Iniciar sessão", "primary", selected.length && (!ui.session || ui.session.finished) ? "" : "disabled")}`;
+}
+
+function home(certification, ui, getMissedQuestions) {
+  const { available, pool, selected, stats } = modeSettings(ui, getMissedQuestions);
+  return `${flashBreadcrumbs(certification)}
+    <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
+      <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
+      <p>Tente responder de memória, revele a resposta e avalie o quanto você lembrou.</p>
+    </div></header>
+    ${metrics(available, stats)}
+    ${storageNotice(ui)}
+    ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
+    ${ui.session && !ui.session.finished ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
+      <h2 id="flashcard-resume-heading">Sessão pausada</h2>
+      <p>${e(plural(ui.session.queue.length - ui.session.outcomes.length, "cartão restante", "cartões restantes"))}.</p>
+      <div class="flashcards-actions">${button("resume", "Retomar sessão", "primary")}${button("end", "Encerrar sessão")}</div></section>` : ""}
+    <section class="flashcards-panel" aria-labelledby="flashcard-mode-heading">
+      <h2 id="flashcard-mode-heading">Escolha como estudar</h2>
+      <div class="flashcards-modes">${Object.entries(flashcardModes).filter(([mode]) => mode !== "related" || ui.refs.length).map(([mode, [name, description]]) =>
+        `<button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup" aria-pressed="${mode === ui.mode}">
+          <strong>${e(name)}</strong><span>${e(description)}</span></button>`).join("")}
+      </div>
+    </section>
+    <section class="flashcards-panel" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
+      <h2 id="flashcard-setup-heading" tabindex="-1">${e(flashcardModes[ui.mode][0])}</h2>
+      <p>${ui.mode === "daily" ? "Cartões vencidos vêm antes dos novos. Cada sessão tem até cinco cartões novos." :
+        "Estudo livre. Você pode rever cartões antes da data programada. Só a avaliação altera o agendamento."}</p>
+      <div class="flashcards-fields">
+        ${ui.mode === "free" ? `<div class="aws-library-field"><label for="flashcard-query">Buscar cartões</label>
+          <input id="flashcard-query" type="search" data-flashcard-setting="query" value="${e(ui.query)}" placeholder="Serviço, sigla ou conceito"></div>` : ""}
+        ${["category", "free"].includes(ui.mode) ? selectField("category", "Categoria", categories, ui.category, ui.mode === "free" ? "Todas as categorias" : "Selecione uma categoria") : ""}
+        ${["domain", "free"].includes(ui.mode) ? selectField("domain", "Domínio", domains, ui.domain, ui.mode === "free" ? "Todos os domínios" : "Selecione um domínio") : ""}
+        ${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}
+      </div>
+      <div id="flashcard-selection" class="flashcards-selection">${setup(ui, pool, selected)}</div>
+    </section>`;
+}
+
+function recordMessage(ui) {
+  if (ui.message) return `<p role="status" class="flashcards-notice">${e(ui.message)}</p>`;
+  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)}.</p>` : "";
+}
+
+function duration(ms) {
+  if (ms < 60 * minute) return plural(Math.round(ms / minute), "minuto", "minutos");
+  if (ms < day) return plural(ms / (60 * minute), "hora", "horas");
+  const days = Math.floor(ms / day);
+  const hours = (ms % day) / (60 * minute);
+  return plural(days, "dia", "dias") + (hours ? ` e ${plural(hours, "hora", "horas")}` : "");
+}
+
+function study(certification, ui) {
+  const { session } = ui;
+  const card = byKey.get(session.queue[session.outcomes.length]);
+  if (!card) return summary(certification, ui);
+  const total = session.queue.length;
+  const reviewed = session.outcomes.filter(Boolean).length;
+  const remaining = total - session.outcomes.length;
+  const title = ui.revealed ? "Resposta" : "Tente lembrar antes de revelar";
+  return `${flashBreadcrumbs(certification, "Sessão")}
+  <div class="flash-session">
+    <header class="flash-session-header"><h1 tabindex="-1">Sessão de Flashcards</h1>
+      <p>${e(plural(reviewed, "revisado", "revisados"))} · ${e(plural(remaining, "restante", "restantes"))}</p>
+      <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da sessão"></progress>
+    </header>
+    ${recordMessage(ui)}
+    <article class="flashcard-surface">
+      <p class="flashcard-kicker">Cartão ${session.outcomes.length + 1} de ${total} · ${e(flashcardTypes[card.type])}</p>
+      <h2 data-flashcard-question tabindex="-1">${e(card.question)}</h2>
+      ${ui.revealed ? `<div data-flashcard-answer class="flashcard-answer">
+        <p class="flashcard-kicker">${title}</p>
+        <h3 id="flashcard-response" tabindex="-1">${e(card.answer)}</h3>
+        <p>${e(card.explanation)}</p>
+        <details class="flashcard-references"><summary>Conteúdos relacionados e fontes</summary>
+          <ul class="aws-library-related-links">${card.refs.map((ref) => flashcardReferences[ref]).map(({ name, path }) =>
+            `<li><a class="text-link" ${routeAttrs(path)}>${e(name)}</a></li>`).join("")}</ul>
+          <ul class="aws-library-source-links">${card.sources.map((source) => `<li>${officialLink(source)}</li>`).join("")}</ul>
+        </details>
+      </div>
+      <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>Como foi lembrar?</legend>
+        <p>Escolha uma avaliação. O intervalo começa ao confirmar a avaliação.</p>
+        <div>${Object.entries(recallLabels).map(([id, label], index) => {
+          const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
+          return `<button type="button" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
+            aria-label="${e(label)}" aria-describedby="flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
+            <span>${e(label)}</span><small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
+        }).join("")}</div>
+      </fieldset>` : `<p>${title}.</p>${button("reveal", "Revelar resposta", "primary", 'id="flashcard-reveal"')}`}
+    </article>
+    <div class="flashcards-actions">
+      ${button("focus", "Modo foco", "secondary", `aria-pressed="${session.focus}"`)}
+      ${button("pause", "Pausar sessão")}
+      ${button("end", "Encerrar sessão")}
+    </div>
+    ${storageNotice(ui)}
+  </div>`;
+}
+
+function summary(certification, ui) {
+  const { session } = ui;
+  const reviewed = session.outcomes.filter(Boolean).length;
+  const remaining = session.queue.length - session.outcomes.length;
+  return `${flashBreadcrumbs(certification, "Resumo")}
+    <section class="flashcards-panel flash-session" aria-labelledby="flashcard-session-summary">
+      <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
+      <p>${e(plural(reviewed, "cartão revisado", "cartões revisados"))} · ${e(plural(remaining, "restante", "restantes"))}.</p>
+      <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
+        `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating) => rating === id).length}</dd></div>`).join("")}</dl>
+      ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
+      ${recordMessage(ui)}
+      ${button("home", "Voltar aos Flashcards", "primary")}
+    </section>`;
+}
+
+export function renderFlashcards(certification, segments, me, getMissedQuestions) {
+  const ui = viewFor(me, certification.id, segments);
+  if (ui.screen === "study") return study(certification, ui);
+  if (ui.screen === "summary") return summary(certification, ui);
+  return home(certification, ui, getMissedQuestions);
+}
+
+export function flashcardSettings(target, getMissedQuestions) {
+  const setting = target.dataset.flashcardSetting;
+  if (current?.screen !== "home") return;
+  if (setting === "size" && sessionSizes.includes(Number(target.value))) current.size = Number(target.value);
+  if (setting === "category" && (!target.value || categories.some(({ id }) => id === target.value))) current.category = target.value;
+  if (setting === "domain" && (!target.value || domains.some(({ id }) => id === target.value))) current.domain = target.value;
+  if (setting === "query") current.query = target.value;
+  const { pool, selected } = modeSettings(current, getMissedQuestions);
+  document.getElementById("flashcard-selection").innerHTML = setup(current, pool, selected);
+}
+
+function finishSession(ui) {
+  ui.session.finished = true;
+  ui.store.saveSession(null);
+  ui.screen = "summary";
+}
+
+function resumeSession(ui) {
+  // Recupere uma avaliação já gravada se a página fechou antes do avanço da fila.
+  while (ui.session.outcomes.length < ui.session.queue.length) {
+    const position = ui.session.outcomes.length;
+    const review = ui.store.review(byKey.get(ui.session.queue[position]));
+    if (review?.token !== `${ui.session.id}-${position}`) break;
+    ui.session.outcomes.push(review.rating);
+  }
+  ui.revealed = false;
+  if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
+  else { ui.store.saveSession(ui.session); ui.screen = "study"; }
+}
+
+export async function flashcardAction(target, getMissedQuestions, render) {
+  const ui = current;
+  if (!ui || ui.busy) return;
+  const action = target.dataset.flashcardAction;
+  if (ui.screen === "home" && action === "mode" && Object.hasOwn(flashcardModes, target.dataset.value)) {
+    ui.mode = target.dataset.value;
+    ui.clock = Date.now();
+    return render("#flashcard-setup-heading");
+  }
+  if (ui.screen === "home" && action === "start" && (!ui.session || ui.session.finished)) {
+    ui.clock = Date.now();
+    const { selected } = modeSettings(ui, getMissedQuestions);
+    if (!selected.length) return render("#flashcard-setup-heading");
+    ui.session = { schema: 1, id: crypto.randomUUID(), focus: true, finished: false, queue: selected.map(flashCardKey), outcomes: [] };
+    ui.message = ""; ui.nextAt = null;
+    resumeSession(ui);
+    return render("[data-flashcard-question]");
+  }
+  if (ui.screen === "home" && action === "resume" && ui.session && !ui.session.finished) {
+    resumeSession(ui);
+    return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+  }
+  if (["home", "study"].includes(ui.screen) && action === "end" && ui.session && !ui.session.finished) {
+    finishSession(ui);
+    return render("#flashcard-session-summary");
+  }
+  if (ui.screen === "summary" && action === "home") {
+    ui.screen = "home"; ui.session = null; ui.clock = Date.now();
+    return render(".aws-library-page h1");
+  }
+  if (ui.screen !== "study") return;
+  if (action === "pause") {
+    ui.screen = "home"; ui.revealed = false; ui.clock = Date.now();
+    return render("#flashcard-resume-heading");
+  }
+  if (action === "focus") {
+    ui.session.focus = !ui.session.focus;
+    ui.store.saveSession(ui.session);
+    return render('[data-flashcard-action="focus"]');
+  }
+
+  const position = ui.session.outcomes.length;
+  const card = byKey.get(ui.session.queue[position]);
+  if (action === "reveal" && !ui.revealed) {
+    ui.expected = ui.store.review(card);
+    ui.revealed = true;
+    return render("#flashcard-response");
+  }
+  const rating = target.dataset.flashcardRating;
+  if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
+  ui.busy = true;
+  const result = await ui.store.rate(card, ui.expected, rating, `${ui.session.id}-${position}`);
+  ui.busy = false;
+  if (result.status === "invalid") {
+    ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
+    if (current === ui) render("#flashcard-response");
+    return;
+  }
+  ui.nextAt = result.status === "stale" ? null : result.record.dueAt;
+  ui.message = result.status === "stale" ? "Este cartão foi avaliado em outra aba. O registro mais recente foi mantido." : "";
+  ui.session.outcomes.push(result.status === "stale" ? null : result.record.rating);
+  ui.revealed = false;
+  if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
+  else ui.store.saveSession(ui.session);
+  if (current === ui) render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+}
+
+export function refreshFlashcardDashboard(deadlineOnly = false) {
+  if (current?.screen !== "home") return false;
+  const now = Date.now();
+  if (deadlineOnly && now >= current.clock && now < current.refreshAt) return false;
+  current.clock = now;
+  if (!deadlineOnly) current.missed = null;
+  return true;
+}
+
+export function isFlashcardStorageKey(key) {
+  return !!current && (key === null || key.startsWith(`${current.store.prefix}.`));
+}

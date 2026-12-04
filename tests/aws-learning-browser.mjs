@@ -160,7 +160,7 @@ test("Na prática, confirmação libera os três tipos de recomendação em acer
   await page.getByRole("heading", { name: "Resposta correta", exact: true }).waitFor();
   assert.match(await items.innerText(), /levou ao acerto/);
   assert.deepEqual(await items.locator("[data-learning-type]").allTextContents(), ["Serviço AWS", "Fundamento", "Comparação"]);
-  assert.equal(await items.getByRole("link").count(), 3);
+  assert.equal(await items.locator(".learning-list a").count(), 3);
   await capture("01-resposta-correta", questionSection(page, 43));
   await capture("03-tres-tipos", items);
   await next(page);
@@ -295,7 +295,7 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   assert.match(resultado, /3 respostas incorretas/);
   assert.match(resultado, /1 questão sem resposta completa/);
   assert.match(resultado, /2 erros relacionados/);
-  assert.equal(await plan(page).getByRole("link").count(), 2);
+  assert.equal(await plan(page).locator(".learning-list a").count(), 2);
   assert.equal(await plan(page).getByRole("link", { name: /Benefícios da computação em nuvem/ }).count(), 0);
   await capture("05-plano-revisao", plan(page));
 
@@ -303,10 +303,10 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   await reviewed.locator("summary").click();
   const study = recommendations(reviewed);
   await study.waitFor();
-  assert.equal(await study.getByRole("link").count(), 3);
+  assert.equal(await study.locator(".learning-list a").count(), 3);
   await page.locator("#practice-language").click();
   assert.equal(await reviewed.locator("[data-practice-prompt]").getAttribute("lang"), "en");
-  assert.equal(await study.getByRole("link").count(), 3);
+  assert.equal(await study.locator(".learning-list a").count(), 3);
 });
 
 test("As três áreas da Biblioteca listam simulados por nível sem iniciar tentativa", async (t) => {

@@ -75,6 +75,8 @@ let libraryFilters = { ...libraryDefaults };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
+const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
+const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
 
 function saveContext() {
   if (!state.me || demo || state.studentView) return;
@@ -248,7 +250,9 @@ function render() {
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
-  const focusMode = practice?.screen === "attempt" && practice.model.current && !practice.model.current.completedAt;
+  const flashRoute = activeFlashcardRoute();
+  const focusMode = (practice?.screen === "attempt" && practice.model.current && !practice.model.current.completedAt) ||
+    (flashRoute && flashcardModule.module?.flashcardFocus(state.me, flashRoute.certification.id, flashRoute.flashcards));
   closePracticeNavigation();
   const focused = document.activeElement;
   const focusId = focused?.id;
@@ -480,8 +484,12 @@ function content(name) {
     return practicePage(ui, learningModule.module);
   }
   if (state.view === "aws-library" && !state.studentView) {
+    const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+    const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
+      route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
+    ) : undefined;
     return awsLibraryPage({
-      ...resolveAwsLibraryRoute(awsLibraryPath(location.search)), ...libraryFilters,
+      ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
       study: libraryStudy.module, studyError: libraryStudy.error,
       comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
     });
@@ -1278,6 +1286,57 @@ function visitPractice(path, { push = false, entry, resultId } = {}) {
   focusPractice(destination || "heading");
 }
 
+function activeFlashcardRoute() {
+  if (!state.me || state.studentView || state.classReport || state.view !== "aws-library") return null;
+  const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  return route.flashcards === undefined ? null : route;
+}
+
+function flashcardMistakes(certificationId) {
+  return learningModule.module?.flashcardMistakes(practiceHandlers.completedPracticeAttempts(certificationId));
+}
+
+function runFlashcardAction(target) {
+  const route = activeFlashcardRoute();
+  if (!route) return;
+  const account = personOf(state.me);
+  const path = awsLibraryPath(location.search);
+  return flashcardModule.module?.flashcardAction(target, () => flashcardMistakes(route.certification.id), (selector) => {
+    if (!activeFlashcardRoute() || personOf(state.me) !== account || path !== awsLibraryPath(location.search)) return;
+    render();
+    $(selector)?.focus();
+    if (selector === "[data-flashcard-question]") $(".flash-session")?.scrollIntoView({ block: "start" });
+  });
+}
+
+function updateFlashcardSetting(target) {
+  const route = activeFlashcardRoute();
+  if (route) flashcardModule.module?.flashcardSettings(target, () => flashcardMistakes(route.certification.id));
+}
+
+window.addEventListener("storage", (event) => {
+  if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
+      flashcardModule.module.refreshFlashcardDashboard()) render();
+});
+window.addEventListener("focus", () => {
+  if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
+});
+setInterval(() => {
+  if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard(true)) render();
+}, 15000);
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      !event.target.closest?.(".flash-session") || event.target.closest("input, textarea, select, [contenteditable]")) return;
+  const rating = { "1": "missed", "2": "hard", "3": "recalled" }[event.key];
+  const button = rating ? $(`[data-flashcard-rating="${rating}"]`) :
+    event.key === " " && event.target.matches("[data-flashcard-question]") ? $("#flashcard-reveal") : null;
+  if (button && !button.disabled) {
+    event.preventDefault();
+    button.click();
+  }
+});
+
 function pendingLearningAttempt(ui) {
   if (ui?.screen === "result")
     return ui.model?.history.find(({ id }) => id === ui.reviewId) || ui.model?.current;
@@ -1302,13 +1361,24 @@ async function loadLibraryModule(entry) {
 
 function refreshLibraryModule(entry) {
   if (!state.me || state.studentView || state.classReport) return;
+  const flashRoute = activeFlashcardRoute();
+  if (entry === flashcardModule) {
+    if (flashRoute) render();
+    return;
+  }
+  if (entry === flashcardLinks) {
+    if (state.view === "aws-library") entry.module?.hydrateFlashcardLink($(".aws-library-page"));
+    return;
+  }
   if (entry === learningModule) {
-    if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
+    if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
+    else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
     else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
     return;
   }
   if (state.view !== "aws-library") return;
-  const { comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { comparison, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (flashcards !== undefined) return;
   if (entry === libraryComparator && comparison === undefined) {
     // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
     const slot = $(".aws-library-page [data-aws-comparison-ref]");
@@ -1323,10 +1393,18 @@ function refreshLibraryModule(entry) {
 }
 
 function loadAwsLibraryStudy() {
-  const { comparison, foundation, service } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { comparison, foundation, service, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (flashcards !== undefined) {
+    loadLibraryModule(flashcardModule);
+    loadLibraryModule(learningModule);
+    return;
+  }
   if (comparison === undefined) loadLibraryModule(libraryStudy);
   if (comparison !== undefined || foundation || service) loadLibraryModule(libraryComparator);
-  if (comparison || foundation || service) loadLibraryModule(learningModule);
+  if (comparison || foundation || service) {
+    loadLibraryModule(learningModule);
+    loadLibraryModule(flashcardLinks);
+  }
 }
 
 function visitAwsLibrary(path, { push = false } = {}) {
@@ -1334,7 +1412,10 @@ function visitAwsLibrary(path, { push = false } = {}) {
   const previous = awsLibraryPath(location.search);
   if (push && previous !== path) {
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
-    history.pushState({}, "", awsLibraryHref(path));
+    const source = resolveAwsLibraryRoute(previous);
+    const flashOrigin = path.startsWith(`${awsLibraryHome}/flashcards/relacionados/`) &&
+      (source.service || source.foundation || source.comparison) ? previous : null;
+    history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
   loadAwsLibraryStudy();
@@ -1435,6 +1516,7 @@ document.addEventListener("click", (event) => {
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
   if (state.studentView && !allowedWhileViewing(button)) return;
   if (state.view === "aws-library") {
+    if (button.dataset.flashcardAction) return runFlashcardAction(button);
     if (button.hasAttribute("data-aws-comparison-reset")) {
       updateLibraryFilters({ comparisonQuery: "", comparisonCategory: "" });
       $("#aws-compare-search")?.focus();
@@ -1593,6 +1675,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("change", (event) => {
   const target = event.target;
+  if (target.dataset?.flashcardSetting && target.dataset.flashcardSetting !== "query") return updateFlashcardSetting(target);
   if (target.dataset?.awsCompareParticipant) {
     const { comparison, participants } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
     return libraryComparator.module?.updateComparisonSelection($(".aws-library-page"), comparison, participants, target);
@@ -1706,6 +1789,7 @@ document.addEventListener("change", (event) => {
 });
 document.addEventListener("input", (event) => {
   const id = event.target.id;
+  if (id === "flashcard-query") return updateFlashcardSetting(event.target);
   if (id === "aws-compare-search") return updateLibraryFilters({ comparisonQuery: event.target.value });
   if (id === "aws-foundations-search") return updateLibraryFilters({ foundationQuery: event.target.value });
   if (id === "aws-library-search") return updateLibraryFilters({ query: event.target.value });

@@ -2,7 +2,7 @@ import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
   practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
-import { practiceCertificationForExam } from "../practice-content.js";
+import { practiceCertificationForExam, practiceExamsFor } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
 import { questionContent } from "../practice-exams/localization.js";
 
@@ -82,6 +82,19 @@ export function navigate(path) {
   if (route.exam) ui.model = modelFor(ui, route.exam.id);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   return ui;
+}
+
+export function completedPracticeAttempts(certificationId) {
+  if (!allowed()) return [];
+  const account = owner();
+  const ui = state.practice?.owner === account ? state.practice : null;
+  return practiceExamsFor(certificationId).flatMap(({ id }) => {
+    if (demo) return ui?.models.get(id)?.history || [];
+    try {
+      const stored = localStorage.getItem(practiceKey(account, id));
+      return stored ? restorePractice(stored, id).history : ui?.models.get(id)?.history || [];
+    } catch { return ui?.models.get(id)?.history || []; }
+  });
 }
 
 export function view() { return ensure(); }

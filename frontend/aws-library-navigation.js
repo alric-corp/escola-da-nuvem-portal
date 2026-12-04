@@ -29,6 +29,8 @@ export function resolveAwsLibraryRoute(path) {
       participants: participants?.split(","),
     };
   }
+  if (certification?.code === "CLF-C02" && slug === "flashcards")
+    return { certification, service: null, unknown: false, flashcards: rest };
   const service = slug && certification?.services.find((entry) => entry.slug === slug);
   return {
     certification: certification || awsLibraryCertifications[0],
