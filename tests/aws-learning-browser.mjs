@@ -379,6 +379,12 @@ test("Recomendações são legíveis no mobile, na ampliação de texto e nos te
   assert.ok(await fits());
   await finish(page);
   assert.ok(await fits());
+  await page.addStyleTag({ content: ':root { --font-ui: Verdana, "DejaVu Sans", sans-serif; }' });
+  await page.getByRole("button", { name: "Todas (1)", exact: true }).click();
+  const review = page.locator('details[data-practice-item="43"]');
+  await review.locator("summary").click();
+  await recommendations(review).waitFor();
+  assert.ok(await fits());
   if (evidence) {
     const mobile = await open(t, { entry: fixture([43]), width: 390, height: 960 });
     await resume(mobile.page);
