@@ -412,7 +412,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "15 simulados · 974 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "15 simulados · 975 questões únicas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -470,7 +470,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
-      assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "1 simulado · 64 questões únicas");
+      assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "1 simulado · 65 questões únicas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));

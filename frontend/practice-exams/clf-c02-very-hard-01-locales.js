@@ -842,4 +842,18 @@ export const locales = {
     },
     highlights: { "pt-BR": ["enlace de rede dedicado","ambiente local e a AWS"], en: ["dedicated network connection","on-premises environment to AWS"] },
   },
+  65: {
+    en: {
+      prompt: "A team is estimating AWS costs at standard rates before applying credits or free allowances. Which two items have their own charge within the scope stated in each option? (Select TWO.)",
+      options: {
+        A: ["Provision native AWS resources with CloudFormation, considering only stack orchestration.","CloudFormation has no additional orchestration charge for native AWS resource types. Charges for the provisioned resources follow each service's prices."],
+        B: ["Create an additional VPC, considering only the VPC itself.","Creating the VPC itself has no fee. Services used within the VPC, such as a NAT gateway, have their own prices."],
+        C: ["Keep an AWS-provided Elastic IP associated with a running EC2 instance.","An AWS-provided Elastic IP incurs the public IPv4 charge even when associated with a running instance."],
+        D: ["Send data from on premises to Amazon S3 over an existing Site-to-Site VPN, considering only the standard S3 inbound data transfer rate.","Standard Amazon S3 inbound data transfer has no charge. The VPN connection, S3 storage, and S3 requests can incur their own charges."],
+        E: ["Transfer data between EC2 instances in different Regions over a VPC peering connection.","EC2 traffic across inter-Region VPC peering is subject to inter-Region data transfer rates. Pricing depends on the Regions involved."],
+      },
+      note: "An AWS-provided Elastic IP incurs a public IPv4 charge. Sending data between EC2 instances in different Regions incurs an inter-Region transfer charge. Standard S3 ingress and the VPN connection are separate billing items.",
+    },
+    highlights: { "pt-BR": ["tarifas padrão","escopo indicado em cada alternativa"], en: ["standard rates","scope stated in each option"] },
+  },
 };

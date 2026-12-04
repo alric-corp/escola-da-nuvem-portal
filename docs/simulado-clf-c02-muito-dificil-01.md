@@ -1,8 +1,8 @@
 # CLF-C02 · Muito difícil · Simulado 1
 
-O banco `clf-c02-very-hard-01-v1` reúne 64 questões distintas em português e inglês, na ordem em que apareceram pela primeira vez no material recebido. O material repetia na íntegra as questões sobre Elastic Load Balancing com EC2 Auto Scaling e sobre grupos do IAM. O simulado inclui uma ocorrência de cada uma.
+O banco `clf-c02-very-hard-01-v1` reúne 65 questões distintas em português e inglês. As primeiras 64 seguem a ordem da primeira ocorrência no material inicial. A questão 65 corresponde à questão 11 da lista numerada, sobre cobranças de rede. As questões sobre Elastic Load Balancing com EC2 Auto Scaling e sobre grupos do IAM aparecem uma vez cada.
 
-Revisão técnica em 2026-12-03. O gabarito preserva a posição das alternativas corretas nas 64 questões. As 266 alternativas têm comentários bilíngues e referências oficiais da AWS. As dicas destacam trechos do próprio enunciado. O tempo padrão é de 90 minutos. A matriz registra a categoria recebida e a tarefa correspondente no guia CLF-C02.
+Revisão técnica em 2026-12-03, com a inclusão da questão 65 em 2026-12-04. As 271 alternativas têm comentários bilíngues e referências oficiais da AWS. As dicas destacam trechos do próprio enunciado. O tempo padrão é de 90 minutos. A matriz registra a categoria recebida e a tarefa correspondente no guia CLF-C02.
 
 ## Distribuição por domínio
 
@@ -11,8 +11,8 @@ Revisão técnica em 2026-12-03. O gabarito preserva a posição das alternativa
 | 1 | Conceitos de nuvem | 9 |
 | 2 | Segurança e conformidade | 16 |
 | 3 | Tecnologia e serviços | 28 |
-| 4 | Cobrança, preços e suporte | 11 |
-| | Total | 64 |
+| 4 | Cobrança, preços e suporte | 12 |
+| | Total | 65 |
 
 ## Matriz de rastreabilidade
 
@@ -82,6 +82,7 @@ Revisão técnica em 2026-12-03. O gabarito preserva a posição das alternativa
 | 62 | `clf-c02-very-hard-01-v1/62` | CCP – Cloud Technology and Services | 4 (4.3) | B | B | Atualiza a nomenclatura de Technology Partners e Consulting Partners para as trilhas Software e Services. | AWS Partner Network, Trilha Software | [Trilhas Software e Services da AWS Partner Network](https://aws.amazon.com/partners/smb-partner-solutions/), [Rede de parceiros da AWS](https://aws.amazon.com/partners/) |
 | 63 | `clf-c02-very-hard-01-v1/63` | CCP – Cloud Technology and Services | 2 (2.4) | B | B | Usa as capacidades do Inspector atual em vez de pacotes de regras da versão clássica. | Gerenciamento de vulnerabilidades, Alcançabilidade de rede | [Visão geral do Amazon Inspector](https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html), [Verificação de instâncias EC2 no Inspector](https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html) |
 | 64 | `clf-c02-very-hard-01-v1/64` | CCP – Cloud Technology and Services | 3 (3.5) | C | C | Diferencia o enlace dedicado de um túnel IPsec e reconhece VPN sobre Direct Connect. | Conectividade híbrida, Enlace dedicado | [Visão geral do AWS Direct Connect](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html) |
+| 65 | `clf-c02-very-hard-01-v1/65` | CCP – Billing, Pricing and Support | 4 (4.1) | CE | CE | Corresponde à questão 11 da lista numerada. Especifica IPv4 fornecido pela AWS e a tarifa padrão de entrada de dados do S3, que é distinta do custo da conexão VPN. | IPv4 público, Transferência entre Regiões, Cobrança de VPN | [Preços do Amazon VPC](https://aws.amazon.com/vpc/pricing/), [Preços do Amazon EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [Preços do AWS VPN](https://aws.amazon.com/vpn/pricing/) |
 
 ## Diagramas didáticos
 

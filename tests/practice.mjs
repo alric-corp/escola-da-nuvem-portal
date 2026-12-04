@@ -133,7 +133,7 @@ test("Cloud Practitioner oferece simulados nas quatro dificuldades", () => {
   assert.deepEqual(legacyExams.map(({ bankId }) => bankId), legacyIds);
   assert.ok(legacyExams.every(({ alignedWithExam }) => !alignedWithExam));
   assert.deepEqual(practiceContentCount(legacyExams), { exams: 2, questions: 130 });
-  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 15, questions: 974 });
+  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 15, questions: 975 });
   assert.deepEqual(practiceExamsFor("clf-c02", "unclassified"), []);
   const idsByLevel = {
     easy: [easyExamId, secondEasyExamId, thirdEasyExamId, fourthEasyExamId, fifthEasyExamId, sixthEasyExamId],
@@ -249,12 +249,12 @@ for (const bank of [
     ],
   },
   {
-    id: veryHardExamId, difficultyId: "very-hard", title: "Simulado 1", optionCount: 266, domainCounts: [9, 16, 28, 11],
+    id: veryHardExamId, difficultyId: "very-hard", title: "Simulado 1", optionCount: 271, domainCounts: [9, 16, 28, 12],
     keys: [
       "C", "A", "D", "B", "C", "C", "A", "A", "A", "D", "A", "A", "B", "B", "D", "C",
       "C", "C", "BE", "CE", "C", "BE", "B", "D", "A", "B", "B", "C", "A", "C", "B", "A",
       "CD", "B", "AE", "AE", "A", "D", "A", "B", "C", "A", "A", "B", "B", "B", "A", "B",
-      "A", "C", "C", "D", "BE", "AB", "C", "B", "C", "BD", "BD", "D", "A", "B", "B", "C",
+      "A", "C", "C", "D", "BE", "AB", "C", "B", "C", "BD", "BD", "D", "A", "B", "B", "C", "CE",
     ],
   },
 ]) test(`o ${bank.title} (${bank.id}) mantém as questões em ordem com gabarito e cobertura bilíngue`, () => {
@@ -420,10 +420,10 @@ test("links da classificação anterior levam aos mesmos bancos no nível interm
   }
 });
 
-test("974 questões e 4114 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
-  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 974);
+test("975 questões e 4119 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
+  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 975);
   const options = practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options));
-  assert.equal(options.length, 4114);
+  assert.equal(options.length, 4119);
   for (const exam of practiceExams) for (const question of exam.questions) {
     assert.equal(new Set(question.options.map(({ key }) => key)).size, question.options.length);
     for (const option of question.options) {

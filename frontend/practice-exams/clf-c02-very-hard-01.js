@@ -33,6 +33,11 @@ const refs = {
   "amazon-ec2-spot-instances": { title: "Instâncias Spot do Amazon EC2", titleEn: "Amazon EC2 Spot Instances", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html" },
   "spot-instance-pricing": { title: "Preços de Instâncias Spot", titleEn: "Spot Instance pricing", url: "https://aws.amazon.com/ec2/spot/pricing/" },
   "amazon-ec2-on-demand-pricing": { title: "Preços do Amazon EC2 sob demanda", titleEn: "Amazon EC2 On-Demand pricing", url: "https://aws.amazon.com/ec2/pricing/on-demand/" },
+  "aws-cloudformation-pricing": { title: "Preços do AWS CloudFormation", titleEn: "AWS CloudFormation pricing", url: "https://aws.amazon.com/cloudformation/pricing/" },
+  "amazon-vpc-faqs": { title: "Perguntas frequentes sobre o Amazon VPC", titleEn: "Amazon VPC FAQs", url: "https://aws.amazon.com/vpc/faqs/" },
+  "amazon-vpc-public-ipv4-pricing": { title: "Preços de IPv4 público e serviços da VPC", titleEn: "Public IPv4 and VPC service pricing", url: "https://aws.amazon.com/vpc/pricing/" },
+  "amazon-s3-pricing": { title: "Preços do Amazon S3", titleEn: "Amazon S3 pricing", url: "https://aws.amazon.com/s3/pricing/" },
+  "aws-vpn-pricing": { title: "Preços do AWS VPN", titleEn: "AWS VPN pricing", url: "https://aws.amazon.com/vpn/pricing/" },
   "amazon-vpc-overview": { title: "Visão geral da Amazon VPC", titleEn: "Amazon VPC overview", url: "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html" },
   "aws-site-to-site-vpn-components": { title: "Componentes do AWS Site-to-Site VPN", titleEn: "AWS Site-to-Site VPN components", url: "https://docs.aws.amazon.com/vpn/latest/s2svpn/how_it_works.html" },
   "amazon-lightsail-overview": { title: "Visão geral do Amazon Lightsail", titleEn: "Amazon Lightsail overview", url: "https://docs.aws.amazon.com/lightsail/latest/userguide/what-is-amazon-lightsail.html" },
@@ -924,6 +929,19 @@ const questions = [
       explanation: "O VPN CloudHub conecta redes locais por meio de túneis VPN com um gateway comum.", references: [refs["aws-vpn-cloudhub-connectivity"]] },
   ], "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html", "A conexão dedicada é fornecida pelo Direct Connect. Quando o requisito incluir criptografia, a arquitetura pode adicionar proteção compatível, como um túnel Site-to-Site VPN sobre o enlace."),
     concepts: ["Conectividade híbrida","Enlace dedicado"] },
+  { ...q(65, "4.1", "Uma equipe está estimando gastos na AWS pelas tarifas padrão, antes de aplicar créditos ou franquias. Quais dois itens têm cobrança própria considerando o escopo indicado em cada alternativa? (Selecione DOIS.)", "CE", [
+    { id: "A", key: "cloudformation-native-resource-provisioning", text: "Provisionar recursos nativos da AWS com o CloudFormation, considerando apenas a orquestração da pilha.",
+      explanation: "O provisionamento pelo CloudFormation com tipos de recurso nativos da AWS não gera tarifa adicional de orquestração. A cobrança dos recursos provisionados segue os preços de cada serviço.", references: [refs["aws-cloudformation-pricing"]] },
+    { id: "B", key: "create-an-additional-vpc", text: "Criar uma VPC adicional, considerando somente a VPC em si.",
+      explanation: "A criação da VPC em si não tem tarifa. Serviços usados dentro da VPC, como um NAT Gateway, têm preços próprios.", references: [refs["amazon-vpc-faqs"]] },
+    { id: "C", key: "aws-provided-elastic-ip-on-a-running-instance", text: "Manter um Elastic IP fornecido pela AWS associado a uma instância EC2 em execução.",
+      explanation: "A AWS aplica a tarifa de IPv4 público a um Elastic IP fornecido pela AWS mesmo quando ele está associado a uma instância em execução.", references: [refs["amazon-vpc-public-ipv4-pricing"], refs["amazon-ec2-elastic-ip-addresses"]] },
+    { id: "D", key: "standard-s3-inbound-data-transfer-over-existing-vpn", text: "Enviar dados do ambiente local ao Amazon S3 por uma VPN Site-to-Site já ativa, considerando apenas a tarifa padrão de transferência de entrada do S3.",
+      explanation: "A transferência padrão de entrada do Amazon S3 não tem tarifa. A conexão VPN, o armazenamento e as solicitações do S3 podem gerar cobranças próprias.", references: [refs["amazon-s3-pricing"], refs["aws-vpn-pricing"]] },
+    { id: "E", key: "ec2-inter-region-data-transfer", text: "Transferir dados entre duas instâncias EC2 em Regiões diferentes por emparelhamento de VPCs.",
+      explanation: "O tráfego EC2 por emparelhamento entre Regiões está sujeito às tarifas de transferência inter-regional. O preço depende das Regiões envolvidas.", references: [refs["amazon-vpc-faqs"], refs["amazon-ec2-on-demand-pricing"]] },
+  ], "https://aws.amazon.com/vpc/pricing/", "O Elastic IP fornecido pela AWS tem tarifa de IPv4 público. O envio de dados entre instâncias EC2 em Regiões diferentes tem tarifa de transferência inter-regional. A entrada padrão no S3 e a conexão VPN são itens de cobrança distintos."),
+    concepts: ["IPv4 público","Transferência entre Regiões","Cobrança de VPN"] },
 ];
 
 const id = "clf-c02-very-hard-01-v1";
@@ -934,6 +952,6 @@ export const exam = {
   minutes: 90,
   locale: "pt-BR",
   sourceLocale: "en",
-  reviewedAt: "2026-12-03",
+  reviewedAt: "2026-12-04",
   questions: withQuestionLocales(questions, locales, id),
 };
