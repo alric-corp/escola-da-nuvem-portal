@@ -1278,9 +1278,11 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await ec2.press("Enter");
     assert.equal(studyRoute(), "clf-c02/ec2");
     await library.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
+    await library.getByRole("heading", { name: "Compare com outros serviços", exact: true }).waitFor();
     assert.deepEqual(await library.locator(".aws-library-detail-section h2").allTextContents(), [
       "O que é", "Para que serve", "Analogia", "Exemplo concreto", "Arquitetura simplificada",
-      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados", "Referências oficiais",
+      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados",
+      "Compare com outros serviços", "Referências oficiais",
     ]);
     assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
       "Cenário", "Componentes", "Fluxo", "Resultado",

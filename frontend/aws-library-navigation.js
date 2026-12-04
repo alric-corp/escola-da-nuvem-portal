@@ -21,6 +21,14 @@ export function resolveAwsLibraryRoute(path) {
   if (certification?.code === "CLF-C02" && slug === "fundamentos" && rest.length <= 1 && rest[0] !== "") {
     return { certification, service: null, unknown: false, foundation: rest[0] ?? "" };
   }
+  if (certification?.code === "CLF-C02" && slug === "comparador") {
+    const [group, participants] = rest;
+    return {
+      certification, service: null, unknown: false,
+      comparison: rest.length > 2 || group === "" ? null : group ?? "",
+      participants: participants?.split(","),
+    };
+  }
   const service = slug && certification?.services.find((entry) => entry.slug === slug);
   return {
     certification: certification || awsLibraryCertifications[0],
