@@ -47,14 +47,20 @@ export const awsLibraryCertifications = [{
 const searchable = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
   .replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
 
+export const awsLibrarySearchTerms = (query) => searchable(query).split(" ").filter(Boolean);
+
+export function matchesAwsLibrarySearch(values, terms) {
+  const text = searchable(values.join(" "));
+  return terms.every((term) => text.includes(term));
+}
+
 export function filterAwsLibraryServices(certification, { query = "", category = "", essentials = false } = {}) {
-  const terms = searchable(query).split(" ").filter(Boolean);
+  const terms = awsLibrarySearchTerms(query);
   return certification.services.filter((service) => {
     if (category && service.category !== category) return false;
     if (essentials && service.examRelevance !== "essencial") return false;
     if (!terms.length) return true;
     const categoryName = certification.categories.find(({ id }) => id === service.category)?.name || "";
-    const text = searchable([service.name, service.slug, ...service.aliases, service.summary, categoryName].join(" "));
-    return terms.every((term) => text.includes(term));
+    return matchesAwsLibrarySearch([service.name, service.slug, ...service.aliases, service.summary, categoryName], terms);
   });
 }

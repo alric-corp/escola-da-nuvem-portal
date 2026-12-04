@@ -4,10 +4,10 @@ import { e, icon, plural } from "../ui.js";
 
 const serviceCount = (count) => plural(count, "serviço", "serviços");
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
-const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
+export const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
 const accent = (category) => ` data-accent="${e(category.accent)}"`;
 
-function officialLink({ label, url }) {
+export function officialLink({ label, url }) {
   try {
     const link = new URL(url);
     if (link.protocol !== "https:" || link.username || link.password || link.port ||
@@ -71,7 +71,7 @@ function resultStatus(certification, services) {
   return `${serviceCount(services.length)} de ${certification.services.length}`;
 }
 
-function catalogPage(certification, filters) {
+function catalogPage(certification, filters, study) {
   const { query, category, essentials } = filters;
   const services = filterAwsLibraryServices(certification, filters);
   const guideLink = officialLink({ label: "Guia oficial do exame", url: certification.guideUrl });
@@ -88,8 +88,8 @@ function catalogPage(certification, filters) {
     </header>
     <div class="aws-library-filters" role="search" aria-label="Serviços da Biblioteca AWS">
       <div class="aws-library-field">
-        <label for="aws-library-search">Buscar serviço</label>
-        <input type="search" id="aws-library-search" value="${e(query)}" placeholder="Nome, sigla ou palavra-chave" autocomplete="off" aria-controls="aws-library-results">
+      <label for="aws-library-search">Buscar na Biblioteca</label>
+        <input type="search" id="aws-library-search" value="${e(query)}" placeholder="Nome, sigla ou palavra-chave" autocomplete="off" aria-controls="aws-library-results aws-library-foundation-matches">
       </div>
       <div class="aws-library-field">
         <label for="aws-library-category">Categoria</label>
@@ -112,10 +112,11 @@ function catalogPage(certification, filters) {
         <p id="aws-library-result-status" role="status">${resultStatus(certification, services)}</p>
       </div>
       <div id="aws-library-results">${catalogResults(certification, services)}</div>
-    </section>`;
+    </section>
+    <div id="aws-library-foundation-matches">${study?.renderFundamentalsMatches(certification, query) || ""}</div>`;
 }
 
-export function updateAwsLibraryResults(root, { certification, query = "", category = "", essentials = false }) {
+export function updateAwsLibraryResults(root, { certification, query = "", category = "", essentials = false, study }) {
   const results = root?.querySelector("#aws-library-results");
   if (!results) return;
   const search = root.querySelector("#aws-library-search");
@@ -135,6 +136,7 @@ export function updateAwsLibraryResults(root, { certification, query = "", categ
   const message = resultStatus(certification, services);
   if (status.textContent !== message) status.textContent = message;
   results.innerHTML = catalogResults(certification, services);
+  root.querySelector("#aws-library-foundation-matches").innerHTML = study?.renderFundamentalsMatches(certification, query) || "";
 }
 
 function breadcrumbs(certification, current) {
@@ -146,12 +148,12 @@ function breadcrumbs(certification, current) {
   </nav>`;
 }
 
-const paragraph = (value) => `<p>${e(value)}</p>`;
-const list = (items) => `<ul>${items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>`;
-const section = (id, title, contents) =>
+export const paragraph = (value) => `<p>${e(value)}</p>`;
+export const list = (items) => `<ul>${items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>`;
+export const section = (id, title, contents) =>
   `<section class="aws-library-detail-section" aria-labelledby="aws-library-${id}"><h2 id="aws-library-${id}">${title}</h2>${contents}</section>`;
 
-function architectureFlow(flow, nodes) {
+export function architectureFlow(flow, nodes) {
   const schematic = Boolean(nodes?.length);
   const steps = schematic ? nodes : flow;
   return `<ol class="aws-library-flow${schematic ? " aws-library-flow-nodes" : ""}" role="list" aria-label="${schematic ? "Percurso do fluxo" : "Etapas do fluxo"}">
@@ -182,7 +184,7 @@ function serviceNavigation(certification, service) {
   </nav>`;
 }
 
-function detailPage(certification, service) {
+function detailPage(certification, service, study) {
   const category = certification.categories.find(({ id }) => id === service.category);
   const related = (service.relatedServices || []).map((slug) =>
     certification.services.find((item) => item.slug === slug)).filter(Boolean);
@@ -211,12 +213,23 @@ function detailPage(certification, service) {
       ${section("pitfalls", "Pegadinhas e pontos de atenção", list(service.commonPitfalls))}
       ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
         `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${e(item.name)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`)}
+      ${study?.renderRelatedFundamentals(certification, service.slug) || ""}
       ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>`)}
       ${serviceNavigation(certification, service)}
     </article>`;
 }
 
-export function awsLibraryPage({ certification, service, unknown = false, query = "", category = "", essentials = false }) {
+function studyNavigation(certification, foundation) {
+  return `<nav class="aws-library-study-nav" aria-label="Áreas do Cloud Practitioner">
+    <a ${routeAttrs(certification.id)}${!foundation ? ' aria-current="page"' : ""}>Serviços AWS</a>
+    <a ${routeAttrs(`${certification.id}/fundamentos`)}${foundation ? ' aria-current="page"' : ""}>Fundamentos</a>
+  </nav>`;
+}
+
+export function awsLibraryPage({
+  certification, service, foundation, unknown = false, query = "", category = "", essentials = false,
+  foundationQuery = "", domain = "", study, studyError = false,
+}) {
   let content;
   if (unknown) {
     content = `${breadcrumbs(certification, "Página indisponível")}
@@ -225,8 +238,15 @@ export function awsLibraryPage({ certification, service, unknown = false, query 
         <p>Confira o endereço ou volte ao catálogo da Biblioteca AWS.</p>
         <a class="button secondary" ${routeAttrs(certification.id)}>Voltar ao catálogo</a>
       </div>`;
+  } else if (foundation !== undefined) {
+    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }) :
+      `<div class="aws-library-empty">
+        <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
+        ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :
+          '<p role="status">Carregando fundamentos…</p>'}
+      </div>`;
   } else {
-    content = service ? detailPage(certification, service) : catalogPage(certification, { query, category, essentials });
+    content = service ? detailPage(certification, service, study) : catalogPage(certification, { query, category, essentials }, study);
   }
-  return `<div class="aws-library-page">${content}</div>`;
+  return `<div class="aws-library-page">${studyNavigation(certification, foundation !== undefined)}${content}</div>`;
 }
