@@ -166,7 +166,10 @@ def pr_approval_problems(env, get):
         base_changed = final_parents[0] != tested_parents[0]
         if final_tree != tested_tree:
             reason = "A base mudou entre teste e integração. " if base_changed else ""
-            raise ApprovalError(reason + "A árvore integrada difere do checkout testado; valide a combinação no PR antes de integrar.")
+            raise ApprovalError(
+                f"{reason}A árvore integrada do PR #{pr['number']} difere do checkout testado. "
+                "Abra um novo PR a partir da main atual e aguarde os quatro checks antes de integrar."
+            )
         if env.get("GITHUB_ACTIONS") == "true":
             if base_changed:
                 print("A base avançou; equivalência comprovada pela árvore Git integral idêntica, sem repetir a suíte.")
