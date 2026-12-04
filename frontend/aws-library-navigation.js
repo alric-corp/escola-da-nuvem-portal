@@ -18,6 +18,9 @@ export function awsLibraryHref(path, current = location.href) {
 export function resolveAwsLibraryRoute(path) {
   const [id, slug, ...rest] = (path || awsLibraryHome).split("/");
   const certification = awsLibraryCertifications.find((entry) => entry.id === id);
+  if (certification?.code === "CLF-C02" && slug === "fundamentos" && rest.length <= 1 && rest[0] !== "") {
+    return { certification, service: null, unknown: false, foundation: rest[0] ?? "" };
+  }
   const service = slug && certification?.services.find((entry) => entry.slug === slug);
   return {
     certification: certification || awsLibraryCertifications[0],

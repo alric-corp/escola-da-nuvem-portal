@@ -39,7 +39,7 @@ As listas publicadas pela AWS são não exaustivas. A correspondência individua
 
 ## Cobertura dos fundamentos
 
-O quadro registra o conteúdo encontrado nas fichas. A seção de conceitos do guia e os objetivos dos quatro domínios orientam uma futura área de fundamentos. [Tecnologias e conceitos](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-technologies-concepts.html) · [Domínios e tarefas](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/)
+O quadro registra a cobertura das fichas de serviço quando o catálogo foi revisado. A Biblioteca dedica agora uma área aos fundamentos e vincula cada tarefa do guia aos capítulos e fichas relacionados. [Matriz de Fundamentos do CLF-C02](biblioteca-aws-fundamentos.md#matriz-de-cobertura-por-tarefa)
 
 | Fundamento | Cobertura atual e lacunas |
 | --- | --- |
@@ -56,7 +56,7 @@ O quadro registra o conteúdo encontrado nas fichas. A seção de conceitos do g
 | Menor privilégio | A ficha IAM usa o exemplo de uma função com acesso restrito ao armazenamento. Outras fichas ilustram o limite de permissões em aplicações. |
 | Criptografia | KMS, CloudHSM, ACM e VPN distribuem os exemplos entre proteção de dados, chaves, certificados e túneis. Falta uma visão que organize trânsito, repouso e responsabilidade pelas chaves. |
 
-A próxima evolução recomendada é uma área **Fundamentos do CLF-C02** organizada por domínio, interligada às fichas por `clf-c02/slug`. Ela pode começar com responsabilidade compartilhada, AWS CAF, Well-Architected e economia da nuvem, que atravessam vários serviços.
+As fichas mantêm seus identificadores e apresentam vínculos para os fundamentos pertinentes.
 
 ## Correspondência individual
 

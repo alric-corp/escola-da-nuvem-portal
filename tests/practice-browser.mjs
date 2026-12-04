@@ -1262,7 +1262,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.ok(await cards.count() > 0);
     assert.equal(await cards.count(), await cards.locator(".aws-library-essential-tag").count());
 
-    const search = library.getByRole("searchbox", { name: "Buscar serviço" });
+    const search = library.getByRole("searchbox", { name: "Buscar na Biblioteca" });
     await search.fill("nenhum-servico-ou-conceito-de-teste");
     assert.equal(await library.getByRole("status").textContent(), "Nenhum serviço encontrado");
     assert.equal(await search.evaluate((input) => document.activeElement === input), true);
@@ -1277,9 +1277,10 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await ec2.focus();
     await ec2.press("Enter");
     assert.equal(studyRoute(), "clf-c02/ec2");
+    await library.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
     assert.deepEqual(await library.locator(".aws-library-detail-section h2").allTextContents(), [
       "O que é", "Para que serve", "Analogia", "Exemplo concreto", "Arquitetura simplificada",
-      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Referências oficiais",
+      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados", "Referências oficiais",
     ]);
     assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
       "Cenário", "Componentes", "Fluxo", "Resultado",
@@ -1335,6 +1336,86 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
       await library.getByRole("heading", { name: "Página indisponível" }).waitFor();
       await library.getByRole("link", { name: "Voltar ao catálogo" }).click();
       await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner" }).waitFor();
+      assert.deepEqual(c.errors, []);
+      assert.deepEqual(c.external, []);
+    } finally { await c.close(); }
+  }
+});
+
+test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos", async () => {
+  const c = await open({ catalog: true }), { page } = c;
+  try {
+    const library = page.locator(".aws-library-page");
+    await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+    const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await library.locator(".aws-library-domain-card").first().waitFor();
+    assert.deepEqual(await library.locator(".aws-library-domain-meta > span:last-child").allTextContents(), ["24%", "30%", "34%", "12%"]);
+    assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos");
+    await library.getByRole("button", { name: /Domínio 2.*Segurança e conformidade/ }).click();
+    const search = library.getByRole("searchbox", { name: "Buscar na Biblioteca" });
+    await search.fill("shared responsibility");
+    const result = library.getByRole("link", { name: "Responsabilidade compartilhada", exact: true });
+    await result.focus();
+    await page.keyboard.press("Enter");
+    const heading = library.getByRole("heading", { name: "Responsabilidade compartilhada", exact: true });
+    await heading.waitFor();
+    assert.equal(await heading.evaluate((node) => node === document.activeElement), true);
+    assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos/responsabilidade-compartilhada");
+    assert.ok(await library.getByRole("table", { name: "Como a divisão muda com o serviço" }).isVisible());
+    await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Fundamentos", exact: true }).click();
+    assert.equal(await search.inputValue(), "shared responsibility");
+    assert.equal(await library.getByLabel("Domínio", { exact: true }).inputValue(), "2");
+    await result.click();
+    const linkedServices = library.getByRole("region", { name: "Serviços relacionados", exact: true });
+    await linkedServices.getByRole("link", { name: "Amazon EC2", exact: false }).click();
+    assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/ec2");
+    const linkedTopics = library.getByRole("region", { name: "Fundamentos relacionados", exact: true });
+    await linkedTopics.getByRole("link", { name: "Responsabilidade compartilhada", exact: false }).click();
+    await heading.waitFor();
+    await areas.getByRole("link", { name: "Serviços AWS", exact: true }).click();
+    await library.getByRole("searchbox", { name: "Buscar na Biblioteca" }).fill("shared responsibility");
+    assert.ok(await library.getByRole("region", { name: "Fundamentos encontrados" }).getByRole("link", { name: "Responsabilidade compartilhada", exact: true }).isVisible());
+    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await search.fill("EC2");
+    assert.ok(await library.getByRole("region", { name: "Serviços AWS encontrados" }).getByRole("link", { name: /Amazon EC2/ }).isVisible());
+    assert.deepEqual(c.errors, []);
+    assert.deepEqual(c.external, []);
+  } finally { await c.close(); }
+});
+
+test("Fundamentos abrem em caminhos de release e mantêm tabela e fluxo legíveis em 320 px", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const c = await open({
+      width: 320, height: 740, text: 2, colorScheme, cohorts: false,
+      libraryPath: "clf-c02/fundamentos/responsabilidade-compartilhada",
+    });
+    const { page } = c;
+    try {
+      const library = page.locator(".aws-library-page");
+      const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+      await library.getByRole("heading", { name: "Responsabilidade compartilhada", exact: true }).waitFor();
+      assert.match(new URL(page.url()).pathname, /^\/releases\//);
+      assert.equal(await page.locator("html").getAttribute("data-theme"), colorScheme);
+      const table = library.getByRole("table", { name: "Como a divisão muda com o serviço" });
+      assert.ok(await table.isVisible());
+      assert.equal(await table.locator("tbody tr").count(), 4);
+      assert.ok(await table.locator(".aws-library-table-mobile-label").first().isVisible());
+      assert.ok(await noOverflow(), `${colorScheme}: tabela e ficha dentro da tela`);
+      const url = new URL(page.url());
+      url.searchParams.set("biblioteca", "clf-c02/fundamentos/vpc-e-rotas");
+      await page.goto(url.href);
+      await library.getByRole("heading", { name: "VPC, sub-redes e rotas", exact: true }).waitFor();
+      const steps = await library.locator(".aws-library-flow-nodes li").evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().top));
+      assert.ok(steps.length >= 2);
+      assert.equal(new Set(steps).size, steps.length);
+      assert.ok(await noOverflow(), `${colorScheme}: fluxo e ficha dentro da tela`);
+      const links = library.getByRole("navigation", { name: "Navegar entre fundamentos" }).getByRole("link");
+      assert.equal(await links.count(), 2);
+      await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Fundamentos", exact: true }).click();
+      assert.ok(await noOverflow(), `${colorScheme}: catálogo dentro da tela`);
+      assert.ok(c.calls.every((call) => !call.endsWith("/report")));
       assert.deepEqual(c.errors, []);
       assert.deepEqual(c.external, []);
     } finally { await c.close(); }
