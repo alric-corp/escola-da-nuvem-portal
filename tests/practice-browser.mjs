@@ -16,6 +16,7 @@ const thirdEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-03-v1"
 const fourthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-04-v1");
 const fifthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-05-v1");
 const sixthEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-06-v1");
+const veryHardExam = practiceExams.find(({ id }) => id === "clf-c02-very-hard-01-v1");
 const hardExam = practiceExams.find(({ difficultyId }) => difficultyId === "hard");
 const secondHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-02-v1");
 const thirdHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-03-v1");
@@ -40,7 +41,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
 async function open({ width = 1440, height = 900, text = 1, colorScheme = "light", role = "student", cohorts = true, blockedStorage = false,
-  corruptStorage = false, catalog = false, requestedPath = null, classified = false, legacyQuestion = false, clockAt = null } = {}) {
+  corruptStorage = false, catalog = false, requestedPath = null, recommendedIntermediate = false, legacyQuestion = false, clockAt = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -68,13 +69,13 @@ async function open({ width = 1440, height = 900, text = 1, colorScheme = "light
       const source = await readFile(path.join(root, "practice-exams/clf-c02-01-locales.js"), "utf8");
       return route.fulfill({ contentType: "text/javascript", body: source + "\ndelete locales[2];" });
     }
-    if (classified && url.pathname.endsWith("/practice-content.js")) {
+    if (recommendedIntermediate && url.pathname.endsWith("/practice-content.js")) {
       const source = await readFile(path.join(root, "practice-content.js"), "utf8");
       const marker = 'bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",';
       assert.equal(source.split(marker).length, 2);
-      // Usa os mesmos bancos para testar uma distribuição diferente e o selo editorial.
+      // O selo editorial exige que todos os simulados do nível estejam alinhados.
       return route.fulfill({ contentType: "text/javascript", body: source.replace(marker,
-        'bankId: exam.id, certificationId: "clf-c02", difficultyId: exam.id === exam01.id ? "very-hard" : "intermediate", alignedWithExam: exam.id === exam02.id,') });
+        marker + ' alignedWithExam: true,') });
     }
     if (!url.pathname.startsWith("/api/")) return route.continue();
     calls.push(`${request.method()} ${url.pathname}`);
@@ -411,7 +412,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "14 simulados · 910 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "15 simulados · 974 questões únicas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -464,11 +465,12 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Escolha a dificuldade", exact: true }).waitFor();
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
-      assert.deepEqual(await page.locator(".practice-level-card .practice-catalog-status").allTextContents(), ["Em breve"]);
-      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 3);
+      assert.equal(await page.locator(".practice-level-card .practice-catalog-status").count(), 0);
+      assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 4);
       assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
+      assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "1 simulado · 64 questões únicas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
@@ -564,6 +566,7 @@ for (const [exam, answers, capture] of [
   [fourthEasyExam, "D", "facil-04-pratica-mobile"],
   [fifthEasyExam, "BD", "facil-05-pratica-mobile"],
   [sixthEasyExam, "A", "facil-06-pratica-mobile"],
+  [veryHardExam, "C", "muito-dificil-01-pratica-mobile"],
 ]) test(`${exam.title} (${exam.difficultyId}) corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
   const c = await open({ requestedPath: `clf-c02/${exam.difficultyId}`, width: 390, height: 844 }), { page } = c;
   try {
@@ -622,22 +625,19 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
       ["aif-c01/easy/inexistente", "Simulados AWS", "AWS Certified AI Practitioner · Em breve"],
       ["inexistente", "Simulados AWS", "Certificação não encontrada."],
       ["clf-c02/inexistente", "AWS Certified Cloud Practitioner", "Dificuldade não encontrada."],
-      ["clf-c02/very-hard", "Muito difícil", "Novos simulados serão disponibilizados para esta dificuldade."],
+      ["clf-c02/very-hard/inexistente", "Muito difícil", "Simulado indisponível nesta dificuldade."],
       [`clf-c02/easy/${practiceExams[0].id}`, "Fácil", "Simulado indisponível nesta dificuldade."],
     ]) {
       await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: badPath }));
       await page.getByRole("heading", { name: screen, exact: true }).waitFor();
       assert.equal(await page.getByText(info, { exact: true }).isVisible(), true);
       assert.equal(await page.locator("#practice-setup, .practice-attempt-meta").count(), 0);
-      const entries = page.locator("[data-practice-entry]");
-      if (screen === "Fácil") {
-        const links = await entries.evaluateAll((elements) => elements.map((element) => element.href));
-        const expected = [easyExam, secondEasyExam, thirdEasyExam, fourthEasyExam, fifthEasyExam, sixthEasyExam]
-          .map(practiceExamPath);
-        assert.deepEqual(links.map((href) => practicePath(new URL(href).search)), expected);
-      } else {
-        assert.equal(await entries.count(), 0);
-      }
+      const expected = {
+        "Fácil": [easyExam, secondEasyExam, thirdEasyExam, fourthEasyExam, fifthEasyExam, sixthEasyExam],
+        "Muito difícil": [veryHardExam],
+      }[screen] || [];
+      const links = await page.locator("[data-practice-entry]").evaluateAll((elements) => elements.map((element) => element.href));
+      assert.deepEqual(links.map((href) => practicePath(new URL(href).search)), expected.map(practiceExamPath));
     }
     assert.equal(await saved(page), null, "consultar rotas não cria tentativas");
     assert.deepEqual(c.errors, []);
@@ -645,7 +645,7 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
 });
 
 test("níveis com conteúdo separam os conjuntos e permitem os modos de prática e exame", async () => {
-  const c = await open({ catalog: true, classified: true }), { page } = c;
+  const c = await open({ catalog: true, recommendedIntermediate: true }), { page } = c;
   try {
     await practitionerLink(page).click();
     assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 1);
@@ -657,16 +657,15 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
     await page.locator("#practice-shuffle").uncheck();
     await page.getByRole("button", { name: "Iniciar prática", exact: true }).click();
     assert.equal(await page.locator(".practice-focus").count(), 1);
-    await page.locator("#practice-option-A").check();
-    await page.locator("#practice-option-B").check();
+    await page.locator("#practice-option-C").check();
     await page.getByRole("button", { name: "Confirmar resposta", exact: true }).click();
     await page.getByRole("heading", { name: "Resposta correta", exact: true }).waitFor();
     assert.ok(await page.locator(".practice-option-feedback a").count());
-    assert.equal((await saved(page, practiceExams[0].id)).current.mode, "study");
+    assert.equal((await saved(page, veryHardExam.id)).current.mode, "study");
 
     await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
     await intermediateLink(page).click();
-    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 2"]);
+    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2"]);
     await openExamCard(page, practiceExams[1]);
     await startExam(page);
     assert.equal(await page.locator(".practice-option-feedback").count(), 0);
