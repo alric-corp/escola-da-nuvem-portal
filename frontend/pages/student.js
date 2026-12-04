@@ -11,11 +11,12 @@ export function studentPage(name) {
   const review = s.activities.filter(needsReview);
   const next = nextActivities(s.activities);
   const thresholds = state.report.thresholds || { kc: 70, lab: 95 };
+  const graduation = s.status === "graduated" ? `<p class="summary-graduation">${badge(s.status)}</p>` : "";
   // Piloto visual (docs/design-visual.md): .student-home delimita os estilos novos. A ordem segue a leitura do aluno:
   // situação (cobertura e médias x referência, com a ajuda de leitura junto), atualização como contexto discreto, o
   // que fazer agora e, ao lado, o que mudou. A turma não se repete no resumo: já está no topo e no seletor.
   return `<div class="student-home">${heading("", `Bom ter você aqui, ${e(name)}.`, "Acompanhe suas conquistas e organize os próximos passos.")}
-  <section class="journey student-summary" aria-labelledby="summary-heading"><div class="summary-overview"><div class="summary-text"><h2 id="summary-heading">Seu resumo</h2>${coverage(s)}${s.completed + s.pending ? `<ul class="summary-counts" role="list"><li class="count-pending">${pending.length} sem nota</li><li class="count-review">${review.length} para revisar</li></ul>` : ""}<button class="button primary" data-view="activities">Ver minhas atividades ${icon("arrow")}</button></div></div>
+  <section class="journey student-summary" aria-labelledby="summary-heading"><div class="summary-overview"><div class="summary-text"><h2 id="summary-heading">Seu resumo</h2>${graduation}${coverage(s)}${s.completed + s.pending ? `<ul class="summary-counts" role="list"><li class="count-pending">${pending.length} sem nota</li><li class="count-review">${review.length} para revisar</li></ul>` : ""}<button class="button primary" data-view="activities">Ver minhas atividades ${icon("arrow")}</button></div></div>
   <div class="summary-goals">${goalIndicator("Média em KCs", s.kc, thresholds.kc, pendingKc, "KC")}${goalIndicator("Média em Labs", s.lab, thresholds.lab, pendingLab, "LAB")}</div><div class="grade-context">${gradingHelp(thresholds)}</div></section>
   ${updateInfo()}${submissionContext(state.report.canvasSubmissions)}
   <div class="student-columns"><section class="panel next-steps" aria-labelledby="pending-heading"><div class="panel-title"><div><h2 id="pending-heading">Por onde começar</h2><p class="small">Até três atividades: primeiro as sem nota, na ordem da publicação; depois, sugestões de revisão.</p></div></div>

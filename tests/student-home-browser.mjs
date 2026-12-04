@@ -43,7 +43,8 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true });
 
-  async function open({ width = 1440, role = "student", reportMode = "ok", reducedMotion = "no-preference" } = {}) {
+  async function open({ width = 1440, role = "student", reportMode = "ok", studentStatus = student.status,
+    reducedMotion = "no-preference" } = {}) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion });
     const page = await context.newPage();
     const errors = [], external = [];
@@ -61,7 +62,9 @@ try {
       if (endpoint.endsWith("/report")) {
         if (control.reportMode === "hang") return new Promise((resolve) => { control.release = () => resolve(route.fulfill({ json: report })); });
         if (control.reportMode === "error") return route.fulfill({ status: 503, body: "" });
-        return route.fulfill({ json: role === "instructor" ? { ...report, students: [student], activities } : report });
+        const data = role === "instructor" ? { ...report, students: [student], activities }
+          : { ...report, student: { ...student, status: studentStatus } };
+        return route.fulfill({ json: data });
       }
       throw new Error("endpoint não simulado: " + endpoint);
     });
@@ -110,6 +113,18 @@ try {
     assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
+    await context.close();
+  }
+
+  for (const status of ["ok", "graduated"]) {
+    const { context, page, errors } = await open({ width: 320, studentStatus: status });
+    const summary = page.getByRole("region", { name: "Seu resumo" });
+    await summary.waitFor();
+    const badge = summary.getByText("Graduado", { exact: true });
+    assert.equal(await badge.count(), status === "graduated" ? 1 : 0);
+    if (status === "graduated") assert.equal(await badge.isVisible(), true);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
     await context.close();
   }
 
