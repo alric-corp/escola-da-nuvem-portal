@@ -28,6 +28,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "practice-exams/clf-c02-very-hard-01.js", "practice-exams/clf-c02-very-hard-01-locales.js",
           "practice-exams/clf-c02-very-hard-02.js", "practice-exams/clf-c02-very-hard-02-locales.js",
           "practice-exams/clf-c02-very-hard-03.js", "practice-exams/clf-c02-very-hard-03-locales.js",
+          "practice-exams/clf-c02-very-hard-04.js", "practice-exams/clf-c02-very-hard-04-locales.js",
           "assets/practitioner.png", "assets/ai-practitioner.png", "assets/solutions-architect.png", "assets/developer.png",
           "theme-init.js", "fonts/inter-latin.woff2", "fonts/LICENSE-inter.txt",
           "documents/normativa-abono-faltas.pdf"]

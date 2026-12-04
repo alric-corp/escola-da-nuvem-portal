@@ -1,6 +1,6 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem dezessete simulados e 1.105 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem dezoito simulados e 1.170 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
@@ -25,7 +25,8 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 | Simulado 1 | `clf-c02-very-hard-01-v1` | 65 | 9 | 16 | 28 | 12 | Muito difícil |
 | Simulado 2 | `clf-c02-very-hard-02-v1` | 65 | 9 | 12 | 31 | 13 | Muito difícil |
 | Simulado 3 | `clf-c02-very-hard-03-v1` | 65 | 11 | 13 | 30 | 11 | Muito difícil |
-| Total | | 1105 | 166 | 275 | 472 | 192 | |
+| Simulado 4 | `clf-c02-very-hard-04-v1` | 65 | 6 | 20 | 27 | 12 | Muito difícil |
+| Total | | 1170 | 172 | 295 | 499 | 204 | |
 
 Os IDs das questões seguem a numeração de cada banco. Entre os bancos do nível **Intermediário**, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
 
@@ -34,7 +35,7 @@ As matrizes registram a ordem, os gabaritos, as traduções e as revisões técn
 - **Fácil** tem seis simulados. [Simulado 1](simulado-clf-c02-facil-01.md) · [Simulado 2](simulado-clf-c02-facil-02.md) · [Simulado 3](simulado-clf-c02-facil-03.md) · [Simulado 4](simulado-clf-c02-facil-04.md) · [Simulado 5](simulado-clf-c02-facil-05.md) · [Simulado 6](simulado-clf-c02-facil-06.md)
 - **Intermediário** tem dois simulados.
 - **Difícil** tem seis simulados. [Simulado 1](simulado-clf-c02-dificil-01.md) · [Simulado 2](simulado-clf-c02-dificil-02.md) · [Simulado 3](simulado-clf-c02-dificil-03.md) · [Simulado 4](simulado-clf-c02-dificil-04.md) · [Simulado 5](simulado-clf-c02-dificil-05.md) · [Simulado 6](simulado-clf-c02-dificil-06.md)
-- **Muito difícil** tem três simulados. [Simulado 1](simulado-clf-c02-muito-dificil-01.md) · [Simulado 2](simulado-clf-c02-muito-dificil-02.md) · [Simulado 3](simulado-clf-c02-muito-dificil-03.md)
+- **Muito difícil** tem quatro simulados. [Simulado 1](simulado-clf-c02-muito-dificil-01.md) · [Simulado 2](simulado-clf-c02-muito-dificil-02.md) · [Simulado 3](simulado-clf-c02-muito-dificil-03.md) · [Simulado 4](simulado-clf-c02-muito-dificil-04.md)
 
 ## Modos, tempo e pontuação
 
@@ -107,6 +108,7 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/clf-c02-very-hard-01.js` e `clf-c02-very-hard-01-locales.js` | Simulado 1 da dificuldade Muito difícil, com 65 questões, 271 alternativas comentadas e referências por alternativa. |
 | `frontend/practice-exams/clf-c02-very-hard-02.js` e `clf-c02-very-hard-02-locales.js` | Simulado 2 da dificuldade Muito difícil, com 65 questões, 279 alternativas comentadas e referências por alternativa. |
 | `frontend/practice-exams/clf-c02-very-hard-03.js` e `clf-c02-very-hard-03-locales.js` | Simulado 3 da dificuldade Muito difícil, com 65 questões, 269 alternativas comentadas e referências por alternativa. |
+| `frontend/practice-exams/clf-c02-very-hard-04.js` e `clf-c02-very-hard-04-locales.js` | Simulado 4 da dificuldade Muito difícil, com 65 questões, 271 alternativas comentadas e referências por alternativa. |
 | `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
