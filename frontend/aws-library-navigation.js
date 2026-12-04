@@ -1,0 +1,27 @@
+import { awsLibraryCertifications } from "./data/aws-library/index.js";
+
+const queryKey = "biblioteca";
+export const awsLibraryPath = (search) => new URLSearchParams(search).get(queryKey);
+export const awsLibraryHome = awsLibraryCertifications[0].id;
+
+export function awsLibraryHref(path, current = location.href) {
+  const url = new URL(current);
+  if (path === null) url.searchParams.delete(queryKey);
+  else {
+    url.searchParams.set(queryKey, path);
+    url.searchParams.delete("simulados");
+  }
+  url.hash = "";
+  return url.pathname + url.search;
+}
+
+export function resolveAwsLibraryRoute(path) {
+  const [id, slug, ...rest] = (path || awsLibraryHome).split("/");
+  const certification = awsLibraryCertifications.find((entry) => entry.id === id);
+  const service = slug && certification?.services.find((entry) => entry.slug === slug);
+  return {
+    certification: certification || awsLibraryCertifications[0],
+    service: rest.length ? null : service || null,
+    unknown: !certification || (slug !== undefined && !service) || rest.length > 0,
+  };
+}

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
@@ -46,7 +47,8 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
 async function open({ width = 1440, height = 900, text = 1, colorScheme = "light", role = "student", cohorts = true, blockedStorage = false,
-  corruptStorage = false, catalog = false, requestedPath = null, recommendedIntermediate = false, legacyQuestion = false, clockAt = null } = {}) {
+  corruptStorage = false, catalog = false, requestedPath = null, libraryPath = null, recommendedIntermediate = false,
+  legacyQuestion = false, clockAt = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -93,10 +95,11 @@ async function open({ width = 1440, height = 900, text = 1, colorScheme = "light
     } });
     return route.fulfill({ status: 404, json: { error: "Rota não simulada" } });
   });
-  const query = requestedPath === null ? "" : "?" + new URLSearchParams({ simulados: requestedPath });
+  const query = libraryPath !== null ? "?" + new URLSearchParams({ biblioteca: libraryPath })
+    : requestedPath === null ? "" : "?" + new URLSearchParams({ simulados: requestedPath });
   await page.goto(origin + prefix + query);
-  await page.locator(".page-heading h1").waitFor();
-  if (requestedPath === null) {
+  await page.locator(libraryPath === null ? ".page-heading h1" : ".aws-library-page h1").waitFor();
+  if (requestedPath === null && libraryPath === null) {
     await openCatalog(page);
     if (!catalog) {
       await openIntermediateList(page);
@@ -1222,6 +1225,118 @@ test("interface em celular e texto ampliado não transborda no início, configur
       await page.locator(".practice-review details").first().locator("summary").click(); await fits();
       if (options.width === 390) await evidence(page, "result-mobile");
       assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
+});
+
+async function checkLibraryArchitecture(library, slug) {
+  const { architectureExample: { flow, nodes } } = awsLibraryCertifications[0].services.find((service) => service.slug === slug);
+  const diagram = library.locator(".aws-library-flow");
+  assert.deepEqual(await diagram.locator("li > span:first-child").allTextContents(), nodes || flow);
+  assert.deepEqual(await diagram.locator(".aws-library-flow-arrow").evaluateAll((arrows) =>
+    arrows.map((arrow) => arrow.getAttribute("aria-hidden"))), (nodes || flow).slice(1).map(() => "true"));
+  if (nodes) assert.deepEqual(await library.locator(".aws-library-flow-detail li").allTextContents(), flow);
+}
+
+test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre serviços", async () => {
+  const c = await open({ catalog: true }), { page } = c;
+  try {
+    const library = page.locator(".aws-library-page");
+    const navigation = page.getByRole("navigation", { name: "Menu principal" });
+    await navigation.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+    await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner", exact: true }).waitFor();
+    const studyRoute = () => new URL(page.url()).searchParams.get("biblioteca");
+    assert.equal(studyRoute(), "clf-c02");
+    assert.equal(practicePath(new URL(page.url()).search), null);
+
+    const cards = library.locator(".aws-library-service-card");
+    const allServices = await cards.count();
+    const storage = library.getByRole("button", { name: /^Armazenamento \d+ serviços$/ });
+    await storage.click();
+    assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "storage");
+    assert.equal(await storage.getAttribute("aria-pressed"), "true");
+    assert.ok(await cards.count() < allServices);
+    assert.ok((await cards.locator(".aws-library-category-caption").allTextContents()).every((name) => name === "Armazenamento"));
+    const essentials = library.getByLabel("Só essenciais", { exact: true });
+    await essentials.check();
+    assert.ok(await cards.count() > 0);
+    assert.equal(await cards.count(), await cards.locator(".aws-library-essential-tag").count());
+
+    const search = library.getByRole("searchbox", { name: "Buscar serviço" });
+    await search.fill("nenhum-servico-ou-conceito-de-teste");
+    assert.equal(await library.getByRole("status").textContent(), "Nenhum serviço encontrado");
+    assert.equal(await search.evaluate((input) => document.activeElement === input), true);
+    await library.getByRole("button", { name: "Limpar filtros" }).click();
+    assert.equal(await search.inputValue(), "");
+    assert.equal(await essentials.isChecked(), false);
+    assert.equal(await cards.count(), allServices);
+    await search.fill("amazon EC2");
+    await library.getByLabel("Categoria", { exact: true }).selectOption("compute");
+    await essentials.check();
+    const ec2 = cards.filter({ has: page.getByRole("heading", { name: "Amazon EC2", exact: true }) });
+    await ec2.focus();
+    await ec2.press("Enter");
+    assert.equal(studyRoute(), "clf-c02/ec2");
+    assert.deepEqual(await library.locator(".aws-library-detail-section h2").allTextContents(), [
+      "O que é", "Para que serve", "Analogia", "Exemplo concreto", "Arquitetura simplificada",
+      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Referências oficiais",
+    ]);
+    assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
+      "Cenário", "Componentes", "Fluxo", "Resultado",
+    ]);
+    await checkLibraryArchitecture(library, "ec2");
+    const desktops = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
+      steps.map((step) => step.getBoundingClientRect().top));
+    assert.ok(desktops.length > 1);
+    assert.equal(new Set(desktops).size, 1, "percurso em uma linha quando o cartão tem largura");
+    assert.match(await library.locator(".aws-library-source-links a").first().getAttribute("href"), /^https:\/\/docs\.aws\.amazon\.com\//);
+    const related = library.locator(".aws-library-related-links").getByRole("link", { name: "AWS Lambda", exact: true });
+    await related.click();
+    assert.equal(studyRoute(), "clf-c02/lambda");
+    await checkLibraryArchitecture(library, "lambda");
+    assert.ok(await library.getByRole("navigation", { name: "Navegar entre serviços" }).getByRole("link").count() > 0);
+    await page.goBack();
+    await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
+    await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
+    assert.equal(studyRoute(), "clf-c02");
+    assert.equal(await search.inputValue(), "amazon EC2");
+    assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "compute");
+    assert.equal(await essentials.isChecked(), true);
+    assert.equal(await ec2.count(), 1);
+    await navigation.getByRole("button", { name: "Simulados AWS", exact: true }).click();
+    assert.equal(studyRoute(), null);
+    assert.equal(practicePath(new URL(page.url()).search), "");
+    assert.deepEqual(c.errors, []);
+    assert.deepEqual(c.external, []);
+  } finally { await c.close(); }
+});
+
+test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois temas", async () => {
+  const libraryPath = "clf-c02/ec2";
+  for (const options of [{ width: 320, text: 2, colorScheme: "dark" }, { width: 390, colorScheme: "light" }]) {
+    const c = await open({ ...options, cohorts: false, libraryPath }), { page } = c;
+    const library = page.locator(".aws-library-page");
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    try {
+      await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
+      assert.equal(await fits(), true, JSON.stringify(options));
+      await checkLibraryArchitecture(library, "ec2");
+      const mobile = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
+        steps.map((step) => step.getBoundingClientRect().top));
+      assert.equal(new Set(mobile).size, mobile.length, "percurso empilhado nas telas móveis");
+      assert.ok(c.calls.every((call) => !call.endsWith("/report")));
+      await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
+      await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner" }).waitFor();
+      await library.locator(".aws-library-more-categories summary").click();
+      assert.equal(await fits(), true, JSON.stringify(options));
+      const invalid = new URL(page.url());
+      invalid.searchParams.set("biblioteca", "clf-c02/servico-inexistente");
+      await page.goto(invalid.href);
+      await library.getByRole("heading", { name: "Página indisponível" }).waitFor();
+      await library.getByRole("link", { name: "Voltar ao catálogo" }).click();
+      await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner" }).waitFor();
+      assert.deepEqual(c.errors, []);
+      assert.deepEqual(c.external, []);
     } finally { await c.close(); }
   }
 });

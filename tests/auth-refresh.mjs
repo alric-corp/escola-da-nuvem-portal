@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validSession, clearSession, session } from "../frontend/auth.js";
+import { callback, validSession, clearSession, session } from "../frontend/auth.js";
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) || null,
@@ -56,4 +56,22 @@ test("logout durante renovação não reabre sessão", async () => {
   complete({ ok: true, json: async () => ({ access_token: "late", expires_in: 900 }) });
   assert.equal(await request, null);
   assert.equal(session(), null);
+});
+
+test("retoma detalhe da Biblioteca após login e preserva a retomada dos Simulados", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => ({
+    id_token: `test.${btoa(JSON.stringify({ nonce: "nonce", aud: "client" }))}.test`,
+    access_token: "access", refresh_token: "refresh", expires_in: 900,
+  }) }));
+  globalThis.location = { search: "?code=code&state=state", pathname: "/" };
+  globalThis.history = { replaceState() {} };
+  t.after(() => { delete globalThis.location; delete globalThis.history; });
+  for (const [study, expected] of [
+    [{ libraryPath: "clf-c02/ec2", practicePath: null }, { libraryPath: "clf-c02/ec2" }],
+    [{ practicePath: "clf-c02" }, "clf-c02"],
+  ]) {
+    localStorage.setItem("avanca.oauth", JSON.stringify({ created: Date.now(), state: "state", nonce: "nonce", verifier: "verifier", ...study }));
+    assert.deepEqual(await callback(config), expected);
+    assert.equal(localStorage.getItem("avanca.oauth"), null);
+  }
 });

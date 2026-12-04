@@ -1,3 +1,5 @@
+@import url("./aws-library.css");
+
 /* =========================================================
    01. Design tokens (:root)
    ========================================================= */
@@ -2600,13 +2602,16 @@ details ul, .onboarding ol { padding-left: 24px; }
     font-size: 0.75rem;
   }
   .sidebar nav:has(> .nav-item:nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(max(6em, 33.33%), 1fr)); }
-  /* C3: com até quatro destinos, as colunas continuam iguais enquanto os rótulos cabem; se uma fonte mais larga (a DejaVu
+  .sidebar nav:has(> .nav-item:nth-child(7):last-child) { grid-template-columns: repeat(auto-fit, minmax(max(6em, 25%), 1fr)); }
+  /* C3: nas grades de quatro colunas, as colunas continuam iguais enquanto os rótulos cabem; se uma fonte mais larga (a DejaVu
      Sans do Linux) não cabe na coluna, só a coluna daquele rótulo cresce até a palavra inteira, sem hífen nem quebra. As
      faixas repetem a conta do auto-fit acima (colunas de max(6em, 25%) do rótulo de 0,75rem: 4, 3 ou 2 por linha); entre
      elas e com uma coluna, fica o auto-fit. */
   @media (min-width: 18.5em) {
-    .sidebar nav:not(:has(> .nav-item:nth-child(5))) { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
-    .sidebar nav:not(:has(> .nav-item:nth-child(5))) .nav-short { hyphens: manual; }
+    .sidebar nav:not(:has(> .nav-item:nth-child(5))),
+    .sidebar nav:has(> .nav-item:nth-child(7):last-child) { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+    .sidebar nav:not(:has(> .nav-item:nth-child(5))) .nav-short,
+    .sidebar nav:has(> .nav-item:nth-child(7):last-child) .nav-short { hyphens: manual; }
   }
   @media (min-width: 14em) and (max-width: 18em) {
     .sidebar nav:not(:has(> .nav-item:nth-child(5))) { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
