@@ -1,0 +1,350 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { comparisonCatalog, comparisonPath, comparisons, getComparison } from "../frontend/aws-comparisons/index.js";
+import { practiceExams } from "../frontend/practice-content.js";
+import { practiceExamPath } from "../frontend/practice-navigation.js";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const root = path.resolve("frontend/dist");
+const prefix = "/releases/comparador-teste/";
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
+  ".png": "image/png", ".css": "text/css", ".woff2": "font/woff2" };
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(prefix)) return response.writeHead(404).end();
+  const file = path.resolve(root, pathname.slice(prefix.length) || "index.html");
+  if (!file.startsWith(root + path.sep)) return response.writeHead(403).end();
+  try {
+    const content = await readFile(file);
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" }).end(content);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+let browser, origin;
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch({ headless: true });
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const libraryPath = (page) => new URL(page.url()).searchParams.get("biblioteca");
+const comparisonHeading = (page, group) => page.getByRole("heading", { level: 1, name: group.title, exact: true });
+const table = (page) => page.getByRole("table", { name: "Características dos participantes selecionados" });
+const selected = (page) => page.locator("[data-aws-compare-participant]:checked")
+  .evaluateAll((checkboxes) => checkboxes.map((item) => item.dataset.awsCompareParticipant));
+const breadcrumb = (page) => page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
+const studyNav = (page) => page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
+const practiceUrl = (exam) => origin + prefix + "?" + new URLSearchParams({ demo: "1", simulados: practiceExamPath(exam) });
+
+async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1, syntheticCohort = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR" });
+  const page = await context.newPage();
+  const errors = [];
+  const external = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  if (syntheticCohort) {
+    const demoFixture = await readFile(path.join(root, "demo.js"), "utf8");
+    await context.route(origin + prefix + "demo.js", (route) => route.fulfill({
+      contentType: "text/javascript",
+      body: demoFixture.replaceAll("BRSA0267", "DEMO101").replaceAll("BRSA0257", "DEMO102"),
+    }));
+  }
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.fallback();
+    external.push(url.href);
+    return route.abort();
+  });
+  if (zoom !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
+  }
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+  });
+  return page;
+}
+
+const compute = getComparison("computacao-elastica");
+const messaging = getComparison("mensageria-e-eventos");
+async function waitForCatalog(page) {
+  await page.getByRole("heading", { name: "Comparador AWS", exact: true }).waitFor();
+  await page.getByRole("searchbox", { name: "Buscar comparações" }).waitFor();
+}
+
+test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, comparações e fichas", async (t) => {
+  const page = await open(t);
+  await page.goto(origin + prefix + "?demo=1");
+  const menu = page.getByRole("navigation", { name: "Menu principal" });
+  await menu.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+  assert.equal(await menu.getByText("Comparador", { exact: true }).count(), 0);
+  assert.equal(await studyNav(page).getByRole("link", { name: "Serviços AWS", exact: true }).getAttribute("aria-current"), "page");
+  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  await waitForCatalog(page);
+  assert.equal(await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await page.locator("#aws-compare-results .aws-compare-card").count(), comparisons.length);
+  assert.ok(await page.locator("#aws-compare-featured .aws-compare-card").count() > 0);
+
+  const search = page.getByRole("searchbox", { name: "Buscar comparações" });
+  const category = page.getByLabel("Categoria", { exact: true });
+  await search.fill("Simple Queue Service");
+  assert.ok(await search.evaluate((input) => input === document.activeElement));
+  await category.selectOption("integracao");
+  assert.equal(await page.locator("#aws-compare-results .aws-compare-card").count(), 1);
+  assert.equal(await page.locator("#aws-compare-featured").isVisible(), false);
+
+  const groupLink = page.getByRole("link", { name: messaging.title, exact: true });
+  await groupLink.focus();
+  await page.keyboard.press("Enter");
+  await comparisonHeading(page, messaging).waitFor();
+  assert.ok(await comparisonHeading(page, messaging).evaluate((heading) => heading === document.activeElement));
+
+  const neighbors = page.getByRole("navigation", { name: "Navegar entre comparações" });
+  const next = neighbors.getByRole("link", { name: /Próxima comparação/ });
+  await next.click();
+  assert.notEqual(libraryPath(page), comparisonPath(messaging));
+  await page.getByRole("navigation", { name: "Navegar entre comparações" }).getByRole("link", { name: /Comparação anterior/ }).click();
+  await comparisonHeading(page, messaging).waitFor();
+
+  await page.getByRole("link", { name: /Abrir ficha sobre .*\(SQS\)/ }).click();
+  assert.equal(libraryPath(page), "clf-c02/sqs");
+  const backLink = page.getByRole("region", { name: "Compare com outros serviços" }).getByRole("link", { name: messaging.title, exact: true });
+  await backLink.click();
+  await comparisonHeading(page, messaging).waitFor();
+  assert.ok((await selected(page)).includes("sqs"));
+  await breadcrumb(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  await waitForCatalog(page);
+  assert.equal(await search.inputValue(), "Simple Queue Service");
+  assert.equal(await category.inputValue(), "integracao");
+  assert.equal(await page.locator("#aws-compare-results .aws-compare-card").count(), 1);
+
+  await category.selectOption("inteligencia-artificial");
+  assert.equal(await page.locator("#aws-compare-results-status").textContent(), "Nenhuma comparação encontrada");
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await search.fill("traducao");
+  assert.ok(await page.getByRole("link", { name: "Polly × Transcribe × Translate", exact: true }).isVisible());
+  await studyNav(page).getByRole("link", { name: "Fundamentos", exact: true }).click();
+  assert.equal(libraryPath(page), "clf-c02/fundamentos");
+  await page.goBack();
+  await waitForCatalog(page);
+  assert.equal(await search.inputValue(), "traducao");
+
+  const purchaseModels = getComparison("modelos-de-compra");
+  await page.goto(libraryUrl(comparisonPath(purchaseModels)));
+  await comparisonHeading(page, purchaseModels).waitFor();
+  await page.getByRole("region", { name: "Fichas para aprofundar" }).getByRole("link", { name: "Amazon EC2" }).click();
+  assert.equal(libraryPath(page), "clf-c02/ec2");
+  await page.getByRole("region", { name: "Compare com outros serviços" })
+    .getByRole("link", { name: purchaseModels.title }).click();
+  await comparisonHeading(page, purchaseModels).waitFor();
+});
+
+test("A chegada dos links de comparação preserva o título e o foco da ficha", async (t) => {
+  const page = await open(t);
+  const assets = Promise.withResolvers();
+  await page.route(origin + prefix + "pages/aws-comparisons.js", async (route) => {
+    await assets.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto(libraryUrl("clf-c02/fundamentos"));
+    await page.locator('a[data-aws-library-path="clf-c02/fundamentos/modelos-de-nuvem"]').press("Enter");
+    const title = page.locator(".aws-library-foundation-detail h1");
+    await title.waitFor();
+    const original = await title.elementHandle();
+    assert.equal(await original.evaluate((node) => document.activeElement === node), true);
+    assets.resolve();
+    await page.getByRole("region", { name: "Comparações relacionadas" })
+      .getByRole("link", { name: "IaaS × PaaS × SaaS" }).waitFor();
+    assert.equal(await original.evaluate((node) => node.isConnected && document.activeElement === node), true);
+  } finally {
+    assets.resolve();
+  }
+});
+
+test("Seleção por teclado atualiza a tabela e o link sem recarregar. URLs inválidas usam uma seleção segura", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl(comparisonPath(compute)));
+  await comparisonHeading(page, compute).waitFor();
+  assert.deepEqual(await selected(page), ["ec2", "lambda", "fargate"]);
+  assert.equal(await table(page).getByRole("columnheader").count(), 4);
+  await page.locator(".aws-compare-detail").evaluate((article) => { article.dataset.testIdentity = "original"; });
+  const elasticBeanstalk = page.getByRole("checkbox", { name: "AWS Elastic Beanstalk", exact: true });
+  await elasticBeanstalk.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await table(page).getByRole("columnheader").count(), 5);
+  assert.equal(await page.locator(".aws-compare-detail").getAttribute("data-test-identity"), "original");
+  assert.ok(await elasticBeanstalk.evaluate((input) => input === document.activeElement));
+
+  for (const name of ["AWS Lambda", "AWS Fargate"]) {
+    const choice = page.getByRole("checkbox", { name, exact: true });
+    await choice.focus();
+    await page.keyboard.press("Space");
+  }
+  assert.deepEqual(await selected(page), ["ec2", "elastic-beanstalk"]);
+  const ec2 = page.getByRole("checkbox", { name: "Amazon EC2", exact: true });
+  assert.equal(await ec2.getAttribute("aria-disabled"), "true");
+  await ec2.focus();
+  await page.keyboard.press("Space");
+  assert.deepEqual(await selected(page), ["ec2", "elastic-beanstalk"]);
+  assert.equal(await table(page).getByRole("columnheader").count(), 3);
+
+  await page.getByText("Compartilhar seleção", { exact: true }).click();
+  const share = await page.getByLabel("Link da comparação", { exact: true }).inputValue();
+  assert.equal(new URL(share).pathname, prefix);
+  assert.deepEqual([...new URL(share).searchParams.keys()].sort(), ["biblioteca", "demo"]);
+  assert.equal(new URL(share).searchParams.get("biblioteca"), comparisonPath(compute, ["ec2", "elastic-beanstalk"]));
+  await page.goto(share);
+  await comparisonHeading(page, compute).waitFor();
+  assert.deepEqual(await selected(page), ["ec2", "elastic-beanstalk"]);
+  const referencesLink = page.getByRole("navigation", { name: "Nesta comparação" })
+    .getByRole("link", { name: "Referências", exact: true });
+  await referencesLink.focus();
+  await page.keyboard.press("Enter");
+  const referencesHeading = page.getByRole("heading", { name: "Referências oficiais", exact: true });
+  assert.ok(await referencesHeading.evaluate((heading) => heading === document.activeElement));
+
+  const storage = getComparison("classes-do-s3");
+  await page.goto(libraryUrl(comparisonPath(storage)));
+  await comparisonHeading(page, storage).waitFor();
+  assert.equal((await selected(page)).length, 4);
+  const fifth = page.getByRole("checkbox", { checked: false }).first();
+  assert.equal(await fifth.getAttribute("aria-disabled"), "true");
+  await fifth.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await fifth.isChecked(), false);
+  assert.equal(await table(page).getByRole("columnheader").count(), 5);
+  for (const invalid of ["ec2", "ec2,ec2", "ec2,desconhecido", "ec2,lambda,fargate,elastic-beanstalk,extra"]) {
+    await page.goto(libraryUrl(comparisonPath(compute) + "/" + invalid));
+    await comparisonHeading(page, compute).waitFor();
+    assert.deepEqual(await selected(page), ["ec2", "lambda", "fargate"]);
+  }
+  await page.goto(libraryUrl(comparisonCatalog + "/grupo-inexistente"));
+  await waitForCatalog(page);
+  assert.ok(await page.getByText(/Esta comparação está indisponível/).isVisible());
+});
+
+test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, nos três modos de aparência", async (t) => {
+  const page = await open(t, { width: 320, height: 780, colorScheme: "dark", zoom: 2 });
+  await page.goto(libraryUrl(comparisonPath(messaging, ["sns", "sqs", "eventbridge", "step-functions"])));
+  await comparisonHeading(page, messaging).waitFor();
+  assert.equal(await page.locator("html").evaluate((html) => getComputedStyle(html).fontSize), "32px");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await page.getByLabel("Aparência").inputValue(), "system");
+  const mobileLabels = await table(page).locator("tbody tr").first().locator(".aws-library-table-mobile-label").allTextContents();
+  assert.deepEqual(mobileLabels, ["Amazon SNS", "Amazon SQS", "Amazon EventBridge", "AWS Step Functions"]);
+  assert.ok(await table(page).locator(".aws-library-table-mobile-label").first().isVisible());
+  assert.equal(await table(page).getByRole("columnheader", { includeHidden: true }).count(), 5);
+  const flows = page.getByRole("region", { name: "Fluxos comparativos" });
+  const route = flows.getByRole("list", { name: "Percurso do fluxo" }).first();
+  const offsets = await route.getByRole("listitem").evaluateAll((steps) => steps.map((step) => step.getBoundingClientRect().top));
+  assert.ok(offsets.length >= 3);
+  assert.equal(new Set(offsets).size, offsets.length);
+  assert.ok(await fits(page));
+  await page.getByLabel("Aparência").selectOption("light");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  assert.ok(await fits(page));
+  await page.getByLabel("Aparência").selectOption("dark");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.getByLabel("Aparência").selectOption("system");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  assert.ok(await fits(page));
+
+  await page.goto(libraryUrl(comparisonPath(getComparison("escala-vertical-e-horizontal"))));
+  await comparisonHeading(page, getComparison("escala-vertical-e-horizontal")).waitFor();
+  await page.getByRole("link", { name: /Abrir fundamento sobre Escalabilidade/ }).first().click();
+  assert.equal(libraryPath(page), "clf-c02/fundamentos/elasticidade-e-resiliencia");
+  await page.getByRole("region", { name: "Comparações relacionadas" }).getByRole("link", { name: "Scale up × Scale out" }).waitFor();
+  assert.ok(await fits(page));
+  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  await waitForCatalog(page);
+  assert.ok(await fits(page));
+});
+
+test("Abrir o Comparador pela navegação preserva a tentativa em andamento", async (t) => {
+  const page = await open(t);
+  const exam = practiceExams[0];
+  await page.clock.install({ time: new Date("2026-12-04T16:00:00Z") });
+  await page.goto(practiceUrl(exam));
+  await page.locator('[data-practice-action="setup"]').click();
+  await page.locator("#practice-mode-exam").check();
+  await page.getByRole("button", { name: "Iniciar exame", exact: true }).click();
+  await page.locator("#practice-language").click();
+  await page.locator('[data-practice-action="flag"]').click();
+  await page.locator("#practice-option-A").check();
+  assert.equal(await page.locator(".practice-focus").count(), 1);
+  assert.equal(await page.locator('a[data-aws-library-path*="comparador"]').count(), 0);
+  const prompt = await page.locator("#practice-question-title").textContent();
+  const timerBefore = await page.locator("#practice-clock").textContent();
+  await page.getByRole("button", { name: "Abrir menu de navegação", exact: true }).click();
+  await page.getByRole("dialog", { name: "Navegação do portal" }).getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  await waitForCatalog(page);
+  await page.goBack();
+  await page.goBack();
+  await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
+  assert.equal(await page.locator(".practice-focus").count(), 1);
+  assert.equal(await page.locator("#practice-question-title").textContent(), prompt);
+  assert.equal(await page.locator("#practice-question-title").getAttribute("lang"), "en");
+  assert.equal(await page.locator('[data-practice-action="flag"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#practice-option-A").isChecked(), true);
+  await page.clock.fastForward(3000);
+  assert.notEqual(await page.locator("#practice-clock").textContent(), timerBefore);
+});
+
+const evidenceDir = process.env.AWS_COMPARISON_SCREENSHOTS;
+test("Capturas sintéticas do Comparador em release estática", { skip: !evidenceDir }, async (t) => {
+  await mkdir(evidenceDir, { recursive: true });
+  const desktop = await open(t, { height: 1100, syntheticCohort: true });
+  const screenshot = async (page, name) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: path.join(evidenceDir, name + ".png"), animations: "disabled" });
+  };
+  const show = async (page, id, ids) => {
+    const group = getComparison(id);
+    await page.goto(libraryUrl(comparisonPath(group, ids)));
+    await comparisonHeading(page, group).waitFor();
+  };
+  await desktop.goto(libraryUrl(comparisonCatalog));
+  await waitForCatalog(desktop);
+  assert.match(await desktop.locator("body").innerText(), /DEMO101/);
+  await screenshot(desktop, "catalogo-desktop");
+  await show(desktop, "computacao-elastica", ["ec2", "lambda", "fargate"]);
+  await screenshot(desktop, "ec2-lambda-fargate");
+  await show(desktop, "armazenamento-aws", ["s3", "ebs", "efs"]);
+  await screenshot(desktop, "s3-ebs-efs");
+  await show(desktop, "mensageria-e-eventos", ["sns", "sqs", "eventbridge"]);
+  await screenshot(desktop, "sns-sqs-eventbridge");
+  await desktop.getByRole("heading", { name: "Fluxos comparativos", exact: true }).evaluate((heading) => heading.scrollIntoView({ block: "start" }));
+  await screenshot(desktop, "arquiteturas-mensageria");
+  await desktop.goto(libraryUrl("clf-c02/ec2"));
+  const related = desktop.getByRole("heading", { name: "Compare com outros serviços", exact: true });
+  await related.waitFor();
+  await related.evaluate((heading) => heading.scrollIntoView({ block: "center" }));
+  await screenshot(desktop, "ficha-ec2-comparacoes");
+  await show(desktop, "modelos-de-servico");
+  await screenshot(desktop, "comparador-claro");
+  await desktop.getByLabel("Aparência").selectOption("dark");
+  await desktop.evaluate(() => window.scrollTo(0, 0));
+  await screenshot(desktop, "comparador-escuro");
+  const mobile = await open(t, { width: 390, height: 980, colorScheme: "light", syntheticCohort: true });
+  await show(mobile, "computacao-elastica", ["ec2", "lambda"]);
+  await mobile.getByRole("group", { name: "Selecione de 2 a 4 participantes" }).evaluate((selector) => selector.scrollIntoView({ block: "start" }));
+  await screenshot(mobile, "comparador-mobile");
+});

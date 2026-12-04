@@ -47,7 +47,7 @@ Backend e infraestrutura seguem o [processo separado](../infra/README.md#5-opera
 
 ## Fluxos implementados
 
-**Biblioteca AWS** abre o estudo do CLF-C02 pelo menu do portal, com as áreas **Serviços AWS** e **Fundamentos**. As duas áreas compartilham resultados de busca e se conectam por referências entre as fichas. [Catálogo de serviços](../docs/biblioteca-aws.md) · [Fundamentos e matriz por tarefa](../docs/biblioteca-aws-fundamentos.md)
+**Biblioteca AWS** abre o estudo do CLF-C02 pelo menu do portal, com as áreas **Serviços AWS**, **Fundamentos** e **Comparador**. As fichas canônicas se conectam às comparações relacionadas. [Catálogo de serviços](../docs/biblioteca-aws.md) · [Fundamentos e matriz por tarefa](../docs/biblioteca-aws-fundamentos.md) · [Comparador interativo](../docs/biblioteca-aws-comparador.md)
 
 **Simulados AWS** reúne vinte simulados CLF-C02 em uma área autenticada. O catálogo tem seis simulados Fáceis, dois Intermediários, seis Difíceis e seis no nível Muito difícil. Enunciados, alternativas e correções estão disponíveis em PT-BR e inglês. Cada banco tem suas próprias questões, tentativas e histórico. Antes de iniciar ou repetir, o usuário escolhe o modo de prática (explicação imediata após responder) ou de exame (correção ao final), e o limite de tempo: 90 minutos por padrão, com Estender tempo desligado, ou 135, 180 e sem limite ao ativá-lo. Há estudo por domínio, marcação de dúvidas, retomada, revisão de erros e até 20 tentativas concluídas por conta, simulado e navegador. Os resultados são percentuais de treino e não representam a nota escalonada oficial nem alteram notas, graduação ou voucher. Conteúdo, inclusão de novos conjuntos e validação: [simulados-clf-c02.md](../docs/simulados-clf-c02.md).
 

@@ -68,11 +68,12 @@ const STUDENT_VIEW_MARK = "visualizar-aluno";
 const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library"];
-const libraryDefaults = { query: "", category: "", essentials: false, foundationQuery: "", domain: "" };
+const libraryDefaults = {
+  query: "", category: "", essentials: false, foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "",
+};
 let libraryFilters = { ...libraryDefaults };
-let libraryStudy;
-let libraryStudyLoading = false;
-let libraryStudyError = false;
+const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
+const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 
 function saveContext() {
   if (!state.me || demo || state.studentView) return;
@@ -475,7 +476,8 @@ function content(name) {
   if (state.view === "aws-library" && !state.studentView) {
     return awsLibraryPage({
       ...resolveAwsLibraryRoute(awsLibraryPath(location.search)), ...libraryFilters,
-      study: libraryStudy, studyError: libraryStudyError,
+      study: libraryStudy.module, studyError: libraryStudy.error,
+      comparator: libraryComparator.module, comparisonError: libraryComparator.error,
     });
   }
   if (state.bootError) return errorPanel(state.bootError, "retry-boot");
@@ -1270,18 +1272,40 @@ function visitPractice(path, { push = false, entry, resultId } = {}) {
   focusPractice(destination || "heading");
 }
 
-async function loadAwsLibraryStudy() {
-  if (libraryStudy || libraryStudyLoading) return;
-  libraryStudyLoading = true;
-  libraryStudyError = false;
+async function loadLibraryModule(entry) {
+  if (entry.module || entry.loading) return;
+  entry.loading = true;
+  entry.error = false;
   try {
-    libraryStudy = await import("./pages/aws-fundamentals.js");
+    entry.module = await entry.load();
   } catch {
-    libraryStudyError = true;
+    entry.error = true;
   } finally {
-    libraryStudyLoading = false;
-    if (state.me && state.view === "aws-library" && !state.studentView && !state.classReport) render();
+    entry.loading = false;
+    refreshLibraryModule(entry);
   }
+}
+
+function refreshLibraryModule(entry) {
+  if (!state.me || state.view !== "aws-library" || state.studentView || state.classReport) return;
+  const { comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (entry === libraryComparator && comparison === undefined) {
+    // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
+    const slot = $(".aws-library-page [data-aws-comparison-ref]");
+    if (slot && entry.module) {
+      const { awsComparisonKind, awsComparisonRef } = slot.dataset;
+      slot.innerHTML = entry.module.renderRelatedComparisons(awsComparisonKind, awsComparisonRef);
+    }
+    return;
+  }
+  if (entry === libraryStudy && comparison !== undefined) return;
+  render();
+}
+
+function loadAwsLibraryStudy() {
+  const { comparison, foundation, service } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (comparison === undefined) loadLibraryModule(libraryStudy);
+  if (comparison !== undefined || foundation || service) loadLibraryModule(libraryComparator);
 }
 
 function visitAwsLibrary(path, { push = false } = {}) {
@@ -1303,10 +1327,12 @@ function updateLibraryFilters(change) {
   Object.assign(libraryFilters, change);
   const root = $(".aws-library-page");
   if (!root) return;
-  const { certification, foundation } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
-  if (foundation !== undefined) {
-    libraryStudy?.updateFundamentalsResults(root, certification, { query: libraryFilters.foundationQuery, domain: libraryFilters.domain });
-  } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy });
+  const { certification, foundation, comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (comparison !== undefined) {
+    libraryComparator.module?.updateComparisonResults(root, { query: libraryFilters.comparisonQuery, category: libraryFilters.comparisonCategory });
+  } else if (foundation !== undefined) {
+    libraryStudy.module?.updateFundamentalsResults(root, certification, { query: libraryFilters.foundationQuery, domain: libraryFilters.domain });
+  } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy.module });
 }
 
 function selectPortalView(view, button) {
@@ -1364,6 +1390,17 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
   }
+  const comparisonSection = event.target.closest("a[data-aws-compare-section]");
+  if (comparisonSection && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    const heading = document.getElementById(comparisonSection.dataset.awsCompareSection);
+    if (heading) {
+      event.preventDefault();
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+      return;
+    }
+  }
   const practiceLink = event.target.closest("a[data-practice-route]");
   if (practiceLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
       && state.me && !state.studentView && !state.classReport) {
@@ -1377,6 +1414,12 @@ document.addEventListener("click", (event) => {
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
   if (state.studentView && !allowedWhileViewing(button)) return;
   if (state.view === "aws-library") {
+    if (button.hasAttribute("data-aws-comparison-reset")) {
+      updateLibraryFilters({ comparisonQuery: "", comparisonCategory: "" });
+      $("#aws-compare-search")?.focus();
+      return;
+    }
+    if (button.hasAttribute("data-aws-comparison-copy")) return libraryComparator.module?.copyComparisonLink($(".aws-library-page"));
     if (button.hasAttribute("data-aws-foundation-domain")) {
       const domain = button.dataset.awsFoundationDomain;
       updateLibraryFilters({ domain: domain === libraryFilters.domain ? "" : domain });
@@ -1388,7 +1431,7 @@ document.addEventListener("click", (event) => {
       $("#aws-foundations-search")?.focus();
       return;
     }
-    if (button.hasAttribute("data-aws-foundations-retry")) {
+    if (button.hasAttribute("data-aws-foundations-retry") || button.hasAttribute("data-aws-comparison-retry")) {
       loadAwsLibraryStudy();
       render();
       $(".aws-library-page h1")?.focus();
@@ -1401,7 +1444,7 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-library-reset")) {
-      updateLibraryFilters(libraryDefaults);
+      updateLibraryFilters({ query: "", category: "", essentials: false });
       $("#aws-library-search")?.focus();
       return;
     }
@@ -1529,6 +1572,11 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("change", (event) => {
   const target = event.target;
+  if (target.dataset?.awsCompareParticipant) {
+    const { comparison, participants } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+    return libraryComparator.module?.updateComparisonSelection($(".aws-library-page"), comparison, participants, target);
+  }
+  if (target.id === "aws-compare-category") return updateLibraryFilters({ comparisonCategory: target.value });
   if (target.id === "aws-foundations-domain") return updateLibraryFilters({ domain: target.value });
   if (target.id === "aws-library-category") return updateLibraryFilters({ category: target.value });
   if (target.id === "aws-library-essentials") return updateLibraryFilters({ essentials: target.checked });
@@ -1637,6 +1685,7 @@ document.addEventListener("change", (event) => {
 });
 document.addEventListener("input", (event) => {
   const id = event.target.id;
+  if (id === "aws-compare-search") return updateLibraryFilters({ comparisonQuery: event.target.value });
   if (id === "aws-foundations-search") return updateLibraryFilters({ foundationQuery: event.target.value });
   if (id === "aws-library-search") return updateLibraryFilters({ query: event.target.value });
   if (id === "fb-title" || id === "fb-description") {

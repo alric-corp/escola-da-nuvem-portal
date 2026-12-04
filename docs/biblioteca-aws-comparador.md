@@ -1,0 +1,39 @@
+# Comparador AWS do CLF-C02
+
+Abra **Biblioteca AWS → Comparador**. A busca aceita nomes, siglas e termos em inglês. O filtro por categoria pode ser combinado com a busca. Em cada grupo, a seleção atualiza a tabela, os casos de uso, os fluxos e os cenários. Grupos com dois participantes têm seleção fixa. Os demais aceitam de duas a quatro opções.
+
+**Compartilhar seleção** gera um link com o grupo e os participantes. O endereço compartilhado leva somente o caminho do portal, a configuração de demonstração quando ativa e os identificadores da comparação. Um grupo desconhecido abre o catálogo. Uma seleção inválida usa a recomendação do grupo. Ao voltar ao catálogo na mesma sessão do portal, a busca e o filtro são preservados.
+
+## Grupos
+
+| Categoria | Comparações |
+| --- | --- |
+| Computação e contêineres | EC2 × Lambda × Fargate × Elastic Beanstalk<br>ECS × EKS × Fargate × ECR |
+| Armazenamento | S3 × EBS × EFS × Instance Store<br>classes do S3<br>AWS Backup × Elastic Disaster Recovery |
+| Bancos de dados | RDS × Aurora × DynamoDB<br>RDS Multi-AZ × Read Replicas |
+| Redes | Direct Connect × Site-to-Site VPN<br>Security Groups × Network ACLs<br>PrivateLink × Transit Gateway × VPC Peering<br>Route 53 × CloudFront × Global Accelerator<br>NAT Gateway × Internet Gateway<br>Gateway Endpoint × Interface Endpoint |
+| Integração | SNS × SQS × EventBridge × Step Functions |
+| Segurança e governança | GuardDuty × Inspector × Macie × Security Hub<br>Shield × WAF<br>IAM × Cognito × IAM Identity Center<br>KMS × CloudHSM × Secrets Manager<br>CloudWatch × CloudTrail × Config × X-Ray |
+| Custos e modelos de compra | Budgets × Cost Explorer × Pricing Calculator × CUR<br>On-Demand × Reserved Instances × Spot × Savings Plans |
+| Inteligência artificial | Polly × Transcribe × Translate |
+| Analytics | Athena × Redshift × Glue × EMR |
+| Conceitos fundamentais | IaaS × PaaS × SaaS<br>alta disponibilidade × tolerância a falhas × recuperação de desastres<br>escalabilidade × elasticidade × agilidade<br>scale up × scale out<br>rehost × replatform × refactor |
+
+As recomendações do catálogo seguem prioridades de ensino. Aprofundamentos sobre recursos, modalidades e conceitos têm rótulos próprios. Cada grupo inclui fontes oficiais e a data de revisão. O [guia CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) publica objetivos e listas de serviços e funcionalidades.
+
+## Manutenção
+
+- Os três módulos editoriais em `frontend/aws-comparisons/` registram grupos, opções, dimensões, cenários, analogias e fontes. Preserve os IDs do grupo e dos participantes ao revisar textos.
+- Cada opção tem uma referência `[tipo, identificador]` para uma ficha canônica de serviço ou fundamento. Use `relatedRefs` para fichas que contextualizam todo o grupo. O índice gera os links nas fichas a partir das mesmas referências.
+- `frontend/pages/aws-comparisons.js` reaproveita a tabela acessível e os fluxos da Biblioteca. Em telas estreitas, a tabela agrupa as respostas por dimensão. `frontend/aws-library-navigation.js` preserva as rotas existentes e resolve `?biblioteca=clf-c02/comparador/<grupo>/<opção>,<opção>`.
+- `node --test tests/aws-comparisons.mjs` verifica seleção, integridade de dados, busca, rotas e referências. Os testes de navegador usam a release local com dados fictícios.
+- A base desta entrega ainda não inclui as referências das questões à Biblioteca. Os IDs do Comparador e os vínculos canônicos permitem relacionar as duas áreas assim que esses dados estiverem disponíveis.
+
+As [capturas da versão de demonstração](images/biblioteca-aws-comparador/) usam somente dados sintéticos.
+
+Com o Chromium do Playwright instalado, estes comandos atualizam as capturas.
+
+```sh
+npm run build
+AWS_COMPARISON_SCREENSHOTS=docs/images/biblioteca-aws-comparador node --test --test-name-pattern='Capturas sintéticas' tests/aws-comparisons-browser.mjs
+```

@@ -159,7 +159,18 @@ export function architectureFlow(flow, nodes) {
   return `<ol class="aws-library-flow${schematic ? " aws-library-flow-nodes" : ""}" role="list" aria-label="${schematic ? "Percurso do fluxo" : "Etapas do fluxo"}">
     ${steps.map((step, index) => `<li><span>${e(step)}</span>${index < steps.length - 1 ? '<span class="aws-library-flow-arrow" aria-hidden="true">→</span>' : ""}</li>`).join("")}
   </ol>
-  ${schematic ? `<ol class="aws-library-flow-detail" aria-label="Etapas do fluxo">${flow.map((step) => `<li>${e(step)}</li>`).join("")}</ol>` : ""}`;
+  ${schematic && flow.length ? `<ol class="aws-library-flow-detail" aria-label="Etapas do fluxo">${flow.map((step) => `<li>${e(step)}</li>`).join("")}</ol>` : ""}`;
+}
+
+export function comparisonTable({ caption, headers, rows }) {
+  return `<table class="aws-library-comparison-table" role="table">
+    <caption>${e(caption)}</caption>
+    <thead role="rowgroup"><tr role="row">${headers.map((header) => `<th scope="col" role="columnheader">${e(header)}</th>`).join("")}</tr></thead>
+    <tbody role="rowgroup">${rows.map(([label, ...values]) => `<tr role="row">
+      <th scope="row" role="rowheader">${e(label)}</th>
+      ${values.map((value, index) => `<td role="cell"><span class="aws-library-table-mobile-label" aria-hidden="true">${e(headers[index + 1])}</span>${e(value)}</td>`).join("")}
+    </tr>`).join("")}</tbody>
+  </table>`;
 }
 
 function architecture({ title, scenario, components, flow, nodes, result }) {
@@ -184,7 +195,11 @@ function serviceNavigation(certification, service) {
   </nav>`;
 }
 
-function detailPage(certification, service, study) {
+export function relatedComparisonSlot(comparator, kind, id) {
+  return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
+}
+
+function detailPage(certification, service, study, comparator) {
   const category = certification.categories.find(({ id }) => id === service.category);
   const related = (service.relatedServices || []).map((slug) =>
     certification.services.find((item) => item.slug === slug)).filter(Boolean);
@@ -214,21 +229,24 @@ function detailPage(certification, service, study) {
       ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
         `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${e(item.name)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`)}
       ${study?.renderRelatedFundamentals(certification, service.slug) || ""}
+      ${relatedComparisonSlot(comparator, "service", service.slug)}
       ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>`)}
       ${serviceNavigation(certification, service)}
     </article>`;
 }
 
-function studyNavigation(certification, foundation) {
+function studyNavigation(certification, area) {
   return `<nav class="aws-library-study-nav" aria-label="Áreas do Cloud Practitioner">
-    <a ${routeAttrs(certification.id)}${!foundation ? ' aria-current="page"' : ""}>Serviços AWS</a>
-    <a ${routeAttrs(`${certification.id}/fundamentos`)}${foundation ? ' aria-current="page"' : ""}>Fundamentos</a>
+    <a ${routeAttrs(certification.id)}${area === "services" ? ' aria-current="page"' : ""}>Serviços AWS</a>
+    <a ${routeAttrs(`${certification.id}/fundamentos`)}${area === "fundamentals" ? ' aria-current="page"' : ""}>Fundamentos</a>
+    <a ${routeAttrs(`${certification.id}/comparador`)}${area === "comparison" ? ' aria-current="page"' : ""}>Comparador</a>
   </nav>`;
 }
 
 export function awsLibraryPage({
   certification, service, foundation, unknown = false, query = "", category = "", essentials = false,
   foundationQuery = "", domain = "", study, studyError = false,
+  comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false,
 }) {
   let content;
   if (unknown) {
@@ -238,15 +256,23 @@ export function awsLibraryPage({
         <p>Confira o endereço ou volte ao catálogo da Biblioteca AWS.</p>
         <a class="button secondary" ${routeAttrs(certification.id)}>Voltar ao catálogo</a>
       </div>`;
+  } else if (comparison !== undefined) {
+    content = comparator ? comparator.comparisonsPage(certification, comparison, participants, {
+      query: comparisonQuery, category: comparisonCategory,
+    }) : `<div class="aws-library-empty">
+      <h1 tabindex="-1">Comparador AWS</h1>
+      ${comparisonError ? '<p role="alert">Não foi possível carregar o comparador.</p><button type="button" class="button secondary" data-aws-comparison-retry>Tentar novamente</button>' :
+        '<p role="status">Carregando comparações…</p>'}
+    </div>`;
   } else if (foundation !== undefined) {
-    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }) :
+    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator) :
       `<div class="aws-library-empty">
         <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
         ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :
           '<p role="status">Carregando fundamentos…</p>'}
       </div>`;
   } else {
-    content = service ? detailPage(certification, service, study) : catalogPage(certification, { query, category, essentials }, study);
+    content = service ? detailPage(certification, service, study, comparator) : catalogPage(certification, { query, category, essentials }, study);
   }
-  return `<div class="aws-library-page">${studyNavigation(certification, foundation !== undefined)}${content}</div>`;
+  return `<div class="aws-library-page">${studyNavigation(certification, comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services")}${content}</div>`;
 }

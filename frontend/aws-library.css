@@ -589,3 +589,121 @@
   .aws-library-comparison-table tbody td { border-block-start: 0; }
   .aws-library-table-mobile-label { display: block; font-weight: 650; }
 }
+
+.aws-library-page [data-aws-comparison-ref]:empty { display: none; }
+
+.aws-compare-hero {
+  padding-block: clamp(var(--space-5), 4vw, var(--space-7));
+  background: linear-gradient(118deg, var(--color-surface), color-mix(in srgb, var(--color-action) 8%, var(--color-surface)));
+}
+.aws-compare-catalog-section:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.aws-compare-card .aws-compare-card-category {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--library-accent);
+  font-size: var(--type-compact);
+  font-weight: 650;
+}
+.aws-compare-card-category svg { flex: none; }
+.aws-compare-card .aws-compare-card-participants {
+  align-self: end;
+  color: var(--color-text-muted);
+  font-size: var(--type-compact);
+}
+
+.aws-compare-detail { max-inline-size: 76rem; }
+.aws-compare-detail .aws-library-detail-heading { border-inline-start: 3px solid var(--library-accent); }
+.aws-compare-detail .aws-library-reading-index ul { margin: 0; }
+.aws-compare-detail h2[id] { scroll-margin-block-start: var(--space-4); }
+.aws-compare-detail .aws-library-detail-section { grid-template-columns: minmax(0, 1fr); }
+
+.aws-compare-selector, .aws-compare-share {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.aws-compare-selector legend { padding-inline: var(--space-2); font-weight: 650; }
+.aws-compare-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-2);
+}
+.aws-compare-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.aws-compare-option:has(:checked) {
+  border-color: var(--color-action);
+  background: color-mix(in srgb, var(--color-action) 8%, var(--color-surface));
+}
+.aws-compare-option:has([aria-disabled="true"]) { cursor: default; }
+.aws-compare-option:has(:focus-visible) { outline: 2px solid var(--color-action); outline-offset: 2px; }
+.aws-compare-option input { flex: none; margin: 0; accent-color: var(--color-action); }
+.aws-compare-selector .aws-compare-selection-status { margin-block-start: var(--space-2); font-size: var(--type-compact); }
+.aws-compare-share summary { cursor: pointer; font-weight: 650; }
+.aws-compare-share[open] summary { margin-block-end: var(--space-3); }
+.aws-compare-share input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin-block-end: var(--space-2);
+  padding: var(--space-2);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+.aws-compare-share p:empty { display: none; }
+
+#aws-compare-selection { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-compare-participants, .aws-compare-scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.aws-compare-participants > li, .aws-compare-scenarios > li {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.aws-compare-participant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.aws-compare-participant dl { display: grid; gap: var(--space-2); }
+.aws-compare-participant dt { font-weight: 650; }
+.aws-compare-participant dd { margin-inline-start: 0; color: var(--color-text-muted); }
+.aws-compare-participant .text-link { align-self: flex-start; margin-block-start: auto; }
+.aws-compare-scope { font-size: var(--type-compact); }
+.aws-compare-scenarios p { margin-block-start: var(--space-2); }
+.aws-compare-flow { padding-block: var(--space-2); }
+.aws-compare-flow + .aws-compare-flow { border-block-start: 1px solid var(--color-line); }
+.aws-compare-notice { padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--color-action); }
+
+@media (min-width: 24em) and (max-width: 40em) {
+  .aws-compare-detail .aws-library-comparison-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aws-compare-detail .aws-library-comparison-table tbody th { grid-column: 1 / -1; }
+}

@@ -11,6 +11,8 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
           "practice.js", "practice-content.js", "practice-navigation.js", "practice-catalog.js", "practice-focus.js", "pages/practice.js", "handlers/practice.js",
           "aws-library-navigation.js", "aws-library.css", "pages/aws-library.js", "pages/aws-fundamentals.js",
+          "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
+          "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
           "data/aws-library/index.js", "data/aws-library/clf-c02/categories.js", "data/aws-library/clf-c02/platform.js",
           "data/aws-library/clf-c02/operations.js", "data/aws-library/clf-c02/connected-services.js",
           "data/aws-library/clf-c02/fundamentals/index.js", "data/aws-library/clf-c02/fundamentals/domains.js",

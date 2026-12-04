@@ -3,7 +3,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { architectureFlow, list, officialLink, paragraph, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, list, officialLink, paragraph, relatedComparisonSlot, routeAttrs, section } from "./aws-library.js";
 
 const foundationPath = (certification, id) => `${certification.id}/fundamentos${id ? `/${id}` : ""}`;
 const domainById = (id) => fundamentalDomains.find((domain) => domain.id === id);
@@ -152,17 +152,6 @@ function breadcrumbs(certification, title) {
   </ol></nav>`;
 }
 
-function comparisonTable({ caption, headers, rows }) {
-  return `<table class="aws-library-comparison-table" role="table">
-    <caption>${e(caption)}</caption>
-    <thead role="rowgroup"><tr role="row">${headers.map((header) => `<th scope="col" role="columnheader">${e(header)}</th>`).join("")}</tr></thead>
-    <tbody role="rowgroup">${rows.map(([label, ...values]) => `<tr role="row">
-      <th scope="row" role="rowheader">${e(label)}</th>
-      ${values.map((value, index) => `<td role="cell"><span class="aws-library-table-mobile-label" aria-hidden="true">${e(headers[index + 1])}</span>${e(value)}</td>`).join("")}
-    </tr>`).join("")}</tbody>
-  </table>`;
-}
-
 function visualExample(visual) {
   if (visual.type === "table") return comparisonTable(visual);
   return `<figure class="aws-library-foundation-flow">
@@ -194,7 +183,7 @@ export function renderRelatedFundamentals(certification, slug) {
   })))) : "";
 }
 
-function detail(certification, topic) {
+function detail(certification, topic, comparator) {
   const domain = domainById(topic.domain);
   const services = topic.services.map((slug) => certification.services.find((service) => service.slug === slug)).filter(Boolean);
   const related = topic.related.map(getFundamental).filter(Boolean);
@@ -233,16 +222,17 @@ function detail(certification, topic) {
       ${section("foundation-related", "Outros fundamentos", sectionLinks(related.map((item) => ({
         title: item.title, path: foundationPath(certification, item.id),
       }))))}
+      ${relatedComparisonSlot(comparator, "fundamental", topic.id)}
       ${section("foundation-sources", "Referências oficiais", `<ul class="aws-library-source-links">${topic.references.map(officialLink).map((link) => `<li>${link}</li>`).join("")}</ul>
         <p class="aws-library-foundation-reviewed">Revisado em <time datetime="${e(topic.reviewedAt)}">${e(reviewDate)}</time></p>`)}
       ${topicNavigation(certification, topic)}
     </article>`;
 }
 
-export function fundamentalsPage(certification, foundation, filters) {
+export function fundamentalsPage(certification, foundation, filters, comparator) {
   if (!foundation) return catalog(certification, filters);
   const topic = getFundamental(foundation);
-  if (topic) return detail(certification, topic);
+  if (topic) return detail(certification, topic, comparator);
   return `${breadcrumbs(certification, "Fundamento indisponível")}
     <div class="aws-library-empty">
       <h1 tabindex="-1">Fundamento indisponível</h1>
