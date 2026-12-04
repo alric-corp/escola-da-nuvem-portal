@@ -12,6 +12,9 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
           "practice.js", "practice-content.js", "practice-navigation.js", "practice-catalog.js", "practice-focus.js", "pages/practice.js", "handlers/practice.js",
           "aws-learning.js", "pages/aws-learning.js", "aws-learning.css", "data/aws-learning/learning-index.json",
+          "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
+          "pages/aws-flashcards.js", "pages/flashcard-links.js",
+          "data/aws-flashcards/deck.json", "data/aws-flashcards/references.json",
           "aws-library-navigation.js", "aws-library.css", "pages/aws-library.js", "pages/aws-fundamentals.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
@@ -65,8 +68,10 @@ def main():
     learning_index = "data/aws-learning/learning-index.json"
     (dest / learning_index).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", dest / learning_index], check=True)
+    flashcard_dir = "data/aws-flashcards"
+    subprocess.run(["node", ROOT / "scripts" / "build-flashcards.mjs", dest / flashcard_dir], check=True)
     for name in FILES:
-        if name == learning_index:
+        if name == learning_index or name.startswith(f"{flashcard_dir}/"):
             continue
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "frontend" / name, dest / name)

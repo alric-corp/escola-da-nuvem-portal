@@ -1,9 +1,10 @@
 import { createLearningIndex } from "../aws-learning.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
 import { practiceExamPath, practiceHref } from "../practice-navigation.js";
-import { practiceCertificationById } from "../practice-content.js";
+import { practiceCertificationById, practiceCertificationForExam } from "../practice-content.js";
 import { questionById, sameAnswers } from "../practice.js";
 import { e, icon, plural } from "../ui.js";
+import { cleanFlashcardHref } from "../aws-flashcards-navigation.js";
 
 const response = await fetch(new URL("../data/aws-learning/learning-index.json", import.meta.url));
 if (!response.ok) throw new Error("Índice de estudo indisponível.");
@@ -20,6 +21,13 @@ function studyLink(item) {
     ${e(item.title)} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
   </a>`;
 }
+
+function renderPracticeFlashcards(certificationId, refs, label) {
+  return refs.length ? `<a class="text-link flashcard-learning-link" href="${e(cleanFlashcardHref(certificationId, refs))}" target="_blank" rel="noopener noreferrer">
+    ${e(label)} ${icon("external", 16)}<span class="sr-only"> (abre em nova aba)</span></a>` : "";
+}
+
+export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
 
 function typeLabel(item) {
   return `<span class="learning-type" data-learning-type="${e(item.key[0])}">${icon(item.icon, 15)}${e(item.label)}</span>`;
@@ -42,6 +50,8 @@ export function renderQuestionLearning(attempt, id) {
       ${studyLink(item)}
       <p>${e(item.summary)}</p>
     </li>`).join("")}</ul>` : ""}
+    ${renderPracticeFlashcards(practiceCertificationForExam(attempt.examId)?.id || "clf-c02",
+      learning.questionReferences(attempt.examId, id), "Estudar com Flashcards")}
   </section>`;
 }
 
@@ -66,6 +76,8 @@ export function renderReviewPlan(attempt) {
       ${planRows(items.slice(0, 5))}
       ${items.length > 5 ? `<details><summary>Mais conteúdos de revisão (${items.length - 5})</summary>${planRows(items.slice(5))}</details>` : ""}`
       : incomplete && !incorrect ? "<p>Consulte as questões sem resposta completa na revisão comentada.</p>" : ""}
+    ${renderPracticeFlashcards(practiceCertificationForExam(attempt.examId)?.id || "clf-c02",
+      [...new Set([...learning.missedQuestions([attempt]).values()].flat())], "Revisar com Flashcards")}
   </section>`;
 }
 

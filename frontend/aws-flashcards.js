@@ -1,0 +1,127 @@
+export const flashcardTypes = {
+  identificacao: "Identificação", definicao: "Definição", comparacao: "Comparação",
+  cenario: "Cenário", responsabilidade: "Responsabilidade", analogia: "Analogia", limitacao: "Limitação",
+};
+export const recallLabels = { missed: "Não lembrei", hard: "Com dificuldade", recalled: "Lembrei" };
+export const sessionSizes = [10, 20, 30];
+export const defaultSessionSize = 20;
+export const flashcardModes = {
+  daily: ["Revisão diária", "Revise cartões já disponíveis e introduza até cinco novos."],
+  category: ["Estudar por categoria", "Escolha uma categoria da Biblioteca."],
+  domain: ["Estudar por domínio", "Escolha um dos quatro domínios do CLF-C02."],
+  mistakes: ["Revisar minhas dificuldades", "Pratique conteúdos relacionados aos erros em tentativas concluídas."],
+  free: ["Explorar todos os cartões", "Busque e combine filtros para estudar livremente."],
+  related: ["Cartões relacionados", "Estude cartões ligados ao conteúdo que você abriu."],
+};
+export const minute = 60_000;
+export const day = 24 * 60 * minute;
+
+export const reviewSchedule = Object.freeze({
+  stages: Object.freeze([1, 3, 7, 14, 30, 60, 90]),
+  relearn: 10 * minute,
+  firstHard: day / 2,
+  newPerSession: 5,
+  interleaveWindow: 5,
+});
+
+export function flashReviewDelay(stage, rating) {
+  if (rating === "missed") return reviewSchedule.relearn;
+  if (rating === "hard" && stage < 0) return reviewSchedule.firstHard;
+  return reviewSchedule.stages[stage] * day / (rating === "hard" ? 2 : 1);
+}
+
+export function flashReviewStage(previous, rating) {
+  const stage = previous?.stage ?? -1;
+  if (rating === "missed") return -1;
+  if (rating === "hard") return stage;
+  return Math.min(reviewSchedule.stages.length - 1, stage + 1);
+}
+
+export function nextFlashReview(previous, rating, now) {
+  if (!Object.hasOwn(recallLabels, rating) || !Number.isSafeInteger(now) || now <= 0) return null;
+  const reviewedAt = Math.max(now, previous?.reviewedAt ?? 0);
+  const stage = flashReviewStage(previous, rating);
+  const dueAt = reviewedAt + flashReviewDelay(stage, rating);
+  if (!Number.isSafeInteger(dueAt) || dueAt > 8.64e15) return null;
+  return { stage, rating, reviewedAt, dueAt, count: (previous?.count ?? 0) + 1 };
+}
+
+const fold = (value) => String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+export const flashCardKey = ({ id, version }) => `${id}.v${version}`;
+const stableCompare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+function interleave(cards, limit) {
+  const pending = [...cards];
+  const selected = [];
+  while (pending.length && selected.length < limit) {
+    const last = selected.at(-1);
+    const next = last ? pending.slice(0, reviewSchedule.interleaveWindow).findIndex((card) =>
+      card.domain !== last.domain || card.category !== last.category) : 0;
+    selected.push(pending.splice(Math.max(next, 0), 1)[0]);
+  }
+  return selected;
+}
+
+export function matchingFlashcards(cards, { mode, refs = [], category = "", domain = "", query = "" }, misses) {
+  const terms = fold(query).trim().split(/\s+/u).filter(Boolean);
+  const linked = new Set(refs);
+  return cards.filter((card) => {
+    if (mode === "related") return card.refs.some((ref) => linked.has(ref));
+    if (mode === "mistakes") return misses.has(card.id);
+    if ((mode === "category" || mode === "free") && category && card.category !== category) return false;
+    if ((mode === "domain" || mode === "free") && domain && card.domain !== domain) return false;
+    return mode !== "free" || terms.every((term) => fold(card.search).includes(term));
+  });
+}
+
+export function flashStats(cards, progress, now) {
+  const date = new Date(now);
+  date.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(date);
+  tomorrow.setDate(date.getDate() + 1);
+  let newCards = 0, due = 0, today = 0;
+  const upcoming = [];
+  for (const card of cards) {
+    const record = progress.get(card.id);
+    if (!record) { newCards++; continue; }
+    if (record.dueAt <= now) due++;
+    else upcoming.push(record.dueAt);
+    if (record.reviewedAt >= date.getTime() && record.reviewedAt < tomorrow.getTime()) today++;
+  }
+  upcoming.sort((a, b) => a - b);
+  return { newCards, due, today, upcoming };
+}
+
+export function selectFlashcards(pool, mode, progress, now, limit, misses = new Map()) {
+  if (!sessionSizes.includes(limit)) return [];
+  if (mode === "daily") {
+    const overdue = pool.filter((card) => progress.has(card.id) && progress.get(card.id).dueAt <= now)
+      .sort((a, b) => progress.get(a.id).dueAt - progress.get(b.id).dueAt || stableCompare(a.id, b.id));
+    const due = interleave(overdue, limit);
+    const fresh = pool.filter((card) => !progress.has(card.id));
+    return [...due, ...interleave(fresh, Math.min(reviewSchedule.newPerSession, limit - due.length))];
+  }
+  if (mode === "mistakes") {
+    const ranked = [...pool].sort((a, b) => misses.get(b.id) - misses.get(a.id) || stableCompare(a.id, b.id));
+    // Alterne apenas dentro de um mesmo nível de prioridade.
+    const selected = [];
+    for (let i = 0; i < ranked.length && selected.length < limit;) {
+      let end = i + 1;
+      while (end < ranked.length && misses.get(ranked[end].id) === misses.get(ranked[i].id)) end++;
+      selected.push(...interleave(ranked.slice(i, end), limit - selected.length));
+      i = end;
+    }
+    return selected;
+  }
+  return interleave(pool, limit);
+}
+
+export function cardsForMistakes(cards, missedQuestions) {
+  const byCard = new Map();
+  for (const refs of missedQuestions.values()) {
+    const keys = new Set(refs);
+    for (const card of cards)
+      if (card.refs.some((ref) => keys.has(ref))) byCard.set(card.id, (byCard.get(card.id) ?? 0) + 1);
+  }
+  return byCard;
+}

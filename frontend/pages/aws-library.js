@@ -228,7 +228,7 @@ function detailPage(certification, service, study, comparator) {
       ${section("pitfalls", "Pegadinhas e pontos de atenção", list(service.commonPitfalls))}
       ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
         `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${e(item.name)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`)}
-      ${study?.renderRelatedFundamentals(certification, service.slug) || ""}
+      <div data-aws-fundamentals-ref="${e(service.slug)}">${study?.renderRelatedFundamentals(certification, service.slug) || ""}</div>
       ${relatedComparisonSlot(comparator, "service", service.slug)}
       ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>`)}
       ${serviceNavigation(certification, service)}
@@ -240,6 +240,7 @@ function studyNavigation(certification, area) {
     <a ${routeAttrs(certification.id)}${area === "services" ? ' aria-current="page"' : ""}>Serviços AWS</a>
     <a ${routeAttrs(`${certification.id}/fundamentos`)}${area === "fundamentals" ? ' aria-current="page"' : ""}>Fundamentos</a>
     <a ${routeAttrs(`${certification.id}/comparador`)}${area === "comparison" ? ' aria-current="page"' : ""}>Comparador</a>
+    <a ${routeAttrs(`${certification.id}/flashcards`)}${area === "flashcards" ? ' aria-current="page"' : ""}>Flashcards</a>
   </nav>`;
 }
 
@@ -247,6 +248,7 @@ export function awsLibraryPage({
   certification, service, foundation, unknown = false, query = "", category = "", essentials = false,
   foundationQuery = "", domain = "", study, studyError = false,
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning,
+  flashcards, flashcardPage, flashcardError, flashcardLinks,
 }) {
   let content;
   if (unknown) {
@@ -256,6 +258,10 @@ export function awsLibraryPage({
         <p>Confira o endereço ou volte ao catálogo da Biblioteca AWS.</p>
         <a class="button secondary" ${routeAttrs(certification.id)}>Voltar ao catálogo</a>
       </div>`;
+  } else if (flashcards !== undefined) {
+    content = flashcardPage ?? `<div class="aws-library-empty"><h1 tabindex="-1">Flashcards AWS</h1>${
+      flashcardError ? '<p role="alert">Os Flashcards estão indisponíveis nesta página. Recarregue para tentar novamente.</p>' :
+        '<p role="status">Carregando cartões…</p>'}</div>`;
   } else if (comparison !== undefined) {
     content = comparator ? comparator.comparisonsPage(certification, comparison, participants, {
       query: comparisonQuery, category: comparisonCategory,
@@ -276,5 +282,7 @@ export function awsLibraryPage({
   }
   const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
   const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
-  return `<div class="aws-library-page">${studyNavigation(certification, comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services")}${content}${practice}</div>`;
+  const recall = ref ? `<div data-flashcard-ref="${e(ref)}" data-flashcard-certification="${e(certification.id)}">${flashcardLinks?.renderFlashcardLink(ref, certification.id) || ""}</div>` : "";
+  const area = flashcards !== undefined ? "flashcards" : comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services";
+  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${recall}${practice}</div>`;
 }

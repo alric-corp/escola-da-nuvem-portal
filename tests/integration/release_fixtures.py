@@ -67,7 +67,7 @@ def copy_app(dest: Path) -> Path:
     """Fontes da árvore de trabalho que o builder lê (frontend/, builder e OpenAPI), fora do checkout."""
     shutil.copytree(ROOT / "frontend", dest / "frontend", ignore=shutil.ignore_patterns("dist", "config.json"))
     (dest / "scripts").mkdir(parents=True)
-    for name in ("build_frontend.py", "build-learning-index.mjs"):
+    for name in ("build_frontend.py", "build-learning-index.mjs", "build-flashcards.mjs"):
         shutil.copy2(ROOT / "scripts" / name, dest / "scripts" / name)
     shutil.copy2(ROOT / "package.json", dest / "package.json")
     (dest / "openapi").mkdir()

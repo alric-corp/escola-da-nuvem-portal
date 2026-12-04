@@ -34,6 +34,29 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
   for (const list of practiceByContent.values()) list.sort((a, b) =>
     b.count - a.count || a.level.order - b.level.order || stableOrder(a.exam.id, b.exam.id));
 
+  function questionReferences(examId, id) {
+    const row = associations.get(existingVersion(examId))?.get(id);
+    return row ? [...row.primary, ...row.supplementary] : [];
+  }
+
+  function missedQuestions(attempts) {
+    const mistakes = new Map();
+    for (const attempt of attempts) {
+      if (!attempt.completedAt) continue;
+      const examId = attempt.examId ?? defaultPracticeExamId;
+      const bank = existingVersion(examId);
+      if (!bank) continue;
+      for (const id of attempt.questionIds) {
+        const question = questionById(id, examId);
+        const answers = attempt.answers[id] || [];
+        if (!question || answers.length !== question.correct.length || sameAnswers(question, answers)) continue;
+        const refs = questionReferences(examId, id);
+        if (refs.length) mistakes.set(`${bank}/${id}`, refs);
+      }
+    }
+    return mistakes;
+  }
+
   function recommendations(examId, id) {
     const row = associations.get(existingVersion(examId))?.get(id);
     if (!row) return [];
@@ -89,5 +112,5 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
     return { incomplete, incorrect, unmatched, items };
   }
 
-  return { recommendations, reviewPlan, relatedExams: (key) => practiceByContent.get(key) || [] };
+  return { recommendations, reviewPlan, questionReferences, missedQuestions, relatedExams: (key) => practiceByContent.get(key) || [] };
 }
