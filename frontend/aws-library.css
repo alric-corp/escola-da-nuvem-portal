@@ -590,7 +590,7 @@
   .aws-library-table-mobile-label { display: block; font-weight: 650; }
 }
 
-.aws-library-page [data-aws-comparison-ref]:empty { display: none; }
+.aws-library-page :is([data-aws-comparison-ref], [data-aws-fundamentals-ref]):empty { display: none; }
 
 .aws-compare-hero {
   padding-block: clamp(var(--space-5), 4vw, var(--space-7));

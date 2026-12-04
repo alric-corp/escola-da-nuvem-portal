@@ -452,3 +452,28 @@ test("a revisão passa a pendente no horário agendado com o painel aberto", asy
   await page.clock.fastForward(16000);
   await pending.filter({ hasText: /^1$/ }).waitFor();
 });
+
+test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (t) => {
+  const { page } = await open(t, { width: 320, zoom: 2, colorScheme: "dark" });
+  const pending = Promise.withResolvers();
+  await page.route(origin + release + "pages/aws-fundamentals.js", async (request) => {
+    await pending.promise;
+    await request.continue();
+  });
+  try {
+    await page.goto(libraryUrl("clf-c02/ec2"));
+    const flow = page.locator(".aws-library-flow-nodes");
+    await flow.waitFor();
+    const original = await flow.elementHandle();
+    pending.resolve();
+    await page.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Estude com Flashcards", exact: true }).waitFor();
+    const rows = await original.evaluate((node) => ({
+      mounted: node.isConnected, positions: [...node.children].map((step) => step.getBoundingClientRect().top),
+    }));
+    assert.equal(rows.mounted, true);
+    assert.equal(new Set(rows.positions).size, rows.positions.length);
+  } finally {
+    pending.resolve();
+  }
+});

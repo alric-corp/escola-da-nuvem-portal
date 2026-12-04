@@ -228,7 +228,7 @@ function detailPage(certification, service, study, comparator) {
       ${section("pitfalls", "Pegadinhas e pontos de atenção", list(service.commonPitfalls))}
       ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
         `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${e(item.name)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`)}
-      ${study?.renderRelatedFundamentals(certification, service.slug) || ""}
+      <div data-aws-fundamentals-ref="${e(service.slug)}">${study?.renderRelatedFundamentals(certification, service.slug) || ""}</div>
       ${relatedComparisonSlot(comparator, "service", service.slug)}
       ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>`)}
       ${serviceNavigation(certification, service)}

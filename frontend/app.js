@@ -1377,7 +1377,7 @@ function refreshLibraryModule(entry) {
     return;
   }
   if (state.view !== "aws-library") return;
-  const { comparison, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { certification, foundation, comparison, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   if (flashcards !== undefined) return;
   if (entry === libraryComparator && comparison === undefined) {
     // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
@@ -1388,7 +1388,14 @@ function refreshLibraryModule(entry) {
     }
     return;
   }
-  if (entry === libraryStudy && comparison !== undefined) return;
+  if (entry === libraryStudy && foundation === undefined) {
+    if (comparison !== undefined || !entry.module) return;
+    const related = $(".aws-library-page [data-aws-fundamentals-ref]");
+    if (related) related.innerHTML = entry.module.renderRelatedFundamentals(certification, related.dataset.awsFundamentalsRef);
+    const matches = $("#aws-library-foundation-matches");
+    if (matches) matches.innerHTML = entry.module.renderFundamentalsMatches(certification, libraryFilters.query);
+    return;
+  }
   render();
 }
 
