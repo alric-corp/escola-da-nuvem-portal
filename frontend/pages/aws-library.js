@@ -195,6 +195,10 @@ function serviceNavigation(certification, service) {
   </nav>`;
 }
 
+export function relatedComparisonSlot(comparator, kind, id) {
+  return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
+}
+
 function detailPage(certification, service, study, comparator) {
   const category = certification.categories.find(({ id }) => id === service.category);
   const related = (service.relatedServices || []).map((slug) =>
@@ -225,7 +229,7 @@ function detailPage(certification, service, study, comparator) {
       ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
         `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${e(item.name)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`)}
       ${study?.renderRelatedFundamentals(certification, service.slug) || ""}
-      ${comparator?.renderRelatedComparisons("service", service.slug) || ""}
+      ${relatedComparisonSlot(comparator, "service", service.slug)}
       ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>`)}
       ${serviceNavigation(certification, service)}
     </article>`;

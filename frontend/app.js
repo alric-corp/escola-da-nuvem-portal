@@ -1282,8 +1282,24 @@ async function loadLibraryModule(entry) {
     entry.error = true;
   } finally {
     entry.loading = false;
-    if (state.me && state.view === "aws-library" && !state.studentView && !state.classReport) render();
+    refreshLibraryModule(entry);
   }
+}
+
+function refreshLibraryModule(entry) {
+  if (!state.me || state.view !== "aws-library" || state.studentView || state.classReport) return;
+  const { comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (entry === libraryComparator && comparison === undefined) {
+    // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
+    const slot = $(".aws-library-page [data-aws-comparison-ref]");
+    if (slot && entry.module) {
+      const { awsComparisonKind, awsComparisonRef } = slot.dataset;
+      slot.innerHTML = entry.module.renderRelatedComparisons(awsComparisonKind, awsComparisonRef);
+    }
+    return;
+  }
+  if (entry === libraryStudy && comparison !== undefined) return;
+  render();
 }
 
 function loadAwsLibraryStudy() {

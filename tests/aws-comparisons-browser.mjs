@@ -154,6 +154,29 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
   await comparisonHeading(page, purchaseModels).waitFor();
 });
 
+test("A chegada dos links de comparação preserva o título e o foco da ficha", async (t) => {
+  const page = await open(t);
+  const assets = Promise.withResolvers();
+  await page.route(origin + prefix + "pages/aws-comparisons.js", async (route) => {
+    await assets.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto(libraryUrl("clf-c02/fundamentos"));
+    await page.locator('a[data-aws-library-path="clf-c02/fundamentos/modelos-de-nuvem"]').press("Enter");
+    const title = page.locator(".aws-library-foundation-detail h1");
+    await title.waitFor();
+    const original = await title.elementHandle();
+    assert.equal(await original.evaluate((node) => document.activeElement === node), true);
+    assets.resolve();
+    await page.getByRole("region", { name: "Comparações relacionadas" })
+      .getByRole("link", { name: "IaaS × PaaS × SaaS" }).waitFor();
+    assert.equal(await original.evaluate((node) => node.isConnected && document.activeElement === node), true);
+  } finally {
+    assets.resolve();
+  }
+});
+
 test("Seleção por teclado atualiza a tabela e o link sem recarregar. URLs inválidas usam uma seleção segura", async (t) => {
   const page = await open(t);
   await page.goto(libraryUrl(comparisonPath(compute)));

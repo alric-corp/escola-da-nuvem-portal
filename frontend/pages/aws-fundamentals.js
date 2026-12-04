@@ -3,7 +3,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { architectureFlow, comparisonTable, list, officialLink, paragraph, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, list, officialLink, paragraph, relatedComparisonSlot, routeAttrs, section } from "./aws-library.js";
 
 const foundationPath = (certification, id) => `${certification.id}/fundamentos${id ? `/${id}` : ""}`;
 const domainById = (id) => fundamentalDomains.find((domain) => domain.id === id);
@@ -222,7 +222,7 @@ function detail(certification, topic, comparator) {
       ${section("foundation-related", "Outros fundamentos", sectionLinks(related.map((item) => ({
         title: item.title, path: foundationPath(certification, item.id),
       }))))}
-      ${comparator?.renderRelatedComparisons("fundamental", topic.id) || ""}
+      ${relatedComparisonSlot(comparator, "fundamental", topic.id)}
       ${section("foundation-sources", "Referências oficiais", `<ul class="aws-library-source-links">${topic.references.map(officialLink).map((link) => `<li>${link}</li>`).join("")}</ul>
         <p class="aws-library-foundation-reviewed">Revisado em <time datetime="${e(topic.reviewedAt)}">${e(reviewDate)}</time></p>`)}
       ${topicNavigation(certification, topic)}
