@@ -1,4 +1,5 @@
 import { awsLibrarySearchTerms, matchesAwsLibrarySearch } from "../../index.js";
+import { clfEdition, libraryCoverage } from "../../certifications.js";
 import { fundamentalDomains, fundamentalsGuide } from "./domains.js";
 import { domain1Topics } from "./domain-1.js";
 import { domain2Topics } from "./domain-2.js";
@@ -15,7 +16,10 @@ const groups = [
 ];
 
 export const fundamentals = groups.flatMap(({ domain, topics }) =>
-  topics.map((topic) => ({ ...topic, domain, reviewedAt: fundamentalsGuide.reviewedAt })),
+  topics.map((topic) => ({
+    ...topic, domain, reviewedAt: fundamentalsGuide.reviewedAt,
+    coverage: [libraryCoverage(clfEdition, topic.tasks, "in-scope", "foundational", "reviewed")],
+  })),
 );
 
 export function filterFundamentals({ query = "", domain = "" } = {}) {

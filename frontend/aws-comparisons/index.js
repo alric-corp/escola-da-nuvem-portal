@@ -1,4 +1,5 @@
 import { awsLibraryCertifications, awsLibrarySearchTerms, matchesAwsLibrarySearch } from "../data/aws-library/index.js";
+import { clfEdition, libraryCoverage } from "../data/aws-library/certifications.js";
 import { getFundamental } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import infrastructure from "./infrastructure.js";
 import networkSecurity from "./network-security.js";
@@ -29,6 +30,9 @@ export const comparisons = [...infrastructure, ...networkSecurity, ...conceptsIn
   ...group,
   slug: group.id,
   certificationCodes: [certification.code],
+  coverage: [libraryCoverage(clfEdition, group.participants.filter(({ scope }) => scope !== "out-of-scope")
+    .flatMap(({ ref: [kind, id] }) => kind === "service" ? services.get(id).coverage[0].tasks : getFundamental(id).tasks),
+  "comparative", "foundational", "reviewed")],
   reviewedAt: "2026-12-04",
   initial: group.initial ?? group.participants.slice(0, minSelected).map(({ id }) => id),
 }));

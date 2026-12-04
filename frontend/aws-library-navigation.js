@@ -2,7 +2,8 @@ import { awsLibraryCertifications } from "./data/aws-library/index.js";
 
 const queryKey = "biblioteca";
 export const awsLibraryPath = (search) => new URLSearchParams(search).get(queryKey);
-export const awsLibraryHome = awsLibraryCertifications[0].id;
+export const awsLibraryHome = "certificacoes";
+export const awsLibraryLegacyHome = awsLibraryCertifications[0].id;
 
 export function awsLibraryHref(path, current = location.href) {
   const url = new URL(current);
@@ -16,12 +17,13 @@ export function awsLibraryHref(path, current = location.href) {
 }
 
 export function resolveAwsLibraryRoute(path) {
-  const [id, slug, ...rest] = (path || awsLibraryHome).split("/");
+  if (path === awsLibraryHome) return { home: true };
+  const [id, slug, ...rest] = (path || awsLibraryLegacyHome).split("/");
   const certification = awsLibraryCertifications.find((entry) => entry.id === id);
-  if (certification?.code === "CLF-C02" && slug === "fundamentos" && rest.length <= 1 && rest[0] !== "") {
+  if (certification?.areas.includes("fundamentals") && slug === "fundamentos" && rest.length <= 1 && rest[0] !== "") {
     return { certification, service: null, unknown: false, foundation: rest[0] ?? "" };
   }
-  if (certification?.code === "CLF-C02" && slug === "comparador") {
+  if (certification?.areas.includes("comparison") && slug === "comparador") {
     const [group, participants] = rest;
     return {
       certification, service: null, unknown: false,
@@ -29,7 +31,7 @@ export function resolveAwsLibraryRoute(path) {
       participants: participants?.split(","),
     };
   }
-  if (certification?.code === "CLF-C02" && slug === "flashcards")
+  if (certification?.areas.includes("flashcards") && slug === "flashcards")
     return { certification, service: null, unknown: false, flashcards: rest };
   const service = slug && certification?.services.find((entry) => entry.slug === slug);
   return {

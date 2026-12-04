@@ -13,7 +13,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist");
 const prefix = "/releases/comparador-teste/";
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
-  ".png": "image/png", ".css": "text/css", ".woff2": "font/woff2" };
+  ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css", ".woff2": "font/woff2" };
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   if (!pathname.startsWith(prefix)) return response.writeHead(404).end();
@@ -93,6 +93,7 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   await menu.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
   assert.equal(await menu.getByText("Comparador", { exact: true }).count(), 0);
+  await page.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
   assert.equal(await studyNav(page).getByRole("link", { name: "Serviços AWS", exact: true }).getAttribute("aria-current"), "page");
   await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
   await waitForCatalog(page);
@@ -250,7 +251,12 @@ test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, 
   assert.deepEqual(mobileLabels, ["Amazon SNS", "Amazon SQS", "Amazon EventBridge", "AWS Step Functions"]);
   assert.ok(await table(page).locator(".aws-library-table-mobile-label").first().isVisible());
   assert.equal(await table(page).getByRole("columnheader", { includeHidden: true }).count(), 5);
-  const flows = page.getByRole("region", { name: "Fluxos comparativos" });
+  const graphics = page.getByRole("region", { name: "Fluxos comparativos", exact: true });
+  const canvas = graphics.locator("svg.aws-diagram-canvas");
+  assert.ok(await canvas.isVisible());
+  assert.equal(await canvas.locator('[data-boundary="lane"]').count(), 4);
+  assert.ok(await graphics.locator(".aws-diagram-scroll").evaluate((scroll) => scroll.scrollWidth > scroll.clientWidth));
+  const flows = page.getByRole("region", { name: "Etapas dos fluxos", exact: true });
   const route = flows.getByRole("list", { name: "Percurso do fluxo" }).first();
   const offsets = await route.getByRole("listitem").evaluateAll((steps) => steps.map((step) => step.getBoundingClientRect().top));
   assert.ok(offsets.length >= 3);
@@ -294,8 +300,10 @@ test("Abrir o Comparador pela navegação preserva a tentativa em andamento", as
   const timerBefore = await page.locator("#practice-clock").textContent();
   await page.getByRole("button", { name: "Abrir menu de navegação", exact: true }).click();
   await page.getByRole("dialog", { name: "Navegação do portal" }).getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+  await page.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
   await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
   await waitForCatalog(page);
+  await page.goBack();
   await page.goBack();
   await page.goBack();
   await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();

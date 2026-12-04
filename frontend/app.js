@@ -9,7 +9,7 @@ import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
 import { practiceHref, practicePath } from "./practice-navigation.js";
-import { awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
+import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
@@ -69,9 +69,11 @@ const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library"];
 const libraryDefaults = {
+  view: "cards",
   query: "", category: "", essentials: false, foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "",
 };
 let libraryFilters = { ...libraryDefaults };
+const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
@@ -492,6 +494,7 @@ function content(name) {
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
       study: libraryStudy.module, studyError: libraryStudy.error,
       comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
+      visuals: libraryVisuals.module,
     });
   }
   if (state.bootError) return errorPanel(state.bootError, "retry-boot");
@@ -930,7 +933,7 @@ async function boot() {
     if (!state.studentView && (requestedLibrary !== null || (requestedPractice === null && state.view === "aws-library"))) {
       state.view = "aws-library";
       if (!requestedLibrary || requestedPractice !== null) {
-        history.replaceState({}, "", awsLibraryHref(requestedLibrary || awsLibraryHome));
+        history.replaceState({}, "", awsLibraryHref(requestedLibrary ?? awsLibraryHome));
       }
       loadAwsLibraryStudy();
     } else if (!state.studentView && (requestedPractice !== null || state.view === "practice")) {
@@ -1377,8 +1380,12 @@ function refreshLibraryModule(entry) {
     return;
   }
   if (state.view !== "aws-library") return;
-  const { certification, foundation, comparison, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
-  if (flashcards !== undefined) return;
+  const { home, unknown, certification, comparison, foundation, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (flashcards !== undefined || home || unknown || certification.status === "preparing") return;
+  if (entry === libraryVisuals) {
+    entry.module?.hydrateServiceDiagram($(".aws-library-page"));
+    return;
+  }
   if (entry === libraryComparator && comparison === undefined) {
     // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
     const slot = $(".aws-library-page [data-aws-comparison-ref]");
@@ -1396,17 +1403,21 @@ function refreshLibraryModule(entry) {
     if (matches) matches.innerHTML = entry.module.renderFundamentalsMatches(certification, libraryFilters.query);
     return;
   }
+  const headingFocused = document.activeElement === $(".aws-library-page h1");
   render();
+  if (headingFocused) $(".aws-library-page h1")?.focus({ preventScroll: true });
 }
 
 function loadAwsLibraryStudy() {
-  const { comparison, foundation, service, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { home, unknown, certification, comparison, foundation, service, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (home || unknown || certification.status === "preparing") return;
   if (flashcards !== undefined) {
     loadLibraryModule(flashcardModule);
     loadLibraryModule(learningModule);
     return;
   }
   if (comparison === undefined) loadLibraryModule(libraryStudy);
+  if (service) loadLibraryModule(libraryVisuals);
   if (comparison !== undefined || foundation || service) loadLibraryModule(libraryComparator);
   if (comparison || foundation || service) {
     loadLibraryModule(learningModule);
@@ -1484,7 +1495,7 @@ window.addEventListener("popstate", () => {
   if (!state.me || state.studentView || state.classReport) return;
   const libraryPath = awsLibraryPath(location.search);
   const path = practicePath(location.search);
-  if (libraryPath !== null) visitAwsLibrary(libraryPath || awsLibraryHome);
+  if (libraryPath !== null) visitAwsLibrary(libraryPath || awsLibraryLegacyHome);
   else if (path !== null) visitPractice(path);
   else if (state.view === "practice" || state.view === "aws-library") {
     const view = history.state?.portalView;
@@ -1499,9 +1510,9 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
   }
-  const comparisonSection = event.target.closest("a[data-aws-compare-section]");
+  const comparisonSection = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section]");
   if (comparisonSection && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    const heading = document.getElementById(comparisonSection.dataset.awsCompareSection);
+    const heading = document.getElementById(comparisonSection.dataset.awsLibrarySection || comparisonSection.dataset.awsCompareSection);
     if (heading) {
       event.preventDefault();
       heading.tabIndex = -1;
@@ -1551,6 +1562,23 @@ document.addEventListener("click", (event) => {
       const category = button.dataset.awsLibraryCategory;
       updateLibraryFilters({ category: category === libraryFilters.category ? "" : category });
       $("#aws-library-results-title")?.focus();
+      return;
+    }
+    if (button.hasAttribute("data-aws-diagram-expand")) {
+      const figure = button.closest(".aws-diagram");
+      const canvas = figure.querySelector(".aws-diagram-scroll");
+      const dialog = figure.querySelector("dialog");
+      const frame = canvas.parentElement;
+      dialog.append(canvas);
+      dialog.addEventListener("close", () => {
+        frame.append(canvas);
+        button.focus();
+      }, { once: true });
+      dialog.showModal();
+      return;
+    }
+    if (button.hasAttribute("data-aws-library-view")) {
+      updateLibraryFilters({ view: button.dataset.awsLibraryView });
       return;
     }
     if (button.hasAttribute("data-aws-library-reset")) {

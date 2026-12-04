@@ -23,7 +23,7 @@ const prefix = flashStoragePrefix(learner.userId, certification);
 const evidence = process.env.AWS_FLASHCARDS_EVIDENCE;
 const mime = {
   ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
-  ".png": "image/png", ".css": "text/css", ".woff2": "font/woff2",
+  ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css", ".woff2": "font/woff2",
 };
 
 const server = createServer(async (request, response) => {
@@ -292,6 +292,17 @@ test("Vínculos de serviço, fundamento e comparação filtram a fila sem inici�
   await start(page);
   assert.ok((await session(page)).queue.every((key) => cardsByKey.get(key).refs.includes("c:mensageria-e-eventos")));
   assert.equal((await reviewRecords(page)).length, 0);
+});
+
+test("o ícone da ficha de serviço aparece somente na resposta do Flashcard", async (t) => {
+  const { page } = await open(t);
+  await page.goto(libraryUrl(home + "/relacionados/s:ec2"));
+  await start(page);
+  const visual = page.locator(".flashcard-surface [data-aws-icon]");
+  assert.equal(await visual.count(), 0);
+  await reveal(page).press("Enter");
+  assert.equal(await visual.getAttribute("data-aws-icon"), "service");
+  assert.ok(await answer(page).locator("[data-aws-icon]").isVisible());
 });
 
 test("Dificuldades e plano do simulado filtram erros completos sem agendar avaliações", async (t) => {

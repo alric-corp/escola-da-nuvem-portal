@@ -211,16 +211,32 @@ class PackageTests(unittest.TestCase):
         (stale / "pages" / "antigo.js").write_text("export {};\n")
         with self.assertRaisesRegex(fr.ReleaseError, "sobrando"):
             fr.collect_assets(stale, "modern", files)
-        svg = WORK / "svg-dist"
-        shutil.copytree(dist, svg)
-        (svg / "icone.svg").write_text("<svg/>")
+        self.assertEqual(fr.MIME[".svg"], "image/svg+xml")
+        unknown = WORK / "unknown-mime-dist"
+        shutil.copytree(dist, unknown)
+        (unknown / "imagem.bmp").write_bytes(b"BM")
         with self.assertRaisesRegex(fr.ReleaseError, "MIME"):
-            fr.collect_assets(svg, "modern", files + ["icone.svg"])
+            fr.collect_assets(unknown, "modern", files + ["imagem.bmp"])
         tfvars = WORK / "tf-dist"
         shutil.copytree(dist, tfvars)
         (tfvars / "x.tfvars").write_text("a = 1")
         with self.assertRaises(fr.ReleaseError):
             fr.collect_assets(tfvars, "modern", files + ["x.tfvars"])
+
+    def test_build_validates_svg_geometry_and_rejects_active_or_external_assets(self):
+        from scripts.package_aws_library_assets import validate_svg
+
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">%s</svg>'
+        validate_svg(svg % b'<path d="M1 1L9 9"/>', "passivo.svg")
+        for payload in (
+            b'<script/>',
+            b'<foreignObject/>',
+            b'<path d="M1 1L9 9" onclick=""/>',
+            b'<image href="https://example.test/asset.svg"/>',
+            b'<path d="M1 1L9 9" fill="url(https://example.test/asset.svg)"/>',
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                validate_svg(svg % payload, "invalido.svg")
 
     def test_only_explicit_institutional_documents_are_built_and_invalid_pdfs_are_refused(self):
         app = copy_app(WORK / "documents")
