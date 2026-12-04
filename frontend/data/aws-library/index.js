@@ -1,3 +1,5 @@
+import { clfEdition, libraryCoverage, libraryEditions } from "./certifications.js";
+import { clfServiceTasks } from "./clf-c02/scope.js";
 import { clfC02Categories } from "./clf-c02/categories.js";
 import { platformServices } from "./clf-c02/platform.js";
 import { operationsServices } from "./clf-c02/operations.js";
@@ -23,26 +25,35 @@ import { connectedServices } from "./clf-c02/connected-services.js";
  * @property {string[]} [tags]
  */
 
-const code = "CLF-C02";
 /** @type {Record<string, ServiceContent[]>} */
 const byCategory = { ...platformServices, ...operationsServices, ...connectedServices };
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
-const categories = clfC02Categories.map((category) => ({ ...category, count: byCategory[category.id].length }));
-const services = categories.flatMap(({ id }) =>
-  byCategory[id].map((service) => ({ ...service, category: id, certificationCodes: [code] }))
+const categories = clfC02Categories;
+const canonicalServices = categories.flatMap(({ id }) =>
+  byCategory[id].map((service) => ({ ...service, category: id }))
     .sort((a, b) => collator.compare(a.name, b.name)),
 );
+const services = canonicalServices.map((service) => ({
+  ...service,
+  coverage: [libraryCoverage(clfEdition, clfServiceTasks(service), "in-scope", "foundational", "reviewed")],
+  certificationCodes: [clfEdition.code],
+}));
+const bySlug = new Map(services.map((service) => [service.slug, service]));
+export const awsLibraryService = (slug) => bySlug.get(slug);
 
-export const awsLibraryCertifications = [{
-  id: "clf-c02",
-  code,
-  title: "AWS Certified Cloud Practitioner",
-  badge: "./assets/practitioner.png",
-  description: "Serviços e conceitos essenciais para o exame. Consulte exemplos, arquiteturas simples e diferenças entre serviços que costumam ser confundidos.",
-  guideUrl: "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html",
-  categories,
-  services,
-}];
+// O recorte contém referências às entidades canônicas. Uma edição passa a
+// apresentar conteúdo quando há associações revisadas para o seu guia.
+export const awsLibraryCertifications = libraryEditions.map((edition) => {
+  const included = services.filter((service) => service.coverage.some((coverage) =>
+    coverage.certification === edition.code && coverage.guideVersion === edition.guideVersion && coverage.review === "reviewed"));
+  return {
+    ...edition,
+    services: included,
+    categories: categories.map((category) => ({
+      ...category, count: included.filter((service) => service.category === category.id).length,
+    })).filter(({ count }) => count),
+  };
+});
 
 const searchable = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
   .replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();

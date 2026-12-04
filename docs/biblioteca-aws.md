@@ -1,14 +1,14 @@
 # Biblioteca AWS
 
-A Biblioteca AWS abre pelo menu do portal após o login. A página do CLF-C02 usa `?biblioteca=clf-c02` e cada ficha tem um link compartilhável, como `?biblioteca=clf-c02/ec2`. O retorno do login preserva a ficha solicitada. Em desenvolvimento, acesse o catálogo com `?demo=1&biblioteca=clf-c02`.
+A Biblioteca AWS abre pelo menu do portal após o login e organiza a entrada por certificação em `?biblioteca=certificacoes`. A página do CLF-C02 usa `?biblioteca=clf-c02` e cada ficha tem um link compartilhável, como `?biblioteca=clf-c02/ec2`. O retorno do login preserva a ficha solicitada. Em desenvolvimento, acesse o catálogo com `?demo=1&biblioteca=clf-c02`. [Biblioteca Visual V2, assets e evidências](biblioteca-aws-visual-v2.md)
 
 ## Como manter
 
 - `frontend/data/aws-library/clf-c02/categories.js` define ordem, títulos e acentos das categorias.
-- `platform.js`, `operations.js` e `connected-services.js`, na mesma pasta, guardam as fichas por categoria. Cada ficha reúne resumo, explicação, casos de uso, analogia, exemplo concreto, arquitetura em quatro partes, pontos de atenção, referências oficiais e slugs relacionados. O fluxo vira uma sequência visual de etapas. Use `architectureExample.nodes` quando dois a seis rótulos curtos ajudam a mostrar um percurso. Preserve as explicações em `flow` na ordem de leitura.
+- `platform.js`, `operations.js` e `connected-services.js`, na mesma pasta, guardam as fichas por categoria. Cada ficha reúne resumo, explicação, casos de uso, analogia, exemplo concreto, arquitetura em quatro partes, pontos de atenção, referências oficiais e slugs relacionados. A ficha apresenta a sequência de etapas revisada como parte da seção de arquitetura e fluxo. Use `architectureExample.nodes` quando dois a seis rótulos curtos ajudam a mostrar um percurso. Preserve as explicações em `flow` na ordem de leitura.
 - `frontend/data/aws-library/index.js` monta o catálogo e a busca. Os aliases aceitam siglas e nomes antigos. As contagens vêm das fichas. A relevância é curadoria de estudo, sem indicação de frequência oficial de cobrança.
 - `frontend/aws-library-navigation.js` resolve a certificação e a ficha. `frontend/pages/aws-library.js` e `frontend/aws-library.css` apresentam o catálogo e os detalhes no tema do portal. `scripts/build_frontend.py` inclui os módulos e estilos no pacote estático.
-- O diagrama usa os nós de `architectureExample.nodes` quando definidos. As demais fichas reaproveitam os passos de `architectureExample.flow` como fluxo visual. Use nós curtos para indicar componentes, destinos ou etapas e detalhe seu papel nos passos.
+- A sequência de etapas usa os nós de `architectureExample.nodes` quando definidos ou os passos de `architectureExample.flow`. A matriz da Visual V2 identifica as fichas com diagrama gráfico adicional. Use nós curtos para indicar componentes, destinos ou etapas e detalhe seu papel nos passos.
 - Ao revisar o escopo, compare as entradas por categoria com o guia, confira os nomes e links nas páginas oficiais, atualize o inventário abaixo e execute os testes. Preserve slugs que já tenham links compartilhados. A chave `certificação/slug` pode ser usada no futuro em um mapa explícito de IDs de questões, sem alterar as fichas existentes.
 
 ## Escopo e nomenclatura

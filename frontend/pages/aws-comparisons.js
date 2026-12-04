@@ -4,11 +4,17 @@ import {
   comparisons, comparisonsForReference, filterComparisons, getComparison, minSelected, maxSelected,
   selectedParticipants, toggleParticipant,
 } from "../aws-comparisons/index.js";
+import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
+import { diagramFigure } from "../aws-library-diagrams.js";
+import { comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { e, icon, plural } from "../ui.js";
-import { architectureFlow, comparisonTable, officialLink, paragraph, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, routeAttrs, section } from "./aws-library.js";
 
 const comparisonCount = (count) => plural(count, "comparação", "comparações");
-const catalogLink = () => routeAttrs(comparisonCatalog);
+const participantIcon = (participant, size = 28) => {
+  const [kind, id] = comparisonIcon(participant);
+  return awsIconTile(kind, id, { size });
+};
 const categoryAccent = (group) => `data-accent="${e(comparisonCategory(group.category).accent)}"`;
 
 function comparisonCard(group, featured) {
@@ -16,11 +22,11 @@ function comparisonCard(group, featured) {
   const titleId = `aws-compare-${featured ? "featured" : "card"}-${group.id}`;
   return `<li><a class="aws-library-service-card aws-compare-card" ${categoryAccent(group)}
     ${routeAttrs(comparisonPath(group))} aria-labelledby="${e(titleId)}">
-    <span class="aws-compare-card-category">${icon(category.icon, 18)} ${e(category.name)}</span>
+    <span class="aws-compare-card-icons">${group.participants.slice(0, 4).map((item) => participantIcon(item, 28)).join("")}</span>
+    <span class="aws-compare-card-category">${icon(category.icon, 16)} ${e(category.name)}</span>
     <h3 id="${e(titleId)}">${e(group.title)}</h3>
     <p>${e(group.description)}</p>
     <span class="aws-compare-card-participants">${e(plural(group.participants.length, "participante", "participantes"))}</span>
-    <span class="aws-library-card-arrow" aria-hidden="true">→</span>
   </a></li>`;
 }
 
@@ -35,11 +41,7 @@ function catalogStatus(groups) {
 }
 
 function comparisonBreadcrumbs(certification, title) {
-  return `<nav class="aws-library-breadcrumbs" aria-label="Caminho na Biblioteca AWS"><ol>
-    <li><a class="text-link" ${routeAttrs(certification.id)}>Biblioteca AWS</a></li>
-    <li>${title ? `<a class="text-link" ${catalogLink()}>Comparador</a>` : '<span aria-current="page">Comparador</span>'}</li>
-    ${title ? `<li><span aria-current="page">${e(title)}</span></li>` : ""}
-  </ol></nav>`;
+  return libraryBreadcrumbs(certification, title ? [["Comparador", comparisonCatalog], [title]] : [["Comparador"]]);
 }
 
 function catalog(certification, filters, unavailable) {
@@ -108,13 +110,15 @@ function selector(group, active) {
   const fixed = max === minSelected;
   return `<fieldset class="aws-compare-selector" aria-describedby="aws-compare-selection-status">
     <legend>${fixed ? "Participantes" : `Selecione de ${minSelected} a ${max} participantes`}</legend>
-    ${fixed ? `<p>${group.participants.map(({ label }) => e(label)).join(" · ")}</p>` :
+    ${fixed ? `<ul class="aws-compare-fixed-options">${group.participants.map((item) =>
+      `<li>${participantIcon(item)}<span>${e(item.label)}</span></li>`).join("")}</ul>` :
       `<div class="aws-compare-options">${group.participants.map((item) => {
         const checked = active.includes(item);
         const locked = checked ? active.length === minSelected : active.length === max;
         return `<label class="aws-compare-option">
           <input type="checkbox" data-aws-compare-participant="${e(item.id)}" aria-controls="aws-compare-selection"
             ${checked ? "checked" : ""} aria-disabled="${locked}">
+          ${participantIcon(item)}
           <span>${e(item.label)}</span>
         </label>`;
       }).join("")}</div>`}
@@ -134,7 +138,7 @@ function participantCard(item) {
   const scope = scopeLabel(item);
   const referenceLabel = item.ref[0] === "service" ? "Abrir ficha" : "Abrir fundamento";
   return `<li class="aws-compare-participant">
-    <h3>${e(item.label)}</h3>
+    <h3>${participantIcon(item)}<span>${e(item.label)}</span></h3>
     ${scope ? `<p class="aws-compare-scope">${e(scope)}</p>` : ""}
     <dl>
       <div><dt>Quando utilizar</dt><dd>${e(item.when)}</dd></div>
@@ -150,15 +154,18 @@ function selectionContent(group, active) {
     caption: "Características dos participantes selecionados",
     headers: ["Dimensão", ...active.map(({ label }) => label)],
     rows: group.dimensions.map((label, i) => [label, ...active.map(({ values }) => values[i])]),
+    headerIcons: ["", ...active.map((item) => participantIcon(item))],
   });
   const flows = active.filter((item) => item.flow?.length);
+  const graph = comparisonGraph(group.id, active);
   return `
+    ${graph ? section("compare-diagrams", "Fluxos comparativos", diagramFigure(graph, group.id)) : ""}
     ${section("compare-table", "Diferenças lado a lado", table)}
     ${section("compare-choice", "Como escolher", `<ul class="aws-compare-participants">${active.map(participantCard).join("")}</ul>`)}
-    ${flows.length ? section("compare-flows", "Fluxos comparativos", flows.map(({ label, flow }) =>
+    ${flows.length ? section("compare-flows", graph ? "Etapas dos fluxos" : "Fluxos comparativos", flows.map((item) =>
       `<figure class="aws-library-foundation-flow aws-compare-flow">
-        <figcaption>${e(label)}</figcaption>
-        ${architectureFlow([], flow)}
+        <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
+        ${architectureFlow([], item.flow)}
       </figure>`).join("")) : ""}
     ${section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;
@@ -202,6 +209,7 @@ function detail(certification, group, ids) {
   const active = selectedParticipants(group, ids);
   const links = [["compare-table", "Diferenças"], ["compare-choice", "Como escolher"],
     ["compare-scenarios", "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
+  if (comparisonGraph(group.id, active)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
   const review = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(group.reviewedAt));
   return `${comparisonBreadcrumbs(certification, group.title)}
     <article class="aws-library-detail aws-compare-detail" ${categoryAccent(group)}>
@@ -216,8 +224,7 @@ function detail(certification, group, ids) {
       </header>
       ${selector(group, active)}
       ${sharing(group, active)}
-      <nav class="aws-library-reading-index" aria-label="Nesta comparação"><ul>${links.map(([id, title]) =>
-        `<li><a class="text-link" href="#aws-library-${id}" data-aws-compare-section="aws-library-${id}">${e(title)}</a></li>`).join("")}</ul></nav>
+      ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
       ${section("compare-analogy", "Analogia comparativa", `${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}

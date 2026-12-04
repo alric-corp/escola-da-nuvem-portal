@@ -1,3 +1,4 @@
+import { awsIconTile } from "../aws-library-icons.js";
 import {
   cardsForMistakes, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
   matchingFlashcards, minute, recallLabels, selectFlashcards, sessionSizes,
@@ -5,7 +6,7 @@ import {
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
 import { createFlashStorage } from "../aws-flashcards-storage.js";
 import { demo, e, icon, plural } from "../ui.js";
-import { officialLink, routeAttrs } from "./aws-library.js";
+import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
 import { flashcardReferences } from "./flashcard-links.js";
 
 const response = await fetch(new URL("../data/aws-flashcards/deck.json", import.meta.url));
@@ -80,10 +81,7 @@ function storageNotice(ui) {
 }
 
 function flashBreadcrumbs(certification, tail) {
-  return `<nav class="aws-library-breadcrumbs" aria-label="Caminho dos Flashcards"><ol>
-    <li><a class="text-link" ${routeAttrs(certification.id)}>Biblioteca AWS</a></li>
-    <li>${tail ? `<a class="text-link" ${routeAttrs(`${certification.id}/flashcards`)}>Flashcards</a>` : '<span aria-current="page">Flashcards</span>'}</li>
-    ${tail ? `<li><span aria-current="page">${e(tail)}</span></li>` : ""}</ol></nav>`;
+  return libraryBreadcrumbs(certification, tail ? [["Flashcards", `${certification.id}/flashcards`], [tail]] : [["Flashcards"]]);
 }
 
 function metrics(available, stats) {
@@ -188,6 +186,7 @@ function study(certification, ui) {
   const reviewed = session.outcomes.filter(Boolean).length;
   const remaining = total - session.outcomes.length;
   const title = ui.revealed ? "Resposta" : "Tente lembrar antes de revelar";
+  const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
   return `${flashBreadcrumbs(certification, "Sessão")}
   <div class="flash-session">
     <header class="flash-session-header"><h1 tabindex="-1">Sessão de Flashcards</h1>
@@ -200,7 +199,10 @@ function study(certification, ui) {
       <h2 data-flashcard-question tabindex="-1">${e(card.question)}</h2>
       ${ui.revealed ? `<div data-flashcard-answer class="flashcard-answer">
         <p class="flashcard-kicker">${title}</p>
-        <h3 id="flashcard-response" tabindex="-1">${e(card.answer)}</h3>
+        <div class="flashcard-answer-heading">
+          ${serviceId ? awsIconTile("services", serviceId, { size: 32, eager: true }) : ""}
+          <h3 id="flashcard-response" tabindex="-1">${e(card.answer)}</h3>
+        </div>
         <p>${e(card.explanation)}</p>
         <details class="flashcard-references"><summary>Conteúdos relacionados e fontes</summary>
           <ul class="aws-library-related-links">${card.refs.map((ref) => flashcardReferences[ref]).map(({ name, path }) =>

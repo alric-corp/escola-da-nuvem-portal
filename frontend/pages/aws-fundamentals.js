@@ -1,14 +1,17 @@
-import { e, plural } from "../ui.js";
+import { awsIconTile } from "../aws-library-icons.js";
+import { e, icon, plural } from "../ui.js";
 import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-library/index.js";
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { architectureFlow, comparisonTable, list, officialLink, paragraph, relatedComparisonSlot, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, relatedComparisonSlot, routeAttrs, section } from "./aws-library.js";
 
 const foundationPath = (certification, id) => `${certification.id}/fundamentos${id ? `/${id}` : ""}`;
 const domainById = (id) => fundamentalDomains.find((domain) => domain.id === id);
 const foundationCount = (count) => plural(count, "fundamento", "fundamentos");
 const serviceCount = (count) => plural(count, "serviço", "serviços");
+const domainSymbols = { "1": "bulb", "2": "users", "3": "network", "4": "clock" };
+const domainSymbol = (id) => awsIconTile("concept", id, { size: 28, fallback: domainSymbols[id] });
 
 function sectionLinks(entries) {
   return `<ul class="aws-library-related-links">${entries.map(({ title, path }) =>
@@ -23,7 +26,7 @@ function domainCards(selected) {
       const count = filterFundamentals({ domain: domain.id }).length;
       return `<li><button type="button" class="aws-library-category-card aws-library-domain-card" data-accent="${e(domain.accent)}"
         data-aws-foundation-domain="${e(domain.id)}" aria-pressed="${domain.id === selected}" aria-controls="aws-foundations-results">
-        <span class="aws-library-domain-meta"><span>Domínio ${e(domain.id)}</span><span>${e(domain.weight)}%</span></span>
+        <span class="aws-library-domain-meta">${domainSymbol(domain.id)}<span>Domínio ${e(domain.id)}</span><span>${e(domain.weight)}%</span></span>
         <span class="aws-library-category-name">${e(domain.title)}</span>
         <span class="aws-library-category-count">${e(foundationCount(count))}</span>
       </button></li>`;
@@ -36,10 +39,10 @@ function topicCard(certification, topic) {
   const titleId = `aws-foundation-card-${topic.id}`;
   return `<li><a class="aws-library-service-card aws-library-foundation-card" data-accent="${e(domain.accent)}"
     ${routeAttrs(foundationPath(certification, topic.id))} aria-labelledby="${e(titleId)}">
+    ${domainSymbol(domain.id)}
     <span class="aws-library-category-caption">Domínio ${e(domain.id)} · ${e(domain.title)}</span>
     <h3 id="${e(titleId)}">${e(topic.title)}</h3>
     <p>${e(topic.summary)}</p>
-    <span class="aws-library-card-arrow" aria-hidden="true">→</span>
   </a></li>`;
 }
 
@@ -85,7 +88,7 @@ function taskOverview(domainId) {
 
 function catalog(certification, { query, domain }) {
   const topics = filterFundamentals({ query, domain });
-  return `<header class="aws-library-hero">
+  return `${libraryBreadcrumbs(certification, [["Fundamentos"]])}<header class="aws-library-hero">
     <div class="aws-library-hero-copy">
       <span class="aws-library-exam-code">${e(certification.code)}</span>
       <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
@@ -145,16 +148,76 @@ export function updateFundamentalsResults(root, certification, { query, domain }
 }
 
 function breadcrumbs(certification, title) {
-  return `<nav class="aws-library-breadcrumbs" aria-label="Caminho na Biblioteca AWS"><ol>
-    <li><a class="text-link" ${routeAttrs(certification.id)}>Biblioteca AWS</a></li>
-    <li><a class="text-link" ${routeAttrs(foundationPath(certification))}>Fundamentos</a></li>
-    <li><span aria-current="page">${e(title)}</span></li>
-  </ol></nav>`;
+  return libraryBreadcrumbs(certification, [["Fundamentos", foundationPath(certification)], [title]]);
 }
 
-function visualExample(visual) {
-  if (visual.type === "table") return comparisonTable(visual);
-  return `<figure class="aws-library-foundation-flow">
+function responsibilityExhibit() {
+  return `<div class="aws-foundation-exhibit aws-foundation-responsibility" aria-label="A responsabilidade de cada parte">
+    <div>
+      ${awsIconTile("resources", "users", { size: 30 })}
+      <h3>Cliente</h3><p>Segurança na nuvem</p>
+      <p>Dados, identidades, permissões e configurações sob seu controle.</p>
+    </div>
+    <div>
+      ${awsIconTile("resources", "data-center", { size: 30 })}
+      <h3>AWS</h3><p>Segurança da nuvem</p>
+      <p>Infraestrutura física, rede e virtualização que sustentam os serviços.</p>
+    </div>
+  </div>`;
+}
+
+function infrastructureExhibit() {
+  return `<div class="aws-foundation-exhibit aws-foundation-infrastructure">
+    <div><h3>${awsIconTile("groups", "region", { size: 24 })} Região AWS</h3>
+      <div class="aws-foundation-zones">
+        <p>Zona de Disponibilidade A <span>Data centers</span></p>
+        <p>Zona de Disponibilidade B <span>Data centers</span></p>
+      </div>
+    </div>
+    <div><h3>${awsIconTile("services", "cloudfront", { size: 24 })} Rede de borda</h3>
+      <p>Pontos de presença próximos a quem acessa o conteúdo.</p>
+    </div>
+  </div>`;
+}
+
+function scalabilityExhibit() {
+  const instance = () => awsIconTile("resources", "instance", { size: 24 });
+  return `<div class="aws-foundation-exhibit aws-foundation-scaling">
+    <div><h3>Escala vertical</h3><div class="aws-foundation-scale-symbols" aria-hidden="true">
+      ${instance()}${icon("arrow")}${awsIconTile("resources", "instance", { size: 39 })}
+    </div><p>Mais capacidade por instância.</p></div>
+    <div><h3>Escala horizontal</h3><div class="aws-foundation-scale-symbols" aria-hidden="true">
+      ${instance()}${icon("arrow")}${instance()}${instance()}${instance()}
+    </div><p>Mais instâncias para dividir a carga.</p></div>
+  </div>`;
+}
+
+const iconTableRows = {
+  "responsabilidade-compartilhada": [["services", "ec2"], ["services", "rds"], ["services", "lambda"], ["services", "s3"]],
+  "modelos-de-nuvem": [["services", "ec2"], ["services", "elastic-beanstalk"], ["resources", "app"]],
+  "aws-caf": ["flag", "users", "check", "grid", "library", "clock"],
+  "well-architected": ["clock", "library", "network", "grid", "flag", "globe"],
+  "classes-do-s3": ["s3-standard", "s3-standard-ia", "s3-one-zone-ia", "s3-intelligent-tiering",
+    "s3-glacier-instant-retrieval", "s3-glacier-flexible-retrieval", "s3-glacier-deep-archive", "s3-express-one-zone"].map((id) => ["resources", id]),
+  "modelos-de-compra": [["resources", "instance"], ["resources", "spot"], "clock", "clock", "flag", "check",
+    ["resources", "data-center"], ["resources", "instance"]],
+};
+
+const exhibits = {
+  "responsabilidade-compartilhada": responsibilityExhibit,
+  "infraestrutura-global": infrastructureExhibit,
+  "elasticidade-e-resiliencia": scalabilityExhibit,
+};
+
+function visualExample(topic) {
+  const visual = topic.visual;
+  const exhibit = Object.hasOwn(exhibits, topic.id) ? exhibits[topic.id]() : "";
+  if (visual.type === "table") {
+    const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
+      ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
+    return exhibit + comparisonTable({ ...visual, rowIcons });
+  }
+  return exhibit + `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
     <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes)}</div>
   </figure>`;
@@ -197,6 +260,7 @@ function detail(certification, topic, comparator) {
     <article class="aws-library-detail aws-library-foundation-detail" data-accent="${e(domain.accent)}">
       <header class="aws-library-detail-heading">
         <div class="aws-library-service-meta">
+          ${domainSymbol(domain.id)}
           <span class="aws-library-exam-code">${e(certification.code)}</span>
           <span class="aws-library-category-caption">Domínio ${e(domain.id)} · ${e(domain.title)}</span>
         </div>
@@ -205,14 +269,12 @@ function detail(certification, topic, comparator) {
         ${paragraph(topic.summary)}
         <ul class="aws-library-source-links aws-library-foundation-task-links">${taskLabels(topic).map((label) => `<li>${label}</li>`).join("")}</ul>
       </header>
-      <nav class="aws-library-reading-index" aria-label="Nesta página">
-        <ul>${index.map(([id, label]) => `<li><a class="text-link" href="#aws-library-${id}">${label}</a></li>`).join("")}</ul>
-      </nav>
+      ${readingIndex(index)}
       ${section("foundation-explanation", "Entenda o conceito", topic.explanation.map(paragraph).join(""))}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
       ${section("foundation-example", "Exemplo concreto", paragraph(topic.example))}
-      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic.visual)) : ""}
+      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
       ${section("foundation-comparisons", "Como distinguir", list(topic.comparisons))}
       ${section("foundation-keywords", "Palavras-chave para ler a questão", paragraph(topic.keywords.join(" · ")))}
       ${section("foundation-pitfalls", "Erros comuns", list(topic.pitfalls))}

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { awsLibraryCertifications, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
-import { awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
+import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
+import { comparisonBlueprints, comparisonGraph } from "../frontend/data/aws-library/diagrams/comparisons.js";
+import { serviceDiagrams } from "../frontend/data/aws-library/diagrams/services.js";
+import { comparisons } from "../frontend/aws-comparisons/index.js";
+import flashcardServices from "../frontend/data/aws-flashcards/services.js";
+import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundamentals/domains.js";
+import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
+import { awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceHref } from "../frontend/practice-navigation.js";
 
 const [certification] = awsLibraryCertifications;
@@ -73,5 +79,60 @@ test("rotas usam o caminho da release, preservam parâmetros e separam Bibliotec
   assert.equal(resolveAwsLibraryRoute("").certification, certification);
   for (const path of ["outra", "clf-c02/ausente", "clf-c02/ec2/extra", "clf-c02/"]) {
     assert.deepEqual(resolveAwsLibraryRoute(path), { certification, service: null, unknown: true }, path);
+  }
+});
+
+test("certificações pendentes não herdam conteúdos ou rotas de outra edição", () => {
+  assert.deepEqual(resolveAwsLibraryRoute(awsLibraryHome), { home: true });
+  assert.deepEqual(awsLibraryCertifications.map(({ code, level, status }) => [code, level, status]), [
+    ["CLF-C02", "foundational", "available"], ["AIF-C01", "foundational", "preparing"],
+    ["SAA-C03", "associate", "preparing"], ["DVA-C03", "associate", "preparing"],
+  ]);
+  for (const edition of awsLibraryCertifications.slice(1)) {
+    assert.equal(resolveAwsLibraryRoute(edition.id).certification, edition);
+    assert.equal(edition.services.length, 0);
+    assert.equal(edition.areas.length, 0);
+    for (const path of ["s3", "fundamentos", "comparador", "flashcards"])
+      assert.equal(resolveAwsLibraryRoute(`${edition.id}/${path}`).unknown, true);
+  }
+});
+
+test("vínculos do guia CLF-C02 usam a ficha canônica e coincidem com a tarefa dos Flashcards de serviço", () => {
+  const tasks = new Set(fundamentalDomains.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
+  const review = new Map(flashcardServices.map((card) => [card[6][0], card[1]]));
+  assert.equal(review.size, services.length);
+  for (const service of services) {
+    assert.equal(awsLibraryService(service.slug), service);
+    const [coverage] = service.coverage;
+    assert.equal(coverage.certification, certification.code);
+    assert.equal(coverage.guideVersion, certification.guideVersion);
+    assert.equal(coverage.review, "reviewed");
+    assert.ok(coverage.tasks.every((task) => tasks.has(task)), service.slug);
+    assert.ok(coverage.tasks.includes(review.get(`s:${service.slug}`)), service.slug);
+  }
+});
+
+test("registro de ícones e diagramas referenciam apenas entidades e recursos conhecidos", () => {
+  for (const { id } of categories) assert.ok(awsIconCatalog.categories[id]);
+  for (const id of Object.keys(awsIconCatalog.services)) assert.ok(awsLibraryService(id), id);
+  const diagrams = new Set(Object.entries(serviceDiagrams).map(([id, graph]) => {
+    assert.ok(awsLibraryService(id), id);
+    return graph;
+  }));
+  for (const id of Object.keys(comparisonBlueprints)) {
+    const group = comparisons.find((item) => item.id === id);
+    assert.ok(group, id);
+    diagrams.add(comparisonGraph(id, group.participants));
+  }
+  for (const { title, nodes, edges, groups = [], size: [width, height] } of diagrams) {
+    assert.equal(new Set(nodes.map(({ id }) => id)).size, nodes.length, title);
+    for (const { id, icon: [family, slug], box: [x, y, w, h] } of nodes) {
+      assert.ok(awsIconCatalog[family][slug], id);
+      assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height, id);
+    }
+    for (const { from, to } of edges) {
+      assert.ok(nodes.some(({ id }) => id === from) && nodes.some(({ id }) => id === to), title);
+    }
+    for (const group of groups) if (group.icon) assert.ok(awsIconCatalog.groups[group.icon]);
   }
 });

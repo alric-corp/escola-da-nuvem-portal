@@ -31,7 +31,7 @@ const fifthHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-05-v1"
 const sixthHardExam = practiceExams.find(({ id }) => id === "clf-c02-hard-06-v1");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist"), prefix = "/releases/practice-test/", email = "student@example.test";
-const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css" };
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css" };
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost"), relative = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : url.pathname.slice(1);
   const file = path.resolve(root, relative || "index.html");
@@ -1244,17 +1244,35 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     const library = page.locator(".aws-library-page");
     const navigation = page.getByRole("navigation", { name: "Menu principal" });
     await navigation.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
-    await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner", exact: true }).waitFor();
     const studyRoute = () => new URL(page.url()).searchParams.get("biblioteca");
+    assert.equal(studyRoute(), "certificacoes");
+    const overview = library.locator(".aws-library-cert-card");
+    assert.equal(await overview.count(), 4);
+    assert.equal(await overview.filter({ hasText: "Em preparação" }).count(), 3);
+    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "28", "226"]);
+    await library.getByRole("link", { name: "Ver detalhes para AIF-C01", exact: true }).press("Enter");
+    assert.equal(studyRoute(), "aif-c01");
+    assert.equal(await library.getByText("Em preparação · 0 conteúdos revisados", { exact: true }).count(), 1);
+    assert.equal(await library.getByRole("link", { name: /Guia oficial do exame/ }).count(), 1);
+    await page.goBack();
+    await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).press("Enter");
+    await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner", exact: true }).waitFor();
     assert.equal(studyRoute(), "clf-c02");
     assert.equal(practicePath(new URL(page.url()).search), null);
 
     const cards = library.locator(".aws-library-service-card");
     const allServices = await cards.count();
-    const storage = library.getByRole("button", { name: /^Armazenamento \d+ serviços$/ });
+    assert.equal(await library.locator(".aws-library-family-card").count(), 19);
+    const storage = library.getByRole("button", { name: "Explorar Armazenamento", exact: true });
     await storage.click();
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "storage");
     assert.equal(await storage.getAttribute("aria-pressed"), "true");
+    const grouped = library.getByRole("button", { name: "Lista agrupada", exact: true });
+    await grouped.press("Enter");
+    assert.equal(await grouped.getAttribute("aria-pressed"), "true");
+    assert.equal(await library.locator(".aws-library-grouped li").count(), 8);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await library.getByRole("button", { name: "Categorias e fichas", exact: true }).press("Enter");
     assert.ok(await cards.count() < allServices);
     assert.ok((await cards.locator(".aws-library-category-caption").allTextContents()).every((name) => name === "Armazenamento"));
     const essentials = library.getByLabel("Só essenciais", { exact: true });
@@ -1279,15 +1297,26 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(studyRoute(), "clf-c02/ec2");
     await library.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
     await library.getByRole("heading", { name: "Compare com outros serviços", exact: true }).waitFor();
-    assert.deepEqual(await library.locator(".aws-library-detail-section h2").allTextContents(), [
-      "O que é", "Para que serve", "Analogia", "Exemplo concreto", "Arquitetura simplificada",
+    assert.deepEqual(await library.locator(".aws-library-detail-section > h2").allTextContents(), [
+      "O que é", "Para que serve", "Exemplo concreto", "Arquitetura e fluxo", "Analogia",
       "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados",
       "Compare com outros serviços", "Referências oficiais",
     ]);
     assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
-      "Cenário", "Componentes", "Fluxo", "Resultado",
+      "Cenário", "Componentes", "Como funciona", "Resultado",
     ]);
     await checkLibraryArchitecture(library, "ec2");
+    const figure = library.locator("[data-aws-diagram-service=ec2] .aws-diagram");
+    await figure.waitFor();
+    assert.ok(await figure.locator(".aws-svg-node image").count() >= 6);
+    const image = library.locator(".aws-library-detail-heading img");
+    await image.evaluate((img) => img.decode());
+    assert.match(await image.getAttribute("src"), /releases\/practice-test\/assets\/aws-icons\/services\/ec2.svg$/);
+    const expand = figure.getByRole("button", { name: /Ampliar diagrama/ });
+    await expand.press("Enter");
+    assert.ok(await figure.getByRole("dialog").locator("svg").isVisible());
+    await page.keyboard.press("Escape");
+    assert.equal(await expand.evaluate((button) => button === document.activeElement), true);
     const desktops = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
       steps.map((step) => step.getBoundingClientRect().top));
     assert.ok(desktops.length > 1);
@@ -1300,7 +1329,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.ok(await library.getByRole("navigation", { name: "Navegar entre serviços" }).getByRole("link").count() > 0);
     await page.goBack();
     await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
-    await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
+    await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "CLF-C02", exact: true }).click();
     assert.equal(studyRoute(), "clf-c02");
     assert.equal(await search.inputValue(), "amazon EC2");
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "compute");
@@ -1328,9 +1357,10 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
         steps.map((step) => step.getBoundingClientRect().top));
       assert.equal(new Set(mobile).size, mobile.length, "percurso empilhado nas telas móveis");
       assert.ok(c.calls.every((call) => !call.endsWith("/report")));
-      await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Biblioteca AWS" }).click();
+      await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "CLF-C02", exact: true }).click();
       await library.getByRole("heading", { name: "AWS Certified Cloud Practitioner" }).waitFor();
-      await library.locator(".aws-library-more-categories summary").click();
+      await library.getByRole("button", { name: "Lista agrupada", exact: true }).click();
+      assert.equal(await library.locator(".aws-library-grouped a").count(), 111);
       assert.equal(await fits(), true, JSON.stringify(options));
       const invalid = new URL(page.url());
       invalid.searchParams.set("biblioteca", "clf-c02/servico-inexistente");
@@ -1344,11 +1374,34 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
   }
 });
 
+test("VPC exibe o SVG versionado em ambos os temas e alternativa textual", async () => {
+  const c = await open({ cohorts: false, libraryPath: "clf-c02/vpc" }), { page } = c;
+  try {
+    const figure = page.locator('.aws-diagram[data-layout="drawio"]');
+    await figure.waitFor();
+    for (const theme of ["light", "dark"]) {
+      await page.getByLabel("Aparência").selectOption(theme);
+      const artwork = figure.locator(`.aws-svg-export-${theme}`);
+      assert.ok(await artwork.isVisible());
+      const url = await artwork.getAttribute("href");
+      assert.equal(new URL(url).pathname, `${prefix}assets/aws-diagrams/vpc-${theme}.svg`);
+      const response = await page.request.get(url);
+      assert.equal(response.status(), 200);
+      assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
+    }
+    await figure.getByText("Descrição do diagrama", { exact: true }).press("Enter");
+    assert.ok(await figure.getByText(/Instância EC2 A → NAT gateway A/).isVisible());
+    assert.deepEqual(c.errors, []);
+    assert.deepEqual(c.external, []);
+  } finally { await c.close(); }
+});
+
 test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos", async () => {
   const c = await open({ catalog: true }), { page } = c;
   try {
     const library = page.locator(".aws-library-page");
     await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+    await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
     const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
     await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await library.locator(".aws-library-domain-card").first().waitFor();

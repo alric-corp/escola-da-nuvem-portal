@@ -33,6 +33,8 @@ python3 -B scripts/build_frontend.py
 python3 -m http.server 8080 --bind 127.0.0.1 --directory frontend/dist
 ```
 
+O build da Biblioteca usa o pacote AWS Architecture Icons fixado e verifica o SHA-256. O primeiro build adquire o pacote via HTTPS com `curl`. Para um build offline, aponte `AWS_ARCHITECTURE_ICON_PACKAGE` para o ZIP oficial da versão registrada. [Seleção, termos e manutenção](../docs/biblioteca-aws-visual-v2.md)
+
 Acesse **http://localhost:8080/?demo=1**. A demonstração usa dados fictícios e permite alternar entre aluno e instrutor. Não acessa a AWS, não publica CSVs e não altera dados. Para ver a página de entrada, acesse a raiz sem `?demo=1`. Não abra `index.html` por `file://`: os módulos e a configuração precisam de HTTP.
 
 O build usa Python e Node para validar os vínculos de estudo e gerar um índice compacto. Ele dispensa dependências npm e publica apenas os arquivos web previstos para `frontend/dist`. A demonstração só é ativada em localhost/loopback para desenvolvimento; a entrada publicada exige login, sem acesso de convidado nem link de demonstração.

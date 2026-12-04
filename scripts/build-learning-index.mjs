@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { fundamentals } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
@@ -98,5 +98,12 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   } else {
     const { content, questions } = index;
     writeFileSync(process.argv[2], JSON.stringify({ content, questions }) + "\n");
+    if (process.argv[3]) {
+      const { cards } = JSON.parse(readFileSync(process.argv[4], "utf8"));
+      const counts = { [certification.id]: {
+        fundamentals: fundamentals.length, comparisons: comparisons.length, flashcards: cards.length,
+      } };
+      writeFileSync(process.argv[3], `export const librarySectionCounts = ${JSON.stringify(counts)};\n`);
+    }
   }
 }
