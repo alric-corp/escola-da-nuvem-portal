@@ -7,7 +7,10 @@ export const practiceExamPath = (exam) => [exam.certificationId, exam.difficulty
 export function practiceHref(path, current = location.href) {
   const url = new URL(current);
   if (path === null) url.searchParams.delete(queryKey);
-  else url.searchParams.set(queryKey, path);
+  else {
+    url.searchParams.set(queryKey, path);
+    url.searchParams.delete("biblioteca");
+  }
   url.hash = "";
   return url.pathname + url.search;
 }

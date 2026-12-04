@@ -147,6 +147,7 @@ export const icon = (name, size = 20) =>
     {
       grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
       book: '<path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H3zM21 4h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-2h5z"/>',
+      library: '<path d="M3 4h4v16H3zM10 4h4v16h-4zM17 5l3-1 4 15-4 1z"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
       upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
       users:
@@ -319,6 +320,7 @@ export function pageLabel() {
       activities: "Minhas atividades",
       "course-guide": "Guia do curso",
       practice: "Simulados AWS",
+      "aws-library": "Biblioteca AWS",
       "student-pending": "Pendências do aluno",
       "reminders-batch": "Lembretes em lote",
       "activity-overview": "Visão por atividade",
