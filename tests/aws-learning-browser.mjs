@@ -1,0 +1,395 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { practiceExamById } from "../frontend/practice-content.js";
+import { finishPractice, freshPractice, practiceKey, practiceResult, questionById, startPractice } from "../frontend/practice.js";
+import { practiceExamPath } from "../frontend/practice-navigation.js";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const dist = path.resolve("frontend/dist");
+const release = "/releases/aprendizagem-teste/";
+const email = "aluna@example.test";
+const exam = practiceExamById("clf-c02-65-v1");
+const modelKey = practiceKey(email, exam.id);
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
+  ".png": "image/png", ".css": "text/css", ".woff2": "font/woff2" };
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(release)) return response.writeHead(404).end();
+  const file = path.resolve(dist, pathname.slice(release.length) || "index.html");
+  if (!file.startsWith(dist + path.sep)) return response.writeHead(403).end();
+  try {
+    const content = await readFile(file);
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" }).end(content);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+let browser, origin;
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const practiceUrl = () => origin + release + "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+const libraryUrl = (biblioteca) => origin + release + "?" + new URLSearchParams({ biblioteca });
+const recommendations = (scope) => scope.getByRole("region", { name: "Reforce seu conhecimento" });
+const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
+const relatedPractice = (page) => page.getByRole("region", { name: "Pratique este conhecimento" });
+const evidence = process.env.AWS_LEARNING_EVIDENCE;
+const questionSection = (page, id) => page.locator(`section.practice-question[data-practice-item="${id}"]`);
+const serialized = (page) => page.evaluate((key) => localStorage.getItem(key), modelKey);
+const model = async (page) => JSON.parse(await serialized(page));
+const correct = (id) => questionById(id, exam.id).correct;
+const wrong = (id) => questionById(id, exam.id).options.filter((option) => !correct(id).includes(option.id))
+  .slice(0, correct(id).length).map(({ id: optionId }) => optionId);
+
+async function capture(name, target, viewport = false) {
+  if (!evidence) return;
+  await mkdir(evidence, { recursive: true });
+  if (viewport) {
+    await target.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await target.page().screenshot({ path: path.join(evidence, name + ".png"), animations: "disabled" });
+    return;
+  }
+  await target.screenshot({ path: path.join(evidence, name + ".png"), animations: "disabled" });
+}
+
+function fixture(questionIds, { mode = "study", attempts = [] } = {}) {
+  const entry = freshPractice(exam.id);
+  const startedAt = Date.now() - 60000;
+  for (const [index, answers] of attempts.entries()) {
+    const time = startedAt - (attempts.length - index) * 600000;
+    assert.equal(startPractice(entry, { questionIds, mode, shuffle: false }, time, () => 0.999), true);
+    Object.assign(entry.current.answers, answers);
+    finishPractice(entry, time + 60000);
+  }
+  if (!attempts.length) assert.equal(startPractice(entry, { questionIds, mode, shuffle: false }, startedAt, () => 0.999), true);
+  return entry;
+}
+
+async function open(t, { entry = null, width = 1440, height = 1000, colorScheme = "light", zoom = 1, omitLearning = false, freeze = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
+  const errors = [], external = [];
+  context.on("page", (tab) => tab.on("pageerror", (error) => errors.push(error.message)));
+  const page = await context.newPage();
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+  });
+
+  if (freeze) {
+    const now = Date.now();
+    await page.clock.install({ time: now - 10000 });
+    await page.clock.pauseAt(now);
+  }
+  if (zoom !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
+  }
+  // Só a aba inicial recebe o fixture. As outras abas leem o mesmo localStorage do navegador.
+  await page.addInitScript(({ modelKey, entry }) => {
+    if (!localStorage.getItem("avanca.session")) {
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "aprendizagem-teste", expires: Date.now() + 86400000 }));
+    }
+    if (entry && !localStorage.getItem(modelKey)) localStorage.setItem(modelKey, JSON.stringify(entry));
+  }, { modelKey, entry });
+
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) { external.push(url.href); return route.abort(); }
+    if (url.pathname === release + "config.json") return route.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (omitLearning && url.pathname === release + "data/aws-learning/learning-index.json") {
+      const index = JSON.parse(await readFile(path.join(dist, "data/aws-learning/learning-index.json"), "utf8"));
+      delete index.questions[exam.id];
+      return route.fulfill({ json: index });
+    }
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname === "/api/me") return route.fulfill({ json: { email, roles: ["student"] } });
+    if (url.pathname === "/api/cohorts") return route.fulfill({ json: { cohorts: [{ code: "DEMO101", canTeach: false }] } });
+    if (url.pathname.endsWith("/report")) return route.fulfill({ json: {
+      cohort: "DEMO101", thresholds: { kc: 70, lab: 95 }, publication: { id: "demo", publishedAt: "2026-11-01T12:00:00Z" },
+      student: { id: "100", name: "Aluna Teste", email, kc: 80, lab: 90, completed: 1, pending: 0, progress: 100, activities: [] },
+      students: [], activities: [], history: [],
+    } });
+    return route.fulfill({ status: 404, json: { error: "Rota de teste indisponível" } });
+  });
+  return { page, context };
+}
+
+async function resume(page) {
+  await page.goto(practiceUrl());
+  await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
+  await page.locator("#practice-question-title").waitFor();
+}
+
+async function select(page, options) {
+  for (const option of options) await page.locator("#practice-option-" + option).check();
+}
+async function confirm(page) {
+  await page.getByRole("button", { name: "Confirmar resposta", exact: true }).click();
+  await recommendations(page).waitFor();
+}
+async function next(page) {
+  await page.getByRole("button", { name: "Próxima questão", exact: true }).click();
+}
+async function finish(page) {
+  await page.getByRole("button", { name: "Revisar e concluir tentativa", exact: true }).click();
+  await page.getByRole("button", { name: "Concluir e ver resultado", exact: true }).click();
+  await plan(page).waitFor();
+}
+
+test("Na prática, confirmação libera os três tipos de recomendação em acertos e erros", async (t) => {
+  const { page } = await open(t, { entry: fixture([43, 45]) });
+  await resume(page);
+  await select(page, correct(43));
+  assert.equal(await recommendations(page).count(), 0);
+  await confirm(page);
+  const items = recommendations(page);
+  await page.getByRole("heading", { name: "Resposta correta", exact: true }).waitFor();
+  assert.match(await items.innerText(), /levou ao acerto/);
+  assert.deepEqual(await items.locator("[data-learning-type]").allTextContents(), ["Serviço AWS", "Fundamento", "Comparação"]);
+  assert.equal(await items.getByRole("link").count(), 3);
+  await capture("01-resposta-correta", questionSection(page, 43));
+  await capture("03-tres-tipos", items);
+  await next(page);
+  await select(page, wrong(45));
+  assert.equal(await recommendations(page).count(), 0);
+  await confirm(page);
+  await page.getByRole("heading", { name: "Vamos revisar esta questão", exact: true }).waitFor();
+  assert.match(await recommendations(page).innerText(), /entender a resposta/);
+  await capture("02-resposta-incorreta", questionSection(page, 45));
+});
+
+test("Um link de estudo em outra aba conserva tentativa, relógio, idioma, dica e marcação", async (t) => {
+  const { page, context } = await open(t, { entry: fixture([43, 45]), freeze: true });
+  await resume(page);
+  await page.getByRole("button", { name: "Dica", exact: true }).click();
+  await page.locator("#practice-language").click();
+  await page.getByRole("button", { name: "Marcar para revisar", exact: true }).click();
+  const prompt = page.locator("#practice-question-title");
+  const order = () => page.locator(".practice-options input").evaluateAll((inputs) => inputs.map((input) => input.value));
+  const originalOrder = await order();
+  await select(page, correct(43));
+  await confirm(page);
+  const before = await serialized(page);
+  const beforeAttempt = JSON.parse(before).current;
+  const currentQuestion = await prompt.innerText();
+  const beforeTimer = await page.locator("#practice-clock").innerText();
+  const comparison = recommendations(page).getByRole("link", { name: /SNS.*SQS.*EventBridge/ });
+  assert.equal(await comparison.getAttribute("target"), "_blank");
+  assert.match(await comparison.getAttribute("rel"), /noopener/);
+  const [tab] = await Promise.all([context.waitForEvent("page"), comparison.press("Enter")]);
+  await tab.getByRole("heading", { level: 1, name: /SNS.*SQS.*EventBridge/ }).waitFor();
+  const url = new URL(tab.url());
+  assert.equal(url.pathname, release);
+  assert.equal(url.searchParams.get("biblioteca"), "clf-c02/comparador/mensageria-e-eventos");
+  assert.deepEqual([...url.searchParams.keys()], ["biblioteca"]);
+  assert.equal(await tab.evaluate(() => window.opener), null);
+  assert.equal(await serialized(tab), before);
+  assert.equal(await serialized(page), before);
+
+  await page.clock.fastForward(3000);
+  assert.notEqual(await page.locator("#practice-clock").innerText(), beforeTimer);
+  assert.equal(await prompt.innerText(), currentQuestion);
+  assert.equal(await prompt.getAttribute("lang"), "en");
+  assert.ok(await prompt.locator("mark").count() > 0);
+  assert.equal(await page.getByRole("button", { name: "Dica", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("button", { name: "Marcada para revisar", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await order(), originalOrder);
+  assert.equal(await page.locator(".practice-focus").count(), 1);
+  assert.equal(practiceResult((await model(page)).current).correct, 1);
+  assert.deepEqual((await model(page)).current, beforeAttempt);
+
+  await next(page);
+  await select(page, wrong(45));
+  const newer = await serialized(page);
+  assert.notEqual(newer, before);
+  await tab.reload();
+  await relatedPractice(tab).waitFor();
+  assert.equal(await serialized(tab), newer);
+  await tab.close();
+  assert.equal(await serialized(page), newer);
+  assert.equal((await model(page)).current.deadline, beforeAttempt.deadline);
+  await confirm(page);
+});
+
+test("Uma aba de consulta que vence o prazo conserva o progresso mais recente da tentativa", async (t) => {
+  const { page, context } = await open(t, { entry: fixture([43, 45]), freeze: true });
+  await resume(page);
+  await select(page, correct(43));
+  await confirm(page);
+
+  const reader = await context.newPage();
+  const clockAt = await page.evaluate(() => Date.now());
+  await reader.clock.install({ time: clockAt - 10000 });
+  await reader.clock.pauseAt(clockAt);
+  await reader.goto(libraryUrl("clf-c02/sqs"));
+  const reverse = relatedPractice(reader);
+  await reverse.waitFor();
+  const back = reverse.locator(`[data-practice-route="${practiceExamPath(exam)}"]`);
+  if (!await back.isVisible()) await reverse.locator("details > summary").click();
+  await back.click();
+  await reader.getByRole("button", { name: "Continuar simulado", exact: true }).waitFor();
+  const cached = await serialized(reader);
+  assert.equal(await reader.locator(".practice-focus").count(), 0);
+
+  await next(page);
+  await page.locator("#practice-language").click();
+  await page.getByRole("button", { name: "Marcar para revisar", exact: true }).click();
+  await select(page, wrong(45));
+  await confirm(page);
+  const latest = (await model(page)).current;
+  assert.notEqual(await serialized(reader), cached);
+
+  const advancePastDeadline = async (tab) => {
+    const now = await tab.evaluate(() => Date.now());
+    await tab.clock.fastForward(latest.deadline - now + 1500);
+  };
+  await advancePastDeadline(reader);
+  const expired = { ...latest, completedAt: latest.deadline, timedOut: true };
+  assert.deepEqual((await model(reader)).current, expired);
+  assert.deepEqual((await model(reader)).history, [expired]);
+  assert.equal(await serialized(page), await serialized(reader));
+
+  await advancePastDeadline(page);
+  await plan(page).waitFor();
+  assert.deepEqual((await model(page)).history, [expired]);
+  assert.equal(await serialized(page), await serialized(reader));
+});
+
+test("O exame mantém o feedback oculto até a entrega e distingue erros de incompletas no plano", async (t) => {
+  const { page } = await open(t, { entry: fixture([43, 1, 10, 13, 45], { mode: "exam" }) });
+  await resume(page);
+  await select(page, wrong(43));
+  await page.getByRole("heading", { name: "Simulado em andamento" }).waitFor();
+  assert.equal(await recommendations(page).count(), 0);
+  assert.equal(await plan(page).count(), 0);
+  assert.equal(await page.locator("#practice-check-answer").count(), 0);
+  assert.equal(await page.locator(".practice-option-feedback").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Dica", exact: true }).count(), 0);
+  await capture("04-exame-sem-recomendacoes", page.locator("#practice-question-title"), true);
+  await next(page);
+  await select(page, [correct(1)[0]]);
+  await next(page);
+  await select(page, wrong(10));
+  await next(page);
+  await select(page, wrong(13));
+  await next(page);
+  await select(page, correct(45));
+  assert.equal(await recommendations(page).count(), 0);
+  await finish(page);
+  await page.getByRole("heading", { name: "1 de 5 questões corretas" }).waitFor();
+  const resultado = await plan(page).innerText();
+  assert.match(resultado, /3 respostas incorretas/);
+  assert.match(resultado, /1 questão sem resposta completa/);
+  assert.match(resultado, /2 erros relacionados/);
+  assert.equal(await plan(page).getByRole("link").count(), 2);
+  assert.equal(await plan(page).getByRole("link", { name: /Benefícios da computação em nuvem/ }).count(), 0);
+  await capture("05-plano-revisao", plan(page));
+
+  const reviewed = page.locator('details[data-practice-item="43"]');
+  await reviewed.locator("summary").click();
+  const study = recommendations(reviewed);
+  await study.waitFor();
+  assert.equal(await study.getByRole("link").count(), 3);
+  await page.locator("#practice-language").click();
+  assert.equal(await reviewed.locator("[data-practice-prompt]").getAttribute("lang"), "en");
+  assert.equal(await study.getByRole("link").count(), 3);
+});
+
+test("As três áreas da Biblioteca listam simulados por nível sem iniciar tentativa", async (t) => {
+  const { page } = await open(t);
+  const references = [
+    ["clf-c02/sqs", "06-ficha-servico"],
+    ["clf-c02/fundamentos/integracao-e-eventos", "07-fundamento"],
+    ["clf-c02/comparador/mensageria-e-eventos", "08-comparacao"],
+  ];
+  for (const [reference, image] of references) {
+    await page.goto(libraryUrl(reference));
+    const reverse = relatedPractice(page);
+    await reverse.waitFor();
+    assert.match(await reverse.innerText(), /CLF-C02 · (Fácil|Intermediário|Difícil|Muito difícil)/);
+    assert.match(await reverse.innerText(), /\d+ (questão relacionada|questões relacionadas)/);
+    const links = reverse.getByRole("link");
+    assert.ok(await links.count() > 0);
+    const link = links.first();
+    await capture(image, reverse, true);
+    const dest = new URL(await link.getAttribute("href"), page.url());
+    assert.equal(dest.pathname, release);
+    assert.equal(dest.searchParams.has("biblioteca"), false);
+    assert.match(dest.searchParams.get("simulados"), /^clf-c02\/(easy|intermediate|hard|very-hard)\/.+-v1$/);
+    await link.press("Enter");
+    await page.getByRole("heading", { name: "Suas tentativas", exact: true }).waitFor();
+    assert.equal(await page.locator(".practice-focus").count(), 0);
+    assert.equal(await serialized(page), null);
+    assert.equal(await recommendations(page).count(), 0);
+  }
+});
+
+test("Histórico mantém pontuação e revisão com 100% de acertos ou sem vínculos de uma versão", async (t) => {
+  const entry = fixture([43], { attempts: [{ 43: correct(43) }, { 43: wrong(43) }] });
+  const perfect = await open(t, { entry });
+  await perfect.page.goto(practiceUrl());
+  await perfect.page.locator(`[data-practice-action="open-result"][data-practice-value="${entry.history[1].id}"]`).click();
+  await plan(perfect.page).waitFor();
+  assert.match(await plan(perfect.page).innerText(), /acertou todas/);
+  assert.equal(await plan(perfect.page).getByRole("link").count(), 0);
+  await perfect.page.getByRole("heading", { name: "1 de 1 questões corretas" }).waitFor();
+
+  const legacy = await open(t, { entry, omitLearning: true });
+  await legacy.page.goto(practiceUrl());
+  await legacy.page.locator(`[data-practice-action="open-result"][data-practice-value="${entry.history[0].id}"]`).click();
+  await plan(legacy.page).waitFor();
+  assert.match(await plan(legacy.page).innerText(), /versão sem vínculo/);
+  assert.equal(await plan(legacy.page).getByRole("link").count(), 0);
+  await legacy.page.getByRole("heading", { name: "0 de 1 questões corretas" }).waitFor();
+  const review = legacy.page.locator('details[data-practice-item="43"]');
+  await review.locator("summary").click();
+  assert.match(await recommendations(review).innerText(), /recomendações desta versão.*indisponíveis/);
+  assert.equal(await review.locator(".practice-option-feedback").count(), 4);
+});
+
+test("Recomendações são legíveis no mobile, na ampliação de texto e nos temas do portal", async (t) => {
+  const { page } = await open(t, { entry: fixture([43]), width: 320, height: 820, zoom: 2, colorScheme: "dark" });
+  await resume(page);
+  await select(page, correct(43));
+  await confirm(page);
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), "32px");
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+  assert.ok(await fits());
+  const appearance = page.getByLabel("Aparência");
+  await appearance.selectOption("light");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  assert.ok(await fits());
+  await appearance.selectOption("system");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.ok(await fits());
+  await finish(page);
+  assert.ok(await fits());
+  await page.addStyleTag({ content: ':root { --font-ui: Verdana, "DejaVu Sans", sans-serif; }' });
+  await page.getByRole("button", { name: "Todas (1)", exact: true }).click();
+  const review = page.locator('details[data-practice-item="43"]');
+  await review.locator("summary").click();
+  await recommendations(review).waitFor();
+  assert.ok(await fits());
+  if (evidence) {
+    const mobile = await open(t, { entry: fixture([43]), width: 390, height: 960 });
+    await resume(mobile.page);
+    await select(mobile.page, correct(43));
+    await confirm(mobile.page);
+    await capture("09-mobile", recommendations(mobile.page), true);
+  }
+});

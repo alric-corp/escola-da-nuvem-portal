@@ -1,0 +1,93 @@
+import { defaultPracticeExamId, practiceExamById, practiceExams, practiceLevels } from "./practice-content.js";
+import { questionById, sameAnswers } from "./practice.js";
+
+const types = {
+  s: { label: "Serviço AWS", icon: "grid" },
+  f: { label: "Fundamento", icon: "book" },
+  c: { label: "Comparação", icon: "network" },
+};
+const levelById = new Map(practiceLevels.map((level) => [level.id, level]));
+const existingVersion = (examId) => practiceExamById(examId ?? defaultPracticeExamId)?.bankId;
+const stableOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+export function createLearningIndex({ content, questions }, exams = practiceExams) {
+  const entries = new Map(Object.entries(content).map(([key, [title, summary, path]]) => [
+    key, { key, title, summary, path, ...types[key[0]] },
+  ]));
+  const associations = new Map(Object.entries(questions).map(([bank, rows]) => [
+    bank, new Map(Object.entries(rows).map(([id, [primary, supplementary]]) => [Number(id), { primary, supplementary }])),
+  ]));
+  const practiceByContent = new Map();
+  for (const exam of exams.filter(({ available }) => available)) {
+    const refs = new Map();
+    const bank = associations.get(exam.bankId);
+    for (const { id } of exam.questions) {
+      const row = bank?.get(id);
+      if (!row) continue;
+      for (const key of [...row.primary, ...row.supplementary]) refs.set(key, (refs.get(key) || 0) + 1);
+    }
+    for (const [key, count] of refs) {
+      if (!practiceByContent.has(key)) practiceByContent.set(key, []);
+      practiceByContent.get(key).push({ exam, count, level: levelById.get(exam.difficultyId) });
+    }
+  }
+  for (const list of practiceByContent.values()) list.sort((a, b) =>
+    b.count - a.count || a.level.order - b.level.order || stableOrder(a.exam.id, b.exam.id));
+
+  function recommendations(examId, id) {
+    const row = associations.get(existingVersion(examId))?.get(id);
+    if (!row) return [];
+    // Conserve o foco principal e dê preferência à comparação entre os complementos.
+    const complementary = [...row.supplementary].sort((a, b) => Number(b[0] === "c") - Number(a[0] === "c"));
+    const focus = row.primary.slice(0, 3);
+    if (focus.length === 3 && complementary[0]?.startsWith("c:") && !focus.some((key) => key[0] === "c"))
+      focus[2] = complementary[0];
+    const selected = [...new Set([...focus, ...complementary])].slice(0, 3);
+    return selected.map((key) => ({
+      ...entries.get(key), relevance: row.primary.includes(key) ? "Principal" : "Complementar",
+    }));
+  }
+
+  function reviewPlan(attempt) {
+    const findings = new Map();
+    const examId = attempt.examId ?? defaultPracticeExamId;
+    const bank = associations.get(existingVersion(examId));
+    let incomplete = 0, incorrect = 0, unmatched = 0;
+    for (const id of attempt.questionIds) {
+      const question = questionById(id, examId);
+      if (!question) continue;
+      const answers = attempt.answers[id] || [];
+      if (answers.length !== question.correct.length) { incomplete++; continue; }
+      if (sameAnswers(question, answers)) continue;
+      incorrect++;
+      const row = bank?.get(id);
+      if (!row) { unmatched++; continue; }
+      for (const key of [...row.primary, ...row.supplementary]) {
+        if (!findings.has(key)) findings.set(key, { ...entries.get(key), primary: 0, ids: new Set() });
+        const finding = findings.get(key);
+        finding.ids.add(id);
+        if (row.primary.includes(key)) finding.primary++;
+      }
+    }
+    // Reúna erros equiparáveis antes de listar fichas isoladas sobre o mesmo assunto.
+    const band = ({ primary, ids, key }) => {
+      if (primary > 1) return 0;
+      if (ids.size > 1 && key[0] !== "s") return 1;
+      return primary ? 2 : 3;
+    };
+    const ranked = [...findings.values()].sort((a, b) =>
+      band(a) - band(b) || b.primary - a.primary || b.ids.size - a.ids.size ||
+      Number(b.key[0] === "c") - Number(a.key[0] === "c") || stableOrder(a.key, b.key));
+    const covered = new Set();
+    const items = [];
+    for (const item of ranked) {
+      if ([...item.ids].every((id) => covered.has(id))) continue;
+      for (const id of item.ids) covered.add(id);
+      const { ids, primary, ...contentEntry } = item;
+      items.push({ ...contentEntry, count: ids.size, priority: primary > 1 ? "Alta" : primary ? "Principal" : "Complementar" });
+    }
+    return { incomplete, incorrect, unmatched, items };
+  }
+
+  return { recommendations, reviewPlan, relatedExams: (key) => practiceByContent.get(key) || [] };
+}
