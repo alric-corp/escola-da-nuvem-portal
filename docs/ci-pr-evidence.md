@@ -4,7 +4,7 @@ O CI completo roda apenas em `pull_request` para `main` (abertura, atualização
 
 No `push/main`, o deploy não repete as suítes: identifica o PR efetivamente integrado, consulta seu CI `pull_request` e os quatro jobs bem-sucedidos da mesma tentativa. Confere o SHA testado registrado pelos quatro passos contra o commit Git, seus pais (base + head do PR) e a árvore do commit integrado. A árvore inteira precisa coincidir. Se a base mudou mas a árvore integral é idêntica, o gate registra explicitamente essa equivalência; mudança de conteúdo bloqueia. O SHA da branch, do merge temporário e do merge final podem diferir; igualdade de nomes ou um artefato autodeclarado não substitui essas verificações.
 
-Se a base mudou e a árvore integrada difere da árvore testada, o deploy recusa: atualizar o PR e validar a combinação antes de integrar. Não existe segunda suíte oculta no deploy. A transição funciona no merge deste próprio PR, porque seu CI já registra os passos de checkout necessários.
+Se a base mudou e a árvore integrada difere da árvore testada, o deploy recusa. Para prevenir o bloqueio, atualize o PR aberto com a `main` e aguarde o CI da combinação antes de integrar. Após o merge, siga a recuperação do runbook. [Falhas e diagnóstico do deploy](../infra/FRONTEND-RELEASES.md#falhas-e-diagnóstico)
 
 Disparos manuais preservam inputs/aprovação externa de publicação e HEAD atual. Revisões antigas sem o novo passo podem usar exclusivamente a evidência histórica de CI `push/main` se o `ci.yml` daquela revisão realmente contém o gatilho legado. Esse caminho não autoriza a main nova sem evidência do PR. Baseline, releases antigas, hash OpenAPI e confirmação de rollback permanecem preservados.
 

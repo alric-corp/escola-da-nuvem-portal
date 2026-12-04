@@ -157,11 +157,13 @@ class CiPrApprovalTests(unittest.TestCase):
 
     def test_real_workflow_mismatched_tree_stops_before_build_oidc_or_put(self):
         github = FakeGitHub()
+        github.documents["final"]["parents"][0]["sha"] = "9" * 40
         github.documents["final"]["tree"]["sha"] = "9" * 40
         with tempfile.TemporaryDirectory() as tmp:
             run = Run(load_workflow(), AUTOMATIC, github, tmp)
             ok, executed, output = run.run_job("gate")
             self.assertFalse(ok)
             self.assertIn("árvore integrada", output)
+            self.assertIn("Abra um novo PR a partir da main atual e aguarde os quatro checks", output)
             self.assertEqual(run.context["needs.gate.outputs"], {})
             self.assertFalse(any("publish" in step or "configure-aws" in step for step in executed))

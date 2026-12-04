@@ -98,10 +98,10 @@ Cada checkout é explicitamente `github.sha` (merge temporário), verificado por
 a API de jobs registra SHA e número do PR no nome desse passo. O gate cruza isso com o commit Git (pais base/head)
 e a árvore inteira do merge final. SHA da branch, merge temporário e merge final podem diferir.
 
-Se a base mudou e o conteúdo integrado difere da árvore testada, o deploy bloqueia. Atualize o PR e rode seu CI antes da
-integração. Se a árvore integral é idêntica apesar da base diferente, o gate registra a equivalência; não existe uma segunda suíte completa escondida no deploy. O primeiro merge desta mudança
-já funciona pelo novo modelo, pois seu CI registra os checkouts. A concorrência do CI cancela somente
-execuções ultrapassadas do mesmo PR, nunca um deploy produtivo em andamento.
+Se a base mudou e a árvore integral é idêntica, o gate registra a equivalência. Se o conteúdo integrado
+difere da árvore testada, o deploy bloqueia. Para evitar a recusa, atualize o PR aberto com a `main`
+depois de outros merges, aguarde os quatro checks no novo checkout e confira a base antes de integrar.
+A concorrência do CI cancela somente execuções ultrapassadas do mesmo PR.
 
 Operações manuais mantêm suas aprovações e a prova do PR. Para uma revisão histórica cujo `ci.yml`
 ainda declarava `push/main`, aceita-se o CI histórico desse SHA com os quatro jobs success; a main
@@ -244,6 +244,7 @@ A volta da baseline ao **layout plano** não passa pela pipeline. O procedimento
 Acompanhe em Actions → *Deploy do frontend*: uma execução por push integrado na `main`, com evento `push`, sem repetir o CI. O resumo de cada job diz o que foi aprovado ou recusado.
 
 - **No gate ou no primeiro passo de um job**: o motivo está listado e nada mudou. Exemplos: CI vermelho, kill switch, `main` avançada, environment ou variables ausentes, chave AWS estática.
+- **Árvore integrada diferente do checkout testado**: abra um novo PR a partir da `main` atual com a correção pertinente e aguarde os quatro checks. Quando esse PR for integrado, o deploy terá evidência de CI para a versão combinada. A tentativa anterior continuará bloqueada, pois o merge e o checkout testado já foram registrados.
 - **No `build`**: validação offline, contra o publicado ou no Chromium. Nada mudou.
 - **Na publicação**: `AccessDenied` aponta para a role ou a policy; conflito, para um objeto existente com conteúdo diferente. Nada é sobrescrito, e o `index.html` não muda.
 - **Na ativação, antes da gravação do `index.html`**: o resumo diz "recusado; nada foi alterado".
