@@ -74,6 +74,7 @@ const libraryDefaults = {
 let libraryFilters = { ...libraryDefaults };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
+const learningModule = { load: () => import("./pages/aws-learning.js") };
 
 function saveContext() {
   if (!state.me || demo || state.studentView) return;
@@ -472,12 +473,17 @@ function fitFeedbackMessages() {
 function content(name) {
   // Informação geral autenticada: não depende da matrícula, de notas ou de uma consulta acadêmica bem-sucedida.
   if (state.view === "course-guide") return courseGuidePage();
-  if (state.view === "practice" && !state.studentView) return practicePage(practiceHandlers.view());
+  if (state.view === "practice" && !state.studentView) {
+    const ui = practiceHandlers.view();
+    const attempt = pendingLearningAttempt(ui);
+    if (attempt) loadLibraryModule(learningModule);
+    return practicePage(ui, learningModule.module);
+  }
   if (state.view === "aws-library" && !state.studentView) {
     return awsLibraryPage({
       ...resolveAwsLibraryRoute(awsLibraryPath(location.search)), ...libraryFilters,
       study: libraryStudy.module, studyError: libraryStudy.error,
-      comparator: libraryComparator.module, comparisonError: libraryComparator.error,
+      comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
     });
   }
   if (state.bootError) return errorPanel(state.bootError, "retry-boot");
@@ -1272,6 +1278,14 @@ function visitPractice(path, { push = false, entry, resultId } = {}) {
   focusPractice(destination || "heading");
 }
 
+function pendingLearningAttempt(ui) {
+  if (ui?.screen === "result")
+    return ui.model?.history.find(({ id }) => id === ui.reviewId) || ui.model?.current;
+  const attempt = ui?.model?.current;
+  if (ui?.screen === "attempt" && attempt?.mode === "study" && attempt.checked.includes(attempt.questionIds[attempt.index]))
+    return attempt;
+}
+
 async function loadLibraryModule(entry) {
   if (entry.module || entry.loading) return;
   entry.loading = true;
@@ -1287,7 +1301,13 @@ async function loadLibraryModule(entry) {
 }
 
 function refreshLibraryModule(entry) {
-  if (!state.me || state.view !== "aws-library" || state.studentView || state.classReport) return;
+  if (!state.me || state.studentView || state.classReport) return;
+  if (entry === learningModule) {
+    if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
+    else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
+    return;
+  }
+  if (state.view !== "aws-library") return;
   const { comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   if (entry === libraryComparator && comparison === undefined) {
     // Acrescenta os links à ficha corrente sem recriar o título nem mudar o foco.
@@ -1306,6 +1326,7 @@ function loadAwsLibraryStudy() {
   const { comparison, foundation, service } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   if (comparison === undefined) loadLibraryModule(libraryStudy);
   if (comparison !== undefined || foundation || service) loadLibraryModule(libraryComparator);
+  if (comparison || foundation || service) loadLibraryModule(learningModule);
 }
 
 function visitAwsLibrary(path, { push = false } = {}) {

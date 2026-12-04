@@ -3,6 +3,7 @@ import argparse
 import json
 import pathlib
 import shutil
+import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
@@ -10,6 +11,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "pages/history.js", "pages/import.js", "pages/access.js", "pages/activities-overview.js",
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
           "practice.js", "practice-content.js", "practice-navigation.js", "practice-catalog.js", "practice-focus.js", "pages/practice.js", "handlers/practice.js",
+          "aws-learning.js", "pages/aws-learning.js", "aws-learning.css", "data/aws-learning/learning-index.json",
           "aws-library-navigation.js", "aws-library.css", "pages/aws-library.js", "pages/aws-fundamentals.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
@@ -60,7 +62,12 @@ def main():
     # Retirar também a cópia de um build anterior: o pacote atual não oferece
     # mais a apresentação, sem tocar em releases históricas já publicadas.
     (dest / "documents" / "aula-inaugural-regras-curso.pptx").unlink(missing_ok=True)
+    learning_index = "data/aws-learning/learning-index.json"
+    (dest / learning_index).parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", dest / learning_index], check=True)
     for name in FILES:
+        if name == learning_index:
+            continue
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "frontend" / name, dest / name)
     (dest / "config.json").write_text(json.dumps(config, indent=2) + "\n")

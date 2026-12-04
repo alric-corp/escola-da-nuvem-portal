@@ -31,12 +31,32 @@ function save(model = state.practice?.model) {
 }
 
 function expireModel(ui, model) {
-  if (!expirePractice(model)) return false;
-  if (ui.model === model && ui.screen === "attempt") {
-    Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong", showHint: false });
+  const now = Date.now();
+  const before = model.current;
+  if (!before?.deadline || before.completedAt || now < before.deadline) return false;
+
+  // Outra aba pode ter avançado desde que esta abriu a página do simulado.
+  // Resolva a expiração com a versão mais recente antes de persistir o resultado.
+  if (!demo && !ui.storageError) {
+    try {
+      const serialized = localStorage.getItem(practiceKey(owner(), model.bank));
+      if (serialized) {
+        const latest = restorePractice(serialized, model.bank);
+        if (latest.current || JSON.parse(serialized)?.current === null) Object.assign(model, latest);
+      }
+    } catch { /* O estado em memória mantém o comportamento com armazenamento indisponível. */ }
   }
-  save(model);
-  return true;
+
+  const expired = expirePractice(model, now);
+  if (ui.model === model && ui.screen === "attempt") {
+    if (model.current?.completedAt) {
+      Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong", showHint: false });
+    } else if (model.current?.id !== before.id) {
+      Object.assign(ui, { screen: "exam", reviewId: "", confirm: "", showHint: false });
+    }
+  }
+  if (expired) save(model);
+  return expired || model.current !== before;
 }
 
 function modelFor(ui, examId) {

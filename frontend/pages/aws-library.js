@@ -246,7 +246,7 @@ function studyNavigation(certification, area) {
 export function awsLibraryPage({
   certification, service, foundation, unknown = false, query = "", category = "", essentials = false,
   foundationQuery = "", domain = "", study, studyError = false,
-  comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false,
+  comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning,
 }) {
   let content;
   if (unknown) {
@@ -274,5 +274,7 @@ export function awsLibraryPage({
   } else {
     content = service ? detailPage(certification, service, study, comparator) : catalogPage(certification, { query, category, essentials }, study);
   }
-  return `<div class="aws-library-page">${studyNavigation(certification, comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services")}${content}</div>`;
+  const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
+  const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
+  return `<div class="aws-library-page">${studyNavigation(certification, comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services")}${content}${practice}</div>`;
 }
