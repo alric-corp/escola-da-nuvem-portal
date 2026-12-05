@@ -79,7 +79,7 @@ test("logout durante renovação não reabre sessão", async () => {
   let complete;
   globalThis.fetch = () => new Promise((resolve) => { complete = resolve; });
   const request = validSession(config);
-  clearSession();
+  await clearSession();
   complete({ ok: true, json: async () => ({ access_token: "late", expires_in: 900 }) });
   assert.equal(await request, null);
   assert.equal(session(), null);
@@ -121,27 +121,33 @@ test("retoma detalhe da Biblioteca após login e preserva a retomada dos Simulad
     [{ libraryPath: "clf-c02/ec2", practicePath: null }, { libraryPath: "clf-c02/ec2" }],
     [{ practicePath: "clf-c02" }, "clf-c02"],
   ]) {
+    data.clear();
     localStorage.setItem("avanca.oauth", JSON.stringify({ created: Date.now(), state: "state", nonce: "nonce", verifier: "verifier", ...study }));
     assert.deepEqual(await callback(config), expected);
     assert.equal(localStorage.getItem("avanca.oauth"), null);
   }
 });
 
-test("um callback OAuth atrasado preserva o login já concluído em outra aba", async (t) => {
-  clearSession();
+test("um callback OAuth atrasado preserva a conta nova ou o logout após a troca de conta", async (t) => {
   globalThis.location = { search: "?code=code&state=state", pathname: "/" };
   globalThis.history = { replaceState() {} };
   t.after(() => { delete globalThis.location; delete globalThis.history; });
-  localStorage.setItem("avanca.oauth", JSON.stringify({ created: Date.now(), state: "state", nonce: "nonce", verifier: "verifier" }));
   let complete;
   t.mock.method(globalThis, "fetch", () => new Promise((resolve) => { complete = resolve; }));
-  const exchange = callback(config);
-  const other = { ...expired, accessToken: "outra-conta", refreshToken: "outra-renovacao" };
-  store(other);
-  complete(Response.json({
-    id_token: "test." + btoa(JSON.stringify({ nonce: "nonce", aud: "client" })) + ".test",
-    access_token: "atrasado", refresh_token: "refresh", expires_in: 900,
-  }));
-  await assert.rejects(exchange, /sessão mudou/);
-  assert.deepEqual(session(), other);
+  for (const signOut of [false, true]) {
+    data.clear();
+    localStorage.setItem("avanca.oauth", JSON.stringify({
+      created: Date.now(), state: "state", nonce: "nonce", verifier: "verifier", generation: null,
+    }));
+    const exchange = callback(config);
+    const other = { ...expired, accessToken: "outra-conta", refreshToken: "outra-renovacao", sessionId: "outro-login" };
+    store(other);
+    if (signOut) await clearSession();
+    complete(Response.json({
+      id_token: "test." + btoa(JSON.stringify({ nonce: "nonce", aud: "client" })) + ".test",
+      access_token: "atrasado", refresh_token: "refresh", expires_in: 900,
+    }));
+    await assert.rejects(exchange, /sessão mudou/);
+    assert.deepEqual(session(), signOut ? null : other);
+  }
 });

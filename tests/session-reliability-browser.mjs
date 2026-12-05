@@ -19,7 +19,8 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const origin = "http://127.0.0.1:" + server.address().port;
-const config = { apiUrl: origin + "/api", authDomain: origin, userPoolClientId: "client", redirectUri: origin + "/", scopes: ["openid"] };
+const config = { apiUrl: origin + "/api", authDomain: origin, userPoolClientId: "client", redirectUri: origin + "/",
+  logoutUri: origin + "/", scopes: ["openid"] };
 const browser = await chromium.launch();
 after(async () => {
   await browser.close();
@@ -103,7 +104,38 @@ test("configuração indisponível no boot preserva a sessão e permite retomar 
   assert.equal((await savedSession(first)).refreshToken, saved.refreshToken);
 });
 
-test("dois logins em abas independentes preservam state, nonce e PKCE de cada retorno", { timeout: 20_000 }, async (t) => {
+test("logout em outra aba termina enquanto a renovação ainda aguarda o Cognito", { timeout: 15_000 }, async (t) => {
+  const { context, first } = await tabs(t, {
+    session: { accessToken: "acesso", refreshToken: "refresh", expires: Date.now() + 900_000 },
+  });
+  const second = await context.newPage();
+  await context.route(origin + "/logout?**", (route) => route.fulfill({ status: 302, headers: { location: config.logoutUri } }));
+  let arrived, finish;
+  const sent = new Promise((done) => { arrived = done; });
+  const response = new Promise((done) => { finish = done; });
+  await context.route(origin + "/oauth2/token", async (route) => {
+    arrived();
+    await response;
+    await route.fulfill({ json: { access_token: "atrasado", expires_in: 900 } });
+  });
+  await second.goto(origin);
+  await authorized(second).waitFor();
+  const renewal = first.evaluate(async (settings) => {
+    const auth = await import("/auth.js");
+    return auth.validSession(settings, auth.session());
+  }, config);
+  await sent;
+  await second.getByRole("button", { name: "Sair da conta" }).click();
+  await login(second).waitFor({ timeout: 5000 });
+  assert.equal(await savedSession(first), null);
+  finish();
+  assert.equal(await renewal, null);
+  assert.equal(await savedSession(first), null);
+});
+
+for (const signOut of [false, true]) test(
+  "um login antigo em outra aba perde a validade após " + (signOut ? "novo login seguido de logout" : "outro login concluído"),
+  { timeout: 20_000 }, async (t) => {
   const { context, first } = await tabs(t, {});
   const second = await context.newPage();
   await context.route(origin + "/oauth2/authorize?**", (route) => route.fulfill({ status: 204 }));
@@ -115,6 +147,10 @@ test("dois logins em abas independentes preservam state, nonce e PKCE de cada re
   }
   const firstFlow = await authorize(first), secondFlow = await authorize(second);
   assert.notEqual(firstFlow.get("state"), secondFlow.get("state"));
+  for (const [page, flow] of [[first, firstFlow], [second, secondFlow]]) {
+    const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("avanca.oauth")));
+    assert.deepEqual([saved.state, saved.nonce], [flow.get("state"), flow.get("nonce")]);
+  }
   const flows = { first: firstFlow, second: secondFlow };
   const exchanged = [];
   await context.route(origin + "/oauth2/token", (route) => {
@@ -128,9 +164,17 @@ test("dois logins em abas independentes preservam state, nonce e PKCE de cada re
     return route.fulfill({ json: { access_token: "acesso-" + code, expires_in: 900, refresh_token: "refresh-" + code,
       id_token: jwt({ aud: "client", nonce: flow.get("nonce") }) } });
   });
-  for (const [page, code, flow] of [[first, "first", firstFlow], [second, "second", secondFlow]]) {
-    await page.goto(origin + "/?" + new URLSearchParams({ code, state: flow.get("state") }));
-    await authorized(page).waitFor({ timeout: 6000 });
+  await second.goto(origin + "/?" + new URLSearchParams({ code: "second", state: secondFlow.get("state") }));
+  await authorized(second).waitFor({ timeout: 6000 });
+  const established = await savedSession(second);
+  if (signOut) {
+    await context.route(origin + "/logout?**", (route) => route.fulfill({ status: 302, headers: { location: origin + "/" } }));
+    await second.getByRole("button", { name: "Sair da conta" }).click();
+    await login(second).waitFor({ timeout: 6000 });
+    assert.equal(await savedSession(second), null);
   }
-  assert.deepEqual(exchanged, ["first", "second"]);
+  await first.goto(origin + "/?" + new URLSearchParams({ code: "first", state: firstFlow.get("state") }));
+  await first.getByText("A sessão mudou em outra aba. Atualize o portal para continuar.", { exact: true }).waitFor({ timeout: 5000 });
+  assert.deepEqual(await savedSession(first), signOut ? null : established);
+  assert.deepEqual(exchanged, ["second"]);
 });

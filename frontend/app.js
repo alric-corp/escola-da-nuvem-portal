@@ -1335,7 +1335,7 @@ function signOut() {
   studyJourney.reset();
   localStorage.removeItem("avanca.context");
   if (demo) location.assign("./");
-  else logout(config);
+  else return logout(config);
 }
 
 // Abas locais ao guia: não interferem nos parâmetros do callback OAuth nem criam uma nova rota.

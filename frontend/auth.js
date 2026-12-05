@@ -1,5 +1,7 @@
 export const sessionKey = "avanca.session";
 const flowKey = "avanca.oauth";
+const sessionEndKey = "avanca.session-ended";
+const sessionWriteLock = "avanca.session-write";
 const refreshLock = "avanca.session-refresh";
 const refreshMarginMs = 60_000;
 const refreshing = new Map();
@@ -9,6 +11,13 @@ const b64 = (bytes) =>
     .replaceAll("/", "_")
     .replace(/=+$/, "");
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+const changedLogin = "A sessão mudou em outra aba. Atualize o portal para continuar.";
+
+function withLock(name, task) {
+  const locks = globalThis.window?.navigator?.locks;
+  return locks?.request ? locks.request(name, task) : task();
+}
+
 export function parseSession(value) {
   try { return JSON.parse(value); }
   catch { return null; }
@@ -38,22 +47,37 @@ export function sameSession(first, second) {
 }
 
 export function discardSession(expected) {
-  const current = session();
-  if (!current) return true;
-  if (!sameSession(expected, current) || expected.accessToken !== current.accessToken ||
-      expected.refreshToken !== current.refreshToken) return false;
+  return withLock(sessionWriteLock, () => {
+    const current = session();
+    if (!current) return true;
+    if (!sameSession(expected, current) || expected.accessToken !== current.accessToken ||
+        expected.refreshToken !== current.refreshToken) return false;
+    endSession();
+    return true;
+  });
+}
+
+function generation() {
+  return session()?.sessionId ?? localStorage.getItem(sessionEndKey);
+}
+
+function endSession() {
   localStorage.removeItem(sessionKey);
-  return true;
+  // O marcador permite detectar um logout mesmo quando já não há credenciais armazenadas.
+  localStorage.setItem(sessionEndKey, random());
 }
 
 export function clearSession() {
-  localStorage.removeItem(sessionKey);
-  localStorage.removeItem(flowKey);
-  globalThis.sessionStorage?.removeItem(flowKey);
+  return withLock(sessionWriteLock, () => {
+    endSession();
+    localStorage.removeItem(flowKey);
+    globalThis.sessionStorage?.removeItem(flowKey);
+  });
 }
 export async function login(config) {
   if (!config.authDomain || !config.userPoolClientId)
     throw new Error("O acesso ao portal ainda está sendo preparado.");
+  const startedIn = generation();
   const verifier = random(),
     state = random(),
     nonce = random();
@@ -65,7 +89,8 @@ export async function login(config) {
   const params = new URLSearchParams(location.search);
   sessionStorage.setItem(
     flowKey,
-    JSON.stringify({ verifier, state, nonce, created: Date.now(), practicePath: params.get("simulados"), libraryPath: params.get("biblioteca"), journeyPath: params.get("jornada") }),
+    JSON.stringify({ verifier, state, nonce, created: Date.now(), generation: startedIn,
+      practicePath: params.get("simulados"), libraryPath: params.get("biblioteca"), journeyPath: params.get("jornada") }),
   );
   const url = new URL("/oauth2/authorize", config.authDomain);
   url.search = new URLSearchParams({
@@ -97,6 +122,8 @@ export async function callback(config) {
   else localStorage.removeItem(flowKey);
   if (params.has("error"))
     throw new Error("O login não foi concluído. Tente novamente.");
+  const startedIn = flow.generation ?? null;
+  if (startedIn !== generation()) throw new Error(changedLogin);
   const beforeExchange = session();
   const res = await fetch(new URL("/oauth2/token", config.authDomain), {
     method: "POST",
@@ -126,17 +153,15 @@ export async function callback(config) {
   // comum), todo login falhava, e o token acabou de chegar do Cognito pela troca com PKCE.
   if (id.nonce !== flow.nonce || id.aud !== config.userPoolClientId)
     throw new Error("Sessão inválida. Entre novamente.");
-  if (!sameSession(beforeExchange, session()))
-    throw new Error("A sessão mudou em outra aba. Atualize o portal para continuar.");
-  localStorage.setItem(
-    sessionKey,
-    JSON.stringify({
+  await withLock(sessionWriteLock, () => {
+    if (startedIn !== generation() || !sameSession(beforeExchange, session())) throw new Error(changedLogin);
+    localStorage.setItem(sessionKey, JSON.stringify({
       sessionId: random(),
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expires: Date.now() + tokens.expires_in * 1000,
-    }),
-  );
+    }));
+  });
   if (typeof flow.libraryPath === "string") return { libraryPath: flow.libraryPath };
   if (typeof flow.practicePath === "string") return flow.practicePath;
   return typeof flow.journeyPath === "string" ? { journeyPath: flow.journeyPath } : flow.practicePath;
@@ -169,30 +194,31 @@ async function refresh(config, expected, rejected) {
     throw refreshError();
   }
 
-  // Também protege abas sem Web Locks e impede a volta de uma sessão encerrada.
-  const latest = session();
-  if (!latest) return null;
-  if (!sameSession(current, latest)) throw changed();
-  if (latest.accessToken !== current.accessToken || latest.refreshToken !== current.refreshToken) {
-    const renewed = usable(latest, rejected);
-    if (renewed) return renewed;
-    throw refreshError();
-  }
-  if ((res.status === 400 || res.status === 401) && tokens?.error === "invalid_grant") {
-    if (!discardSession(current)) throw changed();
-    return null;
-  }
-  const lifetime = Number(tokens?.expires_in);
-  if (!res.ok || typeof tokens?.access_token !== "string" || !tokens.access_token ||
-      !Number.isFinite(lifetime) || lifetime <= 0) throw refreshError();
-  const next = {
-    ...latest,
-    accessToken: tokens.access_token,
-    refreshToken: tokens.refresh_token || current.refreshToken,
-    expires: Date.now() + lifetime * 1000,
-  };
-  localStorage.setItem(sessionKey, JSON.stringify(next));
-  return next;
+  return withLock(sessionWriteLock, () => {
+    const latest = session();
+    if (!latest) return null;
+    if (!sameSession(current, latest)) throw changed();
+    if (latest.accessToken !== current.accessToken || latest.refreshToken !== current.refreshToken) {
+      const renewed = usable(latest, rejected);
+      if (renewed) return renewed;
+      throw refreshError();
+    }
+    if ((res.status === 400 || res.status === 401) && tokens?.error === "invalid_grant") {
+      endSession();
+      return null;
+    }
+    const lifetime = Number(tokens?.expires_in);
+    if (!res.ok || typeof tokens?.access_token !== "string" || !tokens.access_token ||
+        !Number.isFinite(lifetime) || lifetime <= 0) throw refreshError();
+    const next = {
+      ...latest,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token || current.refreshToken,
+      expires: Date.now() + lifetime * 1000,
+    };
+    localStorage.setItem(sessionKey, JSON.stringify(next));
+    return next;
+  });
 }
 
 export async function validSession(config, rejected) {
@@ -211,15 +237,14 @@ export async function validSession(config, rejected) {
     return validSession(config, rejected);
   }
   const run = () => refresh(config, current, rejected);
-  const locks = globalThis.navigator?.locks;
-  const pending = locks?.request ? locks.request(refreshLock, run) : run();
+  const pending = withLock(refreshLock, run);
   refreshing.set(refreshToken, { request: pending, rejected });
   try { return await pending; }
   finally { refreshing.delete(refreshToken); }
 }
 
-export function logout(config) {
-  clearSession();
+export async function logout(config) {
+  await clearSession();
   if (!config.authDomain) {
     location.assign(location.pathname);
     return;

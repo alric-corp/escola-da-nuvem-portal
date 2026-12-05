@@ -29,8 +29,8 @@ async function http(path, options = {}) {
       throw changed();
     }
   };
-  const expire = (auth) => {
-    if (options.signal?.aborted || !discardSession(auth)) throw changed();
+  const expire = async (auth) => {
+    if (options.signal?.aborted || !(await discardSession(auth)) || session()) throw changed();
     onSessionExpired();
   };
   const expired = "Sua sessão expirou. Entre novamente.";
@@ -39,7 +39,7 @@ async function http(path, options = {}) {
   if (initial && options.subject && sessionSubject(initial) !== options.subject) throw changed();
   let auth = await validSession(config);
   if (!auth) {
-    expire(initial);
+    await expire(initial);
     throw new Error(expired);
   }
   const method = options.method || "GET";
@@ -88,7 +88,7 @@ async function http(path, options = {}) {
     : {};
   if (res.status === 401) {
     if (session()) verifyContext(auth);
-    expire(auth);
+    await expire(auth);
   } else verifyContext(auth);
   if (!res.ok) {
     // O status acompanha a mensagem: quem chama pode tratar um conflito (409) de outro jeito sem ler o texto.
