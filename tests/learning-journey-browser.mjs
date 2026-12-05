@@ -188,3 +188,23 @@ test("escolher o favorito removido no servidor conserva sua remoção e encerra 
   assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).contents["s:sqs"].favorite, key), true);
   assert.equal((await fixture.control()).requests.filter(({ action, kind }) => action === "import" && kind === "favorite").length, 1);
 });
+
+test("duas abas do mesmo navegador não gravam duas versões para a mesma revisão do formulário", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "journey-shared-tabs";
+  const { page: first, context } = await fixture.open(subject);
+  const second = await context.newPage();
+  await second.goto(fixture.origin + "/?jornada=clf-c02");
+  await Promise.all([ready(first), ready(second)]);
+  await Promise.all([
+    goal(first, "flashcardsPerDay").fill("3"),
+    goal(second, "flashcardsPerDay").fill("8"),
+  ]);
+  await Promise.all([save(first).click(), save(second).click()]);
+  const winner = await waitFor(() => record(fixture, subject, "journey", "study-goals"));
+  assert.equal(winner.version, 1);
+  assert.ok([3, 8].includes(winner.data.value.flashcardsPerDay));
+  await Promise.all([ready(first), ready(second)]);
+  const { requests } = await fixture.control();
+  assert.equal(requests.filter(({ method, kind }) => method === "POST" && kind === "journey").length, 1);
+});
