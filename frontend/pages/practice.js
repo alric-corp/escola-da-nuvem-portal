@@ -2,6 +2,8 @@ import { state } from "../state.js";
 import { demo, e, heading, icon } from "../ui.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { practiceBreadcrumbs, practiceCatalogPage } from "../practice-catalog.js";
+import { practiceModesPage } from "./practice-modes.js";
+import { practiceAttemptDetails } from "../practice-shortcuts.js";
 import { formatRemaining, practiceOptions, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
 import { isOfficialReference } from "../practice-exams/question.js";
 import { questionContent } from "../practice-exams/localization.js";
@@ -77,7 +79,13 @@ function examPage(ui) {
     ${resumeActions(ui, active)}
     ${ui.waitingStart?.map(({ command }) => `<p class="practice-content-note">Uma nova tentativa aguarda confirmação. ${button("wait-for-attempt", "Ver início pendente", "secondary", command.id)}</p>`).join("") || ""}
     <section class="practice-section" aria-labelledby="practice-domains-title"><h2 id="practice-domains-title">O que você vai praticar</h2><ul class="practice-domains">${domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${questions.filter((question) => question.domain === domain.id).length} questões no banco</span></div>${Number.isFinite(domain.weight) ? `<span>${domain.weight}% <small>do exame oficial</small></span>` : ""}</li>`).join("")}</ul>${guide ? `<a class="text-link" href="${e(certification.guideUrl)}" target="_blank" rel="noopener noreferrer">Ver guia oficial ${e(certification.code)} (abre em nova aba)</a>` : ""}</section>
-    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => { const result = practiceResult(attempt); return `<li><div><strong>${modeLabel(attempt)} · ${result.correct}/${result.total} acertos (${result.percent}%)</strong><span>${date(attempt.completedAt)} · Brasília · ${timeLabel(timeLimitFor(attempt), exam.minutes)}${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`; }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : ui.sync ? "As tentativas confirmadas fazem parte do histórico desta conta." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
+    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => {
+      const result = practiceResult(attempt);
+      const { title } = practiceAttemptDetails(exam, attempt, certification);
+      return `<li><div><strong>${e(title)}</strong><span>${result.correct}/${result.total} acertos (${result.percent}%) ·
+        ${date(attempt.completedAt)} · Brasília${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>
+        ${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`;
+    }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : ui.sync ? "As tentativas confirmadas fazem parte do histórico desta conta." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
 }
 function setupPage(ui) {
   const { exam, certification } = ui.route;
@@ -86,6 +94,10 @@ function setupPage(ui) {
   const domains = certification.domains.filter(({ id }) => exam.questions.some((question) => question.domain === id));
   const poolCount = setup.questionIds?.length || exam.questions.filter((question) => setup.mode === "exam" || setup.domain === "all" || question.domain === setup.domain).length;
   const count = setup.mode === "exam" || setup.count === "all" ? poolCount : Math.min(poolCount, Number(setup.count));
+  if (setup.preset) return `${heading(examContext(exam, certification), "Iniciar tentativa", "", backToExam())}
+    <p class="practice-setup-summary">${count} questões · ${modeLabel(setup)} · ${timeLabel(minutes, standard)}</p>
+    <div class="practice-actions">${button("start", "Tentar iniciar novamente", "primary")}
+      ${button("start-local", "Iniciar neste navegador")}</div>`;
   return `${heading(examContext(exam, certification), "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : "Configure sua próxima tentativa antes de começar.", backToExam())}
     <form id="practice-setup" class="practice-setup">
       <fieldset class="practice-mode-picker"><legend>Modo de teste</legend><div class="practice-modes">${[
@@ -317,7 +329,8 @@ function resultPage(ui, supplied, learning) {
   if (!attempt?.completedAt) return examPage(ui);
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
-  return `${heading(examContext(exam, certification), "Resultado da tentativa", `${modeLabel(attempt)} concluído em ${date(attempt.completedAt)} (Brasília) · ${timeLabel(timeLimitFor(attempt), exam.minutes)}.`, backToExam())}
+  const { title } = practiceAttemptDetails(exam, attempt, certification);
+  return `${heading(examContext(exam, certification), "Resultado da tentativa", `${e(title)} · ${date(attempt.completedAt)} (Brasília)`, backToExam())}
     ${resultSummary(attempt, result)}
     <p class="practice-score-note">Este percentual mede os acertos no treino.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
@@ -372,10 +385,12 @@ function waitingPage(ui) {
     <p role="status" data-practice-sync-wait>Aguardando o servidor confirmar o início e o prazo da tentativa.</p>`;
 }
 
-export function practicePage(ui, learning) {
+export function practicePage(ui, learning, modes, learningError) {
   if (!ui || !state.me || state.studentView) return "";
   const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado", waiting: "Início" }[ui.screen];
-  const content = !ui.route.exam ? practiceCatalogPage(ui) : ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
+  const content = modes ? practiceBreadcrumbs(ui.route, { quick: "Treino rápido", review: "Revisar meus erros", complete: "Simulado completo" }[ui.screen]) +
+    practiceModesPage(ui.route, modes, learningError) : !ui.route.exam ? practiceCatalogPage(ui) :
+    ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui) :
       ui.screen === "result" ? resultPage(ui, undefined, learning) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
   return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}

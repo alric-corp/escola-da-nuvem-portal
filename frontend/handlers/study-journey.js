@@ -127,6 +127,7 @@ export function content() {
     exams: practiceExamsFor(certificationId), levels: practiceLevels, models,
     content: panel.module.journeyContent, learning: hasHistory ? learningForJourney() : null,
     flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown,
+    practiceModes: true, synced: !!current.sync,
   });
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),

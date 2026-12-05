@@ -101,6 +101,7 @@
 }
 
 .study-journey-section-head { justify-content: space-between; }
+.study-journey-scores dd small { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); }
 .study-journey .text-link { display: inline-flex; align-items: center; color: var(--color-action); font-size: var(--type-compact); }
 .study-journey .button,
 .study-reading .button { justify-self: start; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }

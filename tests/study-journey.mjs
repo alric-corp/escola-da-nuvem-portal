@@ -104,6 +104,25 @@ test("filtros de histórico preservam o resumo geral e mostram ausência separad
   assert.equal(journey.history.byMode.study.difficulties.find(({ id }) => id === "easy").count, 1);
 });
 
+test("Jornada identifica exame completo, mantém os denominadores e conta o mesmo banco uma vez na meta", () => {
+  const model = freshPractice(easy.id);
+  const security = easy.questions.filter(({ domain }) => domain === "2").slice(0, 10);
+  const quick = addAttempt(model, { questionIds: security.map(({ id }) => id), completedAt: now - 3000,
+    answers: Object.fromEntries(security.slice(0, 5).map(correct)) });
+  const full = addAttempt(model, { mode: "exam", questionIds: easy.questions.map(({ id }) => id),
+    timeLimitMinutes: 90, completedAt: now - 1000, answers: Object.fromEntries(security.slice(0, 5).map(correct)) });
+  const journey = setup({ practiceModes: true, models: new Map([[easy.id, model]]) });
+  assert.equal(journey.exams.fullExams, 1);
+  assert.equal(journey.exams.practiceAndPartial, 1);
+  assert.equal(journey.exams.distinct, 1);
+  assert.equal(journey.exams.reviewAvailable, true);
+  assert.equal(journey.exams.byMode.study.latest.profile, "Prática · 10 questões · Segurança e conformidade · Sem prazo");
+  assert.equal(journey.exams.byMode.exam.latest.profile, "Exame completo · 65 questões · Vários domínios · 90 min");
+  assert.equal(journey.exams.byMode.study.latest.percent, practiceResult(quick).percent);
+  assert.equal(journey.exams.byMode.exam.latest.percent, practiceResult(full).percent);
+  assert.equal(journey.history.byMode.exam.totals.total, 65);
+});
+
 test("tentativa ativa é retomável e a expirada fica separada sem concluir por conta própria", () => {
   const active = freshPractice(easy.id);
   const expired = freshPractice(intermediate.id);

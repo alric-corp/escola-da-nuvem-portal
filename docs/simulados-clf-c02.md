@@ -1,6 +1,6 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, o aluno escolhe a certificação, a dificuldade e o simulado antes de configurar a tentativa. **AWS Certified Cloud Practitioner** tem vinte simulados e 1.300 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, o aluno pode começar por **Treino rápido**, **Revisar meus erros** ou **Simulado completo** para o CLF-C02. O catálogo por certificação, dificuldade e banco continua acessível. **AWS Certified Cloud Practitioner** tem vinte simulados e 1.300 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
@@ -38,6 +38,18 @@ As matrizes registram a ordem, os gabaritos, as traduções e as revisões técn
 - **Intermediário** tem dois simulados.
 - **Difícil** tem seis simulados. [Simulado 1](simulado-clf-c02-dificil-01.md) · [Simulado 2](simulado-clf-c02-dificil-02.md) · [Simulado 3](simulado-clf-c02-dificil-03.md) · [Simulado 4](simulado-clf-c02-dificil-04.md) · [Simulado 5](simulado-clf-c02-dificil-05.md) · [Simulado 6](simulado-clf-c02-dificil-06.md)
 - **Muito difícil** tem seis simulados. [Simulado 1](simulado-clf-c02-muito-dificil-01.md) · [Simulado 2](simulado-clf-c02-muito-dificil-02.md) · [Simulado 3](simulado-clf-c02-muito-dificil-03.md) · [Simulado 4](simulado-clf-c02-muito-dificil-04.md) · [Simulado 5](simulado-clf-c02-muito-dificil-05.md) · [Simulado 6](simulado-clf-c02-muito-dificil-06.md)
+
+## Modalidades CLF-C02
+
+- **Treino rápido.** Prática sem prazo com até 10 ou até 20 questões. O filtro usa domínio ou categoria. As categorias usam os serviços vinculados pelo índice editorial. Dentro da dificuldade escolhida, vence o banco com mais questões sem resposta completa no histórico disponível e nas tentativas ativas. O desempate usa o total elegível e depois a ordem do catálogo. Se há questões novas, o treino pode ficar abaixo do limite para evitar preenchimento com questões já respondidas. Quando todos os bancos elegíveis se esgotam, a tela oferece **Praticar novamente** com questões distintas do banco com maior total. A prévia informa o banco, o assunto, a quantidade efetiva e o prazo antes do início.
+- **Revisar meus erros.** A última conclusão que incluiu cada questão, pela data efetiva de término, determina se ela está errada, incompleta ou corrigida. O grupo usa banco, versão editorial e ID da questão. Cada grupo inicia uma prática sem prazo somente com as questões pendentes daquele banco. Tentativas expiradas entram pelo resultado definitivo no prazo original. Versões ausentes do catálogo continuam no histórico de origem e ficam fora da prática. Com a sincronização ativa, a revisão usa exclusivamente tentativas confirmadas e sinaliza carregamento, alterações pendentes e conflitos. Em modo local, o recorte é o histórico disponível no navegador.
+- **Simulado completo.** Usa as 65 questões do banco escolhido em modo exame, com 90 minutos e correção ao final. O aluno pode escolher 135 minutos, 180 minutos ou sem prazo, identificados como condições adaptadas. A configuração do prazo é gravada no início. Uma tentativa sem prazo exibe esse estado. Nas tentativas com prazo, o controle para ocultar o relógio continua independente da contagem.
+
+O histórico descreve cada tentativa pelos campos disponíveis em qualquer dispositivo. Por exemplo, **Prática · 10 questões · Segurança e conformidade · Sem prazo**. A modalidade usada para entrar, como treino rápido ou revisão, é uma escolha da interface. A ordem exibida nas tentativas existentes, as respostas, os prazos e a pontuação continuam associados aos registros originais.
+
+Na Biblioteca, um conteúdo oferece o atalho de treino quando seu melhor banco tem pelo menos cinco questões vinculadas. Com menos questões por banco, a ficha orienta para Flashcards ou leituras relacionadas e mantém os links para os simulados do índice.
+
+[Capturas e verificação das modalidades](evidence/clf-c02-practice-modes/README.md)
 
 ## Modos, tempo e pontuação
 

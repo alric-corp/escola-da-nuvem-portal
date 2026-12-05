@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
-import { practiceExamPath, practicePath } from "../frontend/practice-navigation.js";
+import { practiceExamPath, practiceModePath, practicePath } from "../frontend/practice-navigation.js";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
 const easyExam = practiceExams.find(({ difficultyId }) => difficultyId === "easy");
@@ -158,6 +158,183 @@ async function evidence(page, name, { fullPage = true } = {}) {
   await mkdir(process.env.PRACTICE_EVIDENCE, { recursive: true });
   await page.screenshot({ path: path.join(process.env.PRACTICE_EVIDENCE, name + ".png"), fullPage });
 }
+
+test("modalidades por teclado e tema apresentam limite, quantidade real e retomada sem prazo", async () => {
+  const modes = await open({ catalog: true });
+  try {
+    const { page } = modes;
+    await page.getByRole("link", { name: "Treino rápido", exact: true }).waitFor();
+    await evidence(page, "partb-01-entradas-desktop-claro", { fullPage: false });
+    await page.locator(".practice-page h1").focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
+    const preview = page.getByRole("region", { name: "Sua tentativa" });
+    const scope = page.getByRole("combobox", { name: "Organizar por" });
+    const topic = page.locator("#practice-shortcut-topic");
+    const difficulty = page.getByRole("combobox", { name: "Dificuldade" });
+    const limit = page.getByRole("combobox", { name: "Limite de questões" });
+    assert.equal(await limit.inputValue(), "10");
+    const reached = new Set();
+    for (let i = 0; i < 10 && reached.size < 5; i++) {
+      await page.keyboard.press("Tab");
+      const active = await page.locator(":focus").evaluate((node) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(node);
+        return { key: node.dataset.practiceSetting || node.dataset.practiceAction,
+          visible: outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 };
+      });
+      if (active.key) {
+        assert.ok(active.visible, active.key);
+        reached.add(active.key);
+      }
+    }
+    assert.deepEqual([...reached], ["scope", "topic", "difficulty", "limit", "launch-mode"]);
+    await topic.selectOption("4");
+    await difficulty.selectOption("hard");
+    await limit.selectOption("20");
+    assert.match(await preview.innerText(), /Difícil · Simulado 4[\s\S]*17[\s\S]*Cobrança[\s\S]*Prática[\s\S]*Sem prazo/);
+    await evidence(page, "partb-02-treino-17-desktop-claro");
+
+    await difficulty.selectOption("easy");
+    await scope.focus();
+    await scope.selectOption("category");
+    assert.ok(await scope.evaluate((node) => node === document.activeElement));
+    await topic.selectOption("integration");
+    await preview.getByText("2", { exact: true }).waitFor();
+    assert.match(await preview.innerText(), /Fácil · Simulado 1[\s\S]*Integração/);
+    await scope.selectOption("domain");
+    await limit.selectOption("10");
+    await preview.getByRole("button", { name: "Iniciar treino" }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+    assert.equal(await page.locator("#practice-clock").count(), 0);
+    assert.ok(await page.getByText("Sem limite de tempo", { exact: true }).isVisible());
+    await page.locator("[data-practice-option]").first().check();
+    const before = (await saved(page, easyExam.id)).current;
+    assert.equal(before.deadline, null);
+    assert.equal(before.timeLimitMinutes, null);
+    assert.equal(before.examId, easyExam.id);
+    await page.reload();
+    await page.locator('[data-practice-action="resume"]').click();
+    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+    assert.ok(await page.locator("[data-practice-option]").first().isChecked());
+    assert.deepEqual((await saved(page, easyExam.id)).current, before);
+    await finish(page);
+    await page.getByRole("heading", { name: "Resultado da tentativa" }).waitFor();
+    assert.match(await page.locator(".practice-page").innerText(), /Prática · 10 questões · .* · Sem prazo/);
+    const direct = new URL(page.url());
+    direct.searchParams.set("simulados", practiceModePath("clf-c02", "review"));
+    await page.goto(direct.href);
+    await page.getByRole("heading", { name: "Questões para revisar" }).waitFor();
+    assert.match(await page.locator(".practice-page").innerText(), /histórico disponível neste navegador/);
+    assert.equal(await page.locator(".practice-review-groups li").count(), 1);
+    assert.match(await page.locator(".practice-review-groups li").innerText(), /questões sem resposta completa/);
+    await evidence(page, "partb-03-revisao-desktop-claro");
+    const review = page.locator(".practice-review-groups button");
+    const selectedIds = JSON.parse(await review.getAttribute("data-practice-value"))[4];
+    const originalIds = practiceResult(before).wrongIds;
+    assert.deepEqual(selectedIds, originalIds);
+    await review.click();
+    await page.getByRole("heading", { name: `Questão 1 de ${originalIds.length}`, exact: true }).waitFor();
+    assert.deepEqual((await saved(page, easyExam.id)).current.questionIds, originalIds);
+    assert.deepEqual(modes.errors, []);
+    assert.deepEqual(modes.external, []);
+  } finally { await modes.close(); }
+});
+
+test("modalidades refluem em mobile e exame completo explicita tempo e mantém correção ao final", async () => {
+  for (const viewport of [{ width: 390, height: 844, colorScheme: "dark" }, { width: 320, height: 640, text: 2 }]) {
+    const c = await open({ ...viewport, catalog: true }), { page } = c;
+    try {
+      const appearance = page.getByRole("combobox", { name: "Aparência" });
+      assert.equal(await appearance.inputValue(), "system");
+      const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+      assert.ok(await fits(), "entradas");
+      const layout = viewport.width === 390 ? "390-escuro" : "320-200-sistema";
+      await evidence(page, `partb-04-entradas-${layout}`, { fullPage: false });
+      await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
+      await page.getByRole("button", { name: "Iniciar treino" }).waitFor();
+      assert.ok(await fits(), "treino");
+      await page.getByRole("combobox", { name: "Organizar por" }).focus();
+      assert.ok(await page.getByRole("combobox", { name: "Organizar por" }).evaluate((node) => node.matches(":focus-visible")));
+      await evidence(page, `partb-05-treino-${layout}`, { fullPage: false });
+      const url = new URL(page.url());
+      url.searchParams.set("simulados", practiceModePath("clf-c02", "quick", "s:ficha-ausente"));
+      await page.goto(url.href);
+      await page.getByText("Nenhuma questão disponível para esta combinação.", { exact: true }).waitFor();
+      assert.ok(await fits(), "sem questões");
+      assert.ok(await page.getByRole("link", { name: "Escolher outro assunto" }).isVisible());
+      assert.ok(await page.getByRole("link", { name: "Ver bancos disponíveis" }).isVisible());
+      assert.equal(await page.locator('[data-practice-action="launch-mode"]').count(), 0);
+
+      url.searchParams.set("simulados", practiceModePath("clf-c02", "complete"));
+      await page.goto(url.href);
+      await page.getByRole("heading", { name: "Simulado completo" }).waitFor();
+      if (viewport.width === 390) {
+        await appearance.selectOption("light");
+        assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+        await appearance.selectOption("dark");
+        assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      }
+      assert.ok(await fits(), "exame completo");
+      const conf = page.getByRole("region", { name: "Configure o exame" });
+      const time = page.getByRole("combobox", { name: "Limite de tempo" });
+      assert.equal(await time.inputValue(), "standard");
+      assert.match(await conf.innerText(), /65[\s\S]*90 minutos[\s\S]*Condições padrão/);
+      const allBanks = [];
+      for (const level of ["easy", "intermediate", "hard", "very-hard"]) {
+        await page.getByRole("combobox", { name: "Dificuldade" }).selectOption(level);
+        allBanks.push(...await page.getByRole("combobox", { name: "Banco", exact: true }).locator("option")
+          .evaluateAll((options) => options.map((option) => option.value)));
+      }
+      assert.deepEqual(new Set(allBanks), new Set(practiceExams.map(({ id }) => id)));
+      for (const duration of ["135", "180", "none"]) {
+        await time.selectOption(duration);
+        assert.match(await conf.innerText(), /Condições adaptadas/);
+        assert.ok(await conf.getByText(duration === "none" ? "Sem prazo" : `${duration} minutos`, { exact: true }).last().isVisible());
+      }
+      await time.selectOption("standard");
+      await page.getByRole("combobox", { name: "Dificuldade" }).selectOption("intermediate");
+      await evidence(page, `partb-06-exame-${layout}`);
+      await page.getByRole("button", { name: "Iniciar exame" }).click();
+      await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
+      assert.ok(await fits(), "questão de exame");
+      assert.ok(await page.locator("#practice-clock-region").isVisible());
+      assert.equal(await page.locator('[data-practice-display="hint"], #practice-check-answer, [data-learning-question], .practice-option-feedback').count(), 0);
+      const pending = (await saved(page, practiceExams[0].id)).current;
+      assert.equal(pending.mode, "exam");
+      assert.equal(pending.deadline - pending.startedAt, 90 * 60_000);
+      assert.equal(new Set(pending.questionIds).size, 65);
+      assert.deepEqual(c.errors, []);
+      assert.deepEqual(c.external, []);
+    } finally { await c.close(); }
+  }
+});
+
+test("modalidades oferecem repetir quando todo o conjunto elegível já foi respondido", async () => {
+  const c = await open({ requestedPath: practiceModePath("clf-c02", "quick") }), { page } = c;
+  try {
+    const history = practiceExams.filter(({ difficultyId }) => difficultyId === "hard").map((bank) => {
+      const model = freshPractice(bank.id);
+      const eligible = bank.questions.filter(({ domain }) => domain === "4");
+      startPractice(model, { questionIds: eligible.map(({ id }) => id), shuffle: false, timeLimitMinutes: null }, Date.now() - 5000);
+      model.current.answers = Object.fromEntries(eligible.map(({ id, correct }) => [id, correct]));
+      finishPractice(model);
+      return [practiceKey(email, bank.id), model];
+    });
+    await page.evaluate((values) => values.forEach(([key, store]) => localStorage.setItem(key, JSON.stringify(store))), history);
+    await page.reload();
+    await page.getByRole("combobox", { name: "Dificuldade" }).selectOption("hard");
+    await page.getByRole("combobox", { name: "Domínio", exact: true }).selectOption("4");
+    await page.getByRole("combobox", { name: "Limite de questões" }).selectOption("20");
+    const preview = page.getByRole("region", { name: "Sua tentativa" });
+    await preview.getByText(/Você já respondeu todas as questões elegíveis/).waitFor();
+    const start = preview.getByRole("button", { name: "Praticar novamente" });
+    const ids = fourthHardExam.questions.filter(({ domain }) => domain === "4").map(({ id }) => id);
+    assert.deepEqual(JSON.parse(await start.getAttribute("data-practice-value"))[4], ids);
+    await start.click();
+    await page.getByRole("heading", { name: "Questão 1 de 17", exact: true }).waitFor();
+  } finally { await c.close(); }
+});
 
 test("Dica e idioma na prática mantêm foco, alternativas, marcação e cronômetro durante a correção", async () => {
   const c = await open({ clockAt: new Date("2026-12-03T12:00:00Z") }), { page } = c;
@@ -467,6 +644,11 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       }
 
       await page.locator(".practice-page h1").focus();
+      for (const name of ["Treino rápido", "Revisar meus erros", "Simulado completo"]) {
+        await page.keyboard.press("Tab");
+        assert.equal(await page.getByRole("link", { name, exact: true }).evaluate((element) =>
+          element === document.activeElement && element.matches(":focus-visible")), true, name);
+      }
       await page.keyboard.press("Tab");
       const card = practitionerLink(page);
       assert.equal(await card.evaluate((element) => element === document.activeElement && getComputedStyle(element).outlineWidth !== "0px"), true);

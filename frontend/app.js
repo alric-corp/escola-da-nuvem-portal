@@ -11,7 +11,7 @@ import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import * as studyJourney from "./handlers/study-journey.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
-import { practiceHref, practicePath } from "./practice-navigation.js";
+import { practiceExamPath, practiceHref, practicePath } from "./practice-navigation.js";
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
@@ -652,8 +652,8 @@ function content(name) {
   if (state.view === "practice" && !state.studentView) {
     const ui = practiceHandlers.view();
     const attempt = pendingLearningAttempt(ui);
-    if (attempt) loadLibraryModule(learningModule);
-    return practicePage(ui, learningModule.module);
+    if (attempt || (ui?.screen === "quick" && !learningModule.error)) loadLibraryModule(learningModule);
+    return practicePage(ui, learningModule.module, practiceHandlers.modeModel(learningModule.module?.practiceLearning), learningModule.error);
   }
   if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
   if (state.view === "aws-library" && !state.studentView) {
@@ -1469,7 +1469,7 @@ setInterval(updatePracticeClock, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updatePracticeClock(); });
 window.addEventListener("pageshow", updatePracticeClock);
 
-function visitPractice(path, { push = false, entry, resultId } = {}) {
+function visitPractice(path, { push = false, entry, resultId, plan } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = practicePath(location.search);
   if (push && path !== previous) {
@@ -1478,7 +1478,7 @@ function visitPractice(path, { push = false, entry, resultId } = {}) {
   }
   state.view = "practice";
   practiceHandlers.navigate(path);
-  const destination = entry && practiceHandlers.action(entry, resultId);
+  const destination = plan ? practiceHandlers.startModePlan(plan) : entry && practiceHandlers.action(entry, resultId);
   if (!destination) render();
   focusPractice(destination || "heading");
 }
@@ -1595,7 +1595,11 @@ function refreshLibraryModule(entry) {
     else if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
     else if (discovery && entry.module) libraryDiscovery.module?.updateDiscoveryCounts($(".aws-library-page"), entry.module);
     else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
-    else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
+    else if (state.view === "practice") {
+      const ui = practiceHandlers.view();
+      if (ui?.screen === "quick") render();
+      else entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(ui));
+    }
     return;
   }
   if (state.view !== "aws-library") return;
@@ -1881,6 +1885,17 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.practiceAction) {
+    if (button.dataset.practiceAction === "retry-quick-index" && practiceHandlers.view()?.screen === "quick") {
+      loadLibraryModule(learningModule);
+      render();
+      focusPractice("heading");
+      return;
+    }
+    if (button.dataset.practiceAction === "launch-mode") {
+      const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue, learningModule.module?.practiceLearning);
+      if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan });
+      return;
+    }
     const destination = practiceHandlers.action(button.dataset.practiceAction, button.dataset.practiceValue);
     if (destination) focusPractice(destination);
     return;

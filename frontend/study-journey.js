@@ -1,6 +1,7 @@
 import { flashStats } from "./aws-flashcards.js";
 import { studyStartPath } from "./data/aws-library/clf-c02/start-path.js";
-import { practiceExamPath } from "./practice-navigation.js";
+import { practiceExamPath, practiceModePath } from "./practice-navigation.js";
+import { practiceAttemptDetails, practiceErrorGroups } from "./practice-shortcuts.js";
 import { practiceResult, sameAnswers } from "./practice.js";
 
 export const studyHistoryPeriods = [0, 7, 30, 90];
@@ -24,9 +25,11 @@ function weekStart(now) {
   return periodStart(now, (new Date(now).getDay() + 6) % 7 + 1);
 }
 
-function activity(exam, attempt, labels) {
+function activity(exam, attempt, labels, certification) {
+  const { title: profile, completeExam, partial } = practiceAttemptDetails(exam, attempt, certification);
   return {
     id: attempt.id, examId: exam.id, title: exam.title, path: practiceExamPath(exam), mode: attempt.mode,
+    profile, completeExam, partial,
     difficulty: exam.difficultyId, difficultyTitle: labels.get(exam.difficultyId),
     completedAt: attempt.completedAt, startedAt: attempt.startedAt, timedOut: attempt.timedOut,
     deadline: attempt.deadline, index: attempt.index, total: attempt.questionIds.length,
@@ -63,7 +66,7 @@ function sumCounts(items) {
   return { ...total, percent: percent(total) };
 }
 
-function attemptViews(exams, models, levels, now) {
+function attemptViews(exams, models, levels, now, certification) {
   const labels = new Map(levels.map(({ id, title }) => [id, title]));
   const active = [], expired = [], complete = [];
   for (const exam of exams) {
@@ -71,7 +74,7 @@ function attemptViews(exams, models, levels, now) {
     if (!model) continue;
     for (const current of model.activeAttempts ?? [model.current]) {
       if (!current || current.completedAt !== null) continue;
-      const info = activity(exam, current, labels);
+      const info = activity(exam, current, labels, certification);
       if (info.deadline !== null && info.deadline <= now) expired.push(info);
       else active.push(info);
     }
@@ -81,7 +84,7 @@ function attemptViews(exams, models, levels, now) {
     for (const attempt of model.history) {
       if (!attempt.completedAt || seen.has(attempt.id)) continue;
       seen.add(attempt.id);
-      complete.push(scoreActivity(activity(exam, attempt, labels), attempt, questions));
+      complete.push(scoreActivity(activity(exam, attempt, labels, certification), attempt, questions));
     }
   }
   const recentFirst = (a, b) => b.startedAt - a.startedAt || compareId(a.examId, b.examId) || compareId(a.id, b.id);
@@ -199,7 +202,7 @@ function nextStudyReading(content, progress) {
   return key ? { ...content.get(key), key, position: position + 1, total: path.length, completed } : null;
 }
 
-function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading }) {
+function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading, quickAvailable }) {
   const plans = new Map();
   const add = (plan) => { if (!plans.has(plan.key)) plans.set(plan.key, plan); };
   const addContent = ({ key, title, path }, reason, kind) => add({ key, title, path, reason, kind, area: "library" });
@@ -225,6 +228,8 @@ function recommendationPlan({ certification, views, progress, flashcards, topics
     addContent(topic, `${errors} a este conteúdo em ${attempts} nos últimos ${correctionDays} dias.`, "difficulty");
   }
   if (nextReading) addContent(nextReading, `Leitura ${nextReading.position} de ${nextReading.total} em “Comece por aqui”.`, "reading");
+  if (quickAvailable) add({ key: "quick", area: "practice", kind: "quick", title: "Treino rápido",
+    path: practiceModePath(certification.id, "quick"), reason: "Há questões disponíveis para uma prática por assunto e dificuldade." });
   return [...plans.values()].slice(0, 3);
 }
 
@@ -263,7 +268,7 @@ function progressForGoals(library, views, now, content, progress, flashcards, at
 
 export function buildStudyJourney({
   certification, levels, exams, models, content = null, learning, flashcards = null, progress = {}, filters = {},
-  attemptsKnown = true, readingKnown = true, now = Date.now(),
+  attemptsKnown = true, readingKnown = true, practiceModes = false, synced = false, now = Date.now(),
 }) {
   const activeExams = exams.filter((exam) => exam.available && exam.certificationId === certification.id);
   const selected = {
@@ -271,7 +276,7 @@ export function buildStudyJourney({
     difficulty: levels.some(({ id }) => id === filters.difficulty) ? filters.difficulty : "all",
     days: studyHistoryPeriods.includes(Number(filters.days)) ? Number(filters.days) : 0,
   };
-  const views = attemptViews(activeExams, models, levels, now);
+  const views = attemptViews(activeExams, models, levels, now, certification);
   const history = filterHistory(views.complete, selected, now);
   const plans = new Map();
   const planFor = learning?.reviewPlan && ((attempt) => {
@@ -293,6 +298,10 @@ export function buildStudyJourney({
     exams: {
       available: attemptsKnown,
       distinct: new Set(views.complete.map(({ info }) => info.examId)).size, completed: views.complete.length,
+      fullExams: views.complete.filter(({ info }) => info.completeExam).length,
+      practiceAndPartial: views.complete.filter(({ info }) => !info.completeExam).length,
+      reviewAvailable: practiceModes && practiceErrorGroups(activeExams,
+        views.complete.map(({ attempt }) => attempt).filter((attempt) => !synced || attempt.syncVersion)).length > 0,
       active: views.active, expired: views.expired,
       byMode: Object.fromEntries(modes.map((mode) => [mode, summaryForMode(views.complete
         .filter(({ info }) => info.mode === mode).map(({ info }) => info))])),
@@ -306,6 +315,7 @@ export function buildStudyJourney({
     evidence: domainEvidence(certification.domains, byMode, readingKnown ? content : null, progress, flashcards, selected.days, now),
     recommendations: recommendationPlan({
       certification, views, progress, flashcards: status, topics: recentTopics, nextReading,
+      quickAvailable: practiceModes && activeExams.some(({ questions }) => questions.length),
     }),
     goals: {
       flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null, ...progress.goals,

@@ -1,8 +1,9 @@
 import { createLearningIndex } from "../aws-learning.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
-import { practiceExamPath, practiceHref } from "../practice-navigation.js";
+import { practiceExamPath, practiceHref, practiceModePath } from "../practice-navigation.js";
 import { practiceCertificationById, practiceCertificationForExam } from "../practice-content.js";
 import { questionById, sameAnswers } from "../practice.js";
+import { minimumContextQuestions } from "../practice-shortcuts.js";
 import { e, icon, plural } from "../ui.js";
 import { cleanFlashcardHref } from "../aws-flashcards-navigation.js";
 
@@ -30,6 +31,7 @@ function renderPracticeFlashcards(certificationId, refs, label) {
 export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
 export const relatedQuestionCount = (ref) => learning.relatedExams(ref).reduce((total, { count }) => total + count, 0);
 export const studyLearning = { reviewPlan: learning.reviewPlan };
+export const practiceLearning = { questionReferences: learning.questionReferences, reference: learning.reference, relatedExams: learning.relatedExams };
 
 function typeLabel(item) {
   return `<span class="learning-type" data-learning-type="${e(item.key[0])}">${icon(item.icon, 15)}${e(item.label)}</span>`;
@@ -97,9 +99,12 @@ function practiceRows(rows) {
 export function renderRelatedPractice(ref) {
   const rows = learning.relatedExams(ref);
   if (!rows.length) return "";
+  const { count, exam } = rows[0];
+  const route = practiceModePath(exam.certificationId, "quick", ref);
   return `<section class="learning-panel learning-reverse" aria-labelledby="learning-reverse-title">
     <h2 id="learning-reverse-title">Pratique este conhecimento</h2>
-    <p>Veja quais simulados têm questões sobre este conteúdo.</p>
+    ${count >= minimumContextQuestions ? `<a class="button secondary" href="${e(practiceHref(route))}" data-practice-route="${e(route)}">Preparar treino deste conteúdo</a>`
+      : `<p>Há até ${e(plural(count, "questão relacionada", "questões relacionadas"))} por banco. Use Flashcards ou as leituras relacionadas para aprofundar o tema.</p>`}
     ${practiceRows(rows.slice(0, 3))}
     ${rows.length > 3 ? `<details><summary>Mais simulados (${rows.length - 3})</summary>${practiceRows(rows.slice(3))}</details>` : ""}
   </section>`;

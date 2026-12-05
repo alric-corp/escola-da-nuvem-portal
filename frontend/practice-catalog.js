@@ -1,7 +1,7 @@
 import { e, heading, plural } from "./ui.js";
 import { practiceCategories, practiceCertifications,
   practiceContentCount, practiceExamsFor, practiceLevels } from "./practice-content.js";
-import { practiceExamPath, practiceHref } from "./practice-navigation.js";
+import { practiceExamPath, practiceHref, practiceModePath } from "./practice-navigation.js";
 import { practiceResult } from "./practice.js";
 
 export function practiceLink(path, label, className = "text-link", attributes = "") {
@@ -53,13 +53,29 @@ function catalogPage(route) {
   const categories = practiceCategories.map((category) => ({
     ...category, items: practiceCertifications.filter((certification) => certification.categoryId === category.id),
   })).filter(({ items }) => items.length);
-  return `${heading("", "Simulados AWS", "Escolha uma certificação e prepare-se para seu próximo desafio.")}
-    ${message(route)}${categories.map((category) =>
+  return `${heading("", "Simulados AWS")}
+    ${message(route)}${modeEntries()}${categories.map((category) =>
     `<section class="practice-catalog-section practice-certification-section is-${e(category.id)}" aria-labelledby="practice-category-${e(category.id)}">
       <h2 id="practice-category-${e(category.id)}">${e(category.title)}</h2>
       <p class="practice-certification-description">${e(category.description)}</p>
       <ul class="practice-catalog-grid">${category.items.map((certification) => `<li>${certificationCard(certification, category)}</li>`).join("")}</ul>
     </section>`).join("")}`;
+}
+
+function modeEntries() {
+  const entries = [
+    ["quick", "Treino rápido", "Escolha um assunto e pratique até 10 ou 20 questões sem prazo."],
+    ["review", "Revisar meus erros", "Volte às respostas incorretas e incompletas, agrupadas por banco."],
+    ["complete", "Simulado completo", "Faça 65 questões em 90 minutos, com correção ao final."],
+  ];
+  return `<section class="practice-mode-entries" aria-labelledby="practice-entries-title">
+    <h2 id="practice-entries-title">Preparação CLF-C02</h2>
+    <ul>${entries.map(([mode, label, description]) => {
+      const route = practiceModePath("clf-c02", mode);
+      return `<li class="practice-mode-tile"><h3><a href="${e(practiceHref(route))}" data-practice-route="${e(route)}"
+        aria-describedby="practice-entrance-${mode}">${e(label)}</a></h3>
+        <p id="practice-entrance-${mode}">${e(description)}</p></li>`;
+    }).join("")}</ul></section>`;
 }
 
 function levelCard(certification, level) {
