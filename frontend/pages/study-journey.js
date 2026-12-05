@@ -47,7 +47,7 @@ function nextActions(certification, actions) {
   return `<section class="study-journey-panel study-journey-plan" aria-labelledby="study-journey-plan-title">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
-      <div><p class="study-journey-action-kind">${kind[first.kind]}</p><h3>${e(first.title)}</h3><p>${e(first.reason)}</p></div>
+      <div><h3>${e(first.title)}</h3><p>${e(first.reason)}</p></div>
       ${actionLink(first, caption[first.kind], "button primary")}
     </div>` : `<p>Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca.</p>
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
@@ -260,7 +260,7 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
       return `<li id="study-goal-${key}-progress"><span>${e(label)}</span>${count == null ? "Dados indisponíveis." : `<strong>${count} de ${target}</strong>
         <progress aria-label="${e(label)}" value="${Math.min(count, target)}" max="${target}"></progress>`}</li>`;
     }).join("")}</ul>` : "<p>Escolha as metas que quer acompanhar.</p>"}
-    <p>As metas medem a constância do estudo.</p>
+    ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
     <details id="study-journey-edit-goals" class="study-journey-disclosure"${expanded ? " open" : ""}>
     <summary>Editar metas</summary>
     <form class="study-journey-goals" id="study-journey-goals" data-study-goals>
@@ -309,7 +309,6 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <header class="study-journey-header">
       <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
       <h1 tabindex="-1">Minha jornada de estudos</h1>
-      ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
     </header>
     ${nextActions(certification, recommendations)}
     <div class="study-journey-overview">

@@ -200,9 +200,9 @@ function recommendationPlan({ certification, views, progress, flashcards, topics
   const flashPath = `${certification.id}/flashcards`;
   const [current] = views.active;
   if (current) {
-    add({ key: `exam:${current.examId}`, title: `Retomar ${current.title}`, path: current.path,
+    add({ key: `exam:${current.examId}`, title: current.title, path: current.path,
       kind: "resume", area: "practice", entry: "resume", resultId: current.id,
-      reason: `${current.difficultyTitle} · ${current.mode === "exam" ? "Exame" : "Prática"} em andamento · questão ${current.index + 1} de ${current.total}.` });
+      reason: `${current.mode === "exam" ? "Exame" : "Prática"} · questão ${current.index + 1} de ${current.total} · ${current.difficultyTitle}.` });
   } else if (flashcards?.session) {
     add({ key: "flashcards", title: "Retomar sessão de Flashcards", path: flashPath, area: "library", kind: "resume",
       reason: "Você tem uma sessão de Flashcards em andamento." });
