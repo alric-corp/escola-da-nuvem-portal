@@ -1,7 +1,7 @@
 // Rede do portal: API autenticada, envio direto ao S3 e confirmação de cadastro no Cognito. Não conhece estado, DOM nem navegação;
 // quem chama decide o que mostrar. Os caminhos repetem exatamente os que o app já usava,
 // inclusive onde o código da turma não passa por encodeURIComponent.
-import { sessionSubject, validSession } from "./auth.js";
+import { discardSession, sameSession, session, sessionSubject, validSession } from "./auth.js";
 
 let config = null;
 let onSessionExpired = null;
@@ -22,42 +22,61 @@ export function setTransport(fn) {
 
 async function http(path, options = {}) {
   if (!config) throw new Error("configure() precisa ser chamado antes da primeira requisição.");
-  const active = () => !options.current || options.current();
-  const verifyContext = () => {
-    if (!active() || options.signal?.aborted) throw new DOMException("Sessão alterada", "AbortError");
-  };
-  verifyContext();
-  const auth = await validSession(config);
-  if (!auth || auth.expires <= Date.now()) {
-    const savedSubject = options.subject && sessionSubject();
-    if (options.signal?.aborted || (savedSubject && savedSubject !== options.subject)) {
-      throw new DOMException("Sessão alterada", "AbortError");
+  const changed = () => new DOMException("Sessão alterada", "AbortError");
+  const verifyContext = (auth) => {
+    if (options.signal?.aborted || (options.current && !options.current()) ||
+        (auth && (!sameSession(auth, session()) || (options.subject && sessionSubject(auth) !== options.subject)))) {
+      throw changed();
     }
+  };
+  const expire = (auth) => {
+    if (options.signal?.aborted || !discardSession(auth)) throw changed();
     onSessionExpired();
-    throw new Error("Sua sessão expirou. Entre novamente.");
-  }
+  };
+  const expired = "Sua sessão expirou. Entre novamente.";
   verifyContext();
-  if (options.subject && sessionSubject(auth) !== options.subject) throw new DOMException("Sessão alterada", "AbortError");
+  const initial = session();
+  if (initial && options.subject && sessionSubject(initial) !== options.subject) throw changed();
+  let auth = await validSession(config);
+  if (!auth) {
+    expire(initial);
+    throw new Error(expired);
+  }
   const method = options.method || "GET";
-  // Só GET é repetido: reenviar um POST automaticamente arrisca duplicar uma ação
-  // (publicar notas, enviar lembrete). Espera crescente com variação para não sincronizar
-  // clientes que foram limitados juntos (ex.: uma turma inteira abrindo o portal).
+  // A espera crescente com variação dispersa as consultas que receberam 429 juntas.
   const attempts = method === "GET" && !options.subject ? 4 : 1;
-  let res;
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  const body = options.body ? JSON.stringify(options.body) : undefined;
+  const send = () => {
+    verifyContext(auth);
     const timeout = AbortSignal.timeout(35000);
     const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
     // Sem resposta (rede ou tempo esgotado): o próprio erro do fetch, marcado como network para quem precisa distinguir.
-    res = await fetch(config.apiUrl + path, {
+    return fetch(config.apiUrl + path, {
       method,
       headers: {
         Authorization: `Bearer ${auth.accessToken}`,
         ...(options.body ? { "Content-Type": "application/json" } : {}),
       },
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body,
       cache: "no-store",
       signal,
     }).catch((err) => { throw Object.assign(err, { network: true }); });
+  };
+  let res, recovered = false;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    res = await send();
+    if (res.status === 401 && auth.refreshToken && !recovered) {
+      verifyContext(auth);
+      const next = await validSession(config, auth);
+      if (!next) break;
+      verifyContext(next);
+      if (method !== "GET" && !options.replayAfterRefresh) {
+        throw Object.assign(new Error("A sessão foi renovada. Tente novamente."), { status: 401 });
+      }
+      auth = next;
+      recovered = true;
+      res = await send();
+    }
     if (res.status !== 429 || attempt === attempts - 1) break;
     await new Promise((resolve) =>
       setTimeout(resolve, 400 * 2 ** attempt + Math.random() * 200),
@@ -67,11 +86,13 @@ async function http(path, options = {}) {
   const data = (res.headers.get("content-type") || "").includes("application/json")
     ? await res.json().catch(() => ({}))
     : {};
-  verifyContext();
+  if (res.status === 401) {
+    if (session()) verifyContext(auth);
+    expire(auth);
+  } else verifyContext(auth);
   if (!res.ok) {
     // O status acompanha a mensagem: quem chama pode tratar um conflito (409) de outro jeito sem ler o texto.
     const failure = (message) => Object.assign(new Error(message), { status: res.status, code: data.error });
-    if (res.status === 401) onSessionExpired();
     if (res.status === 429)
       throw failure(
         data.error || "O portal está com muitos acessos agora. Aguarde alguns segundos e tente novamente.",
@@ -81,7 +102,7 @@ async function http(path, options = {}) {
         "O portal está temporariamente indisponível. Tente novamente em instantes.",
       );
     throw failure(
-      data.error || "Não foi possível completar a solicitação.",
+      data.error || (res.status === 401 ? expired : "Não foi possível completar a solicitação."),
     );
   }
   return data;
@@ -100,7 +121,10 @@ export const learning = {
   list: (kind, cursor, options) => request(learningPath + "?" +
     new URLSearchParams({ kind, limit: "50", ...(cursor ? { cursor } : {}) }), options),
   get: (kind, id, options) => request(learningPath + "?" + new URLSearchParams({ kind, id }), options),
-  mutate: (body, options) => request(learningPath, { ...options, method: "POST", body }),
+  // O recibo transacional torna o mesmo comando idempotente dentro da conta.
+  mutate: (body, options) => request(learningPath, {
+    ...options, method: "POST", body, replayAfterRefresh: !!(options?.subject && body?.operationId),
+  }),
 };
 
 export const cohorts = {
