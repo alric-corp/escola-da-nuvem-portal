@@ -264,11 +264,23 @@ function legacyImport(ui) {
     <div class="practice-actions">${button("confirm-legacy-import", "Confirmar e importar", "primary")}${button("dismiss-legacy-import", "Deixar no navegador")}</div></section>`;
 }
 
+function attemptConflictMessage({ action, data }, reason, latest) {
+  if (action === "patch" && reason === "attempt_expired") {
+    return Object.keys(data.answers || {}).length
+      ? "O prazo terminou antes da confirmação da resposta deste navegador. A resposta ficou para conferência."
+      : "O prazo terminou antes da confirmação da alteração deste navegador. A alteração ficou para conferência.";
+  }
+  if (action === "expire" && latest?.timedOut) return "O servidor já confirmou o encerramento por tempo.";
+  if (latest?.completedAt) return "A versão sincronizada já foi concluída.";
+  if (action === "expire") return "O encerramento por tempo está em conferência.";
+  return "O servidor e o navegador têm estados diferentes para esta tentativa.";
+}
+
 function attemptConflicts(ui) {
   if (!ui.conflicts?.length) return "";
   return `<section class="practice-section" aria-labelledby="practice-conflict-title" data-practice-attempt-conflict>
     <h2 id="practice-conflict-title">Alterações de tentativa para conferir</h2><p>A versão sincronizada continua disponível. As alterações locais são mantidas até você decidir.</p>
-    ${ui.conflicts.map(({ command, optimistic }) => {
+    ${ui.conflicts.map(({ command, optimistic, reason }) => {
       const latest = ui.sync.record("attempt", command.id)?.data;
       const local = optimistic?.base || command.data;
       const answers = command.action === "patch" ? command.data.answers : command.action === "import" ? local.answers : null;
@@ -276,7 +288,7 @@ function attemptConflicts(ui) {
       const display = (items) => items?.length ? items.join(" + ") : "Sem resposta";
       const differences = Object.entries(answers || {}).filter(([id, choices]) =>
         JSON.stringify(choices) !== JSON.stringify(latest?.answers?.[id] || []));
-      return `<details><summary>${e(label)}</summary><p>${latest?.completedAt ? "A versão sincronizada já foi concluída." : "O servidor e o navegador têm estados diferentes para esta tentativa."}</p>
+      return `<details><summary>${e(label)}</summary><p>${e(attemptConflictMessage(command, reason, latest))}</p>
         ${differences.length ? `<ul>${differences.map(([id, choices]) => `<li>Questão ${e(id)} · Neste navegador: ${e(display(choices))} · Sincronizada: ${e(display(latest?.answers?.[id]))}.</li>`).join("")}</ul>` : ""}
         <p>${latest ? "Usar a versão sincronizada descarta esta alteração pendente." : "Você pode manter o registro no navegador para revisar mais tarde."}</p>
         ${latest ? button("keep-remote-attempt", "Usar versão sincronizada", "secondary", command.operationId) : ""}</details>`;

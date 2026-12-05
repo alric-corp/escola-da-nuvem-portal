@@ -235,3 +235,169 @@ test("uma expiração precoce não é repetida antes do prazo confirmado e pode 
   assert.deepEqual((await expiryPosts()).map(({ status }) => status), [409, 200]);
   assert.equal((await remote(f, sub, id)).body.record.data.completedAt, model.current.deadline);
 });
+
+async function examNearDeadline(t, sub) {
+  const f = await learningFixture(t);
+  const context = await f.context(sub);
+  const page = await context.newPage();
+  await page.clock.install({ time: Date.now() });
+  await page.goto(f.origin + "/" + route);
+  await synced(page);
+  await action(page, "setup").click();
+  await page.locator("#practice-mode-exam").check();
+  await page.locator("[data-practice-sync-start]").click();
+  await page.locator("[data-practice-prompt]").waitFor();
+  const { id, data: { deadline, questionIds } } = (await remote(f, sub)).body.items[0];
+  const [first, second] = questionIds;
+  const accepted = questionById(first, bank).correct;
+  for (const choice of accepted) await page.locator(`[data-practice-option="${choice}"]`).check();
+  await action(page, "jump", "1").first().click();
+  const confirmation = await waitFor(async () => {
+    const { record } = (await remote(f, sub, id)).body;
+    return record.data.index === 1 && record.data.answers[first]?.length === accepted.length && record;
+  });
+  await synced(page);
+
+  await f.control({ advance: 89 * 60_000 });
+  await page.locator('[data-action="refresh-learning-sync"]').click();
+  await waitFor(() => page.evaluate(async (deadline) => {
+    const { learningSession } = await import("/learning-sync.js");
+    const left = deadline - learningSession().now();
+    return left > 0 && left <= 65_000;
+  }, deadline), "O navegador deve confirmar o relógio remoto antes de ficar offline.");
+  await synced(page);
+
+  const peer = await f.open(sub, route, {}, { viewport: { width: 390, height: 844 } });
+  await synced(peer.page);
+  await peer.page.locator(resume(id)).click();
+  assert.equal(await peer.page.locator(".practice-question").getAttribute("data-practice-item"), String(second));
+
+  await context.setOffline(true);
+  const late = questionById(second, bank).options[0].id;
+  await page.locator(`[data-practice-option="${late}"]`).check();
+  const pending = () => page.evaluate(async (id) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return learningSession().pending("attempt", id);
+  }, id);
+  const rejected = await waitFor(async () => (await pending()).find(({ command }) => command.action === "patch"));
+  assert.deepEqual(rejected.command.data.answers, { [second]: [late] });
+  return { f, sub, page, context, peer, id, deadline, questionIds, first, second, accepted, late, pending, confirmation };
+}
+
+async function reconnectAfterDeadline({ f, page, context, pending }) {
+  await f.control({ advance: 65_000 });
+  await page.clock.fastForward(65_000);
+  await waitFor(async () => (await pending()).some(({ after, command }) => after && command.action === "expire"),
+    "A expiração offline deve ficar atrás da alteração ainda pendente.");
+  await context.setOffline(false);
+  await page.clock.runFor(1500);
+}
+
+function readConfirmed(page, id) {
+  return page.evaluate(async (id) => {
+    const { learningSession } = await import("/learning-sync.js");
+    const record = learningSession().record("attempt", id);
+    return { version: record.version, answers: record.data.answers };
+  }, id);
+}
+
+function rejectedAnswer(page, question, choice) {
+  return page.locator("[data-practice-attempt-conflict] details").filter({
+    has: page.getByText(`Questão ${question} · Neste navegador: ${choice} · Sincronizada: Sem resposta.`, { exact: true }),
+  });
+}
+
+async function showDivergence(page, question, choice) {
+  const row = rejectedAnswer(page, question, choice);
+  await row.waitFor({ state: "attached" });
+  const summary = row.locator("summary");
+  if (!(await row.evaluate((entry) => entry.open))) await summary.click();
+  await row.getByText(`Questão ${question} · Neste navegador: ${choice} · Sincronizada: Sem resposta.`, { exact: true }).waitFor();
+  return row;
+}
+
+test("expiração após resposta offline rejeitada consolida o exame e preserva a divergência após recarregar", { timeout: 40_000 }, async (t) => {
+  const s = await examNearDeadline(t, "practice-offline-expiry");
+  const { f, sub, page, peer, id, deadline, questionIds, first, second, accepted, late, pending, confirmation } = s;
+  const reconnectTrace = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname !== "/learning/clf-c02/progress") return;
+    const request = response.request();
+    if (request.method() === "GET" && url.searchParams.get("id") === id) {
+      reconnectTrace.push({ action: "read", status: response.status() });
+    } else if (request.method() === "POST") {
+      const { id: target, action, data, expectedVersion } = request.postDataJSON();
+      if (target === id) reconnectTrace.push({ action, status: response.status(), data, expectedVersion });
+    }
+  });
+  const confirmedBeforeReconnect = await readConfirmed(page, id);
+  assert.deepEqual(confirmedBeforeReconnect, { version: confirmation.version, answers: { [first]: accepted } });
+  await reconnectAfterDeadline(s);
+
+  const attempt = await waitFor(async () => {
+    const { record } = (await remote(f, sub, id)).body;
+    return record.data.status === "expired" && record;
+  }, "O backend deve encerrar sem resolver manualmente o conflito de resposta.");
+  assert.equal(attempt.data.deadline, deadline);
+  assert.equal(attempt.data.completedAt, deadline);
+  assert.deepEqual(attempt.data.answers, { [first]: accepted });
+  assert.deepEqual(attempt.data.questionIds, questionIds);
+  assert.equal(attempt.data.result.correct, 1);
+  assert.equal(attempt.data.result.answered, 1);
+  assert.equal(attempt.data.result.unanswered, questionIds.length - 1);
+  assert.equal(attempt.data.result.total, questionIds.length);
+  assert.equal(attempt.version, confirmation.version + 1);
+  await cachedResult(page).waitFor();
+
+  const patchIndex = reconnectTrace.findIndex(({ action, status }) => action === "patch" && status === 409);
+  const expireIndex = reconnectTrace.findIndex(({ action }) => action === "expire");
+  assert.ok(patchIndex >= 0 && expireIndex > patchIndex);
+  assert.ok(reconnectTrace.slice(patchIndex + 1, expireIndex).some(({ action, status }) => action === "read" && status === 200));
+  assert.deepEqual(reconnectTrace[expireIndex], { action: "expire", status: 200, data: {}, expectedVersion: confirmation.version });
+
+  const conflicts = await pending();
+  assert.deepEqual(conflicts.map(({ command, status, reason }) => [command.action, status, reason]),
+    [["patch", "conflict", "attempt_expired"]]);
+  assert.deepEqual(conflicts[0].command.data.answers, { [second]: [late] });
+  const divergence = await showDivergence(page, second, late);
+
+  await peer.page.locator('[data-action="refresh-learning-sync"]').click();
+  await cachedResult(peer.page).waitFor();
+  assert.equal(await peer.page.locator("[data-practice-attempt-conflict]").count(), 0);
+
+  if (process.env.PRACTICE_RECONNECT_EVIDENCE) {
+    await divergence.screenshot({ path: process.env.PRACTICE_RECONNECT_EVIDENCE, animations: "disabled" });
+  }
+  await page.reload();
+  await showDivergence(page, second, late);
+  await action(page, "open-result", id).click();
+  await cachedResult(page).waitFor();
+  assert.equal(await page.locator(resume(id)).count(), 0);
+  assert.deepEqual(await readConfirmed(page, id), { version: attempt.version, answers: { [first]: accepted } });
+  assert.deepEqual((await remote(f, sub, id)).body.record, attempt);
+  const operations = (await f.control()).requests.filter(({ method, action }) => method === "POST" && action === "expire");
+  assert.deepEqual(operations.map(({ status }) => status), [200]);
+});
+
+test("reconexão conserva a conclusão confirmada no outro contexto e a resposta offline divergente", { timeout: 40_000 }, async (t) => {
+  const s = await examNearDeadline(t, "practice-expiry-already-completed");
+  const { f, sub, page, peer, id, deadline, first, second, accepted, late } = s;
+  await action(peer.page, "request-finish").click();
+  await action(peer.page, "finish").click();
+  await cachedResult(peer.page).waitFor();
+  const completed = (await remote(f, sub, id)).body.record;
+  assert.equal(completed.data.status, "completed");
+  assert.equal(completed.data.deadline, deadline);
+  assert.ok(completed.data.completedAt < deadline);
+
+  await reconnectAfterDeadline(s);
+  await cachedResult(page).waitFor();
+  await showDivergence(page, second, late);
+  await page.reload();
+  await showDivergence(page, second, late);
+  assert.equal(await page.locator(resume(id)).count(), 0);
+  assert.deepEqual(completed.data.answers, { [first]: accepted });
+  assert.deepEqual((await remote(f, sub, id)).body.record, completed);
+  assert.equal((await f.control()).requests.filter(({ method, action }) => method === "POST" && action === "expire").length, 0);
+});
