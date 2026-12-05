@@ -204,7 +204,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await button(page, /^Não lembrei/).focus();
   await page.keyboard.press("1");
   await reveal(page).waitFor();
-  const [[, review]] = await reviewRecords(page);
+  const [[reviewKey, review]] = await reviewRecords(page);
   assert.equal(review.rating, "missed");
   assert.equal(review.dueAt - review.reviewedAt, 10 * minute);
   assert.equal(review.count, 1);
@@ -224,7 +224,19 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await heading(page, "Sessão concluída").waitFor();
   assert.equal(await session(page), null);
   assert.equal((await reviewRecords(page)).length, 5);
+  const summarySchedule = page.locator("[data-flashcard-next-review]");
+  assert.equal(await summarySchedule.locator("time").getAttribute("datetime"), new Date(review.dueAt).toISOString());
   await capture("08-sessao-concluida", page);
+
+  const peer = await page.context().newPage();
+  await peer.goto(origin + release + "config.json");
+  await peer.evaluate(({ reviewKey, review, elapsed }) => {
+    localStorage.setItem(reviewKey, JSON.stringify({
+      ...review, reviewedAt: review.reviewedAt - elapsed, dueAt: review.dueAt - elapsed, token: "outra-aba",
+    }));
+  }, { reviewKey, review, elapsed: 11 * minute });
+  await summarySchedule.filter({ hasText: "1 cartão disponível agora." }).waitFor();
+  assert.equal(await summarySchedule.locator("time").count(), 0);
 });
 
 test("Categoria, domínio e estudo livre usam o catálogo e permitem encerrar uma sessão parcial", async (t) => {
@@ -427,23 +439,37 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
   await appearance.selectOption("light");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   await capture("11-tema-claro", page);
+  await appearance.selectOption("dark");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   await appearance.selectOption("system");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   await page.addStyleTag({ content: ':root { --font-ui: Verdana, "DejaVu Sans", sans-serif; }' });
   await start(page);
-  await reveal(page).press("Space");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-reveal");
+  await page.keyboard.press("Space");
   await answer(page).waitFor();
+  assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-response");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").innerText(), "Conteúdos relacionados e fontes");
+  for (const rating of ["missed", "hard", "recalled"]) {
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator(":focus").getAttribute("id"), `flashcard-rate-${rating}`);
+  }
   assert.ok(await fits());
   const motion = await answer(page).evaluate((node) => [getComputedStyle(node).animationDuration, getComputedStyle(node).transitionDuration]);
   assert.ok(motion.every((list) => list.split(", ").every((duration) => parseFloat(duration) <= 0.01)));
-  if (evidence) {
-    const mobile = await open(t, { width: 390, height: 960, colorScheme: "dark" });
-    await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
-    await start(mobile.page);
-    await reveal(mobile.page).click();
-    await answer(mobile.page).waitFor();
-    await capture("12-mobile", mobile.page, mobile.page.locator(".flashcard-ratings"));
-  }
+  const mobile = await open(t, { width: 390, height: 960, colorScheme: "dark" });
+  await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
+  await start(mobile.page);
+  await reveal(mobile.page).click();
+  await answer(mobile.page).waitFor();
+  assert.ok(await controls(mobile.page).evaluateAll((buttons) => buttons.every((button) => {
+    const bounds = button.getBoundingClientRect(), range = document.createRange();
+    range.selectNodeContents(button);
+    return [...range.getClientRects()].every(({ left, right }) => left >= bounds.left - 1 && right <= bounds.right + 1);
+  })));
+  await capture("12-mobile", mobile.page, mobile.page.locator(".flashcard-ratings"));
 });
 
 test("a revisão passa a pendente no horário agendado com o painel aberto", async (t) => {

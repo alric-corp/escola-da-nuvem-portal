@@ -1658,14 +1658,15 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
   }
-  const comparisonSection = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section]");
-  if (comparisonSection && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    const heading = document.getElementById(comparisonSection.dataset.awsLibrarySection || comparisonSection.dataset.awsCompareSection);
-    if (heading) {
+  const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section]");
+  if (sectionLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    const target = document.getElementById(sectionLink.dataset.awsLibrarySection || sectionLink.dataset.awsCompareSection || sectionLink.hash.slice(1));
+    if (target) {
       event.preventDefault();
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: "start" });
+      if (target.matches("summary")) target.parentElement.open = true;
+      else target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
       return;
     }
   }
