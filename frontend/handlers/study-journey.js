@@ -6,7 +6,7 @@ import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
 import { isStudyPracticeStorageKey, studyPracticeModels } from "./practice.js";
 
-const defaults = { mode: "all", difficulty: "all", days: 0 };
+const defaults = { mode: "all", type: "all", difficulty: "all", days: 0 };
 const reader = { load: async () => {
   const [page, storage] = await Promise.all([import("../pages/study-journey.js"), import("../study-journey-storage.js")]);
   return { ...page, ...storage };
@@ -127,6 +127,7 @@ export function content() {
     exams: practiceExamsFor(certificationId), levels: practiceLevels, models,
     content: panel.module.journeyContent, learning: hasHistory ? learningForJourney() : null,
     flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown,
+    practiceModes: true, synced: !!current.sync,
   });
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
@@ -211,6 +212,7 @@ export function setFilter(target) {
   const { studyFilter } = target.dataset;
   const { value } = target;
   if (studyFilter === "mode" && ["all", "study", "exam"].includes(value)) account.filters.mode = value;
+  else if (studyFilter === "type" && ["all", "complete", "training"].includes(value)) account.filters.type = value;
   else if (studyFilter === "difficulty" && (value === "all" || practiceLevels.some(({ id }) => id === value))) account.filters.difficulty = value;
   else if (studyFilter === "days" && [0, 7, 30, 90].includes(Number(value))) account.filters.days = Number(value);
   render();

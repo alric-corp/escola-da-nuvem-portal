@@ -1,6 +1,7 @@
 import { flashStats } from "./aws-flashcards.js";
 import { studyStartPath } from "./data/aws-library/clf-c02/start-path.js";
-import { practiceExamPath } from "./practice-navigation.js";
+import { practiceExamPath, practiceModePath } from "./practice-navigation.js";
+import { pendingMistakes, practiceAttemptKind } from "./practice-shortcuts.js";
 import { practiceResult, sameAnswers } from "./practice.js";
 
 export const studyHistoryPeriods = [0, 7, 30, 90];
@@ -25,8 +26,11 @@ function weekStart(now) {
 }
 
 function activity(exam, attempt, labels) {
+  const { label, type, examConditions } = practiceAttemptKind(attempt, exam);
+  const profile = label + (examConditions ? " · Condições de prova" : "");
   return {
     id: attempt.id, examId: exam.id, title: exam.title, path: practiceExamPath(exam), mode: attempt.mode,
+    profile, type,
     difficulty: exam.difficultyId, difficultyTitle: labels.get(exam.difficultyId),
     completedAt: attempt.completedAt, startedAt: attempt.startedAt, timedOut: attempt.timedOut,
     deadline: attempt.deadline, index: attempt.index, total: attempt.questionIds.length,
@@ -36,6 +40,7 @@ function activity(exam, attempt, labels) {
 function scoreActivity(info, attempt, questions) {
   const counts = emptyCounts();
   const domains = new Map();
+  if (info.type === "unknown") return { info: { ...info, ...counts, percent: null }, domains, attempt };
   const confirmed = attempt.remoteResult && practiceResult(attempt);
   const errors = confirmed && new Set(confirmed.wrongIds);
   for (const id of attempt.questionIds) {
@@ -104,6 +109,7 @@ function filterHistory(complete, filters, now) {
   const from = filters.days ? periodStart(now, filters.days) : -Infinity;
   return complete.filter(({ info }) => inRange(info.completedAt, from, now) &&
     (filters.mode === "all" || info.mode === filters.mode) &&
+    (filters.type === "all" || info.type === filters.type) &&
     (filters.difficulty === "all" || info.difficulty === filters.difficulty));
 }
 
@@ -199,7 +205,7 @@ function nextStudyReading(content, progress) {
   return key ? { ...content.get(key), key, position: position + 1, total: path.length, completed } : null;
 }
 
-function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading }) {
+function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading, quickAvailable }) {
   const plans = new Map();
   const add = (plan) => { if (!plans.has(plan.key)) plans.set(plan.key, plan); };
   const addContent = ({ key, title, path }, reason, kind) => add({ key, title, path, reason, kind, area: "library" });
@@ -225,6 +231,8 @@ function recommendationPlan({ certification, views, progress, flashcards, topics
     addContent(topic, `${errors} a este conteúdo em ${attempts} nos últimos ${correctionDays} dias.`, "difficulty");
   }
   if (nextReading) addContent(nextReading, `Leitura ${nextReading.position} de ${nextReading.total} em “Comece por aqui”.`, "reading");
+  if (quickAvailable) add({ key: "quick", area: "practice", kind: "quick", title: "Treino rápido · Intermediário · 10 questões",
+    path: practiceModePath(certification.id, "quick"), reason: "Há questões disponíveis para uma prática por assunto e dificuldade." });
   return [...plans.values()].slice(0, 3);
 }
 
@@ -257,17 +265,18 @@ function progressForGoals(library, views, now, content, progress, flashcards, at
     contentsPerWeek: library && [...content.keys()].filter((key) =>
       inRange(progress.contents?.[key]?.studiedAt, from, now)).length,
     examsPerWeek: attemptsKnown ? new Set(views.complete.filter(({ info }) =>
-      inRange(info.completedAt, from, now)).map(({ info }) => info.examId)).size : null,
+      info.type === "complete" && inRange(info.completedAt, from, now)).map(({ info }) => info.examId)).size : null,
   };
 }
 
 export function buildStudyJourney({
   certification, levels, exams, models, content = null, learning, flashcards = null, progress = {}, filters = {},
-  attemptsKnown = true, readingKnown = true, now = Date.now(),
+  attemptsKnown = true, readingKnown = true, practiceModes = false, synced = false, now = Date.now(),
 }) {
   const activeExams = exams.filter((exam) => exam.available && exam.certificationId === certification.id);
   const selected = {
     mode: modes.includes(filters.mode) ? filters.mode : "all",
+    type: ["complete", "training"].includes(filters.type) ? filters.type : "all",
     difficulty: levels.some(({ id }) => id === filters.difficulty) ? filters.difficulty : "all",
     days: studyHistoryPeriods.includes(Number(filters.days)) ? Number(filters.days) : 0,
   };
@@ -278,7 +287,7 @@ export function buildStudyJourney({
     if (!plans.has(attempt)) plans.set(attempt, learning.reviewPlan(attempt));
     return plans.get(attempt);
   });
-  const recent = filterHistory(views.complete, { mode: "all", difficulty: "all", days: correctionDays }, now);
+  const recent = filterHistory(views.complete, { mode: "all", type: "all", difficulty: "all", days: correctionDays }, now);
   const recentTopics = mistakeTopics(recent, planFor, content);
   const mistakes = mistakeTopics(history, planFor, content);
   const canReviewMistakes = !!(flashcards && planFor && views.complete.some(({ info, attempt }) =>
@@ -288,13 +297,18 @@ export function buildStudyJourney({
   const nextReading = nextStudyReading(readingKnown ? content : null, progress);
   const byMode = Object.fromEntries(modes.map((mode) => [mode,
     historyForMode(history.filter(({ info }) => info.mode === mode), levels, certification.domains)]));
+  const complete = views.complete.filter(({ info }) => info.type === "complete");
+  const busy = new Set([...views.active, ...views.expired].map(({ examId }) => examId));
   return {
     certification, levels, filters: selected,
     exams: {
       available: attemptsKnown,
-      distinct: new Set(views.complete.map(({ info }) => info.examId)).size, completed: views.complete.length,
+      distinct: new Set(complete.map(({ info }) => info.examId)).size, completed: views.complete.length,
+      trainings: views.complete.filter(({ info }) => info.type === "training").length,
+      reviewAvailable: practiceModes && pendingMistakes(activeExams,
+        views.complete.map(({ attempt }) => attempt).filter((attempt) => !synced || attempt.syncVersion)).groups.length > 0,
       active: views.active, expired: views.expired,
-      byMode: Object.fromEntries(modes.map((mode) => [mode, summaryForMode(views.complete
+      byMode: Object.fromEntries(modes.map((mode) => [mode, summaryForMode(complete
         .filter(({ info }) => info.mode === mode).map(({ info }) => info))])),
     },
     history: {
@@ -306,6 +320,7 @@ export function buildStudyJourney({
     evidence: domainEvidence(certification.domains, byMode, readingKnown ? content : null, progress, flashcards, selected.days, now),
     recommendations: recommendationPlan({
       certification, views, progress, flashcards: status, topics: recentTopics, nextReading,
+      quickAvailable: practiceModes && activeExams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
     }),
     goals: {
       flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null, ...progress.goals,

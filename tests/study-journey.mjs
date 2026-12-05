@@ -77,11 +77,13 @@ test("prática e exame preservam gabarito e domínios com denominador por quest�
     assert.equal(found.total, parts.reduce((sum, part) => sum + part.total, 0));
     assert.equal(found.correct, parts.reduce((sum, part) => sum + part.correct, 0));
   }
-  assert.equal(journey.exams.distinct, 1);
+  assert.equal(journey.exams.distinct, 0);
   assert.equal(journey.exams.completed, 3);
-  assert.equal(journey.exams.byMode.study.latest.id, second.id);
-  assert.equal(journey.exams.byMode.study.best.id, first.id);
-  assert.equal(journey.exams.byMode.exam.latest.id, exam.id);
+  assert.equal(journey.exams.trainings, 3);
+  assert.equal(journey.exams.byMode.study.latest, null);
+  assert.equal(journey.exams.byMode.exam.latest, null);
+  assert.equal(journey.history.byMode.study.recent[0].id, second.id);
+  assert.equal(journey.history.byMode.exam.recent[0].id, exam.id);
   assert.equal(JSON.stringify(model), before);
 });
 
@@ -96,12 +98,37 @@ test("filtros de histórico preservam o resumo geral e mostram ausência separad
   const journey = setup({ models: new Map([[easy.id, model], [intermediate.id, mock]]),
     filters: { mode: "study", difficulty: "easy", days: "7" } });
   assert.equal(journey.exams.completed, 4);
-  assert.equal(journey.exams.distinct, 2);
+  assert.equal(journey.exams.distinct, 0);
   assert.equal(journey.history.count, 1);
   assert.equal(journey.history.rows[0].id, recent.id);
   assert.equal(journey.history.byMode.study.totals.percent, 0);
   assert.equal(journey.history.byMode.exam.totals.percent, null);
   assert.equal(journey.history.byMode.study.difficulties.find(({ id }) => id === "easy").count, 1);
+});
+
+test("U16: a Jornada só conta simulados completos distintos na meta semanal e filtra os treinos", () => {
+  const model = freshPractice(easy.id);
+  const security = easy.questions.filter(({ domain }) => domain === "2").slice(0, 10);
+  const quick = addAttempt(model, { questionIds: security.map(({ id }) => id), completedAt: now - 4000,
+    answers: Object.fromEntries(security.map(correct)) });
+  addAttempt(model, { mode: "exam", questionIds: [security[0].id], completedAt: now - 3000 });
+  const full = addAttempt(model, { mode: "exam", questionIds: easy.questions.map(({ id }) => id),
+    timeLimitMinutes: 90, completedAt: now - 1000, answers: Object.fromEntries(security.slice(0, 5).map(correct)) });
+  const options = { practiceModes: true, models: new Map([[easy.id, model]]), progress: { goals: { examsPerWeek: 3 } } };
+  const journey = setup(options);
+  assert.equal(journey.exams.trainings, 2);
+  assert.equal(journey.exams.distinct, 1);
+  assert.equal(journey.goalProgress.examsPerWeek, 1);
+  assert.equal(journey.goals.examsPerWeek, 3);
+  assert.equal(journey.exams.reviewAvailable, true);
+  assert.equal(journey.exams.byMode.study.latest, null);
+  assert.equal(journey.exams.byMode.exam.latest.profile, "Simulado completo · Modo de exame · 90 min (padrão) · Condições de prova");
+  assert.equal(journey.exams.byMode.exam.latest.percent, practiceResult(full).percent);
+  assert.equal(journey.history.byMode.exam.totals.total, 66);
+  const filters = setup({ ...options, filters: { type: "training" } });
+  assert.equal(filters.history.count, 2);
+  assert.equal(filters.history.byMode.study.recent[0].profile, "Treino · Segurança e conformidade · 10 de 65 questões · Modo de prática · Sem limite de tempo");
+  assert.equal(filters.history.byMode.study.recent[0].percent, practiceResult(quick).percent);
 });
 
 test("tentativa ativa é retomável e a expirada fica separada sem concluir por conta própria", () => {
@@ -178,7 +205,7 @@ test("metas contam cartões distintos revisados hoje, leituras explícitas e sim
   ]);
   const journey = setup({ models: new Map([[easy.id, first], [intermediate.id, second]]),
     flashcards: { cards, progress: reviews, session: { finished: false } }, progress });
-  assert.deepEqual(journey.goalProgress, { flashcardsPerDay: 2, contentsPerWeek: 1, examsPerWeek: 1 });
+  assert.deepEqual(journey.goalProgress, { flashcardsPerDay: 2, contentsPerWeek: 1, examsPerWeek: 0 });
   assert.equal(journey.goals.examDate, "2027-01-10");
   assert.deepEqual(journey.library.studied, { s: 1, f: 1, c: 0 });
   assert.deepEqual(journey.library.favorites.map(({ key }) => key), ["s:sqs", "f:beneficios-da-nuvem"]);

@@ -11,7 +11,7 @@ import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import * as studyJourney from "./handlers/study-journey.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
-import { practiceHref, practicePath } from "./practice-navigation.js";
+import { practiceExamPath, practiceHref, practicePath } from "./practice-navigation.js";
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
@@ -30,7 +30,8 @@ import { accessPage } from "./pages/access.js";
 import { DESCRIPTION_MAX, TITLE_MAX, feedbackPage, feedbackProblems } from "./pages/feedback.js";
 import { adminFeedbackPage } from "./pages/admin-feedback.js";
 import { courseGuidePage } from "./pages/course-guide.js";
-import { practicePage, updatePracticeContent } from "./pages/practice.js";
+import { practicePage, updatePracticeContent, updatePracticeSetup } from "./pages/practice.js";
+import { updateQuickPractice, updateReviewLimit } from "./pages/practice-modes.js";
 import { awsLibraryPage, updateAwsLibraryResults } from "./pages/aws-library.js";
 
 accessHandlers.configure({ render });
@@ -147,6 +148,7 @@ function startLearningSync() {
         }
       }
       if (kinds.includes("attempt")) practiceHandlers.syncChanged();
+      else practiceHandlers.historyStatusChanged();
       if (kinds.length) studyJourney.syncChanged();
       paintLearningStatus();
     },
@@ -405,7 +407,17 @@ function mountStudentClassSheet() {
   });
 }
 
-function render() {
+function refreshPracticeSettings(reviewBank) {
+  const ui = practiceHandlers.view();
+  const page = $(".practice-page");
+  if (ui?.screen === "setup") return updatePracticeSetup(page, ui);
+  if (ui?.screen === "quick") return updateQuickPractice(page, ui.route.certification, practiceHandlers.modeModel());
+  if (ui?.screen === "review" && reviewBank) return updateReviewLimit(page, practiceHandlers.modeModel(), reviewBank);
+  return false;
+}
+
+function render(options) {
+  if (options?.practiceSettings && state.view === "practice" && refreshPracticeSettings(options.reviewBank)) return;
   syncReadContext();
   guideTabsObserver?.disconnect();
   if (!state.me) return publicPage();
@@ -653,7 +665,7 @@ function content(name) {
     const ui = practiceHandlers.view();
     const attempt = pendingLearningAttempt(ui);
     if (attempt) loadLibraryModule(learningModule);
-    return practicePage(ui, learningModule.module);
+    return practicePage(ui, learningModule.module, practiceHandlers.modeModel());
   }
   if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
   if (state.view === "aws-library" && !state.studentView) {
@@ -1469,7 +1481,7 @@ setInterval(updatePracticeClock, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updatePracticeClock(); });
 window.addEventListener("pageshow", updatePracticeClock);
 
-function visitPractice(path, { push = false, entry, resultId } = {}) {
+function visitPractice(path, { push = false, entry, resultId, plan } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = practicePath(location.search);
   if (push && path !== previous) {
@@ -1478,7 +1490,7 @@ function visitPractice(path, { push = false, entry, resultId } = {}) {
   }
   state.view = "practice";
   practiceHandlers.navigate(path);
-  const destination = entry && practiceHandlers.action(entry, resultId);
+  const destination = plan ? practiceHandlers.startModePlan(plan) : entry && practiceHandlers.action(entry, resultId);
   if (!destination) render();
   focusPractice(destination || "heading");
 }
@@ -1531,7 +1543,7 @@ window.addEventListener("focus", () => {
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
 window.addEventListener("online", () => learningSession()?.wake({ force: true }));
-window.addEventListener("offline", () => paintLearningStatus());
+window.addEventListener("offline", () => { practiceHandlers.historyStatusChanged(); paintLearningStatus(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) learningSession()?.wake({ refresh: true });
 });
@@ -1776,7 +1788,7 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
   }
-  const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section]");
+  const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section], a[data-practice-levels-link]");
   if (sectionLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     const target = document.getElementById(sectionLink.dataset.awsLibrarySection || sectionLink.dataset.awsCompareSection || sectionLink.hash.slice(1));
     if (target) {
@@ -1881,6 +1893,11 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.practiceAction) {
+    if (button.dataset.practiceAction === "launch-mode") {
+      const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue);
+      if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan });
+      return;
+    }
     const destination = practiceHandlers.action(button.dataset.practiceAction, button.dataset.practiceValue);
     if (destination) focusPractice(destination);
     return;

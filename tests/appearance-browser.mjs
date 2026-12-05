@@ -134,6 +134,7 @@ test("Tema durante rascunho e prática preserva DOM, respostas, prazo e consulta
     assert.equal(await theme(page), "dark");
     await page.goto(origin + "/?simulados=clf-c02%2Funclassified%2Fclf-c02-65-v1");
     await page.getByRole("button", { name: "Iniciar simulado", exact: true }).click();
+    await page.locator("#practice-mode-study").check();
     await page.getByRole("button", { name: "Iniciar prática", exact: true }).click();
     await page.locator("#practice-option-A").check();
     const attempt = () => page.evaluate(() => localStorage.getItem("avanca.practice.alice%40example.test"));

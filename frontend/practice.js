@@ -27,7 +27,8 @@ export function shuffleQuestions(ids, random = Math.random) {
   return shuffled;
 }
 export function startPractice(model, { mode = "study", domain = "all", count = "all", shuffle = true,
-  timeLimitMinutes = practiceTimeLimits(model.bank)[0], questionIds = null } = {}, now = Date.now(), random = Math.random) {
+  timeLimitMinutes = practiceTimeLimits(model.bank)[0], questionIds = null, timerVisible = true, preserveQuestionOrder = false
+} = {}, now = Date.now(), random = Math.random) {
   if (model.current && !model.current.completedAt) return false;
   const exam = practiceExamById(model.bank), byId = questionsByExam.get(model.bank);
   if (!exam?.available) return false;
@@ -36,12 +37,13 @@ export function startPractice(model, { mode = "study", domain = "all", count = "
   const pool = questionIds || exam.questions.filter((question) => mode === "exam" || domain === "all" || question.domain === domain).map(({ id }) => id);
   if (!pool.length) return false;
   const limit = mode === "exam" ? pool.length : Math.max(1, Math.min(pool.length, Number(count) || pool.length));
+  const randomOrder = !preserveQuestionOrder && (mode === "exam" || shuffle);
   model.current = {
     id: `${now}-${random().toString(36).slice(2, 10)}`, examId: exam.id, mode,
-    questionIds: (mode === "exam" || shuffle ? shuffleQuestions(pool, random) : pool).slice(0, limit),
+    questionIds: (randomOrder ? shuffleQuestions(pool, random) : pool).slice(0, limit),
     answers: {}, checked: [], flagged: [], index: 0, startedAt: now,
     timeLimitMinutes, deadline: timeLimitMinutes === null ? null : now + timeLimitMinutes * 60000,
-    completedAt: null, timedOut: false, timerVisible: true, contentLanguage: "pt-BR",
+    completedAt: null, timedOut: false, timerVisible, contentLanguage: "pt-BR",
   };
   return true;
 }

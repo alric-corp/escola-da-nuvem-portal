@@ -9,6 +9,7 @@ import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -143,6 +144,39 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.ok(await fits(page));
 });
 
+test("B7: a Jornada filtra treinos e usa simulados completos distintos na meta e no melhor resultado", async (t) => {
+  const exam = practiceExamsFor("clf-c02", "intermediate")[0];
+  const model = freshPractice(exam.id);
+  const now = Date.now() - 10_000;
+  const complete = exam.questions.map(({ id }) => id);
+  const seed = (length, correct, at) => {
+    assert.ok(startPractice(model, { mode: "study", questionIds: complete.slice(0, length), shuffle: false, timeLimitMinutes: null }, at));
+    model.current.answers = Object.fromEntries(exam.questions.slice(0, correct).map(({ id, correct }) => [id, correct]));
+    assert.ok(finishPractice(model, at + 100));
+  };
+  seed(65, 44, now);
+  seed(10, 10, now + 1000);
+  const { page } = await open(t, { records: {
+    [practiceKey(learner.email, exam.id)]: model,
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, goals: { examsPerWeek: 2 } },
+  } });
+  await page.goto(journey());
+  await plan(page).waitFor();
+  await openEvidence(page);
+  const metrics = page.getByRole("region", { name: "Desempenho nos simulados" });
+  assert.match(await metrics.innerText(), /Simulados completos \(simulados distintos\)\s+1\s+Treinos concluídos\s+1/);
+  assert.match(await metrics.locator('.study-journey-mode[data-study-mode="study"]').innerText(), /Melhor simulado completo\s+44 de 65 questões com acerto \(68%\)/);
+  const goal = page.locator("#study-goal-examsPerWeek-progress");
+  assert.match(await goal.innerText(), /Simulados completos por semana\s+1 de 2/);
+  assert.ok(await page.getByText(/A meta agora conta só simulados completos/).isVisible());
+  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("training");
+  await metrics.getByText("1 tentativa no recorte", { exact: true }).click();
+  const rows = metrics.locator(".study-journey-list.study-journey-history-list > li");
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.innerText(), /Treino · 10 de 65 questões/);
+  assert.match(await rows.innerText(), /10 de 10 questões com acerto \(100%\)/);
+});
+
 test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada e preservam a retomada", async (t) => {
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
@@ -169,7 +203,8 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   await dashboard(page).getByText("Nenhuma tentativa concluída nos filtros atuais.").waitFor();
   await page.getByLabel("Dificuldade", { exact: true }).selectOption("all");
   await page.getByLabel("Modo", { exact: true }).selectOption("all");
-  await page.locator(`[data-practice-result="${example.resultId}"]`).first().click();
+  await dashboard(page).getByText("2 tentativas no recorte", { exact: true }).click();
+  await dashboard(page).locator(`.study-journey-history-list [data-practice-result="${example.resultId}"]`).click();
   await page.getByRole("region", { name: "Seu plano de revisão" }).waitFor();
   await page.goBack();
   await plan(page).getByRole("link", { name: "Retomar simulado" }).click();
@@ -244,20 +279,33 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
   const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
-  await page.goto(journey());
+  const { promise: resources, resolve: release } = Promise.withResolvers();
+  await page.route("**/study-journey-resources.js", async (route) => { await resources; await route.continue(); });
   const trigger = page.getByRole("button", { name: "Minha turma", exact: true });
-  await trigger.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Minha turma", exact: true });
-  await sheet.waitFor();
-  for (const view of ["overview", "activities", "history", "course-guide", "feedback"]) {
-    const focused = page.locator(":focus");
-    assert.equal(await focused.getAttribute("data-view"), view);
-    assert.ok(await focused.evaluate((button) => {
+  const assertFocusInSheet = async (expected) => {
+    // A conclusão do carregamento recria a folha. Leia o foco e os limites da mesma árvore do DOM.
+    const focus = await page.evaluate(() => {
+      const button = document.activeElement;
+      const sheet = button?.closest("#student-class-sheet[open]");
+      if (!sheet) return null;
       const bounds = button.getBoundingClientRect();
-      const dialog = button.closest("dialog").getBoundingClientRect();
-      return bounds.left >= dialog.left && bounds.right <= dialog.right &&
+      const dialog = sheet.getBoundingClientRect();
+      const visible = bounds.left >= dialog.left && bounds.right <= dialog.right &&
         bounds.top >= dialog.top && bounds.bottom <= dialog.bottom && button.matches(":focus-visible");
-    }), `foco de ${view} inteiro dentro da folha`);
+      return { view: button.dataset.view, visible };
+    });
+    assert.deepEqual(focus, { view: expected, visible: true }, `foco de ${expected} inteiro dentro da folha`);
+  };
+  try {
+    await page.goto(journey());
+    await trigger.press("Enter");
+    await sheet.waitFor();
+    await assertFocusInSheet("overview");
+  } finally { release(); }
+  await plan(page).waitFor();
+  for (const view of ["overview", "activities", "history", "course-guide", "feedback"]) {
+    await assertFocusInSheet(view);
     await page.keyboard.press("Tab");
   }
   assert.equal(await page.locator(":focus").innerText(), "Fechar");

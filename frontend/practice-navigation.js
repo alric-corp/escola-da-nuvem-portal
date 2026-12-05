@@ -3,6 +3,8 @@ import { practiceCertificationById, practiceExamsFor, practiceLevels } from "./p
 const queryKey = "simulados";
 export const practicePath = (search) => new URLSearchParams(search).get(queryKey);
 export const practiceExamPath = (exam) => [exam.certificationId, exam.difficultyId, exam.id].join("/");
+const modeNames = { quick: "treino-rapido", review: "revisar-erros" };
+export const practiceModePath = (certificationId, mode) => `${certificationId}/${modeNames[mode]}`;
 
 export function practiceHref(path, current = location.href) {
   const url = new URL(current);
@@ -27,6 +29,9 @@ export function resolvePracticeRoute(path = "") {
 
   const certificationPage = { screen: "certification", path: certification.id, certification };
   if (requestedLevelId === undefined) return certificationPage;
+
+  const mode = Object.keys(modeNames).find((key) => modeNames[key] === requestedLevelId);
+  if (mode && examId === undefined) return { ...certificationPage, screen: mode, path: practiceModePath(certification.id, mode) };
 
   // Preserva os links compartilhados antes da classificação dos dois primeiros simulados.
   const levelId = certificationId === "clf-c02" && requestedLevelId === "unclassified" ? "intermediate" : requestedLevelId;

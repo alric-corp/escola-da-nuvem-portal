@@ -1,6 +1,6 @@
 import { recallLabels } from "../aws-flashcards.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
-import { practiceHref } from "../practice-navigation.js";
+import { practiceHref, practiceModePath } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
 
@@ -10,7 +10,7 @@ const contentLabels = { s: "Serviços estudados", f: "Fundamentos estudados", c:
 const goalFields = [
   ["flashcardsPerDay", "Flashcards por dia"],
   ["contentsPerWeek", "Conteúdos por semana"],
-  ["examsPerWeek", "Simulados por semana"],
+  ["examsPerWeek", "Simulados completos por semana"],
 ];
 
 const nextReviewFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -42,8 +42,8 @@ function statList(entries, className = "") {
 function nextActions(certification, actions) {
   const [first, ...other] = actions;
   const caption = { resume: first?.entry === "resume" ? "Retomar simulado" : "Retomar Flashcards",
-    review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo" };
-  const kind = { resume: "Em andamento", review: "Revisão", difficulty: "Dificuldade recente", reading: "Leitura" };
+    review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino" };
+  const kind = { resume: "Em andamento", review: "Revisão", difficulty: "Dificuldade recente", reading: "Leitura", quick: "Prática" };
   return `<section class="study-journey-panel study-journey-plan" aria-labelledby="study-journey-plan-title">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
@@ -88,11 +88,13 @@ function insights({ latest, best }, mode) {
   return `<div class="study-journey-mode" data-study-mode="${mode}">
     <h3>${e(modeLabels[mode])}</h3>
     ${latest ? `<dl class="study-journey-scores">
-      <div><dt>Último resultado</dt><dd>${actionLink(resultAction(latest), attemptScore(latest), "text-link",
-        `Último resultado de ${modeLabels[mode].toLowerCase()} em ${latest.title}, ${attemptScore(latest)}`)}</dd></div>
-      <div><dt>Melhor resultado</dt><dd>${best ? actionLink(resultAction(best), attemptScore(best), "text-link",
-        `Melhor resultado de ${modeLabels[mode].toLowerCase()} em ${best.title}, ${attemptScore(best)}`) : "Sem questões avaliáveis"}</dd></div>
-    </dl>` : "<p>Ainda sem tentativas concluídas neste modo.</p>"}
+      <div><dt>Último simulado completo</dt><dd>${actionLink(resultAction(latest), attemptScore(latest), "text-link",
+        `Último simulado completo de ${modeLabels[mode].toLowerCase()} em ${latest.title}, ${attemptScore(latest)}`)}
+        <small>${e(latest.profile)}</small></dd></div>
+      <div><dt>Melhor simulado completo</dt><dd>${best ? actionLink(resultAction(best), attemptScore(best), "text-link",
+        `Melhor simulado completo de ${modeLabels[mode].toLowerCase()} em ${best.title}, ${attemptScore(best)}`) +
+        `<small>${e(best.profile)}</small>` : "Sem questões avaliáveis"}</dd></div>
+    </dl>` : "<p>Ainda sem simulados completos concluídos neste modo.</p>"}
   </div>`;
 }
 
@@ -118,7 +120,7 @@ function attemptRow(attempt) {
   const date = formatOperationalDate(new Date(attempt.completedAt), "dateTime", "");
   const score = `${attemptScore(attempt)} · ${plural(attempt.wrong, "erro", "erros")} · ${plural(attempt.incomplete, "incompleta", "incompletas")}`;
   return `<li><div><strong>${e(attempt.title)}</strong>
-    <span>${e(attempt.difficultyTitle)} · ${e(modeLabels[attempt.mode])}${date ? ` · ${e(date)}` : ""}</span></div>
+    <span>${e(attempt.difficultyTitle)} · ${e(attempt.profile)}${date ? ` · ${e(date)}` : ""}</span></div>
     <p>${e(score)}</p>
     ${actionLink(resultAction(attempt), "Ver resultado", "text-link", `Ver resultado de ${attempt.title}, ${date || attemptScore(attempt)}`)}
   </li>`;
@@ -190,11 +192,12 @@ function performancePanel(certification, levels, exams, history, filters, eviden
     <section class="study-journey-evidence-body" aria-labelledby="study-journey-performance-title">
     <div class="study-journey-section-head">
       <h2 id="study-journey-performance-title">Desempenho nos simulados</h2>
-      ${actionLink({ area: "practice", path: certification.id }, "Explorar simulados")}
+      <div class="study-journey-links">${actionLink({ area: "practice", path: certification.id }, "Explorar simulados")}
+        ${exams.reviewAvailable ? actionLink({ area: "practice", path: practiceModePath(certification.id, "review") }, "Revisar meus erros") : ""}</div>
     </div>
     ${exams.available === false ? "<p>O progresso dos simulados está indisponível agora.</p>" : statList([
-      ["Simulados distintos concluídos", exams.distinct],
-      ["Tentativas concluídas", exams.completed],
+      ["Simulados completos (simulados distintos)", exams.distinct],
+      ["Treinos concluídos", exams.trainings],
       ["Tentativas em andamento", exams.active.length],
     ])}
     ${exams.expired?.length ? `<details class="study-journey-disclosure">
@@ -202,12 +205,12 @@ function performancePanel(certification, levels, exams, history, filters, eviden
       <p>Abra o simulado para verificar o encerramento da tentativa.</p>
       <ul class="study-journey-list">${exams.expired.map((attempt) => `<li>
         ${actionLink({ area: "practice", path: attempt.path }, attempt.title)}
-        <span>${e(modeLabels[attempt.mode])} · ${e(attempt.difficultyTitle)}</span>
+        <span>${e(attempt.profile)} · ${e(attempt.difficultyTitle)}</span>
       </li>`).join("")}</ul></details>` : ""}
     ${exams.active.length ? `<details class="study-journey-disclosure"><summary>Tentativas em andamento</summary>
       <ul class="study-journey-list">${exams.active.map((attempt) => `<li>
         ${actionLink({ area: "practice", path: attempt.path, entry: "resume", resultId: attempt.id }, attempt.title)}
-        <span>${e(modeLabels[attempt.mode])} · ${e(attempt.difficultyTitle)}</span>
+        <span>${e(attempt.profile)} · ${e(attempt.difficultyTitle)}</span>
       </li>`).join("")}</ul></details>` : ""}
     <div class="study-journey-charts">${modes.map(([mode]) => insights(exams.byMode[mode], mode)).join("")}</div>
     <div class="study-journey-history">
@@ -216,6 +219,7 @@ function performancePanel(certification, levels, exams, history, filters, eviden
         ${selectField("mode", "Modo", filters.mode, [["all", "Todos os modos"], ...modes])}
         ${selectField("difficulty", "Dificuldade", filters.difficulty, [["all", "Todas as dificuldades"], ...levels.map(({ id, title }) => [id, title])])}
         ${selectField("days", "Período", filters.days, [[0, "Todo o histórico"], [7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"]])}
+        ${selectField("type", "Tipo", filters.type, [["all", "Todos os tipos"], ["complete", "Simulados completos"], ["training", "Treinos"]])}
       </div>
       ${domainEvidence(evidence, filters.days)}
       ${history.count ? `
@@ -272,6 +276,7 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
       return `<li id="study-goal-${key}-progress"><span>${e(label)}</span>${count == null ? "Dados indisponíveis." : `<strong>${count} de ${target}</strong>
         <progress aria-label="${e(label)}" value="${Math.min(count, target)}" max="${target}"></progress>`}</li>`;
     }).join("")}</ul>` : "<p>Escolha as metas que quer acompanhar.</p>"}
+    ${goals.examsPerWeek ? "<p>A meta agora conta só simulados completos. Cada banco com uma conclusão na semana conta uma vez.</p>" : ""}
     ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
     <details id="study-journey-edit-goals" class="study-journey-disclosure"${expanded ? " open" : ""}>
     <summary>Editar metas</summary>

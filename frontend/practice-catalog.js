@@ -1,8 +1,8 @@
 import { e, heading, plural } from "./ui.js";
 import { practiceCategories, practiceCertifications,
-  practiceContentCount, practiceExamsFor, practiceLevels } from "./practice-content.js";
-import { practiceExamPath, practiceHref } from "./practice-navigation.js";
-import { practiceResult } from "./practice.js";
+  practiceContentCount, practiceExamById, practiceExamsFor, practiceLevels } from "./practice-content.js";
+import { practiceExamPath, practiceHref, practiceModePath } from "./practice-navigation.js";
+import { completedBankResults, practiceAttemptKind } from "./practice-shortcuts.js";
 
 export function practiceLink(path, label, className = "text-link", attributes = "") {
   return `<a class="${className}" href="${e(practiceHref(path))}" data-practice-route="${e(path)}"${attributes}>${e(label)}</a>`;
@@ -53,13 +53,56 @@ function catalogPage(route) {
   const categories = practiceCategories.map((category) => ({
     ...category, items: practiceCertifications.filter((certification) => certification.categoryId === category.id),
   })).filter(({ items }) => items.length);
-  return `${heading("", "Simulados AWS", "Escolha uma certificação e prepare-se para seu próximo desafio.")}
+  return `${heading("", "Simulados AWS")}
     ${message(route)}${categories.map((category) =>
     `<section class="practice-catalog-section practice-certification-section is-${e(category.id)}" aria-labelledby="practice-category-${e(category.id)}">
       <h2 id="practice-category-${e(category.id)}">${e(category.title)}</h2>
       <p class="practice-certification-description">${e(category.description)}</p>
       <ul class="practice-catalog-grid">${category.items.map((certification) => `<li>${certificationCard(certification, category)}</li>`).join("")}</ul>
     </section>`).join("")}`;
+}
+
+export function reviewStatus({ history, groups }) {
+  if (groups.length) return plural(groups.reduce((total, group) => total + group.questionIds.length, 0),
+    "questão pendente", "questões pendentes") + " em " + plural(groups.length, "simulado", "simulados") + ".";
+  if (!history.known) return history.unavailable ? "Histórico indisponível agora." : "Carregando as questões para revisão.";
+  return "Nenhum erro pendente. Os erros aparecem aqui quando você conclui um treino ou simulado.";
+}
+
+function activeAttempts(certification, model) {
+  const active = model?.history.active ?? [];
+  if (!active.length) return "";
+  return `<section class="practice-section" aria-labelledby="practice-active-title">
+    <h2 id="practice-active-title">Em andamento</h2>
+    <ul class="practice-history">${active.map((attempt) => {
+      const exam = practiceExamById(attempt.examId);
+      const level = practiceLevels.find(({ id }) => id === exam.difficultyId);
+      const { label, examConditions } = practiceAttemptKind(attempt, exam);
+      const attrs = ` data-practice-entry="resume" data-practice-result="${e(attempt.id)}"
+        aria-label="Continuar ${e(level.title)} · ${e(exam.title)}"`;
+      return `<li><div><strong>${e(level.title)} · ${e(exam.title)}</strong><span>${e(label)}${examConditions ?
+        " · Condições de prova" : ""}</span><span>Questão ${attempt.index + 1} de ${attempt.questionIds.length}</span></div>
+        ${practiceLink(practiceExamPath(exam), "Continuar", "button secondary", attrs)}</li>`;
+    }).join("")}</ul></section>`;
+}
+
+function modeEntries(certification, model) {
+  if (!model) return "";
+  const entries = [
+    ["quick", "Treino rápido", "Até 10 ou 20 questões de um simulado, sem limite de tempo."],
+    ["review", "Revisar meus erros", reviewStatus(model)],
+    ["complete", "Simulado completo", "As 65 questões de um simulado. O modo de exame com 90 minutos reproduz as condições de prova."],
+  ];
+  return `<section class="practice-mode-entries" aria-labelledby="practice-entries-title">
+    <h2 id="practice-entries-title">Preparação CLF-C02</h2>
+    <ul>${entries.map(([mode, label, description]) => {
+      const route = mode === "complete" ? null : practiceModePath(certification.id, mode);
+      const destination = route ? `href="${e(practiceHref(route))}" data-practice-route="${e(route)}"`
+        : 'href="#practice-levels-title" data-practice-levels-link';
+      return `<li class="practice-mode-tile"><h3><a ${destination}
+        aria-describedby="practice-entrance-${mode}">${e(label)}</a></h3>
+        <p id="practice-entrance-${mode}">${e(description)}</p></li>`;
+    }).join("")}</ul></section>`;
 }
 
 function levelCard(certification, level) {
@@ -76,15 +119,16 @@ function levelCard(certification, level) {
   </article>`;
 }
 
-function certificationPage(route) {
+function certificationPage(route, modes) {
   const { certification } = route;
   const category = practiceCategories.find(({ id }) => id === certification.categoryId);
   const totals = practiceContentCount(practiceExamsFor(certification.id));
   return `${heading([category.title, certification.code].filter(Boolean).map(e).join(" · "), e(certification.title), e(certification.description))}
     ${message(route)}
     <p class="practice-cert-totals">${contentSummary(totals)}</p>
+    ${activeAttempts(certification, modes)}${modeEntries(certification, modes)}
     <section class="practice-catalog-section" aria-labelledby="practice-levels-title">
-      <h2 id="practice-levels-title">Escolha a dificuldade</h2>
+      <h2 id="practice-levels-title" tabindex="-1">Escolha a dificuldade</h2>
       <ul class="practice-catalog-grid">${practiceLevels.map((level) => `<li>${levelCard(certification, level)}</li>`).join("")}</ul>
     </section>`;
 }
@@ -92,17 +136,17 @@ function certificationPage(route) {
 function examCard(exam, level, model) {
   const path = practiceExamPath(exam), hist = model?.history || [];
   const active = model?.activeAttempts ? model.activeAttempts.length > 0 : model?.current && !model.current.completedAt;
-  const scores = hist.map((attempt) => practiceResult(attempt).percent);
+  const { latest, best, trainings } = completedBankResults(exam, hist);
   const action = active ? ["resume", "Continuar simulado"] : ["setup", hist.length ? "Refazer simulado" : "Iniciar simulado"];
   return `<article class="practice-catalog-card practice-exam-card">
     <div class="practice-card-top"><span class="practice-exam-level">${e(level.title)}</span>
-      <span class="practice-catalog-status${active ? " is-available" : ""}">${active ? "Em andamento" : hist.length ? "Concluído" : "Disponível"}</span></div>
+      <span class="practice-catalog-status${active ? " is-available" : ""}">${active ? "Em andamento" : latest ? "Concluído" : "Disponível"}</span></div>
     <h2>${practiceLink(path, exam.title)}</h2><p>${e(exam.description)}</p>
     <p class="practice-card-totals">${plural(exam.questions.length, "questão", "questões")} · ${exam.minutes} min</p>
     <dl class="practice-exam-stats">
-      <div><dt>Tentativas concluídas</dt><dd>${hist.length}</dd></div>
-      ${scores.length ? `<div><dt>Último resultado</dt><dd>${scores[0]}%</dd></div>
-        <div><dt>Melhor resultado</dt><dd>${Math.max(...scores)}%</dd></div>` : ""}
+      <div><dt>Treinos concluídos</dt><dd>${trainings}</dd></div>
+      ${latest ? `<div><dt>Último simulado completo</dt><dd>${latest.result.percent}%</dd></div>
+        <div><dt>Melhor simulado completo</dt><dd>${best.result.percent}%</dd></div>` : ""}
     </dl>
     <div class="practice-actions">${practiceLink(path, action[1], "button primary",
       ` data-practice-entry="${action[0]}" aria-label="${action[1]} — ${e(exam.title)}"`)}
@@ -120,8 +164,8 @@ function levelPage(route, models) {
       : `<section class="practice-catalog-notice"><h2>Em breve</h2><p>Novos simulados serão disponibilizados para esta dificuldade.</p></section>`}`;
 }
 
-export function practiceCatalogPage(ui) {
+export function practiceCatalogPage(ui, modes) {
   const { route } = ui;
-  return practiceBreadcrumbs(route) + (route.screen === "certification" ? certificationPage(route)
+  return practiceBreadcrumbs(route) + (route.screen === "certification" ? certificationPage(route, modes)
     : route.screen === "level" ? levelPage(route, ui.models) : catalogPage(route));
 }
