@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
-import { comparisonBlueprints, comparisonGraph } from "../frontend/data/aws-library/diagrams/comparisons.js";
+import { comparisonBlueprints, comparisonGraph, foundationDiagramTopics, foundationGraph } from "../frontend/data/aws-library/diagrams/comparisons.js";
 import { serviceDiagrams } from "../frontend/data/aws-library/diagrams/services.js";
 import { comparisons } from "../frontend/aws-comparisons/index.js";
 import flashcardServices from "../frontend/data/aws-flashcards/services.js";
@@ -9,6 +10,7 @@ import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundame
 import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
 import { awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceHref } from "../frontend/practice-navigation.js";
+import { awsLibraryVisualMatrix } from "../scripts/build-aws-library-matrix.mjs";
 
 const [certification] = awsLibraryCertifications;
 const { services, categories } = certification;
@@ -135,4 +137,50 @@ test("registro de ícones e diagramas referenciam apenas entidades e recursos co
     }
     for (const group of groups) if (group.icon) assert.ok(awsIconCatalog.groups[group.icon]);
   }
+});
+
+test("arquiteturas prioritárias cobrem as fichas e têm roteiros e fontes oficiais", () => {
+  const required = [
+    "ecr", "ecs", "eks", "fargate", "elasticache", "aurora", "documentdb", "neptune", "backup",
+    "storage-gateway", "fsx", "elastic-disaster-recovery", "route-53", "global-accelerator", "privatelink",
+    "transit-gateway", "guardduty", "inspector", "macie", "shield", "waf", "security-hub",
+    "athena", "glue", "redshift", "kinesis", "emr", "polly", "transcribe", "translate", "rekognition",
+    "textract", "cloudformation", "systems-manager", "config", "dms", "transform-mgn",
+  ];
+  for (const slug of required) {
+    const graph = serviceDiagrams[slug];
+    assert.ok(graph, slug);
+    assert.ok(graph.title && graph.summary, slug);
+    const { scenario, steps, result, limits, sources } = graph.lesson;
+    assert.ok(scenario && result && steps.length >= 2 && limits.length && sources.length, slug);
+    for (const { label, url } of sources) {
+      const source = new URL(url);
+      assert.ok(label && source.protocol === "https:", slug);
+      assert.match(source.hostname, /(?:^|\.)aws\.amazon\.com$/);
+    }
+    const shared = Object.keys(serviceDiagrams).filter((id) => serviceDiagrams[id] === graph);
+    if (shared.length > 1) assert.ok(graph.focus?.[slug], slug);
+  }
+  const ec2 = serviceDiagrams.ec2;
+  assert.deepEqual(ec2.groups.filter(({ kind }) => kind === "public").map(({ title }) => title),
+    ["Sub-rede pública A", "Sub-rede pública B"]);
+  assert.ok(ec2.edges.some(({ from, label }) => from === "users" && label === "HTTPS"));
+  assert.equal(ec2.edges.filter(({ label }) => label === "HTTP").length, 2);
+  assert.match(awsLibraryService("sqs").architectureExample.title, /Geração de relatórios/);
+  assert.match(serviceDiagrams.sqs.title, /Distribuição de pedidos/);
+});
+
+test("percursos comparativos respeitam a seleção e a matriz reflete o catálogo", () => {
+  for (const comparison of comparisons.filter(({ id }) => Object.hasOwn(comparisonBlueprints, id))) {
+    const [omitted, ...others] = comparison.participants;
+    if (others.length < 2) continue;
+    const selected = others.slice(0, 2);
+    const graph = comparisonGraph(comparison.id, selected);
+    assert.deepEqual(graph.groups.map(({ title }) => title), selected.map(({ label }) => label));
+    assert.ok(!graph.summary.includes(omitted.label), comparison.id);
+    assert.ok(graph.nodes.every(({ id }) => selected.some((item) => id.startsWith(item.id + "-"))), comparison.id);
+  }
+  for (const id of Object.keys(foundationDiagramTopics)) assert.ok(foundationGraph(id)?.nodes.length, id);
+  assert.equal(awsLibraryVisualMatrix(),
+    readFileSync(new URL("../docs/matriz-biblioteca-aws-visual-v2.tsv", import.meta.url), "utf8"));
 });

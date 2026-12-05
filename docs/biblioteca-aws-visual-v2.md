@@ -35,7 +35,7 @@ Para atualizar a seleção, consulte o link de aquisição oficial, fixe a vers�
 | Exportação do draw.io | Gera um desenho fixo, editável na preparação e distribuído como SVG autocontido. |
 | Híbrida | Implementada. A VPC usa exportações clara e escura do draw.io, com ícones da release sobrepostos pelo portal. Os demais diagramas novos usam o renderizador SVG. |
 
-São **16 diagramas originais em 21 fichas** e **6 comparações com diagramas novos**. As outras 90 fichas mantêm as etapas didáticas documentadas. Entre as 22 comparações restantes, 18 têm percursos existentes e quatro têm tabelas e cenários. Os oito fundamentos prioritários receberam exposições ou tabelas com ícones. As arquiteturas são exemplos didáticos, com sentido de fluxo, limites, legenda, expansão e descrição textual. Em telas estreitas, a rolagem da figura é local. [Cobertura por item](matriz-biblioteca-aws-visual-v2.tsv)
+A entrega V2 publicou **16 diagramas originais em 21 fichas** e **6 comparações com diagramas novos**. As outras 90 fichas mantêm as etapas didáticas documentadas. Entre as 22 comparações restantes, 18 têm percursos existentes e quatro têm tabelas e cenários. Os oito fundamentos prioritários receberam exposições ou tabelas com ícones. As arquiteturas são exemplos didáticos, com sentido de fluxo, limites, legenda, expansão e descrição textual. Em telas estreitas, a rolagem da figura é local. [Cobertura por item](matriz-biblioteca-aws-visual-v2.tsv)
 
 O modelo editável da [VPC](diagrams/biblioteca-aws/vpc.drawio) deriva dos nós, limites e conexões definidos em [services.js](../frontend/data/aws-library/diagrams/services.js). Para mudar a topologia usada pelo portal, edite o modelo JS e regenere o editável e os dois SVGs com o Desktop **32.7.4**.
 
@@ -48,7 +48,7 @@ O exportador remove a declaração DTD e o CSS redundante gerado pela ferramenta
 
 A topologia de saída por NAT usa um gateway público por AZ. A instância standby de RDS Multi-AZ replica dados e serve à contingência. O Lambda consulta o SQS por meio do mapeamento de origem de eventos. A tabela global ilustra replicação com consistência eventual multirregional. A origem S3 privada do CloudFront usa OAC. [VPC e NAT](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html) · [RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) · [Lambda e SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html) · [DynamoDB Global Tables](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html) · [CloudFront e OAC](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html)
 
-## Evidências antes e depois
+## Evidências antes e depois da V2
 
 As imagens foram capturadas em Chromium, em um prefixo local de release e com dados sintéticos. A base anterior é `fd783a7`, que já contém os Flashcards. A revisão em navegador incluiu foco por teclado, expansão e retorno do foco, seleções compartilháveis, temas Claro, Escuro e Sistema, largura de 320 px e fonte base ampliada a 200%.
 
@@ -67,3 +67,41 @@ As imagens foram capturadas em Chromium, em um prefixo local de release e com da
 | Tema Escuro | [Antes](images/biblioteca-aws-visual-v2/11-escuro-antes.jpg) | [Depois](images/biblioteca-aws-visual-v2/11-escuro-depois.jpg) |
 | Mobile a 390 px | [Antes](images/biblioteca-aws-visual-v2/12-mobile-antes.jpg) | [Depois](images/biblioteca-aws-visual-v2/12-mobile-depois.jpg) |
 | Leitura a 320 px com texto a 200% | [Antes](images/biblioteca-aws-visual-v2/13-texto-200-antes.jpg) | [Depois](images/biblioteca-aws-visual-v2/13-texto-200-depois.jpg) |
+
+
+## Expansão V2.1
+
+São **28 novos diagramas de serviços em 37 fichas prioritárias**. O catálogo passa a ter **44 diagramas distintos em 58 das 111 fichas**. A matriz diferencia as formas de representação e registra o motivo do formato textual. [Matriz de cobertura por ficha, comparação e fundamento](matriz-biblioteca-aws-visual-v2.tsv)
+
+| Representação nas fichas | Fichas |
+| --- | ---: |
+| Arquitetura gráfica própria, incluindo a VPC exportada do draw.io | 28 |
+| Arquitetura gráfica compartilhada | 16 |
+| Fluxo de processo em SVG, incluindo processos compartilhados | 14 |
+| Explicação textual com componentes, etapas e resultado | 53 |
+
+Os novos exemplos cobrem contêineres, bancos de dados, armazenamento e recuperação, redes, segurança, analytics, IA, gerenciamento e migração. Os cenários compartilhados mostram o papel da ficha aberta. Entre eles, ECR, ECS e Fargate usam o percurso da imagem até a execução da API. GuardDuty, Inspector, Macie e Security Hub mostram achados especializados usados na triagem.
+
+O Comparador recebeu seis diagramas para **IAM, Cognito e IAM Identity Center**, **PrivateLink, Transit Gateway e VPC Peering**, **Athena, Redshift, Glue e EMR**, **Direct Connect e VPN**, **Backup e Elastic Disaster Recovery** e **Polly, Transcribe e Translate**. São **12 grupos com SVG**. A tabela, os fluxos e os cenários seguem a seleção atual. A analogia identifica que se refere ao grupo completo. Dois fundamentos reutilizam visualizações do Comparador, [DNS e conectividade](../frontend/data/aws-library/clf-c02/fundamentals/domain-3.js#L336) e [analytics](../frontend/data/aws-library/clf-c02/fundamentals/domain-3.js#L407).
+
+Na ficha de EC2, um ALB ocupa duas sub-redes públicas e as instâncias e o RDS permanecem privados. O cliente usa HTTPS, e HTTP do balanceador até o backend é uma escolha deste exemplo. A ficha SQS distingue fan-out de pedidos com SNS do exemplo de geração de relatórios no S3. A VPC distingue saída por NAT do exemplo com entrada por ALB. Em Lambda, o diagrama mostra uma API de catálogo, e o exemplo da ficha explica a geração de miniaturas iniciada por um evento no S3. Os exemplos explicitam resultados, limitações e fontes na descrição do diagrama. [ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html) · [Lambda e SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html) · [VPC e NAT](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html)
+
+Os módulos temáticos de [diagramas](../frontend/data/aws-library/diagrams/) usam o renderizador SVG existente. A topologia editável da VPC continua com exportações do draw.io. Após alterar um catálogo visual, gere a matriz com `node scripts/build-aws-library-matrix.mjs`. O teste de integridade compara a matriz versionada com os dados reais e verifica IDs, ícones, roteiros e fontes da expansão.
+
+O pacote AWS permanece fixado na versão **2026-07-31**. Um build com download oficial e cache vazio e um build offline com o ZIP verificado produziram os mesmos **163 SVGs**, byte a byte. Com origem indisponível e cache vazio, o build falhou ao adquirir os ícones. Com SHA-256 diferente do registrado, o build recusou o ZIP. As duas falhas foram verificadas em cópias limpas e ocorreram antes da gravação dos ícones.
+
+O inventário do artefato versionado passou de **297 para 300 arquivos**, com acréscimo de **80.431 bytes (+1,002%)** usando a mesma configuração sintética da base `59d64be`. Os três módulos temáticos são os únicos arquivos adicionais da release. As capturas são documentação do repositório.
+
+### Evidências da V2.1
+
+As capturas usam dados sintéticos e um prefixo de release local. A validação em Chromium incluiu Claro, Escuro e Sistema, teclado, ampliação, retorno de foco, rolagem horizontal local e leitura a 320 px com fonte base a 200%.
+
+| Vista | Captura |
+| --- | --- |
+| EC2 em duas AZs e exemplo do catálogo | [Desktop claro](images/biblioteca-aws-visual-v21/ec2-desktop-claro.jpg) |
+| SQS com cenários separados | [Desktop escuro](images/biblioteca-aws-visual-v21/sqs-cenarios-desktop-escuro.jpg) |
+| Escolha entre conectividade de serviço, hub e peering | [Comparador de redes](images/biblioteca-aws-visual-v21/comparador-redes-claro.jpg) |
+| Achados de segurança e triagem | [Security Hub escuro](images/biblioteca-aws-visual-v21/security-hub-escuro.jpg) |
+| Endpoint privado no celular | [PrivateLink mobile](images/biblioteca-aws-visual-v21/privatelink-mobile.jpg) |
+| Análise e preparação de dados | [Fundamento de analytics](images/biblioteca-aws-visual-v21/fundamento-analytics-claro.jpg) |
+| Ampliação da figura | [Transit Gateway ampliado](images/biblioteca-aws-visual-v21/transit-gateway-ampliado-claro.jpg) |
