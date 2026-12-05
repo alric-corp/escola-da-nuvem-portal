@@ -147,7 +147,7 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
   await page.goto(journey());
-  await plan(page).getByText(/Prática em andamento · questão 3 de 65/).waitFor();
+  await plan(page).getByText("Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
   await plan(page).getByText("1 cartão chegou ao horário de revisão.").waitFor();
   await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
   assert.equal(await plan(page).locator(".button.primary").count(), 1);
