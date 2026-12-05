@@ -8,7 +8,7 @@
 }
 
 .aws-challenges-page .button,
-.aws-challenge-context .button {
+[data-aws-challenge-suggestion] .button {
   max-inline-size: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -55,6 +55,7 @@
 
 .aws-challenge-context h2 { font-size: var(--type-h3); }
 .aws-challenge-task-link { padding: var(--space-2) var(--space-3); }
+[data-aws-challenge-suggestion] { max-inline-size: 100%; }
 [data-aws-challenge-suggestion][hidden] { display: none; }
 
 .aws-challenge-catalog-card {
