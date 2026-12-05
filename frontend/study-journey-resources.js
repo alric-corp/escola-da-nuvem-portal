@@ -18,15 +18,10 @@ export const journeyContent = new Map(Object.entries(references).map(([key, entr
 export function storedFlashcardSnapshot({ me, certificationId, local, session, locks, memoryOnly, sync }) {
   const cards = schedule.filter((card) => card.certification === certificationId);
   const store = createFlashStorage({ ownerId: me.userId || "local", certificationId, local, session, locks, memoryOnly, sync });
-  const progress = store.progress(cards);
-  if (sync && !sync.hasLoaded("flashcard") && !progress.size) return null;
   return {
     cards,
-    progress,
-    evidence: sync ? new Map(cards.flatMap((card) => {
-      const { record } = store.confirmation(card, null);
-      return record ? [[card.id, record]] : [];
-    })) : progress,
+    progress: store.progress(cards),
+    agenda: store.confirmedAgenda(cards),
     session: store.loadSession(new Map(cards.map((card) => [flashCardKey(card), card]))),
   };
 }

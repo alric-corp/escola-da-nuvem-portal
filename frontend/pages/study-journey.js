@@ -58,15 +58,26 @@ function nextActions(certification, actions) {
 
 function flashcardPanel(certification, flashcards) {
   const route = `${certification.id}/flashcards`;
+  const agenda = flashcards?.agenda;
+  const showCounts = flashcards?.due != null;
   const next = flashcards?.next ? new Date(flashcards.next) : null;
+  const notices = agenda ? [
+    agenda.loading && (showCounts ? "Carregando a agenda confirmada. Os totais podem mudar." : "Carregando a agenda confirmada…"),
+    agenda.pending && `${plural(agenda.pending, "cartão com avaliação pendente", "cartões com avaliações pendentes")}.`,
+    agenda.conflicts && `${plural(agenda.conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito")}. Confira o painel de sincronização.`,
+  ].filter(Boolean) : [];
+  let empty = "As revisões são programadas conforme suas avaliações.";
+  if (agenda) empty = flashcards.due ? "Nenhuma revisão futura confirmada." : "Nenhuma revisão confirmada ainda.";
   return `<section class="study-journey-panel" aria-labelledby="study-journey-flashcards-title">
     <h2 id="study-journey-flashcards-title">Revisões de Flashcards</h2>
-    ${flashcards ? `${statList([
+    ${agenda ? "<h3>Agenda confirmada</h3>" : ""}
+    ${notices.length ? `<div role="status">${notices.map((message) => `<p>${e(message)}</p>`).join("")}</div>` : ""}
+    ${showCounts ? statList([
       ["A revisar", flashcards.due], ["Amanhã", flashcards.tomorrow], ["Próximos 7 dias", flashcards.nextSeven],
-    ], "study-journey-flash-stats")}
-    <p>${next ? `Próxima revisão em <time datetime="${e(next.toISOString())}">${e(nextReviewFormat.format(next))}</time>.` :
-      "As revisões são programadas conforme suas avaliações."}</p>`
-      : "<p>Os dados dos Flashcards estão indisponíveis agora.</p>"}
+    ], "study-journey-flash-stats") : ""}
+    ${next ? `<p>Próxima revisão em <time datetime="${e(next.toISOString())}">${e(nextReviewFormat.format(next))}</time>.</p>` : ""}
+    ${showCounts && !next && !agenda?.loading ? `<p>${e(empty)}</p>` : ""}
+    ${!flashcards ? "<p>Os dados dos Flashcards estão indisponíveis agora.</p>" : ""}
     <div class="study-journey-links">${libraryLink(route, "Abrir Flashcards")}
       ${flashcards?.mistakes ? libraryLink(`${route}/dificuldades`, "Revisar minhas dificuldades") : ""}</div>
   </section>`;

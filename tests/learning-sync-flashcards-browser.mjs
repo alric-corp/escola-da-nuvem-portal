@@ -7,19 +7,194 @@ import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
 
 const certification = "clf-c02";
 const flashRoute = "?biblioteca=clf-c02%2Fflashcards";
+const journeyRoute = "?jornada=clf-c02";
+const midday = new Date().setUTCHours(12, 0, 0, 0);
 const syncStatus = (page, name) => page.locator('#learning-sync-status [role="status"]')
   .filter({ hasText: name }).waitFor({ timeout: 10_000 });
 const flashStatus = (page, text) => page.locator(".flashcards-notice").filter({ hasText: text }).waitFor({ timeout: 10_000 });
 const review = (fixture, owner, id) => fixture.api(owner, { kind: "flashcard", id });
 const reviewCalls = async (fixture, subject) => (await fixture.control()).requests.filter(({ kind, action, sub }) =>
   kind === "flashcard" && action === "review" && sub === subject);
+const journeyAgenda = (page) => page.getByRole("region", { name: "Revisões de Flashcards", exact: true });
+const openJourney = (page) => page.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+const openFlashcards = (page) => page.getByRole("button", { name: "Flashcards", exact: true }).click();
+const rateCard = (page, rating) => page.locator(`[data-flashcard-rating="${rating}"]`).click();
+const agendaValues = (page) => journeyAgenda(page).evaluate((section) => ({
+  counters: [...section.querySelectorAll("dd")].map(({ textContent }) => Number(textContent)),
+  next: section.querySelector("time")?.dateTime ?? null,
+}));
 
-async function revealFirst(page, subject) {
+async function revealFirst(page, subject, question) {
+  if (question) {
+    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await page.getByLabel("Buscar cartões", { exact: true }).fill(question);
+    await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+  }
   await page.getByRole("button", { name: "Iniciar sessão", exact: true }).click();
   await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
   const key = flashStoragePrefix(subject, certification) + ".session";
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)).queue[0], key);
 }
+
+async function endSession(page) {
+  await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
+  await page.getByRole("heading", { name: "Sessão encerrada", exact: true }).waitFor();
+}
+
+async function holdFlashcardList(page) {
+  const list = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "flashcard" && !url.searchParams.has("id");
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route(list, async (route) => { await promise; await route.continue(); }, { times: 1 });
+  return { release: resolve, request: page.waitForRequest((req) => list(new URL(req.url())), { timeout: 10_000 }) };
+}
+
+test("Jornada exclui da agenda uma avaliação nova pendente até a reconexão", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "journey-pending-card";
+  const { page, context } = await fixture.open(subject, journeyRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(page, "Sincronizado");
+  await journeyAgenda(page).getByText("Próximos 7 dias", { exact: true }).waitFor();
+  await openFlashcards(page);
+  const id = await revealFirst(page, subject);
+  await context.setOffline(true);
+  await rateCard(page, "missed");
+  await endSession(page);
+  await page.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
+  assert.equal((await review(fixture, subject, id)).status, 404);
+  assert.equal((await reviewCalls(fixture, subject)).length, 0);
+  await openJourney(page);
+  assert.deepEqual(await agendaValues(page), { counters: [0, 0, 0], next: null },
+    "Uma avaliação sem registro remoto fica fora da data e dos três contadores da Jornada.");
+  await journeyAgenda(page).getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
+
+  // Uma troca de conta pode deixar o armazenamento da conta anterior no mesmo navegador.
+  const previousStorage = await page.evaluate(() => Object.fromEntries(
+    Object.entries(localStorage).filter(([key]) => key.startsWith("avanca.learning-sync.v1."))
+  ));
+  const other = await fixture.open("journey-other-card", journeyRoute, previousStorage, { timezoneId: "UTC" });
+  await syncStatus(other.page, "Sincronizado");
+  assert.equal((await review(fixture, "journey-other-card", id)).status, 404);
+  assert.deepEqual(await agendaValues(other.page), { counters: [0, 0, 0], next: null });
+  assert.equal(await journeyAgenda(other.page).getByText(/cartão com avaliação pendente/).count(), 0);
+
+  await context.setOffline(false);
+  await syncStatus(page, "Sincronizado");
+  const confirmed = await review(fixture, subject, id);
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.record.data.count, 1);
+  assert.deepEqual(await agendaValues(page), {
+    counters: [0, 0, 1], next: new Date(confirmed.body.record.data.dueAt).toISOString(),
+  });
+  assert.equal(await journeyAgenda(page).getByText(/cartão com avaliação pendente/).count(), 0);
+  assert.equal((await reviewCalls(fixture, subject)).length, 1);
+});
+
+test("Jornada mantém a última agenda durante outra avaliação e mostra o resultado concorrente confirmado", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "journey-concurrent-card";
+  const { page, context } = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject);
+  const question = await page.locator("[data-flashcard-question]").innerText();
+  await rateCard(page, "recalled");
+  await endSession(page);
+  await syncStatus(page, "Sincronizado");
+  const initial = (await review(fixture, subject, id)).body.record;
+  assert.equal(initial.version, 1);
+  const confirmedBefore = { counters: [0, 1, 1], next: new Date(initial.data.dueAt).toISOString() };
+  await openJourney(page);
+  await journeyAgenda(page).locator("time").waitFor();
+  assert.deepEqual(await agendaValues(page), confirmedBefore);
+
+  const held = await holdFlashcardList(page);
+  try {
+    await Promise.all([held.request, page.reload()]);
+    await journeyAgenda(page).getByText("Carregando a agenda confirmada. Os totais podem mudar.", { exact: true }).waitFor();
+    assert.deepEqual(await agendaValues(page), confirmedBefore, "O cache da agenda confirmada continua visível durante a leitura inicial.");
+  } finally { held.release(); }
+  await syncStatus(page, "Sincronizado");
+  await openFlashcards(page);
+  assert.equal(await revealFirst(page, subject, question), id);
+  await context.setOffline(true);
+  await rateCard(page, "missed");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await openJourney(page);
+  await journeyAgenda(page).getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
+  assert.deepEqual(await agendaValues(page), confirmedBefore);
+
+  const other = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  assert.notEqual(other.context, context);
+  await syncStatus(other.page, "Sincronizado");
+  assert.equal(await revealFirst(other.page, subject, question), id);
+  await rateCard(other.page, "recalled");
+  await other.page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await syncStatus(other.page, "Sincronizado");
+  const winner = (await review(fixture, subject, id)).body.record;
+  assert.equal(winner.version, 2);
+  assert.notEqual(winner.data.dueAt, initial.data.dueAt);
+
+  await context.setOffline(false);
+  const conflict = journeyAgenda(page).getByText(/1 cartão com avaliação em conflito/);
+  await conflict.waitFor();
+  const confirmedAfter = { counters: [0, 0, 1], next: new Date(winner.data.dueAt).toISOString() };
+  assert.deepEqual(await agendaValues(page), confirmedAfter);
+  assert.equal(await journeyAgenda(page).getByText(/cartão com avaliação pendente/).count(), 0);
+  await page.reload();
+  await conflict.waitFor();
+  assert.deepEqual(await agendaValues(page), confirmedAfter);
+  assert.deepEqual((await review(fixture, subject, id)).body.record, winner);
+  assert.equal((await reviewCalls(fixture, subject)).filter(({ status }) => status === 409).length, 1);
+
+  await fixture.control({ advance: 3 * day + 60_000 });
+  await page.getByRole("button", { name: "Atualizar", exact: true }).click();
+  await page.getByRole("link", { name: "Revisar cartões", exact: true }).waitFor();
+  assert.deepEqual(await agendaValues(page), { counters: [1, 0, 0], next: null });
+  assert.ok(await conflict.isVisible());
+});
+
+test("Jornada distingue leitura inicial de agenda remota vazia", async (t) => {
+  const fixture = await learningFixture(t);
+  const context = await fixture.context("journey-initial-agenda");
+  const page = await context.newPage();
+  const held = await holdFlashcardList(page);
+  try {
+    await Promise.all([held.request, page.goto(fixture.origin + "/" + journeyRoute)]);
+    await journeyAgenda(page).getByText("Carregando a agenda confirmada…", { exact: true }).waitFor();
+    assert.deepEqual(await agendaValues(page), { counters: [], next: null });
+    assert.equal(await journeyAgenda(page).getByText("Nenhuma revisão confirmada ainda.", { exact: true }).count(), 0);
+  } finally { held.release(); }
+  await journeyAgenda(page).getByText("Nenhuma revisão confirmada ainda.", { exact: true }).waitFor();
+  assert.deepEqual(await agendaValues(page), { counters: [0, 0, 0], next: null });
+});
+
+test("Jornada preserva a agenda salva no navegador com a sincronização desligada", async (t) => {
+  const fixture = await learningFixture(t, { enabled: false });
+  const subject = "journey-local-card";
+  const context = await fixture.context(subject, {}, { timezoneId: "UTC" });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(midday);
+  await page.goto(fixture.origin + "/" + flashRoute);
+  const id = await revealFirst(page, subject);
+  await rateCard(page, "recalled");
+  await endSession(page);
+  const key = `${flashStoragePrefix(subject, certification)}.${id}`;
+  const localSchedule = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+  const saved = await localSchedule();
+  assert.equal(saved.dueAt, midday + day);
+  await openJourney(page);
+  const values = { counters: [0, 1, 1], next: new Date(saved.dueAt).toISOString() };
+  await journeyAgenda(page).locator("time").waitFor();
+  assert.deepEqual(await agendaValues(page), values);
+  await page.reload();
+  await journeyAgenda(page).locator("time").waitFor();
+  assert.deepEqual(await agendaValues(page), values);
+  assert.equal(await journeyAgenda(page).getByRole("heading", { name: "Agenda confirmada", exact: true }).count(), 0);
+  assert.deepEqual(await localSchedule(), saved);
+  assert.equal((await fixture.control()).requests.length, 0);
+});
 
 test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente ou em conflito", async (t) => {
   const fixture = await learningFixture(t);

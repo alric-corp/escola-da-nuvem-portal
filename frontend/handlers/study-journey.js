@@ -105,19 +105,18 @@ export function content() {
   const now = current.sync?.now() ?? Date.now();
   const progress = readContentProgress(current);
   const models = studyPracticeModels(certificationId);
-  const cached = cachedFlashcards(state.me, certificationId);
-  const stored = !cached || current.sync ? panel.module.storedFlashcardSnapshot({
+  const flashcards = cachedFlashcards(state.me, certificationId) ?? panel.module.storedFlashcardSnapshot({
     me: state.me, certificationId, local: browserStorage("localStorage"), session: browserStorage("sessionStorage"),
     locks: navigator.locks, memoryOnly: demo || !state.me.userId, sync: current.sync,
-  }) : null;
-  const flashcards = cached && stored ? { ...cached, evidence: stored.evidence } : cached ?? stored;
+  });
+  const scheduledReviews = flashcards.agenda?.progress ?? flashcards.progress;
   const tomorrow = new Date(now);
   tomorrow.setHours(24, 0, 0, 0);
   current.now = now;
   current.refreshAt = Math.min(tomorrow.getTime(), ...[...models.values()].flatMap(({ current, activeAttempts }) =>
     (activeAttempts ?? [current]).flatMap((attempt) =>
       attempt && !attempt.completedAt && attempt.deadline > now ? [attempt.deadline] : [])),
-  ...[...(flashcards?.progress?.values() ?? [])].flatMap(({ dueAt }) => dueAt > now ? [dueAt] : []));
+  ...[...scheduledReviews.values()].flatMap(({ dueAt }) => dueAt > now ? [dueAt] : []));
   const hasHistory = [...models.values()].some(({ history }) => history.length);
   const attemptsKnown = !current.sync || current.sync.hasLoaded("attempt") ||
     [...models.values()].some(({ current, activeAttempts, history }) => current || activeAttempts?.length || history.length);

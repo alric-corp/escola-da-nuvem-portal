@@ -430,7 +430,10 @@ export function studyFlashcardSnapshot(me, certificationId) {
   if (current?.owner !== (me.userId || me.email) || current.certificationId !== certificationId ||
       current.sync !== learningSession(me.userId)) return null;
   const available = cards.filter((card) => card.certification === certificationId);
-  const progress = current.store.progress(available);
-  if (current.sync && !current.sync.hasLoaded("flashcard") && !progress.size) return null;
-  return { cards: available, progress, session: current.session };
+  return {
+    cards: available,
+    progress: current.store.progress(available),
+    agenda: current.store.confirmedAgenda(available),
+    session: current.session,
+  };
 }
