@@ -206,7 +206,7 @@ try {
       assert.equal(await partial.page.locator("#app").innerHTML(), withoutEntry, `sem região e cliente, a landing de antes: ${JSON.stringify(config)}`);
       await close(partial, "configuração incompleta");
     }
-    assert.deepEqual([full.log.cognito, await storageWrites(page)], [[], [["local", "removeItem", "avanca.session"], ["local", "removeItem", "avanca.oauth"]]]);
+    assert.deepEqual([full.log.cognito, await storageWrites(page)], [[], []]);
     await close(full, "entrada");
   }
 
@@ -488,7 +488,7 @@ try {
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#app button")].map((b) => [b.textContent.trim(), b.dataset.action])), [["Fazer login", "login"]]);
     assert.deepEqual(await slice(page), { ...BLANK, step: "success", email: EMAIL, resendAvailableAt: NOW + 60_000, confirmed: true });
     assert.deepEqual(await storageWrites(page), storageBefore, "confirmar não escreve storage");
-    assert.deepEqual(await page.evaluate(() => [localStorage.getItem("avanca.session"), sessionStorage.length]), [null, 0]);
+    assert.deepEqual(await page.evaluate(() => [localStorage.getItem("avanca.session"), Object.keys(sessionStorage)]), [null, ["avanca.oauth"]]);
     await page.clock.runFor(10 * 60_000);
     assert.equal(await authorizations(page, log, 2), 1, "sem login automático (o único authorize é o da landing)");
     // O código não ficou em lugar nenhum: state, URL, DOM (atributos, dataset, campos), storage e cookies.
@@ -508,7 +508,7 @@ try {
     for (const key of ["client_id", "response_type", "lang", "redirect_uri", "scope", "code_challenge_method"])
       assert.equal(reused.searchParams.get(key), original.searchParams.get(key), key);
     for (const key of ["state", "nonce", "code_challenge"]) assert.ok(reused.searchParams.get(key) && reused.searchParams.get(key) !== original.searchParams.get(key), key);
-    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("avanca.oauth"))).state, reused.searchParams.get("state"));
+    assert.equal(JSON.parse(await page.evaluate(() => sessionStorage.getItem("avanca.oauth"))).state, reused.searchParams.get("state"));
     assert.equal(log.cognito.length, confirmations, "o login não chama o Cognito da confirmação");
     await close(opened, "confirmação");
   }

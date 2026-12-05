@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { learningFixture, learner, waitFor } from "./fixtures/learning-browser.mjs";
+import { learningFixture, learner, token, waitFor } from "./fixtures/learning-browser.mjs";
 import { defaultPracticeExamId } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
@@ -176,6 +176,104 @@ test("uma tentativa local pode ser promovida após voltar online com o mesmo pra
   const { page: elsewhere } = await f.open(sub, route);
   await elsewhere.locator(resume(local.id)).click();
   assert.equal(await elsewhere.locator('[data-practice-option="A"]').isChecked(), true);
+});
+
+test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenvia o progresso", { timeout: 40_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const sub = "attempt-session-owner", other = "attempt-other-owner";
+  const model = freshPractice(bank);
+  startPractice(model, { mode: "exam", shuffle: false, questionIds: [2, 1] }, Date.now() - 60_000);
+  const { id, deadline, questionIds } = model.current;
+  const firstQuestion = questionIds[0];
+  assert.equal((await f.api(sub, null, { kind: "attempt", id, action: "import", operationId: randomUUID(),
+    expectedVersion: 0, data: importPracticeData(model.current) })).status, 200);
+
+  const context = await f.context(sub);
+  const page = await context.newPage();
+  const config = { apiUrl: f.origin, authDomain: f.origin, userPoolClientId: "fixture-client",
+    redirectUri: f.origin + "/", logoutUri: f.origin + "/" + route, scopes: ["openid"], learningSync: true };
+  await context.route(f.origin + "/config.json", (request) => request.fulfill({ json: config }));
+  let refuse = false, revoked = false, refreshes = 0, loginSubject, nonce;
+  const patches = [];
+  await context.route(f.origin + "/learning/clf-c02/progress", async (request) => {
+    const body = request.request().postDataJSON();
+    if (body?.kind !== "attempt" || body.action !== "patch") return request.continue();
+    const header = request.request().headers().authorization;
+    const [issue, claims] = header.slice("Bearer ".length).split(".");
+    const { sub: owner } = JSON.parse(Buffer.from(claims, "base64url").toString());
+    patches.push({ operationId: body.operationId, owner, issue, refused: refuse });
+    if (!refuse) return request.continue();
+    refuse = false;
+    await request.fulfill({ status: 401, json: { message: "Unauthorized" } });
+  });
+  await context.route(f.origin + "/oauth2/authorize?**", (request) => {
+    const query = new URL(request.request().url()).searchParams;
+    nonce = query.get("nonce");
+    const next = new URL(query.get("redirect_uri"));
+    next.search = new URLSearchParams({ code: "fixture-code", state: query.get("state") });
+    return request.fulfill({ status: 302, headers: { location: next.toString() } });
+  });
+  await context.route(f.origin + "/oauth2/token", (request) => {
+    const body = new URLSearchParams(request.request().postData());
+    if (body.get("grant_type") === "refresh_token") {
+      assert.equal(body.get("refresh_token"), "owner-refresh");
+      refreshes++;
+      if (revoked) return request.fulfill({ status: 400, json: { error: "invalid_grant" } });
+      return request.fulfill({ json: { access_token: token(sub).replace("fixture.", "renewed."), expires_in: 900 } });
+    }
+    const encoded = Buffer.from(JSON.stringify({ aud: config.userPoolClientId, nonce, sub: loginSubject })).toString("base64url");
+    return request.fulfill({ json: { id_token: "fixture." + encoded + ".fixture", access_token: token(loginSubject),
+      expires_in: 900, refresh_token: loginSubject + "-refresh" } });
+  });
+  await context.route(f.origin + "/logout?**", (request) => request.fulfill({ status: 302, headers: { location: config.logoutUri } }));
+  await page.goto(f.origin + "/" + route);
+  await page.locator(resume(id)).click();
+  await synced(page);
+  await page.evaluate(() => {
+    const auth = JSON.parse(localStorage.getItem("avanca.session"));
+    localStorage.setItem("avanca.session", JSON.stringify({ ...auth, sessionId: "owner-session", refreshToken: "owner-refresh" }));
+  });
+
+  refuse = true;
+  await page.locator('[data-practice-option="A"]').check();
+  await waitFor(async () => (await remote(f, sub, id)).body.record.data.answers[firstQuestion]?.[0] === "A");
+  assert.equal(refreshes, 1);
+  assert.deepEqual(patches.slice(0, 2), [
+    { operationId: patches[0].operationId, owner: sub, issue: "fixture", refused: true },
+    { operationId: patches[0].operationId, owner: sub, issue: "renewed", refused: false },
+  ]);
+  assert.equal(await page.locator('[data-practice-option="A"]').isChecked(), true);
+  assert.equal((await remote(f, sub, id)).body.record.data.deadline, deadline);
+
+  refuse = revoked = true;
+  await action(page, "flag").click();
+  const enter = page.getByRole("button", { name: "Entrar no meu portal" });
+  await enter.waitFor();
+  const queued = patches.at(-1).operationId;
+  const queueKey = "avanca.learning-sync.v1." + sub + ".clf-c02.queue." + queued;
+  assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).status, queueKey), "queued");
+  assert.equal(await page.evaluate(() => localStorage.getItem("avanca.session")), null);
+
+  loginSubject = other;
+  await enter.click();
+  await synced(page);
+  assert.equal(await page.locator(resume(id)).count(), 0);
+  assert.deepEqual((await remote(f, other)).body.items, []);
+  assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).status, queueKey), "queued");
+  await page.getByRole("button", { name: "Sair da conta" }).click();
+  await enter.waitFor();
+
+  loginSubject = sub;
+  await enter.click();
+  await synced(page);
+  await page.locator(resume(id)).click();
+  const actual = (await remote(f, sub, id)).body.record;
+  assert.equal(actual.data.deadline, deadline);
+  assert.deepEqual(actual.data.answers, { [firstQuestion]: ["A"] });
+  assert.deepEqual(actual.data.flagged, [firstQuestion]);
+  assert.deepEqual(patches.filter(({ operationId }) => operationId === queued).map(({ owner, refused }) => [owner, refused]),
+    [[sub, true], [sub, false]]);
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), queueKey), null);
 });
 
 test("com a sincronização desativada, um e-mail vinculado a outro sub conserva o histórico antigo isolado", async (t) => {

@@ -197,8 +197,100 @@ test("401 chama onSessionExpired exatamente uma vez, sem retentativa, e rejeita 
   assert.deepEqual(expired, ["callback", "rejeitou: Token recusado."]);
   assert.equal(calls.length, 1);
   ({ api, expired } = await load({ responses: [raw(401, "", null)] }));
-  await assert.rejects(api.access.requestInstructorAccess(), { message: GENERIC });
+  await assert.rejects(api.access.requestInstructorAccess(), { message: EXPIRED });
   assert.deepEqual(expired, ["callback"]);
+});
+
+test("401 com refresh disponível renova e repete a leitura mesmo com validade local restante", async () => {
+  const { api, calls, expired } = await load({
+    session: { ...validSession, refreshToken: "refresh" },
+    responses: [raw(401, "", null), json(200, { access_token: "renovado", expires_in: 900 }), json(200, { userId: "aluno" })],
+  });
+  assert.deepEqual(await api.me.get(), { userId: "aluno" });
+  assert.deepEqual(calls.map(({ url }) => url), [config.apiUrl + "/me", config.authDomain + "/oauth2/token", config.apiUrl + "/me"]);
+  assert.equal(calls[1].init.body.get("grant_type"), "refresh_token");
+  assert.equal(calls[2].init.headers.Authorization, "Bearer renovado");
+  assert.deepEqual(expired, []);
+});
+
+test("respostas 401 e 200 atrasadas de outra conta são descartadas", async () => {
+  const original = { ...validSession, refreshToken: "refresh-original" };
+  const other = { ...validSession, accessToken: "outro", refreshToken: "refresh-outro" };
+  for (const status of [401, 200]) {
+    const { api, calls, expired } = await load({
+      session: original,
+      responses: [() => {
+        storage.set("avanca.session", JSON.stringify(other));
+        return json(status, { userId: "original" })();
+      }],
+    });
+    await assert.rejects(api.me.get(), { name: "AbortError" });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(expired, []);
+    assert.deepEqual(JSON.parse(storage.get("avanca.session")), other);
+  }
+});
+
+test("três respostas 401 simultâneas compartilham uma renovação", async () => {
+  const original = { ...validSession, refreshToken: "refresh" };
+  const { api, calls, expired } = await load({ session: original });
+  const reply = (status, data) => Response.json(data, { status });
+  const seen = [], waiting = [];
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === config.authDomain + "/oauth2/token") {
+      calls.push("refresh");
+      return reply(200, { access_token: "novo", expires_in: 900 });
+    }
+    const auth = options.headers.Authorization;
+    seen.push(auth);
+    if (auth === "Bearer novo") return reply(200, {});
+    return new Promise((resolve) => {
+      waiting.push(resolve);
+      if (waiting.length === 3) for (const reject of waiting) reject(reply(401, {}));
+    });
+  };
+  await Promise.all([api.me.get(), api.cohorts.list(), api.feedback.listMine()]);
+  assert.deepEqual(calls, ["refresh"]);
+  assert.deepEqual(seen, ["Bearer tok", "Bearer tok", "Bearer tok", "Bearer novo", "Bearer novo", "Bearer novo"]);
+  assert.deepEqual(expired, []);
+});
+
+test("401 repetido admite uma única renovação; POST aguarda um novo acionamento", async () => {
+  for (const method of ["GET", "POST"]) {
+    const { api, calls, expired } = await load({
+      session: { ...validSession, refreshToken: "refresh" },
+      responses: [raw(401, "", null), json(200, { access_token: "novo", expires_in: 900 }), raw(401, "", null)],
+    });
+    const request = method === "GET" ? api.me.get() : api.access.requestInstructorAccess();
+    await assert.rejects(request, { status: 401, message: method === "GET" ? EXPIRED : "A sessão foi renovada. Tente novamente." });
+    assert.equal(calls.length, method === "GET" ? 3 : 2);
+    assert.deepEqual(expired, method === "GET" ? ["callback"] : []);
+    assert.equal(JSON.parse(storage.get("avanca.session") ?? "null")?.accessToken, method === "GET" ? undefined : "novo");
+  }
+});
+
+test("403 com refresh disponível mantém a sessão e a mensagem de autorização", async () => {
+  const original = { ...validSession, refreshToken: "refresh" };
+  const { api, calls, expired } = await load({ session: original, responses: [json(403, { error: "Sem permissão." })] });
+  await assert.rejects(api.me.get(), { status: 403, message: "Sem permissão." });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(expired, []);
+  assert.deepEqual(JSON.parse(storage.get("avanca.session")), original);
+});
+
+test("401 persistente no POST educacional encerra a sessão após um reenvio com o mesmo comando e dono", async () => {
+  const accessToken = (version) => "jwt." + Buffer.from(JSON.stringify({ sub: "aluna", version })).toString("base64url") + ".fixture";
+  const { api, calls, expired } = await load({
+    session: { ...validSession, accessToken: accessToken(1), refreshToken: "refresh" },
+    responses: [json(401, {}), json(200, { access_token: accessToken(2), expires_in: 900 }), json(401, {})],
+  });
+  const body = { operationId: "op", kind: "favorite", data: { active: true } };
+  await assert.rejects(api.learning.mutate(body, { subject: "aluna" }), { status: 401, message: EXPIRED });
+  assert.equal(calls.length, 3);
+  assert.deepEqual([calls[0].init.body, calls[2].init.body], [JSON.stringify(body), JSON.stringify(body)]);
+  assert.equal(calls[2].init.headers.Authorization, "Bearer " + accessToken(2));
+  assert.deepEqual(expired, ["callback"]);
+  assert.equal(storage.has("avanca.session"), false);
 });
 
 test("400, 403, 404, 409, 429, 500, 502, 503 e 504 não chamam onSessionExpired", async () => {
