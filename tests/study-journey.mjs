@@ -193,6 +193,25 @@ test("metas contam cartões distintos revisados hoje, leituras explícitas e sim
   assert.ok(journey.recommendations.every(({ key }) => key !== "c:computacao-elastica"));
 });
 
+test("a agenda da Jornada conta vencidas, amanhã e o limite de sete dias a partir dos prazos confirmados", () => {
+  const tomorrow = new Date(2026, 11, 11).getTime();
+  const dayAfter = new Date(2026, 11, 12).getTime();
+  const weekLimit = new Date(2026, 11, 17, 15).getTime();
+  const confirmed = new Map([now, tomorrow, dayAfter - 1, dayAfter, weekLimit, weekLimit + 1]
+    .map((dueAt, index) => [String(index), nextFlashReview(null, "missed", dueAt - 600_000)]));
+  const provisional = nextFlashReview(null, "missed", now);
+  const journey = setup({ flashcards: {
+    cards: [...confirmed.keys(), "pendente"].map((id) => ({ id })),
+    progress: new Map([["pendente", provisional]]),
+    agenda: { progress: confirmed, loading: false, pending: 1, conflicts: 0 },
+  } });
+  assert.equal(journey.flashcards.due, 1);
+  assert.equal(journey.flashcards.next, tomorrow);
+  assert.equal(journey.flashcards.tomorrow, 2);
+  assert.equal(journey.flashcards.nextSeven, 4);
+  assert.equal(journey.goalProgress.flashcardsPerDay, 1, "a meta de atividade mantém o progresso do estudo");
+});
+
 test("a dificuldade recente exige conclusão explícita da versão vigente", async () => {
   const learning = createLearningIndex(buildLearningIndex());
   const question = intermediate.questions.find(({ id }) => id === 43);

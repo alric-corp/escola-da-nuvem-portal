@@ -39,6 +39,11 @@ export function flashStoragePrefix(ownerId, certificationId) {
 const reviewData = ({ rating, stage, reviewedAt, dueAt, count }) => ({ rating, stage, reviewedAt, dueAt, count });
 const hasRemoteRevision = (review) => Number.isSafeInteger(review?.remoteRevision) && review.remoteRevision > 0;
 
+export function hasUnconfirmedFlashReview(local, confirmed) {
+  return Boolean(local && !hasRemoteRevision(local) && (!confirmed || local.reviewedAt > confirmed.reviewedAt ||
+    (local.reviewedAt === confirmed.reviewedAt && local.count > confirmed.count)));
+}
+
 export function flashReviewImports({ ownerId, certificationId, local }) {
   if (!ownerId || !local) return [];
   const prefix = flashStoragePrefix(ownerId, certificationId) + ".";
@@ -164,6 +169,25 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
     }));
   }
 
+  function confirmedAgenda(cards) {
+    if (!sync) return null;
+    const byKey = new Map(cards.map((card) => [flashCardKey(card), card]));
+    const confirmed = new Map();
+    for (const record of sync.records("flashcard")) {
+      const card = byKey.get(record.id);
+      const item = card && confirmedReview(record, card.version, null);
+      if (item) confirmed.set(card.id, item);
+    }
+    const pending = new Set();
+    const conflicts = new Set();
+    for (const { command, status } of sync.pending("flashcard")) {
+      if (byKey.has(command.id)) (status === "conflict" ? conflicts : pending).add(command.id);
+    }
+    const localOnly = [...byKey].filter(([key, card]) => !pending.has(key) && !conflicts.has(key) &&
+      hasUnconfirmedFlashReview(localReview(card), confirmed.get(card.id))).length;
+    return { progress: confirmed, loading: !sync.hasLoaded("flashcard"), pending: pending.size, conflicts: conflicts.size, localOnly };
+  }
+
   function saveSession(value) {
     activeSession = value;
     if (sessionUnavailable) return;
@@ -236,7 +260,7 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
   }
 
   return {
-    prefix, review, progress, rate, recoveredRating, confirmation, loadSession, saveSession,
+    prefix, review, progress, confirmedAgenda, rate, recoveredRating, confirmation, loadSession, saveSession,
     warning: () => ({ progress: unavailable, session: sessionUnavailable }),
   };
 }

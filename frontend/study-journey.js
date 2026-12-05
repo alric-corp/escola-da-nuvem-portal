@@ -162,8 +162,12 @@ function libraryStatus(content, progress) {
 
 function flashcardStatus(data, now, hasMistakes) {
   if (!data) return null;
-  const { cards, progress, session } = data;
-  const stats = flashStats(cards, progress, now);
+  const { cards, progress, session, agenda } = data;
+  const schedule = agenda?.progress ?? progress;
+  const study = flashStats(cards, progress, now);
+  const stats = agenda ? flashStats(cards, schedule, now) : study;
+  const agendaKnown = !agenda?.loading || schedule.size > 0;
+  const activityKnown = !agenda?.loading || progress.size > 0;
   const tomorrow = new Date(now);
   tomorrow.setHours(0, 0, 0, 0);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -173,13 +177,15 @@ function flashcardStatus(data, now, hasMistakes) {
   nextWeek.setDate(nextWeek.getDate() + 7);
   const recall = { missed: 0, hard: 0, recalled: 0 };
   for (const { id } of cards) {
-    const record = progress.get(id);
+    const record = schedule.get(id);
     if (record) recall[record.rating]++;
   }
   return {
-    due: stats.due, newCards: stats.newCards, today: stats.today, next: stats.upcoming[0] ?? null,
-    tomorrow: stats.upcoming.filter((at) => tomorrow.getTime() <= at && at < dayAfter.getTime()).length,
-    nextSeven: stats.upcoming.filter((at) => at <= nextWeek.getTime()).length,
+    due: agendaKnown ? stats.due : null, newCards: study.newCards,
+    today: activityKnown ? study.today : null, next: stats.upcoming[0] ?? null,
+    tomorrow: agendaKnown ? stats.upcoming.filter((at) => tomorrow.getTime() <= at && at < dayAfter.getTime()).length : null,
+    nextSeven: agendaKnown ? stats.upcoming.filter((at) => at <= nextWeek.getTime()).length : null,
+    agenda: agenda ? { loading: agenda.loading, pending: agenda.pending, conflicts: agenda.conflicts, localOnly: agenda.localOnly } : null,
     recall, session: !!session && !session.finished, mistakes: hasMistakes,
   };
 }
@@ -224,7 +230,9 @@ function recommendationPlan({ certification, views, progress, flashcards, topics
 
 function domainEvidence(domains, history, content, progress, flashcards, days, now) {
   const from = days ? periodStart(now, days) : -Infinity;
-  const assessed = flashcards?.evidence ?? flashcards?.progress;
+  const agenda = flashcards?.agenda;
+  const assessed = agenda?.progress ?? flashcards?.progress;
+  const assessmentsKnown = assessed && (!agenda?.loading || assessed.size > 0);
   return domains.map(({ id, title }, index) => {
     const readings = content && [...content].filter(([, entry]) => entry.domains?.includes(id));
     const completed = readings?.filter(([key]) => {
@@ -238,7 +246,7 @@ function domainEvidence(domains, history, content, progress, flashcards, days, n
     }
     return { id, title, study: history.study.domains[index], exam: history.exam.domains[index],
       reading: readings ? { total: readings.length, completed: completed.length } : null,
-      recall: assessed ? recall : null };
+      recall: assessmentsKnown ? recall : null };
   });
 }
 
