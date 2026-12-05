@@ -183,7 +183,8 @@ test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenv
   const sub = "attempt-session-owner", other = "attempt-other-owner";
   const model = freshPractice(bank);
   startPractice(model, { mode: "exam", shuffle: false, questionIds: [2, 1] }, Date.now() - 60_000);
-  const { id, deadline } = model.current;
+  const { id, deadline, questionIds } = model.current;
+  const firstQuestion = questionIds[0];
   assert.equal((await f.api(sub, null, { kind: "attempt", id, action: "import", operationId: randomUUID(),
     expectedVersion: 0, data: importPracticeData(model.current) })).status, 200);
 
@@ -235,7 +236,7 @@ test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenv
 
   refuse = true;
   await page.locator('[data-practice-option="A"]').check();
-  await waitFor(async () => (await remote(f, sub, id)).body.record.data.answers[2]?.[0] === "A");
+  await waitFor(async () => (await remote(f, sub, id)).body.record.data.answers[firstQuestion]?.[0] === "A");
   assert.equal(refreshes, 1);
   assert.deepEqual(patches.slice(0, 2), [
     { operationId: patches[0].operationId, owner: sub, issue: "fixture", refused: true },
@@ -268,8 +269,8 @@ test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenv
   await page.locator(resume(id)).click();
   const actual = (await remote(f, sub, id)).body.record;
   assert.equal(actual.data.deadline, deadline);
-  assert.deepEqual(actual.data.answers, { 2: ["A"] });
-  assert.deepEqual(actual.data.flagged, [2]);
+  assert.deepEqual(actual.data.answers, { [firstQuestion]: ["A"] });
+  assert.deepEqual(actual.data.flagged, [firstQuestion]);
   assert.deepEqual(patches.filter(({ operationId }) => operationId === queued).map(({ owner, refused }) => [owner, refused]),
     [[sub, true], [sub, false]]);
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), queueKey), null);
