@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { day, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
@@ -19,6 +20,40 @@ async function revealFirst(page, subject) {
   const key = flashStoragePrefix(subject, certification) + ".session";
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)).queue[0], key);
 }
+
+test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente ou em conflito", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "flash-summary-owner";
+  const { context, page } = await fixture.open(subject, flashRoute);
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject);
+  await context.setOffline(true);
+  await page.locator('[data-flashcard-rating="missed"]').click();
+  await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
+  await page.getByRole("heading", { name: "Sessão encerrada", exact: true }).waitFor();
+
+  const agenda = page.locator("[data-flashcard-next-review]");
+  await page.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
+  assert.equal(await agenda.locator("time").count(), 0);
+  const elsewhere = await fixture.api(subject, null, {
+    kind: "flashcard", id, action: "review", expectedVersion: 0, operationId: randomUUID(), data: { rating: "recalled" },
+  });
+  assert.equal(elsewhere.status, 200);
+  await context.setOffline(false);
+  await syncStatus(page, "Conflito que precisa de atenção");
+  await page.getByText(/1 cartão com avaliação em conflito/).waitFor();
+  const current = (await review(fixture, subject, id)).body.record;
+  assert.equal(await agenda.locator("time").getAttribute("datetime"), new Date(current.data.dueAt).toISOString());
+  assert.equal(await page.getByText("1 cartão com avaliação pendente.", { exact: true }).count(), 0);
+
+  assert.equal((await fixture.api(subject, null, {
+    kind: "flashcard", id, action: "review", expectedVersion: current.version, operationId: randomUUID(), data: { rating: "hard" },
+  })).status, 200);
+  const latest = (await review(fixture, subject, id)).body.record;
+  await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
+  await agenda.locator(`time[datetime="${new Date(latest.data.dueAt).toISOString()}"]`).waitFor();
+  assert.notEqual(latest.data.dueAt, current.data.dueAt);
+});
 
 test("Flashcards em contextos independentes preservam a agenda no retry e mostram a avaliação concorrente", async (t) => {
   const fixture = await learningFixture(t);

@@ -167,7 +167,7 @@ test("Na prática, confirmação libera os três tipos de recomendação em acer
   await select(page, wrong(45));
   assert.equal(await recommendations(page).count(), 0);
   await confirm(page);
-  await page.getByRole("heading", { name: "Vamos revisar esta questão", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Resposta incorreta", exact: true }).waitFor();
   assert.match(await recommendations(page).innerText(), /entender a resposta/);
   await capture("02-resposta-incorreta", questionSection(page, 45));
 });
@@ -273,7 +273,8 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   const { page } = await open(t, { entry: fixture([43, 1, 10, 13, 45], { mode: "exam" }) });
   await resume(page);
   await select(page, wrong(43));
-  await page.getByRole("heading", { name: "Simulado em andamento" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Questão 1 de 5", exact: true }).waitFor();
+  assert.match(await page.locator(".practice-attempt-context").innerText(), /Modo de exame/);
   assert.equal(await recommendations(page).count(), 0);
   assert.equal(await plan(page).count(), 0);
   assert.equal(await page.locator("#practice-check-answer").count(), 0);
