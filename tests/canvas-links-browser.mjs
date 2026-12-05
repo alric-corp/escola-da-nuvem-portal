@@ -1,4 +1,5 @@
 // Teste isolado com API fictícia. Nunca abre Canvas nem acessa dados AWS.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -98,7 +99,7 @@ try {
   assert.match(await kcLink.getAttribute("aria-label"), /abre em nova aba/);
   await kcLink.focus();
   assert.equal(await kcLink.evaluate((el) => getComputedStyle(el).outlineStyle), "solid");
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
   assert.equal(await page.locator(".activity-link").count(), 4);
   await page.locator(".activity-module").evaluateAll((groups) => groups.forEach((group) => group.open = true));
 
@@ -121,7 +122,7 @@ try {
   await kcLink.waitFor();
   assert.equal(await kcLink.getAttribute("href"), "https://awsrestart.instructure.com/courses/4413/modules/items/2877585");
   assert.equal(await page.getByRole("link", { name: /Abrir LAB no Canvas: 11-/ }).getAttribute("href"), "https://awsrestart.instructure.com/courses/4413/modules/items/2877588");
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
   assert.equal(await page.locator(".activity-link").count(), 2);
   assert.equal(await page.getByRole("link", { name: /Ver atividade no Canvas/ }).count(), 0, "LAB ausente no curso 4413 não usa o curso 4436");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -129,10 +130,10 @@ try {
   await kcLink.waitFor();
   assert.equal(await kcLink.getAttribute("href"), "https://awsrestart.instructure.com/courses/4436/modules/items/2892243");
   await page.locator("#cohort").selectOption("OTHER4437");
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
   assert.equal(await page.locator(".activity-link").count(), 0);
   await page.locator("#cohort").selectOption("NOVA0300");
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
   await page.locator(".activity-module").first().waitFor();
   assert.deepEqual(await page.locator(".activity-module summary strong").allTextContents(), ["Linux", "Redes", "Outras atividades"]);
   assert.deepEqual(await page.locator(".activity-link").evaluateAll((links) => links.map((a) => a.href)), [item(2), item(1)]);

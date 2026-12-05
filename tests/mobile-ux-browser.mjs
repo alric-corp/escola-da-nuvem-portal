@@ -1,6 +1,7 @@
 // Teste isolado com API fictícia. Nunca acessa a AWS.
 // Rodada de UX mobile: barra de navegação inferior, cards de alunos do instrutor, médias no
 // "Seu resumo" com a distância até a referência e textos da atualização automática pelo Canvas.
+import { selectAcademicView } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -81,16 +82,20 @@ try {
   }
 
   for (const width of [375, 390, 430]) {
-    // Aluno: barra inferior com os 3 itens, nome acessível completo, sem corte.
+    // Aluno: a barra fica compacta e os destinos acadêmicos ficam na folha.
     const { page, errors } = await open(browser, { width });
     await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
     const nav = page.locator(".sidebar nav");
     assert.equal(await nav.evaluate((el) => getComputedStyle(el).position), "fixed");
+    const trigger = nav.getByRole("button", { name: "Minha turma", exact: true });
+    assert.ok(await insideViewport(nav.locator(".nav-item:visible")), `itens do menu dentro da tela em ${width}px`);
+    assert.ok(await nav.locator(".nav-item:visible").evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height >= 44)));
+    assert.equal(await trigger.getAttribute("aria-current"), "page");
+    await trigger.click();
+    const sheet = page.getByRole("dialog", { name: "Minha turma" });
     for (const name of ["Meu desempenho", "Minhas atividades", "Meu histórico"])
-      assert.ok(await page.getByRole("button", { name, exact: true }).isVisible(), `${name} visível em ${width}px`);
-    assert.ok(await insideViewport(nav.locator(".nav-item")), `itens do menu dentro da tela em ${width}px`);
-    assert.ok(await nav.locator(".nav-item").evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height >= 44)));
-    assert.equal(await page.locator('.nav-item[aria-current="page"] .nav-short').innerText(), "Desempenho");
+      assert.ok(await sheet.getByRole("button", { name, exact: true }).isVisible(), `${name} visível em ${width}px`);
+    await sheet.getByRole("button", { name: "Fechar", exact: true }).click();
     // O fim da página não fica escondido atrás da barra.
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     const gap = await page.evaluate(() => document.querySelector(".sidebar nav").getBoundingClientRect().top - document.querySelector(".main-footer").getBoundingClientRect().bottom);
@@ -168,7 +173,7 @@ try {
   for (const width of [768, 1024, 1280, 1440, 1920]) {
     const { page, errors } = await open(browser, { width, role: "instructor" });
     await page.getByRole("heading", { name: "Desempenho dos alunos" }).waitFor();
-    await page.locator('.sidebar nav [data-view="history"]').click();
+    await selectAcademicView(page, "history");
     await page.locator("[data-restore]").first().waitFor();
     const m = await page.evaluate(() => {
       const entry = document.querySelector(".tpub-entry:not(.is-current)"), top = (s) => Math.round(entry.querySelector(s).getBoundingClientRect().top);
@@ -191,7 +196,7 @@ try {
     for (const width of [1024, 1280, 1440, 1920]) {
       const { page, errors } = await open(browser, { width, role: "instructor", previousFilename: filename });
       await page.getByRole("heading", { name: "Desempenho dos alunos" }).waitFor();
-      await page.locator('.sidebar nav [data-view="history"]').click();
+      await selectAcademicView(page, "history");
       await page.locator("[data-restore]").first().waitFor();
       assert.ok(await page.locator(".teacher-publications").getByText(filename).isVisible(), `nome de ${length} caracteres exibido em ${width}px`);
       assert.ok(await restoreInView(page), `Restaurar visível com nome de ${length} caracteres em ${width}px`);

@@ -16,12 +16,13 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 let account;
-let render, cachedFlashcards, learningForJourney;
+let render, cachedFlashcards, learningForJourney, refreshLibrary;
 
 export function configure(options) {
   render = options.render;
   cachedFlashcards = options.cachedFlashcards;
   learningForJourney = options.learningForJourney;
+  refreshLibrary = options.refreshLibrary;
 }
 
 const allowed = () => !!state.me && !state.studentView && !state.classReport;
@@ -59,7 +60,10 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry === reader) syncDom();
+    else {
+      if (entry === reader) syncDom();
+      refreshLibrary?.();
+    }
   }
 }
 
@@ -70,6 +74,26 @@ export function loadPanel() {
 
 const active = () => allowed() && state.view === "study-journey";
 
+function readContentProgress(current) {
+  for (const [key, { studyVersion }] of panel.module.journeyContent) {
+    if (studyVersion) current.versions.set(key, studyVersion);
+  }
+  return current.store.read();
+}
+
+export function libraryProgress() {
+  const current = context();
+  if (!current || !panel.module) return null;
+  const { contents } = readContentProgress(current);
+  return {
+    contents,
+    readingKnown: !current.sync || current.sync.hasLoaded("reading") ||
+      Object.values(contents).some((item) => item.studied || item.studiedAt),
+    favoritesKnown: !current.sync || current.sync.hasLoaded("favorite") ||
+      Object.values(contents).some((item) => item.favorite),
+  };
+}
+
 export function content() {
   const current = context();
   if (!current || !panel.module) return `<div class="study-journey">
@@ -79,15 +103,14 @@ export function content() {
       '<p role="status">Carregando seu progresso…</p>'}
   </div>`;
   const now = current.sync?.now() ?? Date.now();
-  for (const [key, { studyVersion }] of panel.module.journeyContent) {
-    if (studyVersion) current.versions.set(key, studyVersion);
-  }
-  const progress = current.store.read();
+  const progress = readContentProgress(current);
   const models = studyPracticeModels(certificationId);
-  const flashcards = cachedFlashcards(state.me, certificationId) ?? panel.module.storedFlashcardSnapshot({
+  const cached = cachedFlashcards(state.me, certificationId);
+  const stored = !cached || current.sync ? panel.module.storedFlashcardSnapshot({
     me: state.me, certificationId, local: browserStorage("localStorage"), session: browserStorage("sessionStorage"),
     locks: navigator.locks, memoryOnly: demo || !state.me.userId, sync: current.sync,
-  });
+  }) : null;
+  const flashcards = cached && stored ? { ...cached, evidence: stored.evidence } : cached ?? stored;
   const tomorrow = new Date(now);
   tomorrow.setHours(24, 0, 0, 0);
   current.now = now;
@@ -109,6 +132,8 @@ export function content() {
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync),
+    goalsExpanded: $("#study-journey-edit-goals")?.open,
+    evidenceExpanded: $("#study-journey-evidence")?.open,
   });
 }
 
@@ -229,6 +254,7 @@ export function syncChanged() {
   const slot = readingSlot();
   const current = context();
   if (slot && current) paintReading(slot, current);
+  refreshLibrary?.();
 }
 
 export function onStorage(key) {
@@ -240,6 +266,7 @@ export function onStorage(key) {
   else if (current && (key === null || key === current.store.storageKey)) {
     const slot = readingSlot();
     if (slot) paintReading(slot, current);
+    refreshLibrary?.();
   }
 }
 

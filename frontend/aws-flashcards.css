@@ -158,7 +158,12 @@
   border-radius: var(--radius-sm);
   font: inherit;
 }
-.flash-session > .button { justify-self: start; }
+.flash-session > .button {
+  justify-self: start;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .flashcard-answer {
   display: grid;
   gap: var(--space-3);

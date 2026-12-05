@@ -4,6 +4,7 @@
 // junto do campo (todos de uma vez, sem enviar), estados de envio, foco que não se perde, "Meus feedbacks" com a
 // mensagem, a situação (texto e forma) e quando ela mudou, anexos, estados da lista, texto a 200%, zoom, teclado e
 // contorno de foco lido nos pixels, sem rolagem lateral nem controle recortado.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -147,9 +148,9 @@ async function open({ width = 1440, height = 900, text = 1, items = FEW, role = 
   await page.goto(origin);
   await page.locator(".layout .page-heading h1").waitFor();
   await page.evaluate(async () => { window.__state = (await import("/state.js")).state; });
-  if (role === "student" && from) { await page.getByRole("button", { name: from, exact: true }).click(); await page.getByRole("heading", { name: from, level: 1 }).waitFor(); }
+  if (role === "student" && from) { await selectAcademic(page, from); await page.getByRole("heading", { name: from, level: 1 }).waitFor(); }
   if (go) {
-    if (role === "student") await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    if (role === "student") await selectAcademic(page, "Feedback");
     else await page.locator(".footer-feedback").click();
     await page.getByRole("heading", { name: "Ajude a melhorar a plataforma", level: 1 }).waitFor();
     if (mine !== "hold") await page.waitForFunction(() => !document.querySelector("main").textContent.includes("Carregando seus feedbacks"));
@@ -312,9 +313,9 @@ test("F2: validação junto dos campos — todos os problemas de uma vez, sem en
   await submit(page).click();
   await flush(page);
   assert.equal(await page.locator(".fb-error").count(), 2, "tipo e descrição");
-  await page.getByRole("button", { name: "Meu histórico", exact: true }).click();
+  await selectAcademic(page, "Meu histórico");
   await page.getByRole("heading", { name: "Meu histórico", level: 1 }).waitFor();
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(page, "Feedback");
   await page.locator("#fb-title").waitFor();
   assert.deepEqual([await page.locator("#fb-title").inputValue(), await page.locator(".fb-error, [aria-invalid]").count()], ["Rascunho guardado", 0]);
   assert.equal(api.posts.length, 1);
@@ -416,7 +417,7 @@ test("F4: Meus feedbacks — título, situação por texto e forma, tipo, data p
   await empty.context.close();
   const loading = await open({ go: false, mine: "hold" });
   const held = loading.api.holdMine = { arrived: deferred(), gate: deferred() };
-  await loading.page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(loading.page, "Feedback");
   await held.arrived.promise;
   assert.deepEqual(await loading.page.locator('.student-feedback .fb-list-state[role="status"]').allInnerTexts(), ["Carregando seus feedbacks…"]);
   assert.equal(await loading.page.locator("#feedback-form").count(), 1, "o formulário não espera a lista");
@@ -628,13 +629,13 @@ test("F9: troca de usuário durante o upload e durante o carregamento da lista n
   await pick(page, page.locator(".student-feedback .feedback-list > li").first().getByRole("button", { name: "Adicionar imagem" }), [image("a-item.png")]);
   await hold.arrived.promise;
   // Troca: A sai para o primeiro acesso e o boot recebe B.
-  await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+  await selectAcademic(page, "Meu desempenho");
   await page.getByRole("button", { name: "Verificar novamente" }).click();
   await page.waitForFunction((b) => window.__state.me?.email === b, B);
   hold.gate.resolve();
   await flush(page); await flush(page);
   // B abre o Feedback: formulário vazio, sem problemas, sem imagens; lista só de B; nada de A concluído nem avisado.
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(page, "Feedback");
   await page.waitForFunction(() => document.querySelectorAll(".student-feedback .feedback-list > li").length === 1);
   const seen = await page.evaluate(() => ({ title: document.getElementById("fb-title").value, description: document.getElementById("fb-description").value,
     marks: document.querySelectorAll(".fb-error, [aria-invalid]").length, files: document.querySelectorAll(".fb-file").length, text: document.querySelector("main").innerText,
@@ -652,15 +653,15 @@ test("F9: troca de usuário durante o upload e durante o carregamento da lista n
   // Durante o carregamento: a lista de A fica em trânsito enquanto B entra; a resposta tardia de A não aparece para B.
   const late = await open({ from: null, cohorts: [], users: [A, B, B], itemsFor, go: false });
   const held = late.api.holdMine = { arrived: deferred(), gate: deferred() };
-  await late.page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(late.page, "Feedback");
   await held.arrived.promise;
-  await late.page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+  await selectAcademic(late.page, "Meu desempenho");
   await late.page.getByRole("button", { name: "Verificar novamente" }).click();
   await late.page.waitForFunction((b) => window.__state.me?.email === b, B);
   held.gate.resolve();
   await flush(late.page); await flush(late.page);
   assert.deepEqual(await late.page.evaluate(() => window.__state.myFeedback.items.map((f) => f.title)), [], "a resposta de A não escreve no estado de B");
-  await late.page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(late.page, "Feedback");
   await late.page.waitForFunction(() => document.querySelectorAll(".student-feedback .feedback-list > li").length === 1);
   assert.deepEqual((await entries(late.page)).map((x) => x.title), ["Feedback de B"]);
   assert.deepEqual(late.api.gets.map((g) => g.who), [A, B]);
@@ -841,8 +842,8 @@ test("C3: o estado de cada mensagem é do feedback (id), não da posição — s
   await page.waitForFunction(() => document.querySelectorAll(".student-feedback .feedback-list > li").length === 26);
   assert.deepEqual(await open_(), ["Longo 2", "Longo 19", "Longo 23"]);
   // Sair da tela e voltar: começa tudo recolhido (outra lista).
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
+  await selectAcademic(page, "Feedback");
   await page.waitForFunction(() => document.querySelectorAll(".student-feedback .feedback-list > li").length === 20);
   assert.deepEqual(await open_(), []);
   assert.deepEqual(api.errors, []);
@@ -864,11 +865,11 @@ test("C4: troca de usuário — mensagens abertas, motivo de falha e arquivos re
   const hold = api.holdPost = { arrived: deferred(), gate: deferred() };
   await submit(page).click();
   await hold.arrived.promise;
-  await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+  await selectAcademic(page, "Meu desempenho");
   await page.getByRole("button", { name: "Verificar novamente" }).click();
   await page.waitForFunction((b) => window.__state.me?.email === b, B);
   // B já está no Feedback quando a resposta (429) do envio de A chega.
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(page, "Feedback");
   await page.waitForFunction(() => document.querySelector(".student-feedback .feedback-list h3")?.textContent === "Mensagem de B");
   hold.gate.resolve();
   await flush(page); await flush(page);
@@ -1057,8 +1058,8 @@ test("C8: falhas ficam no formulário — 409, 429, 500 e rede com o motivo e se
   await submit(away.page).click();
   await either(away.page, "#fb-send-error");
   assert.equal(await away.page.locator("#fb-send-error").count(), 1);
-  await away.page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
-  await away.page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(away.page, "Minhas atividades");
+  await selectAcademic(away.page, "Feedback");
   await away.page.locator("#feedback-form").waitFor();
   assert.deepEqual([(await outcome(away.page)).failure, await away.page.locator("#fb-title").inputValue()], [null, "KC de redes aparece sem nota"]);
   await away.context.close();
@@ -1137,7 +1138,7 @@ test("C10: o foco que um render perde não volta a um controle antigo — Ver an
   // Ver anexos logo depois do render que guardou o título (antes da consolidação, o foco ia parar no título).
   const direct = await open({ items: MIXED, go: false, mine: "hold" });
   const first = direct.api.holdMine = { arrived: deferred(), gate: deferred() };
-  await direct.page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(direct.page, "Feedback");
   await first.arrived.promise;
   await direct.page.locator("#fb-title").focus();
   first.gate.resolve();
@@ -1150,7 +1151,7 @@ test("C10: o foco que um render perde não volta a um controle antigo — Ver an
   // O título recebe o foco enquanto a lista carrega: o render que mostra a lista o guarda como "último controle com nome".
   const { context, page, api } = await open({ items: MIXED, go: false, mine: "hold" });
   const held = api.holdMine = { arrived: deferred(), gate: deferred() };
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await selectAcademic(page, "Feedback");
   await held.arrived.promise;
   await page.locator("#fb-title").focus();
   held.gate.resolve();

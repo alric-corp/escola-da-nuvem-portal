@@ -1,16 +1,12 @@
 import { flashStats } from "./aws-flashcards.js";
+import { studyStartPath } from "./data/aws-library/clf-c02/start-path.js";
 import { practiceExamPath } from "./practice-navigation.js";
 import { practiceResult, sameAnswers } from "./practice.js";
 
 export const studyHistoryPeriods = [0, 7, 30, 90];
 const modes = ["study", "exam"];
-const kinds = ["s", "f", "c"];
 const recentCount = 8;
 const correctionDays = 30;
-const nextContent = [
-  "f:beneficios-da-nuvem", "f:responsabilidade-compartilhada", "f:elasticidade-e-resiliencia",
-  "f:infraestrutura-global", "f:tipos-de-armazenamento",
-];
 const compareId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const countKinds = () => ({ s: 0, f: 0, c: 0 });
 const emptyCounts = () => ({ total: 0, correct: 0, wrong: 0, incomplete: 0 });
@@ -116,7 +112,10 @@ function historyForMode(rows, levels, domains) {
   return {
     count, recent: rows.slice(0, recentCount).map(({ info }) => info),
     totals: sumCounts(rows.map(({ info }) => info)),
-    domains: domains.map(({ id, title }) => ({ id, title, ...sumCounts(rows.map((row) => row.domains.get(id))) })),
+    domains: domains.map(({ id, title }) => {
+      const attempts = rows.flatMap((row) => row.domains.has(id) ? [row.domains.get(id)] : []);
+      return { id, title, count: attempts.length, ...sumCounts(attempts) };
+    }),
     difficulties: levels.map(({ id, title }) => {
       const attempts = rows.filter(({ info }) => info.difficulty === id);
       return { id, title, count: attempts.length, ...sumCounts(attempts.map(({ info }) => info)) };
@@ -130,8 +129,9 @@ function mistakeTopics(rows, planFor, catalog) {
   for (const { info, attempt } of rows) {
     if (!info.wrong) continue;
     for (const item of planFor(attempt).items) {
-      const topic = topics.get(item.key) || { ...item, refCount: 0, latestErrorAt: 0 };
+      const topic = topics.get(item.key) || { ...item, refCount: 0, attemptCount: 0, latestErrorAt: 0 };
       topic.refCount += item.count;
+      topic.attemptCount++;
       topic.latestErrorAt = Math.max(topic.latestErrorAt, info.completedAt);
       topics.set(item.key, topic);
     }
@@ -164,6 +164,13 @@ function flashcardStatus(data, now, hasMistakes) {
   if (!data) return null;
   const { cards, progress, session } = data;
   const stats = flashStats(cards, progress, now);
+  const tomorrow = new Date(now);
+  tomorrow.setHours(0, 0, 0, 0);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const dayAfter = new Date(tomorrow);
+  dayAfter.setDate(dayAfter.getDate() + 1);
+  const nextWeek = new Date(now);
+  nextWeek.setDate(nextWeek.getDate() + 7);
   const recall = { missed: 0, hard: 0, recalled: 0 };
   for (const { id } of cards) {
     const record = progress.get(id);
@@ -171,53 +178,68 @@ function flashcardStatus(data, now, hasMistakes) {
   }
   return {
     due: stats.due, newCards: stats.newCards, today: stats.today, next: stats.upcoming[0] ?? null,
+    tomorrow: stats.upcoming.filter((at) => tomorrow.getTime() <= at && at < dayAfter.getTime()).length,
+    nextSeven: stats.upcoming.filter((at) => at <= nextWeek.getTime()).length,
     recall, session: !!session && !session.finished, mistakes: hasMistakes,
   };
 }
 
-function recommendationPlan({ certification, levels, exams, views, content, progress, library, flashcards, topics }) {
+function nextStudyReading(content, progress) {
+  if (!content) return null;
+  const path = studyStartPath.filter((key) => content.has(key));
+  const completed = path.filter((key) => markedStudied(progress.contents?.[key])).length;
+  const position = path.findIndex((key) => !markedStudied(progress.contents?.[key]));
+  const key = path[position];
+  return key ? { ...content.get(key), key, position: position + 1, total: path.length, completed } : null;
+}
+
+function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading }) {
   const plans = new Map();
   const add = (plan) => { if (!plans.has(plan.key)) plans.set(plan.key, plan); };
-  const addContent = ({ key, title, path }, reason) => add({ key, title, path, reason, area: "library" });
+  const addContent = ({ key, title, path }, reason, kind) => add({ key, title, path, reason, kind, area: "library" });
   const flashPath = `${certification.id}/flashcards`;
-  if (views.active.length) {
-    const current = views.active[0];
-    add({ key: `exam:${current.examId}`, title: `Retomar ${current.title}`, path: current.path,
-      area: "practice", entry: "resume", resultId: current.id, reason: `Tentativa em andamento · questão ${current.index + 1} de ${current.total}.` });
-  }
-  if (flashcards?.session) {
-    add({ key: "flashcards", title: "Retomar sessão de Flashcards", path: flashPath, area: "library",
+  const [current] = views.active;
+  if (current) {
+    add({ key: `exam:${current.examId}`, title: current.title, path: current.path,
+      kind: "resume", area: "practice", entry: "resume", resultId: current.id,
+      reason: `${current.mode === "exam" ? "Exame" : "Prática"} · questão ${current.index + 1} de ${current.total} · ${current.difficultyTitle}.` });
+  } else if (flashcards?.session) {
+    add({ key: "flashcards", title: "Retomar sessão de Flashcards", path: flashPath, area: "library", kind: "resume",
       reason: "Você tem uma sessão de Flashcards em andamento." });
   }
   if (flashcards?.due) {
-    add({ key: "flashcards", title: "Revisar Flashcards", path: flashPath, area: "library",
-      reason: flashcards.due === 1 ? "1 cartão está disponível para revisar." : `${flashcards.due} cartões estão disponíveis para revisar.` });
+    add({ key: "flashcards", title: "Revisar Flashcards", path: flashPath, area: "library", kind: "review",
+      reason: flashcards.due === 1 ? "1 cartão chegou ao horário de revisão." : `${flashcards.due} cartões chegaram ao horário de revisão.` });
   }
-  for (const topic of topics.filter(({ key, latestErrorAt }) =>
-    (progress.contents?.[key]?.studiedAt ?? 0) < latestErrorAt).slice(0, 2)) {
-    addContent(topic, topic.refCount === 1 ? "Relacionado a 1 erro nos últimos 30 dias." :
-      `Relacionado a ${topic.refCount} erros nos últimos 30 dias.`);
+  // A projeção de leitura já exclui conclusões de versões editoriais anteriores.
+  const topic = topics.find(({ key, latestErrorAt }) => (progress.contents?.[key]?.studiedAt ?? 0) <= latestErrorAt);
+  if (topic) {
+    const errors = topic.refCount === 1 ? "1 erro ligado" : `${topic.refCount} erros ligados`;
+    const attempts = topic.attemptCount === 1 ? "1 tentativa" : `${topic.attemptCount} tentativas`;
+    addContent(topic, `${errors} a este conteúdo em ${attempts} nos últimos ${correctionDays} dias.`, "difficulty");
   }
-  const last = library?.lastViewed;
-  if (last && !markedStudied(progress.contents?.[last.key]))
-    addContent(last, "É o último conteúdo que você consultou.");
-  if (content) {
-    const ordered = [...new Set([...nextContent, ...[...content.keys()].sort(compareId)])];
-    const fresh = ordered.find((key) => content.has(key) && !plans.has(key) && key !== last?.key &&
-      !markedStudied(progress.contents?.[key]) && kinds.includes(key[0]));
-    if (fresh) addContent({ ...content.get(fresh), key: fresh }, "Um conteúdo do catálogo para avançar na preparação.");
-  }
-  if (!views.active.length) {
-    const completedExams = new Set(views.complete.map(({ info }) => info.examId));
-    const expiredExams = new Set(views.expired.map(({ examId }) => examId));
-    const recommended = [...exams].sort((a, b) =>
-      levels.findIndex(({ id }) => id === a.difficultyId) - levels.findIndex(({ id }) => id === b.difficultyId) ||
-      compareId(a.id, b.id)).find(({ id }) => !completedExams.has(id) && !expiredExams.has(id));
-    if (recommended) add({ key: `exam:${recommended.id}`, title: `Configurar ${recommended.title}`,
-      reason: "Faça uma nova tentativa para registrar seu desempenho.", area: "practice", entry: "setup",
-      path: practiceExamPath(recommended) });
-  }
-  return [...plans.values()].slice(0, 5);
+  if (nextReading) addContent(nextReading, `Leitura ${nextReading.position} de ${nextReading.total} em “Comece por aqui”.`, "reading");
+  return [...plans.values()].slice(0, 3);
+}
+
+function domainEvidence(domains, history, content, progress, flashcards, days, now) {
+  const from = days ? periodStart(now, days) : -Infinity;
+  const assessed = flashcards?.evidence ?? flashcards?.progress;
+  return domains.map(({ id, title }, index) => {
+    const readings = content && [...content].filter(([, entry]) => entry.domains?.includes(id));
+    const completed = readings?.filter(([key]) => {
+      const item = progress.contents?.[key];
+      return days ? inRange(item?.studiedAt, from, now) : markedStudied(item);
+    });
+    const recall = { missed: 0, hard: 0, recalled: 0 };
+    for (const card of flashcards?.cards ?? []) {
+      const rating = assessed?.get(card.id);
+      if (card.domain === id && rating && inRange(rating.reviewedAt, from, now)) recall[rating.rating]++;
+    }
+    return { id, title, study: history.study.domains[index], exam: history.exam.domains[index],
+      reading: readings ? { total: readings.length, completed: completed.length } : null,
+      recall: assessed ? recall : null };
+  });
 }
 
 function progressForGoals(library, views, now, content, progress, flashcards, attemptsKnown) {
@@ -255,6 +277,9 @@ export function buildStudyJourney({
     info.wrong && planFor(attempt).items.some(({ key }) => content?.has(key) ?? true)));
   const status = flashcardStatus(flashcards, now, canReviewMistakes);
   const library = libraryStatus(readingKnown ? content : null, progress);
+  const nextReading = nextStudyReading(readingKnown ? content : null, progress);
+  const byMode = Object.fromEntries(modes.map((mode) => [mode,
+    historyForMode(history.filter(({ info }) => info.mode === mode), levels, certification.domains)]));
   return {
     certification, levels, filters: selected,
     exams: {
@@ -266,13 +291,13 @@ export function buildStudyJourney({
     },
     history: {
       count: history.length, rows: history.map(({ info }) => info),
-      byMode: Object.fromEntries(modes.map((mode) => [mode,
-        historyForMode(history.filter(({ info }) => info.mode === mode), levels, certification.domains)])),
+      byMode,
       mistakes,
     },
-    library, flashcards: status,
+    library, flashcards: status, nextReading,
+    evidence: domainEvidence(certification.domains, byMode, readingKnown ? content : null, progress, flashcards, selected.days, now),
     recommendations: recommendationPlan({
-      certification, levels, exams: activeExams, views, content, progress, library, flashcards: status, topics: recentTopics,
+      certification, views, progress, flashcards: status, topics: recentTopics, nextReading,
     }),
     goals: {
       flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null, ...progress.goals,

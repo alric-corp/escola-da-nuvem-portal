@@ -2,6 +2,7 @@
 // Cobre o que o piloto promete além da aparência: escopo (.student-home só em "Meu desempenho" do aluno), estados de
 // carregamento e erro com os mesmos papéis acessíveis, foco visível, movimento reduzido, rótulos do gráfico fora dos
 // pontos, arredondamento do aluno no primeiro cartão e ausência de rolagem lateral em 320–1440 px.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -101,12 +102,12 @@ try {
     // A moldura da mesma tela segue o piloto; "Minhas atividades" (Expansão 1) e "Meu histórico" (Expansão 2) têm
     // escopo próprio.
     assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
-    await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+    await selectAcademic(page, "Minhas atividades");
     await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
     assert.equal(await page.locator(".student-home").count(), 0);
     assert.equal(await page.locator(".student-activities").count(), 1);
     assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
-    await page.getByRole("button", { name: "Meu histórico", exact: true }).click();
+    await selectAcademic(page, "Meu histórico");
     await page.getByRole("heading", { name: "Meu histórico", level: 1 }).waitFor();
     assert.equal(await page.locator(".student-home, .student-activities").count(), 0);
     assert.equal(await page.locator(".student-history").count(), 1);

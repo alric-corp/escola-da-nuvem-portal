@@ -2,6 +2,7 @@
 // em linhas, com API fictícia (nunca AWS, Cognito ou Canvas). Mede a apresentação real: posição dos elementos, o que
 // está por cima de quê, ordem visual x ordem do teclado, contorno de foco nos pixels e o modo ao longo de vários quadros.
 // "Texto a 200%" = fonte padrão do navegador em 32 px (Page.setFontSizes); "zoom a 200%" = janela com metade do tamanho.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -82,6 +83,10 @@ async function modeOverFrames(page, frames = 12) {
     requestAnimationFrame(tick);
   }), frames);
 }
+const menuRowsHeight = (page) => page.locator(".sidebar nav").evaluate((nav) => {
+  const style = getComputedStyle(nav);
+  return nav.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+});
 const layoutOf = (page) => page.evaluate(() => {
   const rect = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
   const sb = document.querySelector(".sidebar"), nav = sb.querySelector("nav"), s = getComputedStyle(sb);
@@ -90,7 +95,8 @@ const layoutOf = (page) => page.evaluate(() => {
     main: rect(document.querySelector("#main-content")), content: { left: sb.getBoundingClientRect().left + parseFloat(s.paddingLeft), right: sb.getBoundingClientRect().right - parseFloat(s.paddingRight) },
     padBottom: parseFloat(getComputedStyle(document.querySelector("#main-content")).paddingBottom), fixed, vw: innerWidth, vh: innerHeight,
     selectFont: parseFloat(getComputedStyle(sb.querySelector("#cohort")).fontSize), rootFont: parseFloat(getComputedStyle(document.documentElement).fontSize),
-    items: [...nav.querySelectorAll(".nav-item")].map((i) => ({ text: i.querySelector(".nav-short").textContent, current: i.getAttribute("aria-current") })) };
+    items: [...nav.querySelectorAll(".nav-item")].filter((item) => item.getClientRects().length)
+      .map((i) => ({ text: i.querySelector(".nav-short").textContent, current: i.getAttribute("aria-current") })) };
 });
 async function ringOnScreen(page) {
   const box = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), s = getComputedStyle(a);
@@ -148,7 +154,7 @@ test("N1: admin 320×640 com texto a 200% — menu no fluxo, logo abaixo da turm
   await context.close();
 });
 
-test("N2: oito destinos do aluno têm barra compacta e o admin usa menu no fluxo", async () => {
+test("N2: cinco destinos do aluno têm barra compacta e o admin usa menu no fluxo", async () => {
   for (const o of [{ role: "student", width: 390, height: 844 }, { role: "student", width: 320, height: 640 }, { role: "admin", width: 390, height: 844 }, { role: "admin", width: 320, height: 640 }]) {
     const { context, page } = await open(o);
     const m = await layoutOf(page);
@@ -170,11 +176,9 @@ test("N3: redimensionar troca o modo uma vez, sem oscilar, com faixa de tolerân
   const o = { role: "student", width: 320, height: 1200, text: 2 };
   const { context, page } = await open(o);
   assert.deepEqual(await modeOverFrames(page), ["fixed"], "janela alta: barra fixa");
-  const rows = await page.evaluate(() => { const nav = document.querySelector(".sidebar nav"), s = getComputedStyle(nav); return nav.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom); });
+  const rows = await menuRowsHeight(page);
   const at = async (share) => { const height = Math.round(rows / share); await page.setViewportSize({ width: 320, height }); await settle(page); return [height, await modeOverFrames(page)]; };
-  await page.setViewportSize({ width: 320, height: 640 });
-  await settle(page);
-  assert.deepEqual(await modeOverFrames(page), ["static"], "janela baixa: menu no fluxo, estável");
+  assert.deepEqual((await at(0.24))[1], ["static"], "janela baixa: menu no fluxo, estável");
   // Dentro da faixa (21% da altura): continua no modo em que estava, nos dois sentidos.
   let [h, mode] = await at(0.21);
   assert.deepEqual(mode, ["static"], `em ${h} px (21%) continua no fluxo`);
@@ -194,21 +198,26 @@ test("N4: mudar o tamanho do texto com a página aberta troca o modo, nos dois s
   const { context, page, setText } = await open(o);
   assert.deepEqual(await modeOverFrames(page), ["fixed"]);
   await setText(2);
-  await page.waitForTimeout(150);
+  await settle(page);
+  const shortHeight = Math.round(await menuRowsHeight(page) / 0.24);
+  await page.setViewportSize({ width: 320, height: shortHeight });
   await settle(page);
   assert.deepEqual(await modeOverFrames(page), ["static"], "texto a 200%: fluxo");
   await setText(1);
-  await page.waitForTimeout(150);
   await settle(page);
   assert.deepEqual(await modeOverFrames(page), ["fixed"], "texto normal de novo: fixa");
+  await setText(2);
+  await settle(page);
+  assert.deepEqual(await modeOverFrames(page), ["static"], "ampliar novamente sem redimensionar: fluxo");
   await context.close();
 });
 
 test("N5: zoom a 200% (janela de 640×400): menus preservam os limites de ocupação da janela", async () => {
-  for (const [role, expected] of [["admin", "static"], ["student", "static"]]) {
+  for (const [role, expected] of [["admin", "static"], ["student", "fixed"]]) {
     const { context, page } = await open({ role, width: 640, height: 400 });
     assert.deepEqual(await modeOverFrames(page), [expected], role);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${role}: sem rolagem lateral`);
+    if (role === "student") assert.ok(await menuRowsHeight(page) <= 400 * 0.22);
     await context.close();
   }
 });
@@ -219,7 +228,7 @@ test("N6: a troca de modo durante a leitura não faz o conteúdo saltar", async 
   await anchor.evaluate((el) => { el.scrollIntoView(); scrollBy(0, -200); });
   await settle(page);
   const before = await anchor.evaluate((el) => el.getBoundingClientRect().top);
-  await page.setViewportSize({ width: 320, height: 640 });
+  await page.setViewportSize({ width: 320, height: Math.round(await menuRowsHeight(page) / 0.24) });
   await settle(page);
   assert.deepEqual(await modeOverFrames(page), ["static"]);
   const after = await anchor.evaluate((el) => el.getBoundingClientRect().top);
@@ -231,8 +240,8 @@ test("N6: a troca de modo durante a leitura não faz o conteúdo saltar", async 
 // cabe, sempre na ordem do DOM e do teclado: tudo numa linha; senão logo e turma numa linha e o Sair abaixo, à direita;
 // senão a turma em linha própria (largura toda) e o Sair abaixo, à direita. No fluxo, o Sair vem depois do menu (N1, N8).
 test("N7: cabeçalho do celular — uma linha quando cabe; senão logo e turma juntos e o Sair abaixo; senão turma em linha própria", async () => {
-  for (const [o, expected] of [[{ width: 390, height: 844 }, "linha"], [{ width: 320, height: 640 }, "linha"], [{ role: "admin", width: 320, height: 640 }, "fluxo"], [{ width: 640, height: 400 }, "fluxo"],
-    [{ width: 390, height: 844, text: 2 }, "fluxo"], [{ role: "admin", width: 412, height: 915, text: 2 }, "fluxo"], [{ width: 320, height: 640, text: 2 }, "sair-abaixo"],
+  for (const [o, expected] of [[{ width: 390, height: 844 }, "linha"], [{ width: 320, height: 640 }, "linha"], [{ role: "admin", width: 320, height: 640 }, "fluxo"], [{ width: 640, height: 400 }, "linha"],
+    [{ width: 390, height: 844, text: 2 }, "linha"], [{ role: "admin", width: 412, height: 915, text: 2 }, "fluxo"], [{ width: 320, height: 640, text: 2 }, "sair-abaixo"],
     [{ role: "admin", width: 320, height: 640, text: 2 }, "fluxo"], [{ width: 320, height: 640, text: 3 }, "quebrado"]]) {
     const { context, page } = await open(o);
     const m = await layoutOf(page);
@@ -294,14 +303,14 @@ test("N8: admin permanece no fluxo mesmo em janela alta, com foco e ordem preser
   }
 });
 
-test("N9: em 390×844 o aluno troca de modo ao mudar o tamanho do texto (sem redimensionar) e ao redimensionar, sem o conteúdo saltar", async () => {
+test("N9: em 390×844 a barra compacta preserva o espaço ao ampliar texto e vai ao fluxo em janela baixa, sem salto", async () => {
   const o = { role: "student", width: 390, height: 844 };
   const { context, page, setText } = await open(o);
   assert.deepEqual(await modeOverFrames(page), ["fixed"]);
   await setText(2);
   await page.waitForTimeout(150);
   await settle(page);
-  assert.deepEqual(await modeOverFrames(page), ["static"], "texto a 200%: fluxo");
+  assert.deepEqual(await modeOverFrames(page), ["fixed"], "texto a 200% cabe na barra compacta");
   await setText(1);
   await page.waitForTimeout(150);
   await settle(page);
@@ -313,7 +322,7 @@ test("N9: em 390×844 o aluno troca de modo ao mudar o tamanho do texto (sem red
   await anchor.evaluate((el) => { el.scrollIntoView(); scrollBy(0, -200); });
   await settle(r.page);
   const before = await anchor.evaluate((el) => el.getBoundingClientRect().top);
-  await r.page.setViewportSize({ width: 390, height: 844 });
+  await r.page.setViewportSize({ width: 390, height: Math.round(await menuRowsHeight(r.page) / 0.24) });
   await settle(r.page);
   assert.deepEqual(await modeOverFrames(r.page), ["static"]);
   const after = await anchor.evaluate((el) => el.getBoundingClientRect().top);
@@ -330,7 +339,7 @@ test("N10: texto ampliado em tela estreita — casca compacta, identidade legív
     { role: "admin", width: 390, height: 844, text: 2 }, { role: "admin", width: 320, height: 640, text: 2 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     const { context, page } = await open(o);
     if (o.role !== "admin") {
-      await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+      await selectAcademic(page, "Minhas atividades");
       await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
       await settle(page);
     } else {

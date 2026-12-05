@@ -4865,6 +4865,90 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-focus .sidebar .account > div { display: block; min-width: 0; overflow-wrap: anywhere; }
 .practice-focus .sidebar .account .avatar { display: grid; }
 
+.sidebar .student-primary-nav { gap: var(--space-4); margin-top: var(--space-5); }
+.student-preparation-nav, .student-academic-nav { display: grid; gap: 2px; }
+.student-nav-label {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--type-caption);
+  font-weight: 650;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+}
+.student-primary-nav .student-class-trigger { display: none; }
+.student-class-sheet {
+  inset: auto 0 0;
+  inline-size: min(100%, 34rem);
+  max-inline-size: 100%;
+  max-block-size: min(85dvh, 100% - var(--space-4));
+  margin: auto auto 0;
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+}
+.student-class-sheet::backdrop { background: var(--dialog-scrim); }
+.student-class-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+.student-class-heading h2 { margin: 0; font-size: var(--type-h2); }
+.student-class-sheet nav { display: grid; }
+.student-class-sheet .nav-item {
+  min-height: 44px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--color-line-soft);
+  color: var(--color-text);
+}
+.student-class-sheet .nav-label {
+  display: inline;
+  inline-size: auto;
+  block-size: auto;
+  position: static;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.student-class-sheet .nav-short { display: none; }
+.student-class-sheet .nav-item svg { flex: none; }
+
+@media (max-width: 760px) {
+  #student-primary-nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    margin-top: 0;
+    padding-inline: 2px;
+    padding-top: 4px;
+  }
+  .student-preparation-nav { display: contents; }
+  .student-primary-nav :is(.student-nav-label, .student-academic-nav) { display: none; }
+  .student-primary-nav .student-class-trigger { display: flex; }
+  .student-primary-nav .nav-item {
+    justify-content: center;
+    min-inline-size: 0;
+    min-block-size: 52px;
+    padding: var(--space-1) 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .student-primary-nav .nav-item svg { flex: none; }
+  .student-primary-nav .nav-short { inline-size: 100%; overflow-wrap: anywhere; }
+}
+@media (max-width: 760px) and (max-width: 15em) {
+  #student-primary-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(4.7em, 33.33%)), 1fr)); }
+}
+
 /* =========================================================
    43. Preferência de aparência
    ========================================================= */

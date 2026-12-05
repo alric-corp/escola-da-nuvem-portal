@@ -28,6 +28,7 @@ function renderPracticeFlashcards(certificationId, refs, label) {
 }
 
 export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
+export const relatedQuestionCount = (ref) => learning.relatedExams(ref).reduce((total, { count }) => total + count, 0);
 export const studyLearning = { reviewPlan: learning.reviewPlan };
 
 function typeLabel(item) {

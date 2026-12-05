@@ -336,8 +336,8 @@ export function pageLabel() {
 }
 // No celular o menu vira barra inferior: aparece o rótulo curto, e o nome completo continua
 // sendo o nome acessível do botão (visualmente oculto, não removido).
-export function nav(id, label, symbol, short = label) {
-  return `<button class="nav-item ${state.view === id ? "active" : ""}" data-view="${id}" ${state.view === id ? 'aria-current="page"' : ""}>${icon(symbol)}<span class="nav-label">${label}</span><span class="nav-short" aria-hidden="true">${short}</span></button>`;
+export function nav(id, label, symbol, short = label, { active = state.view === id, accessibleLabel = "" } = {}) {
+  return `<button type="button" class="nav-item ${active ? "active" : ""}" data-view="${id}" ${active ? 'aria-current="page"' : ""}${accessibleLabel ? ` aria-label="${e(accessibleLabel)}"` : ""}>${icon(symbol)}<span class="nav-label">${label}</span><span class="nav-short" aria-hidden="true">${short}</span></button>`;
 }
 
 // kicker: rótulo maiúsculo opcional acima do h1. O contexto da turma já aparece fixo no

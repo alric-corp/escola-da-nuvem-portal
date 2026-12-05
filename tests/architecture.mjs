@@ -117,7 +117,7 @@ test("cada handler expõe configure que guarda os callbacks aprovados", async ()
     const extensions = {
       "handlers/feedback.js": `;syncContext=${signature[1]}.syncContext||(()=>{})`,
       "handlers/reminders.js": `;syncContext=${signature[1]}.syncContext||(()=>{})`,
-      "handlers/study-journey.js": `;cachedFlashcards=${signature[1]}.cachedFlashcards;learningForJourney=${signature[1]}.learningForJourney`,
+      "handlers/study-journey.js": `;cachedFlashcards=${signature[1]}.cachedFlashcards;learningForJourney=${signature[1]}.learningForJourney;refreshLibrary=${signature[1]}.refreshLibrary`,
     };
     assert.equal(body, `render=${signature[1]}.render` + (extensions[file] ?? ""), `${file}: configure só guarda callbacks da composição`);
     assert.match(code, /\blet\s+render\b/, `${file}: render do módulo`);
@@ -136,7 +136,7 @@ test("app.js configura cada handler exatamente uma vez com os callbacks aprovado
     const approved = {
       feedbackHandlers: "{render,syncContext:syncReadContext}",
       remindersHandlers: "{render,syncContext:syncReadContext}",
-      studyJourney: "{render,cachedFlashcards:cachedJourneyFlashcards,learningForJourney}",
+      studyJourney: "{render,cachedFlashcards:cachedJourneyFlashcards,learningForJourney,refreshLibrary:refreshLibraryProgress}",
     };
     assert.equal(own[0].args, approved[ns] ?? "{render}", `${ns}.configure deve receber os callbacks aprovados`);
   }

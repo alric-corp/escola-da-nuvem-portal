@@ -9,6 +9,7 @@ const readingButton = (page, kind, pressed) =>
   page.locator(`[data-study-reading="${kind}"]${pressed === undefined ? "" : `[aria-pressed="${pressed}"]`}`);
 const save = (page) => page.locator("#study-journey-save-goals");
 const goal = (page, name) => page.locator(`[name="${name}"]`);
+const editGoals = (page) => page.getByText("Editar metas", { exact: true }).click();
 const ready = (page) => synchronization(page).filter({ hasText: /^Sincronizado$/ }).waitFor();
 const update = (page) => page.getByRole("button", { name: "Atualizar", exact: true }).click();
 const emptyGoals = { flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null };
@@ -89,6 +90,7 @@ test("duas edições de metas em dispositivos diferentes mantêm a revisão venc
   const first = await fixture.open(subject, "?jornada=clf-c02");
   const second = await fixture.open(subject, "?jornada=clf-c02");
   await Promise.all([ready(first.page), ready(second.page)]);
+  await Promise.all([editGoals(first.page), editGoals(second.page)]);
   assert.equal(await goal(first.page, "contentsPerWeek").inputValue(), "");
   await goal(first.page, "contentsPerWeek").fill("8");
   await goal(second.page, "contentsPerWeek").fill("3");
@@ -196,6 +198,7 @@ test("duas abas do mesmo navegador não gravam duas versões para a mesma revis�
   const second = await context.newPage();
   await second.goto(fixture.origin + "/?jornada=clf-c02");
   await Promise.all([ready(first), ready(second)]);
+  await Promise.all([editGoals(first), editGoals(second)]);
   await Promise.all([
     goal(first, "flashcardsPerDay").fill("3"),
     goal(second, "flashcardsPerDay").fill("8"),
@@ -207,6 +210,27 @@ test("duas abas do mesmo navegador não gravam duas versões para a mesma revis�
   await Promise.all([ready(first), ready(second)]);
   const { requests } = await fixture.control();
   assert.equal(requests.filter(({ method, kind }) => method === "POST" && kind === "journey").length, 1);
+});
+
+test("o catálogo de favoritos reflete a conta sincronizada e a remoção em outro contexto", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "journey-library-owner", id = "s:sqs";
+  const set = (active, expectedVersion) => fixture.api(subject, null, {
+    operationId: randomUUID(), kind: "favorite", id, action: "set", data: { active }, expectedVersion,
+  });
+  assert.equal((await set(true, 0)).status, 200);
+  const owner = await fixture.open(subject, "?biblioteca=clf-c02");
+  const other = await fixture.open("journey-library-other", "?biblioteca=clf-c02");
+  await Promise.all([ready(owner.page), ready(other.page)]);
+  for (const { page } of [owner, other]) await page.getByRole("checkbox", { name: "Favoritos", exact: true }).check();
+  const content = (page) => page.locator('[data-aws-discovery-ref="s:sqs"]');
+  await content(owner.page).waitFor();
+  await other.page.getByText("0 conteúdos", { exact: true }).waitFor();
+  assert.equal(await content(other.page).count(), 0);
+  assert.equal((await set(false, 1)).status, 200);
+  await update(owner.page);
+  await content(owner.page).waitFor({ state: "detached" });
+  assert.equal(await owner.page.getByRole("checkbox", { name: "Favoritos", exact: true }).isChecked(), true);
 });
 
 test("uma consulta rejeitada não libera a desmarcação offline de uma conclusão editorial mais recente", async (t) => {

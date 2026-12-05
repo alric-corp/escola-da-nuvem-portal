@@ -459,6 +459,13 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
   assert.ok(await fits());
   const motion = await answer(page).evaluate((node) => [getComputedStyle(node).animationDuration, getComputedStyle(node).transitionDuration]);
   assert.ok(motion.every((list) => list.split(", ").every((duration) => parseFloat(duration) <= 0.01)));
+  await page.keyboard.press("3");
+  await reveal(page).waitFor();
+  await button(page, "Encerrar sessão").click();
+  const summaryHome = page.getByRole("button", { name: "Voltar aos Flashcards", exact: true });
+  await summaryHome.waitFor();
+  assert.ok(await fits());
+  assert.ok(await summaryHome.evaluate((element) => element.getBoundingClientRect().right <= innerWidth));
   const mobile = await open(t, { width: 390, height: 960, colorScheme: "dark" });
   await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
   await start(mobile.page);
