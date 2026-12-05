@@ -322,9 +322,9 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 }
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
-  goalsExpanded = false, evidenceExpanded = false } = {}) {
+  attemptHistoryReady = !syncing, goalsExpanded = false, evidenceExpanded = false } = {}) {
   const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence } = model;
-  const challenge = exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
+  const challenge = attemptHistoryReady && exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
   return `<div class="study-journey">

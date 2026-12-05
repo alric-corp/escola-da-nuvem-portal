@@ -6,8 +6,9 @@ import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { applicationIntegration } from "../frontend/data/aws-challenges/application-integration.js";
 import { defaultPracticeExamId, practiceExamById } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceModePath } from "../frontend/practice-navigation.js";
-import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, questionById, startPractice } from "../frontend/practice.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
+import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 
 const bank = defaultPracticeExamId;
 const route = "?" + new URLSearchParams({ simulados: "clf-c02/intermediate/" + bank });
@@ -72,12 +73,39 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
     return record.data.answers[question]?.includes("A") && record.data.flagged.includes(question) && record;
   });
 
-  const { page: phone } = await fixture.open(subject, library, {}, { viewport: { width: 390, height: 844 } });
+  const local = freshPractice(attempt.data.examId);
+  assert.ok(startPractice(local, { mode: "study", timeLimitMinutes: null }, confirmed.data.startedAt - 1000));
+  const phoneContext = await fixture.context(subject, {
+    [ownedPracticePrefix(subject, local.bank) + local.current.id]: local.current,
+    [studyJourneyStorageKey(subject, "clf-c02")]: {
+      schema: 1, lastViewed: { key: "f:integracao-e-eventos", at: confirmed.data.startedAt },
+    },
+  }, { viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  const listRequest = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
+  const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
+  const nextContent = phone.getByRole("region", { name: "Próximo conteúdo", exact: true });
+  const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
+  try {
+    await phone.goto(fixture.origin + "/?jornada=clf-c02");
+    await continueExam.waitFor();
+    await nextContent.waitFor();
+    assert.equal(await continueExam.getAttribute("data-practice-result"), local.current.id);
+    assert.equal(await journeySuggestion.count(), 0,
+      "Uma prática local não confirma a ausência de exame ativo na conta.");
+  } finally { release(); }
+  await synced(phone);
+  await continueExam.and(phone.locator(`[data-practice-result="${attempt.id}"]`)).waitFor();
+  assert.equal(await journeySuggestion.count(), 0);
+
+  await phone.goto(fixture.origin + "/" + library);
   await synced(phone);
   assert.equal(await suggestion(phone).getAttribute("hidden"), "");
   assert.equal(await savedParticipation(phone), null, "A participação não é transferida ao segundo contexto.");
   await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
-  const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
   await continueExam.waitFor();
   assert.equal(await phone.locator('a[data-aws-library-path*="/desafios"]:visible').count(), 0);
   await continueExam.click();
@@ -96,6 +124,8 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   assert.deepEqual(finished.data.questionIds, confirmed.data.questionIds);
   await phone.goto(fixture.origin + "/" + library);
   await suggestion(phone).getByRole("link", { name: applicationIntegration.title }).waitFor();
+  await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+  await journeySuggestion.waitFor();
   assert.deepEqual(await savedParticipation(page), participation);
 });
 
