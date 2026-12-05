@@ -361,3 +361,10 @@ export function refreshFlashcardDashboard(deadlineOnly = false) {
 export function isFlashcardStorageKey(key) {
   return !!current && (key === null || key.startsWith(`${current.store.prefix}.`));
 }
+
+
+export function studyFlashcardSnapshot(me, certificationId) {
+  if (current?.owner !== (me.userId || me.email) || current.certificationId !== certificationId) return null;
+  const available = cards.filter((card) => card.certification === certificationId);
+  return { cards: available, progress: current.store.progress(available), session: current.session };
+}

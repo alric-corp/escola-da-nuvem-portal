@@ -272,6 +272,7 @@ function detail(certification, topic, comparator) {
         <p class="aws-library-foundation-english" lang="en">${e(topic.english)}</p>
         ${paragraph(topic.summary)}
         <ul class="aws-library-source-links aws-library-foundation-task-links">${taskLabels(topic).map((label) => `<li>${label}</li>`).join("")}</ul>
+        <div data-study-content="f:${e(topic.id)}"></div>
       </header>
       ${readingIndex(index)}
       ${section("foundation-explanation", "Entenda o conceito", topic.explanation.map(paragraph).join(""))}

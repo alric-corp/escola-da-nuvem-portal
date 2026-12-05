@@ -207,7 +207,7 @@ test("S5: no celular o cabeçalho é baixo e o Sair tem área de toque de 44 px"
 });
 
 // O aluno tem duas linhas e o menu do admin passa ao fluxo. Sem degradê sobre o conteúdo.
-test("S6: aluno mantém barra de sete destinos em duas linhas e admin usa menu no fluxo sem cobrir conteúdo", async () => {
+test("S6: aluno mantém barra de oito destinos em duas linhas e admin usa menu no fluxo sem cobrir conteúdo", async () => {
   for (const role of ["student", "admin"]) for (const [width, height] of [[390, 844], [320, 640]]) {
     const { context, page } = await open({ role, width, height });
     const nav = await page.locator(".sidebar nav").evaluate((el) => {

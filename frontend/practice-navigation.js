@@ -9,6 +9,7 @@ export function practiceHref(path, current = location.href) {
   if (path === null) url.searchParams.delete(queryKey);
   else {
     url.searchParams.set(queryKey, path);
+    url.searchParams.delete("jornada");
     url.searchParams.delete("biblioteca");
   }
   url.hash = "";

@@ -1,6 +1,7 @@
 @import url("./aws-library.css");
 @import url("./aws-learning.css");
 @import url("./aws-flashcards.css");
+@import url("./study-journey.css");
 
 /* =========================================================
    01. Design tokens (:root)
@@ -2604,16 +2605,16 @@ details ul, .onboarding ol { padding-left: 24px; }
     font-size: 0.75rem;
   }
   .sidebar nav:has(> .nav-item:nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(max(6em, 33.33%), 1fr)); }
-  .sidebar nav:has(> .nav-item:nth-child(7):last-child) { grid-template-columns: repeat(auto-fit, minmax(max(6em, 25%), 1fr)); }
+  .sidebar nav:has(> .nav-item:nth-child(7)) { grid-template-columns: repeat(auto-fit, minmax(max(6em, 25%), 1fr)); }
   /* C3: nas grades de quatro colunas, as colunas continuam iguais enquanto os rótulos cabem; se uma fonte mais larga (a DejaVu
      Sans do Linux) não cabe na coluna, só a coluna daquele rótulo cresce até a palavra inteira, sem hífen nem quebra. As
      faixas repetem a conta do auto-fit acima (colunas de max(6em, 25%) do rótulo de 0,75rem: 4, 3 ou 2 por linha); entre
      elas e com uma coluna, fica o auto-fit. */
   @media (min-width: 18.5em) {
     .sidebar nav:not(:has(> .nav-item:nth-child(5))),
-    .sidebar nav:has(> .nav-item:nth-child(7):last-child) { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+    .sidebar nav:has(> .nav-item:nth-child(7)) { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
     .sidebar nav:not(:has(> .nav-item:nth-child(5))) .nav-short,
-    .sidebar nav:has(> .nav-item:nth-child(7):last-child) .nav-short { hyphens: manual; }
+    .sidebar nav:has(> .nav-item:nth-child(7)) .nav-short { hyphens: manual; }
   }
   @media (min-width: 14em) and (max-width: 18em) {
     .sidebar nav:not(:has(> .nav-item:nth-child(5))) { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
@@ -4780,4 +4781,13 @@ details ul, .onboarding ol { padding-left: 24px; }
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   font-size: var(--type-compact);
+}
+
+@media (min-width: 761px) {
+  .sidebar .nav-item[data-view="study-journey"] .nav-label {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sidebar .nav-item[data-view="study-journey"] > svg { flex: none; }
 }

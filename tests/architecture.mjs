@@ -18,7 +18,7 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 const PAGES = ["access", "activities-overview", "admin-feedback", "class-report", "course-guide", "feedback", "history",
   "import", "landing", "practice", "reminders", "signup-confirmation", "student", "teacher"].map((page) => `pages/${page}.js`);
 const CONSUMERS = ["app.js", ...PAGES];
-const HANDLER_NAMES = ["access", "import", "admin-feedback", "feedback", "reminders", "signup-confirmation", "practice"];
+const HANDLER_NAMES = ["access", "import", "admin-feedback", "feedback", "reminders", "signup-confirmation", "practice", "study-journey"];
 const HANDLERS = HANDLER_NAMES.map((name) => `handlers/${name}.js`);
 
 // Imports estáticos e dinâmicos de um módulo do frontend, resolvidos como caminhos relativos a frontend/.
@@ -114,8 +114,12 @@ test("cada handler expõe configure que guarda os callbacks aprovados", async ()
     const signature = code.match(/export\s+function\s+configure\s*\(\s*(\w+)\s*,?\s*\)\s*\{/);
     assert.ok(signature, `${file}: export function configure(options) não encontrado`);
     const body = blockAfter(code, /export\s+function\s+configure\s*\(/).replace(/\s+/g, "").replace(/;$/, "");
-    const contextAware = ["handlers/feedback.js", "handlers/reminders.js"].includes(file);
-    assert.equal(body, `render=${signature[1]}.render` + (contextAware ? `;syncContext=${signature[1]}.syncContext||(()=>{})` : ""), `${file}: configure só guarda callbacks da composição`);
+    const extensions = {
+      "handlers/feedback.js": `;syncContext=${signature[1]}.syncContext||(()=>{})`,
+      "handlers/reminders.js": `;syncContext=${signature[1]}.syncContext||(()=>{})`,
+      "handlers/study-journey.js": `;cachedFlashcards=${signature[1]}.cachedFlashcards;learningForJourney=${signature[1]}.learningForJourney`,
+    };
+    assert.equal(body, `render=${signature[1]}.render` + (extensions[file] ?? ""), `${file}: configure só guarda callbacks da composição`);
     assert.match(code, /\blet\s+render\b/, `${file}: render do módulo`);
     assert.equal((code.match(/\bconfigure\b/g) || []).length, 1, `${file}: configure definido uma vez e não chamado internamente`);
   }
@@ -129,7 +133,12 @@ test("app.js configura cada handler exatamente uma vez com os callbacks aprovado
   for (const ns of namespaces.values()) {
     const own = calls.filter((call) => call.ns === ns);
     assert.equal(own.length, 1, `${ns}.configure deve aparecer exatamente uma vez`);
-    assert.equal(own[0].args, ["feedbackHandlers", "remindersHandlers"].includes(ns) ? "{render,syncContext:syncReadContext}" : "{render}", `${ns}.configure deve receber só { render }`);
+    const approved = {
+      feedbackHandlers: "{render,syncContext:syncReadContext}",
+      remindersHandlers: "{render,syncContext:syncReadContext}",
+      studyJourney: "{render,cachedFlashcards:cachedJourneyFlashcards,learningForJourney}",
+    };
+    assert.equal(own[0].args, approved[ns] ?? "{render}", `${ns}.configure deve receber os callbacks aprovados`);
   }
   assert.equal(calls.filter((call) => [...namespaces.values()].includes(call.ns)).length, HANDLER_NAMES.length);
   // Nenhum handler pendente de ligação: todo arquivo de handlers/ está na lista acima.

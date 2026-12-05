@@ -28,6 +28,7 @@ function renderPracticeFlashcards(certificationId, refs, label) {
 }
 
 export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
+export const studyLearning = { reviewPlan: learning.reviewPlan };
 
 function typeLabel(item) {
   return `<span class="learning-type" data-learning-type="${e(item.key[0])}">${icon(item.icon, 15)}${e(item.label)}</span>`;

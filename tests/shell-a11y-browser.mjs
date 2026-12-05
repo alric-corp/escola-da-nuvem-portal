@@ -40,7 +40,7 @@ const history = [
 const report = { cohort: "BRSA0267", publication: { id: "p1", publishedAt: "2026-10-09T21:00:00Z" }, updatedAt: "2026-10-10T21:04:00Z",
   updateKind: "canvas", thresholds: { kc: 70, lab: 95 }, student, history, focus: { activityIds: [], version: null } };
 const ROLES = { student: ["student"], instructor: ["instructor"], admin: ["admin", "instructor"] };
-const ADMIN_MENU = ["Painel", "Publicações", "Notas", "Lembretes", "Acessos", "Feedbacks", "Simulados", "Biblioteca", "Guia"];
+const ADMIN_MENU = ["Painel", "Publicações", "Notas", "Lembretes", "Acessos", "Feedbacks", "Simulados", "Biblioteca", "Jornada", "Guia"];
 const RING = [93, 217, 253]; // --nav-focus, cor do contorno na barra institucional
 
 let browser, origin;
@@ -157,12 +157,12 @@ test("A2: os destinos do admin cabem sem sobreposição nem corte, na ordem, em 
       const p = items[a].label, q = items[b].label;
       assert.ok(!(p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5), `${id}: "${items[a].text}" e "${items[b].text}" se sobrepõem`);
     }
-    // Ordem visual = ordem dos destinos; colunas por linha: 3 com texto normal, no máximo 3 com texto ampliado.
+    // Ordem visual = ordem dos destinos; quatro colunas com texto normal e até três com texto ampliado.
     const rows = [...new Set(items.map((i) => Math.round(i.item.top)))];
     const visual = [...items].sort((p, q) => (Math.round(p.item.top) - Math.round(q.item.top)) || (p.item.left - q.item.left)).map((i) => i.text);
     assert.deepEqual(visual, ADMIN_MENU, `${id}: ordem visual`);
     const perRow = rows.map((t) => items.filter((i) => Math.round(i.item.top) === t).length);
-    if (!o.text) assert.deepEqual(perRow, [3, 3, 3], `${id}: três colunas e três linhas`);
+    if (!o.text) assert.deepEqual(perRow, [4, 4, 2], `${id}: dez destinos em três linhas`);
     else assert.ok(perRow.every((n) => n <= 3) && perRow.length >= 2, `${id}: até três por linha (${perRow})`);
     await context.close();
   }
@@ -266,9 +266,9 @@ test("A7: o menu do aluno preserva rótulos de 12 px inteiros em até duas linha
       const short = el.querySelector(".nav-short"), s = getComputedStyle(short), r = el.getBoundingClientRect();
       return { text: short.textContent, font: parseFloat(s.fontSize), lines: Math.round(short.getBoundingClientRect().height / parseFloat(s.lineHeight)), top: Math.round(r.top) };
     }));
-    assert.equal(items.length, 7);
+    assert.equal(items.length, 8);
     for (const i of items) assert.ok(i.font >= 12 && i.lines === 1, `${width}px: "${i.text}" com ${i.font} px em ${i.lines} linha(s)`);
-    assert.equal(new Set(items.map((i) => i.top)).size, 2, `${width}px: sete destinos em duas linhas, sem espremer os rótulos`);
+    assert.equal(new Set(items.map((i) => i.top)).size, 2, `${width}px: oito destinos em duas linhas, sem espremer os rótulos`);
     await context.close();
   }
 });

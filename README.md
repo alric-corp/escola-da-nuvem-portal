@@ -2,6 +2,8 @@
 
 Portal de acompanhamento do programa AWS re/Start: alunos consultam seu desempenho e o Guia do curso; instrutores acompanham a turma e as notas, atualizadas pelo Canvas nas turmas com sincronização habilitada ou por importação de CSV; administradores gerenciam turmas e acessos.
 
+A área de preparação para certificações reúne **Minha jornada de estudos**, **Simulados AWS** e **Biblioteca AWS**. O CLF-C02 tem simulados bilíngues, fichas de serviços, fundamentos, comparações interativas e Flashcards com repetição espaçada. A Jornada reúne esses registros de estudo no navegador. [Minha jornada de estudos](docs/minha-jornada-estudos-clf-c02.md) · [Biblioteca AWS](docs/biblioteca-aws-visual-v2.md)
+
 ## Onde está cada coisa
 
 | Pasta | Conteúdo |
@@ -34,7 +36,7 @@ npm run test:browser
 cd infra/terraform && terraform init -backend=false && terraform validate && terraform test
 ```
 
-O mesmo conjunto roda no GitHub Actions a cada push e pull request (`.github/workflows/ci.yml`). Nenhum desses testes acessa a AWS real. O índice das suítes, com contratos, mutações e verificações manuais, está em [tests/README.md](tests/README.md).
+A CI roda em pull requests para a `main` na abertura, atualização ou reabertura. Os quatro checks cobrem Backend, Frontend, Terraform e Bootstrap do deploy do frontend. Os testes usam dados sintéticos e mocks para a AWS. O índice das suítes, com contratos, mutações e verificações manuais, está em [tests/README.md](tests/README.md).
 
 Os testes de backend, integração/Moto e suas mutações usam Python 3.13, alinhado ao runtime declarado das Lambdas. O ambiente isolado das ferramentas de deploy continua em Python 3.12; passar nos testes do runner não certifica o ambiente AWS/ARM64.
 
