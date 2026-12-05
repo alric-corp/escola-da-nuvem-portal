@@ -3,20 +3,30 @@ import { freshPractice, restorePracticeAttempt, timeLimitFor } from "./practice.
 
 const syncId = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const mutable = ["index", "checked", "flagged", "timerVisible", "contentLanguage"];
-const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// O servidor ordena as seleções e marcações, que representam conjuntos.
+function canonicalSelection(field, values) {
+  if (!Array.isArray(values)) return values;
+  if (field === "answers") return [...values].sort();
+  if (field === "checked" || field === "flagged") return [...values].sort((a, b) => a - b);
+  return values;
+}
+
+const sameProgressField = (field, a, b) =>
+  JSON.stringify(canonicalSelection(field, a)) === JSON.stringify(canonicalSelection(field, b));
 
 export function createPracticeData(attempt) {
   const { examId, mode, questionIds, timerVisible, contentLanguage } = attempt;
   return {
-    examId, bankVersion: practiceExamById(examId).bankId, mode, questionIds,
-    timeLimitMinutes: timeLimitFor(attempt), optionOrder: attempt.optionOrder || {}, timerVisible, contentLanguage,
+    examId, bankVersion: practiceExamById(examId).bankId, mode, questionIds: [...questionIds],
+    timeLimitMinutes: timeLimitFor(attempt), optionOrder: structuredClone(attempt.optionOrder || {}), timerVisible, contentLanguage,
   };
 }
 
 export function importPracticeData(attempt) {
   const { index, answers, checked, flagged, startedAt, deadline, completedAt, timedOut } = attempt;
   return {
-    ...createPracticeData(attempt), index, answers, checked, flagged, startedAt, deadline, completedAt, timedOut,
+    ...createPracticeData(attempt), index, answers: structuredClone(answers), checked: [...checked], flagged: [...flagged],
+    startedAt, deadline, completedAt, timedOut,
   };
 }
 
@@ -38,17 +48,20 @@ export function importablePracticeAttempts(raw, examId) {
 
 export function diffPractice(before, after) {
   const patch = {};
-  for (const field of mutable) if (!equal(before[field], after[field])) patch[field] = after[field];
+  for (const field of mutable) {
+    if (!sameProgressField(field, before[field], after[field])) patch[field] = canonicalSelection(field, after[field]);
+  }
   const keys = new Set([...Object.keys(before.answers), ...Object.keys(after.answers)]);
   const answers = {};
   for (const id of keys) {
-    if (!equal(before.answers[id] || [], after.answers[id] || [])) answers[id] = after.answers[id] || [];
+    if (!sameProgressField("answers", before.answers[id] || [], after.answers[id] || []))
+      answers[id] = canonicalSelection("answers", after.answers[id] || []);
   }
   if (Object.keys(answers).length) patch.answers = answers;
   return patch;
 }
 
-export function attemptFromRecord(record) {
+function restoreRecord(record) {
   const data = record?.data;
   if (!data || !syncId.test(record.id) || !Number.isSafeInteger(record.version)) return null;
   const exam = practiceExamById(data.examId);
@@ -57,7 +70,12 @@ export function attemptFromRecord(record) {
   return restorePracticeAttempt({ ...attempt, id: record.id, syncVersion: record.version, remoteResult: result }, exam.id);
 }
 
-export function withPracticePatch(current, { answers, ...settings }) {
+export function attemptFromRecord(record) {
+  const attempt = restoreRecord(record);
+  return attempt && structuredClone(attempt);
+}
+
+function withPracticePatch(current, { answers, ...settings }) {
   const next = { ...current, ...settings, answers: { ...current.answers } };
   for (const [id, options] of Object.entries(answers || {})) {
     if (options.length) next.answers[id] = options;
@@ -77,7 +95,8 @@ export function projectPracticeAttempt(attempt, pending) {
       break;
     }
   }
-  return result;
+  // O clone separa as coleções editáveis do cache confirmado e da fila.
+  return structuredClone(result);
 }
 
 // A versão remota precisa ter avançado e cada campo alterado precisa conservar
@@ -86,16 +105,17 @@ export function compatiblePracticePatch(base, latest, data, now) {
   if (!base || !latest || base.id !== latest.id || base.bankVersion !== latest.bankVersion ||
       latest.status !== "active" || latest.syncVersion <= base.syncVersion || (latest.deadline && now >= latest.deadline)) return null;
   for (const [key, wanted] of Object.entries(data)) {
-    if (key !== "answers" && !equal(latest[key], base[key]) && !equal(latest[key], wanted)) return null;
+    if (key !== "answers" && !sameProgressField(key, latest[key], base[key]) && !sameProgressField(key, latest[key], wanted)) return null;
   }
   for (const [id, wanted] of Object.entries(data.answers || {})) {
     const existing = latest.answers[id] || [];
-    if (!equal(existing, wanted) && (latest.checked.includes(Number(id)) || !equal(existing, base.answers[id] || []))) return null;
+    if (!sameProgressField("answers", existing, wanted) &&
+        (latest.checked.includes(Number(id)) || !sameProgressField("answers", existing, base.answers[id] || []))) return null;
   }
   for (const id of data.checked || []) {
     if (base.checked.includes(id) || Object.hasOwn(data.answers || {}, id)) continue;
     // Conferir uma resposta confirma a escolha que o aluno estava vendo.
-    if (!equal(latest.answers[id] || [], base.answers[id] || [])) return null;
+    if (!sameProgressField("answers", latest.answers[id] || [], base.answers[id] || [])) return null;
   }
   return data;
 }
@@ -107,10 +127,10 @@ export function buildSyncedPractice(examId, local, legacy, records, pending, sel
   }
   for (const record of records) {
     if (record.data?.examId !== examId) continue;
-    const attempt = attemptFromRecord(record);
+    const attempt = restoreRecord(record);
     if (!attempt) continue;
     if (attempt.status === "discarded") attempts.delete(attempt.id);
-    else attempts.set(attempt.id, attempt.completedAt ? attempt : projectPracticeAttempt(attempt, pending(attempt.id)));
+    else attempts.set(attempt.id, projectPracticeAttempt(attempt, attempt.completedAt ? [] : pending(attempt.id)));
   }
   const inOrder = (a, b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id);
   const history = [...attempts.values()].filter((item) => item.completedAt)
