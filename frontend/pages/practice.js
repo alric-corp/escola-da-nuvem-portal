@@ -274,24 +274,59 @@ function questionLearning(attempt, id, learning) {
   return `<div data-learning-question="${id}">${learning?.renderQuestionLearning(attempt, id) || ""}</div>`;
 }
 
+function resultSummary(attempt, result) {
+  const answeredPercent = result.answered ? Math.round(result.correct / result.answered * 100) : null;
+  const counts = [
+    ["Total de questões", result.total], ["Respostas completas", result.answered],
+    ["Respostas corretas", result.correct], ["Respostas completas incorretas", result.answered - result.correct],
+    ["Questões sem resposta completa", result.unanswered],
+  ];
+  return `<section class="practice-result" aria-labelledby="practice-result-title">
+    <h2 id="practice-result-title" tabindex="-1">${result.correct} de ${result.total} questões corretas</h2>
+    ${attempt.timedOut ? "<p>O tempo do simulado terminou e a tentativa foi concluída automaticamente.</p>" : ""}
+    <dl class="practice-result-rates">
+      <div><dt>Resultado sobre o total</dt><dd class="practice-score">${result.percent}%</dd></div>
+      <div><dt>Aproveitamento entre as respondidas</dt><dd${answeredPercent === null ? "" : ' class="practice-score"'}>${answeredPercent === null ?
+        "Sem respostas completas para calcular." : `${answeredPercent}%`}</dd></div>
+    </dl>
+    <dl class="practice-result-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+  </section>`;
+}
+
+function reviewQuestion(attempt, result, id, neighboring, learning) {
+  const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
+  const correct = !result.wrongIds.includes(id);
+  const complete = (attempt.answers[id] || []).length === question.correct.length;
+  const nextLink = (target, label) => target === undefined ? "" : `<a class="button secondary" href="#practice-review-item-${target}" data-practice-review-section>${label}</a>`;
+  const [previous, next] = neighboring;
+  return `<details data-practice-item="${id}">
+    <summary id="practice-review-item-${id}">
+      <span><span class="practice-review-caption">Questão ${attempt.questionIds.indexOf(id) + 1} · ${correct ? "Correta" : complete ? "Incorreta" : "Sem resposta completa"}</span>
+        <span class="practice-review-prompt" data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></span>
+    </summary>
+    <div class="practice-review-body">
+      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${questionLearning(attempt, id, learning)}
+      ${previous === undefined && next === undefined ? "" : `<nav class="practice-review-neighbors" aria-label="Navegação da revisão">
+        ${nextLink(previous, "Revisar questão anterior")}${nextLink(next, "Revisar próxima questão")}</nav>`}
+    </div>
+  </details>`;
+}
+
 function resultPage(ui, supplied, learning) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
   if (!attempt?.completedAt) return examPage(ui);
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
   return `${heading(examContext(exam, certification), "Resultado da tentativa", `${modeLabel(attempt)} concluído em ${date(attempt.completedAt)} (Brasília) · ${timeLabel(timeLimitFor(attempt), exam.minutes)}.`, backToExam())}
-    <section class="practice-result" aria-labelledby="practice-result-title"><div><h2 id="practice-result-title" tabindex="-1">${result.correct} de ${result.total} questões corretas</h2><p>${result.incorrect} para revisar${result.unanswered ? `, incluindo ${result.unanswered} sem resposta completa` : ""}.${attempt.timedOut ? " O tempo do simulado terminou e a tentativa foi concluída automaticamente." : ""}</p></div><strong class="practice-score">${result.percent}<span>% de acertos</span></strong></section>
+    ${resultSummary(attempt, result)}
     <p class="practice-score-note">Este percentual mede os acertos no treino.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
     <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
-    ${ids.length ? `<div class="practice-review">${ids.map((id) => {
-      const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
-      return `<details data-practice-item="${id}"><summary><span class="practice-review-caption">Questão ${id} · ${sameAnswers(question, attempt.answers[id]) ? "Correta" : "Revisar"}</span><span data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></summary>
-        <div class="practice-review-body">${unavailableTranslation(question)}${explanations(attempt, question, content)}${questionLearning(attempt, id, learning)}</div></details>`;
-    }).join("")}</div>` : `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
+    ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning)).join("")}</div>` :
+      `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
 function legacyImport(ui) {
   if (!ui.canImportLegacy) return "";

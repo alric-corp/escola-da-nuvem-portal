@@ -1051,6 +1051,50 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
   } finally { await c.close(); }
 });
 
+test("resultado histórico distingue resposta parcial de erro completo e mantém a nota sobre o total", async () => {
+  const c = await open({ requestedPath: practiceExamPath(easyExam) }), { page } = c;
+  const bank = easyExam.id, model = freshPractice(bank), now = Date.now();
+  const ids = [59, 1, 29, 16, 28, 54, 7, 2, 58, 3];
+  const card = (id) => easyExam.questions.find((question) => question.id === id);
+  try {
+    for (const answered of [8, 0]) {
+      const startedAt = now - (answered ? 60000 : 30000);
+      startPractice(model, { mode: "study", questionIds: ids, shuffle: false, timeLimitMinutes: 90 }, startedAt);
+      ids.slice(0, answered).forEach((id, index) => {
+        const { options, correct } = card(id);
+        model.current.answers[id] = index < 6 ? correct : [options.find(({ id }) => !correct.includes(id)).id, ...correct.slice(1)];
+      });
+      model.current.answers[58] = card(58).correct.slice(0, 1);
+      finishPractice(model, startedAt + 1000);
+    }
+    await page.evaluate(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: practiceKey(email, bank), data: model });
+    await page.reload();
+    const before = await saved(page, bank);
+    const openHistory = (correct) => page.locator(".practice-history li").filter({ hasText: `${correct}/10 acertos` })
+      .getByRole("button", { name: "Ver resultado" }).click();
+    const counts = page.locator(".practice-result-counts dd"), rates = page.locator(".practice-result-rates dd");
+
+    await openHistory(6);
+    assert.deepEqual(await counts.allTextContents(), ["10", "8", "6", "2", "2"]);
+    assert.deepEqual(await rates.allTextContents(), ["60%", "75%"]);
+    assert.match(await page.locator(".practice-score-note").innerText(), /nota oficial usa uma escala de 100 a 1.000/);
+    const details = page.locator(".practice-review details");
+    assert.match(await details.nth(0).locator("summary").innerText(), /Questão 7 · Incorreta/);
+    assert.match(await details.nth(2).locator("summary").innerText(), /Questão 9 · Sem resposta completa/);
+    await details.nth(0).locator("summary").press("Enter");
+    await details.nth(0).getByRole("link", { name: "Revisar próxima questão" }).press("Enter");
+    assert.equal(await details.nth(1).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
+    await details.nth(1).getByRole("link", { name: "Revisar questão anterior" }).click();
+    assert.equal(await details.nth(0).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
+    await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
+    await openHistory(0);
+    assert.deepEqual(await counts.allTextContents(), ["10", "0", "0", "0", "10"]);
+    assert.deepEqual(await rates.allTextContents(), ["0%", "Sem respostas completas para calcular."]);
+    assert.deepEqual(await saved(page, bank), before);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
 test("antes do início, a escolha de modo e tempo funciona por teclado e não inicia o relógio", async () => {
   const c = await open(), { page } = c;
   try {
