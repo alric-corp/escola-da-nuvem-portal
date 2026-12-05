@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { learningFixture, learner, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
+import { applicationIntegration } from "../frontend/data/aws-challenges/application-integration.js";
 import { defaultPracticeExamId, practiceExamById } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceModePath } from "../frontend/practice-navigation.js";
 import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
@@ -27,6 +29,75 @@ function legacy({ activeId, completeId, questionIds, answers = {} }) {
   Object.assign(model.current, { id: activeId, answers });
   return model;
 }
+
+test("CLF-C02 integrado preserva a participação local e oculta desafios durante um treino em modo exame sincronizado", { timeout: 40_000 }, async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "integrated-clf-c02";
+  const library = "?" + new URLSearchParams({ biblioteca: "clf-c02/sqs" });
+  const { page } = await fixture.open(subject, library);
+  const suggestion = (browserPage) => browserPage.locator(".aws-challenge-context").filter({ hasText: applicationIntegration.title });
+  await suggestion(page).getByRole("link", { name: applicationIntegration.title }).click();
+  await page.getByRole("heading", { name: applicationIntegration.title, exact: true }).waitFor();
+  await synced(page);
+  const posts = async () => (await fixture.control()).requests.filter(({ method, sub }) => method === "POST" && sub === subject);
+  const beforeValidation = await posts();
+
+  await page.getByText("Responder por lista", { exact: true }).click();
+  for (const [slot, service] of [["distribuicao", "sns"], ["fila", "sqs"], ["processamento", "lambda"]])
+    await page.locator(`[data-challenge-list="${slot}"]`).selectOption(service);
+  await page.getByRole("button", { name: "Validar solução", exact: true }).click();
+  await page.getByRole("heading", { name: "A solução atende a todos os requisitos", exact: true }).waitFor();
+  const progressKey = challengeProgressKey(subject, "clf-c02", applicationIntegration);
+  const savedParticipation = (browserPage) => browserPage.evaluate((key) => JSON.parse(localStorage.getItem(key)), progressKey);
+  const participation = await waitFor(() => savedParticipation(page));
+  assert.equal(participation.attempts, 1);
+  assert.deepEqual(participation.metRequirements, ["distribuicao:R1", "distribuicao:R2", "distribuicao:R3", "fila:R4", "processamento:R5"]);
+  assert.deepEqual(await posts(), beforeValidation, "Validar o desafio grava apenas a participação local.");
+
+  await page.getByRole("button", { name: "Simulados AWS", exact: true }).click();
+  await page.getByRole("link", { name: "Ver certificação AWS Certified Cloud Practitioner", exact: true }).click();
+  await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
+  await page.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
+  await page.getByRole("button", { name: "Iniciar treino", exact: true }).click();
+  await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  const [attempt] = (await remote(fixture, subject)).body.items;
+  const [question] = attempt.data.questionIds;
+  assert.equal(attempt.data.mode, "exam");
+  assert.equal(attempt.data.deadline, null);
+  assert.equal(attempt.data.timeLimitMinutes, null);
+  await page.locator('[data-practice-option="A"]').check();
+  await action(page, "flag").click();
+  const confirmed = await waitFor(async () => {
+    const { record } = (await remote(fixture, subject, attempt.id)).body;
+    return record.data.answers[question]?.includes("A") && record.data.flagged.includes(question) && record;
+  });
+
+  const { page: phone } = await fixture.open(subject, library, {}, { viewport: { width: 390, height: 844 } });
+  await synced(phone);
+  assert.equal(await suggestion(phone).getAttribute("hidden"), "");
+  assert.equal(await savedParticipation(phone), null, "A participação não é transferida ao segundo contexto.");
+  await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+  const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
+  await continueExam.waitFor();
+  assert.equal(await phone.locator('a[data-aws-library-path*="/desafios"]:visible').count(), 0);
+  await continueExam.click();
+  await phone.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  assert.equal(await phone.locator(".practice-question").getAttribute("data-practice-item"), String(question));
+  assert.ok(await phone.locator('[data-practice-option="A"]').isChecked());
+  assert.equal(await action(phone, "flag").getAttribute("aria-pressed"), "true");
+  assert.equal(await phone.locator("#practice-clock, #practice-hint, #practice-check-answer").count(), 0);
+  assert.deepEqual((await remote(fixture, subject, attempt.id)).body.record, confirmed);
+
+  await action(phone, "request-finish").click();
+  await action(phone, "finish").click();
+  await phone.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
+  const { record: finished } = (await remote(fixture, subject, attempt.id)).body;
+  assert.equal(finished.data.status, "completed");
+  assert.deepEqual(finished.data.questionIds, confirmed.data.questionIds);
+  await phone.goto(fixture.origin + "/" + library);
+  await suggestion(phone).getByRole("link", { name: applicationIntegration.title }).waitFor();
+  assert.deepEqual(await savedParticipation(page), participation);
+});
 
 test("modalidades sincronizam o subconjunto sem prazo e só revisam conclusões confirmadas da conta", { timeout: 40_000 }, async (t) => {
   const f = await learningFixture(t);

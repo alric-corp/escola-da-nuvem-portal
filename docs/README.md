@@ -8,6 +8,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 | --- | --- |
 | [minha-jornada-estudos-clf-c02.md](minha-jornada-estudos-clf-c02.md) | Preparação individual, indicadores, recomendações, metas e persistência local |
 | [simulados-clf-c02.md](simulados-clf-c02.md) | Catálogo de simulados, modos de prática e exame e retenção do histórico |
+| [desafios-conceituais-clf-c02.md](desafios-conceituais-clf-c02.md) | Desafios de armazenamento e integração de aplicações, requisitos e participação local |
 | [biblioteca-aws-visual-v2.md](biblioteca-aws-visual-v2.md) | Biblioteca por certificação, serviços, fundamentos, comparador e arquiteturas didáticas |
 | [aprendizagem-integrada-clf-c02.md](aprendizagem-integrada-clf-c02.md) | Vínculos entre respostas, revisão e conteúdos |
 | [flashcards-clf-c02.md](flashcards-clf-c02.md) | Flashcards, agendamento e revisão de dificuldades |
@@ -23,6 +24,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 | --- | --- |
 | [arquitetura.md](arquitetura.md) | Componentes AWS, rotas da API, modelo de dados, autorização e módulos do frontend |
 | [design-visual.md](design-visual.md) | Design System V2 Hybrid, temas, tipografia, tokens e registros históricos de design |
+| [recuperacao-publicacao-clf-c02.md](recuperacao-publicacao-clf-c02.md) | Evidências da integração dos Simulados e Desafios e conferência da publicação automática |
 
 ## Guias dos componentes
 
