@@ -113,7 +113,7 @@ try {
       const { context, page, api } = await open("student", width);
       await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
       const items = await navItems(page);
-      assert.deepEqual(items.map((i) => i.label), ["Meu desempenho", "Minhas atividades", "Meu histórico", "Feedback", "Simulados AWS", "Biblioteca AWS", "Guia do curso"]);
+      assert.deepEqual(items.map((i) => i.label), ["Meu desempenho", "Minhas atividades", "Meu histórico", "Feedback", "Simulados AWS", "Biblioteca AWS", "Minha jornada de estudos", "Guia do curso"]);
       assert.ok(items.every((i) => i.h >= 44 && !i.clipped && i.inside), `menu do aluno legível em ${width}px: ${JSON.stringify(items)}`);
       await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
       await page.getByRole("heading", { name: "Minhas atividades" }).waitFor();
@@ -167,7 +167,7 @@ try {
       const { context, page, api } = await open("admin", width);
       await page.getByRole("button", { name: "Painel do instrutor", exact: true }).waitFor();
       const items = await navItems(page);
-      assert.equal(items.length, 9);
+      assert.equal(items.length, 10);
       assert.equal(items.at(-1).label, "Guia do curso");
       assert.ok(items.every((i) => i.h >= 44 && !i.clipped && i.inside), `menu do admin em ${width}px: ${JSON.stringify(items)}`);
       assert.equal(await page.locator(".footer-feedback").count(), 1, "admin envia pelo link do rodapé");

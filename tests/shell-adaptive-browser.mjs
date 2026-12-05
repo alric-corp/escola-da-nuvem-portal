@@ -105,7 +105,7 @@ async function ringOnScreen(page) {
   }, { shot, points });
   return Object.entries(colors).filter(([, c]) => !c || c.some((v, i) => Math.abs(v - RING[i]) > 45)).map(([k, c]) => `${k}: ${c ? `rgb(${c})` : "fora da tela"}`);
 }
-const ADMIN = ["Painel", "Publicações", "Notas", "Lembretes", "Acessos", "Feedbacks", "Simulados", "Biblioteca", "Guia"];
+const ADMIN = ["Painel", "Publicações", "Notas", "Lembretes", "Acessos", "Feedbacks", "Simulados", "Biblioteca", "Jornada", "Guia"];
 
 test("N1: admin 320×640 com texto a 200% — menu no fluxo, logo abaixo da turma e antes da conta, sem área fixa acima de 22%", async () => {
   const o = { role: "admin", width: 320, height: 640, text: 2 };
@@ -148,7 +148,7 @@ test("N1: admin 320×640 com texto a 200% — menu no fluxo, logo abaixo da turm
   await context.close();
 });
 
-test("N2: sete destinos do aluno têm barra compacta e o admin usa menu no fluxo", async () => {
+test("N2: oito destinos do aluno têm barra compacta e o admin usa menu no fluxo", async () => {
   for (const o of [{ role: "student", width: 390, height: 844 }, { role: "student", width: 320, height: 640 }, { role: "admin", width: 390, height: 844 }, { role: "admin", width: 320, height: 640 }]) {
     const { context, page } = await open(o);
     const m = await layoutOf(page);

@@ -6,6 +6,11 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 
 | Documento | Conteúdo |
 | --- | --- |
+| [minha-jornada-estudos-clf-c02.md](minha-jornada-estudos-clf-c02.md) | Preparação individual, indicadores, recomendações, metas e persistência local |
+| [simulados-clf-c02.md](simulados-clf-c02.md) | Catálogo de simulados, modos de prática e exame e retenção do histórico |
+| [biblioteca-aws-visual-v2.md](biblioteca-aws-visual-v2.md) | Biblioteca por certificação, serviços, fundamentos, comparador e arquiteturas didáticas |
+| [aprendizagem-integrada-clf-c02.md](aprendizagem-integrada-clf-c02.md) | Vínculos entre respostas, revisão e conteúdos |
+| [flashcards-clf-c02.md](flashcards-clf-c02.md) | Flashcards, agendamento e revisão de dificuldades |
 | [jornada-aluno.md](jornada-aluno.md) | Do primeiro acesso à consulta de notas e histórico |
 | [jornada-instrutor.md](jornada-instrutor.md) | Acesso, sincronização/importação de notas, acompanhamento por aluno/atividade e lembretes |
 | [jornada-admin.md](jornada-admin.md) | Criação de turmas, aprovação de instrutores e operações manuais |
@@ -17,7 +22,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 | Documento | Conteúdo |
 | --- | --- |
 | [arquitetura.md](arquitetura.md) | Componentes AWS, rotas da API, modelo de dados, autorização e módulos do frontend |
-| [design-visual.md](design-visual.md) | Direção visual do portal (cor por papel, tipografia, tokens, componentes, casca global) e registro das rodadas do redesign integrado à `main` pelo PR #3 |
+| [design-visual.md](design-visual.md) | Design System V2 Hybrid, temas, tipografia, tokens e registros históricos de design |
 
 ## Guias dos componentes
 

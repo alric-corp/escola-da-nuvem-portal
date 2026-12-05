@@ -321,6 +321,7 @@ export function pageLabel() {
       "course-guide": "Guia do curso",
       practice: "Simulados AWS",
       "aws-library": "Biblioteca AWS",
+      "study-journey": "Minha jornada de estudos",
       "student-pending": "Pendências do aluno",
       "reminders-batch": "Lembretes em lote",
       "activity-overview": "Visão por atividade",

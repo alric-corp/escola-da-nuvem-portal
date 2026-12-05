@@ -7,8 +7,10 @@ import * as feedbackHandlers from "./handlers/feedback.js";
 import * as remindersHandlers from "./handlers/reminders.js";
 import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
+import * as studyJourney from "./handlers/study-journey.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
 import { practiceHref, practicePath } from "./practice-navigation.js";
+import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
@@ -67,7 +69,7 @@ const STUDENT_VIEW_KEY = "avanca.student-view";
 const STUDENT_VIEW_MARK = "visualizar-aluno";
 const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
-const independentViews = ["course-guide", "practice", "aws-library"];
+const independentViews = ["course-guide", "practice", "aws-library", "study-journey"];
 const libraryDefaults = {
   view: "cards",
   query: "", category: "", essentials: false, foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "",
@@ -79,6 +81,16 @@ const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
+studyJourney.configure({ render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney });
+
+function cachedJourneyFlashcards(me, certification) {
+  return flashcardModule.module?.studyFlashcardSnapshot(me, certification);
+}
+
+function learningForJourney() {
+  if (!learningModule.module && !learningModule.error) loadLibraryModule(learningModule);
+  return learningModule.module?.studyLearning;
+}
 
 function saveContext() {
   if (!state.me || demo || state.studentView) return;
@@ -152,7 +164,7 @@ window.addEventListener("beforeunload", (event) => {
 // Casca (docs/design-visual.md, seção 29 do CSS), medida no layout real depois de cada render e quando muda de
 // tamanho (janela, zoom, texto ampliado, rótulo que quebra linha). Só lê medidas e escreve na raiz (variável e
 // atributos); não toca em estado, foco nem conteúdo, e não muda a ordem do DOM.
-// - Celular: a barra inferior fica fixa até sete destinos e ~22% da altura da janela; acima disso vai para o fluxo,
+// - Celular: a barra inferior fica fixa até oito destinos e ~22% da altura da janela; acima disso vai para o fluxo,
 //   entre a turma e a conta, como no DOM. Entre 20% e 22% mantém o modo atual, para não
 //   alternar no limite; a medida usa só as linhas da barra (sem os recuos), igual nos dois modos.
 // - Celular: se logo, turma e Sair não cabem numa linha, o Sair vai à direita na linha seguinte (3.4) e, se nem a turma
@@ -172,7 +184,7 @@ function syncShell() {
   // Quem já passou do cabeçalho não deve ver o conteúdo saltar quando o menu entra ou sai do fluxo acima dele.
   const main = $("#main-content"), readingTop = main?.getBoundingClientRect().top ?? 0;
   const navStyle = getComputedStyle(nav), rows = nav.getBoundingClientRect().height - parseFloat(navStyle.paddingTop) - parseFloat(navStyle.paddingBottom);
-  const share = rows / innerHeight, flow = mobile && (nav.children.length > 7 || share > 0.22 || (root.dataset.bottomNav === "fluxo" && share >= 0.2));
+  const share = rows / innerHeight, flow = mobile && (nav.children.length > 8 || share > 0.22 || (root.dataset.bottomNav === "fluxo" && share >= 0.2));
   root.dataset.bottomNav = flow ? "fluxo" : "fixa";
   const fixedBar = getComputedStyle(nav).position === "fixed";
   root.style.setProperty("--bottom-nav-height", `${fixedBar ? Math.ceil(nav.getBoundingClientRect().height) : 0}px`);
@@ -278,11 +290,12 @@ function render() {
     `${demo ? `<div class="demo-bar">Demonstração · dados fictícios <button data-action="demo-role">Ver como ${demoRole === "student" ? "instrutor" : "aluno"} ${icon("arrow", 14)}</button><a href="./">Sair da demonstração</a></div>` : ""}
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
   <label class="cohort-label" for="cohort">${teacher() || admin() ? "Turma selecionada" : "Minha turma"}</label><select id="cohort">${state.cohorts.length ? state.cohorts.map((c) => `<option value="${e(c.code)}" ${c.code === state.code ? "selected" : ""}>${e(c.code)}</option>`).join("") : "<option>Nenhuma turma vinculada</option>"}</select>
-  <nav aria-label="Menu principal">${nav("overview", teacher() ? "Painel do instrutor" : "Meu desempenho", "grid", teacher() ? "Painel" : "Desempenho")}${!teacher() ? nav("activities", "Minhas atividades", "book", "Atividades") : ""}${nav("history", teacher() ? "Publicações da turma" : "Meu histórico", "clock", teacher() ? "Publicações" : "Histórico")}${teacher() ? nav("import", "Atualizar notas", "upload", "Notas") + nav("reminders", "Lembretes", "out") : ""}${studentOnly() && !state.studentView ? nav("feedback", "Feedback", "message") : ""}${admin() && !state.studentView ? nav("access", "Turmas e acessos", "users", "Acessos") + nav("admin-feedback", "Feedbacks", "inbox") : ""}${!state.studentView ? nav("practice", "Simulados AWS", "book", "Simulados") + nav("aws-library", "Biblioteca AWS", "library", "Biblioteca") : ""}${nav("course-guide", "Guia do curso", "book", "Guia")}</nav>
+  <nav aria-label="Menu principal">${nav("overview", teacher() ? "Painel do instrutor" : "Meu desempenho", "grid", teacher() ? "Painel" : "Desempenho")}${!teacher() ? nav("activities", "Minhas atividades", "book", "Atividades") : ""}${nav("history", teacher() ? "Publicações da turma" : "Meu histórico", "clock", teacher() ? "Publicações" : "Histórico")}${teacher() ? nav("import", "Atualizar notas", "upload", "Notas") + nav("reminders", "Lembretes", "out") : ""}${studentOnly() && !state.studentView ? nav("feedback", "Feedback", "message") : ""}${admin() && !state.studentView ? nav("access", "Turmas e acessos", "users", "Acessos") + nav("admin-feedback", "Feedbacks", "inbox") : ""}${!state.studentView ? nav("practice", "Simulados AWS", "book", "Simulados") + nav("aws-library", "Biblioteca AWS", "library", "Biblioteca") + nav("study-journey", "Minha jornada de estudos", "flag", "Jornada") : ""}${nav("course-guide", "Guia do curso", "book", "Guia")}</nav>
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  studyJourney.syncDom();
   fitFeedbackMessages();
   mountPracticeNavigation();
   watchTableRegions();
@@ -485,6 +498,7 @@ function content(name) {
     if (attempt) loadLibraryModule(learningModule);
     return practicePage(ui, learningModule.module);
   }
+  if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
   if (state.view === "aws-library" && !state.studentView) {
     const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
@@ -929,19 +943,24 @@ async function boot() {
     }
     const requestedLibrary = awsLibraryPath(location.search);
     const requestedPractice = practicePath(location.search);
+    const requestedJourney = studyJourneyPath(location.search);
     if (!wasSignedIn || personOf(me) !== person) libraryFilters = { ...libraryDefaults };
-    if (!state.studentView && (requestedLibrary !== null || (requestedPractice === null && state.view === "aws-library"))) {
+    if (!state.studentView && (requestedLibrary !== null || (requestedPractice === null && requestedJourney === null && state.view === "aws-library"))) {
       state.view = "aws-library";
-      if (!requestedLibrary || requestedPractice !== null) {
+      if (!requestedLibrary || requestedPractice !== null || requestedJourney !== null) {
         history.replaceState({}, "", awsLibraryHref(requestedLibrary ?? awsLibraryHome));
       }
       loadAwsLibraryStudy();
-    } else if (!state.studentView && (requestedPractice !== null || state.view === "practice")) {
+    } else if (!state.studentView && (requestedPractice !== null || (requestedJourney === null && state.view === "practice"))) {
       state.view = "practice";
       if (!wasSignedIn || personOf(me) !== person || !state.practice) {
         practiceHandlers.navigate(requestedPractice ?? "");
-        if (requestedPractice === null) history.replaceState({}, "", practiceHref(""));
+        if (requestedPractice === null || requestedJourney !== null) history.replaceState({}, "", practiceHref(requestedPractice ?? ""));
       }
+    } else if (!state.studentView && (requestedJourney !== null || state.view === "study-journey")) {
+      state.view = "study-journey";
+      if (requestedJourney !== studyJourneyCertification) history.replaceState({}, "", studyJourneyHref(studyJourneyCertification));
+      studyJourney.loadPanel();
     }
     if (!state.cohorts.some((c) => c.code === state.code)) {
       state.code = state.cohorts[0]?.code || "";
@@ -1183,6 +1202,7 @@ const actions = {
     api.setTransport((await import("./demo.js")).demoAPI(demoRole));
     if (awsLibraryPath(location.search) !== null) history.replaceState({}, "", awsLibraryHref(null));
     if (practicePath(location.search) !== null) history.replaceState({}, "", practiceHref(null));
+    if (studyJourneyPath(location.search) !== null) history.replaceState({}, "", studyJourneyHref(null));
     libraryFilters = { ...libraryDefaults };
     state.view = "overview";
     state.filter = "all";
@@ -1208,6 +1228,7 @@ function expireSession() {
   clearSession();
   globalThis.portalAppearance?.account(null);
   state.me = null;
+  studyJourney.reset();
   state.classReport = null;
   state.report = null;
   publicPage();
@@ -1224,6 +1245,7 @@ function signOut() {
   feedbackHandlers.resetForUser("");
   adminFeedbackHandlers.resetForUser("");
   forgetStudentView();
+  studyJourney.reset();
   localStorage.removeItem("avanca.context");
   if (demo) location.assign("./");
   else logout(config);
@@ -1318,13 +1340,16 @@ function updateFlashcardSetting(target) {
 }
 
 window.addEventListener("storage", (event) => {
+  studyJourney.onStorage(event.key);
   if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
       flashcardModule.module.refreshFlashcardDashboard()) render();
 });
 window.addEventListener("focus", () => {
+  studyJourney.refresh();
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
 setInterval(() => {
+  studyJourney.tick();
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard(true)) render();
 }, 15000);
 
@@ -1374,7 +1399,8 @@ function refreshLibraryModule(entry) {
     return;
   }
   if (entry === learningModule) {
-    if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
+    if (state.view === "study-journey") studyJourney.refresh();
+    else if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
     else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
     else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
     return;
@@ -1455,14 +1481,32 @@ function updateLibraryFilters(change) {
   } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy.module });
 }
 
+function visitStudyJourney(push = false) {
+  if (!state.me || state.studentView || state.classReport) return;
+  const previous = studyJourneyPath(location.search);
+  if (previous !== studyJourneyCertification) {
+    if (push && previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+    const href = studyJourneyHref(studyJourneyCertification);
+    if (push) history.pushState({}, "", href);
+    else history.replaceState({}, "", href);
+  }
+  state.view = "study-journey";
+  studyJourney.loadPanel();
+  render();
+  $("main h1")?.scrollIntoView({ block: "start" });
+}
+
 function selectPortalView(view, button) {
   const previousView = state.view;
   if (view === "practice") return visitPractice("", { push: true });
   if (view === "aws-library") return visitAwsLibrary(awsLibraryHome, { push: true });
+  if (view === "study-journey") return visitStudyJourney(true);
   if (previousView === "practice" && practicePath(location.search) !== null)
     history.pushState({ portalView: view }, "", practiceHref(null));
   if (previousView === "aws-library" && awsLibraryPath(location.search) !== null)
     history.pushState({ portalView: view }, "", awsLibraryHref(null));
+  if (previousView === "study-journey" && studyJourneyPath(location.search) !== null)
+    history.pushState({ portalView: view }, "", studyJourneyHref(null));
   const returning = ["student-pending", "reminders-batch", "activity-overview"].includes(previousView) && view === "overview";
   if (previousView === "overview" && view === "activity-overview")
     state.teacherFilters = { search: state.search, filter: state.filter, sort: state.sort, canvasActivityFilter: state.canvasActivityFilter };
@@ -1497,10 +1541,11 @@ window.addEventListener("popstate", () => {
   const path = practicePath(location.search);
   if (libraryPath !== null) visitAwsLibrary(libraryPath || awsLibraryLegacyHome);
   else if (path !== null) visitPractice(path);
-  else if (state.view === "practice" || state.view === "aws-library") {
+  else if (studyJourneyPath(location.search) !== null) visitStudyJourney();
+  else if (["practice", "aws-library", "study-journey"].includes(state.view)) {
     const view = history.state?.portalView;
     const exists = [...document.querySelectorAll(".sidebar nav button[data-view]")].some((button) => button.dataset.view === view);
-    selectPortalView(exists && !["practice", "aws-library"].includes(view) ? view : "overview");
+    selectPortalView(exists && !["practice", "aws-library", "study-journey"].includes(view) ? view : "overview");
   }
 });
 document.addEventListener("click", (event) => {
@@ -1530,6 +1575,8 @@ document.addEventListener("click", (event) => {
   }
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.dataset.studyReading) return studyJourney.markReading(button);
+  if (button.hasAttribute("data-study-retry") && state.view === "study-journey") return studyJourney.loadPanel();
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
   if (state.studentView && !allowedWhileViewing(button)) return;
@@ -1710,6 +1757,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("change", (event) => {
   const target = event.target;
+  if (target.dataset?.studyFilter) return studyJourney.setFilter(target);
   if (target.dataset?.flashcardSetting && target.dataset.flashcardSetting !== "query") return updateFlashcardSetting(target);
   if (target.dataset?.awsCompareParticipant) {
     const { comparison, participants } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
@@ -1823,6 +1871,8 @@ document.addEventListener("change", (event) => {
   if (target.id === "csv-file") busy(null, () => pickCsv(target.files[0]));
 });
 document.addEventListener("input", (event) => {
+  const goals = event.target.closest?.("[data-study-goals]");
+  if (goals) return studyJourney.editGoals(goals);
   const id = event.target.id;
   if (id === "flashcard-query") return updateFlashcardSetting(event.target);
   if (id === "aws-compare-search") return updateLibraryFilters({ comparisonQuery: event.target.value });
@@ -1859,6 +1909,7 @@ document.addEventListener("submit", (event) => {
   event.preventDefault();
   if (state.studentView) return;
   const form = event.target;
+  if (form.hasAttribute("data-study-goals")) return studyJourney.saveGoals(form);
   busy(
     form.querySelector('button[type="submit"], button:not([type])'),
     async () => {
@@ -1937,6 +1988,7 @@ async function start() {
     const studyAfterLogin = await callback(config);
     if (typeof studyAfterLogin === "string") history.replaceState({}, "", practiceHref(studyAfterLogin));
     if (studyAfterLogin?.libraryPath !== undefined) history.replaceState({}, "", awsLibraryHref(studyAfterLogin.libraryPath));
+    if (studyAfterLogin?.journeyPath !== undefined) history.replaceState({}, "", studyJourneyHref(studyJourneyCertification));
     api.configure({ config, onSessionExpired: expireSession });
     if (session() && config.apiUrl) {
       await boot();
