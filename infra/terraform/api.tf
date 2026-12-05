@@ -1,10 +1,10 @@
 data "archive_file" "api" {
   type       = "zip"
   source_dir = "${path.module}/../../backend"
-  excludes = concat([
+  excludes = [
     "test_identity.py", "test_portal.py", "test_grades.py", "test_reminders.py", "test_journey.py", "test_canvas.py",
-    "test_learning*.py", "__pycache__", ".pytest_cache",
-  ], sort(tolist(local.learning_package_files)))
+    "test_learning*.py", "__pycache__", ".pytest_cache", "learning*.py", "learning*.json",
+  ]
   output_path = "${path.module}/.build/identity.zip"
 }
 
@@ -105,10 +105,9 @@ locals {
       } if contains(local.openapi_http_methods, method)
     ]
   ])
-  routes          = { for operation in local.openapi_operations : operation.route_key => operation }
-  me_route_key    = "GET /me" # Seleção do address histórico, não uma segunda declaração da rota.
-  portal_routes   = { for key, route in local.routes : key => route if key != local.me_route_key }
-  learning_routes = { for key, route in local.routes : key => route if route.integration == "learning" }
+  routes        = { for operation in local.openapi_operations : operation.route_key => operation }
+  me_route_key  = "GET /me" # Seleção do address histórico, não uma segunda declaração da rota.
+  portal_routes = { for key, route in local.routes : key => route if key != local.me_route_key && route.integration == "identity" }
 
   # Falhar antes de provisionar se uma forma de segurança não suportada pudesse virar pública.
   # O adapter atual suporta [] (pública) ou exatamente PortalJwt; alternativas OR não são inferidas.
@@ -159,12 +158,10 @@ resource "aws_apigatewayv2_route" "portal" {
   for_each             = local.portal_routes
   api_id               = aws_apigatewayv2_api.portal.id
   route_key            = each.value.route_key
-  target               = "integrations/${each.value.integration == "learning" ? aws_apigatewayv2_integration.learning.id : aws_apigatewayv2_integration.identity.id}"
+  target               = "integrations/${aws_apigatewayv2_integration.identity.id}"
   authorization_type   = each.value.authorization_type
   authorizer_id        = each.value.authorization_type == "JWT" ? aws_apigatewayv2_authorizer.portal.id : null
   authorization_scopes = each.value.authorization_scopes
-
-  depends_on = [aws_lambda_permission.learning]
 
   lifecycle {
     precondition {
