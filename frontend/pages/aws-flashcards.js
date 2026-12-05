@@ -4,7 +4,7 @@ import {
   matchingFlashcards, minute, recallLabels, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
-import { createFlashStorage, flashReviewImports } from "../aws-flashcards-storage.js";
+import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
 import { demo, e, icon, plural } from "../ui.js";
 import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
@@ -258,8 +258,7 @@ function sessionReviewSchedule(ui) {
     if (sync) {
       const operations = sync.pending("flashcard", key);
       const localReview = local.get(key) || ui.localRatings?.get(key);
-      const localUnconfirmed = localReview && (!record || localReview.reviewedAt > record.reviewedAt ||
-        (localReview.reviewedAt === record.reviewedAt && localReview.count > record.count));
+      const localUnconfirmed = hasUnconfirmedFlashReview(localReview, record);
       if (operations.some(({ status }) => status === "conflict")) conflicts++;
       if (operations.some(({ status }) => status !== "conflict") || localUnconfirmed ||
           (outcome && !record && !operations.length)) pending++;

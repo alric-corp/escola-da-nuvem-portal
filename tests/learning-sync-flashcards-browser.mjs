@@ -196,6 +196,40 @@ test("Jornada preserva a agenda salva no navegador com a sincronização desliga
   assert.equal((await fixture.control()).requests.length, 0);
 });
 
+test("Jornada sinaliza uma avaliação salva no navegador quando a fila está sem espaço", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "journey-flash-queue-quota";
+  const context = await fixture.context(subject);
+  await context.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("avanca.learning-sync.v1.") && key.includes(".queue.")) {
+        throw new DOMException("Fila de teste sem espaço", "QuotaExceededError");
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  const page = await context.newPage();
+  await page.goto(fixture.origin + "/" + flashRoute);
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject);
+  await rateCard(page, "missed");
+  await flashStatus(page, /A avaliação ficou neste navegador/);
+  await endSession(page);
+  const key = `${flashStoragePrefix(subject, certification)}.${id}`;
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+  assert.equal(saved.rating, "missed");
+  assert.equal((await review(fixture, subject, id)).status, 404);
+
+  await openJourney(page);
+  assert.deepEqual(await agendaValues(page), { counters: [0, 0, 0], next: null });
+  const localNotice = journeyAgenda(page).getByText("1 cartão com avaliação salva neste navegador, sem sincronização.", { exact: true });
+  assert.ok(await localNotice.isVisible(), "A Jornada identifica a avaliação salva localmente sem confirmar seu horário.");
+  assert.equal(await journeyAgenda(page).getByText(/cartão com avaliação pendente/).count(), 0);
+  assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), saved);
+  assert.equal((await reviewCalls(fixture, subject)).length, 0);
+});
+
 test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente ou em conflito", async (t) => {
   const fixture = await learningFixture(t);
   const subject = "flash-summary-owner";

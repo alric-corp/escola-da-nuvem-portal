@@ -39,6 +39,11 @@ export function flashStoragePrefix(ownerId, certificationId) {
 const reviewData = ({ rating, stage, reviewedAt, dueAt, count }) => ({ rating, stage, reviewedAt, dueAt, count });
 const hasRemoteRevision = (review) => Number.isSafeInteger(review?.remoteRevision) && review.remoteRevision > 0;
 
+export function hasUnconfirmedFlashReview(local, confirmed) {
+  return Boolean(local && !hasRemoteRevision(local) && (!confirmed || local.reviewedAt > confirmed.reviewedAt ||
+    (local.reviewedAt === confirmed.reviewedAt && local.count > confirmed.count)));
+}
+
 export function flashReviewImports({ ownerId, certificationId, local }) {
   if (!ownerId || !local) return [];
   const prefix = flashStoragePrefix(ownerId, certificationId) + ".";
@@ -178,7 +183,9 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
     for (const { command, status } of sync.pending("flashcard")) {
       if (byKey.has(command.id)) (status === "conflict" ? conflicts : pending).add(command.id);
     }
-    return { progress: confirmed, loading: !sync.hasLoaded("flashcard"), pending: pending.size, conflicts: conflicts.size };
+    const localOnly = [...byKey].filter(([key, card]) => !pending.has(key) && !conflicts.has(key) &&
+      hasUnconfirmedFlashReview(localReview(card), confirmed.get(card.id))).length;
+    return { progress: confirmed, loading: !sync.hasLoaded("flashcard"), pending: pending.size, conflicts: conflicts.size, localOnly };
   }
 
   function saveSession(value) {

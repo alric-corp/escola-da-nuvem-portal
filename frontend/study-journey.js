@@ -185,7 +185,7 @@ function flashcardStatus(data, now, hasMistakes) {
     today: activityKnown ? study.today : null, next: stats.upcoming[0] ?? null,
     tomorrow: agendaKnown ? stats.upcoming.filter((at) => tomorrow.getTime() <= at && at < dayAfter.getTime()).length : null,
     nextSeven: agendaKnown ? stats.upcoming.filter((at) => at <= nextWeek.getTime()).length : null,
-    agenda: agenda ? { loading: agenda.loading, pending: agenda.pending, conflicts: agenda.conflicts } : null,
+    agenda: agenda ? { loading: agenda.loading, pending: agenda.pending, conflicts: agenda.conflicts, localOnly: agenda.localOnly } : null,
     recall, session: !!session && !session.finished, mistakes: hasMistakes,
   };
 }

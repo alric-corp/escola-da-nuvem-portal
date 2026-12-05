@@ -65,6 +65,7 @@ function flashcardPanel(certification, flashcards) {
     agenda.loading && (showCounts ? "Carregando a agenda confirmada. Os totais podem mudar." : "Carregando a agenda confirmada…"),
     agenda.pending && `${plural(agenda.pending, "cartão com avaliação pendente", "cartões com avaliações pendentes")}.`,
     agenda.conflicts && `${plural(agenda.conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito")}. Confira o painel de sincronização.`,
+    agenda.localOnly && `${plural(agenda.localOnly, "cartão com avaliação salva", "cartões com avaliações salvas")} neste navegador, sem sincronização.`,
   ].filter(Boolean) : [];
   let empty = "As revisões são programadas conforme suas avaliações.";
   if (agenda) empty = flashcards.due ? "Nenhuma revisão futura confirmada." : "Nenhuma revisão confirmada ainda.";
