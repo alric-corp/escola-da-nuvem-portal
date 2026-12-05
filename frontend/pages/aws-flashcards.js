@@ -4,7 +4,7 @@ import {
   matchingFlashcards, minute, recallLabels, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
-import { createFlashStorage } from "../aws-flashcards-storage.js";
+import { createFlashStorage, flashReviewImports } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
 import { demo, e, icon, plural } from "../ui.js";
 import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
@@ -197,21 +197,22 @@ function study(certification, ui) {
   if (!card) return summary(certification, ui);
   const total = session.queue.length;
   const reviewed = session.outcomes.filter(Boolean).length;
-  const remaining = total - session.outcomes.length;
-  const title = ui.revealed ? "Resposta" : "Tente lembrar antes de revelar";
+  const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
-  return `${flashBreadcrumbs(certification, "Sessão")}
+  return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
   <div class="flash-session">
-    <header class="flash-session-header"><h1 tabindex="-1">Sessão de Flashcards</h1>
-      <p>${e(plural(reviewed, "revisado", "revisados"))} · ${e(plural(remaining, "restante", "restantes"))}</p>
+    <header class="flash-session-header">
+      <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
+      <div class="flash-session-progress"><strong>Cartão ${session.outcomes.length + 1} de ${total}</strong>
+        <span>${e(plural(reviewed, "revisado", "revisados"))}</span></div>
       <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da sessão"></progress>
     </header>
     ${recordMessage(ui)}
     <article class="flashcard-surface">
-      <p class="flashcard-kicker">Cartão ${session.outcomes.length + 1} de ${total} · ${e(flashcardTypes[card.type])}</p>
+      <p class="flashcard-topic">${e([domain?.name, flashcardTypes[card.type]].filter(Boolean).join(" · "))}</p>
       <h2 id="flashcard-question" data-flashcard-question tabindex="-1">${e(card.question)}</h2>
       ${ui.revealed ? `<div data-flashcard-answer class="flashcard-answer">
-        <p class="flashcard-kicker">${title}</p>
+        <p class="flashcard-answer-label">Resposta</p>
         <div class="flashcard-answer-heading">
           ${serviceId ? awsIconTile("services", serviceId, { size: 32, eager: true }) : ""}
           <h3 id="flashcard-response" tabindex="-1">${e(card.answer)}</h3>
@@ -224,22 +225,67 @@ function study(certification, ui) {
         </details>
       </div>
       <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>Como foi lembrar?</legend>
-        <p>Escolha uma avaliação. O intervalo começa ao confirmar a avaliação.</p>
         <div>${Object.entries(recallLabels).map(([id, label], index) => {
           const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
           return `<button type="button" id="flashcard-rate-${id}" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
             aria-label="${e(label)}" aria-describedby="flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
             <span>${e(label)}</span><small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
         }).join("")}</div>
-      </fieldset>` : `<p>${title}.</p>${button("reveal", "Revelar resposta", "primary", 'id="flashcard-reveal"')}`}
+      </fieldset>` : `<div class="flashcard-reveal">
+        ${button("reveal", "Revelar resposta", "primary", 'id="flashcard-reveal" aria-keyshortcuts="Space"')}
+        <span class="flashcard-keyboard-hint" aria-hidden="true"><kbd>Espaço</kbd></span>
+      </div>`}
     </article>
     <div class="flashcards-actions">
       ${button("focus", "Modo foco", "secondary", `aria-pressed="${session.focus}"`)}
-      ${button("pause", "Pausar sessão")}
       ${button("end", "Encerrar sessão")}
     </div>
     ${storageNotice(ui)}
   </div>`;
+}
+
+function sessionReviewSchedule(ui) {
+  const { session, store, sync } = ui;
+  const now = flashClock(sync);
+  const local = sync ? new Map(flashReviewImports({
+    ownerId: ui.owner, certificationId: ui.certificationId, local: storage("localStorage"),
+  }).map(({ id, data }) => [id, data])) : null;
+  let nextAt = Infinity, available = 0, pending = 0, conflicts = 0;
+  for (const [position, outcome] of session.outcomes.entries()) {
+    const key = session.queue[position], card = byKey.get(key);
+    // Sem token, a consulta usa a agenda confirmada e ignora revisões provisórias.
+    const record = sync ? store.confirmation(card, null).record : store.review(card);
+    if (sync) {
+      const operations = sync.pending("flashcard", key);
+      const localReview = local.get(key) || ui.localRatings?.get(key);
+      const localUnconfirmed = localReview && (!record || localReview.reviewedAt > record.reviewedAt ||
+        (localReview.reviewedAt === record.reviewedAt && localReview.count > record.count));
+      if (operations.some(({ status }) => status === "conflict")) conflicts++;
+      if (operations.some(({ status }) => status !== "conflict") || localUnconfirmed ||
+          (outcome && !record && !operations.length)) pending++;
+    }
+    if (!record) continue;
+    if (record.dueAt <= now) available++;
+    else nextAt = Math.min(nextAt, record.dueAt);
+  }
+  ui.clock = now;
+  ui.refreshAt = nextAt;
+  return { nextAt, available, pending, conflicts };
+}
+
+function summarySchedule(ui) {
+  const { nextAt, available, pending, conflicts } = sessionReviewSchedule(ui);
+  if (!ui.session.outcomes.length) return "";
+  const label = ui.sync ? "Agenda confirmada" : "Agenda neste navegador";
+  const schedule = available ? `${e(plural(available, "cartão disponível", "cartões disponíveis"))} agora.`
+    : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)}.`
+      : pending ? "Aguardando a confirmação de um horário." : "Nenhum horário disponível para estes cartões.";
+  return `<section class="flashcards-agenda" aria-labelledby="flashcard-agenda-title">
+    <h2 id="flashcard-agenda-title">${label}</h2>
+    <p role="status" data-flashcard-next-review>${schedule}</p>
+    ${pending ? `<p>${e(plural(pending, "cartão com avaliação pendente", "cartões com avaliações pendentes"))}.</p>` : ""}
+    ${conflicts ? `<p>${e(plural(conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito"))}. Confira o painel de sincronização.</p>` : ""}
+  </section>`;
 }
 
 function summary(certification, ui) {
@@ -253,8 +299,8 @@ function summary(certification, ui) {
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
         `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating) => rating === id).length}</dd></div>`).join("")}</dl>
       ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
-      ${recordMessage(ui)}
-      ${button("home", "Voltar aos Flashcards", "primary")}
+      ${summarySchedule(ui)}
+      ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
     </section>`;
 }
 
@@ -309,7 +355,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     const { selected } = modeSettings(ui, getMissedQuestions);
     if (!selected.length) return render("#flashcard-setup-heading");
     ui.session = { schema: 1, id: crypto.randomUUID(), focus: true, finished: false, queue: selected.map(flashCardKey), outcomes: [] };
-    ui.message = ""; ui.nextAt = null; ui.lastReview = null;
+    ui.message = ""; ui.nextAt = null; ui.lastReview = null; ui.localRatings = new Map();
     resumeSession(ui);
     return render("[data-flashcard-question]");
   }
@@ -356,6 +402,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   }
   ui.nextAt = result.status === "stale" ? null : result.record?.dueAt;
   ui.lastReview = result.status === "pending" ? { card, token } : null;
+  if (result.status === "local") (ui.localRatings ??= new Map()).set(flashCardKey(card), result.record);
   ui.message = result.status === "stale" ? "Este cartão foi avaliado em outra aba ou dispositivo. O registro mais recente foi mantido." :
     result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
   ui.session.outcomes.push(result.status === "stale" ? null : result.rating ?? result.record.rating);
@@ -366,7 +413,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
 }
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {
-  if (current?.screen !== "home") return false;
+  if (!["home", "summary"].includes(current?.screen)) return false;
   const now = flashClock(current.sync);
   if (deadlineOnly && now >= current.clock && now < current.refreshAt) return false;
   current.clock = now;
