@@ -244,20 +244,33 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
   const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
-  await page.goto(journey());
+  const { promise: resources, resolve: release } = Promise.withResolvers();
+  await page.route("**/study-journey-resources.js", async (route) => { await resources; await route.continue(); });
   const trigger = page.getByRole("button", { name: "Minha turma", exact: true });
-  await trigger.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Minha turma", exact: true });
-  await sheet.waitFor();
-  for (const view of ["overview", "activities", "history", "course-guide", "feedback"]) {
-    const focused = page.locator(":focus");
-    assert.equal(await focused.getAttribute("data-view"), view);
-    assert.ok(await focused.evaluate((button) => {
+  const assertFocusInSheet = async (expected) => {
+    // A conclusão do carregamento recria a folha. Leia o foco e os limites da mesma árvore do DOM.
+    const focus = await page.evaluate(() => {
+      const button = document.activeElement;
+      const sheet = button?.closest("#student-class-sheet[open]");
+      if (!sheet) return null;
       const bounds = button.getBoundingClientRect();
-      const dialog = button.closest("dialog").getBoundingClientRect();
-      return bounds.left >= dialog.left && bounds.right <= dialog.right &&
+      const dialog = sheet.getBoundingClientRect();
+      const visible = bounds.left >= dialog.left && bounds.right <= dialog.right &&
         bounds.top >= dialog.top && bounds.bottom <= dialog.bottom && button.matches(":focus-visible");
-    }), `foco de ${view} inteiro dentro da folha`);
+      return { view: button.dataset.view, visible };
+    });
+    assert.deepEqual(focus, { view: expected, visible: true }, `foco de ${expected} inteiro dentro da folha`);
+  };
+  try {
+    await page.goto(journey());
+    await trigger.press("Enter");
+    await sheet.waitFor();
+    await assertFocusInSheet("overview");
+  } finally { release(); }
+  await plan(page).waitFor();
+  for (const view of ["overview", "activities", "history", "course-guide", "feedback"]) {
+    await assertFocusInSheet(view);
     await page.keyboard.press("Tab");
   }
   assert.equal(await page.locator(":focus").innerText(), "Fechar");
