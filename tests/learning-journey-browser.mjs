@@ -208,3 +208,60 @@ test("duas abas do mesmo navegador não gravam duas versões para a mesma revis�
   const { requests } = await fixture.control();
   assert.equal(requests.filter(({ method, kind }) => method === "POST" && kind === "journey").length, 1);
 });
+
+test("uma consulta rejeitada não libera a desmarcação offline de uma conclusão editorial mais recente", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "journey-dependent-unmark";
+  const id = "s:sqs";
+  const initial = await fixture.api(subject, null, {
+    operationId: randomUUID(), kind: "reading", id, action: "set", expectedVersion: 0,
+    data: { studied: true, studiedVersion: "editorial-r1" },
+  });
+  assert.equal(initial.status, 200);
+  const first = await fixture.open(subject), second = await fixture.open(subject);
+  assert.notEqual(first.context, second.context);
+  await Promise.all([ready(first.page), ready(second.page)]);
+
+  // Simula disponibilidade dos arquivos do site sem conexão com o backend.
+  await first.page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    window.dispatchEvent(new Event("offline"));
+    history.pushState({}, "", "?biblioteca=clf-c02/sqs");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const pending = () => first.page.evaluate(async () =>
+    (await import("/learning-sync.js")).learningSession().pending("reading", "s:sqs"));
+  await waitFor(async () => (await pending()).some(({ command }) => command.data.lastReadAt));
+  await readingButton(first.page, "studied", true).click();
+  const original = await waitFor(async () => {
+    const entries = await pending();
+    return entries.length === 2 && entries;
+  });
+  assert.deepEqual(original.map(({ command }) => command.expectedVersion), [1, 2]);
+  assert.equal(original[1].command.data.studied, false);
+  assert.equal(original[1].afterOperationId, original[0].command.operationId);
+
+  await second.page.evaluate(async ({ id, lastReadAt }) => {
+    const sync = (await import("/learning-sync.js")).learningSession();
+    sync.enqueue({ kind: "reading", id, action: "set", expectedVersion: 1,
+      data: { studied: true, studiedVersion: "editorial-r2", lastReadAt } });
+  }, { id, lastReadAt: original[0].command.data.lastReadAt + 1000 });
+  const latest = await waitFor(async () => {
+    const item = await record(fixture, subject, "reading", id);
+    return item?.version === 2 && item;
+  });
+
+  await first.page.evaluate(() => {
+    delete navigator.onLine;
+    window.dispatchEvent(new Event("online"));
+  });
+  await synchronization(first.page).filter({ hasText: "Conflito que precisa de atenção" }).waitFor();
+  const [kept] = await pending();
+  assert.equal(kept.status, "conflict");
+  assert.equal(kept.reason, "dependency_conflict");
+  assert.deepEqual(kept.command, original[1].command);
+  assert.deepEqual(await record(fixture, subject, "reading", id), latest);
+  const { requests } = await fixture.control();
+  assert.ok(requests.some(({ status, operationId }) => status === 409 && operationId === original[0].command.operationId));
+  assert.equal(requests.some(({ operationId }) => operationId === kept.command.operationId), false);
+});

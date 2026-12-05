@@ -16,6 +16,7 @@ from moto import mock_aws
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "backend"))
 import learning
+from learning_store import WRITE_CONTROL_KEY, encode
 
 
 PATH = "/learning/clf-c02/progress"
@@ -24,6 +25,15 @@ GATE = Lock()
 FAULTS = []
 REQUESTS = []
 clock_offset = 0
+write_generation = 0
+
+
+def set_writes(enabled):
+    global write_generation
+    write_generation += 1
+    client.put_item(TableName=TABLE, Item=encode({
+        **WRITE_CONTROL_KEY, "enabled": enabled, "generation": write_generation,
+    }))
 
 
 class Server(BaseHTTPRequestHandler):
@@ -53,6 +63,8 @@ class Server(BaseHTTPRequestHandler):
                         FAULTS.append(data["fault"])
                     if "advance" in data:
                         clock_offset += data["advance"]
+                    if "writesEnabled" in data:
+                        set_writes(data["writesEnabled"])
                 self.result(200, {"requests": REQUESTS})
             return
         if url.path != PATH:
@@ -92,7 +104,7 @@ class Server(BaseHTTPRequestHandler):
             else:
                 result = learning.handler(event, None)
                 status, body = result["statusCode"], json.loads(result["body"])
-            REQUESTS.append({**entry, "status": status})
+            REQUESTS.append({**entry, "status": status, "error": body.get("error")})
         if fault and fault["mode"] == "after":
             try:
                 self.connection.shutdown(socket.SHUT_RDWR)
@@ -116,6 +128,7 @@ if __name__ == "__main__":
             AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("pk", "sk")],
             KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
         )
+        set_writes(True)
         learning.clock_ms = lambda: time.time_ns() // 1_000_000 + clock_offset
         server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
         print(server.server_port, flush=True)

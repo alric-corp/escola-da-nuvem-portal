@@ -8,10 +8,11 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from learning_records import transition
-from learning_validation import LearningError, MAX_INTEGER
+from learning_validation import LearningError, MAX_INTEGER, integer
 
 
 RECEIPT_RETENTION_SECONDS = 30 * 24 * 60 * 60
+WRITE_CONTROL_KEY = {"pk": "CONTROL#CLF-C02", "sk": "WRITES"}
 _serial = TypeSerializer()
 _deserial = TypeDeserializer()
 
@@ -51,6 +52,16 @@ class LearningStore:
         result = self.client.get_item(TableName=self.table, Key=encode(self._key(sk)), ConsistentRead=True)
         return decode(result["Item"]) if "Item" in result else None
 
+    def write_generation(self):
+        result = self.client.get_item(
+            TableName=self.table, Key=encode(WRITE_CONTROL_KEY), ConsistentRead=True,
+        )
+        control = decode(result.get("Item", {}))
+        generation = control.get("generation")
+        if control.get("enabled") is not True or not integer(generation, 1):
+            raise LearningError(503, "learning_writes_paused")
+        return generation
+
     def read(self, kind, record_id):
         record = self._get(f"{kind}#{record_id}")
         if not record:
@@ -81,7 +92,7 @@ class LearningStore:
             raise LearningError(409, "operation_id_reused")
         return item["ack"]
 
-    def mutate(self, command, clock):
+    def mutate(self, command, clock, generation):
         kind, record_id, action = (command[key] for key in ("kind", "id", "action"))
         operation_id = command["operationId"]
         operation_sk = f"op#{operation_id}"
@@ -155,15 +166,26 @@ class LearningStore:
             **self._key(operation_sk), "digest": digest, "ack": ack,
             "expiresAtTtl": now // 1000 + RECEIPT_RETENTION_SECONDS,
         }
+        # Serialize every new commit with operator changes. A request admitted by an
+        # earlier generation cannot write after a pause, including after a quick resume.
+        control_check = {"ConditionCheck": {
+            "TableName": self.table,
+            "Key": encode(WRITE_CONTROL_KEY),
+            "ConditionExpression": "#enabled = :enabled AND #generation = :generation",
+            "ExpressionAttributeNames": {"#enabled": "enabled", "#generation": "generation"},
+            "ExpressionAttributeValues": encode({":enabled": True, ":generation": generation}),
+        }}
         try:
             self.client.transact_write_items(TransactItems=[record_write, {"Put": {
                 "TableName": self.table,
                 "Item": encode(receipt),
                 "ConditionExpression": "attribute_not_exists(pk)",
-            }}])
+            }}, control_check])
         except ClientError as error:
             if error.response["Error"]["Code"] not in ("TransactionCanceledException", "TransactionConflictException"):
                 raise
+            if self.write_generation() != generation:
+                raise LearningError(503, "learning_writes_paused") from None
             replay = self._receipt(operation_sk, digest)
             if replay is not None:
                 return replay

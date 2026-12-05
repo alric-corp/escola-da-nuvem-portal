@@ -82,11 +82,22 @@ resource "aws_iam_role_policy" "learning" {
       },
       {
         Effect   = "Allow"
-        Action   = ["dynamodb:PutItem", "dynamodb:ConditionCheckItem"]
+        Action   = ["dynamodb:PutItem"]
         Resource = aws_dynamodb_table.learning.arn
-        Condition = { "ForAnyValue:StringEquals" = {
-          "dynamodb:EnclosingOperation" = ["TransactWriteItems"]
-        } }
+        Condition = {
+          "ForAnyValue:StringEquals" = { "dynamodb:EnclosingOperation" = ["TransactWriteItems"] }
+          "ForAllValues:StringLike"  = { "dynamodb:LeadingKeys" = ["USER#*#CERT#CLF-C02"] }
+          "Null"                     = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["dynamodb:ConditionCheckItem"]
+        Resource = aws_dynamodb_table.learning.arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*#CERT#CLF-C02", "CONTROL#CLF-C02"] }
+          "Null"                    = { "dynamodb:LeadingKeys" = "false" }
+        }
       },
       {
         Effect   = "Allow"
@@ -116,10 +127,22 @@ resource "aws_lambda_function" "learning" {
 }
 
 resource "aws_apigatewayv2_integration" "learning" {
-  api_id                 = aws_apigatewayv2_api.portal.id
+  api_id                 = data.aws_apigatewayv2_api.portal.id
   integration_type       = "AWS_PROXY"
   integration_uri        = aws_lambda_function.learning.invoke_arn
   payload_format_version = "2.0"
+
+  lifecycle {
+    precondition {
+      condition     = local.learning_contract_valid
+      error_message = "OpenAPI: as rotas de aprendizagem devem ser exatamente GET e POST de progresso CLF-C02 com integração learning e JWT portal/access."
+    }
+  }
+
+  depends_on = [
+    data.aws_cloudcontrolapi_resource.portal_authorizer,
+    data.aws_cloudcontrolapi_resource.portal_stage,
+  ]
 }
 
 resource "aws_lambda_permission" "learning" {
@@ -128,5 +151,17 @@ resource "aws_lambda_permission" "learning" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.learning.function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.portal.execution_arn}/${aws_apigatewayv2_stage.portal.name}/${replace(each.key, " /", "/")}"
+  source_arn    = "${data.aws_apigatewayv2_api.portal.execution_arn}/${local.stage_name}/${replace(each.key, " /", "/")}"
+}
+
+resource "aws_apigatewayv2_route" "learning" {
+  for_each             = local.learning_routes
+  api_id               = data.aws_apigatewayv2_api.portal.id
+  route_key            = each.key
+  target               = "integrations/${aws_apigatewayv2_integration.learning.id}"
+  authorization_type   = "JWT"
+  authorizer_id        = var.portal_binding.authorizer_id
+  authorization_scopes = ["portal/access"]
+
+  depends_on = [aws_lambda_permission.learning]
 }
