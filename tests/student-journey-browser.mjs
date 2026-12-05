@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -95,17 +96,17 @@ try {
   assert.equal(await page.getByLabel("Módulo",{exact:true}).inputValue(),"Preparação para certificação");
   assert.equal(await page.locator(".activity-card").count(),1);
   await page.locator("#cohort").selectOption("BRSA0257");
-  await page.getByRole("button",{name:"Minhas atividades",exact:true}).click();
+  await selectAcademic(page, "Minhas atividades");
   assert.equal(await page.getByLabel("Módulo",{exact:true}).inputValue(),"all");
   assert.equal(await page.getByLabel("Módulo",{exact:true}).locator('option[value="Linux"]').count(),0);
   assert.equal(await page.getByLabel("Módulo",{exact:true}).locator('option[value="Outras atividades"]').count(),1);
   await page.locator("#cohort").selectOption("BRSA0267");
   for (const width of [1440,390,320]) {
     await page.setViewportSize({width,height:1000});
-    await page.getByRole("button",{name:"Meu desempenho",exact:true}).click();
+    await selectAcademic(page, "Meu desempenho");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:`${previewDir}/student-next-${width}.png`,fullPage:true});
-    await page.getByRole("button",{name:"Minhas atividades",exact:true}).click();
+    await selectAcademic(page, "Minhas atividades");
     const summary=page.locator(".activity-module summary").first();
     await summary.focus();
     await page.keyboard.press("Enter");
