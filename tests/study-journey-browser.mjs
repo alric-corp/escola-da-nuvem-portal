@@ -137,7 +137,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 28", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("Disponíveis", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.ok(requested.some((url) => url.endsWith("schedule.json")));
   assert.ok(!requested.some((url) => url.endsWith("deck.json") || url.endsWith("learning-index.json")));
   assert.ok(await fits(page));

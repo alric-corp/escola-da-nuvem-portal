@@ -377,8 +377,10 @@ function openStudentClassSheet(previousFocus) {
   if (!dialog || dialog.open || !matchMedia("(max-width: 760px)").matches) return;
   const nav = dialog.querySelector("[data-student-class-destinations]");
   nav.append(...$(".student-academic-nav").querySelectorAll("[data-view]"));
+  const trigger = $("#student-class-sheet-trigger");
+  trigger.focus({ preventScroll: true });
   dialog.showModal();
-  $("#student-class-sheet-trigger").setAttribute("aria-expanded", "true");
+  trigger.setAttribute("aria-expanded", "true");
   const target = previousFocus === "student-class-sheet-close" ? $("#student-class-sheet-close") :
     [...nav.children].find((button) => button.dataset.view === previousFocus);
   (target || nav.firstElementChild).focus();

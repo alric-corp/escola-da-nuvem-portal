@@ -62,7 +62,7 @@ function flashcardPanel(certification, flashcards) {
   return `<section class="study-journey-panel" aria-labelledby="study-journey-flashcards-title">
     <h2 id="study-journey-flashcards-title">Revisões de Flashcards</h2>
     ${flashcards ? `${statList([
-      ["Disponíveis", flashcards.due], ["Amanhã", flashcards.tomorrow], ["Próximos 7 dias", flashcards.nextSeven],
+      ["A revisar", flashcards.due], ["Amanhã", flashcards.tomorrow], ["Próximos 7 dias", flashcards.nextSeven],
     ], "study-journey-flash-stats")}
     <p>${next ? `Próxima revisão em <time datetime="${e(next.toISOString())}">${e(nextReviewFormat.format(next))}</time>.` :
       "As revisões são programadas conforme suas avaliações."}</p>`
