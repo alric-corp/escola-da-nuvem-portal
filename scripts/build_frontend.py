@@ -8,11 +8,11 @@ import subprocess
 from package_aws_library_assets import package_aws_icons, validate_svg
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
+FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
           "pages/landing.js", "pages/class-report.js", "pages/student.js", "pages/teacher.js", "pages/reminders.js",
           "pages/history.js", "pages/import.js", "pages/access.js", "pages/activities-overview.js",
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
-          "practice.js", "practice-content.js", "practice-navigation.js", "practice-catalog.js", "practice-focus.js", "pages/practice.js", "handlers/practice.js",
+          "practice.js", "practice-sync.js", "practice-content.js", "practice-navigation.js", "practice-catalog.js", "practice-focus.js", "pages/practice.js", "handlers/practice.js",
           "aws-learning.js", "pages/aws-learning.js", "aws-learning.css", "data/aws-learning/learning-index.json",
           "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",
@@ -232,6 +232,8 @@ def main():
         required = {"apiUrl", "authDomain", "userPoolClientId", "redirectUri", "logoutUri", "scopes"}
         if not required.issubset(config):
             parser.error("Configuração incompleta: use terraform output -json frontend_config.")
+        if "learningSync" in config and type(config["learningSync"]) is not bool:
+            parser.error("learningSync precisa ser booleano.")
         if any(not config[k].startswith("https://") for k in ("apiUrl", "authDomain", "redirectUri", "logoutUri")):
             parser.error("Os endpoints publicados devem usar HTTPS.")
     dest = ROOT / "frontend" / "dist"

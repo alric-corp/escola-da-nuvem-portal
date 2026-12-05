@@ -221,7 +221,7 @@ function detail(certification, group, ids) {
         <h1 tabindex="-1">${e(group.title)}</h1>
         ${paragraph(group.description)}
         <p><strong>Objetivo de estudo.</strong> ${e(group.objective)}</p>
-        <div data-study-content="c:${e(group.id)}"></div>
+        <div data-study-content="c:${e(group.id)}"${group.studyVersion ? ` data-study-version="${e(group.studyVersion)}"` : ""}></div>
       </header>
       ${selector(group, active)}
       ${sharing(group, active)}

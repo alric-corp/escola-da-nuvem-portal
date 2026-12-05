@@ -350,10 +350,7 @@ function gatewayRoutes() {
 const signature = (method, path) =>
   `${method} ${path.split("?")[0].split("/").map((s) => (/^\{[^}]+\}$|^P\d$/.test(s) ? "{}" : s)).join("/")}`;
 // Rotas publicadas antes de o frontend chamá-las (rodada só de backend): entram aqui, com a rodada, até o frontend usar.
-const PUBLISHED_BEFORE_FRONTEND = new Set([
-  "GET /learning/clf-c02/progress",
-  "POST /learning/clf-c02/progress",
-]);
+const PUBLISHED_BEFORE_FRONTEND = new Set();
 
 test("contrato C7.2.4.1: toda chamada do api.js tem operação OpenAPI e toda operação é chamada", async () => {
   const { api } = await load();

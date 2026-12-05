@@ -168,6 +168,45 @@ class LearningIntegrationTests(unittest.TestCase):
         self.assertTrue(self.get("journey", "focus-mode")["record"]["data"]["value"])
         self.assertEqual(self.post(command("journey", "practice-target", "set", goal, 2), 409)["error"], "journey_schema_conflict")
 
+    def test_journey_import_preserves_study_date_independently_of_visits_and_version_changes(self):
+        key = "s:lambda"
+        initial = {"studied": True, "studiedAt": NOW - 20_000, "studiedVersion": "r1",
+                   "lastReadAt": NOW - 5_000}
+        self.post(command("reading", key, "import", initial))
+        self.assertEqual(self.post(command("reading", key, "import", initial))["outcome"], "unchanged")
+        self.post(command("reading", key, "set", {"lastReadAt": NOW}, 1))
+        first = {**initial, "lastReadAt": NOW}
+        self.assertEqual(self.get("reading", key)["record"]["data"], first)
+
+        self.clock.return_value = NOW + 1000
+        self.post(command("reading", key, "set", {"studied": True, "studiedVersion": "r1"}, 2))
+        self.assertEqual(self.get("reading", key)["record"]["data"], first)
+        self.post(command("reading", key, "set", {"studied": True, "studiedVersion": "r2"}, 3))
+        self.assertEqual(self.get("reading", key)["record"]["data"],
+                         {**first, "studiedAt": NOW + 1000, "studiedVersion": "r2"})
+        self.post(command("reading", key, "set", {"studied": False}, 4))
+        self.assertEqual(self.get("reading", key)["record"]["data"], {"studied": False, "lastReadAt": NOW})
+        self.post(command("reading", key, "set", {"studied": True, "studiedAt": NOW}, 5), 400)
+        self.post(command("reading", key, "set", {"studied": False, "studiedVersion": "r2"}, 5), 400)
+        self.post(command("reading", "f:identidades", "import", {"lastReadAt": NOW}))
+        self.assertEqual(self.get("reading", "f:identidades")["record"]["data"],
+                         {"studied": False, "lastReadAt": NOW})
+
+    def test_study_goals_edit_is_atomic_and_keeps_nulls_and_the_exam_date(self):
+        goals = {"flashcardsPerDay": 18, "contentsPerWeek": 4, "examsPerWeek": None, "examDate": "2028-02-29"}
+        data = {"schemaVersion": 1, "category": "goal", "value": goals}
+        self.post(command("journey", "study-goals", "import", data))
+        self.assertEqual(self.get("journey", "study-goals")["record"]["data"], data)
+        empty = {**data, "value": dict.fromkeys(goals)}
+        clearing = command("journey", "study-goals", "set", empty, 1)
+        self.post(clearing)
+        self.assertEqual(self.get("journey", "study-goals")["record"]["data"], empty)
+        self.assertEqual(self.post(command("journey", "study-goals", "set", data, 1), 409)["currentVersion"], 2)
+        for key, value in (("flashcardsPerDay", 1000), ("examsPerWeek", False), ("examDate", "2027-02-29"),
+                           ("examDate", "0000-01-01")):
+            invalid = {**data, "value": {**goals, key: value}}
+            self.post(command("journey", "study-goals", "set", invalid, 2), 400)
+
     def test_partial_reading_update_keeps_studied_status_and_most_recent_read_time(self):
         start = {"studied": True, "lastReadAt": NOW - 100}
         self.post(command("reading", "concept:iam", "import", start))

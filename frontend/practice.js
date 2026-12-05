@@ -7,6 +7,7 @@ export const freshPractice = (examId = defaultPracticeExamId) => ({ bank: examId
 // O primeiro conjunto mantém a chave anterior para preservar tentativas já salvas.
 export const practiceKey = (owner, examId = defaultPracticeExamId) => `avanca.practice.${encodeURIComponent(owner.trim().toLowerCase())}${examId === defaultPracticeExamId ? "" : `.exam.${encodeURIComponent(examId)}`}`;
 export const practiceSelectionKey = (owner) => `${practiceKey(owner)}.selected`;
+export const ownedPracticePrefix = (owner, examId) => `avanca.practice-owned.v1.${encodeURIComponent(owner)}.${examId}.`;
 export function practiceTimeLimits(examId) {
   const minutes = practiceExamById(examId)?.minutes ?? practiceMetadata.minutes;
   return [minutes, minutes * 1.5, minutes * 2, null];
@@ -76,12 +77,43 @@ export function finishPractice(model, now = Date.now(), timedOut = false) {
 export function expirePractice(model, now = Date.now()) {
   return !!(model.current && !model.current.completedAt && model.current.deadline && now >= model.current.deadline && finishPractice(model, now, true));
 }
+export function practiceOptions(attempt, question) {
+  const order = attempt.optionOrder?.[question.id];
+  if (!Array.isArray(order) || order.length !== question.options.length || new Set(order).size !== order.length) return question.options;
+  const options = order.map((id) => question.options.find((option) => option.id === id));
+  return options.every(Boolean) ? options : question.options;
+}
+
+function confirmedResult(attempt, domains) {
+  const result = attempt.remoteResult;
+  const ids = attempt.questionIds;
+  if (!result || !attempt.completedAt || result.total !== ids.length || !Number.isInteger(result.percent) ||
+      result.percent < 0 || result.percent > 100 ||
+      !["answered", "unanswered", "correct", "incorrect"].every((name) =>
+        Number.isInteger(result[name]) && result[name] >= 0 && result[name] <= result.total) ||
+      result.correct + result.incorrect !== result.total || result.answered + result.unanswered !== result.total ||
+      !Array.isArray(result.wrongIds) || result.wrongIds.length !== result.incorrect ||
+      !result.wrongIds.every((id) => ids.includes(id)) || new Set(result.wrongIds).size !== result.wrongIds.length ||
+      !Array.isArray(result.domains) || result.domains.length !== domains.length) return null;
+  const breakdown = domains.map((domain) => {
+    const item = result.domains.find((entry) => entry?.id === domain.id);
+    if (!item || !Number.isInteger(item.total) || item.total < 0 || item.total > result.total ||
+        !Number.isInteger(item.correct) || item.correct < 0 || item.correct > item.total ||
+        (item.total ? !Number.isInteger(item.percent) || item.percent < 0 || item.percent > 100 : item.percent !== null)) return null;
+    return { ...domain, total: item.total, correct: item.correct, percent: item.percent };
+  });
+  return breakdown.every(Boolean) ? { ...result, domains: breakdown } : null;
+}
+
 export function practiceResult(attempt) {
   const examId = attempt.examId ?? defaultPracticeExamId;
+  const domainMetadata = practiceCertificationForExam(examId).domains;
+  const confirmed = confirmedResult(attempt, domainMetadata);
+  if (confirmed) return confirmed;
   const questions = attempt.questionIds.map((id) => questionById(id, examId));
   const answered = questions.filter((question) => (attempt.answers[question.id] || []).length === question.correct.length).length;
   const correct = questions.filter((question) => sameAnswers(question, attempt.answers[question.id])).length;
-  const domains = practiceCertificationForExam(examId).domains.map((domain) => {
+  const domains = domainMetadata.map((domain) => {
     const items = questions.filter((question) => question.domain === domain.id);
     const hits = items.filter((question) => sameAnswers(question, attempt.answers[question.id])).length;
     return { ...domain, total: items.length, correct: hits, percent: items.length ? Math.round(hits / items.length * 100) : null };
@@ -117,16 +149,24 @@ function validAttempt(attempt, examId, completed = false) {
   if (attempt.mode === "exam" && attempt.checked.length) return false;
   return attempt.checked.every((id) => (attempt.answers[id] || []).length === byId.get(id).correct.length);
 }
+export function restorePracticeAttempt(attempt, examId, completed = false) {
+  if (!validAttempt(attempt, examId, completed)) return null;
+  return {
+    ...attempt, examId, timeLimitMinutes: timeLimitFor(attempt), timerVisible: attempt.timerVisible !== false,
+    contentLanguage: practiceLanguages.includes(attempt.contentLanguage) ? attempt.contentLanguage : "pt-BR",
+  };
+}
+
 export function restorePractice(serialized, examId = defaultPracticeExamId) {
   if (!serialized) return freshPractice(examId);
   try {
     const model = JSON.parse(serialized);
     if (!practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
       !model.history.every((attempt) => validAttempt(attempt, examId, true)) || (model.current !== null && !validAttempt(model.current, examId))) return freshPractice(examId);
-    const normalize = (attempt) => ({
-      ...attempt, examId, timeLimitMinutes: timeLimitFor(attempt), timerVisible: attempt.timerVisible !== false,
-      contentLanguage: practiceLanguages.includes(attempt.contentLanguage) ? attempt.contentLanguage : "pt-BR",
-    });
-    return { bank: model.bank, current: model.current ? normalize(model.current) : null, history: model.history.map(normalize) };
+    return {
+      bank: model.bank,
+      current: model.current ? restorePracticeAttempt(model.current, examId) : null,
+      history: model.history.map((attempt) => restorePracticeAttempt(attempt, examId, true)),
+    };
   } catch { return freshPractice(examId); }
 }

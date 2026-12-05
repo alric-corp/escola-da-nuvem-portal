@@ -3420,7 +3420,12 @@ components:
         active:
           type: boolean
           description: false representa uma remoção sincronizável.
+    LearningEditorialVersion:
+      type: string
+      pattern: ^[a-zA-Z0-9_.-]{1,80}$
     LearningReading:
+      description: |
+        studiedAt é a data de conclusão explícita e lastReadAt é a data da consulta mais recente. Registros legados com studied=true podem vir sem data. Na importação, studiedVersion só pode acompanhar uma marcação estudada com studiedAt válido.
       type: object
       additionalProperties: false
       required:
@@ -3430,6 +3435,10 @@ components:
           type: boolean
         lastReadAt:
           $ref: '#/components/schemas/LearningTime'
+        studiedAt:
+          $ref: '#/components/schemas/LearningTime'
+        studiedVersion:
+          $ref: '#/components/schemas/LearningEditorialVersion'
     LearningJourneyScalar:
       oneOf:
         - type: boolean
@@ -3469,6 +3478,48 @@ components:
               nullable: true
               enum:
                 - null
+    LearningStudyGoalTarget:
+      type: integer
+      minimum: 1
+      maximum: 999
+      nullable: true
+    LearningStudyGoals:
+      type: object
+      description: Metas da Jornada editadas atomicamente usando a revisão do registro study-goals.
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - category
+        - value
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        category:
+          type: string
+          enum:
+            - goal
+        value:
+          type: object
+          additionalProperties: false
+          required:
+            - flashcardsPerDay
+            - contentsPerWeek
+            - examsPerWeek
+            - examDate
+          properties:
+            flashcardsPerDay:
+              $ref: '#/components/schemas/LearningStudyGoalTarget'
+            contentsPerWeek:
+              $ref: '#/components/schemas/LearningStudyGoalTarget'
+            examsPerWeek:
+              $ref: '#/components/schemas/LearningStudyGoalTarget'
+            examDate:
+              type: string
+              nullable: true
+              format: date
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
     LearningRecord:
       allOf:
         - type: object
@@ -3526,8 +3577,24 @@ components:
                   type: string
                   enum:
                     - journey
+                id:
+                  not:
+                    type: string
+                    enum:
+                      - study-goals
                 data:
                   $ref: '#/components/schemas/LearningJourney'
+            - properties:
+                kind:
+                  type: string
+                  enum:
+                    - journey
+                id:
+                  type: string
+                  enum:
+                    - study-goals
+                data:
+                  $ref: '#/components/schemas/LearningStudyGoals'
     LearningSingle:
       type: object
       additionalProperties: false
@@ -3699,6 +3766,8 @@ components:
         rating:
           $ref: '#/components/schemas/LearningRating'
     LearningReadingPatch:
+      description: |
+        Alterar apenas lastReadAt preserva a marcação explícita. studied=true usa a hora do servidor na criação da marcação ou ao mudar a versão editorial. studied=false remove data e versão. studiedVersion só pode ser enviado junto a studied=true.
       type: object
       additionalProperties: false
       minProperties: 1
@@ -3707,6 +3776,32 @@ components:
           type: boolean
         lastReadAt:
           $ref: '#/components/schemas/LearningTime'
+        studiedVersion:
+          $ref: '#/components/schemas/LearningEditorialVersion'
+    LearningReadingImport:
+      description: A importação da última consulta pode omitir studied quando só existir a data da consulta.
+      type: object
+      additionalProperties: false
+      properties:
+        studied:
+          type: boolean
+        lastReadAt:
+          $ref: '#/components/schemas/LearningTime'
+        studiedAt:
+          $ref: '#/components/schemas/LearningTime'
+        studiedVersion:
+          $ref: '#/components/schemas/LearningEditorialVersion'
+      anyOf:
+        - required:
+            - studied
+          properties:
+            studied:
+              type: boolean
+        - required:
+            - lastReadAt
+          properties:
+            lastReadAt:
+              $ref: '#/components/schemas/LearningTime'
     LearningCommand:
       allOf:
         - type: object
@@ -3871,13 +3966,18 @@ components:
                 expectedVersion:
                   $ref: '#/components/schemas/LearningZero'
                 data:
-                  $ref: '#/components/schemas/LearningReading'
+                  $ref: '#/components/schemas/LearningReadingImport'
             - type: object
               properties:
                 kind:
                   type: string
                   enum:
                     - journey
+                id:
+                  not:
+                    type: string
+                    enum:
+                      - study-goals
                 action:
                   type: string
                   enum:
@@ -3885,6 +3985,36 @@ components:
                     - import
                 data:
                   $ref: '#/components/schemas/LearningJourney'
+              anyOf:
+                - properties:
+                    action:
+                      type: string
+                      enum:
+                        - set
+                - properties:
+                    action:
+                      type: string
+                      enum:
+                        - import
+                    expectedVersion:
+                      $ref: '#/components/schemas/LearningZero'
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - journey
+                id:
+                  type: string
+                  enum:
+                    - study-goals
+                action:
+                  type: string
+                  enum:
+                    - set
+                    - import
+                data:
+                  $ref: '#/components/schemas/LearningStudyGoals'
               anyOf:
                 - properties:
                     action:

@@ -6,10 +6,10 @@ No menu do portal, abra **Minha jornada de estudos**, ao lado de Simulados AWS e
 
 | Indicador | Fonte e regra |
 | --- | --- |
-| Simulados e tentativas | Modelos locais dos bancos ativos do CLF-C02. O painel consulta os registros disponíveis por conta e banco, com até 20 tentativas concluídas em cada banco. |
+| Simulados e tentativas | Tentativas dos bancos CLF-C02 disponíveis por conta. Quando a sincronização está ativa, o painel consulta também o histórico remoto. Cada banco mantém até 20 conclusões no formato local legado. |
 | Último e melhor resultado | Dentro de cada modo. O melhor usa a razão exata de acertos pelo total de questões. Em empate, aparece o resultado mais recente. |
 | Histórico, domínios e dificuldades | Os filtros usam modo, dificuldade e 7, 30 ou 90 dias corridos incluindo hoje. Os percentuais somam acertos e dividem pela soma de questões no recorte de cada modo. Uma resposta com seleção incompleta fica em “incompletas”. Zero acertos em questões disponíveis e ausência de questões são estados distintos. |
-| Leituras e favoritos | Serviços, fundamentos e comparações do catálogo canônico gerado no build. Só o botão **Marcar como estudado** registra leitura concluída. Abrir uma ficha registra apenas a última consulta. É possível desfazer ambas as marcações. |
+| Leituras e favoritos | Serviços, fundamentos e comparações do catálogo canônico gerado no build. Só o botão **Marcar como estudado** registra leitura concluída. Abrir uma ficha atualiza a última consulta. A data de conclusão explícita permanece independente. É possível desfazer ambas as marcações. |
 | Flashcards | Agendamento e avaliações existentes. Revisões disponíveis são as que já chegaram à data prevista. A distribuição mostra a avaliação mais recente de cada cartão. O índice leve contém somente identificadores e versões dos cartões. |
 | Metas | Flashcards distintos cuja última revisão ocorreu hoje, conteúdos distintos marcados desde segunda-feira e simulados distintos com uma tentativa concluída desde segunda-feira. Os limites do dia e da semana usam o fuso do navegador. A data pretendida para a prova é uma preferência editável. |
 
@@ -29,11 +29,13 @@ A Jornada usa o plano da Aprendizagem Integrada para os erros. Durante uma tenta
 
 ## Persistência e evolução
 
-Os controles salvam favoritos, leituras, última consulta e metas no computador atual, usando o identificador interno da conta e da certificação. A Jornada consulta o histórico dos simulados e os agendamentos dos Flashcards em suas fontes originais. Chaves de conteúdo vêm das fichas canônicas. Revisões de layout mantêm os IDs. A camada de persistência aceita versão editorial explícita por conteúdo e pode invalidar somente a marcação correspondente. As fichas atuais usam seus IDs estáveis. Os Flashcards já usam versões próprias.
+Os controles registram favoritos, leituras, última consulta e metas pelo identificador interno da conta e pela certificação. Quando a sincronização está ativa, o navegador enfileira alterações e agrega os resultados e agendamentos das fontes sincronizadas. As alterações pendentes ficam disponíveis nos recursos já carregados do navegador e voltam a ser enviadas após reconexão. O estado da sincronização aparece no portal.
 
-Entre abas, as gravações com Web Locks releem o registro antes de aplicar a mudança. Se as metas foram modificadas desde o início da edição, o formulário mostra os valores salvos e permite revisá-los. Com armazenamento indisponível ou sem escrita concorrente segura, as novas alterações ficam na sessão da aba. Limpar os dados do site elimina o progresso local. O painel respeita a retenção do simulado e mostra a avaliação mais recente por cartão, pois o agendamento atual não guarda todo o histórico de avaliações.
+Uma consulta mantém a data original da marcação de estudo. A nova marcação confirmada recebe a hora do servidor. Alterações editoriais de conteúdo podem definir a propriedade opcional `studyVersion` na entrada do catálogo. A Jornada usa essa versão para considerar válida a leitura daquele conteúdo. Favoritos e datas de consulta usam o mesmo identificador canônico e continuam disponíveis nas novas versões editoriais.
 
-O modelo da Jornada recebe um catálogo, modelos de tentativa e um repositório de progresso. Essa separação permite trocar o adaptador local por sincronização futura com resolução de conflitos por conta, certificação e conteúdo. O único catálogo disponível nesta versão é o CLF-C02. O painel carrega seus índices sob demanda. A casca do portal ainda carrega os módulos de Simulados e Serviços usados no restante da aplicação.
+Entre abas, os Web Locks coordenam a escrita na cópia local. O formulário salva os quatro valores juntos e verifica a revisão observada no início da edição. Quando o servidor recebe uma edição desatualizada, conserva a versão atual e permite ao aluno revisar os valores. É possível retirar uma meta ou a data da prova limpando o campo correspondente.
+
+Com a ativação desabilitada, o portal mantém a experiência local. Desativar a sincronização mantém os registros remotos e as operações pendentes para retomada depois. A Jornada carrega seus índices sob demanda e permanece limitada ao CLF-C02. [Contrato e implantação](cloud-learning-persistence.md)
 
 ## Evidências
 

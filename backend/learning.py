@@ -91,7 +91,7 @@ def command_from(event):
         require(version == 0, "invalid_version")
     if action in ("patch", "finalize", "expire", "discard"):
         require(version > 0, "invalid_version")
-    command["data"] = validate(kind, action, command["data"])
+    command["data"] = validate(kind, action, command["data"], record_id)
     return command
 
 

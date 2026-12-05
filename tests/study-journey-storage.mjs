@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createStudyJourneyStorage, parseStudyGoals, studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { createStudyJourneyStorage, migrateStudyJourney, parseStudyGoals, studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 
 const emptyGoals = { flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null };
 const empty = { contents: {}, lastViewed: null, goals: emptyGoals, goalsRevision: 0 };
@@ -156,4 +156,145 @@ test("falhas de leitura, escrita e ausência de Web Locks mantêm estado em mem�
   await noLock.setStudied("s:ec2", true);
   assert.equal(noLock.read().contents["s:ec2"].studiedAt, 1_000);
   assert.equal(persistent.read().contents["s:ec2"].studiedAt, null);
+});
+
+function remoteFixture() {
+  const previous = new Map(), pending = [], imports = [];
+  const record = (kind, id) => previous.get(kind + ":" + id);
+  const sync = {
+    subject: "account-1",
+    certification: "clf-c02",
+    records: (kind) => [...previous.values()].filter((item) => item.kind === kind),
+    record,
+    pending: (kind) => pending.filter(({ command }) => command.kind === kind),
+    nextVersion: (kind, id) => (record(kind, id)?.version ?? 0) +
+      pending.filter(({ command, status }) => command.kind === kind && command.id === id && status === "queued").length,
+    enqueue: (command, { optimistic } = {}) => {
+      pending.push({ command, optimistic, status: "queued" });
+      return "pending";
+    },
+    importRecord: async (kind, id, data) => imports.push({ kind, id, data }),
+  };
+  return { sync, pending, imports,
+    adopt: (kind, id, version, data) => previous.set(kind + ":" + id, { kind, id, version, data }) };
+}
+
+test("progresso remoto mantém data, versão e última consulta independentes e respeita remoções", async () => {
+  const { rows, open } = fixture();
+  const { sync, adopt, pending } = remoteFixture();
+  const key = "f:identidades";
+  adopt("reading", key, 2, { studied: true, studiedAt: 500, studiedVersion: "r1", lastReadAt: 800 });
+  adopt("favorite", key, 2, { active: false });
+  const initial = open({ local: null, sync, contentVersions: new Map([[key, "r1"]]) });
+  assert.deepEqual(initial.read().contents[key], { favorite: false, studiedAt: 500 });
+  assert.deepEqual(initial.read().lastViewed, { key, at: 800 });
+
+  const revised = open({ sync, contentVersions: new Map([[key, "r2"]]) });
+  assert.equal(revised.read().contents[key], undefined);
+  await revised.visit(key);
+  assert.equal(revised.read().contents[key], undefined);
+  await revised.setStudied(key, true);
+  assert.deepEqual(pending.map(({ command }) => [command.expectedVersion, command.data]), [
+    [2, { lastReadAt: 1000 }],
+    [3, { studied: true, studiedVersion: "r2" }],
+  ]);
+  assert.equal(revised.read().contents[key].studiedAt, 1000);
+  adopt("reading", key, 4, { studied: true, studiedAt: 1010, studiedVersion: "r2", lastReadAt: 1000 });
+  assert.equal(revised.read().contents[key].studiedAt, 1010);
+
+  await revised.setStudied(key, false);
+  assert.equal(revised.read().contents[key], undefined);
+  adopt("reading", key, 6, { studied: false, lastReadAt: 1000 });
+  assert.equal(revised.read().contents[key], undefined);
+  assert.equal(JSON.parse(rows.get(revised.storageKey)).contents[key], undefined);
+});
+
+test("edição de metas captura a revisão remota, respeita o formulário e aceita a remoção", async () => {
+  const { open } = fixture();
+  const { sync, adopt, pending } = remoteFixture();
+  const data = (value) => ({ schemaVersion: 1, category: "goal", value });
+  const id = "study-goals";
+  adopt("journey", id, 2, data({ ...emptyGoals, contentsPerWeek: 3, examDate: "2028-02-29" }));
+  const store = open({ sync });
+  const before = store.read();
+  assert.equal(before.goals.examDate, "2028-02-29");
+  adopt("journey", id, 3, data({ ...before.goals, examsPerWeek: 2 }));
+  assert.equal((await store.saveGoals({ examsPerWeek: 5 }, before.goalsRevision)).status, "stale");
+  assert.deepEqual(pending, []);
+  await store.saveGoals(emptyGoals, store.read().goalsRevision);
+  assert.equal(pending[0].command.expectedVersion, 3);
+  assert.deepEqual(pending[0].command.data, data(emptyGoals));
+  assert.deepEqual(store.read().goals, emptyGoals);
+});
+
+test("migra somente a conta atual, preserva versão e não converte ausências em remoções", async () => {
+  const { rows, open } = fixture();
+  const { sync, imports } = remoteFixture();
+  const legacy = {
+    schema: 1,
+    contents: {
+      "s:ec2": { favorite: false, studiedAt: 500, studiedVersion: "r1" },
+      "s:lambda": { favorite: true },
+      "s:s3": { favorite: true },
+      "c:arquitetura": { favorite: true },
+    },
+    goals: { ...emptyGoals, examDate: "2028-02-29" },
+    goalsRevision: 3,
+    lastViewed: { key: "s:s3", at: 800 },
+    remoteWrites: { "favorite:c:arquitetura": true },
+  };
+  const storage = { getItem: (key) => rows.get(key) };
+  rows.set(open().storageKey, JSON.stringify(legacy));
+  rows.set(open({ ownerId: "other" }).storageKey, JSON.stringify({
+    ...legacy, contents: { "f:privado": { favorite: true } },
+  }));
+  await migrateStudyJourney(sync, storage);
+  assert.deepEqual(imports, [
+    { kind: "favorite", id: "s:lambda", data: { active: true } },
+    { kind: "favorite", id: "s:s3", data: { active: true } },
+    { kind: "reading", id: "s:ec2", data: { studied: true, studiedAt: 500, studiedVersion: "r1" } },
+    { kind: "reading", id: "s:s3", data: { lastReadAt: 800 } },
+    { kind: "journey", id: "study-goals", data: { schemaVersion: 1, category: "goal", value: legacy.goals } },
+  ]);
+  assert.deepEqual(JSON.parse(rows.get(open().storageKey)), legacy);
+});
+
+test("após desativar a sincronização, uma desmarcação explícita fica disponível para conciliação", async () => {
+  const { rows, open } = fixture();
+  const { sync, imports } = remoteFixture();
+  const enabled = open({ sync });
+  await enabled.setFavorite("s:sqs", true);
+  await enabled.setStudied("s:sqs", true);
+  const disabled = open();
+  await disabled.setFavorite("s:sqs", false);
+  await disabled.setStudied("s:sqs", false);
+  assert.equal(disabled.read().contents["s:sqs"], undefined);
+
+  await migrateStudyJourney(sync, { getItem: (key) => rows.get(key) });
+  assert.deepEqual(imports, [
+    { kind: "favorite", id: "s:sqs", data: { active: false } },
+    { kind: "reading", id: "s:sqs", data: { studied: false } },
+  ]);
+});
+
+test("fila indisponível registra apenas o fallback local e preserva a remoção já confirmada", async () => {
+  const { rows, open } = fixture();
+  const { sync, adopt, pending } = remoteFixture();
+  sync.enqueue = () => null;
+  const key = "s:sqs";
+  adopt("favorite", key, 2, { active: false });
+  adopt("reading", key, 2, { studied: false });
+  const store = open({ sync });
+
+  assert.equal((await store.setFavorite(key, true)).status, "local-only");
+  assert.equal((await store.setStudied(key, true)).status, "local-only");
+  assert.equal((await store.visit(key)).status, "local-only");
+  assert.equal((await store.saveGoals({ examsPerWeek: 4 }, store.read().goalsRevision)).status, "local-only");
+  assert.equal(store.read().contents[key], undefined, "remoções remotas continuam valendo");
+  assert.deepEqual(pending, []);
+  const fallback = JSON.parse(rows.get(store.storageKey));
+  assert.equal(fallback.contents[key].favorite, true);
+  assert.equal(fallback.contents[key].studiedAt, 1000);
+  assert.equal(fallback.goals.examsPerWeek, 4);
+  assert.deepEqual(fallback.lastViewed, { key, at: 1000 });
 });

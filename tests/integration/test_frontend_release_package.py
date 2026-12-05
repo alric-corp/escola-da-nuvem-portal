@@ -294,7 +294,11 @@ class PackageTests(unittest.TestCase):
 
     def test_config_validation_requires_the_nine_keys_https_and_root_callbacks(self):
         self.assertEqual(fr.validate_config(config(), ORIGIN), config())
+        for enabled in (True, False):
+            candidate = dict(config(), learningSync=enabled)
+            self.assertEqual(fr.validate_config(candidate, ORIGIN), candidate)
         broken = {
+            "flag de aprendizagem não booleana": dict(config(), learningSync="true"),
             "chave faltando": {k: v for k, v in config().items() if k != "region"},
             "chave extra": dict(config(), extra="x"),
             "callback fora da raiz": dict(config(), redirectUri=ORIGIN + "/releases/x/"),

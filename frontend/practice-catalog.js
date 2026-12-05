@@ -91,7 +91,7 @@ function certificationPage(route) {
 
 function examCard(exam, level, model) {
   const path = practiceExamPath(exam), hist = model?.history || [];
-  const active = model?.current && !model.current.completedAt;
+  const active = model?.activeAttempts ? model.activeAttempts.length > 0 : model?.current && !model.current.completedAt;
   const scores = hist.map((attempt) => practiceResult(attempt).percent);
   const action = active ? ["resume", "Continuar simulado"] : ["setup", hist.length ? "Refazer simulado" : "Iniciar simulado"];
   return `<article class="practice-catalog-card practice-exam-card">

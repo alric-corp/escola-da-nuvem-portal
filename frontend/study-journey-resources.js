@@ -15,12 +15,14 @@ const [references, schedule] = await Promise.all([
 export const journeyContent = new Map(Object.entries(references).map(([key, entry]) =>
   [key, { ...entry, key, title: entry.name }]));
 
-export function storedFlashcardSnapshot({ me, certificationId, local, session, locks, memoryOnly }) {
+export function storedFlashcardSnapshot({ me, certificationId, local, session, locks, memoryOnly, sync }) {
   const cards = schedule.filter((card) => card.certification === certificationId);
-  const store = createFlashStorage({ ownerId: me.userId || "local", certificationId, local, session, locks, memoryOnly });
+  const store = createFlashStorage({ ownerId: me.userId || "local", certificationId, local, session, locks, memoryOnly, sync });
+  const progress = store.progress(cards);
+  if (sync && !sync.hasLoaded("flashcard") && !progress.size) return null;
   return {
     cards,
-    progress: store.progress(cards),
+    progress,
     session: store.loadSession(new Map(cards.map((card) => [flashCardKey(card), card]))),
   };
 }

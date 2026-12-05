@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { learningFixture, learner, waitFor } from "./fixtures/learning-browser.mjs";
+import { defaultPracticeExamId } from "../frontend/practice-content.js";
+import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+
+const bank = defaultPracticeExamId;
+const route = "?" + new URLSearchParams({ simulados: "clf-c02/intermediate/" + bank });
+const resume = (id) => id ? `[data-practice-action="resume"][data-practice-value="${id}"]` : '[data-practice-action="resume"]';
+const syncStatus = (page) => page.locator('#learning-sync-status [role="status"]');
+const synced = (page) => waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sincronizado");
+const remote = (fixture, sub, id) => fixture.api(sub, { kind: "attempt", ...(id ? { id } : {}) });
+const action = (page, name, value) => page.locator(`[data-practice-action="${name}"]${value !== undefined ? `[data-practice-value="${value}"]` : ""}`);
+const cachedResult = (page) => page.getByRole("heading", { name: "Resultado da tentativa" });
+const sameTimeLimit = (record) => record.data.deadline - record.data.startedAt === 90 * 60_000;
+
+function legacy({ activeId, completeId, questionIds, answers = {} }) {
+  const model = freshPractice(bank);
+  const start = Date.now() - 60_000;
+  startPractice(model, { mode: "study", shuffle: false, questionIds }, start);
+  model.current.id = completeId;
+  finishPractice(model, start + 1000);
+  startPractice(model, { mode: "study", shuffle: false, questionIds }, start + 2000);
+  Object.assign(model.current, { id: activeId, answers });
+  return model;
+}
+
+test("dois contextos retomam respostas, idioma, ordem e prazo de servidor, inclusive após perda da resposta de criação", async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-resume";
+  await f.control({ fault: { mode: "after", remaining: 1, when: { method: "POST", sub, kind: "attempt", action: "create" } } });
+  const { page: laptop } = await f.open(sub, route);
+  await synced(laptop);
+  await action(laptop, "setup").click();
+  const initialPrompt = laptop.locator("[data-practice-prompt]");
+  await laptop.locator("[data-practice-sync-start]").click();
+  await laptop.locator("[data-practice-sync-wait]").waitFor();
+  assert.equal(await initialPrompt.count(), 0);
+  await initialPrompt.waitFor();
+  const first = (await remote(f, sub)).body.items[0];
+  assert.equal(first.version, 1);
+  assert.ok(sameTimeLimit(first));
+  const requests = (await f.control()).requests.filter(({ sub: who, action }) => who === sub && action === "create");
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].operationId, requests[1].operationId);
+
+  await laptop.locator('[data-practice-option="A"]').check();
+  await action(laptop, "jump", "1").first().click();
+  await action(laptop, "flag").click();
+  await laptop.locator('[data-practice-display="language"]').click();
+  await laptop.locator("#practice-show-time").uncheck();
+  await waitFor(async () => {
+    const { body } = await remote(f, sub, first.id);
+    const { index, timerVisible, contentLanguage, answers, flagged } = body.record.data;
+    return index === 1 && !timerVisible && contentLanguage === "en" &&
+      answers[first.data.questionIds[0]]?.[0] === "A" && flagged.includes(first.data.questionIds[1]);
+  });
+
+  const { page: phone } = await f.open(sub, route);
+  await phone.locator(resume(first.id)).click();
+  assert.equal(await phone.locator("[data-practice-prompt]").getAttribute("lang"), "en");
+  assert.equal(await phone.locator("#practice-clock-region").isHidden(), true);
+  assert.equal(await action(phone, "flag").getAttribute("aria-pressed"), "true");
+  await action(phone, "jump", "0").first().click();
+  assert.equal(await phone.locator('[data-practice-option="A"]').isChecked(), true);
+  await synced(phone);
+
+  await f.control({ advance: 91 * 60_000 });
+  await phone.locator('[data-action="refresh-learning-sync"]').click();
+  await cachedResult(phone).waitFor();
+  const closed = (await remote(f, sub, first.id)).body.record;
+  assert.equal(closed.data.deadline, first.data.deadline);
+  assert.equal(closed.data.completedAt, first.data.deadline);
+  assert.equal(closed.data.status, "expired");
+  assert.equal(closed.data.result.total, closed.data.questionIds.length);
+  assert.equal(closed.data.result.domains.length, 4);
+  await laptop.locator('[data-action="refresh-learning-sync"]').click();
+  await cachedResult(laptop).waitFor();
+});
+
+test("históricos legados de dois aparelhos só são importados após confirmação e as tentativas ativas continuam separadas", async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-legacy";
+  const sourceKey = practiceKey(learner(sub).email, bank);
+  const desktopSource = legacy({ activeId: "legado-desktop-ativo", completeId: "legado-desktop-final", questionIds: [1, 2], answers: { 1: ["A"] } });
+  const mobileSource = legacy({ activeId: "legado-mobile-ativo", completeId: "legado-mobile-final", questionIds: [2, 1], answers: { 2: ["C"] } });
+  const reordered = questionById(2, bank).options.map(({ id }) => id).reverse();
+  mobileSource.current.optionOrder = { 2: reordered };
+  const [desktop, mobile] = await Promise.all([
+    f.open(sub, route, { [sourceKey]: desktopSource }),
+    f.open(sub, route, { [sourceKey]: mobileSource }),
+  ]);
+  await Promise.all([synced(desktop.page), synced(mobile.page)]);
+  assert.deepEqual((await remote(f, sub)).body.items, []);
+  for (const { page } of [desktop, mobile]) {
+    await action(page, "request-legacy-import").click();
+    await page.getByRole("heading", { name: "Este histórico é seu?" }).waitFor();
+    await action(page, "confirm-legacy-import").click();
+  }
+  await waitFor(async () => (await remote(f, sub)).body.items.length === 4);
+  for (const { page } of [desktop, mobile]) await page.locator('[data-action="refresh-learning-sync"]').click();
+  await desktop.page.getByRole("heading", { name: "Escolha uma tentativa para continuar" }).waitFor();
+  assert.equal(await action(desktop.page, "open-result").count(), 2);
+  await desktop.page.locator(resume("legado-mobile-ativo")).click();
+  assert.equal(await desktop.page.locator('[data-practice-option="C"]').isChecked(), true);
+  assert.equal(await desktop.page.locator('[data-practice-item="2"]').count(), 1);
+  assert.deepEqual(await desktop.page.locator('[data-practice-option-id]').evaluateAll((options) =>
+    options.map((option) => option.dataset.practiceOptionId)), reordered);
+  await action(desktop.page, "home").click();
+  await desktop.page.locator(resume("legado-desktop-ativo")).click();
+  assert.equal(await desktop.page.locator('[data-practice-option="A"]').isChecked(), true);
+  const { body } = await remote(f, sub, "legado-desktop-ativo");
+  assert.equal(body.record.data.deadline, desktopSource.current.deadline);
+  assert.deepEqual(JSON.parse(await desktop.page.evaluate((key) => localStorage.getItem(key), sourceKey)), desktopSource);
+  const before = (await f.control()).requests.filter(({ action }) => action === "import").length;
+  await desktop.page.reload();
+  await synced(desktop.page);
+  assert.equal((await f.control()).requests.filter(({ action }) => action === "import").length, before);
+});
+
+test("uma resposta divergente fica no navegador e um patch comprovadamente independente é conciliado", async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-competing";
+  const model = freshPractice(bank);
+  startPractice(model, { mode: "exam", timeLimitMinutes: null, shuffle: false, questionIds: [2] }, Date.now() - 1000);
+  const id = model.current.id;
+  const received = await f.api(sub, null, { kind: "attempt", id, action: "import",
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(model.current) });
+  assert.equal(received.status, 200);
+  const [desktop, mobile] = await Promise.all([f.open(sub, route), f.open(sub, route)]);
+  await Promise.all([desktop.page.locator(resume(id)).click(), mobile.page.locator(resume(id)).click()]);
+
+  // A marcação de revisão do computador não altera o campo de resposta que o celular ainda vê.
+  await action(desktop.page, "flag").click();
+  await waitFor(async () => (await remote(f, sub, id)).body.record.data.flagged.length === 1);
+  await mobile.page.locator('[data-practice-option="A"]').check();
+  await waitFor(async () => {
+    const { data, version } = (await remote(f, sub, id)).body.record;
+    return version === 3 && data.answers[2]?.[0] === "A" && data.flagged.includes(2);
+  });
+  await synced(mobile.page);
+
+  // O computador ainda via a resposta vazia. Uma edição dessa mesma questão não pode substituir a mais nova.
+  await desktop.page.locator('[data-practice-option="B"]').click();
+  const conflict = desktop.page.locator("[data-practice-attempt-conflict]");
+  await conflict.waitFor();
+  await conflict.locator("summary").click();
+  assert.match(await conflict.textContent(), /Neste navegador: B · Sincronizada: A/);
+  assert.deepEqual((await remote(f, sub, id)).body.record.data.answers, { 2: ["A"] });
+});
+
+
+test("uma tentativa local pode ser promovida após voltar online com o mesmo prazo e as respostas", async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-local-promotion";
+  const { page, context } = await f.open(sub, route);
+  await synced(page);
+  await context.setOffline(true);
+  await waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sem conexão");
+  await action(page, "setup").click();
+  await action(page, "start-local").click();
+  await page.locator('[data-practice-option="A"]').check();
+  const local = await page.evaluate(() => JSON.parse(
+    localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("avanca.practice-owned.v1."))),
+  ));
+  assert.ok(local.deadline > local.startedAt);
+  assert.deepEqual((await remote(f, sub)).body.items, []);
+  await context.setOffline(false);
+  await action(page, "sync-local-attempt").click();
+  await synced(page);
+  const saved = (await remote(f, sub, local.id)).body.record;
+  assert.equal(saved.data.deadline, local.deadline);
+  assert.deepEqual(saved.data.answers, local.answers);
+  const { page: elsewhere } = await f.open(sub, route);
+  await elsewhere.locator(resume(local.id)).click();
+  assert.equal(await elsewhere.locator('[data-practice-option="A"]').isChecked(), true);
+});
+
+test("com a sincronização desativada, um e-mail vinculado a outro sub conserva o histórico antigo isolado", async (t) => {
+  const f = await learningFixture(t, { enabled: false });
+  const sub = "reassigned-email-owner";
+  const email = learner(sub).email;
+  const sourceKey = practiceKey(email, bank);
+  const old = legacy({ activeId: "original-active", completeId: "original-history", questionIds: [1, 2] });
+  const context = await f.context(sub, { [sourceKey]: old });
+  await context.addInitScript(({ key }) => localStorage.setItem(key, "original-sub"), {
+    key: `avanca.practice-owner.v1.${encodeURIComponent(email)}`,
+  });
+  const page = await context.newPage();
+  await page.goto(f.origin + "/" + route);
+  await action(page, "setup").waitFor();
+  assert.equal(await action(page, "open-result").count(), 0);
+  assert.equal(await page.locator(resume()).count(), 0);
+  await action(page, "setup").click();
+  await action(page, "start").click();
+  assert.equal(await page.locator("[data-practice-prompt]").isVisible(), true);
+  const [retained, privateRecord] = await page.evaluate(({ sourceKey, sub, bank }) => [
+    JSON.parse(localStorage.getItem(sourceKey)),
+    JSON.parse(localStorage.getItem(`avanca.practice-sub.v1.${sub}.${bank}`)),
+  ], { sourceKey, sub, bank });
+  assert.deepEqual(retained, old);
+  assert.notEqual(privateRecord.current.id, old.current.id);
+  assert.deepEqual(privateRecord.history, []);
+  await page.reload();
+  await page.locator(resume()).waitFor();
+  assert.equal(await action(page, "open-result").count(), 0);
+});
+
+test("uma expiração precoce não é repetida antes do prazo confirmado e pode ser encerrada depois", async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-expiry-clock";
+  const model = freshPractice(bank);
+  startPractice(model, { mode: "exam", shuffle: false, questionIds: [2] }, Date.now() - 89 * 60_000);
+  const id = model.current.id;
+  const posted = await f.api(sub, null, { kind: "attempt", id, action: "import",
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(model.current) });
+  assert.equal(posted.status, 200);
+  const context = await f.context(sub);
+  const page = await context.newPage();
+  await page.clock.install({ time: Date.now() });
+  await page.goto(f.origin + "/" + route);
+  await page.locator(resume(id)).click();
+  await synced(page);
+  await page.clock.fastForward(61_000);
+  const expiryPosts = async () => (await f.control()).requests.filter(({ action }) => action === "expire");
+  await waitFor(async () => (await expiryPosts()).some(({ status }) => status === 409));
+  await page.clock.runFor(2_000);
+  assert.deepEqual((await expiryPosts()).map(({ status }) => status), [409]);
+  await f.control({ advance: 61_000 });
+  await page.clock.fastForward(16_000);
+  await page.locator('[data-action="refresh-learning-sync"]').click();
+  await cachedResult(page).waitFor();
+  assert.deepEqual((await expiryPosts()).map(({ status }) => status), [409, 200]);
+  assert.equal((await remote(f, sub, id)).body.record.data.completedAt, model.current.deadline);
+});

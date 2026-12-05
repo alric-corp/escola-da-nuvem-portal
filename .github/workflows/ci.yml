@@ -39,9 +39,7 @@ jobs:
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
       - name: Verifica a projeção dos bancos de simulados
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$BASE_SHA"
+        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$(git rev-parse HEAD^1)"
       - name: Testes do backend
         run: python -m unittest discover -s backend
       - name: Testes de integração (Moto, sem AWS real)
@@ -85,19 +83,19 @@ jobs:
       - name: Baixa o Chromium do Playwright
         timeout-minutes: 5
         run: npx playwright install chromium
-      - name: Constrói o frontend e roda os testes de navegador
-        run: npm run test:browser
       # Reutiliza npm ci e o Chromium acima; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
       - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
         run: python3 tests/contracts/stale_mutations.py
       - name: Mutações de lifecycle do Feedback e dos rascunhos (C7.5, sem AWS real)
         run: python3 tests/contracts/lifecycle_mutations.py
-      # As mutações da release usam Moto e o Chromium acima (uma delas roda a suíte de navegador da release).
-      # O setup-python vem depois das mutações anteriores, que continuam no python3 do sistema.
+      # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Constrói o frontend e roda os testes de navegador
+        run: npm run test:browser
+      # As mutações da release usam o mesmo Moto e Chromium.
       - name: Mutações da pipeline de release do frontend (Moto e Chromium locais, sem AWS real)
         run: python tests/contracts/release_mutations.py
 

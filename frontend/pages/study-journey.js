@@ -154,7 +154,7 @@ function performancePanel(certification, levels, exams, history, filters) {
       <h2 id="study-journey-performance-title">Desempenho nos simulados</h2>
       ${actionLink({ area: "practice", path: certification.id }, "Explorar simulados")}
     </div>
-    ${statList([
+    ${exams.available === false ? "<p>O progresso dos simulados está indisponível agora.</p>" : statList([
       ["Simulados distintos concluídos", exams.distinct],
       ["Tentativas concluídas", exams.completed],
       ["Tentativas em andamento", exams.active.length],
@@ -168,7 +168,7 @@ function performancePanel(certification, levels, exams, history, filters) {
       </li>`).join("")}</ul></details>` : ""}
     ${exams.active.length ? `<details class="study-journey-disclosure"><summary>Tentativas em andamento</summary>
       <ul class="study-journey-list">${exams.active.map((attempt) => `<li>
-        ${actionLink({ area: "practice", path: attempt.path, entry: "resume" }, attempt.title)}
+        ${actionLink({ area: "practice", path: attempt.path, entry: "resume", resultId: attempt.id }, attempt.title)}
         <span>${e(modeLabels[attempt.mode])} · ${e(attempt.difficultyTitle)}</span>
       </li>`).join("")}</ul></details>` : ""}
     <div class="study-journey-charts">${modes.map(([mode]) => insights(exams.byMode[mode], mode)).join("")}</div>
@@ -264,7 +264,7 @@ export function readingActions({ ref, studied, favorite, available = true, statu
   </div>`;
 }
 
-export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision } = {}) {
+export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false } = {}) {
   const { certification, recommendations, flashcards, exams, history, library, levels, goals, goalProgress } = model;
   return `<div class="study-journey">
     <header class="study-journey-header">
@@ -282,6 +282,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     </div>
     <p class="study-journey-note"${storageWarning ? ' role="status"' : ""}>${storageWarning ?
       "O armazenamento da jornada está indisponível. As marcações e metas desta conta ficam nesta aba durante a sessão." :
-      "O progresso de estudo fica neste navegador. Limpar os dados do site remove o histórico local."}</p>
+      syncing ? "O progresso confirmado fica disponível na sua conta. As alterações pendentes ficam neste navegador." :
+        "O progresso de estudo fica neste navegador. Limpar os dados do site remove o histórico local."}</p>
   </div>`;
 }

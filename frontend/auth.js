@@ -14,6 +14,15 @@ export function session() {
     return null;
   }
 }
+// A API valida o JWT. O sub local só evita enviar dados de uma fila sob
+// outro token quando a sessão muda em outra aba ou durante a renovação.
+export function sessionSubject(auth = session()) {
+  try {
+    const encoded = auth?.accessToken.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    const subject = JSON.parse(atob(encoded)).sub;
+    return typeof subject === "string" && subject ? subject : null;
+  } catch { return null; }
+}
 export function clearSession() {
   localStorage.removeItem(key);
   localStorage.removeItem(flowKey);

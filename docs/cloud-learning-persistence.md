@@ -1,8 +1,8 @@
 # Cloud Learning Persistence V1 · CLF-C02
 
-Base da OP 2 `12f28987cb292411149b2403dd08f484bcbc1e15` (`alric-corp/main`). A branch entrega persistência e contratos de sincronização. O adaptador do navegador entra após a integração da Minha Jornada de Estudos.
+A integração Full Stack parte da `main` em `d54a62540eec3ce237a911c5b2bdfb2b21ca37f8`, que contém a Jornada do PR #43, e reutiliza a fundação de persistência de `60c70439c00340b75d68e82f391110b4f6744a61`. A API sincroniza o progresso CLF-C02 da conta confirmada no portal.
 
-## Contrato para a OP 1
+## Contrato integrado
 
 Use `GET` e `POST /learning/clf-c02/progress` com o access token do portal. A conta remota é o `sub` Cognito (`/me.userId`). O cadastro legado por e-mail é lido no navegador autenticado. O OpenAPI especifica os requests, respostas e limites. [Domínio OpenAPI](../openapi/src/domains/learning.yaml) · [Schemas](../openapi/src/components/learning.yaml)
 
@@ -11,10 +11,10 @@ Use `GET` e `POST /learning/clf-c02/progress` com o access token do portal. A co
 | `attempt` | ID já usado no simulado local, ou ID estável gerado uma vez para a tentativa nova | `create`, `patch`, `finalize`, `expire`, `discard`, `import`. A versão do banco é seu `bankId` publicado e fica fixada na criação. |
 | `flashcard` | `<cardId>.v<versão editorial>` | `review` recebe `{rating}`. `import` recebe `{rating, stage, reviewedAt, dueAt, count}`, com datas em milissegundos Unix. |
 | `favorite` | Identidade estável do conteúdo | `set` e `import` recebem `{active: boolean}`. O valor `false` registra a remoção. |
-| `reading` | Identidade estável do conteúdo | `set` aceita `studied`, `lastReadAt` ou ambos. `import` exige `studied`. `studied: false` registra a desmarcação. O horário recente preservado em `set` é monotônico. |
-| `journey` | Identidade estável de uma meta ou preferência individual | `set` e `import` recebem `{schemaVersion, category, value}`. `category` é `goal` ou `preference` e `value: null` registra a remoção. |
+| `reading` | Identidade estável do conteúdo | `set` aceita `studied`, `studiedVersion` e `lastReadAt`. O servidor define `studiedAt` ao marcar uma conclusão ou substituir a versão editorial. `studied: false` apaga a data e a versão da marcação e mantém a consulta. `import` preserva datas e versões válidas. |
+| `journey` | `study-goals` para o formulário da Jornada | `set` e `import` recebem `{schemaVersion: 1, category: 'goal', value}`. `value` contém `flashcardsPerDay`, `contentsPerWeek`, `examsPerWeek` e `examDate`. Limpar um campo grava `null`. Os quatro campos são atualizados juntos sob a revisão do formulário. |
 
-No adaptador, derive referências de conteúdo dos identificadores editoriais, como `s:<slug>`, `f:<id>` e `c:<grupo>` usados pela Biblioteca. Concilie esses mapeamentos com as chaves finais da Jornada. A OP 1 define IDs de metas e preferências, unidades e períodos, regras para recomendações e seleção do histórico recente. A forma semântica de cada valor depende dessa implementação. O mapa provisório tem até 12 chaves e aceita somente escalares limitados. Guarde apenas os parâmetros da meta ou preferência. A API mantém um registro por meta ou preferência, com valores limitados e versionados. A recomendação diária pode ser calculada a partir dos registros sincronizados. [Referências da Biblioteca](../frontend/pages/aws-library.js)
+A Jornada reutiliza as referências editoriais `s:<slug>`, `f:<id>` e `c:<grupo>` e seu repositório local original. O indicador semanal usa `studiedAt`, e a lista de leitura usa `lastReadAt`. Abrir uma ficha altera somente a última consulta. Uma versão semântica nova pode invalidar a marcação antiga sem alterar favorito ou última consulta. Registros booleanos do contrato anterior permanecem legíveis e uma marcação sem data fica fora dos totais semanais. A versão atual preserva os indicadores, as recomendações e as três metas numéricas de 1 a 999, além da data ISO local da certificação. [Jornada e regras de cálculo](minha-jornada-estudos-clf-c02.md)
 
 Para ler um registro, envie `?kind=flashcard&id=...`. A resposta contém `record` e `serverTime`. Para listar, envie `?kind=flashcard&limit=20` e repasse `nextCursor` na próxima chamada. O padrão é 20 e o máximo, 50. Cada página entrega `items`, `nextCursor` e `serverTime`. Um cursor nulo encerra a lista. Cada registro tem `kind`, `id`, `version`, `updatedAt` e `data`. A paginação é posicional por tipo e cada página tem leitura forte. Uma sequência de páginas pode incluir mudanças concorrentes. Recarregue as páginas para detectar inserções anteriores ao cursor e aplique respostas por versão de registro.
 
@@ -33,7 +33,7 @@ Toda gravação usa JSON UTF-8 com até 32 KiB. Gere um UUID v4 ou v5 em minúsc
 
 O recibo traz `operationId`, `kind`, `id`, `version`, `updatedAt` e `outcome` (`applied` ou `unchanged`). Use-o para confirmar a fila e consulte o registro quando a interface precisar do estado calculado. Erros de validação exigem corrigir o payload. Trate `401` como sessão inválida, `403` como sessão sem escopo, `404` como registro ausente, `409` como conflito e `413` como excesso de tamanho. Em `409`, consulte o código de erro e, quando presente, `currentVersion`. Para conflitos, leia o estado atual, apresente divergências relevantes e crie outra operação após conciliar a intenção com a versão lida.
 
-Mantenha uma fila durável por conta e certificação com os estados pendente, confirmado e conflito. Envie operações dependentes do mesmo registro em ordem e preserve o UUID e o payload após timeout, falha transitória ou resposta perdida. Um recibo reentregue pode ter versão anterior à já apresentada. Aplique respostas apenas à conta que as originou e mantenha a maior versão vista por registro. Depois de 30 dias, revalide a versão atual e a intenção antes de reenviar uma operação pendente. Use Web Locks quando disponíveis para coordenar a fila entre abas. A API protege as gravações de processos e dispositivos independentes.
+O adaptador usa chaves `avanca.learning-sync.v1.<sub>.clf-c02` no armazenamento do navegador para manter revisões confirmadas, fila e confirmações de migração. Ele pagina na abertura, atualiza após reconexão, ao voltar à aba com intervalo de 45 segundos ou sob solicitação, e consulta o registro individual após receber o recibo. Registros e recibos antigos não reduzem a versão observada. As operações dependentes do mesmo item aguardam a revisão anterior. O retry usa espera exponencial com variação, mantendo UUID e payload originais diante de uma falha ambígua. Um conflito explícito deixa o rascunho disponível. A visita que muda apenas `lastReadAt` pode ser reaplicada com a revisão atual, e o simulado pode reaplicar uma edição isolada comprovadamente compatível com as respostas e marcações remotas. A fila de uma conta permanece local ao sair. O transporte cancela a requisição e compara o `sub` confirmado com o do token antes de enviar. [Adaptador](../frontend/learning-sync.js) · [Transporte](../frontend/api.js)
 
 ## O que existe na base
 
@@ -44,7 +44,7 @@ Mantenha uma fila durável por conta e certificação com os estados pendente, c
 | API e infraestrutura | Terraform produz as rotas HTTP a partir do bundle `openapi/portal.yaml`. As fontes editáveis ficam em `openapi/src/`. O empacotamento existente usa ZIP de Python. A região `us-east-1` consta na descrição de produção e nas variáveis Terraform. [OpenAPI modular](../openapi/README.md) · [Implantação existente](../infra/DEPLOYMENT.md) |
 | Simulados | Cada simulado guarda uma tentativa atual e até 20 conclusões no `localStorage`, usando o e-mail normalizado. A ordem das questões, o prazo absoluto, as respostas e as marcações são persistidos. A ordem das alternativas vem do banco. O resultado é recalculado ao consultar o histórico. O registro legado tem o ID do simulado, sem versão de release separada. O código consulta a gravação mais recente antes da expiração, com outras edições mantidas em memória por aba e gravadas sem Web Lock. [Motor](../frontend/practice.js) · [Persistência no navegador](../frontend/handlers/practice.js) |
 | Flashcards | Uma revisão por cartão e versão editorial fica no `localStorage` pelo `sub`, contendo avaliação, estágio, datas, contador e token da revisão. O token e Web Locks por chave evitam gravações desatualizadas no mesmo navegador. Sem Web Locks, a avaliação usa memória. A fila de uma sessão fica em `sessionStorage` da aba. O painel reage a eventos de armazenamento, foco e atualização periódica. Nenhum TTL de revisão é aplicado pelo código. [Persistência de Flashcards](../frontend/aws-flashcards-storage.js) · [Eventos entre abas](../frontend/app.js) |
-| Jornada e Biblioteca | A base contém catálogo e navegação da Biblioteca, com vínculos editoriais à aprendizagem integrada. O armazenamento de metas, favoritos e leitura da OP 1 ainda precisa ser conciliado. [Página da Biblioteca](../frontend/pages/aws-library.js) |
+| Jornada e Biblioteca | O PR #43 introduziu favoritos, data e versão de estudo, última consulta, metas e revisão do formulário em `avanca.study-journey.v1:<sub codificado>:clf-c02`. O cálculo de metas e recomendações continua na Jornada. [Persistência local da Jornada](../frontend/study-journey-storage.js) |
 
 ## Arquitetura e modelo DynamoDB
 
@@ -76,13 +76,45 @@ Em `flashcard/review`, avaliações `missed`, `hard` e `recalled` preservam o al
 
 ## Importação de dados do navegador
 
-1. Depois de confirmar `/me`, leia somente os espaços locais da conta atual. Use o e-mail verificado normalizado para simulados e o `sub` para Flashcards. Pause em demonstração, visualização como aluno ou quando a origem da chave for incerta. O e-mail legado não comprova por si só a propriedade de dados em navegador compartilhado ou após reatribuição de e-mail. Preserve esses dados localmente até confirmar a origem. Guarde a fila pendente sob `sub`, inclusive ao trocar de conta.
+1. O adaptador confirma `/me` e usa o `sub` nas chaves de Flashcards e Jornada. Para o histórico de simulados legado por e-mail, o aluno confirma a origem no navegador e a vincula ao `sub` sob Web Lock. Origem incerta ou vínculo a outro `sub` mantém a importação pausada. A sessão de demonstração e a visualização administrativa ficam fora desse fluxo.
 2. Para simulados, leia `avanca.practice.<email codificado>` no `clf-c02-65-v1` e a variante `.exam.<examId codificado>` nos demais. Extraia `current` e `history`, valide e una cópias idênticas pelo ID. Na mesma importação, priorize o snapshot concluído sobre o rascunho da mesma tentativa. Derive `bankVersion` do banco publicado que corresponde ao ID legado. Resolva as antigas omissões de `timeLimitMinutes` como 90 para prazo não nulo e `null` para prazo nulo. Preserve início, prazo, respostas, ordem, conclusão e sinal de expiração. Reproduza a ordem legada das alternativas pelo banco correspondente. O resultado é reconstruído com o catálogo fixado. Um banco desconhecido exige manter o original local e identificar a revisão antes de insistir na importação.
 3. Para Flashcards, leia `avanca.flashcards.v1.<sub codificado>.<certificação codificada>.<cardId>.v<versão>`. Preserve as versões antigas ainda disponíveis no navegador, incluindo `reviewedAt`, `dueAt`, estágio e contador. Converta o payload para o esquema remoto e valide o intervalo de revisão. A fila transitória de uma sessão fica local.
 4. Envie `import` por entidade, com `expectedVersion: 0`, UUID estável no diário local e confirmação por entidade. Em conta vazia, IDs distintos de dispositivos diferentes formam a união dos históricos. Um registro equivalente confirma a importação sem duplicá-lo. Diferenças no mesmo ID retornam conflito e permanecem acessíveis no dispositivo. Preserve o original até receber confirmação e conferir o registro remoto. Uma importação parcial mantém os registros locais pendentes.
-5. Favoritos, leitura e metas entram pelo mesmo fluxo quando a OP 1 publicar suas chaves. O adaptador deve preservar remoções conhecidas, inclusive quando o aparelho remoto já gravou um tombstone. Para divergências, mostre local e remoto lado a lado. Horário e contador ajudam a entender a diferença. A decisão de reaplicar uma intenção exige a versão atual e uma ação explícita. Uma tentativa terminal conserva seu resultado. Se dois snapshots concluídos divergirem, mantenha a cópia local disponível para revisão ou exportação e preserve o ID original. Uma avaliação divergente de Flashcard conserva o agendamento remoto até uma nova avaliação legítima.
+5. Jornada e Biblioteca importam marcadores positivos, desmarcações registradas explicitamente, a última consulta disponível e o formulário com revisão local maior que zero. A ausência de uma chave não gera uma remoção. Uma remoção já sincronizada prevalece sobre uma cópia antiga. A revisão de conflitos permite adotar o estado sincronizado explicitamente. Tentativas concluídas conservam o resultado associado ao ID, e uma avaliação divergente de Flashcard preserva o agendamento confirmado até uma nova avaliação legítima.
 
 `attempt/import` aceita os campos de criação mais `index`, `answers`, `checked`, `flagged`, `startedAt`, `deadline`, `completedAt` e `timedOut`. Um prazo legado precisa coincidir com o início e a duração registrados. Uma tentativa importada ainda ativa cujo prazo já passou torna-se expirada pelo relógio do servidor. Um histórico concluído preserva datas válidas. Registros externos só entram na partição do próprio solicitante.
+
+
+## Procedimento de implantação e ativação
+
+O plano de 5 de dezembro de 2026 consultou o estado de produção com as variáveis vigentes, em `us-east-1`, sem gravá-lo. O primeiro plano com o arquivo local propunha excluir a role e a política do operador de recuperação manual. A comparação foi refeita preservando o ARN configurado na relação de confiança em produção. O plano corrigido tem **11 criações, 6 atualizações, 0 destruições e 0 substituições**. Um plano equivalente da `main` contém 1 criação e as mesmas 6 atualizações, com os mesmos valores. São diferenças preexistentes de ACM, hashes de pacotes Lambda e configuração de entrega SES. A sincronização acrescenta apenas estes dez recursos.
+
+| Área | Recursos adicionais |
+| --- | --- |
+| Armazenamento | Tabela DynamoDB de progresso, com TTL dos recibos e PITR de 35 dias |
+| Execução e acesso | Lambda ARM64, role, política da role e grupo próprio de logs |
+| HTTP API existente | Integração Lambda, duas rotas autenticadas e duas permissões de invocação limitadas ao método e caminho |
+
+O ZIP de aprendizagem leva o handler, validação, persistência e projeção de correção. O pacote acadêmico continua separado. Revise as mudanças anteriores da `main` como parte da aprovação da infraestrutura. [Plano de operação do repositório](../infra/README.md)
+
+1. Na revisão aprovada, confirme a conta AWS, a configuração do backend S3 e o arquivo de variáveis de produção, incluindo o operador de recuperação manual vigente. Gere e revise um plano novo com o procedimento abaixo. Trate diferenças acadêmicas ou de SES em relação ao plano de base como bloqueadoras para este rollout até a revisão do Owner. Guarde o plano em armazenamento privado.
+2. Após aprovação explícita, implante o plano de backend revisado. Confira a tabela, o PITR, a Lambda e as duas rotas com JWT e `portal/access`. Verifique que as duas rotas recusam chamada anônima e que uma conta de teste autenticada consegue ler e gravar exclusivamente seu próprio progresso. A publicação do frontend e o smoke estático não atestam essa etapa.
+3. A configuração pública omite `learningSync` por padrão e também aceita `false`. Depois de verificar o backend produtivo, defina `"learningSync": true` em `FRONTEND_CONFIG_JSON` do ambiente aprovado. Use o fluxo de publicação versionada para mudança de configuração, com `allow_config_change`, e confirme a release ativa. Valide Jornada, Flashcards e retomada de simulado com duas sessões da conta de teste. O PR preserva os quatro checks e o fluxo automático de publicação pós-merge. [Runbook de releases](../infra/FRONTEND-RELEASES.md)
+
+```sh
+terraform -chdir=infra/terraform init -backend-config=backend.hcl
+terraform -chdir=infra/terraform validate
+terraform -chdir=infra/terraform plan -out=learning-full-stack.tfplan
+terraform -chdir=infra/terraform show learning-full-stack.tfplan
+```
+
+Para rollback, publique a configuração anterior com `learningSync` omitido ou falso ou reative a release anterior compatível, pelo runbook aprovado. Preserve a tabela DynamoDB, o PITR, as versões de bancos e as chaves locais. Pausar o frontend suspende a fila. Ao reativar, as operações pendentes voltam com os mesmos UUIDs, e registros criados enquanto a sincronização esteve desligada passam pela importação e suas regras de conflito. O histórico remoto pode ficar temporariamente oculto na interface local durante a pausa. A versão anterior não precisa ler o diário da nova para conservar o progresso.
+
+## Operação offline e evidências
+
+A interface exibe processamento, pendências, desconexão, indisponibilidade ou conflito. As alterações são registradas enquanto os recursos da página e o armazenamento estão acessíveis. Login, conteúdo ainda não carregado e confirmação de um novo prazo remoto dependem de conexão. Um simulado pode começar explicitamente neste navegador e ser promovido com o prazo original ou enviado após concluir. A promoção pausa a edição local enquanto a versão remota é confirmada. Em tentativas já remotas, respostas que chegarem após a expiração ficam pendentes de conciliação. Uma avaliação offline de Flashcard é provisória até receber o agendamento calculado pelo servidor.
+
+Os testes Playwright usam contextos com armazenamentos independentes e compartilham o handler real de aprendizagem em uma instância local do Moto. Exercitam retomada, concorrência, conta nova, legado local, migração repetida, progresso remoto, paginação, perda de resposta após commit e troca de conta. Os testes unitários completam a cobertura de importação parcial, respostas fora de ordem e logout com requisição pendente. O plano de leitura consultou a AWS. A execução das rotas produtivas é verificada na etapa de implantação aprovada. [Jornada](../tests/learning-journey-browser.mjs) · [Simulados](../tests/learning-practice-browser.mjs) · [Flashcards](../tests/learning-sync-flashcards-browser.mjs) · [Isolamento](../tests/learning-sync-browser.mjs)
 
 ## Retenção, exclusão e recuperação
 
@@ -106,18 +138,18 @@ Preços de lista para `us-east-1` (N. Virginia), consultados em 4 de dezembro de
 
 Hipóteses por aluno ativo em 20 dias de estudo no mês
 
-- 200 GET, 300 POST e 80 preflights CORS atendidos pelo HTTP API, com 500 invocações Lambda de 100 ms e 256 MiB cada.
-- 200 páginas de até 24 KiB com 6 RRU fortes cada, mais duas leituras de até 4 KiB por POST (estado e recibo). Total de 1.800 RRU.
+- 200 GET de listagem, 300 GET de confirmação, 300 POST e 80 preflights CORS atendidos pelo HTTP API, com 800 invocações Lambda de 100 ms e 256 MiB cada.
+- 200 páginas de até 24 KiB com 6 RRU fortes cada, mais duas leituras de até 4 KiB por POST (estado e recibo). Uma leitura de até 4 KiB confirma cada POST. Total de 2.100 RRU.
 - 240 atualizações de estado de até 1 KiB e 60 de até 4 KiB, com recibos de até 1 KiB. Cada transação duplica as unidades de cada escrita. Total de `240×4 + 60×10 = 1.560 WRU`. Conflitos e retries podem acrescentar consumo. [Capacidade de transações](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html#transaction-apis-capacity-management)
 - 1 MiB médio de armazenamento por aluno, já contando a massa retida e os recibos ativos. PITR usa o mesmo volume médio. A hipótese cresce com o histórico e a frequência de gravações.
 - 1 KiB de log Lambda por invocação e 0,25 KiB de log API por requisição. Armazenamento constante aproximado pela ingestão mensal × 20% após compressão × 14/30 dias.
-- 24 KiB em cada resposta GET e 1 KiB em cada POST. A transferência faturada pode cair com a franquia compartilhada de internet. [Franquia de saída da AWS](https://aws.amazon.com/about-aws/global-infrastructure/global-network/faqs/)
+- 24 KiB por listagem e 1 KiB por resposta de confirmação ou POST. A transferência faturada pode cair com a franquia compartilhada de internet. [Franquia de saída da AWS](https://aws.amazon.com/about-aws/global-infrastructure/global-network/faqs/)
 
 | Alunos | API Gateway | Lambda | Leituras | Escritas | Armazenamento | PITR | Logs | Saída | Total/mês |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 50 | 0,029 | 0,013 | 0,011 | 0,049 | 0,012 | 0,010 | 0,015 | 0,022 | **0,16** |
-| 100 | 0,058 | 0,027 | 0,023 | 0,098 | 0,024 | 0,020 | 0,031 | 0,044 | **0,32** |
-| 500 | 0,290 | 0,133 | 0,113 | 0,488 | 0,122 | 0,098 | 0,155 | 0,219 | **1,62** |
-| 1.000 | 0,580 | 0,267 | 0,225 | 0,975 | 0,244 | 0,195 | 0,309 | 0,438 | **3,23** |
+| 50 | 0,044 | 0,021 | 0,013 | 0,049 | 0,012 | 0,010 | 0,024 | 0,023 | **0,20** |
+| 100 | 0,088 | 0,043 | 0,026 | 0,097 | 0,024 | 0,020 | 0,049 | 0,046 | **0,39** |
+| 500 | 0,440 | 0,213 | 0,131 | 0,487 | 0,122 | 0,098 | 0,245 | 0,232 | **1,97** |
+| 1.000 | 0,880 | 0,427 | 0,263 | 0,975 | 0,244 | 0,195 | 0,489 | 0,463 | **3,94** |
 
 Totais arredondados após a soma. O mês de importação depende da quantidade de registros locais e dos conflitos entre dispositivos. Cada registro importado segue a mesma cobrança de gravação da operação regular. O custo de backups inclui PITR contínuo. Restauração eventual tem cobrança separada de US$ 0,15 por GiB na mesma região. [Preços de backup e restauração](https://aws.amazon.com/dynamodb/pricing/)

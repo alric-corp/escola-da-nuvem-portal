@@ -33,7 +33,8 @@ export async function frontendRoutes(url = new URL("frontend/api.js", root)) {
         const parameters = args[1].split(",").map((s) => s.trim()).filter(Boolean);
         const inputs = parameters.map((parameter) => {
           if (parameter === "body" || parameter === "filters") return {};
-          if (parameter === "cursor") return undefined;
+          if (parameter === "cursor" || parameter === "options") return undefined;
+          if (group === "learning" && ["kind", "id"].includes(parameter)) return "attempt";
           assert(["code", "userId", "feedbackId", "attachmentId"].includes(parameter), "Review new API argument: " + parameter);
           // The public dispatcher/Terraform name is id; the existing JS argument is feedbackId.
           const publicName = group === "adminFeedback" && name === "setStatus" && parameter === "feedbackId" ? "id" : parameter;

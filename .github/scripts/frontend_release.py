@@ -135,10 +135,13 @@ def validate_public_origin(origin: str) -> str:
 
 
 def validate_config(config, public_origin: str) -> dict:
-    """Configuração pública do frontend: as 9 chaves do output frontend_config, coerentes com o ambiente."""
+    """Configuração pública do frontend e ativação opcional da sincronização."""
     validate_public_origin(public_origin)
-    if not isinstance(config, dict) or sorted(config) != sorted(CONFIG_KEYS):
-        raise ReleaseError(f"A configuração precisa ter exatamente as chaves {list(CONFIG_KEYS)}.")
+    required = set(CONFIG_KEYS)
+    if not isinstance(config, dict) or not required <= config.keys() <= required | {"learningSync"}:
+        raise ReleaseError(f"A configuração exige as chaves {list(CONFIG_KEYS)} e aceita learningSync.")
+    if "learningSync" in config and type(config["learningSync"]) is not bool:
+        raise ReleaseError("learningSync precisa ser booleano.")
     region = config["region"]
     rules = {
         "region": r"[a-z]{2}-[a-z]+-\d",
