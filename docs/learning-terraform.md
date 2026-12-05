@@ -12,6 +12,8 @@ A raiz [`infra/terraform-learning`](../infra/terraform-learning/) gerencia a apr
 
 A raiz de aprendizagem recebe os IDs aprovados da HTTP API, do authorizer, do user pool e do app client. O plano consulta a API e usa `GetResource` do AWS Cloud Control para ler o authorizer e o stage. O plano é bloqueado se a API divergir do ambiente, o authorizer divergir do issuer, audience ou cabeçalho esperado, ou o stage estiver sem implantação automática. O bundle OpenAPI precisa declarar as duas rotas com a integração, a segurança e o escopo definidos. Cognito, API, CORS e stage continuam sob gestão da raiz acadêmica. [AWS Cloud Control API GetResource](https://docs.aws.amazon.com/cloudcontrolapi/latest/APIReference/API_GetResource.html)
 
+O DynamoDB autoriza cada item da transação pela ação e pela chave da partição. A política restringe `PutItem` a `TransactWriteItems` por `dynamodb:EnclosingOperation`. `ConditionCheckItem` é uma permissão exclusiva de `TransactWriteItems` e sua condição IAM usa as chaves de partição permitidas. Confirme a autorização no smoke da Lambda implantada antes de ativar a sincronização. [Chaves de condição do DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html) · [Ações e chaves suportadas](https://docs.aws.amazon.com/service-authorization/latest/reference/list_dynamodb.html)
+
 A publicação futura de uma nova API, authorizer, app client ou user pool exige revisão coordenada dos dois planos e atualização dos IDs aprovados. As rotas pertencem ao state de aprendizagem. Se o diagnóstico encontrar recursos de aprendizagem em outro state ou recursos órfãos na AWS, interrompa a operação e reconcilie a propriedade antes de prosseguir.
 
 ## Comparação com o plano integral anterior

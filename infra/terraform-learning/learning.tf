@@ -95,9 +95,8 @@ resource "aws_iam_role_policy" "learning" {
         Action   = ["dynamodb:ConditionCheckItem"]
         Resource = aws_dynamodb_table.learning.arn
         Condition = {
-          "ForAnyValue:StringEquals" = { "dynamodb:EnclosingOperation" = ["TransactWriteItems"] }
-          "ForAllValues:StringLike"  = { "dynamodb:LeadingKeys" = ["USER#*#CERT#CLF-C02", "CONTROL#CLF-C02"] }
-          "Null"                     = { "dynamodb:LeadingKeys" = "false" }
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*#CERT#CLF-C02", "CONTROL#CLF-C02"] }
+          "Null"                    = { "dynamodb:LeadingKeys" = "false" }
         }
       },
       {

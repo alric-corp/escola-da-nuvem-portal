@@ -114,10 +114,9 @@ run "learning_routes" {
       && toset(jsondecode(aws_iam_role_policy.learning.policy).Statement[0].Action) == toset(["dynamodb:GetItem", "dynamodb:Query"])
       && toset(jsondecode(aws_iam_role_policy.learning.policy).Statement[1].Action) == toset(["dynamodb:PutItem"])
       && toset(jsondecode(aws_iam_role_policy.learning.policy).Statement[2].Action) == toset(["dynamodb:ConditionCheckItem"])
-      && alltrue([for i in [1, 2] : (
-        jsondecode(aws_iam_role_policy.learning.policy).Statement[i].Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == ["TransactWriteItems"]
-        && jsondecode(aws_iam_role_policy.learning.policy).Statement[i].Condition["Null"]["dynamodb:LeadingKeys"] == "false"
-      )])
+      && jsondecode(aws_iam_role_policy.learning.policy).Statement[1].Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == ["TransactWriteItems"]
+      && toset(keys(jsondecode(aws_iam_role_policy.learning.policy).Statement[2].Condition)) == toset(["ForAllValues:StringLike", "Null"])
+      && alltrue([for i in [1, 2] : jsondecode(aws_iam_role_policy.learning.policy).Statement[i].Condition["Null"]["dynamodb:LeadingKeys"] == "false"])
       && jsondecode(aws_iam_role_policy.learning.policy).Statement[1].Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["USER#*#CERT#CLF-C02"]
       && toset(jsondecode(aws_iam_role_policy.learning.policy).Statement[2].Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]) == toset(["USER#*#CERT#CLF-C02", "CONTROL#CLF-C02"])
       && jsondecode(aws_iam_role_policy.learning.policy).Statement[3].Resource == "${aws_cloudwatch_log_group.learning.arn}:*"
