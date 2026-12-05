@@ -1,0 +1,123 @@
+"""Progress types and transitions other than exam attempts."""
+
+from learning_validation import (
+    LearningError, MAX_INTEGER, MAX_TIME, fields, integer, require, token,
+)
+
+
+ACTIONS = {
+    "attempt": ("create", "patch", "finalize", "expire", "discard", "import"),
+    "flashcard": ("review", "import"),
+    "favorite": ("set", "import"),
+    "reading": ("set", "import"),
+    "journey": ("set", "import"),
+}
+FLASHCARD_KEY = r"[a-z0-9-]{1,100}\.v[1-9][0-9]{0,9}"
+RATINGS = ("missed", "hard", "recalled")
+STAGES = (1, 3, 7, 14, 30, 60, 90)
+DAY = 86_400_000
+
+
+def valid_id(kind, value):
+    return token(value) and (kind != "flashcard" or token(value, FLASHCARD_KEY))
+
+
+def review_delay(stage, rating):
+    # Same schedule as frontend/aws-flashcards.js. Values are Unix milliseconds.
+    if rating == "missed":
+        return 600_000
+    if rating == "hard":
+        return DAY // 2 if stage < 0 else STAGES[stage] * (DAY // 2)
+    return STAGES[stage] * DAY
+
+
+def validate_flashcard(action, data):
+    if action == "review":
+        fields(data, ("rating",))
+        require(data["rating"] in RATINGS)
+        return
+    fields(data, ("rating", "stage", "reviewedAt", "dueAt", "count"))
+    rating, stage = data["rating"], data["stage"]
+    require(rating in RATINGS and integer(stage, -1, len(STAGES) - 1))
+    require(rating != "missed" or stage == -1)
+    require(rating != "recalled" or stage >= 0)
+    require(integer(data["reviewedAt"], 1, MAX_TIME) and integer(data["dueAt"], 1, MAX_TIME))
+    require(data["dueAt"] == data["reviewedAt"] + review_delay(stage, rating))
+    require(integer(data["count"], 1))
+
+
+def validate_reading(action, data):
+    fields(data, ("studied",) if action == "import" else (), ("studied", "lastReadAt"))
+    require(bool(data))
+    require("studied" not in data or type(data["studied"]) is bool)
+    require("lastReadAt" not in data or integer(data["lastReadAt"], 1, MAX_TIME))
+
+
+def journey_scalar(value):
+    return type(value) is bool or integer(value, -2_147_483_648, 2_147_483_647) or token(
+        value, r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}",
+    )
+
+
+def validate_journey(data):
+    fields(data, ("schemaVersion", "category", "value"))
+    require(integer(data["schemaVersion"], 1, 2_147_483_647))
+    require(data["category"] in ("goal", "preference"))
+    value = data["value"]
+    if isinstance(value, dict):
+        require(len(value) <= 12 and all(
+            token(key, r"[a-zA-Z][a-zA-Z0-9_-]{0,31}") and journey_scalar(item)
+            for key, item in value.items()
+        ))
+        return
+    require(value is None or journey_scalar(value))
+
+
+def validate(kind, action, data):
+    if kind == "attempt":
+        import learning_attempts
+        return learning_attempts.validate(action, data)
+    if kind == "flashcard":
+        validate_flashcard(action, data)
+    elif kind == "favorite":
+        fields(data, ("active",))
+        require(type(data["active"]) is bool)
+    elif kind == "reading":
+        validate_reading(action, data)
+    else:
+        validate_journey(data)
+    return data
+
+
+def transition(kind, action, data, current, now):
+    if kind == "attempt":
+        import learning_attempts
+        return learning_attempts.transition(action, data, current, now)
+    if kind == "flashcard" and action == "review":
+        previous = current or {"stage": -1, "reviewedAt": 0, "count": 0}
+        rating = data["rating"]
+        stage = previous["stage"]
+        if rating == "missed":
+            stage = -1
+        elif rating == "recalled":
+            stage = min(len(STAGES) - 1, stage + 1)
+        reviewed_at = max(now, previous["reviewedAt"])
+        due_at = reviewed_at + review_delay(stage, rating)
+        count = previous["count"] + 1
+        if count > MAX_INTEGER or due_at > MAX_TIME:
+            raise LearningError(409, "review_limit")
+        return {"rating": rating, "stage": stage, "reviewedAt": reviewed_at, "dueAt": due_at, "count": count}
+    if kind == "flashcard":
+        # Browsers may have clock skew. Keep the legacy timestamp within a bounded margin.
+        require(data["reviewedAt"] <= now + 300_000, "invalid_review_time")
+    if kind == "reading":
+        require(data.get("lastReadAt", 0) <= now + 300_000, "invalid_read_time")
+        if action == "set":
+            reading = {**(current or {"studied": False}), **data}
+            if current and current.get("lastReadAt", 0) > reading.get("lastReadAt", 0):
+                reading["lastReadAt"] = current["lastReadAt"]
+            return reading
+    if kind == "journey" and current:
+        if data["category"] != current["category"] or data["schemaVersion"] < current["schemaVersion"]:
+            raise LearningError(409, "journey_schema_conflict")
+    return data

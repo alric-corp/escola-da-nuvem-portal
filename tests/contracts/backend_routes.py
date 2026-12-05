@@ -126,5 +126,25 @@ def extract(source):
     return sorted(routes, key=lambda r: (r["path"], r["method"]))
 
 
+def extract_learning(source):
+    module = ast.parse(source)
+    functions = {node.name: node for node in module.body if isinstance(node, ast.FunctionDef)}
+    handler = functions["handler"]
+    dispatch = next(branch for branch in handler.body if isinstance(branch, ast.If))
+    routes = []
+    while isinstance(dispatch, ast.If):
+        (route,) = values(dispatch.test, "route")
+        verb, path = route.split(" ", 1)
+        assert verb in ("GET", "POST") and path.startswith("/"), route
+        (assignment,) = dispatch.body
+        assert isinstance(assignment, ast.Assign) and assignment.targets[0].id == "operation"
+        target = assignment.value.id
+        assert target in functions and target != "handler", target
+        routes.append({"method": verb, "path": path, "handler": "learning." + target})
+        (dispatch,) = dispatch.orelse
+    assert isinstance(dispatch, ast.Return), "Learning dispatch must reject other routes"
+    return routes
+
+
 if __name__ == "__main__":
-    print(json.dumps(extract(Path(sys.argv[1]).read_text())))
+    print(json.dumps(extract(Path(sys.argv[1]).read_text()) + extract_learning(Path(sys.argv[2]).read_text())))

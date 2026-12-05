@@ -38,6 +38,10 @@ jobs:
       - run: npm ci
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
+      - name: Verifica a projeção dos bancos de simulados
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$BASE_SHA"
       - name: Testes do backend
         run: python -m unittest discover -s backend
       - name: Testes de integração (Moto, sem AWS real)
@@ -135,13 +139,17 @@ jobs:
         run: python3 ../../tests/contracts/terraform_mutations.py
       - name: Transições e mutações do alias manual (mocks, sem AWS real)
         run: python3 ../../tests/contracts/manual_alias_transitions.py
-      - name: Pacote das Lambdas sem o cache do pytest
+      - name: Verifica separação e conteúdo dos pacotes das Lambdas
         run: |
-          pacote=$(unzip -Z1 .build/identity.zip)
-          echo "$pacote"
-          grep -qx 'portal.py' <<< "$pacote"
-          if grep -E '(^|/)\.pytest_cache(/|$)' <<< "$pacote"; then
-            echo "O cache do pytest entrou no pacote das Lambdas." >&2
+          identity=$(unzip -Z1 .build/identity.zip)
+          learning=$(unzip -Z1 .build/learning.zip)
+          grep -qx 'portal.py' <<< "$identity"
+          for file in learning.py learning_attempts.py learning_exam_catalog.json learning_records.py learning_store.py learning_validation.py; do
+            grep -Fxq "$file" <<< "$learning"
+          done
+          if grep -Eq '(^|/)(\.pytest_cache|__pycache__)(/|$)' <<< "$identity"$'\n'"$learning" ||
+            grep -Eq '^(test_)?learning' <<< "$identity" || grep -Eq '^(test_|portal\.py$)' <<< "$learning"; then
+            echo "Um pacote inclui arquivos de testes ou do outro domínio." >&2
             exit 1
           fi
 

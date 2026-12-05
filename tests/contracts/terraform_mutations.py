@@ -81,7 +81,8 @@ def main():
     assert native.count(marker) == 1
     mock_setup = native.split(marker)[0]
     assert 'mock_provider "aws"' in mock_setup and 'mock_provider "archive"' in mock_setup
-    route_hash = 'sha256(jsonencode(sort(concat([aws_apigatewayv2_route.me.route_key], keys(aws_apigatewayv2_route.portal)))))'
+    academic_keys = '[for key in keys(aws_apigatewayv2_route.portal) : key if !contains(keys(local.learning_routes), key)]'
+    route_hash = 'sha256(jsonencode(sort(concat([aws_apigatewayv2_route.me.route_key], ' + academic_keys + '))))'
 
     def change(part):
         return replace_once(original, block, part)
@@ -121,6 +122,14 @@ def main():
     cases.append(("K_http_methods", change(block + extra), 40,
                   'alltrue([for method in ["PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] : contains(keys(aws_apigatewayv2_route.portal), "${method} /cohorts/{code}/api2-${lower(method)}")])',
                   False, False))
+    learning_path = path_item(original, "/learning/clf-c02/progress").split("    post:\n", 1)[0]
+    for name, before, after in (
+        ("L_learning_public", security, "      security: []\n"),
+        ("M_learning_scope", scopes, ""),
+        ("N_learning_target", "      x-portal-integration: learning\n", ""),
+    ):
+        changed_learning = replace_once(learning_path, before, after)
+        cases.append((name, replace_once(original, learning_path, changed_learning), 35, None, True, False))
 
     entry_name = "openapi/src/portal.yaml"
     domain_name = "openapi/src/domains/cohorts.yaml"
@@ -217,10 +226,10 @@ def main():
                 if guard:
                     body += "  expect_failures = [aws_apigatewayv2_route.me, aws_apigatewayv2_route.portal]\n"
                 else:
-                    body += assertion("length(local.routes) == " + str(count) + " && length(aws_apigatewayv2_route.portal) == " + str(count - 1), "Unexpected route count")
+                    body += assertion("length(local.routes) == " + str(count + 2) + " && length(" + academic_keys + ") == " + str(count - 1), "Unexpected route count")
                     body += assertion(condition, "Mutation was not reflected in evaluated resources")
                     body += assertion('aws_apigatewayv2_route.me.route_key == "GET /me" && !contains(keys(aws_apigatewayv2_route.portal), "GET /me")', "Historical me address changed")
-                    body += assertion('alltrue([for route in concat([aws_apigatewayv2_route.me], values(aws_apigatewayv2_route.portal)) : route.target == "integrations/integration-test" && route.api_id == "api-test" && (route.authorization_type == "JWT" ? route.authorizer_id == "authorizer-test" : route.authorizer_id == null)])', "Environment integration or authorizer changed")
+                    body += assertion('alltrue([for route in concat([aws_apigatewayv2_route.me], values(aws_apigatewayv2_route.portal)) : route.target == (contains(keys(local.learning_routes), route.route_key) ? "integrations/learning-integration-test" : "integrations/integration-test") && route.api_id == "api-test" && (route.authorization_type == "JWT" ? route.authorizer_id == "authorizer-test" : route.authorizer_id == null)])', "Environment integration or authorizer changed")
                 body += "}\n"
                 (module / "tests" / "mutation.tftest.hcl").write_text(body)
                 result = run("mutation.tftest.hcl")
@@ -233,7 +242,8 @@ def main():
                 print(label + ": PASS" + (" (guard refused the invalid contract)" if guard else " (evaluated resources verified)"), flush=True)
     finally:
         assert {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources} == hashes, "Original sources changed"
-    print(str(passed) + " mutation scenarios passed (11 direct bundle + 9 regenerated source); " + str(rejected) + " expected baseline rejections; original SHA-256 unchanged")
+    print(f"{passed} mutation scenarios passed ({len(cases)} direct bundle + {len(source_cases)} regenerated source); "
+          f"{rejected} expected baseline rejections; original SHA-256 unchanged")
 
 
 if __name__ == "__main__":

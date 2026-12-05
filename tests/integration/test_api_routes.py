@@ -2,7 +2,7 @@
 
 A API-2 remove a lista manual HCL. Terraform valida seus próprios valores
 avaliados em routes.tftest.hcl. Este teste amplia a comparação antiga de
-operações de turma para todas as 35 operações e seus handlers.
+operações de turma para todas as 37 operações e seus handlers.
 """
 import json
 import pathlib
@@ -12,7 +12,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "contracts"))
-from backend_routes import extract  # stdlib AST, compartilhado com os testes Node
+from backend_routes import extract, extract_learning  # stdlib AST, compartilhado com os testes Node
 
 
 class GatewayContractTests(unittest.TestCase):
@@ -23,8 +23,9 @@ class GatewayContractTests(unittest.TestCase):
         )
         published = json.loads(result.stdout)
         actual = extract((ROOT / "backend" / "portal.py").read_text())
+        actual += extract_learning((ROOT / "backend" / "learning.py").read_text())
         key = lambda row: (row["method"], row["path"])
-        self.assertEqual(len(published), 35)
+        self.assertEqual(len(published), 37)
         self.assertEqual(len(published), len({key(r) for r in published}))
         self.assertEqual(len(actual), len({key(r) for r in actual}))
         self.assertEqual(

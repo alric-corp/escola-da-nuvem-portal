@@ -58,7 +58,7 @@ export function validateStructure(contract) {
     assert.match(op.operationId ?? "", /^[A-Za-z][A-Za-z0-9]*$/, "Missing or invalid operationId");
     assert(!ids.has(op.operationId), "Duplicate operationId: " + op.operationId);
     ids.add(op.operationId);
-    assert.match(op["x-portal-backend-operation"] ?? "", /^(Portal\.[a-z_]+|class_report)$/);
+    assert.match(op["x-portal-backend-operation"] ?? "", /^(Portal\.[a-z_]+|learning\.[a-z_]+|class_report)$/);
     assert(op.tags?.length && op.tags.every((tag) => tags.has(tag)), "Undeclared operation tag");
     const parameters = [...(item.parameters ?? []), ...(op.parameters ?? [])].map((p) => resolve(contract, p));
     assert.equal(new Set(parameters.map((p) => p.in + ":" + p.name)).size, parameters.length, "Duplicate parameter");

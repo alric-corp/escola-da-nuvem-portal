@@ -55,7 +55,8 @@ export async function frontendRoutes(url = new URL("frontend/api.js", root)) {
 }
 
 export function backendRoutes(path = new URL("backend/portal.py", root)) {
-  const result = spawnSync("python3", [fileURLToPath(new URL("backend_routes.py", import.meta.url)), fileURLToPath(path)], { encoding: "utf8" });
+  const result = spawnSync("python3", [fileURLToPath(new URL("backend_routes.py", import.meta.url)), fileURLToPath(path),
+    fileURLToPath(new URL("backend/learning.py", root))], { encoding: "utf8" });
   assert.equal(result.status, 0, "Backend route extraction failed:\n" + result.stderr);
   return JSON.parse(result.stdout).map((route) => ({ ...route, signature: signature(route.method, route.path) }));
 }
