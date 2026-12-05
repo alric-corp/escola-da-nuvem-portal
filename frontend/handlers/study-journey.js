@@ -118,7 +118,8 @@ export function content() {
       attempt && !attempt.completedAt && attempt.deadline > now ? [attempt.deadline] : [])),
   ...[...scheduledReviews.values()].flatMap(({ dueAt }) => dueAt > now ? [dueAt] : []));
   const hasHistory = [...models.values()].some(({ history }) => history.length);
-  const attemptsKnown = !current.sync || current.sync.hasLoaded("attempt") ||
+  const attemptHistoryReady = !current.sync || current.sync.hasLoaded("attempt");
+  const attemptsKnown = attemptHistoryReady ||
     [...models.values()].some(({ current, activeAttempts, history }) => current || activeAttempts?.length || history.length);
   const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
     (current.sync.hasLoaded("reading") && current.sync.hasLoaded("favorite"));
@@ -131,7 +132,7 @@ export function content() {
   });
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
-    goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync),
+    goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady,
     goalsExpanded: $("#study-journey-edit-goals")?.open,
     evidenceExpanded: $("#study-journey-evidence")?.open,
   });
