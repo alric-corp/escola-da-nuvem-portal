@@ -2,6 +2,7 @@
 // (nunca AWS, Cognito ou Canvas). Cobre o que a tela promete: escopo, módulos com régua de cobertura, linhas em vez de
 // cartões, situação por forma/cor/texto, filtros e busca intactos, marca do filtro ativo, estados, texto a 200%, zoom,
 // teclado e contorno de foco lido nos pixels, sem rolagem lateral nem controle recortado.
+import { selectAcademic, academicButton } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -94,7 +95,7 @@ async function open({ width = 1440, height = 900, text = 1, data = () => report(
   return { context, page, errors, control };
 }
 async function toActivities(page) {
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+  await selectAcademic(page, "Minhas atividades");
   await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
 }
 const clipped = (page, scope) => page.evaluate((scope) => {
@@ -131,7 +132,7 @@ test("B1: a expansão vale só para Minhas atividades do aluno; o histórico tem
   assert.equal(await page.locator(".student-activities").count(), 1);
   assert.match(await page.locator(".layout").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
   assert.match(await page.locator(".student-activities .page-heading h1").evaluate((el) => getComputedStyle(el).fontFamily), /^Inter, system-ui/);
-  await page.getByRole("button", { name: "Meu histórico", exact: true }).click();
+  await selectAcademic(page, "Meu histórico");
   await page.getByRole("heading", { name: "Meu histórico", level: 1 }).waitFor();
   assert.equal(await page.locator(".student-activities").count(), 0);
   // Expansão 2: Meu histórico tem o próprio escopo (.student-history, seção 32), não o de Minhas atividades.
@@ -520,9 +521,9 @@ test("B10: com erro, Minhas atividades mantém título, turma, mensagem, Tentar 
   control.mode = "error";
   await page.locator('.student-activities [data-action="refresh-report"]').click();
   await alert.waitFor();
-  await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+  await selectAcademic(page, "Meu desempenho");
   await page.locator("[role=alert]").first().waitFor();
-  await page.getByRole("button", { name: "Minhas atividades", exact: true }).focus();
+  await (await academicButton(page, "Minhas atividades")).focus();
   await page.keyboard.press("Enter");
   await page.locator(".student-activities [role=alert]").waitFor();
   assert.deepEqual(await page.evaluate(() => [document.activeElement.id, [...document.querySelectorAll("main h1")].map((h) => h.textContent)]), ["main-content", ["Minhas atividades"]]);

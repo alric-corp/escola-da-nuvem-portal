@@ -171,8 +171,9 @@ test("A2: os destinos do admin cabem sem sobreposição nem corte, na ordem, em 
 test("A3: o contorno de foco dos itens da barra inferior aparece inteiro (pixels), sem sair da tela", async () => {
   for (const o of [{ role: "admin", width: 320, height: 640 }, { role: "admin", width: 320, height: 640, text: 2 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const { context, page } = await open(o);
-    const count = await page.locator(".sidebar nav .nav-item").count();
-    await page.locator(".sidebar nav .nav-item").first().focus();
+    const visible = page.locator(".sidebar nav .nav-item:visible");
+    const count = await visible.count();
+    await visible.first().focus();
     // O primeiro item recebe foco programático; os demais vêm pelo Tab, na ordem.
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
@@ -259,16 +260,16 @@ test("A6: o degradê acima da barra é de no máximo 16 px e não apaga indicado
   }
 });
 
-test("A7: o menu do aluno preserva rótulos de 12 px inteiros em até duas linhas de itens", async () => {
+test("A7: a barra do aluno preserva cinco rótulos legíveis numa linha de destinos", async () => {
   for (const [width, height] of [[320, 640], [375, 812], [390, 844]]) {
     const { context, page } = await open({ width, height });
-    const items = await page.locator(".sidebar nav .nav-item").evaluateAll((els) => els.map((el) => {
+    const items = await page.locator(".sidebar nav .nav-item:visible").evaluateAll((els) => els.map((el) => {
       const short = el.querySelector(".nav-short"), s = getComputedStyle(short), r = el.getBoundingClientRect();
       return { text: short.textContent, font: parseFloat(s.fontSize), lines: Math.round(short.getBoundingClientRect().height / parseFloat(s.lineHeight)), top: Math.round(r.top) };
     }));
-    assert.equal(items.length, 8);
+    assert.equal(items.length, 5);
     for (const i of items) assert.ok(i.font >= 12 && i.lines === 1, `${width}px: "${i.text}" com ${i.font} px em ${i.lines} linha(s)`);
-    assert.equal(new Set(items.map((i) => i.top)).size, 2, `${width}px: oito destinos em duas linhas, sem espremer os rótulos`);
+    assert.equal(new Set(items.map((i) => i.top)).size, 1, `${width}px: cinco destinos numa linha, sem espremer os rótulos`);
     await context.close();
   }
 });
@@ -306,7 +307,7 @@ test("A8: o espaço no fim da página e o recuo do foco acompanham a altura real
 test("um aviso libera a barra fixa e muda de posição quando encobre o controle focado", async () => {
   const { context, page, errors } = await open({ width: 390, height: 844 });
   try {
-    const guide = page.getByRole("button", { name: "Guia do curso", exact: true });
+    const guide = page.getByRole("button", { name: "Biblioteca AWS", exact: true });
     await guide.focus();
     await page.evaluate(async () => {
       const { notice } = await import("./ui.js");

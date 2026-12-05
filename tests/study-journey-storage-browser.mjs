@@ -117,9 +117,11 @@ test("Favoritos e leitura explícita acompanham outra aba, sobrevivem a reload e
 test("Metas compartilham o progresso entre abas e rejeitam a gravação de um rascunho desatualizado", async (t) => {
   const { page, context } = await open(t);
   await page.goto(origin + journeyPath);
+  await page.getByText("Editar metas", { exact: true }).click();
   await goal(page).waitFor();
   const other = await context.newPage();
   await other.goto(origin + journeyPath);
+  await other.getByText("Editar metas", { exact: true }).click();
   await goal(other).waitFor();
   await goal(page).fill("18");
   await save(page).click();
@@ -127,6 +129,7 @@ test("Metas compartilham o progresso entre abas e rejeitam a gravação de um ra
   assert.equal((await persisted(page)).goals.flashcardsPerDay, 18);
   await other.reload();
   await other.waitForFunction(() => document.querySelector('[name="flashcardsPerDay"]')?.value === "18");
+  await other.getByText("Editar metas", { exact: true }).click();
   await goal(other).fill("12");
   await goal(page).fill("20");
   await save(page).click();

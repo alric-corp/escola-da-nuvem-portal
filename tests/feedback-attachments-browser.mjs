@@ -1,6 +1,7 @@
 // Teste isolado com API e S3 fictícios. Nunca acessa dados AWS reais.
 // Anexos do feedback: prévia local, validação, envio direto ao S3 (presigned POST), conclusão,
 // falha parcial com nova tentativa, "Meus feedbacks" e detalhe do admin.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -111,7 +112,7 @@ try {
     // Aluno: seleção, validação local, envio completo e falha parcial com nova tentativa.
     {
       const { context, page, api } = await open("student", width);
-      await page.getByRole("button", { name: "Feedback", exact: true }).click();
+      await selectAcademic(page, "Feedback");
       await page.getByRole("heading", { name: "Ajude a melhorar a plataforma" }).waitFor();
       const attachments = page.locator(".fb-attachments");
       assert.match(await attachments.innerText(), /Você pode adicionar até 3 imagens PNG, JPEG ou WebP de até 5 MB cada\./);
@@ -210,7 +211,7 @@ try {
   {
     const { context, page, api } = await open("student");
     api.duplicate = true;
-    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    await selectAcademic(page, "Feedback");
     await pick(page, addButton(page), image("esqueci.png", "image/png"));
     await fillForm(page);
     await page.getByRole("button", { name: "Enviar feedback" }).click();
@@ -238,7 +239,7 @@ try {
   const fileCount = (page, n) => page.waitForFunction((count) => document.querySelectorAll(".fb-file").length === count, n);
   const openForm = async () => {
     const opened = await open("student");
-    await opened.page.getByRole("button", { name: "Feedback", exact: true }).click();
+    await selectAcademic(opened.page, "Feedback");
     await opened.page.getByRole("heading", { name: "Ajude a melhorar a plataforma" }).waitFor();
     await exposeState(opened.page);
     await spyUrls(opened.page);
@@ -339,7 +340,7 @@ try {
   // Card: fechar e reabrir a galeria; envio pelo card com falha e depois com sucesso.
   {
     const { context, page, api } = await open("student");
-    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    await selectAcademic(page, "Feedback");
     const card = page.locator(".feedback-list .feedback-card").first();
     await card.waitFor();
     await exposeState(page);

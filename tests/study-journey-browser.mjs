@@ -46,6 +46,13 @@ const plan = (page) => page.getByRole("region", { name: "O que estudar hoje" });
 const history = (page, mode) => page.locator(`[data-study-history-mode="${mode}"]`);
 const score = (page, mode) => history(page, mode).locator("header .study-journey-result-value");
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+const openEvidence = (page) => page.getByText("Evidências por domínio", { exact: true }).click();
+const hasLabelFocus = async (page, label) => {
+  // Uma recarga assíncrona pode substituir o nó entre resolver o Locator e avaliá-lo.
+  // Compare o controle atual associado ao rótulo e o foco na mesma leitura.
+  const id = await page.getByLabel(label, { exact: true }).getAttribute("id");
+  return page.evaluate((targetId) => document.activeElement === document.getElementById(targetId), id);
+};
 
 async function capture(page, name) {
   const folder = process.env.STUDY_JOURNEY_EVIDENCE;
@@ -124,13 +131,13 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.ok(!requested.some((url) => url.includes("study-journey-resources.js") || url.endsWith("schedule.json")));
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).press("Enter");
-  await plan(page).getByRole("link", { name: "Abrir atividade" }).waitFor();
+  await plan(page).getByRole("link", { name: "Ler conteúdo" }).waitFor();
   assert.match(page.url(), /\?jornada=clf-c02/);
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 28", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("226", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("Disponíveis", { exact: true }).isVisible());
   assert.ok(requested.some((url) => url.endsWith("schedule.json")));
   assert.ok(!requested.some((url) => url.endsWith("deck.json") || url.endsWith("learning-index.json")));
   assert.ok(await fits(page));
@@ -140,15 +147,18 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
   await page.goto(journey());
-  await plan(page).getByText("Tentativa em andamento · questão 3 de 65.").waitFor();
-  await plan(page).getByText("1 cartão está disponível para revisar.").waitFor();
-  await plan(page).getByText("Relacionado a 1 erro nos últimos 30 dias.", { exact: true }).first().waitFor();
+  await plan(page).getByText(/Prática em andamento · questão 3 de 65/).waitFor();
+  await plan(page).getByText("1 cartão chegou ao horário de revisão.").waitFor();
+  await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  assert.equal(await plan(page).locator(".button.primary").count(), 1);
+  assert.equal(await plan(page).locator(".study-journey-plan-list li").count(), 2);
+  await capture(page, "jornada-desktop-claro");
+  await openEvidence(page);
   assert.match(await score(page, "study").innerText(), /33%.*1 de 3 ques/);
   assert.match(await score(page, "exam").innerText(), /100%.*2 de 2 ques/);
-  assert.ok(await history(page, "study").getByRole("heading", { name: "Por domínio" }).isVisible());
+  assert.ok(await page.locator(".study-journey-domain-evidence").isVisible());
   assert.ok((await history(page, "study").locator("header").innerText()).includes("1 incompleta"));
   assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).current.completedAt, example.expiredKey), null);
-  await capture(page, "jornada-desktop-claro");
   if (process.env.STUDY_JOURNEY_EVIDENCE) {
     await page.getByRole("heading", { name: "Histórico disponível" }).evaluate((node) => node.scrollIntoView());
     await capture(page, "jornada-desempenho-desktop");
@@ -178,18 +188,123 @@ test("Jornada no celular com teclado, tema do sistema e fonte ampliada", async (
   assert.ok(await fits(page));
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const mode = page.getByLabel("Modo", { exact: true });
+  await openEvidence(page);
   await mode.focus();
   await page.keyboard.press("Tab");
-  assert.ok(await page.getByLabel("Dificuldade", { exact: true }).evaluate((el) => el === document.activeElement));
+  assert.ok(await hasLabelFocus(page, "Dificuldade"));
   await page.keyboard.press("Shift+Tab");
   await mode.selectOption("study");
-  assert.ok(await mode.evaluate((el) => el === document.activeElement));
+  assert.ok(await hasLabelFocus(page, "Modo"));
   await page.getByLabel("Aparência").selectOption("light");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   assert.ok(await fits(page));
   await page.getByLabel("Aparência").selectOption("system");
   await plan(page).getByRole("heading", { name: "O que estudar hoje" }).evaluate((title) => title.scrollIntoView({ block: "start" }));
   await capture(page, "jornada-mobile-320-escuro");
+});
+
+test("no celular a folha da turma é modal, devolve o foco e preserva o acesso acadêmico por teclado", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844 });
+  await page.goto(journey());
+  const menu = page.getByRole("navigation", { name: "Menu principal" });
+  const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
+  await trigger.waitFor();
+  assert.deepEqual(await menu.getByRole("button").evaluateAll((buttons) => buttons.map((item) => item.getAttribute("aria-label") || item.querySelector(".nav-label")?.textContent)),
+    ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards", "Minha turma"]);
+  const rows = await menu.getByRole("button").evaluateAll((buttons) => new Set(buttons.map((item) => Math.round(item.getBoundingClientRect().top))).size);
+  assert.equal(rows, 1);
+  await trigger.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Minha turma" });
+  await sheet.waitFor();
+  assert.equal(await sheet.evaluate((dialog) => dialog.matches(":modal")), true);
+  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(":focus").getAttribute("data-view"), "overview");
+  for (const view of ["activities", "history", "course-guide", "feedback"]) {
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator(":focus").getAttribute("data-view"), view);
+  }
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").innerText(), "Fechar");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.equal(await sheet.getByRole("button", { name: "Fechar", exact: true }).evaluate((button) => document.activeElement === button), true);
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+  assert.equal(await trigger.evaluate((node) => document.activeElement === node && node.matches(":focus-visible")), true);
+  await trigger.press("Enter");
+  await sheet.getByRole("button", { name: "Guia do curso", exact: true }).click();
+  await page.getByRole("heading", { name: "Guia do curso", exact: true }).waitFor();
+  assert.ok(await fits(page));
+  await page.goBack();
+  await plan(page).waitFor();
+  await menu.getByRole("button", { name: "Flashcards", exact: true }).click();
+  await page.getByRole("heading", { name: "Flashcards AWS", exact: true }).waitFor();
+  assert.match(page.url(), /biblioteca=clf-c02(?:%2F|\/)flashcards/);
+  assert.equal(await menu.getByRole("button", { name: "Flashcards", exact: true }).getAttribute("aria-current"), "page");
+});
+
+test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
+  await page.goto(journey());
+  const trigger = page.getByRole("button", { name: "Minha turma", exact: true });
+  await trigger.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Minha turma", exact: true });
+  await sheet.waitFor();
+  for (const view of ["overview", "activities", "history", "course-guide", "feedback"]) {
+    const focused = page.locator(":focus");
+    assert.equal(await focused.getAttribute("data-view"), view);
+    assert.ok(await focused.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      const dialog = button.closest("dialog").getBoundingClientRect();
+      return bounds.left >= dialog.left && bounds.right <= dialog.right &&
+        bounds.top >= dialog.top && bounds.bottom <= dialog.bottom && button.matches(":focus-visible");
+    }), `foco de ${view} inteiro dentro da folha`);
+    await page.keyboard.press("Tab");
+  }
+  assert.equal(await page.locator(":focus").innerText(), "Fechar");
+  assert.ok(await fits(page));
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+  assert.equal(await trigger.evaluate((button) => button === document.activeElement), true);
+});
+
+test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e paginação A–Z com foco", async (t) => {
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2, scheme: "dark" });
+  await page.goto(origin + prefix + "?biblioteca=clf-c02");
+  const library = page.locator("#aws-library-discovery");
+  await library.waitFor();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await library.getByText("Ver percurso completo", { exact: true }).click();
+  assert.equal(await library.locator("#aws-discovery-start-path li").count(), 8);
+  await library.getByText("Tecnologia e serviços da nuvem", { exact: true }).click();
+  await library.getByText(/3\.6 · Identificar serviços AWS de armazenamento/).click();
+  assert.ok(await library.locator('[id="aws-task-3.6"]').getByRole("link", { name: /Classes de armazenamento do S3/ }).isVisible());
+  const search = library.getByLabel("Buscar na Biblioteca", { exact: true });
+  await search.fill("filas de mensagens");
+  const sqs = library.getByRole("link", { name: "Amazon Simple Queue Service (SQS)", exact: true });
+  await sqs.waitFor();
+  const row = sqs.locator("xpath=ancestor::li[1]");
+  await row.getByText("11 questões relacionadas", { exact: true }).waitFor();
+  assert.ok(await row.locator('img[src$="/services/sqs.svg"]').isVisible());
+  assert.ok(await fits(page));
+  await sqs.click();
+  await page.getByRole("button", { name: "Favoritar", exact: true }).click();
+  await page.getByRole("button", { name: "Marcar como estudado", exact: true }).click();
+  await page.goBack();
+  await search.fill("");
+  const favorites = library.getByRole("checkbox", { name: "Favoritos", exact: true });
+  const unread = library.getByRole("checkbox", { name: "Não estudados", exact: true });
+  await favorites.check();
+  await sqs.waitFor();
+  await unread.check();
+  assert.equal(await sqs.count(), 0);
+  await library.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+  await library.getByRole("button", { name: "A–Z", exact: true }).click();
+  const entries = library.locator("#aws-discovery-page-list a[data-aws-discovery-ref]");
+  assert.equal(await entries.count(), 24);
+  await library.getByRole("button", { name: /Mostrar mais serviços/ }).press("Enter");
+  assert.equal(await entries.count(), 48);
+  assert.equal(await entries.nth(24).evaluate((entry) => entry === document.activeElement && entry.matches(":focus-visible")), true);
+  assert.ok(await fits(page));
 });
 
 test("Fundamento e comparação registram leitura por chave canônica e permitem desmarcar", async (t) => {

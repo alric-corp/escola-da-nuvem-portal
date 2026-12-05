@@ -2,6 +2,7 @@
 // AWS, Cognito ou Canvas. Um teste por item aprovado: V1 contorno do <main>, V2 papéis de cor, V3 primeira atividade
 // na primeira tela, V4 cobertura em régua segmentada, V5 médias no celular, V6 linhas de atividade, V7 quebras e
 // marcador, V10 turma fora do resumo.
+import { selectAcademic, academicButton } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -165,11 +166,11 @@ test("V1: sem moldura de foco no <main> do piloto; destino do foco (C7.1) e cont
   now = await focus();
   assert.deepEqual([now.tag, now.text, now.outline, now.width], ["BUTTON", "Ver minhas atividades", "solid", "3px"]);
   // Troca de tela pelo teclado: o foco vai para o h1 de cada tela (C7.1), como antes.
-  await page.locator('.nav-item[data-view="activities"]').focus();
+  await (await academicButton(page, "Minhas atividades")).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
   assert.deepEqual([(await focus()).tag, (await focus()).text], ["H1", "Minhas atividades"]);
-  await page.locator('.nav-item[data-view="overview"]').focus();
+  await (await academicButton(page, "Meu desempenho")).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
   assert.deepEqual([(await focus()).tag, (await focus()).text], ["H1", "Bom ter você aqui, Maria."]);
@@ -509,7 +510,7 @@ test("V13: no cartão \"Seu resumo\", texto e ícone do botão (inteiro, sem ser
       assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".summary-overview .button"), center), `${id}: o centro do botão é o botão`);
       await page.mouse.click(...center);
       await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
-      await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+      await selectAcademic(page, "Meu desempenho");
       await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
       await page.locator(".student-home .summary-overview .button").focus();
       await page.keyboard.press("Enter");
@@ -588,7 +589,7 @@ test("V14: no reflow extremo (320 px a 250%, fonte do sistema e fonte larga), o 
       const center = await page.locator(".student-home .summary-overview .button").evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
       await page.mouse.click(...center);
       await page.getByRole("heading", { name: "Minhas atividades", level: 1 }).waitFor();
-      await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+      await selectAcademic(page, "Meu desempenho");
       await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
       await page.locator(".student-home .summary-overview .button").focus();
       await page.keyboard.press("Enter");

@@ -4,6 +4,7 @@
 // de "Meu desempenho", variações do contrato em pontos percentuais com direção por texto e forma (não só cor), mudanças
 // nas atividades classificadas a partir do contrato, versão em vigor e restauração, estados, texto a 200%, zoom,
 // teclado e contorno de foco lido nos pixels, sem rolagem lateral nem controle recortado.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -240,7 +241,7 @@ test("H2: médias com o arredondamento de Meu desempenho; variações do contrat
   assert.equal(down.color, tokens.warning);
   assert.ok(![tokens.success, tokens.warning].includes(same.color), "sem mudança sem cor de situação");
   // A publicação em vigor mostra as mesmas médias de Meu desempenho (mesmo arredondamento).
-  await page.getByRole("button", { name: "Meu desempenho", exact: true }).click();
+  await selectAcademic(page, "Meu desempenho");
   await page.locator(".student-home .goal strong").first().waitFor();
   assert.deepEqual(await page.locator(".student-home .goal strong").allInnerTexts(), [first.kc.value, first.lab.value]);
   await context.close();

@@ -3,6 +3,7 @@
 // foco no <main> e mesmo destino de foco (C7.1), marca de referência no item ativo, fonte do sistema só na casca,
 // topo compacto, cabeçalho e barra inferior do celular mais baixos, foco nunca atrás da barra e nada fora da tela.
 import assert from "node:assert/strict";
+import { academicButton, selectAcademic } from "./fixtures/student-navigation.mjs";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -99,7 +100,7 @@ async function open({ role = "student", width = 1440, height = 900 } = {}) {
   return { context, page, errors, external, idle };
 }
 async function go(page, label, title) {
-  await page.getByRole("button", { name: label, exact: true }).click();
+  await selectAcademic(page, label);
   await page.getByRole("heading", { name: title, level: 1 }).waitFor();
 }
 
@@ -109,7 +110,7 @@ test("S1: o <main> não ganha moldura de foco em nenhuma tela; o destino do foco
     // Começa pela segunda tela: Enter no item da tela atual não troca de tela (o foco fica no botão, como antes).
     for (const [label, title] of [...VIEWS[role].slice(1), VIEWS[role][0]]) {
       // Troca de tela pelo teclado: foco no h1 da tela (C7.1), como antes.
-      await page.getByRole("button", { name: label, exact: true }).focus();
+      await (await academicButton(page, label)).focus();
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: title, level: 1 }).waitFor();
       // Com a carga da tela terminada: se ela chegasse com o foco em "Pular para o conteúdo", o render recriaria o link e o foco
@@ -137,7 +138,7 @@ test("S2: o item ativo do menu leva a marca de referência (régua + triângulo)
       await go(page, label, title);
       // Leitura numa chamada só: locator.evaluateAll consulta e avalia em duas, e o Feedback redesenha quando a lista
       // chega; no meio, os itens consultados ficavam desanexados (getComputedStyle vazio) e o teste falhava sem defeito.
-      const marks = await page.evaluate(() => [...document.querySelectorAll(".sidebar nav .nav-item")].map((el) => {
+      const marks = await page.evaluate(() => [...document.querySelectorAll(".sidebar nav .nav-item")].filter((node) => node.getClientRects().length).map((el) => {
         const rule = getComputedStyle(el, "::before"), tip = getComputedStyle(el, "::after");
         return { current: el.getAttribute("aria-current") === "page", rule: rule.content !== "none" && rule.display !== "none", tip: tip.content !== "none" && tip.display !== "none", color: rule.backgroundColor };
       }));
@@ -206,18 +207,19 @@ test("S5: no celular o cabeçalho é baixo e o Sair tem área de toque de 44 px"
   }
 });
 
-// O aluno tem duas linhas e o menu do admin passa ao fluxo. Sem degradê sobre o conteúdo.
-test("S6: aluno mantém barra de oito destinos em duas linhas e admin usa menu no fluxo sem cobrir conteúdo", async () => {
+test("S6: aluno tem cinco destinos numa linha e admin usa menu no fluxo sem cobrir conteúdo", async () => {
   for (const role of ["student", "admin"]) for (const [width, height] of [[390, 844], [320, 640]]) {
     const { context, page } = await open({ role, width, height });
     const nav = await page.locator(".sidebar nav").evaluate((el) => {
       const r = el.getBoundingClientRect(), fade = getComputedStyle(el, "::before"), s = getComputedStyle(el);
+      const visible = [...el.querySelectorAll(".nav-item")].filter((item) => item.getClientRects().length);
       return { height: Math.round(r.height), position: s.position, overlay: fade.content !== "none" && fade.content !== "normal", border: s.borderTopWidth,
-        rows: new Set([...el.querySelectorAll(".nav-item")].map((i) => Math.round(i.getBoundingClientRect().top))).size,
-        items: [...el.querySelectorAll(".nav-item")].map((i) => { const b = i.getBoundingClientRect(); return b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }) };
+        rows: new Set(visible.map((i) => Math.round(i.getBoundingClientRect().top))).size,
+        items: visible.map((i) => { const b = i.getBoundingClientRect(); return b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }) };
     });
     assert.equal(nav.position, role === "student" ? "fixed" : "static");
-    assert.equal(nav.rows, role === "student" ? 2 : 3, `${role}: linhas da barra em ${width}px`);
+    assert.equal(nav.rows, role === "student" ? 1 : 3, `${role}: linhas da barra em ${width}px`);
+    assert.equal(nav.items.length, role === "student" ? 5 : 10);
     assert.ok(nav.height <= (role === "student" ? 120 : 180), `${role}: barra com ${nav.height}px em ${width}px`);
     assert.ok(!nav.overlay && nav.border === "1px", `${role}: borda nítida, sem camada sobre o conteúdo em ${width}px`);
     assert.ok(nav.items.every(Boolean), `${role}: itens com 44 px e dentro da tela em ${width}px`);

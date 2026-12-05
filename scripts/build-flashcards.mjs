@@ -29,20 +29,21 @@ const normalize = (value) => value.normalize("NFC").trim().replace(/\s+/g, " ").
 const certRoot = certification.id;
 const taskIds = new Set(fundamentalDomains.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
 const practicePrompts = new Set(practiceExams.flatMap(({ questions }) => questions.map(({ prompt }) => normalize(prompt))));
+const domainIds = (coverage) => [...new Set(coverage.flatMap(({ tasks }) => tasks.map((task) => task.split(".")[0])))].sort();
 
 export function buildFlashcards(rows = [...services, ...concepts, ...depth], { requireCoverage = true } = {}) {
   const content = new Map([
-    ...certification.services.map(({ slug, name, category, aliases, officialLinks, studyVersion }) => [
-      `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks, studyVersion },
+    ...certification.services.map(({ slug, name, category, aliases, officialLinks, studyVersion, coverage }) => [
+      `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks, studyVersion, domains: domainIds(coverage) },
     ]),
-    ...fundamentals.map(({ id, title, english, aliases, services, references, studyVersion }) => [
+    ...fundamentals.map(({ id, title, english, aliases, services, references, studyVersion, coverage }) => [
       `f:${id}`, { name: title, path: `${certRoot}/fundamentos/${id}`, category: serviceCategory.get(services[0]) || "general",
-        aliases: [english, ...(aliases ?? [])], sources: references, studyVersion },
+        aliases: [english, ...(aliases ?? [])], sources: references, studyVersion, domains: domainIds(coverage) },
     ]),
     ...comparisons.map((group) => [
       `c:${group.id}`, { name: group.title, path: comparisonPath(group), category: comparisonCategories[group.category],
         aliases: group.participants.map(({ label }) => label),
-        sources: group.sources.map(([label, url]) => ({ label, url })), studyVersion: group.studyVersion },
+        sources: group.sources.map(([label, url]) => ({ label, url })), studyVersion: group.studyVersion, domains: domainIds(group.coverage) },
     ]),
   ]);
   const ids = new Set(), prompts = new Set(), counts = new Map();
@@ -75,8 +76,8 @@ export function buildFlashcards(rows = [...services, ...concepts, ...depth], { r
   });
   const missing = [...content.keys()].filter((ref) => !counts.has(ref));
   if (requireCoverage && missing.length) throw new Error(`Conteúdos sem cartão: ${missing.join(", ")}`);
-  const references = Object.fromEntries([...content].map(([ref, { name, path, studyVersion }]) => [
-    ref, { name, path, count: counts.get(ref) || 0, ...(studyVersion ? { studyVersion } : {}) },
+  const references = Object.fromEntries([...content].map(([ref, { name, path, studyVersion, domains }]) => [
+    ref, { name, path, count: counts.get(ref) || 0, domains, ...(studyVersion ? { studyVersion } : {}) },
   ]));
   const categories = certification.categories.map(({ id, name }) => ({ id, name }));
   if (cards.some(({ category }) => category === "general")) categories.push({ id: "general", name: "Conceitos transversais" });
@@ -101,7 +102,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "deck.json"), JSON.stringify(body) + "\n");
     writeFileSync(join(directory, "references.json"), JSON.stringify(references) + "\n");
-    const schedule = body.cards.map(({ id, version, certification }) => ({ id, version, certification }));
+    const schedule = body.cards.map(({ id, version, certification, domain }) => ({ id, version, certification, domain }));
     writeFileSync(join(directory, "schedule.json"), JSON.stringify(schedule) + "\n");
   }
 }

@@ -1,4 +1,5 @@
 // Guia real servido sob prefixo versionado; APIs e identidades fictícias. Não abre serviços externos.
+import { selectAcademic, selectAcademicView } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
@@ -60,11 +61,11 @@ async function open({ role = "student", cohorts = true, mode = "ok", savedGuide 
     return route.fulfill({ status: 404, json: { error: "Rota não simulada." } });
   });
   await page.goto(origin + prefix + (studentView ? "?modo=visualizar-aluno" : ""));
-  if (signedIn) await page.getByRole("button", { name: "Guia do curso", exact: true }).waitFor();
+  if (signedIn) await page.locator('button[data-view="course-guide"]').waitFor({ state: "attached" });
   return { page, context, calls, errors, external, feedbackPosts, release: finish, close: async () => { finish(); await context.close(); } };
 }
 async function guide(page) {
-  await page.getByRole("button", { name: "Guia do curso", exact: true }).click();
+  await selectAcademic(page, "Guia do curso");
   await page.getByRole("heading", { name: "Guia do curso", exact: true, level: 1 }).waitFor();
   await settle(page);
 }
@@ -80,7 +81,7 @@ test("menu único acessível nos três perfis e retorno à tela acadêmica sem c
     assert.equal(await active(c.page), "rules");
     assert.deepEqual(c.calls, before, `${role}: conteúdo estático sem requisições acadêmicas`);
     assert.equal(await c.page.locator('[data-view="course-guide"]').getAttribute("aria-current"), "page");
-    await c.page.locator('[data-view="overview"]').click();
+    await selectAcademicView(c.page, "overview");
     await c.page.locator(".page-heading h1").waitFor();
     assert.notEqual(await c.page.locator(".page-heading h1").textContent(), "Guia do curso");
     assert.deepEqual(c.errors, []); assert.deepEqual(c.external, []); await c.close();
@@ -146,7 +147,7 @@ test("abas roving tabindex: setas, Home/End, ativação e foco previsível sem a
     assert.ok(ring[0] !== "none" && ring[1] >= 2, `foco visível: ${ring}`);
   }
   assert.equal(c.page.url(), initialUrl, "sem reutilizar code/state nem acrescentar query de aba");
-  await c.page.locator('[data-view="overview"]').click(); await guide(c.page); assert.equal(await active(c.page), "rules", "nova entrada começa em Regras");
+  await selectAcademicView(c.page, "overview"); await guide(c.page); assert.equal(await active(c.page), "rules", "nova entrada começa em Regras");
   await c.close();
 });
 

@@ -82,17 +82,18 @@ const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library", "study-journey"];
 const libraryDefaults = {
-  view: "cards",
+  view: "cards", browse: "tasks", limit: null, favorites: false, unstudied: false,
   query: "", category: "", essentials: false, foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "",
 };
 let libraryFilters = { ...libraryDefaults };
 const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
+const libraryDiscovery = { load: () => import("./pages/aws-library-discovery.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
-studyJourney.configure({ render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney });
+studyJourney.configure({ render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress });
 
 function cachedJourneyFlashcards(me, certification) {
   return flashcardModule.module?.studyFlashcardSnapshot(me, certification);
@@ -248,6 +249,7 @@ function syncShell() {
   const sidebar = $(".sidebar"), nav = sidebar?.querySelector("nav"), bottom = sidebar?.querySelector(".sidebar-bottom");
   if (!nav || !bottom) return;
   const root = document.documentElement, mobile = matchMedia("(max-width: 760px)").matches;
+  if (!mobile) $("#student-class-sheet")?.close();
   if ($(".layout.practice-focus")) {
     root.dataset.bottomNav = "fluxo"; root.dataset.sidebar = "rola"; root.dataset.header = "linha";
     root.style.setProperty("--bottom-nav-height", "0px");
@@ -330,6 +332,77 @@ function renderTeacherStudents() {
   saveContext();
 }
 
+
+function academicNavigation() {
+  return [
+    nav("overview", "Meu desempenho", "grid", "Desempenho"),
+    nav("activities", "Minhas atividades", "book", "Atividades"),
+    nav("history", "Histórico", "clock", "Histórico", { accessibleLabel: "Meu histórico" }),
+    nav("course-guide", "Guia do curso", "book", "Guia"),
+    nav("feedback", "Feedback", "message"),
+  ].join("");
+}
+
+function portalNavigation(compact, flashRoute) {
+  if (!compact) return `<nav aria-label="Menu principal">${nav("overview", teacher() ? "Painel do instrutor" : "Meu desempenho", "grid", teacher() ? "Painel" : "Desempenho")}${!teacher() ? nav("activities", "Minhas atividades", "book", "Atividades") : ""}${nav("history", teacher() ? "Publicações da turma" : "Meu histórico", "clock", teacher() ? "Publicações" : "Histórico")}${teacher() ? nav("import", "Atualizar notas", "upload", "Notas") + nav("reminders", "Lembretes", "out") : ""}${studentOnly() && !state.studentView ? nav("feedback", "Feedback", "message") : ""}${admin() && !state.studentView ? nav("access", "Turmas e acessos", "users", "Acessos") + nav("admin-feedback", "Feedbacks", "inbox") : ""}${!state.studentView ? nav("practice", "Simulados AWS", "book", "Simulados") + nav("aws-library", "Biblioteca AWS", "library", "Biblioteca") + nav("study-journey", "Minha jornada de estudos", "flag", "Jornada") : ""}${nav("course-guide", "Guia do curso", "book", "Guia")}</nav>`;
+  const academic = ["overview", "activities", "history", "course-guide", "feedback"].includes(state.view);
+  return `<nav id="student-primary-nav" class="student-primary-nav" aria-label="Menu principal">
+    <div class="student-preparation-nav" role="group" aria-labelledby="student-preparation-label">
+      <p id="student-preparation-label" class="student-nav-label">Preparação CLF-C02</p>
+      ${nav("study-journey", "Minha jornada de estudos", "flag", "Jornada")}
+      ${nav("aws-library", "Biblioteca AWS", "library", "Biblioteca", { active: state.view === "aws-library" && !flashRoute })}
+      ${nav("practice", "Simulados", "book", "Simulados", { accessibleLabel: "Simulados AWS" })}
+      ${nav("flashcards", "Flashcards", "inbox", "Flashcards", { active: Boolean(flashRoute) })}
+    </div>
+    <div class="student-academic-nav" role="group" aria-labelledby="student-academic-label">
+      <p id="student-academic-label" class="student-nav-label">Minha turma</p>
+      ${academicNavigation()}
+    </div>
+    <button type="button" id="student-class-sheet-trigger" class="nav-item student-class-trigger${academic ? " active" : ""}"
+      aria-label="Minha turma" aria-haspopup="dialog" aria-controls="student-class-sheet" aria-expanded="false"${academic ? ' aria-current="page"' : ""}
+      data-student-class-open>${icon("users")}<span class="nav-short" aria-hidden="true">Turma</span></button>
+  </nav>`;
+}
+
+function studentClassSheet() {
+  return `<dialog id="student-class-sheet" class="student-class-sheet" aria-labelledby="student-class-heading">
+    <div class="student-class-heading"><h2 id="student-class-heading">Minha turma</h2>
+      <button type="button" id="student-class-sheet-close" class="button secondary" data-student-class-close>Fechar</button></div>
+    <nav aria-label="Destinos da turma" data-student-class-destinations></nav>
+  </dialog>`;
+}
+
+function openStudentClassSheet(previousFocus) {
+  const dialog = $("#student-class-sheet");
+  if (!dialog || dialog.open || !matchMedia("(max-width: 760px)").matches) return;
+  const nav = dialog.querySelector("[data-student-class-destinations]");
+  nav.append(...$(".student-academic-nav").querySelectorAll("[data-view]"));
+  dialog.showModal();
+  $("#student-class-sheet-trigger").setAttribute("aria-expanded", "true");
+  const target = previousFocus === "student-class-sheet-close" ? $("#student-class-sheet-close") :
+    [...nav.children].find((button) => button.dataset.view === previousFocus);
+  (target || nav.firstElementChild).focus();
+}
+
+function mountStudentClassSheet() {
+  const dialog = $("#student-class-sheet");
+  if (!dialog) return;
+  const trigger = $("#student-class-sheet-trigger");
+  dialog.addEventListener("close", () => {
+    if (!trigger.isConnected || dialog.open) return;
+    $(".student-academic-nav").append(...dialog.querySelectorAll("[data-view]"));
+    trigger.setAttribute("aria-expanded", "false");
+    if (trigger.getClientRects().length) trigger.focus({ preventScroll: true });
+    else $(".student-academic-nav .nav-item.active, .student-academic-nav .nav-item")?.focus({ preventScroll: true });
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const first = dialog.querySelector("[data-student-class-close]"), last = [...dialog.querySelectorAll("[data-view]")].at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+}
+
 function render() {
   syncReadContext();
   guideTabsObserver?.disconnect();
@@ -342,6 +415,9 @@ function render() {
   closePracticeNavigation();
   const focused = document.activeElement;
   const focusId = focused?.id;
+  const restoreSheet = $("#student-class-sheet")?.open;
+  const compactStudentNav = studentOnly() && !state.studentView && !focusMode;
+  const navigation = portalNavigation(compactStudentNav, flashRoute);
   const selection = focused?.selectionStart;
   const changedView = renderedView !== state.view;
   // O título focado ao entrar na view é recriado pelo render (ex.: quando a carga termina): o foco passa ao novo título.
@@ -362,9 +438,10 @@ function render() {
     `${demo ? `<div class="demo-bar">Demonstração · dados fictícios <button data-action="demo-role">Ver como ${demoRole === "student" ? "instrutor" : "aluno"} ${icon("arrow", 14)}</button><a href="./">Sair da demonstração</a></div>` : ""}
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
   <label class="cohort-label" for="cohort">${teacher() || admin() ? "Turma selecionada" : "Minha turma"}</label><select id="cohort">${state.cohorts.length ? state.cohorts.map((c) => `<option value="${e(c.code)}" ${c.code === state.code ? "selected" : ""}>${e(c.code)}</option>`).join("") : "<option>Nenhuma turma vinculada</option>"}</select>
-  <nav aria-label="Menu principal">${nav("overview", teacher() ? "Painel do instrutor" : "Meu desempenho", "grid", teacher() ? "Painel" : "Desempenho")}${!teacher() ? nav("activities", "Minhas atividades", "book", "Atividades") : ""}${nav("history", teacher() ? "Publicações da turma" : "Meu histórico", "clock", teacher() ? "Publicações" : "Histórico")}${teacher() ? nav("import", "Atualizar notas", "upload", "Notas") + nav("reminders", "Lembretes", "out") : ""}${studentOnly() && !state.studentView ? nav("feedback", "Feedback", "message") : ""}${admin() && !state.studentView ? nav("access", "Turmas e acessos", "users", "Acessos") + nav("admin-feedback", "Feedbacks", "inbox") : ""}${!state.studentView ? nav("practice", "Simulados AWS", "book", "Simulados") + nav("aws-library", "Biblioteca AWS", "library", "Biblioteca") + nav("study-journey", "Minha jornada de estudos", "flag", "Jornada") : ""}${nav("course-guide", "Guia do curso", "book", "Guia")}</nav>
+  ${navigation}
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
+  ${compactStudentNav ? studentClassSheet() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view)
     ? `<section id="learning-sync-status" class="learning-sync-status" aria-label="Sincronização do progresso"><span role="status"></span>
@@ -374,6 +451,7 @@ function render() {
   paintLearningStatus();
   fitFeedbackMessages();
   mountPracticeNavigation();
+  mountStudentClassSheet();
   watchTableRegions();
   // Foco que continua na página depois do render (fora de #app, como o aviso) é escolha do usuário: não muda.
   const lost = focused === document.body || !focused?.isConnected;
@@ -386,6 +464,7 @@ function render() {
     next.focus({ preventScroll: true });
     if (selection != null && ["search", "text"].includes(next.type)) next.setSelectionRange(selection, selection);
   } else if (lastFocusSelector && lost) $(lastFocusSelector)?.focus({ preventScroll: true });
+  if (restoreSheet && !changedView) openStudentClassSheet(focused?.dataset.view || focusId);
   if (state.studentView) persistStudentView();
   saveContext();
   shellObserver?.disconnect();
@@ -577,6 +656,7 @@ function content(name) {
   if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
   if (state.view === "aws-library" && !state.studentView) {
     const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+    const discovery = libraryDiscoveryRoute(route);
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
     ) : undefined;
@@ -585,6 +665,8 @@ function content(name) {
       study: libraryStudy.module, studyError: libraryStudy.error,
       comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
       visuals: libraryVisuals.module,
+      discovery: discovery ? libraryDiscovery : null,
+      progress: discovery ? studyJourney.libraryProgress() : null,
     });
   }
   if (state.bootError) return errorPanel(state.bootError, "retry-boot");
@@ -1493,6 +1575,11 @@ async function loadLibraryModule(entry) {
 function refreshLibraryModule(entry) {
   if (!state.me || state.studentView || state.classReport) return;
   const flashRoute = activeFlashcardRoute();
+  const discovery = state.view === "aws-library" && libraryDiscoveryRoute(resolveAwsLibraryRoute(awsLibraryPath(location.search)));
+  if (entry === libraryDiscovery) {
+    if (discovery) render();
+    return;
+  }
   if (entry === flashcardModule) {
     if (flashRoute) render();
     return;
@@ -1504,6 +1591,7 @@ function refreshLibraryModule(entry) {
   if (entry === learningModule) {
     if (state.view === "study-journey") studyJourney.refresh();
     else if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
+    else if (discovery && entry.module) libraryDiscovery.module?.updateDiscoveryCounts($(".aws-library-page"), entry.module);
     else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
     else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
     return;
@@ -1537,9 +1625,31 @@ function refreshLibraryModule(entry) {
   if (headingFocused) $(".aws-library-page h1")?.focus({ preventScroll: true });
 }
 
+function libraryDiscoveryRoute(route) {
+  return studentOnly() && !state.studentView && !route.home && !route.unknown &&
+    route.certification?.id === "clf-c02" && !route.service &&
+    route.foundation === undefined && route.comparison === undefined && route.flashcards === undefined;
+}
+
+function refreshLibraryProgress() {
+  if (state.view !== "aws-library" || !libraryDiscovery.module) return;
+  const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (!libraryDiscoveryRoute(route)) return;
+  libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, {
+    ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(),
+  });
+}
+
 function loadAwsLibraryStudy() {
-  const { home, unknown, certification, comparison, foundation, service, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { home, unknown, certification, comparison, foundation, service, flashcards } = route;
   if (home || unknown || certification.status === "preparing") return;
+  if (libraryDiscoveryRoute(route)) {
+    loadLibraryModule(libraryDiscovery);
+    loadLibraryModule(learningModule);
+    studyJourney.loadPanel();
+    return;
+  }
   if (flashcards !== undefined) {
     loadLibraryModule(flashcardModule);
     loadLibraryModule(learningModule);
@@ -1576,11 +1686,16 @@ function updateLibraryFilters(change) {
   Object.assign(libraryFilters, change);
   const root = $(".aws-library-page");
   if (!root) return;
-  const { certification, foundation, comparison } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { certification, foundation, comparison } = route;
   if (comparison !== undefined) {
     libraryComparator.module?.updateComparisonResults(root, { query: libraryFilters.comparisonQuery, category: libraryFilters.comparisonCategory });
   } else if (foundation !== undefined) {
     libraryStudy.module?.updateFundamentalsResults(root, certification, { query: libraryFilters.foundationQuery, domain: libraryFilters.domain });
+  } else if (libraryDiscoveryRoute(route)) {
+    libraryDiscovery.module?.updateDiscoveryCatalog(root, certification, {
+      ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(),
+    });
   } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy.module });
 }
 
@@ -1603,6 +1718,7 @@ function selectPortalView(view, button) {
   const previousView = state.view;
   if (view === "practice") return visitPractice("", { push: true });
   if (view === "aws-library") return visitAwsLibrary(awsLibraryHome, { push: true });
+  if (view === "flashcards" && studentOnly()) return visitAwsLibrary(`${awsLibraryLegacyHome}/flashcards`, { push: true });
   if (view === "study-journey") return visitStudyJourney(true);
   if (previousView === "practice" && practicePath(location.search) !== null)
     history.pushState({ portalView: view }, "", practiceHref(null));
@@ -1683,6 +1799,8 @@ document.addEventListener("click", (event) => {
   if (button.hasAttribute("data-study-retry") && state.view === "study-journey") return studyJourney.loadPanel();
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
+  if (button.hasAttribute("data-student-class-open")) return openStudentClassSheet();
+  if (button.hasAttribute("data-student-class-close")) return $("#student-class-sheet")?.close();
   if (state.studentView && !allowedWhileViewing(button)) return;
   if (state.view === "aws-library") {
     if (button.dataset.flashcardAction) return runFlashcardAction(button);
@@ -1711,7 +1829,7 @@ document.addEventListener("click", (event) => {
     }
     if (button.hasAttribute("data-aws-library-category")) {
       const category = button.dataset.awsLibraryCategory;
-      updateLibraryFilters({ category: category === libraryFilters.category ? "" : category });
+      updateLibraryFilters({ category: category === libraryFilters.category ? "" : category, limit: null });
       $("#aws-library-results-title")?.focus();
       return;
     }
@@ -1732,8 +1850,24 @@ document.addEventListener("click", (event) => {
       updateLibraryFilters({ view: button.dataset.awsLibraryView });
       return;
     }
+    if (button.hasAttribute("data-aws-discovery-view")) {
+      updateLibraryFilters({ browse: button.dataset.awsDiscoveryView, category: "", limit: null });
+      return;
+    }
+    if (button.hasAttribute("data-aws-library-more") && libraryDiscovery.module) {
+      const pageSize = libraryDiscovery.module.libraryPageSize;
+      const limit = libraryFilters.limit ?? pageSize;
+      updateLibraryFilters({ limit: limit + pageSize });
+      $("#aws-discovery-page-list")?.querySelectorAll("[data-aws-discovery-ref]")[limit]?.focus();
+      return;
+    }
+    if (button.hasAttribute("data-aws-discovery-retry")) {
+      loadAwsLibraryStudy();
+      render();
+      return;
+    }
     if (button.hasAttribute("data-aws-library-reset")) {
-      updateLibraryFilters({ query: "", category: "", essentials: false });
+      updateLibraryFilters({ query: "", category: "", essentials: false, favorites: false, unstudied: false, limit: null });
       $("#aws-library-search")?.focus();
       return;
     }
@@ -1811,6 +1945,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.studentPending)
     return busy(button, () => remindersHandlers.loadPending(button.dataset.studentPending));
   if (button.dataset.view) {
+    if (button.closest("#student-class-sheet")) $("#student-class-sheet").close();
     selectPortalView(button.dataset.view, button);
     return;
   }
@@ -1869,8 +2004,9 @@ document.addEventListener("change", (event) => {
   }
   if (target.id === "aws-compare-category") return updateLibraryFilters({ comparisonCategory: target.value });
   if (target.id === "aws-foundations-domain") return updateLibraryFilters({ domain: target.value });
-  if (target.id === "aws-library-category") return updateLibraryFilters({ category: target.value });
-  if (target.id === "aws-library-essentials") return updateLibraryFilters({ essentials: target.checked });
+  if (target.id === "aws-library-category") return updateLibraryFilters({ category: target.value, limit: null });
+  if (target.dataset.awsDiscoveryFilter) return updateLibraryFilters({ [target.dataset.awsDiscoveryFilter]: target.checked, limit: null });
+  if (target.id === "aws-library-essentials") return updateLibraryFilters({ essentials: target.checked, limit: null });
   if (target.dataset.practiceSetting === "timerVisible") {
     if (practiceHandlers.setting("timerVisible", target.checked)) {
       updatePracticeClock();
@@ -1981,7 +2117,7 @@ document.addEventListener("input", (event) => {
   if (id === "flashcard-query") return updateFlashcardSetting(event.target);
   if (id === "aws-compare-search") return updateLibraryFilters({ comparisonQuery: event.target.value });
   if (id === "aws-foundations-search") return updateLibraryFilters({ foundationQuery: event.target.value });
-  if (id === "aws-library-search") return updateLibraryFilters({ query: event.target.value });
+  if (id === "aws-library-search") return updateLibraryFilters({ query: event.target.value, limit: null });
   if (id === "fb-title" || id === "fb-description") {
     // Guarda o texto sem renderizar de novo (não tira o foco); só atualiza o contador.
     const key = id === "fb-title" ? "title" : "description";

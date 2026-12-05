@@ -23,6 +23,10 @@ export function storedFlashcardSnapshot({ me, certificationId, local, session, l
   return {
     cards,
     progress,
+    evidence: sync ? new Map(cards.flatMap((card) => {
+      const { record } = store.confirmation(card, null);
+      return record ? [[card.id, record]] : [];
+    })) : progress,
     session: store.loadSession(new Map(cards.map((card) => [flashCardKey(card), card]))),
   };
 }

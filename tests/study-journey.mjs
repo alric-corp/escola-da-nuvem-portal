@@ -5,6 +5,7 @@ import { nextFlashReview } from "../frontend/aws-flashcards.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, startPractice } from "../frontend/practice.js";
 import { buildStudyJourney } from "../frontend/study-journey.js";
+import { createStudyJourneyStorage, studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
 
 const certification = practiceCertificationById("clf-c02");
@@ -34,7 +35,7 @@ const correct = (question) => [question.id, question.correct];
 const wrong = (question) => [question.id,
   [...question.correct.slice(1), question.options.find(({ id }) => !question.correct.includes(id)).id]];
 
-test("primeira visita apresenta conteúdo introdutório e configuração real, sem fabricar métricas", () => {
+test("primeira visita recomenda a primeira leitura e preserva o estado sem métricas", () => {
   const journey = setup();
   assert.equal(journey.exams.completed, 0);
   assert.equal(journey.exams.distinct, 0);
@@ -45,7 +46,6 @@ test("primeira visita apresenta conteúdo introdutório e configuração real, s
   assert.deepEqual(journey.library.totals, { s: 1, f: 1, c: 1 });
   assert.deepEqual(journey.recommendations.map(({ key, path, entry }) => [key, path, entry]), [
     ["f:beneficios-da-nuvem", cloud.path, undefined],
-    [`exam:${easy.id}`, `clf-c02/easy/${easy.id}`, "setup"],
   ]);
 });
 
@@ -190,8 +190,49 @@ test("metas contam cartões distintos revisados hoje, leituras explícitas e sim
   assert.equal(journey.flashcards.mistakes, false);
   assert.deepEqual(journey.recommendations.filter(({ key }) => key === "flashcards").map(({ title }) => title),
     ["Retomar sessão de Flashcards"]);
-  assert.ok(journey.recommendations.some(({ key, reason }) =>
-    key === "c:computacao-elastica" && /último conteúdo/.test(reason)));
+  assert.ok(journey.recommendations.every(({ key }) => key !== "c:computacao-elastica"));
+});
+
+test("a dificuldade recente exige conclusão explícita da versão vigente", async () => {
+  const learning = createLearningIndex(buildLearningIndex());
+  const question = intermediate.questions.find(({ id }) => id === 43);
+  const model = freshPractice(intermediate.id);
+  const attempt = addAttempt(model, { questionIds: [question.id], completedAt: ago(1), answers: Object.fromEntries([wrong(question)]) });
+  const item = learning.reviewPlan(attempt).items[0];
+  const items = new Map([[item.key, { ...item, studyVersion: "r2", domains: [question.domain] }]]);
+  const ownerId = "journey-revisions-fixture";
+  const key = studyJourneyStorageKey(ownerId, "clf-c02");
+  const memory = new Map([[key, JSON.stringify({ schema: 1, contents: {
+    [item.key]: { favorite: true, studiedAt: now - 1000, studiedVersion: "r1" },
+  }, lastViewed: { key: item.key, at: now - 500 }, goalsRevision: 0 })]]);
+  const store = createStudyJourneyStorage({ ownerId, certificationId: "clf-c02", clock: () => now,
+    local: { getItem: (id) => memory.get(id), setItem: (id, value) => memory.set(id, value) },
+    locks: { request: async (_, action) => action() }, contentVersions: new Map([[item.key, "r2"]]) });
+  const journey = () => setup({ learning, content: items, models: new Map([[intermediate.id, model]]), progress: store.read() });
+  assert.equal(journey().recommendations[0].kind, "difficulty");
+  assert.equal(journey().library.favorites[0].key, item.key);
+  assert.equal(journey().evidence.find(({ id }) => id === question.domain).reading.completed, 0);
+  assert.equal((await store.setStudied(item.key, true)).status, "saved");
+  assert.ok(journey().recommendations.every(({ kind }) => kind !== "difficulty"));
+  assert.equal(journey().evidence.find(({ id }) => id === question.domain).reading.completed, 1);
+});
+
+test("evidências por domínio usam o período e só incluem a última avaliação conhecida por cartão", () => {
+  const bank = freshPractice(easy.id);
+  const sample = easy.questions[0];
+  const another = easy.questions.find(({ domain, id }) => domain === sample.domain && id !== sample.id);
+  addAttempt(bank, { mode: "exam", questionIds: [sample.id, another.id], completedAt: ago(1), answers: Object.fromEntries([correct(sample)]) });
+  const flashcards = { cards: [{ id: "a", domain: sample.domain }, { id: "b", domain: sample.domain }], progress: new Map([
+    ["a", { ...nextFlashReview(null, "recalled", ago(2)), count: 8 }],
+    ["b", { ...nextFlashReview(null, "missed", ago(9)), count: 3 }],
+  ]) };
+  const data = setup({ models: new Map([[easy.id, bank]]), flashcards, filters: { days: 7 } });
+  const details = data.evidence.find(({ id }) => id === sample.domain);
+  assert.equal(details.exam.total, 2);
+  assert.equal(details.exam.percent, 50);
+  assert.equal(details.exam.incomplete, 1);
+  assert.equal(details.exam.count, 1);
+  assert.deepEqual(details.recall, { missed: 0, hard: 0, recalled: 1 });
 });
 
 test("consulta nativa respeita a conta e retoma o estado mais recente sem regravar a tentativa", async (t) => {

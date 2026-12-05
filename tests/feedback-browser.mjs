@@ -1,6 +1,7 @@
 // Teste isolado com API fictícia. Nunca acessa dados AWS reais.
 // Feedback da plataforma: aluno envia e acompanha os próprios; admin lista, filtra, muda status
 // e abre "Visualizar como aluno" a partir de um feedback.
+import { selectAcademic } from "./fixtures/student-navigation.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -99,11 +100,11 @@ try {
     return { context, page, api };
   }
   const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  const navItems = (page) => page.locator(".sidebar nav .nav-item").evaluateAll((els) => els.map((el) => {
+  const navItems = (page) => page.locator(".sidebar nav .nav-item:visible").evaluateAll((els) => els.map((el) => {
     const r = el.getBoundingClientRect(), short = el.querySelector(".nav-short");
     // Rótulo curto em uma linha só (sem quebrar no meio da palavra) e sem transbordar.
     const oneLine = getComputedStyle(short).display === "none" || short.getBoundingClientRect().height <= parseFloat(getComputedStyle(short).lineHeight) * 1.3;
-    return { label: el.querySelector(".nav-label").textContent, h: r.height, w: r.width, oneLine,
+    return { label: el.getAttribute("aria-label") || el.querySelector(".nav-label").textContent, h: r.height, w: r.width, oneLine,
       clipped: !oneLine || el.scrollWidth > el.clientWidth + 1 || short.scrollWidth > short.clientWidth + 1, inside: r.left >= 0 && r.right <= innerWidth };
   }));
 
@@ -113,11 +114,13 @@ try {
       const { context, page, api } = await open("student", width);
       await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
       const items = await navItems(page);
-      assert.deepEqual(items.map((i) => i.label), ["Meu desempenho", "Minhas atividades", "Meu histórico", "Feedback", "Simulados AWS", "Biblioteca AWS", "Minha jornada de estudos", "Guia do curso"]);
+      const preparation = ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards"];
+      const academics = ["Meu desempenho", "Minhas atividades", "Meu histórico", "Guia do curso", "Feedback"];
+      assert.deepEqual(items.map((i) => i.label), [...preparation, ...(width <= 760 ? ["Minha turma"] : academics)]);
       assert.ok(items.every((i) => i.h >= 44 && !i.clipped && i.inside), `menu do aluno legível em ${width}px: ${JSON.stringify(items)}`);
-      await page.getByRole("button", { name: "Minhas atividades", exact: true }).click();
+      await selectAcademic(page, "Minhas atividades");
       await page.getByRole("heading", { name: "Minhas atividades" }).waitFor();
-      await page.getByRole("button", { name: "Feedback", exact: true }).click();
+      await selectAcademic(page, "Feedback");
       await page.getByRole("heading", { name: "Ajude a melhorar a plataforma" }).waitFor();
       // Expansão 3 (docs/design-visual.md): o aluno vê o que vai junto com o envio, com o nome do menu dele.
       assert.match(await page.locator(".feedback-origin").innerText(), /a tela de origem, Minhas atividades\./);
@@ -408,7 +411,7 @@ try {
     await page.getByRole("heading", { name: "Seu resumo" }).waitFor();
     await exposeState(page);
     api.failMine = true;
-    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    await selectAcademic(page, "Feedback");
     const list = page.locator('section[aria-labelledby="my-feedback-heading"]');
     await list.getByText(failure).waitFor();
     assert.deepEqual(await snapshot(page, "myFeedback"), { items: [], nextCursor: null, loading: false, error: failure });
@@ -631,7 +634,7 @@ try {
       arrived.resolve();
       return gate.promise.then(() => route.fulfill({ json: { items: [], nextCursor: null } }));
     };
-    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    await selectAcademic(page, "Feedback");
     await arrived.promise;
     const title = focusOn("H1", "Ajude a melhorar a plataforma");
     assert.deepEqual(await focused(page), title);

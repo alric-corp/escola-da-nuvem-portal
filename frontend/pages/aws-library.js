@@ -113,6 +113,16 @@ function certificationHeading(certification) {
   </header>`;
 }
 
+function discoveryHeading(certification) {
+  const { fundamentals, comparisons } = librarySectionCounts[certification.id];
+  return `<header class="aws-discovery-heading">
+    <p class="aws-library-cert-meta"><span class="aws-library-exam-code">${e(certification.code)}</span></p>
+    <h1 tabindex="-1">${e(certification.title)}</h1>
+    <p>${certification.services.length} fichas · ${fundamentals} fundamentos · ${comparisons} comparações</p>
+    ${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}
+  </header>`;
+}
+
 function serviceCard(certification, service) {
   const category = certification.categories.find(({ id }) => id === service.category);
   const path = detailPath(certification, service);
@@ -370,6 +380,7 @@ export function awsLibraryPage({
   foundationQuery = "", domain = "", study, studyError = false,
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
+  discovery, browse, limit, favorites, unstudied, progress,
 }) {
   if (home) return libraryHomePage();
   let content;
@@ -402,8 +413,13 @@ export function awsLibraryPage({
           '<p role="status">Carregando fundamentos…</p>'}
       </div>`;
   } else {
-    content = service ? detailPage(certification, service, study, comparator, visuals)
-      : libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view }, study);
+    if (service) content = detailPage(certification, service, study, comparator, visuals);
+    else if (discovery) {
+      content = libraryBreadcrumbs(certification) + discoveryHeading(certification) + (discovery.module ?
+        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning }) :
+        discovery.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
+          '<p role="status">Carregando catálogo…</p>');
+    } else content = libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view }, study);
   }
   const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
   const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
