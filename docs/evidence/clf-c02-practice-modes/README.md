@@ -22,6 +22,6 @@ As capturas usam o build estático em Chromium com aluno e turma fictícios. Os 
 | Estado remoto | Chromium e Moto seguram a leitura inicial do histórico, retomam a mesma tentativa sem prazo em contextos distintos e verificam conclusão offline, reconexão, acerto posterior e troca de conta. |
 | Histórico e Jornada | Rótulo derivado, distinção entre prática parcial e exame completo, denominadores originais e contagem semanal por bancos distintos. |
 | Biblioteca | SQS mantém os bancos relacionados e indica alternativas, pois cada banco oferece no máximo uma questão. S3 abre o treino contextual com o assunto preenchido. |
-| Interface | Claro, Escuro e Sistema, teclado, desktop, 390 px e 320 px com fonte a 200%. O axe-core executou os recortes das novas entradas e das três páginas em Claro e Escuro sem violações. |
+| Interface | Claro, Escuro e Sistema, teclado, desktop, 390 px e 320 px com fonte a 200%. O teste segura a carga do índice de categorias e verifica a ordem de Tab e o contorno do controle ativo antes e depois da atualização. O axe-core executou os recortes das novas entradas e das três páginas em Claro e Escuro sem violações. |
 
 Use `npm test` para as regras de seleção, revisão e métricas e `npm run test:browser` para os fluxos com navegador. Para reproduzir as capturas do candidato após o build, use `PRACTICE_EVIDENCE=/tmp/clf-c02-evidencia node --test --test-name-pattern='^modalidades' tests/practice-browser.mjs`. A validação usou Chromium e dados sintéticos. A evidência não inclui leitura de tela manual nem contas ou serviços de produção.

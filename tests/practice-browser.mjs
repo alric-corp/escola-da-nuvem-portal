@@ -159,10 +159,23 @@ async function evidence(page, name, { fullPage = true } = {}) {
   await page.screenshot({ path: path.join(process.env.PRACTICE_EVIDENCE, name + ".png"), fullPage });
 }
 
+async function checkModeFocus(page, expected) {
+  const focus = await page.evaluate(() => {
+    const node = document.activeElement;
+    const { outlineStyle, outlineWidth } = getComputedStyle(node);
+    return { key: node.dataset.practiceSetting || node.dataset.practiceAction, outlineStyle, outlineWidth };
+  });
+  assert.equal(focus.key, expected);
+  assert.ok(focus.outlineStyle !== "none" && parseFloat(focus.outlineWidth) >= 2, JSON.stringify(focus));
+}
+
 test("modalidades por teclado e tema apresentam limite, quantidade real e retomada sem prazo", async () => {
   const modes = await open({ catalog: true });
   try {
     const { page } = modes;
+    const index = "/data/aws-learning/learning-index.json";
+    let indexRequests = 0;
+    page.on("request", (request) => { if (new URL(request.url()).pathname.endsWith(index)) indexRequests++; });
     await page.getByRole("link", { name: "Treino rápido", exact: true }).waitFor();
     await evidence(page, "partb-01-entradas-desktop-claro", { fullPage: false });
     await page.locator(".practice-page h1").focus();
@@ -175,32 +188,32 @@ test("modalidades por teclado e tema apresentam limite, quantidade real e retoma
     const difficulty = page.getByRole("combobox", { name: "Dificuldade" });
     const limit = page.getByRole("combobox", { name: "Limite de questões" });
     assert.equal(await limit.inputValue(), "10");
-    const reached = new Set();
-    for (let i = 0; i < 10 && reached.size < 5; i++) {
+    for (const key of ["scope", "topic", "difficulty", "limit", "launch-mode"]) {
       await page.keyboard.press("Tab");
-      const active = await page.locator(":focus").evaluate((node) => {
-        const { outlineStyle, outlineWidth } = getComputedStyle(node);
-        return { key: node.dataset.practiceSetting || node.dataset.practiceAction,
-          visible: outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 };
-      });
-      if (active.key) {
-        assert.ok(active.visible, active.key);
-        reached.add(active.key);
-      }
+      await checkModeFocus(page, key);
     }
-    assert.deepEqual([...reached], ["scope", "topic", "difficulty", "limit", "launch-mode"]);
     await topic.selectOption("4");
     await difficulty.selectOption("hard");
     await limit.selectOption("20");
     assert.match(await preview.innerText(), /Difícil · Simulado 4[\s\S]*17[\s\S]*Cobrança[\s\S]*Prática[\s\S]*Sem prazo/);
+    assert.equal(indexRequests, 0, "A seleção por domínio usa apenas as questões do catálogo.");
     await evidence(page, "partb-02-treino-17-desktop-claro");
 
     await difficulty.selectOption("easy");
-    await scope.focus();
-    await scope.selectOption("category");
-    assert.ok(await scope.evaluate((node) => node === document.activeElement));
-    await topic.selectOption("integration");
+    const { promise: held, resolve: release } = Promise.withResolvers();
+    await page.route(`**${index}`, async (route) => { await held; await route.continue(); }, { times: 1 });
+    try {
+      await scope.focus();
+      await scope.selectOption("category");
+      await preview.getByText("Carregando as questões relacionadas…", { exact: true }).waitFor();
+      await checkModeFocus(page, "scope");
+      await page.keyboard.press("Tab");
+      await checkModeFocus(page, "topic");
+      await topic.selectOption("integration");
+    } finally { release(); }
     await preview.getByText("2", { exact: true }).waitFor();
+    await checkModeFocus(page, "topic");
+    assert.equal(indexRequests, 1);
     assert.match(await preview.innerText(), /Fácil · Simulado 1[\s\S]*Integração/);
     await scope.selectOption("domain");
     await limit.selectOption("10");
@@ -254,8 +267,8 @@ test("modalidades refluem em mobile e exame completo explicita tempo e mantém c
       await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
       await page.getByRole("button", { name: "Iniciar treino" }).waitFor();
       assert.ok(await fits(), "treino");
-      await page.getByRole("combobox", { name: "Organizar por" }).focus();
-      assert.ok(await page.getByRole("combobox", { name: "Organizar por" }).evaluate((node) => node.matches(":focus-visible")));
+      await page.keyboard.press("Tab");
+      await checkModeFocus(page, "scope");
       await evidence(page, `partb-05-treino-${layout}`, { fullPage: false });
       const url = new URL(page.url());
       url.searchParams.set("simulados", practiceModePath("clf-c02", "quick", "s:ficha-ausente"));

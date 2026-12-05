@@ -652,7 +652,7 @@ function content(name) {
   if (state.view === "practice" && !state.studentView) {
     const ui = practiceHandlers.view();
     const attempt = pendingLearningAttempt(ui);
-    if (attempt || (ui?.screen === "quick" && !learningModule.error)) loadLibraryModule(learningModule);
+    if (attempt || (needsQuickIndex(ui) && !learningModule.error)) loadLibraryModule(learningModule);
     return practicePage(ui, learningModule.module, practiceHandlers.modeModel(learningModule.module?.practiceLearning), learningModule.error);
   }
   if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
@@ -1560,6 +1560,10 @@ function pendingLearningAttempt(ui) {
     return attempt;
 }
 
+function needsQuickIndex(ui) {
+  return ui?.screen === "quick" && ui.modeSettings.scope !== "domain";
+}
+
 async function loadLibraryModule(entry) {
   if (entry.module || entry.loading) return;
   entry.loading = true;
@@ -1597,7 +1601,7 @@ function refreshLibraryModule(entry) {
     else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
     else if (state.view === "practice") {
       const ui = practiceHandlers.view();
-      if (ui?.screen === "quick") render();
+      if (needsQuickIndex(ui)) render();
       else entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(ui));
     }
     return;
