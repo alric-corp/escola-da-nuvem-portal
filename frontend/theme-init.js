@@ -34,18 +34,11 @@
 
   window.portalAppearance = {
     get preference() { return preference; },
-    account(email, demo = false, checkedSession = null) {
+    account(email, demo = false) {
       const next = email ? (demo ? "demo." : "") + accountKey(email) : "guest";
       if (next === scope) return;
       scope = next;
       preference = normalize(memory.get(scope) ?? read(prefix + scope));
-      if (email && !demo) {
-        const session = currentSession();
-        const sameSession = checkedSession && session && (session.accessToken === checkedSession.accessToken ||
-          (checkedSession.refreshToken && session.refreshToken === checkedSession.refreshToken));
-        if (sameSession && session.appearanceOwner !== email)
-          write(sessionKey, JSON.stringify({ ...session, appearanceOwner: email }));
-      }
       apply();
     },
   };

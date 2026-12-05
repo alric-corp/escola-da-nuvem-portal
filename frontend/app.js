@@ -1,4 +1,4 @@
-import { callback, clearSession, login, logout, session, sessionSubject } from "./auth.js";
+import { callback, login, logout, parseSession, rememberAppearanceOwner, sameSession, session, sessionKey, sessionSubject } from "./auth.js";
 import * as api from "./api.js";
 import { createLearningSync, learningSession, setLearningSession } from "./learning-sync.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
@@ -990,7 +990,8 @@ async function boot() {
     if (!current()) return;
     if (learningSession()?.subject !== me.userId) setLearningSession(null);
     state.me = me;
-    globalThis.portalAppearance?.account(me.email, demo, appearanceSession);
+    globalThis.portalAppearance?.account(me.email, demo);
+    if (!demo && appearanceSession) void rememberAppearanceOwner(appearanceSession, me.email);
     if (person && personOf(state.me) !== person) sessionGeneration++;
     importHandlers.resetDraftsForUser(state.me.email);
     feedbackHandlers.resetForUser(state.me.email);
@@ -1203,7 +1204,10 @@ async function consultFeedback() {
 // Ações dos botões com data-action. Cada uma recebe o botão clicado; erros lançados
 // viram aviso para o usuário via busy().
 const actions = {
-  "retry-boot": (button) => (button?.closest(".admin-access") ? consultAccess(button, boot) : boot()),
+  "retry-boot": (button) => {
+    if (!state.me) return start();
+    return button?.closest(".admin-access") ? consultAccess(button, boot) : boot();
+  },
   // C2: a consulta feita em Publicações mostra a versão em vigor: quando o relatório chega, a dúvida da restauração da turma acaba.
   "refresh-report": async () => {
     const code = state.code, doubt = state.view === "history" ? restoreDoubts.get(code) : undefined;
@@ -1303,14 +1307,12 @@ const actions = {
   publish: () => publishImport(),
 };
 
-// Chamado pela camada de rede quando não há sessão válida ou a API responde 401. A requisição
-// ainda falha em seguida, e o erro chega a quem chamou (busy/boot) como antes.
+// A camada de rede confirma a expiração antes de voltar à entrada pública.
 function expireSession() {
   bootRequest++;
   sessionGeneration++;
   saveContext();
   setLearningSession(null);
-  clearSession();
   globalThis.portalAppearance?.account(null);
   state.me = null;
   studyJourney.reset();
@@ -1334,7 +1336,7 @@ function signOut() {
   studyJourney.reset();
   localStorage.removeItem("avanca.context");
   if (demo) location.assign("./");
-  else logout(config);
+  else return logout(config);
 }
 
 // Abas locais ao guia: não interferem nos parâmetros do callback OAuth nem criam uma nova rota.
@@ -1427,7 +1429,8 @@ function updateFlashcardSetting(target) {
 
 window.addEventListener("storage", (event) => {
   const sync = learningSession();
-  if (sync && (event.key === "avanca.session" || event.key === null) && sessionSubject() !== sync.subject) {
+  if (state.me && event.storageArea === localStorage &&
+      (event.key === null || (event.key === sessionKey && !sameSession(parseSession(event.oldValue), session())))) {
     setLearningSession(null);
     location.reload();
     return;
@@ -2073,15 +2076,23 @@ async function start() {
   try {
     // Relativa ao módulo: numa release em releases/<id>/ cada versão lê a própria config
     // (contrato em .github/scripts/frontend_release.py). No dist plano continua sendo /config.json.
-    config = await fetch(new URL("./config.json", import.meta.url), { cache: "no-store" }).then((r) =>
-      r.ok ? r.json() : {},
-    );
+    const loaded = await fetch(new URL("./config.json", import.meta.url), { cache: "no-store" })
+      .then((r) => r.ok ? r.json() : null)
+      .catch(() => null);
+    const params = new URLSearchParams(location.search);
+    if (!loaded || (!demo && (session() || params.has("code")) && !loaded.apiUrl)) {
+      state.bootError = "Não foi possível carregar a configuração do portal.";
+      render();
+      return;
+    }
+    config = loaded;
+    state.bootError = "";
     if (demo) {
       api.setTransport((await import("./demo.js")).demoAPI(demoRole));
       await boot();
       return;
     }
-    const requestedCohort = new URLSearchParams(location.search).get("turma");
+    const requestedCohort = params.get("turma");
     if (requestedCohort && /^[A-Z0-9-]{3,32}$/.test(requestedCohort)) {
       try { localStorage.setItem("avanca.pending-cohort", requestedCohort); } catch { /* Preferência de navegação. */ }
     }
@@ -2093,10 +2104,11 @@ async function start() {
     if (session() && config.apiUrl) {
       await boot();
       const code = localStorage.getItem("avanca.pending-cohort");
-      localStorage.removeItem("avanca.pending-cohort");
-      if (code && teacher()) await loadClassReport(code);
+      if (state.me && !state.bootError) {
+        localStorage.removeItem("avanca.pending-cohort");
+        if (code && teacher()) await loadClassReport(code);
+      }
     } else {
-      try { clearSession(); } catch { /* A entrada pública também funciona sem armazenamento. */ }
       globalThis.portalAppearance?.account(null);
       publicPage();
     }
