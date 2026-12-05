@@ -14,6 +14,8 @@ import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigatio
 import { practiceHref, practicePath } from "./practice-navigation.js";
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
+import { challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
+import { challengeCertification } from "./data/aws-challenges/catalog.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
@@ -90,6 +92,7 @@ const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") }
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const libraryDiscovery = { load: () => import("./pages/aws-library-discovery.js") };
+const challengeModule = { load: () => import("./pages/aws-challenges.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
@@ -436,6 +439,7 @@ function render() {
     state.report?.student?.name?.split(" ")[0] || state.me.email.split("@")[0];
   // A conta no menu é sempre de quem está autenticado, mesmo visualizando um aluno.
   const accountName = state.studentView ? state.me.email.split("@")[0] : name;
+  const previousChallenge = $("[data-challenge-root]");
   $("#app").innerHTML =
     `${demo ? `<div class="demo-bar">Demonstração · dados fictícios <button data-action="demo-role">Ver como ${demoRole === "student" ? "instrutor" : "aluno"} ${icon("arrow", 14)}</button><a href="./">Sair da demonstração</a></div>` : ""}
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
@@ -450,6 +454,7 @@ function render() {
       <button type="button" class="text-link" data-action="refresh-learning-sync">Atualizar</button>
       <details hidden class="learning-sync-conflicts"><summary>Revisar alterações em conflito</summary><ul></ul></details></section>` : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
+  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
   paintLearningStatus();
   fitFeedbackMessages();
   mountPracticeNavigation();
@@ -669,6 +674,8 @@ function content(name) {
       visuals: libraryVisuals.module,
       discovery: discovery ? libraryDiscovery : null,
       progress: discovery ? studyJourney.libraryProgress() : null,
+      challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
+      showChallengeLinks: showChallengeLinks(route),
     });
   }
   if (state.bootError) return errorPanel(state.bootError, "retry-boot");
@@ -1522,6 +1529,7 @@ window.addEventListener("storage", (event) => {
   sync?.onStorage(event.key);
   practiceHandlers.onStorage(event.key);
   studyJourney.onStorage(event.key);
+  if (state.view === "aws-library" && practiceHandlers.isStudyPracticeStorageKey(event.key, challengeCertification)) refreshChallengeLinks();
   if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
       flashcardModule.module.refreshFlashcardDashboard()) render();
 });
@@ -1599,7 +1607,12 @@ function refreshLibraryModule(entry) {
     return;
   }
   if (state.view !== "aws-library") return;
-  const { home, unknown, certification, comparison, foundation, flashcards } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const { home, unknown, certification, comparison, foundation, flashcards, challenge } = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (challenge !== undefined) {
+    if (entry === challengeModule) render();
+    return;
+  }
+  if (entry === challengeModule) return;
   if (flashcards !== undefined || home || unknown || certification.status === "preparing") return;
   if (entry === libraryVisuals) {
     entry.module?.hydrateServiceDiagram($(".aws-library-page"));
@@ -1630,22 +1643,46 @@ function refreshLibraryModule(entry) {
 function libraryDiscoveryRoute(route) {
   return studentOnly() && !state.studentView && !route.home && !route.unknown &&
     route.certification?.id === "clf-c02" && !route.service &&
-    route.foundation === undefined && route.comparison === undefined && route.flashcards === undefined;
+    route.foundation === undefined && route.comparison === undefined && route.flashcards === undefined && route.challenge === undefined;
+}
+
+function showChallengeLinks({ certification, unknown, service, foundation, comparison, flashcards, challenge }) {
+  if (certification?.id !== challengeCertification || unknown || flashcards !== undefined || challenge !== undefined) return undefined;
+  const ref = service ? `s:${service.slug}` : foundation !== undefined ? `f:${foundation}` : comparison !== undefined ? `c:${comparison}` : "";
+  if (ref && !challengeForReference(ref)) return undefined;
+  const sync = state.me.userId ? learningSession(state.me.userId) : null;
+  if (sync && !sync.hasLoaded("attempt")) return false;
+  return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
+}
+
+function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(location.search))) {
+  const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");
+  if (!links.length || !state.me) return;
+  const visible = Boolean(showChallengeLinks(route));
+  for (const link of links) {
+    if (!visible && link.contains(document.activeElement)) $(".aws-library-page h1")?.focus({ preventScroll: true });
+    link.hidden = !visible;
+  }
 }
 
 function refreshLibraryProgress() {
-  if (state.view !== "aws-library" || !libraryDiscovery.module) return;
+  if (state.view !== "aws-library") return;
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
-  if (!libraryDiscoveryRoute(route)) return;
+  refreshChallengeLinks(route);
+  if (!libraryDiscovery.module || !libraryDiscoveryRoute(route)) return;
   libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, {
-    ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(),
+    ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(), showChallengeLinks: showChallengeLinks(route),
   });
 }
 
 function loadAwsLibraryStudy() {
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
-  const { home, unknown, certification, comparison, foundation, service, flashcards } = route;
+  const { home, unknown, certification, comparison, foundation, service, flashcards, challenge } = route;
   if (home || unknown || certification.status === "preparing") return;
+  if (challenge !== undefined) {
+    loadLibraryModule(challengeModule);
+    return;
+  }
   if (libraryDiscoveryRoute(route)) {
     loadLibraryModule(libraryDiscovery);
     loadLibraryModule(learningModule);
@@ -1696,7 +1733,7 @@ function updateLibraryFilters(change) {
     libraryStudy.module?.updateFundamentalsResults(root, certification, { query: libraryFilters.foundationQuery, domain: libraryFilters.domain });
   } else if (libraryDiscoveryRoute(route)) {
     libraryDiscovery.module?.updateDiscoveryCatalog(root, certification, {
-      ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(),
+      ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(), showChallengeLinks: showChallengeLinks(route),
     });
   } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy.module });
 }
@@ -1865,6 +1902,11 @@ document.addEventListener("click", (event) => {
     }
     if (button.hasAttribute("data-aws-discovery-retry")) {
       loadAwsLibraryStudy();
+      render();
+      return;
+    }
+    if (button.hasAttribute("data-aws-challenge-retry")) {
+      loadLibraryModule(challengeModule);
       render();
       return;
     }

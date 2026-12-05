@@ -1,0 +1,537 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { challengeCatalogPath, challengePath } from "../frontend/aws-challenges-navigation.js";
+import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
+import { storageCosts as storage } from "../frontend/data/aws-challenges/storage-costs.js";
+import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
+import { practiceExamsFor } from "../frontend/practice-content.js";
+import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const dist = path.resolve("frontend/dist");
+const release = "/releases/desafios-teste/";
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+  ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(release)) return response.writeHead(404).end();
+  const file = path.resolve(dist, pathname.slice(release.length) || "index.html");
+  if (!file.startsWith(dist + path.sep)) return response.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] ?? "application/octet-stream" }).end(body);
+  } catch { response.writeHead(404).end(); }
+});
+
+const learner = { userId: "desafios-aluna", email: "estudante@example.test", roles: ["student"] };
+const correct = {
+  [storage.id]: { fotos: "standard", projeto: "intelligent-tiering", relatorios: "standard-ia", fiscais: "glacier-deep-archive" },
+  [integration.id]: { distribuicao: "sns", fila: "sqs", processamento: "lambda" },
+};
+const doneTitle = "A solução atende a todos os requisitos";
+const wrongTitle = "Revise os requisitos da solução";
+const evidence = process.env.AWS_CHALLENGES_EVIDENCE;
+const axeFile = process.env.AWS_CHALLENGES_AXE;
+let browser, origin;
+
+before(async () => {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch({ headless: true });
+});
+after(async () => {
+  await browser?.close();
+  if (server.listening) await new Promise((resolve) => server.close(resolve));
+});
+
+const board = (page) => page.locator(".aws-challenge-workspace");
+const live = (page) => page.locator("[data-challenge-live]");
+const result = (page) => page.locator("[data-challenge-result]");
+const option = (page, id) => page.locator(`[data-challenge-option="${id}"]`);
+const target = (page, id) => page.locator(`[data-challenge-slot="${id}"]`);
+const dropArea = (page, id) => page.locator(`[data-challenge-drop="${id}"]`);
+const validate = (page) => page.getByRole("button", { name: "Validar solução", exact: true });
+const reset = (page) => page.getByRole("button", { name: "Reiniciar", exact: true });
+const list = (page, id) => page.locator(`[data-challenge-list="${id}"]`);
+const catalogUrl = (prefix) => prefix + new URLSearchParams({ biblioteca: challengeCatalogPath });
+const heading = (page, title) => page.getByRole("heading", { name: title, exact: true });
+
+async function open(t, { width = 1440, height = 1050, touch = false, zoom = false, reducedMotion = "no-preference",
+  scheme = "light", me, records = {} } = {}) {
+  const ctx = await browser.newContext({
+    viewport: { width, height }, colorScheme: scheme, reducedMotion, isMobile: touch, hasTouch: touch, locale: "pt-BR",
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  const api = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400 && !new URL(response.url()).pathname.startsWith("/api/")) errors.push(response.url());
+  });
+  t.after(async () => {
+    await ctx.close();
+    assert.deepEqual(errors, []);
+  });
+  await ctx.route("**/*", async (intercept) => {
+    const url = new URL(intercept.request().url());
+    if (url.origin !== origin) {
+      errors.push(url.href);
+      return intercept.abort();
+    }
+    if (!me && url.pathname === release + "demo.js") {
+      const fixture = await readFile(path.join(dist, "demo.js"), "utf8");
+      return intercept.fulfill({ contentType: "text/javascript", body: fixture.replaceAll("BRSA0267", "DEMO101") });
+    }
+    if (!me) return intercept.continue();
+    if (url.pathname === release + "config.json") return intercept.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (!url.pathname.startsWith("/api/")) return intercept.continue();
+    api.push([intercept.request().method(), url.pathname]);
+    if (url.pathname === "/api/me") return intercept.fulfill({ json: me });
+    if (url.pathname === "/api/cohorts") return intercept.fulfill({ json: { cohorts: [] } });
+    return intercept.fulfill({ status: 404, json: { message: "Rota ausente no teste" } });
+  });
+  if (me) await page.addInitScript(({ records }) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "desafios-teste", expires: Date.now() + 86400000 }));
+    for (const [key, value] of Object.entries(records)) if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
+  }, { records });
+  const cdp = (touch || zoom) && await ctx.newCDPSession(page);
+  if (zoom) {
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  }
+  const prefix = origin + release + (me ? "?" : "?demo=1&");
+  return { page, prefix, cdp, api };
+}
+
+async function openChallenge(page, prefix, definition) {
+  await page.goto(prefix + new URLSearchParams({ biblioteca: challengePath(definition.id) }));
+  await heading(page, definition.title).waitFor();
+  await board(page).waitFor();
+}
+
+async function tabTo(page, locator, reverse = false) {
+  for (let i = 0; i < 80; i++) {
+    if (await locator.evaluate((node) => document.activeElement === node)) return;
+    await page.keyboard.press(reverse ? "Shift+Tab" : "Tab");
+  }
+  assert.fail("O destino não foi alcançado com Tab");
+}
+
+async function setWithList(page, choices) {
+  const summary = page.getByText("Responder por lista", { exact: true });
+  if (!(await summary.evaluate((node) => node.parentElement.open))) await summary.click();
+  for (const [slot, choice] of Object.entries(choices)) await list(page, slot).selectOption(choice);
+}
+
+for (const definition of [storage, integration]) {
+  test(`${definition.title} funciona do início ao fim com Tab, Shift+Tab, Enter e Esc`, async (t) => {
+    const { page, prefix } = await open(t);
+    await openChallenge(page, prefix, definition);
+    await page.evaluate(() => window.testLive = document.querySelector("[data-challenge-live]"));
+    const choices = Object.entries(correct[definition.id]);
+    const first = option(page, choices[0][1]);
+    const firstSlot = target(page, choices[0][0]);
+    await tabTo(page, first);
+    await page.keyboard.press("Enter");
+    await tabTo(page, firstSlot);
+    await page.keyboard.press("Escape");
+    assert.equal(await first.evaluate((node) => node === document.activeElement), true);
+    assert.equal(await first.getAttribute("aria-pressed"), "false");
+    assert.match(await live(page).textContent(), /cancelada/);
+    assert.equal(await result(page).isVisible(), false);
+    assert.equal(await page.getByRole("heading", { name: "Conceitos relacionados" }).count(), 0);
+    for (const [index, [slot, choice]] of choices.entries()) {
+      await tabTo(page, option(page, choice), index > 0);
+      await page.keyboard.press("Enter");
+      await tabTo(page, target(page, slot));
+      await page.keyboard.press("Enter");
+      assert.ok(await target(page, slot).evaluate((node) => node === document.activeElement));
+      assert.ok(await target(page, slot).locator("img").evaluate((img) => img.complete && img.naturalWidth > 0 && !img.alt));
+    }
+    assert.equal(await board(page).locator("[data-outcome]").count(), 0);
+    await tabTo(page, validate(page));
+    await page.keyboard.press("Enter");
+    const done = heading(page, doneTitle);
+    assert.ok(await done.evaluate((node) => node === document.activeElement));
+    assert.equal(await board(page).locator('[data-outcome="met"]').count(), choices.length);
+    await page.getByRole("region", { name: "Conceitos relacionados" }).getByRole("link").first().waitFor();
+    await tabTo(page, page.getByRole("button", { name: "Revisar escolhas", exact: true }));
+    await page.keyboard.press("Enter");
+    assert.ok(await firstSlot.evaluate((node) => node === document.activeElement));
+    await tabTo(page, reset(page));
+    await page.keyboard.press("Enter");
+    assert.ok(await page.locator("[data-challenge-option]").first().evaluate((node) => node === document.activeElement));
+    assert.equal(await page.evaluate(() => window.testLive === document.querySelector("[data-challenge-live]")), true);
+    assert.match(await live(page).textContent(), /reiniciada/);
+    assert.equal(await board(page).locator("[data-filled]").count(), 0);
+    assert.equal(await result(page).isVisible(), false);
+  });
+}
+
+test("a lista e as peças compartilham estado e aceitam as duas alternativas editoriais", async (t) => {
+  const { page, prefix } = await open(t);
+  await openChallenge(page, prefix, storage);
+  await page.getByText("Consultar características das classes", { exact: true }).click();
+  assert.equal(await page.getByRole("table").getByRole("row").count(), 8);
+  assert.equal(await page.locator(".aws-challenge-assumptions li").count(), 5);
+  assert.ok(await page.getByText(/restaurações padrão \(Standard\)/).isVisible());
+  await setWithList(page, { ...correct[storage.id], relatorios: "glacier-instant-retrieval" });
+  await validate(page).click();
+  assert.ok(await heading(page, doneTitle).isVisible());
+  assert.ok(await result(page).getByText(/S3 Standard-IA ou S3 Glacier Instant Retrieval/).isVisible());
+  await list(page, "relatorios").selectOption("one-zone-ia");
+  assert.ok(!(await result(page).isVisible()));
+  assert.match(await live(page).textContent(), /Valide novamente/);
+  await validate(page).click();
+  assert.ok(await heading(page, wrongTitle).isVisible());
+  assert.match(await result(page).textContent(), /A perda física dessa zona pode causar perda dos dados/);
+  await list(page, "relatorios").selectOption("standard-ia");
+  await validate(page).click();
+  assert.ok(await heading(page, doneTitle).isVisible());
+
+  await openChallenge(page, prefix, integration);
+  await setWithList(page, { ...correct[integration.id], distribuicao: "eventbridge" });
+  assert.ok(!(await page.getByText(/Como as duas soluções são configuradas/).isVisible()));
+  await validate(page).click();
+  assert.ok(await heading(page, doneTitle).isVisible());
+  await page.getByText(/Como as duas soluções são configuradas/).click();
+  for (const text of [/Amazon SNS → Amazon SQS → AWS Lambda/, /Amazon EventBridge → Amazon SQS → AWS Lambda/,
+    /sqs:SendMessage/, /SSE-SQS.*SSE-KMS.*kms:Decrypt/]) assert.ok(await result(page).getByText(text).first().isVisible());
+});
+
+async function clickChoices(page, choices, method = "click") {
+  for (const [slot, choice] of Object.entries(choices)) {
+    await option(page, choice)[method]();
+    await target(page, slot)[method]();
+  }
+}
+
+async function pointer(touch, page, cdp, source, destination, beforeDrop) {
+  const grip = touch ? source.locator(".aws-icon-tile") : source;
+  await grip.scrollIntoViewIfNeeded();
+  const from = await grip.boundingBox();
+  const start = { x: Math.round(from.x + from.width / 2), y: Math.round(from.y + from.height / 2) };
+  const touchEvent = (type, point) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+  if (touch) {
+    await touchEvent("touchStart", start);
+    await touchEvent("touchMove", { x: start.x + 20, y: start.y });
+  } else {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 12, start.y, { steps: 4 });
+  }
+  try {
+    await page.locator(".aws-challenge-drag-preview").waitFor({ timeout: 3500 });
+    await destination.evaluate((node, offset) => {
+      node.scrollIntoView({ block: "center" });
+      if (offset) window.scrollBy({ top: -offset, behavior: "instant" });
+    }, touch && beforeDrop ? 70 : 0);
+    const to = await destination.boundingBox();
+    const end = { x: Math.round(to.x + to.width / 2), y: Math.round(to.y + to.height / 2) };
+    if (touch) await touchEvent("touchMove", end);
+    else await page.mouse.move(end.x, end.y, { steps: 8 });
+    await destination.locator("xpath=ancestor::*[@data-challenge-drop]").and(page.locator("[data-over]")).waitFor({ timeout: 3500 });
+    await beforeDrop?.();
+  } finally {
+    if (touch) await touchEvent("touchEnd");
+    else await page.mouse.up();
+  }
+}
+
+test("arrastar, trocar, copiar, remover e substituir com mouse preserva os serviços visíveis", async (t) => {
+  const { page, prefix, cdp } = await open(t);
+  await openChallenge(page, prefix, integration);
+  await pointer(false, page, cdp, option(page, "sns"), target(page, "distribuicao"));
+  await pointer(false, page, cdp, option(page, "sqs"), target(page, "fila"));
+  await pointer(false, page, cdp, option(page, "lambda"), target(page, "processamento"));
+  await pointer(false, page, cdp, target(page, "fila"), target(page, "distribuicao"));
+  assert.match(await target(page, "distribuicao").textContent(), /Amazon SQS/);
+  assert.match(await target(page, "fila").textContent(), /Amazon SNS/);
+  await validate(page).click();
+  assert.ok(await heading(page, wrongTitle).isVisible());
+  assert.match(await result(page).textContent(), /retirar|consulta/);
+  const remove = page.getByRole("button", { name: "Remover de Retenção em fila" });
+  await remove.click();
+  assert.ok(await target(page, "fila").evaluate((node) => node === document.activeElement));
+  assert.equal(await result(page).isVisible(), false);
+  await pointer(false, page, cdp, target(page, "distribuicao"), target(page, "fila"));
+  assert.equal(await target(page, "distribuicao").getAttribute("data-filled"), null);
+  await pointer(false, page, cdp, option(page, "eventbridge"), target(page, "distribuicao"));
+  await pointer(false, page, cdp, option(page, "sns"), target(page, "distribuicao"));
+  await validate(page).click();
+  assert.ok(await heading(page, doneTitle).isVisible());
+
+  await openChallenge(page, prefix, storage);
+  for (const [slot, choice] of Object.entries(correct[storage.id])) {
+    await pointer(false, page, cdp, option(page, choice), target(page, slot));
+  }
+  await validate(page).click();
+  assert.ok(await heading(page, doneTitle).isVisible());
+});
+
+test("tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, remover e validar", async (t) => {
+  const { page, prefix, cdp } = await open(t, { width: 390, height: 844, touch: true });
+  for (const definition of [integration, storage]) {
+    await openChallenge(page, prefix, definition);
+    const entries = Object.entries(correct[definition.id]);
+    await clickChoices(page, Object.fromEntries(entries), "tap");
+    await validate(page).tap();
+    assert.ok(await heading(page, doneTitle).isVisible());
+    await reset(page).tap();
+    const [[first, firstChoice], [second, secondChoice]] = entries;
+    await pointer(true, page, cdp, option(page, firstChoice), target(page, first));
+    await pointer(true, page, cdp, option(page, secondChoice), target(page, second));
+    await pointer(true, page, cdp, target(page, first), target(page, second));
+    assert.equal((await target(page, first).textContent()).trim(), definition.options.find(({ id }) => id === secondChoice).name);
+    await target(page, second).tap();
+    await target(page, first).tap();
+    await dropArea(page, second).getByRole("button", { name: /^Remover/ }).tap();
+    assert.equal(await target(page, second).getAttribute("data-filled"), null);
+    await clickChoices(page, Object.fromEntries(entries.slice(1)), "tap");
+    await validate(page).tap();
+    assert.ok(await heading(page, doneTitle).isVisible());
+  }
+});
+
+test("arrastar por toque rola o diagrama ao manter o ícone perto da borda", async (t) => {
+  const { page, prefix, cdp } = await open(t, { width: 390, height: 844, touch: true });
+  await openChallenge(page, prefix, integration);
+  const grip = option(page, "lambda").locator(".aws-icon-tile");
+  await grip.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const box = await grip.boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const fragment = (type, point) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+  const before = await page.evaluate(() => window.scrollY);
+  await fragment("touchStart", { x, y });
+  try {
+    await fragment("touchMove", { x: x + 20, y });
+    await page.locator(".aws-challenge-drag-preview").waitFor();
+    await fragment("touchMove", { x, y: 777 });
+    await page.waitForFunction((y) => window.scrollY > y + 120, before, { timeout: 20000 });
+    await fragment("touchMove", { x, y });
+    const destination = target(page, "processamento");
+    await destination.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    const end = await destination.boundingBox();
+    await fragment("touchMove", { x: Math.round(end.x + end.width / 2), y: Math.round(end.y + end.height / 2) });
+    await page.locator('[data-challenge-drop="processamento"][data-over]').waitFor();
+  } finally {
+    await fragment("touchEnd");
+  }
+  assert.match(await target(page, "processamento").textContent(), /AWS Lambda/);
+  assert.equal(await page.locator(".aws-challenge-drag-preview").count(), 0);
+});
+
+test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm as rotas CLF-C02", async (t) => {
+  const { page, prefix } = await open(t, { me: learner, records: {
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, contents: {}, lastViewed: { key: "f:integracao-e-eventos", at: Date.now() } },
+  } });
+  await page.goto(prefix + "biblioteca=clf-c02");
+  await page.locator("#aws-domain-3 > summary").click();
+  for (const definition of [storage, integration]) {
+    const task = page.locator(`[id="aws-task-${definition.task}"]`);
+    await task.locator("summary").click();
+    assert.ok(await task.getByRole("link", { name: /Desafio de/ }).isVisible());
+  }
+  await page.getByRole("link", { name: "Explorar desafios conceituais AWS" }).click();
+  await page.locator(".aws-challenge-catalog").waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".sidebar").getByRole("link", { name: /Desafios/ }).count(), 0);
+  for (const [route, definition] of [
+    ["clf-c02/s3", storage], ["clf-c02/fundamentos/classes-do-s3", storage], ["clf-c02/comparador/classes-do-s3", storage],
+    ["clf-c02/sqs", integration], ["clf-c02/fundamentos/integracao-e-eventos", integration], ["clf-c02/comparador/mensageria-e-eventos", integration],
+  ]) {
+    await page.goto(prefix + new URLSearchParams({ biblioteca: route }));
+    const link = page.getByRole("region", { name: "Aplique este conteúdo" }).getByRole("link", { name: definition.title });
+    await link.click();
+    await heading(page, definition.title).waitFor();
+    await page.goBack();
+    await link.waitFor();
+  }
+  await page.goto(prefix + "jornada=clf-c02");
+  await page.getByRole("region", { name: "Próximo conteúdo" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
+  await page.goto(prefix + "biblioteca=saa-c03/desafios");
+  assert.equal(await page.locator("[data-challenge-root]").count(), 0);
+  await page.goto(prefix + "biblioteca=clf-c02/desafios/ausente");
+  await heading(page, "Desafio indisponível").waitFor();
+});
+
+test("exame em andamento suprime recomendações de desafios nos pontos de entrada", async (t) => {
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const model = freshPractice(exam.id);
+  startPractice(model, { mode: "exam" }, Date.now() - 1000);
+  const { page, prefix } = await open(t, { me: learner, records: {
+    [practiceKey(learner.email, exam.id)]: model,
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, contents: {}, lastViewed: { key: "f:integracao-e-eventos", at: Date.now() } },
+  } });
+  await page.goto(prefix + "jornada=clf-c02");
+  await page.getByRole("link", { name: "Retomar simulado" }).waitFor();
+  const recommendations = page.locator('a[data-aws-library-path*="/desafios"]:visible');
+  assert.equal(await recommendations.count(), 0);
+  await page.goto(prefix + new URLSearchParams({ simulados: practiceExamPath(exam) }));
+  await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
+  await page.locator(".practice-focus").waitFor();
+  assert.equal(await recommendations.count(), 0);
+  for (const route of ["clf-c02", "clf-c02/sqs", "clf-c02/fundamentos/integracao-e-eventos", "clf-c02/comparador/mensageria-e-eventos"]) {
+    await page.goto(prefix + new URLSearchParams({ biblioteca: route }));
+    await page.locator(".aws-library-page h1").waitFor();
+    assert.equal(await recommendations.count(), 0);
+  }
+  await page.goto(catalogUrl(prefix));
+  await heading(page, "Desafios conceituais AWS").waitFor();
+});
+
+test("a Biblioteca oculta recomendações se um exame inicia em outra aba", async (t) => {
+  const { page, prefix } = await open(t, { me: learner });
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const model = freshPractice(exam.id);
+  startPractice(model, { mode: "exam" }, Date.now() - 1000);
+  await page.goto(prefix + "biblioteca=clf-c02/sqs");
+  const link = page.getByRole("region", { name: "Aplique este conteúdo" }).getByRole("link", { name: integration.title });
+  await link.focus();
+  const other = await page.context().newPage();
+  await other.goto(prefix + "biblioteca=clf-c02/sns");
+  await other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), {
+    key: practiceKey(learner.email, exam.id), model,
+  });
+  await link.waitFor({ state: "hidden" });
+  assert.ok(await page.locator(".aws-library-page h1").evaluate((node) => node === document.activeElement));
+});
+
+test("validação grava participação local e separada por conta e versão", async (t) => {
+  const { page, prefix, api } = await open(t, { me: learner });
+  await openChallenge(page, prefix, integration);
+  await clickChoices(page, correct[integration.id]);
+  await validate(page).click();
+  await heading(page, doneTitle).waitFor();
+  const key = challengeProgressKey(learner.userId, "clf-c02", integration);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 1, key);
+  const record = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+  assert.deepEqual(record.metRequirements, ["distribuicao:R1", "distribuicao:R2", "distribuicao:R3", "fila:R4", "processamento:R5"]);
+  assert.equal(record.version, 1);
+  assert.equal(record.id, integration.id);
+  assert.ok(Number.isFinite(Date.parse(record.lastValidatedAt)));
+  await reset(page).click();
+  await page.goto(catalogUrl(prefix));
+  await page.getByText(/Última validação/).waitFor();
+  assert.equal(await page.getByText("Ainda sem validação.", { exact: true }).count(), 1);
+  assert.ok(api.every(([method]) => method === "GET"));
+  assert.equal(api.some(([, url]) => url.includes("/learning")), false);
+  const other = await open(t, { me: { ...learner, userId: "desafios-outra", email: "outra@example.test" }, records: { [key]: record } });
+  await other.page.goto(catalogUrl(other.prefix));
+  await other.page.locator(".aws-challenge-catalog").waitFor();
+  assert.equal(await other.page.getByText("Ainda sem validação.", { exact: true }).count(), 2);
+});
+
+test("320 px com texto a 200%, temas e movimento reduzido preservam conteúdo, controle e foco", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, reducedMotion: "reduce" });
+  const fits = () => page.evaluate(() => ({
+    root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    scroll: document.documentElement.scrollWidth, viewport: innerWidth,
+    overflow: [...document.querySelectorAll("body *")].filter((node) =>
+      node.getBoundingClientRect().right > innerWidth + 1 && !node.closest(".aws-challenge-facts"))
+      .slice(0, 16).map((node) => [node.tagName, node.getAttribute("class"), node.getBoundingClientRect().right]),
+  }));
+  await page.goto(catalogUrl(prefix));
+  await page.locator(".aws-challenge-catalog").waitFor();
+  const appearance = page.getByRole("combobox", { name: "Aparência", exact: true });
+  for (const theme of ["light", "dark", "system"]) {
+    await appearance.selectOption(theme);
+    const values = await fits();
+    assert.ok(values.root >= 31 && values.scroll <= values.viewport + 1, JSON.stringify(values));
+    const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    assert.ok(scheme.includes(theme === "dark" ? "dark" : "light"));
+  }
+  for (const definition of [storage, integration]) {
+    await openChallenge(page, prefix, definition);
+    if (definition === storage) await page.getByText("Consultar características das classes", { exact: true }).click();
+    await setWithList(page, correct[definition.id]);
+    await validate(page).click();
+    await heading(page, doneTitle).waitFor();
+    const values = await fits();
+    assert.ok(values.scroll <= values.viewport + 1, JSON.stringify(values));
+    assert.equal(await page.locator("[data-challenge-option]").first().evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
+    if (evidence) {
+      await mkdir(evidence, { recursive: true });
+      const name = definition === storage ? "armazenamento" : "integracao";
+      await board(page).screenshot({ path: path.join(evidence, `${name}-320-texto200-system.jpg`), quality: 80, animations: "disabled" });
+    }
+  }
+});
+
+test("axe em claro e escuro antes e depois de validar", { skip: !axeFile }, async (t) => {
+  for (const scheme of ["light", "dark"]) {
+    const { page, prefix } = await open(t, { scheme });
+    async function check() {
+      await page.addScriptTag({ path: axeFile });
+      const violations = await page.evaluate(async () => {
+        const result = await window.axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
+        return result.violations.map(({ id, nodes }) => [id, ...nodes.map(({ target, failureSummary }) => [target, failureSummary])]);
+      });
+      assert.deepEqual(violations, []);
+    }
+    await page.goto(catalogUrl(prefix));
+    await page.locator(".aws-challenge-catalog").waitFor();
+    await check();
+    for (const definition of [storage, integration]) {
+      await openChallenge(page, prefix, definition);
+      await check();
+      await setWithList(page, correct[definition.id]);
+      await validate(page).click();
+      if (definition === integration) await page.getByText(/Como as duas soluções são configuradas/).click();
+      await check();
+    }
+  }
+});
+
+test("capturas dos cinco estados em desktop e celular", { skip: !evidence }, async (t) => {
+  await mkdir(evidence, { recursive: true });
+  const profiles = [
+    ["desktop", false, "light", 1440, 1050, true], ["mobile", true, "dark", 390, 844, true],
+    ["desktop", false, "dark", 1440, 1050, false], ["mobile", true, "light", 390, 844, false],
+  ];
+  for (const [device, touch, scheme, width, height, fiveStates] of profiles) {
+    const { page, prefix, cdp } = await open(t, { width, height, touch, scheme, reducedMotion: "reduce" });
+    const capture = (name, scope = page, fullPage = false) => scope.screenshot({
+      path: path.join(evidence, `${name}-${device}-${scheme}.jpg`), quality: 80, animations: "disabled",
+      ...(scope === page ? { fullPage } : {}),
+    });
+    await page.goto(catalogUrl(prefix));
+    await page.locator(".aws-challenge-catalog").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await capture("catalogo", page, true);
+    for (const [name, definition] of [["armazenamento", storage], ["integracao", integration]]) {
+      await openChallenge(page, prefix, definition);
+      await board(page).evaluate((node) => node.scrollIntoView({ block: "start" }));
+      await capture(`${name}-01-vazia`, touch || definition === storage ? board(page) : page);
+      if (!fiveStates) continue;
+      const choices = { ...correct[definition.id] };
+      const first = Object.keys(choices)[0];
+      const wrong = definition === storage ? "one-zone-ia" : "sqs";
+      await pointer(touch, page, cdp, option(page, choices[first]), target(page, first),
+        () => capture(`${name}-02-posicionando`));
+      await clickChoices(page, Object.fromEntries(Object.entries(choices).slice(1)), touch ? "tap" : "click");
+      await board(page).evaluate((node) => node.scrollIntoView({ block: "start" }));
+      await capture(`${name}-03-preenchida`, touch || definition === storage ? board(page) : page);
+      await clickChoices(page, { [first]: wrong }, touch ? "tap" : "click");
+      await validate(page).click();
+      await heading(page, wrongTitle).waitFor();
+      await capture(`${name}-04-validacao-incorreta`, result(page));
+      await clickChoices(page, { [first]: choices[first] }, touch ? "tap" : "click");
+      await validate(page).click();
+      await heading(page, doneTitle).waitFor();
+      await capture(`${name}-05-validacao-correta`, result(page));
+    }
+  }
+});

@@ -3,6 +3,7 @@ import { awsLibraryHref } from "../aws-library-navigation.js";
 import { practiceHref } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
+import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 
 const modeLabels = { study: "Modo prática", exam: "Modo exame" };
 const modes = Object.entries(modeLabels);
@@ -290,13 +291,14 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
   </section>`;
 }
 
-function nextReadingPanel(certification, next, library) {
+function nextReadingPanel(certification, next, library, challenge) {
   return `<section class="study-journey-panel" aria-labelledby="study-journey-reading-title">
     <h2 id="study-journey-reading-title">Próximo conteúdo</h2>
     ${next ? `${libraryLink(next.path, next.title)}
       <p>Leitura ${next.position} de ${next.total} em “Comece por aqui” · ${next.completed} concluídas.</p>` :
       `<p>${library ? "Você concluiu o percurso inicial. Explore outros temas na Biblioteca." : "A Biblioteca reúne as leituras da certificação."}</p>
       ${libraryLink(certification.id, "Explorar Biblioteca")}`}
+    ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
   </section>`;
 }
 
@@ -317,6 +319,9 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   goalsExpanded = false, evidenceExpanded = false } = {}) {
   const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence } = model;
+  const challenge = exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
+    [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
+      .map(challengeForReference).find(Boolean);
   return `<div class="study-journey">
     <header class="study-journey-header">
       <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
@@ -326,7 +331,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <div class="study-journey-overview">
       ${flashcardPanel(certification, flashcards)}
       ${goalsPanel(goals, goalProgress, status, goalsRevision, goalsExpanded)}
-      ${nextReadingPanel(certification, nextReading, library)}
+      ${nextReadingPanel(certification, nextReading, library, challenge)}
     </div>
     ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded)}
     ${libraryPanel(certification, library)}

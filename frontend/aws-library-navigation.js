@@ -1,4 +1,5 @@
 import { awsLibraryCertifications } from "./data/aws-library/index.js";
+import { challengeCertification } from "./data/aws-challenges/catalog.js";
 
 const queryKey = "biblioteca";
 export const awsLibraryPath = (search) => new URLSearchParams(search).get(queryKey);
@@ -21,6 +22,9 @@ export function resolveAwsLibraryRoute(path) {
   if (path === awsLibraryHome) return { home: true };
   const [id, slug, ...rest] = (path || awsLibraryLegacyHome).split("/");
   const certification = awsLibraryCertifications.find((entry) => entry.id === id);
+  if (id === challengeCertification && slug === "desafios" && rest.length <= 1 && rest[0] !== "") {
+    return { certification, service: null, unknown: false, challenge: rest[0] ?? "" };
+  }
   if (certification?.areas.includes("fundamentals") && slug === "fundamentos" && rest.length <= 1 && rest[0] !== "") {
     return { certification, service: null, unknown: false, foundation: rest[0] ?? "" };
   }
