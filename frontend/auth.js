@@ -32,7 +32,7 @@ export async function login(config) {
   const params = new URLSearchParams(location.search);
   localStorage.setItem(
     flowKey,
-    JSON.stringify({ verifier, state, nonce, created: Date.now(), practicePath: params.get("simulados"), libraryPath: params.get("biblioteca") }),
+    JSON.stringify({ verifier, state, nonce, created: Date.now(), practicePath: params.get("simulados"), libraryPath: params.get("biblioteca"), journeyPath: params.get("jornada") }),
   );
   const url = new URL("/oauth2/authorize", config.authDomain);
   url.search = new URLSearchParams({
@@ -98,7 +98,9 @@ export async function callback(config) {
       expires: Date.now() + tokens.expires_in * 1000,
     }),
   );
-  return typeof flow.libraryPath === "string" ? { libraryPath: flow.libraryPath } : flow.practicePath;
+  if (typeof flow.libraryPath === "string") return { libraryPath: flow.libraryPath };
+  if (typeof flow.practicePath === "string") return flow.practicePath;
+  return typeof flow.journeyPath === "string" ? { journeyPath: flow.journeyPath } : flow.practicePath;
 }
 export async function validSession(config) {
   const current = session();

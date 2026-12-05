@@ -59,14 +59,19 @@ function expireModel(ui, model) {
   return expired || model.current !== before;
 }
 
-function modelFor(ui, examId) {
-  if (!ui.models.has(examId)) {
-    let model = freshPractice(examId);
-    if (!demo) {
-      try { model = restorePractice(localStorage.getItem(practiceKey(owner(), examId)), examId); }
-      catch { ui.storageError = true; }
+function readModel(account, examId, ui) {
+  const inMemory = ui?.models.get(examId);
+  if (demo || (inMemory && ui.storageError)) return inMemory || freshPractice(examId);
+  return restorePractice(localStorage.getItem(practiceKey(account, examId)), examId);
+}
+
+function modelFor(ui, examId, refresh = false) {
+  if (refresh || !ui.models.has(examId)) {
+    try { ui.models.set(examId, readModel(owner(), examId, ui)); }
+    catch {
+      ui.storageError = true;
+      if (!ui.models.has(examId)) ui.models.set(examId, freshPractice(examId));
     }
-    ui.models.set(examId, model);
   }
   const model = ui.models.get(examId);
   expireModel(ui, model);
@@ -79,22 +84,28 @@ export function navigate(path) {
   const route = resolvePracticeRoute(path);
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
     reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false });
-  if (route.exam) ui.model = modelFor(ui, route.exam.id);
+  if (route.exam) ui.model = modelFor(ui, route.exam.id, true);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   return ui;
 }
 
-export function completedPracticeAttempts(certificationId) {
-  if (!allowed()) return [];
+export function studyPracticeModels(certificationId) {
+  if (!allowed()) return new Map();
   const account = owner();
   const ui = state.practice?.owner === account ? state.practice : null;
-  return practiceExamsFor(certificationId).flatMap(({ id }) => {
-    if (demo) return ui?.models.get(id)?.history || [];
-    try {
-      const stored = localStorage.getItem(practiceKey(account, id));
-      return stored ? restorePractice(stored, id).history : ui?.models.get(id)?.history || [];
-    } catch { return ui?.models.get(id)?.history || []; }
-  });
+  return new Map(practiceExamsFor(certificationId).map(({ id }) => {
+    try { return [id, readModel(account, id, ui)]; }
+    catch { return [id, ui?.models.get(id) || freshPractice(id)]; }
+  }));
+}
+
+export function completedPracticeAttempts(certificationId) {
+  return [...studyPracticeModels(certificationId).values()].flatMap(({ history }) => history);
+}
+
+export function isStudyPracticeStorageKey(key, certificationId) {
+  if (!allowed()) return false;
+  return key === null || practiceExamsFor(certificationId).some(({ id }) => key === practiceKey(owner(), id));
 }
 
 export function view() { return ensure(); }
@@ -217,6 +228,8 @@ export function action(name, value = "") {
   } else if (name === "resume" && attempt?.completedAt) { ui.screen = "result"; ui.reviewId = attempt.id; moveFocus = true; }
   else if (attempt?.completedAt && ui.screen === "result") moveFocus = true;
   else return;
-  save(); render();
+  // Retomar ou consultar um resultado troca apenas a tela. Evita gravar sobre outra aba.
+  if (name !== "resume" && name !== "open-result") save();
+  render();
   return moveFocus || name === "cancel" ? "question" : ui.confirm ? "confirm" : "";
 }

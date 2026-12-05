@@ -45,6 +45,7 @@ As suítes de navegador medem layout com as fontes do sistema. A evidência verd
 | Área | Arquivos |
 | --- | --- |
 | Fundamentos | `state.mjs` (contrato do `state`), `architecture.mjs` (fronteiras, imports, build, actions e guardas da suíte), `api.mjs` (camada de rede com fetch, relógio e sessão simulados), `auth-refresh.mjs` (renovação de token), `handlers.mjs` (handlers com render simulado e transporte falso), `notice.mjs` (contrato do aviso), `openapi.mjs` (OpenAPI × frontend × backend) |
+| Preparação CLF-C02 | `practice.mjs`, `aws-library.mjs`, `aws-fundamentals.mjs`, `aws-comparisons.mjs`, `aws-learning.mjs`, `aws-flashcards.mjs`, `study-journey.mjs` e `study-journey-storage.mjs` |
 | Regras puras | `canvas-links.mjs` (links do Canvas anotados pelo backend), `student-journey.mjs` (módulos, revisão e próximos passos), `participation.mjs` (participação na turma, C7.2.3) |
 | Concorrência e lifecycle | `stale-responses.mjs` (C7.4, respostas assíncronas obsoletas), `feedback-lifecycle.mjs` (C7.5, Feedback e rascunhos de importação) |
 | Telas renderizadas como texto | `student-feedback.mjs`, `student-feedback-outcomes.mjs`, `teacher-home.mjs`, `teacher-publications.mjs`, `teacher-import.mjs`, `teacher-reminders.mjs`, `admin-access-page.mjs`, `admin-feedback-page.mjs`, `c1-reliability.mjs`, `c2-robustness.mjs` |
@@ -65,6 +66,7 @@ Todas usam API fictícia (e, quando aplicável, Cognito ou S3 fictícios), sem a
 | Casca global | `shell-browser.mjs`, `shell-a11y-browser.mjs`, `shell-adaptive-browser.mjs` |
 | Robustez | `stale-browser.mjs` (C7.4), `c1-reliability-browser.mjs`, `c2-robustness-browser.mjs` |
 | Releases do frontend | `release-cache-browser.mjs`: releases reais preparadas num clone temporário (baseline C7.3 e main), servidas como o S3; P2, HTML antigo em cache, duas releases simultâneas, callback do Cognito, `?turma=`, rollback e migração do layout plano |
+| Preparação CLF-C02 | `practice-browser.mjs`, `aws-comparisons-browser.mjs`, `aws-learning-browser.mjs`, `aws-flashcards-browser.mjs`, `study-journey-browser.mjs` e `study-journey-storage-browser.mjs` |
 
 As suítes `student-home*`, `student-activities-*`, `student-history-*`, `student-feedback*`, `teacher-*`, `admin-access-page*`, `admin-feedback-page*`, `shell-*`, `c1-*` e `c2-*` (navegador e unitárias) correspondem às etapas do redesign registradas em [docs/design-visual.md](../docs/design-visual.md).
 

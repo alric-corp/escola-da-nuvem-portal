@@ -1,6 +1,10 @@
 # Direção visual do portal
 
-## Redesign V2 · Fundação visual C
+O portal usa o **Design System V2 Hybrid**, com marca institucional na navegação e superfícies de leitura neutras. Claro, Escuro e Sistema valem para o painel acadêmico, Simulados, Biblioteca, Flashcards e Minha jornada de estudos. Inter variável, estados semânticos e foco visível orientam as telas. [Módulos e execução local](../frontend/README.md#identidade-visual)
+
+## Registro da fundação visual C
+
+As comparações abaixo documentam a base de partida e decisões daquela etapa.
 
 A entrega 1 parte de `670a4951361b` da `main`. A pesquisa compara a composição anterior em `5b84eeb` com as propostas A a D. Os protótipos C de aluno, instrutor e questão orientam a paleta, a hierarquia de superfícies e a legibilidade. A casca mantém os destinos e a composição existentes nesta etapa.
 

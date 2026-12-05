@@ -4,15 +4,7 @@ Portal estático em HTML, CSS e JavaScript modular (ES modules servidos sem bund
 
 ## Identidade visual
 
-A direção visual em vigor, o "Instrumento de referência", está em [docs/design-visual.md](../docs/design-visual.md): cor por papel, tipografia, tokens, componentes e a casca global. As telas que o redesign já cobriu são estas: painel, Minhas atividades, histórico e Feedback do aluno; painel do instrutor, Publicações da turma, Atualizar notas e Lembretes; Turmas e acessos; e Feedbacks administrativos, além da casca global. Têm CSS próprio nas seções 28 a 39 de `styles.css`. As demais telas ainda usam o estilo anterior, sobre a mesma paleta.
-
-O portal usa o padrão técnico escuro da Escola da Nuvem. A paleta base está no início de `styles.css`: fundo `#001633`, sidebar `#0A3157`, superfícies `#08284A` e `#0B2E54`, texto branco e secundário `#B9CBDA`, bordas `#1C557A`, ciano `#00AFE8` (hover `#00CBDD`), verde-água `#00EBD2`, warning `#F2B84B` e danger `#D96B78`, sempre acompanhados por rótulos. Sobre ela, os tokens semânticos (`--color-*`) atribuem os papéis:
-
-- o ciano fica reservado a ações, links e foco;
-- as séries acadêmicas têm cor própria: KC em branco e LAB em violeta `#B49CFF`, a única cor nova;
-- a situação usa âmbar (revisar) e verde-água (atingida), sempre com texto e forma.
-
-As telas redesenhadas usam a família `system-ui` (`--font-ui`) e números tabulares; a monoespaçada fica só para códigos. A logo fornecida pela Escola da Nuvem está em `frontend/logo.png`, preservada sem alterações, e aparece na entrada, no menu e no ícone da aba. O build inclui esse arquivo explicitamente.
+O Design System V2 segue a direção **Hybrid**. O menu usa o azul institucional e a área de leitura usa superfícies neutras, com temas **Claro**, **Escuro** e **Sistema**. Os tokens semânticos de `styles.css` separam cores de ação, foco e status. A fonte Inter variável é servida pelo próprio portal, e métricas usam números tabulares. `theme-init.js` resolve a preferência de tema por conta antes da folha de estilos. [Identidade visual](../docs/design-visual.md)
 
 O Cognito usa Managed Login (versão 2), tema escuro e a mesma logo. As cores são definidas em `infra/terraform/cognito-branding.json`, aplicadas pelo Terraform. A autorização inclui `lang=pt-BR` para exibir o login em português. O user pool usa Essentials, plano já presente antes dessa personalização.
 
@@ -48,6 +40,8 @@ Use o [runbook de releases](../infra/FRONTEND-RELEASES.md) para publicação, op
 Backend e infraestrutura seguem o [processo separado](../infra/README.md#5-operação-posterior). O login local é apenas demonstração; o portal publicado usa o endereço HTTPS do CloudFront.
 
 ## Fluxos implementados
+
+**Minha jornada de estudos** reúne o histórico local de preparação CLF-C02, a revisão de Flashcards e o progresso explícito na Biblioteca. Abra pelo menu ou pelo endereço `?jornada=clf-c02`. [Indicadores, recomendações e persistência](../docs/minha-jornada-estudos-clf-c02.md)
 
 **Biblioteca AWS** abre o estudo do CLF-C02 pelo menu do portal, com as áreas **Serviços AWS**, **Fundamentos**, **Comparador** e **Flashcards**. As fichas canônicas se conectam às comparações relacionadas. [Catálogo de serviços](../docs/biblioteca-aws.md) · [Fundamentos e matriz por tarefa](../docs/biblioteca-aws-fundamentos.md) · [Comparador interativo](../docs/biblioteca-aws-comparador.md)
 

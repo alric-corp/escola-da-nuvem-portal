@@ -4,6 +4,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { practicePath } from "../frontend/practice-navigation.js";
 import { awsLibraryPath } from "../frontend/aws-library-navigation.js";
+import { studyJourneyPath } from "../frontend/study-journey-navigation.js";
 const app = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
 const source = (name, async = false) => {
   const match = app.match(new RegExp(`^${async ? "async " : ""}function ${name}\\([^]*?^\\}`, "m"));
@@ -88,12 +89,13 @@ function boots({ holdCohorts = false } = {}) {
     const d = deferred(); cohortCalls.push(d); return d.promise;
   } } };
   const reset = { invalidateReads() {}, resetForUser: (id) => resets.push(id), resetDraftsForUser: (id) => resets.push(id), discardDrafts() {}, hasUnpublishedCsv: () => false };
-  return new Function("h", "practicePath", "awsLibraryPath", `
+  return new Function("h", "practicePath", "awsLibraryPath", "studyJourneyPath", `
     const { state, api, calls, cohortCalls, reset, resets } = h;
     let bootRequest = 0, reportRequest = 0, sessionGeneration = 0, importFailure = null;
     const remindersHandlers = reset, feedbackHandlers = reset, importHandlers = reset, adminFeedbackHandlers = reset;
     const demo = false, config = {}, studentViews = ["overview", "course-guide"];
-    const independentViews = ["course-guide", "practice", "aws-library"], libraryDefaults = {};
+    const independentViews = ["course-guide", "practice", "aws-library", "study-journey"], libraryDefaults = {};
+    const studyJourney = { reset() {} };
     let libraryFilters = {};
     const render = () => {}, publicPage = () => {}, clearSession = () => {}, saveContext = () => {};
     const admin = () => false, teacher = () => false, personOf = (me) => me?.userId || "";
@@ -104,7 +106,7 @@ function boots({ holdCohorts = false } = {}) {
     ${source("signOut")}
     ${source("boot", true)}
     return { state, calls, cohortCalls, resets, boot, expire: expireSession, logout: signOut };
-  `)({ state, api, calls, cohortCalls, reset, resets }, practicePath, awsLibraryPath);
+  `)({ state, api, calls, cohortCalls, reset, resets }, practicePath, awsLibraryPath, studyJourneyPath);
 }
 test("boot: resposta /me antiga não substitui usuário e relatório do boot mais recente", async () => {
   const h = boots(), a = h.boot(), b = h.boot();
