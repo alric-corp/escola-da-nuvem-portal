@@ -10,7 +10,7 @@ const contentLabels = { s: "Serviços estudados", f: "Fundamentos estudados", c:
 const goalFields = [
   ["flashcardsPerDay", "Flashcards por dia"],
   ["contentsPerWeek", "Conteúdos por semana"],
-  ["examsPerWeek", "Simulados por semana"],
+  ["examsPerWeek", "Simulados completos por semana"],
 ];
 
 const nextReviewFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -88,13 +88,13 @@ function insights({ latest, best }, mode) {
   return `<div class="study-journey-mode" data-study-mode="${mode}">
     <h3>${e(modeLabels[mode])}</h3>
     ${latest ? `<dl class="study-journey-scores">
-      <div><dt>Último resultado</dt><dd>${actionLink(resultAction(latest), attemptScore(latest), "text-link",
-        `Último resultado de ${modeLabels[mode].toLowerCase()} em ${latest.title}, ${attemptScore(latest)}`)}
+      <div><dt>Último simulado completo</dt><dd>${actionLink(resultAction(latest), attemptScore(latest), "text-link",
+        `Último simulado completo de ${modeLabels[mode].toLowerCase()} em ${latest.title}, ${attemptScore(latest)}`)}
         <small>${e(latest.profile)}</small></dd></div>
-      <div><dt>Melhor resultado</dt><dd>${best ? actionLink(resultAction(best), attemptScore(best), "text-link",
-        `Melhor resultado de ${modeLabels[mode].toLowerCase()} em ${best.title}, ${attemptScore(best)}`) +
+      <div><dt>Melhor simulado completo</dt><dd>${best ? actionLink(resultAction(best), attemptScore(best), "text-link",
+        `Melhor simulado completo de ${modeLabels[mode].toLowerCase()} em ${best.title}, ${attemptScore(best)}`) +
         `<small>${e(best.profile)}</small>` : "Sem questões avaliáveis"}</dd></div>
-    </dl>` : "<p>Ainda sem tentativas concluídas neste modo.</p>"}
+    </dl>` : "<p>Ainda sem simulados completos concluídos neste modo.</p>"}
   </div>`;
 }
 
@@ -196,10 +196,8 @@ function performancePanel(certification, levels, exams, history, filters, eviden
         ${exams.reviewAvailable ? actionLink({ area: "practice", path: practiceModePath(certification.id, "review") }, "Revisar meus erros") : ""}</div>
     </div>
     ${exams.available === false ? "<p>O progresso dos simulados está indisponível agora.</p>" : statList([
-      ["Bancos distintos com tentativas concluídas", exams.distinct],
-      ["Tentativas concluídas", exams.completed],
-      ["Exames completos concluídos", exams.fullExams],
-      ["Práticas e exames parciais", exams.practiceAndPartial],
+      ["Simulados completos (simulados distintos)", exams.distinct],
+      ["Treinos concluídos", exams.trainings],
       ["Tentativas em andamento", exams.active.length],
     ])}
     ${exams.expired?.length ? `<details class="study-journey-disclosure">
@@ -221,6 +219,7 @@ function performancePanel(certification, levels, exams, history, filters, eviden
         ${selectField("mode", "Modo", filters.mode, [["all", "Todos os modos"], ...modes])}
         ${selectField("difficulty", "Dificuldade", filters.difficulty, [["all", "Todas as dificuldades"], ...levels.map(({ id, title }) => [id, title])])}
         ${selectField("days", "Período", filters.days, [[0, "Todo o histórico"], [7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"]])}
+        ${selectField("type", "Tipo", filters.type, [["all", "Todos os tipos"], ["complete", "Simulados completos"], ["training", "Treinos"]])}
       </div>
       ${domainEvidence(evidence, filters.days)}
       ${history.count ? `
@@ -277,7 +276,7 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
       return `<li id="study-goal-${key}-progress"><span>${e(label)}</span>${count == null ? "Dados indisponíveis." : `<strong>${count} de ${target}</strong>
         <progress aria-label="${e(label)}" value="${Math.min(count, target)}" max="${target}"></progress>`}</li>`;
     }).join("")}</ul>` : "<p>Escolha as metas que quer acompanhar.</p>"}
-    ${goals.examsPerWeek ? "<p>A meta semanal conta bancos distintos com uma tentativa concluída, parcial ou completa.</p>" : ""}
+    ${goals.examsPerWeek ? "<p>A meta agora conta só simulados completos. Cada banco com uma conclusão na semana conta uma vez.</p>" : ""}
     ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
     <details id="study-journey-edit-goals" class="study-journey-disclosure"${expanded ? " open" : ""}>
     <summary>Editar metas</summary>

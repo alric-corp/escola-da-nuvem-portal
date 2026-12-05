@@ -1,17 +1,39 @@
-import { awsLibraryCertifications } from "./data/aws-library/index.js";
-import { defaultPracticeExamId } from "./practice-content.js";
-import { practiceResult, timeLimitFor } from "./practice.js";
+import { defaultPracticeExamId, practiceCertificationForExam } from "./practice-content.js";
+import { practiceResult, shuffleQuestions, timeLimitFor } from "./practice.js";
 
-const library = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
-export const practiceTopics = library.categories;
-export const minimumContextQuestions = 5;
-
-const categories = new Map(library.services.map(({ slug, category }) => [`s:${slug}`, category]));
 const attemptExamId = (attempt) => attempt.examId ?? defaultPracticeExamId;
-const currentVersion = (exam, attempt) => exam && (attempt.bankVersion ?? exam.bankId) === exam.bankId;
+const sameBank = (exam, attempt) => exam && exam.id === attemptExamId(attempt) &&
+  (attempt.bankVersion ?? exam.bankId) === exam.bankId;
 const finalAttempt = (attempt) => attempt.completedAt > 0 &&
   (attempt.status === undefined || ["completed", "expired"].includes(attempt.status));
-const fullAnswer = (attempt, question) => attempt.answers[question.id]?.length === question.correct.length;
+const fullAnswer = (attempt, question) => attempt.answers?.[question.id]?.length === question.correct.length;
+const latestFirst = (a, b) => b.completedAt - a.completedAt || b.startedAt - a.startedAt || a.id.localeCompare(b.id);
+
+export function practiceAttemptKind(attempt, exam) {
+  const ids = new Set(attempt.questionIds);
+  const questions = exam.questions.filter(({ id }) => ids.has(id));
+  const known = sameBank(exam, attempt) && ids.size > 0 && ids.size === attempt.questionIds.length && ids.size === questions.length;
+  const complete = known && questions.length === exam.questions.length;
+  const type = known ? complete ? "complete" : "training" : "unknown";
+  const domainId = known && questions.every(({ domain }) => domain === questions[0].domain) ? questions[0].domain : null;
+  const domain = domainId && practiceCertificationForExam(exam.id).domains.find(({ id }) => id === domainId)?.title;
+  const mode = attempt.mode === "exam" ? "Modo de exame" : "Modo de prática";
+  const minutes = timeLimitFor(attempt);
+  const time = minutes === null ? "Sem limite de tempo" : minutes + " min" + (minutes === exam.minutes ? " (padrão)" : "");
+  const examConditions = complete && attempt.mode === "exam" && minutes === 90;
+  const label = (complete ? ["Simulado completo", mode, time] : known
+    ? ["Treino", domain, questions.length + " de " + exam.questions.length + " questões", mode, time]
+    : ["Tipo indisponível", attempt.questionIds.length + " questões", mode, time]).filter(Boolean).join(" · ");
+  return { type, complete, examConditions, domainId, label };
+}
+
+export function completedBankResults(exam, history) {
+  const completed = history.filter((attempt) => finalAttempt(attempt) && practiceAttemptKind(attempt, exam).complete)
+    .sort(latestFirst).map((attempt) => ({ attempt, result: practiceResult(attempt) }));
+  const best = completed.reduce((winner, item) => !winner || item.result.correct > winner.result.correct ? item : winner, null);
+  const trainings = history.filter((attempt) => finalAttempt(attempt) && practiceAttemptKind(attempt, exam).type === "training").length;
+  return { latest: completed[0] ?? null, best, trainings };
+}
 
 export function practicePlan(exam, mode, questionIds, timeLimitMinutes) {
   return {
@@ -20,82 +42,62 @@ export function practicePlan(exam, mode, questionIds, timeLimitMinutes) {
   };
 }
 
-function eligibleQuestions(exam, { scope, topic }, questionReferences) {
-  if (scope === "domain") return exam.questions.filter(({ domain }) => topic === "all" || domain === topic);
-  if (!questionReferences) return [];
-  return exam.questions.filter(({ id }) => {
-    const refs = questionReferences(exam.id, id);
-    return scope === "category" ? refs.some((ref) => categories.get(ref) === topic) : refs.includes(topic);
+export function trainingBanks(exams, { difficulty, domain }, attempts, busy) {
+  const completed = attempts.filter(finalAttempt).sort(latestFirst);
+  return exams.filter(({ difficultyId }) => difficultyId === difficulty).map((exam) => {
+    const questions = exam.questions.filter((question) => domain === "all" || question.domain === domain);
+    const answered = new Map();
+    for (const attempt of completed.filter((attempt) => sameBank(exam, attempt))) {
+      for (const question of questions) {
+        if (!answered.has(question.id) && fullAnswer(attempt, question)) answered.set(question.id, attempt.completedAt);
+      }
+    }
+    const unseen = questions.filter(({ id }) => !answered.has(id)).map(({ id }) => id);
+    const older = questions.filter(({ id }) => answered.has(id)).sort((a, b) => answered.get(a.id) - answered.get(b.id))
+      .map(({ id }) => id);
+    return { exam, unseen, older, total: questions.length, busy: busy.has(exam.id) };
   });
 }
 
-export function chooseQuickPractice(exams, { difficulty, scope, topic, limit }, attempts, questionReferences) {
-  if (![10, 20].includes(limit)) return null;
-  const seen = new Map();
-  const byId = new Map(exams.map((exam) => [exam.id, exam]));
-  for (const attempt of attempts) {
-    const exam = byId.get(attemptExamId(attempt));
-    if (!currentVersion(exam, attempt) || attempt.status === "discarded") continue;
-    const ids = seen.get(exam.id) ?? new Set();
-    for (const question of exam.questions) if (fullAnswer(attempt, question)) ids.add(question.id);
-    seen.set(exam.id, ids);
-  }
-  const matches = exams.filter(({ difficultyId }) => difficultyId === difficulty).map((exam) => {
-    const eligible = eligibleQuestions(exam, { scope, topic }, questionReferences);
-    const unseen = eligible.filter(({ id }) => !seen.get(exam.id)?.has(id));
-    return { exam, eligible, unseen };
-  }).filter(({ eligible }) => eligible.length);
-  // Sort estável preserva a ordem do catálogo quando os dois critérios empatam.
-  matches.sort((a, b) => b.unseen.length - a.unseen.length || b.eligible.length - a.eligible.length);
-  const choice = matches[0];
-  if (!choice) return null;
-  const { exam, eligible, unseen } = choice;
-  const repeated = !unseen.length;
-  const ids = (repeated ? eligible : unseen).slice(0, limit).map(({ id }) => id);
-  return { ...practicePlan(exam, "study", ids, null), repeated };
+export function pickTrainingBank(banks, selected) {
+  const eligible = banks.filter(({ busy, total }) => !busy && total > 0);
+  if (selected) return eligible.find(({ exam }) => exam.id === selected) ?? null;
+  // A ordenação estável mantém a ordem do catálogo no último desempate.
+  return eligible.sort((a, b) => b.unseen.length - a.unseen.length || b.total - a.total)[0] ?? null;
 }
 
-export function practiceErrorGroups(exams, attempts) {
+export function pickTrainingQuestions(bank, limit, random = Math.random) {
+  return [...shuffleQuestions(bank.unseen, random), ...bank.older].slice(0, limit);
+}
+
+export function pendingMistakes(exams, attempts) {
   const byId = new Map(exams.map((exam) => [exam.id, exam]));
-  const latest = new Map();
-  const ordered = attempts.filter(finalAttempt).sort((a, b) =>
-    b.completedAt - a.completedAt || b.startedAt - a.startedAt || a.id.localeCompare(b.id));
-  for (const attempt of ordered) {
+  const byExam = new Map();
+  for (const attempt of attempts.filter(finalAttempt).sort(latestFirst)) {
     const exam = byId.get(attemptExamId(attempt));
-    if (!currentVersion(exam, attempt)) continue;
-    const questions = latest.get(exam.id) ?? new Map();
-    const wrong = new Set(practiceResult({ ...attempt, examId: exam.id }).wrongIds);
-    for (const question of exam.questions) {
-      if (attempt.questionIds.includes(question.id) && !questions.has(question.id))
-        questions.set(question.id, { wrong: wrong.has(question.id), complete: fullAnswer(attempt, question), at: attempt.completedAt });
+    if (!sameBank(exam, attempt)) continue;
+    const requested = new Set(attempt.questionIds);
+    const questions = exam.questions.filter(({ id }) => requested.has(id));
+    if (!questions.length) continue;
+    const wrong = new Set(practiceResult({ ...attempt, examId: exam.id, questionIds: questions.map(({ id }) => id) }).wrongIds);
+    const latest = byExam.get(exam.id) ?? new Map();
+    for (const question of questions) {
+      const status = !fullAnswer(attempt, question) ? "incomplete" : wrong.has(question.id) ? "incorrect" : "correct";
+      const previous = latest.get(question.id);
+      if (!previous) latest.set(question.id, { status, at: attempt.completedAt });
+      else if (previous.status === "correct" && status !== "correct") previous.resolved = true;
     }
-    latest.set(exam.id, questions);
+    byExam.set(exam.id, latest);
   }
+  let resolved = 0;
   const groups = [];
   for (const exam of exams) {
-    const questions = latest.get(exam.id);
-    if (!questions) continue;
-    const ids = exam.questions.map(({ id }) => id).filter((id) => questions.get(id)?.wrong);
-    if (!ids.length) continue;
-    const incorrect = ids.filter((id) => questions.get(id).complete).length;
-    const at = Math.max(...ids.map((id) => questions.get(id).at));
-    groups.push({ ...practicePlan(exam, "study", ids, null), incorrect, incomplete: ids.length - incorrect, at });
+    const states = [...(byExam.get(exam.id) ?? [])];
+    resolved += states.filter(([, value]) => value.resolved).length;
+    const mistakes = states.filter(([, value]) => value.status !== "correct").sort((a, b) => b[1].at - a[1].at || a[0] - b[0]);
+    if (!mistakes.length) continue;
+    const incorrect = mistakes.filter(([, value]) => value.status === "incorrect").length;
+    groups.push({ exam, questionIds: mistakes.map(([id]) => id), incorrect, incomplete: mistakes.length - incorrect, at: mistakes[0][1].at });
   }
-  return groups.sort((a, b) => b.at - a.at);
-}
-
-export function practiceAttemptDetails(exam, attempt, certification) {
-  const count = attempt.questionIds.length;
-  const partial = count < exam.questions.length;
-  const completeExam = attempt.mode === "exam" && !partial && currentVersion(exam, attempt);
-  const mode = attempt.mode === "exam" ? completeExam ? "Exame completo" : "Exame parcial" : "Prática";
-  const ids = new Set(attempt.questionIds);
-  const domains = new Set(exam.questions.filter(({ id }) => ids.has(id)).map(({ domain }) => domain));
-  const topic = currentVersion(exam, attempt) && domains.size === 1
-    ? certification.domains.find(({ id }) => domains.has(id))?.title : "";
-  const minutes = timeLimitFor(attempt);
-  const coverage = currentVersion(exam, attempt) ? topic || "Vários domínios" : "Domínio indisponível nesta versão";
-  const title = [mode, `${count} ${count === 1 ? "questão" : "questões"}`, coverage,
-    minutes === null ? "Sem prazo" : `${minutes} min`].join(" · ");
-  return { title, completeExam };
+  return { groups: groups.sort((a, b) => b.at - a.at), resolved };
 }

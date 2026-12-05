@@ -1,121 +1,144 @@
 import { practiceLevels } from "../practice-content.js";
-import { practiceLink } from "../practice-catalog.js";
+import { practiceLink, reviewStatus } from "../practice-catalog.js";
 import { practiceModePath } from "../practice-navigation.js";
-import { practiceTimeLimits } from "../practice.js";
-import { practiceTopics } from "../practice-shortcuts.js";
-import { e, heading, plural } from "../ui.js";
+import { e, formatOperationalDate, heading, plural } from "../ui.js";
 
 const levels = practiceLevels.map(({ id, title }) => [id, title]);
-const time = (minutes) => minutes === null ? "Sem prazo" : `${minutes} minutos`;
-const bankName = (exam) => `${practiceLevels.find(({ id }) => id === exam.difficultyId).title} · ${exam.title}`;
+const limits = [[10, "Até 10 questões"], [20, "Até 20 questões"]];
+const bankName = (exam) => levels.find(([id]) => id === exam.difficultyId)[1] + " · " + exam.title;
+const domains = (certification) => [["all", "Todos os domínios"], ...certification.domains.map(({ id, title }) => [id, title])];
 
 function field(name, label, options, selected) {
-  return `<label for="practice-shortcut-${name}">${label}
-    <select id="practice-shortcut-${name}" data-practice-setting="${name}">
-      ${options.map(([value, title]) => `<option value="${e(value)}"${String(value) === String(selected) ? " selected" : ""}>${e(title)}</option>`).join("")}
-    </select></label>`;
+  const id = "practice-shortcut-" + name;
+  return '<label for="' + e(id) + '">' + e(label) + '<select id="' + e(id) + '" data-practice-setting="' + e(name) + '">' +
+    options.map(([value, title]) => '<option value="' + e(value) + '"' + (String(value) === String(selected) ? " selected" : "") + ">" + e(title) + "</option>").join("") +
+    "</select></label>";
 }
 
-function startButton(plan, label, description = "") {
-  return `<button type="button" class="button primary" data-practice-action="launch-mode" data-practice-value="${e(plan.key)}"
-    ${description ? `aria-describedby="${description}"` : ""}>${label}</button>`;
-}
-
-function historyStatus(history, forReview = false) {
-  if (!history?.synced)
-    return `<p>${forReview ? "As recomendações refletem o histórico disponível neste navegador." : "A seleção usa as respostas disponíveis neste navegador."}</p>`;
+function historyStatus(history, review = false) {
+  const source = history.synced ? "Histórico confirmado desta conta." : "Histórico deste navegador, até 20 tentativas por simulado.";
   const notices = [
-    history.loading ? "Carregando o histórico confirmado da conta. As tentativas já confirmadas que estão disponíveis podem aparecer aqui."
-      : "A seleção usa o histórico confirmado da conta.",
-    history.pending && `${plural(history.pending, "alteração pendente", "alterações pendentes")} de sincronização.`,
-    history.conflicts && `${plural(history.conflicts, "alteração em conflito", "alterações em conflito")}. Consulte o painel de sincronização.`,
-    history.local && `${plural(history.local, "tentativa concluída só neste navegador", "tentativas concluídas só neste navegador")}.`,
-    forReview && history.unavailable && `${plural(history.unavailable, "tentativa de versão indisponível neste catálogo", "tentativas de versões indisponíveis neste catálogo")}.`,
+    history.known ? source : history.unavailable ? "Não foi possível carregar seu histórico agora." : "Carregando o histórico confirmado da conta.",
+    history.pending && plural(history.pending, "alteração pendente", "alterações pendentes") + " de sincronização.",
+    history.conflicts && plural(history.conflicts, "alteração em conflito", "alterações em conflito") + ". Consulte o painel de sincronização.",
+    history.local && plural(history.local, "tentativa concluída só neste navegador", "tentativas concluídas só neste navegador") + ".",
+    review && history.missingVersions &&
+      plural(history.missingVersions, "tentativa de versão indisponível neste catálogo", "tentativas de versões indisponíveis neste catálogo") + ".",
   ].filter(Boolean);
-  return `<div class="practice-mode-status" role="status">${notices.map((notice) => `<p>${e(notice)}</p>`).join("")}</div>`;
+  return notices.map((notice) => '<p>' + e(notice) + '</p>').join("") +
+    (history.unavailable && history.synced ? '<button type="button" class="button secondary" data-action="refresh-learning-sync">Tentar novamente</button>' : "");
 }
 
-function planFacts(plan, topic = "") {
-  return `<dl class="practice-mode-facts">
-    <div><dt>Banco escolhido</dt><dd>${e(bankName(plan.exam))}</dd></div>
-    <div><dt>Questões na tentativa</dt><dd>${plan.questionIds.length}</dd></div>
-    ${topic ? `<div><dt>Assunto</dt><dd>${e(topic)}</dd></div>` : ""}
-    <div><dt>Modo</dt><dd>${plan.mode === "exam" ? "Exame" : "Prática"}</dd></div>
-    <div><dt>Prazo</dt><dd>${time(plan.timeLimitMinutes)}</dd></div>
-  </dl>`;
+function bankChoices({ banks, settings, history }) {
+  return '<option value="">Automático</option>' + banks.map(({ exam, unseen, total, busy }) => {
+    const details = [exam.title, plural(total, "questão", "questões")];
+    if (history.known) details.push(plural(unseen.length, "inédita", "inéditas"));
+    if (busy) details.push("tentativa em andamento");
+    return '<option value="' + e(exam.id) + '"' + (settings.bank === exam.id ? " selected" : "") +
+      (busy || !total ? " disabled" : "") + ">" + e(details.join(" · ")) + "</option>";
+  }).join("");
 }
 
-function quickPage(certification, model, learningError) {
-  const { settings, reference, plan, history } = model;
-  const scoped = settings.scope === "content";
-  const byDomain = settings.scope === "domain";
-  const topics = byDomain ? [["all", "Todos os domínios"], ...certification.domains.map(({ id, title }) => [id, title])]
-    : practiceTopics.map(({ id, name }) => [id, name]);
-  const topic = scoped ? reference?.title || "Conteúdo da Biblioteca" : topics.find(([id]) => id === settings.topic)?.[1];
-  const empty = byDomain || model.indexReady ? "Nenhuma questão disponível para esta combinação."
-    : learningError ? "O índice por assunto está indisponível." : "Carregando as questões relacionadas…";
-  return `${heading(e(certification.code), "Treino rápido", "Prática sem prazo, com explicações após confirmar cada resposta.")}
+function quickSummary(certification, { history, settings, banks, bank }) {
+  if (!bank) {
+    if (banks.every(({ busy }) => busy)) return "<p>Nenhum simulado livre neste nível. Continue uma tentativa em andamento ou escolha outro nível.</p>";
+    if (banks.some(({ busy, exam }) => busy && exam.id === settings.bank))
+      return "<p>Este simulado tem uma tentativa em andamento. Continue-a ou escolha outro banco.</p>";
+    if (!banks.some(({ total }) => total)) return "<p>Nenhum simulado deste nível tem questões deste domínio.</p>";
+    return "<p>Nenhum simulado disponível para esta configuração. Escolha outro banco, domínio ou nível.</p>";
+  }
+  const topic = domains(certification).find(([id]) => id === settings.domain)[1];
+  const count = Math.min(settings.limit, bank.total), newCount = Math.min(count, bank.unseen.length);
+  const mode = settings.mode === "exam" ? "Modo de exame" : "Modo de prática";
+  const facts = [bankName(bank.exam), plural(count, "questão", "questões") + " · " + topic, mode, "Sem limite de tempo"];
+  const novelty = !history.known ? "" : newCount === count ? "Todas inéditas no histórico disponível."
+    : plural(newCount, "inédita", "inéditas") + " e " + plural(count - newCount, "respondida anteriormente", "respondidas anteriormente") + ".";
+  return '<p>' + e(facts.join(" · ")) + '</p>' + (novelty ? '<p>' + e(novelty) + '</p>' : "") +
+    (count < settings.limit ? "<p>Este banco tem " + e(plural(count, "questão elegível", "questões elegíveis")) + " para este domínio.</p>" : "");
+}
+
+function launch({ key }, label, disabled = false, description = "") {
+  return '<button type="button" class="button primary" data-practice-action="launch-mode" data-practice-value="' + e(key || "") +
+    '"' + (disabled ? " disabled" : "") + (description ? ' aria-describedby="' + description + '"' : "") + ">" + e(label) + "</button>";
+}
+
+function quickPage(certification, model) {
+  const { settings, history } = model;
+  return `${heading(e(certification.code), "Treino rápido", "Escolha até 10 ou 20 questões de um banco.")}
     <section class="practice-mode-panel" aria-labelledby="practice-quick-settings">
       <h2 id="practice-quick-settings">Configure o treino</h2>
-      ${scoped ? `<p>${e(topic)} · ${practiceLink(practiceModePath(certification.id, "quick"), "Escolher outro assunto")}</p>` : ""}
-      <div class="practice-mode-fields">
-        ${scoped ? "" : field("scope", "Organizar por", [["domain", "Domínio"], ["category", "Categoria"]], settings.scope) +
-          field("topic", byDomain ? "Domínio" : "Categoria", topics, settings.topic)}
+      <fieldset class="practice-mode-fields"><legend>Questões e modo</legend>
         ${field("difficulty", "Dificuldade", levels, settings.difficulty)}
-        ${field("limit", "Limite de questões", [[10, "Até 10 questões"], [20, "Até 20 questões"]], settings.limit)}
-      </div>
-      ${historyStatus(history)}
+        ${field("domain", "Domínio", domains(certification), settings.domain)}
+        ${field("limit", "Limite de questões", limits, settings.limit)}
+        ${field("mode", "Modo", [["study", "Prática"], ["exam", "Exame"]], settings.mode)}
+      </fieldset>
+      <details><summary>Escolher banco</summary><label for="practice-shortcut-bank">Simulado
+        <select id="practice-shortcut-bank" data-practice-setting="bank">${bankChoices(model)}</select></label></details>
+      <p>O treino tem duração livre. Os limites de 90, 135 e 180 minutos estão na configuração do simulado completo.</p>
+      <div id="practice-quick-history" class="practice-mode-status" role="status">${historyStatus(history)}</div>
     </section>
     <section class="practice-mode-panel" aria-labelledby="practice-quick-preview">
       <h2 id="practice-quick-preview">Sua tentativa</h2>
-      ${plan ? `${planFacts(plan, topic)}
-        <p id="practice-quick-notice">${plan.repeated ? "Você já respondeu todas as questões elegíveis. Pode praticá-las de novo." :
-          plan.questionIds.length < settings.limit ? "Este é o número de questões elegíveis ainda sem resposta completa no banco escolhido." :
-            "O treino reúne questões ainda sem resposta completa."}</p>
-        ${startButton(plan, plan.repeated ? "Praticar novamente" : "Iniciar treino", "practice-quick-notice")}`
-        : `<p role="status">${empty}</p>${!byDomain && learningError ? `<button class="button secondary" type="button"
-          data-practice-action="retry-quick-index">Recarregar questões relacionadas</button>` : ""}<p>Escolha outro assunto ou nível de dificuldade.
-          ${practiceLink(certification.id, "Ver bancos disponíveis")}</p>`}
+      <div id="practice-quick-summary" role="status" aria-atomic="true">${quickSummary(certification, model)}</div>
+      ${launch(model, "Iniciar treino", !model.bank, "practice-quick-summary")}
+      <div id="practice-quick-alternative"${model.bank ? " hidden" : ""}>${practiceLink(certification.id, "Ver bancos e tentativas em andamento")}</div>
     </section>`;
 }
 
-function reviewPage(certification, { history, groups }) {
-  return `${heading(e(certification.code), "Revisar meus erros", "Pratique, por banco, as questões erradas ou incompletas nas últimas tentativas concluídas.")}
+export function updateQuickPractice(page, certification, model) {
+  const bank = page?.querySelector("#practice-shortcut-bank");
+  if (!bank) return false;
+  const choices = bankChoices(model);
+  if (bank.innerHTML !== choices) bank.innerHTML = choices;
+  bank.value = model.settings.bank;
+  const summary = page.querySelector("#practice-quick-summary");
+  const nextSummary = quickSummary(certification, model);
+  if (summary.innerHTML !== nextSummary) summary.innerHTML = nextSummary;
+  const status = page.querySelector("#practice-quick-history");
+  const nextStatus = historyStatus(model.history);
+  if (status.innerHTML !== nextStatus) status.innerHTML = nextStatus;
+  const button = page.querySelector('[data-practice-action="launch-mode"]');
+  button.disabled = !model.bank;
+  button.dataset.practiceValue = model.key || "";
+  page.querySelector("#practice-quick-alternative").hidden = !!model.bank;
+  return true;
+}
+
+function reviewPage(certification, model) {
+  const { history, groups, resolved } = model;
+  return `${heading(e(certification.code), "Revisar meus erros", "Faça uma prática sem limite de tempo com as questões pendentes de cada banco.")}
     <section class="practice-mode-panel" aria-labelledby="practice-review-groups">
-      <h2 id="practice-review-groups">Questões para revisar</h2>${historyStatus(history, true)}
-      ${groups.length ? `<ul class="practice-review-groups">${groups.map((group) =>
-        `<li><h3>${e(bankName(group.exam))}</h3><p>${e(plural(group.incorrect, "resposta incorreta completa", "respostas incorretas completas"))}
+      <h2 id="practice-review-groups">Questões para revisar</h2><div class="practice-mode-status" role="status">${historyStatus(history, true)}</div>
+      ${resolved ? '<p>' + e(plural(resolved, "questão saiu", "questões saíram")) + " da lista porque você acertou depois.</p>" : ""}
+      ${groups.length ? '<ul class="practice-review-groups">' + groups.map((group) => {
+        const name = bankName(group.exam), count = group.plan.questionIds.length;
+        const id = "practice-review-note-" + group.exam.id;
+        return `<li data-practice-review-bank="${e(group.exam.id)}"><h3>${e(name)}</h3><p>${e(plural(group.incorrect, "resposta incorreta completa", "respostas incorretas completas"))}
           · ${e(plural(group.incomplete, "questão sem resposta completa", "questões sem resposta completa"))}.</p>
-          <p>${e(plural(group.questionIds.length, "questão", "questões"))} · Prática · Sem prazo</p>
-          ${startButton(group, `Revisar ${e(bankName(group.exam))}`)}</li>`).join("")}</ul>`
-        : `<p>${history.loading ? "As questões aparecem conforme o histórico confirmado é carregado."
-          : "Você não tem questões erradas ou incompletas no histórico disponível."}</p>
-          ${practiceLink(practiceModePath(certification.id, "quick"), "Abrir treino rápido")}`}
+          <p>Mais recente em ${e(formatOperationalDate(new Date(group.at), "dateTime"))}.</p>
+          ${group.questionIds.length > 10 ? field("review-limit:" + group.exam.id, "Questões para revisar", limits, group.limit) : ""}
+          ${group.blocked ? '<p id="' + e(id) + '">Conclua a tentativa em andamento neste simulado para revisar.</p>' : ""}
+          <span class="sr-only" data-practice-review-count role="status">${e(plural(count, "questão selecionada", "questões selecionadas"))}</span>
+          ${launch(group.plan, "Revisar " + plural(count, "questão", "questões") + " de " + name, group.blocked, group.blocked ? id : "")}</li>`;
+      }).join("") + "</ul>" : '<p>' + e(reviewStatus(model)) + '</p>' +
+        practiceLink(practiceModePath(certification.id, "quick"), "Começar um treino rápido")}
     </section>`;
 }
 
-function completePage(certification, { settings, banks, plan }) {
-  const [standard, extended, double] = practiceTimeLimits(plan.exam.id);
-  return `${heading(e(certification.code), "Simulado completo", "Responda a todas as questões do banco e consulte a correção ao final.")}
-    <section class="practice-mode-panel" aria-labelledby="practice-complete-settings">
-      <h2 id="practice-complete-settings">Configure o exame</h2>
-      <div class="practice-mode-fields">
-        ${field("difficulty", "Dificuldade", levels, settings.difficulty)}
-        ${field("bank", "Banco", banks.map(({ id, title }) => [id, title]), plan.exam.id)}
-        ${field("minutes", "Limite de tempo", [["standard", `${standard} minutos (padrão)`], [extended, `${extended} minutos`],
-          [double, `${double} minutos`], ["none", "Sem prazo"]], settings.minutes)}
-      </div>
-      ${planFacts(plan)}
-      <p id="practice-complete-notice">${plan.timeLimitMinutes === standard ? "Condições padrão de tempo deste simulado."
-        : `Condições adaptadas. O tempo padrão é de ${standard} minutos.`}</p>
-      ${startButton(plan, "Iniciar exame", "practice-complete-notice")}
-      ${practiceLink(certification.id, "Ver catálogo por dificuldade")}
-    </section>`;
+export function updateReviewLimit(page, model, examId) {
+  const group = model.groups.find(({ exam }) => exam.id === examId);
+  const element = page?.querySelector('[data-practice-review-bank="' + CSS.escape(examId) + '"]');
+  if (!group || !element) return false;
+  const count = group.plan.questionIds.length;
+  const button = element.querySelector('[data-practice-action="launch-mode"]');
+  button.dataset.practiceValue = group.plan.key;
+  button.textContent = "Revisar " + plural(count, "questão", "questões") + " de " + bankName(group.exam);
+  element.querySelector("[data-practice-review-count]").textContent = plural(count, "questão selecionada", "questões selecionadas");
+  return true;
 }
 
-export function practiceModesPage(route, model, learningError) {
-  const certification = route.certification;
-  if (route.screen === "quick") return quickPage(certification, model, learningError);
-  if (route.screen === "review") return reviewPage(certification, model);
-  return completePage(certification, model);
+export function practiceModesPage(route, model) {
+  if (route.screen === "quick") return quickPage(route.certification, model);
+  return reviewPage(route.certification, model);
 }

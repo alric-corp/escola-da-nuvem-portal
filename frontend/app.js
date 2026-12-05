@@ -30,7 +30,8 @@ import { accessPage } from "./pages/access.js";
 import { DESCRIPTION_MAX, TITLE_MAX, feedbackPage, feedbackProblems } from "./pages/feedback.js";
 import { adminFeedbackPage } from "./pages/admin-feedback.js";
 import { courseGuidePage } from "./pages/course-guide.js";
-import { practicePage, updatePracticeContent } from "./pages/practice.js";
+import { practicePage, updatePracticeContent, updatePracticeSetup } from "./pages/practice.js";
+import { updateQuickPractice, updateReviewLimit } from "./pages/practice-modes.js";
 import { awsLibraryPage, updateAwsLibraryResults } from "./pages/aws-library.js";
 
 accessHandlers.configure({ render });
@@ -147,6 +148,7 @@ function startLearningSync() {
         }
       }
       if (kinds.includes("attempt")) practiceHandlers.syncChanged();
+      else practiceHandlers.historyStatusChanged();
       if (kinds.length) studyJourney.syncChanged();
       paintLearningStatus();
     },
@@ -405,7 +407,17 @@ function mountStudentClassSheet() {
   });
 }
 
-function render() {
+function refreshPracticeSettings(reviewBank) {
+  const ui = practiceHandlers.view();
+  const page = $(".practice-page");
+  if (ui?.screen === "setup") return updatePracticeSetup(page, ui);
+  if (ui?.screen === "quick") return updateQuickPractice(page, ui.route.certification, practiceHandlers.modeModel());
+  if (ui?.screen === "review" && reviewBank) return updateReviewLimit(page, practiceHandlers.modeModel(), reviewBank);
+  return false;
+}
+
+function render(options) {
+  if (options?.practiceSettings && state.view === "practice" && refreshPracticeSettings(options.reviewBank)) return;
   syncReadContext();
   guideTabsObserver?.disconnect();
   if (!state.me) return publicPage();
@@ -652,8 +664,8 @@ function content(name) {
   if (state.view === "practice" && !state.studentView) {
     const ui = practiceHandlers.view();
     const attempt = pendingLearningAttempt(ui);
-    if (attempt || (needsQuickIndex(ui) && !learningModule.error)) loadLibraryModule(learningModule);
-    return practicePage(ui, learningModule.module, practiceHandlers.modeModel(learningModule.module?.practiceLearning), learningModule.error);
+    if (attempt) loadLibraryModule(learningModule);
+    return practicePage(ui, learningModule.module, practiceHandlers.modeModel());
   }
   if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
   if (state.view === "aws-library" && !state.studentView) {
@@ -1531,7 +1543,7 @@ window.addEventListener("focus", () => {
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
 window.addEventListener("online", () => learningSession()?.wake({ force: true }));
-window.addEventListener("offline", () => paintLearningStatus());
+window.addEventListener("offline", () => { practiceHandlers.historyStatusChanged(); paintLearningStatus(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) learningSession()?.wake({ refresh: true });
 });
@@ -1558,10 +1570,6 @@ function pendingLearningAttempt(ui) {
   const attempt = ui?.model?.current;
   if (ui?.screen === "attempt" && attempt?.mode === "study" && attempt.checked.includes(attempt.questionIds[attempt.index]))
     return attempt;
-}
-
-function needsQuickIndex(ui) {
-  return ui?.screen === "quick" && ui.modeSettings.scope !== "domain";
 }
 
 async function loadLibraryModule(entry) {
@@ -1599,11 +1607,7 @@ function refreshLibraryModule(entry) {
     else if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
     else if (discovery && entry.module) libraryDiscovery.module?.updateDiscoveryCounts($(".aws-library-page"), entry.module);
     else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
-    else if (state.view === "practice") {
-      const ui = practiceHandlers.view();
-      if (needsQuickIndex(ui)) render();
-      else entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(ui));
-    }
+    else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
     return;
   }
   if (state.view !== "aws-library") return;
@@ -1784,7 +1788,7 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
   }
-  const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section]");
+  const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section], a[data-practice-levels-link]");
   if (sectionLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     const target = document.getElementById(sectionLink.dataset.awsLibrarySection || sectionLink.dataset.awsCompareSection || sectionLink.hash.slice(1));
     if (target) {
@@ -1889,14 +1893,8 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.practiceAction) {
-    if (button.dataset.practiceAction === "retry-quick-index" && practiceHandlers.view()?.screen === "quick") {
-      loadLibraryModule(learningModule);
-      render();
-      focusPractice("heading");
-      return;
-    }
     if (button.dataset.practiceAction === "launch-mode") {
-      const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue, learningModule.module?.practiceLearning);
+      const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue);
       if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan });
       return;
     }

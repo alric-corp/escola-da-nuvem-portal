@@ -112,6 +112,5 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
     return { incomplete, incorrect, unmatched, items };
   }
 
-  return { recommendations, reviewPlan, questionReferences, missedQuestions, reference: (key) => entries.get(key),
-    relatedExams: (key) => practiceByContent.get(key) || [] };
+  return { recommendations, reviewPlan, questionReferences, missedQuestions, relatedExams: (key) => practiceByContent.get(key) || [] };
 }

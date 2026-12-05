@@ -140,13 +140,22 @@ const chooseTime = async (page, minutes = 90) => {
   if (minutes === 90) await toggle.uncheck();
   else { await toggle.check(); await page.locator(`#practice-time-${minutes === null ? "none" : minutes}`).check(); }
 };
-const startStudy = async (page, count = "10", domain = "all") => {
+const startStudy = async (page) => {
   await openSetup(page);
-  await page.locator("#practice-domain").selectOption(domain);
-  await page.locator("#practice-count").selectOption(count);
+  await page.locator("#practice-mode-study").check();
   await page.locator("#practice-shuffle").uncheck();
-  await page.getByRole("button", { name: /^Iniciar (prática|exame)$/, exact: true }).click();
+  await page.getByRole("button", { name: "Iniciar prática", exact: true }).click();
 };
+async function configureQuick(page, exam, { domain = "all", limit = "10", mode = "study" } = {}) {
+  await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+  await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
+  await page.locator("#practice-shortcut-difficulty").selectOption(exam.difficultyId);
+  await page.locator("#practice-shortcut-domain").selectOption(domain);
+  await page.locator("#practice-shortcut-limit").selectOption(limit);
+  await page.locator("#practice-shortcut-mode").selectOption(mode);
+  await page.getByText("Escolher banco", { exact: true }).click();
+  await page.locator("#practice-shortcut-bank").selectOption(exam.id);
+}
 const startExam = async (page, minutes = 90) => {
   await openSetup(page);
   await page.locator("#practice-mode-exam").check();
@@ -169,183 +178,191 @@ async function checkModeFocus(page, expected) {
   assert.ok(focus.outlineStyle !== "none" && parseFloat(focus.outlineWidth) >= 2, JSON.stringify(focus));
 }
 
-test("modalidades por teclado e tema apresentam limite, quantidade real e retomada sem prazo", async () => {
-  const modes = await open({ catalog: true });
+test("B1–B3: modalidades por teclado, seleção fixa por banco, quantidade efetiva e treino em modo exame", async () => {
+  const c = await open({ requestedPath: "clf-c02" }), { page } = c;
   try {
-    const { page } = modes;
-    const index = "/data/aws-learning/learning-index.json";
-    let indexRequests = 0;
-    page.on("request", (request) => { if (new URL(request.url()).pathname.endsWith(index)) indexRequests++; });
     await page.getByRole("link", { name: "Treino rápido", exact: true }).waitFor();
     await evidence(page, "partb-01-entradas-desktop-claro", { fullPage: false });
     await page.locator(".practice-page h1").focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
+    for (const name of ["Treino rápido", "Revisar meus erros", "Simulado completo", "Ver simulados de dificuldade Fácil"]) {
+      await page.keyboard.press("Tab");
+      assert.ok(await page.getByRole("link", { name, exact: true }).evaluate((node) =>
+        node === document.activeElement && node.matches(":focus-visible")), name);
+    }
+    await page.getByRole("link", { name: "Treino rápido", exact: true }).press("Enter");
     const preview = page.getByRole("region", { name: "Sua tentativa" });
-    const scope = page.getByRole("combobox", { name: "Organizar por" });
-    const topic = page.locator("#practice-shortcut-topic");
-    const difficulty = page.getByRole("combobox", { name: "Dificuldade" });
-    const limit = page.getByRole("combobox", { name: "Limite de questões" });
-    assert.equal(await limit.inputValue(), "10");
-    for (const key of ["scope", "topic", "difficulty", "limit", "launch-mode"]) {
+    assert.equal(await page.locator("#practice-shortcut-difficulty").inputValue(), "intermediate");
+    assert.equal(await page.locator("#practice-shortcut-mode").inputValue(), "study");
+    for (const key of ["difficulty", "domain", "limit", "mode"]) {
       await page.keyboard.press("Tab");
       await checkModeFocus(page, key);
     }
-    await topic.selectOption("4");
-    await difficulty.selectOption("hard");
-    await limit.selectOption("20");
-    assert.match(await preview.innerText(), /Difícil · Simulado 4[\s\S]*17[\s\S]*Cobrança[\s\S]*Prática[\s\S]*Sem prazo/);
-    assert.equal(indexRequests, 0, "A seleção por domínio usa apenas as questões do catálogo.");
+    const select = page.locator("#practice-shortcut-domain");
+    const node = await select.elementHandle();
+    await select.focus();
+    await select.selectOption("4");
+    await checkModeFocus(page, "domain");
+    assert.ok(await node.evaluate((field) => field.isConnected), "A configuração usa o mesmo controle após atualizar o resumo");
+    await node.dispose();
+    await page.locator("#practice-shortcut-difficulty").selectOption("hard");
+    await page.locator("#practice-shortcut-limit").selectOption("20");
+    assert.match(await preview.innerText(), /Difícil · Simulado 4 · 17 questões · Cobrança[\s\S]*Modo de prática[\s\S]*Sem limite de tempo/);
     await evidence(page, "partb-02-treino-17-desktop-claro");
+    await page.getByText("Escolher banco", { exact: true }).click();
+    const bank = page.locator("#practice-shortcut-bank");
+    await bank.selectOption(hardExam.id);
+    assert.match(await preview.innerText(), /Difícil · Simulado 1 · 11 questões/);
+    await bank.selectOption("");
+    await preview.getByRole("button", { name: "Iniciar treino" }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 17", exact: true }).waitFor();
+    const actual = (await saved(page, fourthHardExam.id)).current;
+    assert.equal(actual.timeLimitMinutes, null);
+    assert.equal(actual.deadline, null);
+    assert.equal(actual.mode, "study");
+    assert.deepEqual(new Set(actual.questionIds), new Set(fourthHardExam.questions.filter(({ domain }) => domain === "4").map(({ id }) => id)));
+    assert.equal(await page.locator("#practice-clock").count(), 0);
 
-    await difficulty.selectOption("easy");
-    const { promise: held, resolve: release } = Promise.withResolvers();
-    await page.route(`**${index}`, async (route) => { await held; await route.continue(); }, { times: 1 });
-    try {
-      await scope.focus();
-      await scope.selectOption("category");
-      await preview.getByText("Carregando as questões relacionadas…", { exact: true }).waitFor();
-      await checkModeFocus(page, "scope");
-      await page.keyboard.press("Tab");
-      await checkModeFocus(page, "topic");
-      await topic.selectOption("integration");
-    } finally { release(); }
-    await preview.getByText("2", { exact: true }).waitFor();
-    await checkModeFocus(page, "topic");
-    assert.equal(indexRequests, 1);
-    assert.match(await preview.innerText(), /Fácil · Simulado 1[\s\S]*Integração/);
-    await scope.selectOption("domain");
-    await limit.selectOption("10");
+    await configureQuick(page, hardExam, { mode: "exam" });
     await preview.getByRole("button", { name: "Iniciar treino" }).click();
     await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
-    assert.equal(await page.locator("#practice-clock").count(), 0);
-    assert.ok(await page.getByText("Sem limite de tempo", { exact: true }).isVisible());
+    assert.equal(await page.locator("#practice-check-answer, #practice-hint, #practice-clock").count(), 0);
+    const shortExam = (await saved(page, hardExam.id)).current;
+    assert.equal(shortExam.mode, "exam");
+    assert.equal(shortExam.timeLimitMinutes, null);
     await page.locator("[data-practice-option]").first().check();
-    const before = (await saved(page, easyExam.id)).current;
-    assert.equal(before.deadline, null);
-    assert.equal(before.timeLimitMinutes, null);
-    assert.equal(before.examId, easyExam.id);
+    const answered = (await saved(page, hardExam.id)).current;
     await page.reload();
     await page.locator('[data-practice-action="resume"]').click();
-    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
-    assert.ok(await page.locator("[data-practice-option]").first().isChecked());
-    assert.deepEqual((await saved(page, easyExam.id)).current, before);
+    assert.deepEqual((await saved(page, hardExam.id)).current, answered);
     await finish(page);
-    await page.getByRole("heading", { name: "Resultado da tentativa" }).waitFor();
-    assert.match(await page.locator(".practice-page").innerText(), /Prática · 10 questões · .* · Sem prazo/);
-    const direct = new URL(page.url());
-    direct.searchParams.set("simulados", practiceModePath("clf-c02", "review"));
-    await page.goto(direct.href);
-    await page.getByRole("heading", { name: "Questões para revisar" }).waitFor();
-    assert.match(await page.locator(".practice-page").innerText(), /histórico disponível neste navegador/);
-    assert.equal(await page.locator(".practice-review-groups li").count(), 1);
-    assert.match(await page.locator(".practice-review-groups li").innerText(), /questões sem resposta completa/);
-    await evidence(page, "partb-03-revisao-desktop-claro");
-    const review = page.locator(".practice-review-groups button");
-    const selectedIds = JSON.parse(await review.getAttribute("data-practice-value"))[4];
-    const originalIds = practiceResult(before).wrongIds;
-    assert.deepEqual(selectedIds, originalIds);
-    await review.click();
-    await page.getByRole("heading", { name: `Questão 1 de ${originalIds.length}`, exact: true }).waitFor();
-    assert.deepEqual((await saved(page, easyExam.id)).current.questionIds, originalIds);
-    assert.deepEqual(modes.errors, []);
-    assert.deepEqual(modes.external, []);
-  } finally { await modes.close(); }
+    await page.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
+    assert.ok(await page.getByText("Treino com 10 das 65 questões deste simulado.", { exact: true }).isVisible());
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
 });
 
-test("modalidades refluem em mobile e exame completo explicita tempo e mantém correção ao final", async () => {
-  for (const viewport of [{ width: 390, height: 844, colorScheme: "dark" }, { width: 320, height: 640, text: 2 }]) {
-    const c = await open({ ...viewport, catalog: true }), { page } = c;
+test("B4–B5 e B12: exame completo distingue limite e cronômetro em desktop e mobile", async () => {
+  for (const viewport of [{ width: 1440, colorScheme: "dark" }, { width: 390, height: 844, colorScheme: "dark" },
+    { width: 390, height: 844, colorScheme: "light" },
+    { width: 320, height: 640, text: 2 }]) {
+    const c = await open({ ...viewport, requestedPath: "clf-c02" }), { page } = c;
     try {
       const appearance = page.getByRole("combobox", { name: "Aparência" });
-      assert.equal(await appearance.inputValue(), "system");
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+      assert.equal(await appearance.inputValue(), "system");
       assert.ok(await fits(), "entradas");
-      const layout = viewport.width === 390 ? "390-escuro" : "320-200-sistema";
+      const layout = viewport.width === 1440 ? "desktop-escuro" : viewport.width === 390 ?
+        (viewport.colorScheme === "dark" ? "390-escuro" : "390-claro") : "320-200-sistema";
       await evidence(page, `partb-04-entradas-${layout}`, { fullPage: false });
       await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
-      await page.getByRole("button", { name: "Iniciar treino" }).waitFor();
       assert.ok(await fits(), "treino");
       await page.keyboard.press("Tab");
-      await checkModeFocus(page, "scope");
+      await checkModeFocus(page, "difficulty");
       await evidence(page, `partb-05-treino-${layout}`, { fullPage: false });
-      const url = new URL(page.url());
-      url.searchParams.set("simulados", practiceModePath("clf-c02", "quick", "s:ficha-ausente"));
-      await page.goto(url.href);
-      await page.getByText("Nenhuma questão disponível para esta combinação.", { exact: true }).waitFor();
-      assert.ok(await fits(), "sem questões");
-      assert.ok(await page.getByRole("link", { name: "Escolher outro assunto" }).isVisible());
-      assert.ok(await page.getByRole("link", { name: "Ver bancos disponíveis" }).isVisible());
-      assert.equal(await page.locator('[data-practice-action="launch-mode"]').count(), 0);
-
-      url.searchParams.set("simulados", practiceModePath("clf-c02", "complete"));
-      await page.goto(url.href);
-      await page.getByRole("heading", { name: "Simulado completo" }).waitFor();
-      if (viewport.width === 390) {
-        await appearance.selectOption("light");
-        assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
-        await appearance.selectOption("dark");
-        assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-      }
-      assert.ok(await fits(), "exame completo");
-      const conf = page.getByRole("region", { name: "Configure o exame" });
-      const time = page.getByRole("combobox", { name: "Limite de tempo" });
-      assert.equal(await time.inputValue(), "standard");
-      assert.match(await conf.innerText(), /65[\s\S]*90 minutos[\s\S]*Condições padrão/);
-      const allBanks = [];
-      for (const level of ["easy", "intermediate", "hard", "very-hard"]) {
-        await page.getByRole("combobox", { name: "Dificuldade" }).selectOption(level);
-        allBanks.push(...await page.getByRole("combobox", { name: "Banco", exact: true }).locator("option")
-          .evaluateAll((options) => options.map((option) => option.value)));
-      }
-      assert.deepEqual(new Set(allBanks), new Set(practiceExams.map(({ id }) => id)));
-      for (const duration of ["135", "180", "none"]) {
-        await time.selectOption(duration);
-        assert.match(await conf.innerText(), /Condições adaptadas/);
-        assert.ok(await conf.getByText(duration === "none" ? "Sem prazo" : `${duration} minutos`, { exact: true }).last().isVisible());
-      }
-      await time.selectOption("standard");
-      await page.getByRole("combobox", { name: "Dificuldade" }).selectOption("intermediate");
+      await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+      await page.getByRole("link", { name: "Simulado completo", exact: true }).press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "practice-levels-title");
+      await intermediateLink(page).click();
+      await openExamCard(page, practiceExams[0]);
+      await openSetup(page);
+      assert.equal(await page.locator("#practice-mode-exam").isChecked(), true);
+      assert.match(await page.locator(".practice-setup-summary").innerText(), /65 questões · Modo de exame · 90 minutos \(padrão\) · Condições de prova/);
+      const clock = page.getByRole("switch", { name: "Mostrar o tempo restante" });
+      await chooseTime(page, null);
+      assert.equal(await clock.isDisabled(), true);
+      assert.match(await page.locator("#practice-setup-timer-help").innerText(), /Sem limite de tempo/);
+      await chooseTime(page, 180);
+      assert.match(await page.locator(".practice-setup-summary").innerText(), /Condições adaptadas/);
+      await chooseTime(page, 135);
+      await clock.uncheck();
+      assert.match(await page.locator("#practice-setup-timer-help").innerText(), /a previsão de término é às \d\d:\d\d/);
+      assert.ok(await fits(), "configuração");
       await evidence(page, `partb-06-exame-${layout}`);
       await page.getByRole("button", { name: "Iniciar exame" }).click();
       await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
       assert.ok(await fits(), "questão de exame");
+      assert.match(await page.locator("#practice-time-hidden").innerText(), /A tentativa termina às \d\d:\d\d/);
+      const before = (await saved(page)).current;
+      assert.equal(before.mode, "exam");
+      assert.equal(before.timerVisible, false);
+      assert.equal(before.deadline - before.startedAt, 135 * 60_000);
+      assert.equal(new Set(before.questionIds).size, 65);
+      await page.locator("#practice-show-time").check();
       assert.ok(await page.locator("#practice-clock-region").isVisible());
+      const after = (await saved(page)).current;
+      assert.equal(after.timerVisible, true);
+      assert.equal(after.deadline, before.deadline);
       assert.equal(await page.locator('[data-practice-display="hint"], #practice-check-answer, [data-learning-question], .practice-option-feedback').count(), 0);
-      const pending = (await saved(page, practiceExams[0].id)).current;
-      assert.equal(pending.mode, "exam");
-      assert.equal(pending.deadline - pending.startedAt, 90 * 60_000);
-      assert.equal(new Set(pending.questionIds).size, 65);
+      await finish(page);
+      await page.getByRole("heading", { name: "Resultado do simulado completo" }).waitFor();
       assert.deepEqual(c.errors, []);
       assert.deepEqual(c.external, []);
     } finally { await c.close(); }
   }
 });
 
-test("modalidades oferecem repetir quando todo o conjunto elegível já foi respondido", async () => {
-  const c = await open({ requestedPath: practiceModePath("clf-c02", "quick") }), { page } = c;
+test("B6, B8 e B9: resultados completos separados, revisão por grupo e bancos ocupados", async () => {
+  const c = await open({ requestedPath: "clf-c02" }), { page } = c;
   try {
-    const history = practiceExams.filter(({ difficultyId }) => difficultyId === "hard").map((bank) => {
-      const model = freshPractice(bank.id);
-      const eligible = bank.questions.filter(({ domain }) => domain === "4");
-      startPractice(model, { questionIds: eligible.map(({ id }) => id), shuffle: false, timeLimitMinutes: null }, Date.now() - 5000);
-      model.current.answers = Object.fromEntries(eligible.map(({ id, correct }) => [id, correct]));
-      finishPractice(model);
-      return [practiceKey(email, bank.id), model];
-    });
-    await page.evaluate((values) => values.forEach(([key, store]) => localStorage.setItem(key, JSON.stringify(store))), history);
+    await page.getByRole("link", { name: "Revisar meus erros", exact: true }).click();
+    await page.getByText(/Nenhum erro pendente/).waitFor();
+    const [exam, other] = practiceExams;
+    const model = freshPractice(exam.id);
+    const all = exam.questions.map(({ id }) => id);
+    const now = Date.now() - 10_000;
+    startPractice(model, { mode: "exam", questionIds: all }, now);
+    const [wrongQuestion, ...remaining] = exam.questions;
+    const wrongAnswer = [wrongQuestion.options.find(({ id }) => !wrongQuestion.correct.includes(id)).id,
+      ...wrongQuestion.correct.slice(1)];
+    model.current.answers = Object.fromEntries(remaining.slice(0, 44).map(({ id, correct }) => [id, correct]));
+    model.current.answers[wrongQuestion.id] = wrongAnswer;
+    finishPractice(model, now + 1000);
+    const subset = remaining.slice(0, 10);
+    startPractice(model, { questionIds: subset.map(({ id }) => id), timeLimitMinutes: null }, now + 2000);
+    model.current.answers = Object.fromEntries(subset.map(({ id, correct }) => [id, correct]));
+    finishPractice(model, now + 3000);
+    startPractice(model, { timeLimitMinutes: null }, now + 4000);
+    const another = freshPractice(other.id);
+    startPractice(another, { timeLimitMinutes: null }, now + 5000);
+    await page.evaluate((models) => models.forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value))),
+      [[practiceKey(email, exam.id), model], [practiceKey(email, other.id), another]]);
     await page.reload();
-    await page.getByRole("combobox", { name: "Dificuldade" }).selectOption("hard");
-    await page.getByRole("combobox", { name: "Domínio", exact: true }).selectOption("4");
-    await page.getByRole("combobox", { name: "Limite de questões" }).selectOption("20");
-    const preview = page.getByRole("region", { name: "Sua tentativa" });
-    await preview.getByText(/Você já respondeu todas as questões elegíveis/).waitFor();
-    const start = preview.getByRole("button", { name: "Praticar novamente" });
-    const ids = fourthHardExam.questions.filter(({ domain }) => domain === "4").map(({ id }) => id);
-    assert.deepEqual(JSON.parse(await start.getAttribute("data-practice-value"))[4], ids);
-    await start.click();
-    await page.getByRole("heading", { name: "Questão 1 de 17", exact: true }).waitFor();
+    const group = page.locator(".practice-review-groups li");
+    await group.getByRole("heading", { name: "Intermediário · Simulado 1" }).waitFor();
+    assert.match(await group.innerText(), /1 resposta incorreta completa\s*·\s*20 questões sem resposta completa/);
+    assert.ok(await group.getByRole("button", { name: /Revisar 10 questões/ }).isDisabled());
+    await group.getByRole("combobox", { name: "Questões para revisar" }).selectOption("20");
+    assert.ok(await group.getByRole("button", { name: /Revisar 20 questões/ }).isDisabled());
+    await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+    assert.equal(await page.getByRole("region", { name: "Em andamento" }).getByRole("link").count(), 2);
+    await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
+    await page.getByText(/Nenhum simulado livre neste nível/).waitFor();
+    assert.ok(await page.getByRole("button", { name: "Iniciar treino", exact: true }).isDisabled());
+    await page.getByText("Escolher banco", { exact: true }).click();
+    const disabled = page.locator("#practice-shortcut-bank option:disabled");
+    assert.deepEqual(await disabled.evaluateAll((items) => items.map(({ value }) => value)), [exam.id, other.id]);
+    await page.getByRole("link", { name: "Ver bancos e tentativas em andamento" }).click();
+    await intermediateLink(page).click();
+    const card = page.locator(".practice-exam-card").first();
+    assert.match(await card.innerText(), /Treinos concluídos\s+1[\s\S]*Último simulado completo\s+68%[\s\S]*Melhor simulado completo\s+68%/);
+    await card.getByRole("link", { name: "Consultar resultado — Simulado 1" }).click();
+    await page.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
+    const reviewUrl = new URL(page.url());
+    reviewUrl.searchParams.set("simulados", practiceModePath("clf-c02", "review"));
+    await page.evaluate(({ key, model }) => {
+      localStorage.setItem(key, JSON.stringify({ ...model, current: null }));
+    }, { key: practiceKey(email, exam.id), model });
+    await page.goto(reviewUrl.href);
+    await group.getByRole("heading", { name: "Intermediário · Simulado 1" }).waitFor();
+    await evidence(page, "partb-03-revisao-desktop-claro");
+    await group.getByRole("button", { name: /Revisar 10 questões/ }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+    const review = (await saved(page, exam.id)).current;
+    const original = new Set(practiceResult(model.history[1]).wrongIds);
+    assert.ok(review.questionIds.every((id) => original.has(id)));
+    assert.equal(review.timeLimitMinutes, null);
+    assert.equal(review.mode, "study");
+    assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
 
@@ -470,7 +487,7 @@ test("exame bilíngue mantém gabarito oculto, restringe dicas e expira durante 
     assert.equal(await prompt.getAttribute("lang"), "pt-BR");
     await page.clock.setSystemTime(first.deadline);
     await page.locator("#practice-language").click();
-    await page.getByRole("heading", { name: "Resultado da tentativa", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
     const finished = await saved(page);
     assert.equal(finished.current.timedOut, true);
     assert.equal(finished.current.completedAt, first.deadline);
@@ -657,11 +674,6 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       }
 
       await page.locator(".practice-page h1").focus();
-      for (const name of ["Treino rápido", "Revisar meus erros", "Simulado completo"]) {
-        await page.keyboard.press("Tab");
-        assert.equal(await page.getByRole("link", { name, exact: true }).evaluate((element) =>
-          element === document.activeElement && element.matches(":focus-visible")), true, name);
-      }
       await page.keyboard.press("Tab");
       const card = practitionerLink(page);
       assert.equal(await card.evaluate((element) => element === document.activeElement && getComputedStyle(element).outlineWidth !== "0px"), true);
@@ -705,7 +717,7 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
       Array(6).fill("65 questões · 90 min"));
     await evidence(page, "dificil-desktop");
     await openExamCard(page, hardExam);
-    await startStudy(page, "all");
+    await startStudy(page);
     const before = (await saved(page, hardExam.id)).current;
     assert.equal(before.timeLimitMinutes, 90);
     assert.deepEqual(before.questionIds, hardExam.questions.map(({ id }) => id));
@@ -779,7 +791,7 @@ for (const [exam, answers, capture] of [
   const c = await open({ requestedPath: `clf-c02/${exam.difficultyId}`, width: 390, height: 844 }), { page } = c;
   try {
     await openExamCard(page, exam);
-    await startStudy(page, "all");
+    await startStudy(page);
     const question = exam.questions[0];
     const selected = [...answers].map((answer) => page.locator(`#practice-option-${answer}`));
     await page.getByRole("button", { name: "Dica", exact: true }).click();
@@ -862,7 +874,7 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
       ["Simulado 1", "Simulado 2", "Simulado 3", "Simulado 4", "Simulado 5", "Simulado 6"]);
     await page.getByRole("link", { name: "Iniciar simulado — Simulado 1", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha seu modo de teste", exact: true }).waitFor();
-    await page.locator("#practice-count").selectOption("10");
+    await page.locator("#practice-mode-study").check();
     await page.locator("#practice-shuffle").uncheck();
     await page.getByRole("button", { name: "Iniciar prática", exact: true }).click();
     assert.equal(await page.locator(".practice-focus").count(), 1);
@@ -909,7 +921,7 @@ test("tentativa e resultado legados reaparecem nos cartões e preservam a respos
     await page.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
     await page.reload();
     const card = page.locator(".practice-exam-card").filter({ has: page.getByRole("heading", { name: exam.title, exact: true }) });
-    assert.match(await card.innerText(), /Em andamento[\s\S]*Tentativas concluídas\s+1[\s\S]*Último resultado\s+10%[\s\S]*Melhor resultado\s+10%/);
+    assert.match(await card.innerText(), /Em andamento[\s\S]*Treinos concluídos\s+1/);
     await card.getByRole("link", { name: "Consultar resultado — Simulado 1", exact: true }).click();
     await page.getByRole("heading", { name: "1 de 10 questões corretas", exact: true }).waitFor();
     await backToIntermediateList(page);
@@ -980,7 +992,7 @@ test("correção por alternativa exige confirmação e conserva a associação a
     assert.match(await page.locator('.practice-option:has(#practice-option-C)').innerText(), /Resposta correta · Não selecionada/);
     assert.equal(await page.locator(".practice-option-feedback").count(), 4);
     await finish(page);
-    await page.getByRole("heading", { name: "0 de 10 questões corretas", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "0 de 65 questões corretas", exact: true }).waitFor();
     assert.deepEqual(c.external, [], "referências não geram requisições externas na renderização");
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
@@ -1020,7 +1032,7 @@ test("revisão de alternativa legada sem referências mostra a falta sem usar o 
     assert.equal(await card.locator("a").count(), 0);
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.ok((await card.innerText()).includes(practiceQuestions[0].options[0].explanation));
-    await finish(page); await page.getByRole("button", { name: "Todas (10)", exact: true }).click();
+    await finish(page); await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
     await page.locator(".practice-review details").first().locator("summary").click();
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.deepEqual(c.errors, []);
@@ -1038,7 +1050,7 @@ test("tempo oculto continua correndo no menu, navegação, reload e retomada; ex
     assert.equal(await toggle.isChecked(), true);
     await toggle.uncheck();
     assert.equal(await page.locator("#practice-clock").isVisible(), false);
-    assert.equal(await page.getByText("Tempo oculto. A contagem continua.", { exact: true }).isVisible(), true);
+    assert.equal(await page.getByText(/^Tempo oculto\. A contagem continua\. A tentativa termina/).isVisible(), true);
     await page.clock.fastForward(60000);
     await page.getByRole("button", { name: "Abrir menu de navegação", exact: true }).click();
     await page.clock.fastForward(60000); await page.keyboard.press("Escape");
@@ -1063,7 +1075,7 @@ test("tempo oculto continua correndo no menu, navegação, reload e retomada; ex
     assert.equal(await toggle.isChecked(), false, "a preferência da primeira conta foi mantida");
     await page.getByRole("button", { name: "Abrir menu de navegação", exact: true }).click();
     await page.clock.fastForward(87 * 60000);
-    await page.getByRole("heading", { name: "Resultado da tentativa", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
     const finished = await saved(page);
     assert.equal(finished.current.completedAt, original.deadline);
     assert.equal(finished.current.timedOut, true); assert.equal(finished.history.length, 1);
@@ -1081,7 +1093,7 @@ test("primeira configuração tem nomes neutros; retomada mantém a tentativa e 
     await page.getByRole("button", { name: "Iniciar simulado", exact: true }).click();
     assert.deepEqual(await page.locator(".practice-mode-copy > strong").allTextContents(), ["Modo de prática", "Modo de exame"]);
     assert.doesNotMatch(await page.locator("#practice-setup").innerText(), /Repetir/);
-    assert.equal(await page.getByRole("button", { name: "Iniciar prática", exact: true }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: "Iniciar exame", exact: true }).count(), 1);
     await page.locator("#practice-mode-exam").check();
     await page.getByRole("button", { name: "Iniciar exame", exact: true }).click();
     const id = (await saved(page)).current.id;
@@ -1180,17 +1192,17 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
     await page.getByRole("button", { name: "Marcar para revisar", exact: true }).click();
     assert.equal(await page.getByRole("button", { name: "Marcada para revisar", exact: true }).getAttribute("aria-pressed"), "true");
     await finish(page);
-    await page.getByRole("heading", { name: "2 de 10 questões corretas", exact: true }).waitFor();
-    assert.equal(await page.locator(".practice-review details").count(), 8);
-    await page.getByRole("button", { name: "Todas (10)", exact: true }).click();
-    assert.equal(await page.locator(".practice-review details").count(), 10);
+    await page.getByRole("heading", { name: "2 de 65 questões corretas", exact: true }).waitFor();
+    assert.equal(await page.locator(".practice-review details").count(), 63);
+    await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
+    assert.equal(await page.locator(".practice-review details").count(), 65);
     await evidence(page, "result-desktop");
     await page.getByRole("button", { name: "Repetir estas questões", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha seu modo de teste", exact: true }).waitFor();
     await page.locator("#practice-mode-exam").check();
     await page.getByRole("button", { name: /^Iniciar (prática|exame)$/, exact: true }).click();
     const next = (await saved(page)).current;
-    assert.equal(next.questionIds.length, 8);
+    assert.equal(next.questionIds.length, 63);
     assert.equal(next.mode, "exam");
     assert.equal(next.questionIds.some((id) => [1, 2].includes(id)), false);
     assert.deepEqual(c.calls, calls);
@@ -1217,7 +1229,7 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
   };
   try {
     await startStudy(page);
-    await page.getByRole("heading", { level: 1, name: "Questão 1 de 10" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Questão 1 de 65" }).waitFor();
     await page.locator("#practice-menu-toggle").focus();
     for (const expected of ["practice-show-time", "home", "request-finish", "practice-hint", "practice-language", "flag", "practice-option-A"]) {
       await tab();
@@ -1240,7 +1252,7 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
     assert.equal(await focused.evaluate((item) => item.closest(".practice-option-references") !== null), true);
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
-    await page.getByRole("heading", { level: 1, name: "Questão 2 de 10" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Questão 2 de 65" }).waitFor();
     assert.equal(await focused.getAttribute("id"), "practice-question-title");
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
@@ -1294,14 +1306,14 @@ test("antes do início, a escolha de modo e tempo funciona por teclado e não in
   const c = await open(), { page } = c;
   try {
     await openSetup(page);
-    assert.equal(await page.locator("#practice-mode-study").isChecked(), true);
+    assert.equal(await page.locator("#practice-mode-exam").isChecked(), true);
     assert.equal(await page.getByRole("switch", { name: "Estender tempo", exact: true }).isChecked(), false);
     assert.equal(await page.locator("#practice-time-options").isHidden(), true);
     assert.equal(await page.locator(".practice-time-limit").innerText(), "90 minutos (padrão)");
     await evidence(page, "setup-desktop");
-    await page.locator("#practice-mode-study").focus(); await page.keyboard.press("ArrowRight");
-    assert.equal(await page.locator("#practice-mode-exam").isChecked(), true);
-    assert.equal(await page.locator(".practice-custom-settings").isHidden(), true);
+    await page.locator("#practice-mode-exam").focus(); await page.keyboard.press("ArrowLeft");
+    assert.equal(await page.locator("#practice-mode-study").isChecked(), true);
+    assert.equal(await page.locator("#practice-domain, #practice-count").count(), 0);
     await page.getByRole("switch", { name: "Estender tempo", exact: true }).focus(); await page.keyboard.press("Space");
     assert.equal(await page.locator("#practice-time-135").isChecked(), true);
     assert.equal(await page.locator(".practice-time-limit").innerText(), "135 minutos");
@@ -1344,7 +1356,7 @@ test("135, 180 minutos e tempo ilimitado continuam corretos após 90 minutos e r
         assert.equal((await saved(page)).current.timedOut, false);
       } else {
         await page.clock.fastForward((minutes - 90) * 60000 + 1);
-        await page.getByRole("heading", { name: "Resultado da tentativa", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
         assert.equal((await saved(page)).current.timedOut, true);
       }
       assert.equal((await saved(page)).history.length, 1);
@@ -1371,7 +1383,7 @@ test("simulado retoma o mesmo prazo, mantém foco durante o relógio e conclui u
     assert.equal((await saved(page)).current.deadline, initial.deadline);
     assert.equal(await page.locator("#practice-option-A").isChecked(), true);
     await page.clock.fastForward(5400001);
-    await page.getByRole("heading", { name: "Resultado da tentativa", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
     const model = await saved(page);
     assert.equal(model.current.timedOut, true); assert.equal(model.history.length, 1);
     await page.clock.fastForward(60000); assert.equal((await saved(page)).history.length, 1);
@@ -1383,9 +1395,10 @@ test("filtro por domínio, cancelamento de descarte e conta sem turma funcionam 
   const c = await open({ cohorts: false }), { page } = c;
   try {
     const calls = [...c.calls];
-    await startStudy(page, "all", "2");
+    await configureQuick(page, practiceExams[0], { domain: "2", limit: "20" });
+    await page.getByRole("button", { name: "Iniciar treino", exact: true }).click();
     const ids = (await saved(page)).current.questionIds;
-    assert.equal(ids.length, practiceQuestions.filter((question) => question.domain === "2").length);
+    assert.equal(ids.length, Math.min(20, practiceQuestions.filter((question) => question.domain === "2").length));
     assert.ok(ids.every((id) => practiceQuestions[id - 1].domain === "2"));
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
     await page.getByRole("button", { name: "Descartar tentativa", exact: true }).click();
@@ -1418,7 +1431,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
     await openSetup(page);
     assert.equal(await page.getByRole("switch", { name: "Estender tempo", exact: true }).isChecked(), false);
     assert.equal(await page.locator(".practice-time-limit").innerText(), "90 minutos (padrão)");
-    await page.locator("#practice-count").selectOption("10"); await page.locator("#practice-shuffle").uncheck();
+    await page.locator("#practice-mode-study").check(); await page.locator("#practice-shuffle").uncheck();
     await page.getByRole("button", { name: /^Iniciar (prática|exame)$/, exact: true }).click();
     assert.match(await page.locator("#practice-question-title").innerText(), /failover de DNS/);
     assert.equal(await page.locator("#practice-option-D").getAttribute("type"), "radio");
@@ -1434,7 +1447,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
     await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
     assert.equal(await page.locator("#practice-option-D").isChecked(), true);
     await finish(page);
-    await page.getByRole("heading", { name: "1 de 10 questões corretas", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "1 de 65 questões corretas", exact: true }).waitFor();
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
     assert.equal(await page.locator(".practice-history li").count(), 1);
     await backToIntermediateList(page);
@@ -1445,7 +1458,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
     assert.equal(await page.locator("#practice-option-B").isChecked(), true);
     assert.equal((await saved(page, first.id)).current.id, firstAttempt.id);
     await finish(page);
-    await page.getByRole("heading", { name: "1 de 10 questões corretas", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "1 de 65 questões corretas", exact: true }).waitFor();
     assert.equal((await saved(page, first.id)).history.length, 1);
     assert.equal((await saved(page, second.id)).history.length, 1);
     assert.deepEqual((await saved(page, first.id)).history[0].answers[1], ["A", "B"]);
@@ -1496,7 +1509,7 @@ test("interface em celular e texto ampliado não transborda no início, configur
       await page.getByRole("switch", { name: "Estender tempo", exact: true }).check();
       await fits();
       if (options.width === 390) await evidence(page, "setup-mobile-extended");
-      await page.locator("#practice-count").selectOption("10");
+      await page.locator("#practice-mode-study").check();
       await page.locator("#practice-shuffle").uncheck();
       await page.getByRole("button", { name: /^Iniciar (prática|exame)$/, exact: true }).click(); await fits();
       if (options.width === 390) await evidence(page, "question-mobile");
@@ -1505,7 +1518,7 @@ test("interface em celular e texto ampliado não transborda no início, configur
       if (options.width === 390) await evidence(page, "feedback-mobile");
       if (options.width === 1440) await evidence(page, "feedback-desktop-text-200", { fullPage: false });
       await finish(page); await fits();
-      await page.getByRole("button", { name: "Todas (10)", exact: true }).click();
+      await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
       await page.locator(".practice-review details").first().locator("summary").click(); await fits();
       if (options.width === 390) await evidence(page, "result-mobile");
       assert.deepEqual(c.errors, []);

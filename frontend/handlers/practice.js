@@ -3,22 +3,22 @@ import { demo } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
   ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
-import { practiceCertificationForExam, practiceExamsFor, practiceLevels } from "../practice-content.js";
+import { practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
-import { chooseQuickPractice, practiceErrorGroups, practicePlan, practiceTopics } from "../practice-shortcuts.js";
+import { pendingMistakes, pickTrainingBank, pickTrainingQuestions, practicePlan, trainingBanks } from "../practice-shortcuts.js";
 import { questionContent } from "../practice-exams/localization.js";
 import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
   importablePracticeAttempts, importPracticeData } from "../practice-sync.js";
 
 let render = () => {};
 const certificationId = "clf-c02";
-const modeScreens = ["quick", "review", "complete"];
+const modeScreens = ["quick", "review", "certification"];
 const email = (me = state.me) => me?.email?.trim().toLowerCase() || "";
 const owner = () => state.me?.userId || email();
 const accountSync = () => state.me?.userId ? learningSession(state.me.userId) : null;
 const allowed = () => !!owner() && !!(email() || accountSync()) && !state.studentView && !state.classReport;
-const freshSetup = (examId, questionIds = null) => ({ mode: "study", extended: false,
-  time: String(practiceTimeLimits(examId)[1]), domain: "all", count: "all", shuffle: true, questionIds });
+const freshSetup = (examId, questionIds = null) => ({ mode: questionIds ? "study" : "exam", extended: false,
+  time: String(practiceTimeLimits(examId)[1]), shuffle: true, timerVisible: true, questionIds });
 const bindingKey = (me) => `avanca.practice-owner.v1.${encodeURIComponent(email(me))}`;
 const accountNow = (attempt) => attempt?.syncVersion ? accountSync()?.now() ?? Date.now() : Date.now();
 const syncPrefix = (examId, me = state.me) => ownedPracticePrefix(me?.userId || "", examId);
@@ -340,7 +340,7 @@ export function syncChanged() {
   }
   if (state.view === "practice" && (modeScreens.includes(ui.screen) ||
       before !== JSON.stringify([ui.screen, [...ui.models], ui.conflicts, ui.waitingStart, ui.canImportLegacy])))
-    render();
+    refreshPracticeView(ui);
 }
 
 export function navigate(path) {
@@ -349,8 +349,7 @@ export function navigate(path) {
   const route = resolvePracticeRoute(path);
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
     reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false, waitingId: "", syncMessage: "",
-    modeSettings: { scope: route.ref ? "content" : "domain", topic: route.ref || "all",
-      difficulty: route.screen === "complete" ? "intermediate" : route.ref ? "" : "easy", limit: 10, bank: "", minutes: "standard" } });
+    modeSettings: { domain: "all", difficulty: "intermediate", limit: 10, bank: "", mode: "study", reviewLimits: new Map() } });
   if (route.exam) ui.model = modelFor(ui, route.exam.id, true);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   attemptsForScreen(ui);
@@ -378,52 +377,83 @@ export function completedPracticeAttempts(certification) {
   return [...studyPracticeModels(certification).values()].flatMap(({ history }) => history);
 }
 
-export function practiceModeHistory(certification) {
-  if (!allowed()) return { attempts: [], loading: true };
+function practiceModeHistory(certification) {
   const sync = accountSync();
   const models = studyPracticeModels(certification);
-  const local = [...models.values()].flatMap(({ history, activeAttempts, current }) =>
-    [...history, ...(activeAttempts ?? (current && !current.completedAt ? [current] : []))]);
-  if (!sync) return { attempts: local, loading: false, synced: false };
+  const active = [...models.values()].flatMap(({ activeAttempts, current }) =>
+    activeAttempts ?? (current && !current.completedAt ? [current] : []))
+    .sort((a, b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id));
+  const busy = new Set(active.map(({ examId }) => examId));
+  const localHistory = [...models.values()].flatMap(({ history }) => history);
+  if (!sync) {
+    let known = true;
+    try { if (!demo) localStorage.getItem(bindingKey(state.me)); } catch { known = false; }
+    return { attempts: localHistory, active, busy, known, unavailable: !known, synced: false };
+  }
   const exams = new Map(practiceExamsFor(certification).map((exam) => [exam.id, exam]));
   const records = sync.records("attempt");
   const pending = sync.pending("attempt");
+  for (const { status, command } of pending)
+    if (status !== "conflict" && command.action === "create") busy.add(command.data.examId);
+  const known = sync.hasLoaded("attempt");
+  const unavailable = !known && ["offline", "unavailable"].includes(sync.status());
   return {
-    attempts: records.map(attemptFromRecord).filter((attempt) => exams.has(attempt?.examId)),
-    loading: !sync.hasLoaded("attempt"), synced: true,
+    attempts: records.map(attemptFromRecord).filter((attempt) => exams.has(attempt?.examId)), active, busy,
+    known, unavailable, synced: true,
     pending: pending.filter(({ status }) => status !== "conflict").length,
     conflicts: pending.filter(({ status }) => status === "conflict").length,
-    local: local.filter((attempt) => !attempt.syncVersion && attempt.completedAt).length,
-    unavailable: records.filter(({ data }) => ["completed", "expired"].includes(data?.status) &&
+    local: localHistory.filter((attempt) => !attempt.syncVersion).length,
+    missingVersions: records.filter(({ data }) => ["completed", "expired"].includes(data?.status) &&
       data.bankVersion !== exams.get(data.examId)?.bankId).length,
   };
 }
 
-export function modeModel(learning) {
+export function modeModel() {
   if (!allowed() || state.view !== "practice") return null;
-  const { route, modeSettings: settings, screen } = ensure();
+  const ui = ensure();
+  const { route, modeSettings: settings, screen } = ui;
   if (!modeScreens.includes(screen)) return null;
   const exams = practiceExamsFor(route.certification.id);
-  if (screen === "complete") {
-    const banks = exams.filter(({ difficultyId }) => difficultyId === settings.difficulty);
-    const exam = banks.find(({ id }) => id === settings.bank) ?? banks[0];
-    const minutes = settings.minutes === "none" ? null : settings.minutes === "standard" ? exam.minutes : Number(settings.minutes);
-    return { settings, banks, plan: practicePlan(exam, "exam", exam.questions.map(({ id }) => id), minutes) };
-  }
   const history = practiceModeHistory(route.certification.id);
-  if (screen === "review") return { history, groups: practiceErrorGroups(exams, history.attempts) };
-  const difficulty = settings.difficulty || learning?.relatedExams(route.ref)[0]?.exam.difficultyId || "easy";
-  const selection = { ...settings, difficulty };
-  return { history, settings: selection, indexReady: !!learning, reference: route.ref && learning?.reference(route.ref),
-    plan: chooseQuickPractice(exams, selection, history.attempts, learning?.questionReferences) };
+  ui.modeHistoryStatus = ui.sync?.status();
+  if (screen === "quick") {
+    const banks = trainingBanks(exams, settings, history.attempts, history.busy);
+    const bank = pickTrainingBank(banks, settings.bank);
+    const key = bank && JSON.stringify([bank.exam.bankId, settings.mode, settings.limit, bank.unseen, bank.older]);
+    return { history, settings, banks, bank, key };
+  }
+  const { groups, resolved } = pendingMistakes(exams, history.attempts);
+  if (screen === "certification") return { history, groups, resolved };
+  return { history, resolved, groups: groups.map((group) => {
+    const limit = settings.reviewLimits.get(group.exam.id) ?? 10;
+    const plan = practicePlan(group.exam, "study", group.questionIds.slice(0, limit), null);
+    return { ...group, plan, limit, blocked: !history.synced && history.busy.has(group.exam.id) };
+  }) };
 }
 
-export function selectedModePlan(key, learning) {
-  const model = modeModel(learning);
-  const plan = model?.groups?.find((item) => item.key === key) ?? model?.plan;
-  if (plan?.key === key) return plan;
-  if (model) {
-    ensure().syncMessage = "As questões disponíveis mudaram. Confira a seleção atualizada.";
+function refreshPracticeView(ui) {
+  render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
+}
+
+export function historyStatusChanged() {
+  const ui = state.practice;
+  if (state.view !== "practice" || !ui?.sync || !modeScreens.includes(ui.screen) || ui.sync.hasLoaded("attempt")) return;
+  if (ui.modeHistoryStatus !== ui.sync.status()) refreshPracticeView(ui);
+}
+
+export function selectedModePlan(key) {
+  const ui = ensure();
+  const model = modeModel();
+  if (ui?.screen === "quick" && model?.bank && model.key === key) {
+    const { bank, settings } = model;
+    return { ...practicePlan(bank.exam, settings.mode, pickTrainingQuestions(bank, settings.limit), null), requiresFreeBank: true };
+  }
+  if (ui?.screen === "review") {
+    const group = model?.groups.find((item) => item.plan.key === key && !item.blocked);
+    if (group) return group.plan;
+  }
+  if (model && ui) {
+    ui.syncMessage = "As questões disponíveis mudaram. Confira a seleção atualizada.";
     render();
   }
   return null;
@@ -432,13 +462,14 @@ export function selectedModePlan(key, learning) {
 export function startModePlan(plan) {
   const ui = ensure();
   if (!ui || ui.route.exam !== plan.exam) return;
-  if ((!ui.sync && ui.model.current && !ui.model.current.completedAt) || ui.waitingStart?.length) {
-    ui.syncMessage = "Este banco já tem uma tentativa em andamento. Retome-a antes de iniciar outra.";
+  const active = ui.model.activeAttempts ?? (ui.model.current && !ui.model.current.completedAt ? [ui.model.current] : []);
+  if (((!ui.sync || plan.requiresFreeBank) && active.length) || ui.waitingStart?.length) {
+    ui.syncMessage = "Este banco já tem uma tentativa em andamento. Continue a tentativa pelo banco.";
     return;
   }
   Object.assign(ui, {
-    setup: { ...freshSetup(ui.examId, plan.questionIds), mode: plan.mode, shuffle: false, preset: true,
-      extended: plan.timeLimitMinutes !== plan.exam.minutes, time: String(plan.timeLimitMinutes ?? "none") },
+    setup: { ...freshSetup(ui.examId, plan.questionIds), mode: plan.mode, preset: true, preserveQuestionOrder: true,
+      extended: true, time: "none" },
     screen: "setup",
   });
   return action("start");
@@ -457,7 +488,7 @@ export function onStorage(key) {
   else if (state.view === "practice" && state.practice?.legacyKey !== usesLegacyKey(state.me)) {
     ensure();
     render();
-  } else if (state.view === "practice" && modeScreens.includes(state.practice?.screen)) render();
+  } else if (state.view === "practice" && modeScreens.includes(state.practice?.screen)) refreshPracticeView(state.practice);
 }
 
 function saveProgress(ui, attempt, previous) {
@@ -487,23 +518,25 @@ export function view() { return ensure(); }
 export function setting(name, value) {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
-  if (modeScreens.includes(ui.screen)) {
+  if (ui.screen === "quick") {
     const settings = ui.modeSettings;
-    const allowedFields = {
-      scope: ["domain", "category"],
-      topic: settings.scope === "domain" ? ["all", ...ui.route.certification.domains.map(({ id }) => id)]
-        : practiceTopics.map(({ id }) => id),
+    const fields = {
+      domain: ["all", ...ui.route.certification.domains.map(({ id }) => id)],
       difficulty: practiceLevels.map(({ id }) => id),
       limit: ["10", "20"],
-      bank: practiceExamsFor(ui.route.certification.id, settings.difficulty).map(({ id }) => id),
-      minutes: ["standard", "135", "180", "none"],
+      mode: ["study", "exam"],
+      bank: ["", ...practiceExamsFor(ui.route.certification.id, settings.difficulty).map(({ id }) => id)],
     };
-    if (!allowedFields[name]?.includes(value)) return;
-    if (name === "scope") settings.topic = value === "domain" ? "all" : practiceTopics[0].id;
+    if (!fields[name]?.includes(value)) return;
     if (name === "difficulty") settings.bank = "";
     settings[name] = name === "limit" ? Number(value) : value;
     ui.syncMessage = "";
-    return render();
+    return refreshPracticeView(ui);
+  }
+  if (ui.screen === "review" && name.startsWith("review-limit:") && ["10", "20"].includes(value)) {
+    const reviewBank = name.slice("review-limit:".length);
+    ui.modeSettings.reviewLimits.set(reviewBank, Number(value));
+    return render({ practiceSettings: true, reviewBank });
   }
   const attempt = ui.model?.current;
   if (name === "timerVisible" && typeof value === "boolean" && ui.screen === "attempt" && attempt?.deadline && editable(ui, attempt)) {
@@ -517,12 +550,11 @@ export function setting(name, value) {
   }
   if (ui.screen !== "setup") return;
   const [, extended, doubled] = practiceTimeLimits(ui.examId);
-  const domains = practiceCertificationForExam(ui.examId).domains;
   const valid = { mode: ["study", "exam"], time: [String(extended), String(doubled), "none"],
-    domain: ["all", ...domains.map(({ id }) => id)], count: ["10", "20", "all"], extended: [true, false], shuffle: [true, false] };
+    extended: [true, false], shuffle: [true, false], setupTimer: [true, false] };
   if (!valid[name]?.includes(value)) return;
-  ui.setup[name] = value;
-  render();
+  ui.setup[name === "setupTimer" ? "timerVisible" : name] = value;
+  render({ practiceSettings: true });
 }
 export function configure(options) {
   render = options.render;

@@ -9,6 +9,7 @@ import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -143,6 +144,39 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.ok(await fits(page));
 });
 
+test("B7: a Jornada filtra treinos e usa simulados completos distintos na meta e no melhor resultado", async (t) => {
+  const exam = practiceExamsFor("clf-c02", "intermediate")[0];
+  const model = freshPractice(exam.id);
+  const now = Date.now() - 10_000;
+  const complete = exam.questions.map(({ id }) => id);
+  const seed = (length, correct, at) => {
+    assert.ok(startPractice(model, { mode: "study", questionIds: complete.slice(0, length), shuffle: false, timeLimitMinutes: null }, at));
+    model.current.answers = Object.fromEntries(exam.questions.slice(0, correct).map(({ id, correct }) => [id, correct]));
+    assert.ok(finishPractice(model, at + 100));
+  };
+  seed(65, 44, now);
+  seed(10, 10, now + 1000);
+  const { page } = await open(t, { records: {
+    [practiceKey(learner.email, exam.id)]: model,
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, goals: { examsPerWeek: 2 } },
+  } });
+  await page.goto(journey());
+  await plan(page).waitFor();
+  await openEvidence(page);
+  const metrics = page.getByRole("region", { name: "Desempenho nos simulados" });
+  assert.match(await metrics.innerText(), /Simulados completos \(simulados distintos\)\s+1\s+Treinos concluídos\s+1/);
+  assert.match(await metrics.locator('.study-journey-mode[data-study-mode="study"]').innerText(), /Melhor simulado completo\s+44 de 65 questões com acerto \(68%\)/);
+  const goal = page.locator("#study-goal-examsPerWeek-progress");
+  assert.match(await goal.innerText(), /Simulados completos por semana\s+1 de 2/);
+  assert.ok(await page.getByText(/A meta agora conta só simulados completos/).isVisible());
+  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("training");
+  await metrics.getByText("1 tentativa no recorte", { exact: true }).click();
+  const rows = metrics.locator(".study-journey-list.study-journey-history-list > li");
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.innerText(), /Treino · 10 de 65 questões/);
+  assert.match(await rows.innerText(), /10 de 10 questões com acerto \(100%\)/);
+});
+
 test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada e preservam a retomada", async (t) => {
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
@@ -169,7 +203,8 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   await dashboard(page).getByText("Nenhuma tentativa concluída nos filtros atuais.").waitFor();
   await page.getByLabel("Dificuldade", { exact: true }).selectOption("all");
   await page.getByLabel("Modo", { exact: true }).selectOption("all");
-  await page.locator(`[data-practice-result="${example.resultId}"]`).first().click();
+  await dashboard(page).getByText("2 tentativas no recorte", { exact: true }).click();
+  await dashboard(page).locator(`.study-journey-history-list [data-practice-result="${example.resultId}"]`).click();
   await page.getByRole("region", { name: "Seu plano de revisão" }).waitFor();
   await page.goBack();
   await plan(page).getByRole("link", { name: "Retomar simulado" }).click();

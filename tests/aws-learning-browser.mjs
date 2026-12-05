@@ -323,7 +323,7 @@ test("As três áreas da Biblioteca listam simulados por nível sem iniciar tent
     await reverse.waitFor();
     assert.match(await reverse.innerText(), /CLF-C02 · (Fácil|Intermediário|Difícil|Muito difícil)/);
     assert.match(await reverse.innerText(), /\d+ (questão relacionada|questões relacionadas)/);
-    const links = reverse.locator(".learning-reverse-list").getByRole("link");
+    const links = reverse.getByRole("link");
     assert.ok(await links.count() > 0);
     const link = links.first();
     await capture(image, reverse, true);
@@ -337,23 +337,6 @@ test("As três áreas da Biblioteca listam simulados por nível sem iniciar tent
     assert.equal(await serialized(page), null);
     assert.equal(await recommendations(page).count(), 0);
   }
-});
-
-test("Biblioteca oferece treino só quando um único banco tem questões suficientes", async (t) => {
-  const { page } = await open(t);
-  const reverse = relatedPractice(page);
-  const prepare = reverse.getByRole("link", { name: "Preparar treino deste conteúdo" });
-  await page.goto(libraryUrl("clf-c02/sqs"));
-  await reverse.waitFor();
-  assert.equal(await prepare.count(), 0);
-  assert.match(await reverse.innerText(), /por banco\. Use Flashcards ou as leituras relacionadas/);
-  assert.ok(await reverse.locator(".learning-reverse-list").getByRole("link").count());
-  await page.goto(libraryUrl("clf-c02/s3"));
-  await prepare.click();
-  const preview = page.getByRole("region", { name: "Sua tentativa" });
-  await preview.getByRole("button", { name: "Iniciar treino" }).waitFor();
-  assert.match(await preview.innerText(), /Amazon S3[\s\S]*Prática[\s\S]*Sem prazo/);
-  assert.equal(await serialized(page), null);
 });
 
 test("Histórico mantém pontuação e revisão com 100% de acertos ou sem vínculos de uma versão", async (t) => {

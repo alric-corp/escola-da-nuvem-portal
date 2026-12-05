@@ -14,7 +14,7 @@ const syncStatus = (page) => page.locator('#learning-sync-status [role="status"]
 const synced = (page) => waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sincronizado");
 const remote = (fixture, sub, id) => fixture.api(sub, { kind: "attempt", ...(id ? { id } : {}) });
 const action = (page, name, value) => page.locator(`[data-practice-action="${name}"]${value !== undefined ? `[data-practice-value="${value}"]` : ""}`);
-const cachedResult = (page) => page.getByRole("heading", { name: "Resultado da tentativa" });
+const cachedResult = (page) => page.getByRole("heading", { name: /^Resultado do (treino|simulado completo)$/ });
 const sameTimeLimit = (record) => record.data.deadline - record.data.startedAt === 90 * 60_000;
 
 function legacy({ activeId, completeId, questionIds, answers = {} }) {
@@ -40,22 +40,26 @@ test("modalidades sincronizam o subconjunto sem prazo e só revisam conclusões 
   try {
     await page.goto(f.origin + "/" + reviewPath);
     await page.getByText(/Carregando o histórico confirmado da conta/).waitFor();
-    assert.equal(await page.getByText(/Você não tem questões erradas/).count(), 0);
+    assert.equal(await page.getByText(/Nenhum erro pendente/).count(), 0);
     assert.equal(await page.locator(".practice-review-groups li").count(), 0);
   } finally { release(); }
-  await page.getByText(/Você não tem questões erradas/).waitFor();
-  await page.getByRole("link", { name: "Abrir treino rápido" }).click();
+  await page.getByText(/Nenhum erro pendente/).waitFor();
+  await page.getByRole("link", { name: "Começar um treino rápido" }).click();
+  await page.locator("#practice-shortcut-difficulty").selectOption("hard");
+  await page.locator("#practice-shortcut-domain").selectOption("4");
+  await page.locator("#practice-shortcut-limit").selectOption("20");
+  assert.match(await page.locator("#practice-quick-summary").innerText(), /Difícil · Simulado 4 · 17 questões/);
   await page.getByRole("button", { name: "Iniciar treino" }).click();
-  await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Questão 1 de 17", exact: true }).waitFor();
   const [attempt] = (await remote(f, sub)).body.items;
   const { id, data: { bankVersion, examId, mode, questionIds, timeLimitMinutes, deadline } } = attempt;
   const exam = practiceExamById(examId);
-  assert.equal(exam.id, "clf-c02-easy-01-v1");
+  assert.equal(exam.id, "clf-c02-hard-04-v1");
   assert.equal(bankVersion, exam.bankId);
   assert.equal(mode, "study");
   assert.equal(timeLimitMinutes, null);
   assert.equal(deadline, null);
-  assert.deepEqual(questionIds, exam.questions.slice(0, 10).map(({ id }) => id));
+  assert.deepEqual(new Set(questionIds), new Set(exam.questions.filter(({ domain }) => domain === "4").map(({ id }) => id)));
   const [first] = questionIds;
   const question = questionById(first, examId);
   const wrong = [question.options.find(({ id }) => !question.correct.includes(id)).id, ...question.correct.slice(1)];
@@ -65,7 +69,7 @@ test("modalidades sincronizam o subconjunto sem prazo e só revisam conclusões 
   const continuation = "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
   const { page: peer } = await f.open(sub, continuation, {}, { viewport: { width: 390, height: 844 } });
   await peer.locator(resume(id)).click();
-  await peer.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  await peer.getByRole("heading", { name: "Questão 1 de 17", exact: true }).waitFor();
   assert.ok(await peer.getByText("Sem limite de tempo", { exact: true }).isVisible());
   assert.equal(await peer.locator("#practice-clock-region").count(), 0);
   for (const choice of wrong) assert.ok(await peer.locator(`[data-practice-option="${choice}"]`).isChecked());
@@ -84,16 +88,19 @@ test("modalidades sincronizam o subconjunto sem prazo e só revisam conclusões 
     try { return [key, JSON.parse(value)]; } catch { return [key, value]; }
   }).filter(([key]) => key.startsWith("avanca.learning-sync.") || key.startsWith("avanca.practice-"))));
   const { page: other } = await f.open("practice-modes-other-account", reviewPath, oldStorage);
-  await other.getByText(/Você não tem questões erradas/).waitFor();
+  await other.getByText(/Nenhum erro pendente/).waitFor();
   assert.equal(await other.getByText(/alteração pendente de sincronização/).count(), 0);
 
   await context.setOffline(false);
   await page.locator('[data-action="refresh-learning-sync"]').click();
   const group = page.locator(".practice-review-groups li");
-  await group.getByText(/1 resposta incorreta completa\s*·\s*9 questões sem resposta completa/).waitFor();
+  await group.getByText(/1 resposta incorreta completa\s*·\s*16 questões sem resposta completa/).waitFor();
   const closed = (await remote(f, sub, id)).body.record;
   assert.equal(closed.data.status, "completed");
-  assert.equal(closed.data.result.total, 10);
+  assert.equal(closed.data.result.total, 17);
+  await peer.goto(f.origin + "/" + reviewPath);
+  await peer.locator(".practice-review-groups li").waitFor();
+  assert.equal(await peer.locator(".practice-review-groups li p").first().innerText(), await group.locator("p").first().innerText());
   await f.control({ advance: 5000 });
   const corrected = freshPractice(exam.id);
   assert.ok(startPractice(corrected, { questionIds: [first], shuffle: false, timeLimitMinutes: null }, closed.data.completedAt));
@@ -103,9 +110,40 @@ test("modalidades sincronizam o subconjunto sem prazo e só revisam conclusões 
     operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(corrected.current) });
   assert.equal(accepted.status, 200);
   await page.locator('[data-action="refresh-learning-sync"]').click();
-  await group.getByText(/0 respostas incorretas completas\s*·\s*9 questões sem resposta completa/).waitFor();
-  assert.deepEqual(JSON.parse(await group.locator("button").getAttribute("data-practice-value"))[4], questionIds.slice(1));
+  await group.getByText(/0 respostas incorretas completas\s*·\s*16 questões sem resposta completa/).waitFor();
+  const selected = JSON.parse(await group.locator("button").getAttribute("data-practice-value"))[4];
+  assert.deepEqual(selected, questionIds.slice(1).sort((a, b) => a - b).slice(0, 10));
+  await page.getByText(/1 questão saiu da lista porque você acertou depois/).waitFor();
+  await peer.locator('[data-action="refresh-learning-sync"]').click();
+  await peer.getByText(/1 questão saiu da lista porque você acertou depois/).waitFor();
+  for (const browserPage of [page, peer]) {
+    await browserPage.goto(f.origin + "/" + continuation);
+    const history = browserPage.locator("#practice-history-title + ol");
+    await history.getByText(/Treino · Cobrança, preços e suporte · 17 de 65 questões · Modo de prática · Sem limite de tempo/).waitFor();
+  }
   assert.equal(await other.locator(".practice-review-groups li").count(), 0);
+});
+
+test("B9: histórico indisponível permite treino e não afirma que faltam erros ou que as questões são inéditas", { timeout: 35_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const context = await f.context("practice-review-unavailable");
+  const page = await context.newPage();
+  const isAttemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  await page.route(isAttemptList, (request) => request.abort());
+  const review = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "review") });
+  await page.goto(f.origin + "/" + review);
+  await page.getByText("Não foi possível carregar seu histórico agora.", { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Nenhum erro pendente/).count(), 0);
+  await page.getByRole("link", { name: "Começar um treino rápido" }).click();
+  const preview = page.locator("#practice-quick-summary");
+  assert.match(await preview.innerText(), /10 questões/);
+  assert.doesNotMatch(await preview.innerText(), /inédit/);
+  assert.ok(await page.getByRole("button", { name: "Iniciar treino" }).isEnabled());
+  await page.goBack();
+  await page.unroute(isAttemptList);
+  await page.getByRole("button", { name: "Tentar novamente", exact: true }).click();
+  await page.getByText(/Nenhum erro pendente/).waitFor();
 });
 
 test("dois contextos retomam respostas, idioma, ordem e prazo de servidor, inclusive após perda da resposta de criação", async (t) => {

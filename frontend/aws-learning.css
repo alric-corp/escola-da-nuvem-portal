@@ -24,7 +24,6 @@
 }
 .learning-question { margin-block-start: var(--space-3); }
 .learning-plan, .learning-reverse { margin-block: var(--space-3); }
-.learning-reverse > .button { justify-self: start; min-inline-size: 0; white-space: normal; text-align: center; }
 .learning-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));

@@ -5,9 +5,8 @@ import { readFileSync } from "node:fs";
 import { createPracticeCatalog, defaultPracticeExamId, practiceCertifications, practiceContentCount,
   practiceDomains, practiceExams, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceHref, practiceModePath, practicePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
-import { chooseQuickPractice, practiceErrorGroups } from "../frontend/practice-shortcuts.js";
-import { createLearningIndex } from "../frontend/aws-learning.js";
-import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
+import { completedBankResults, pendingMistakes, pickTrainingBank, pickTrainingQuestions,
+  practiceAttemptKind, trainingBanks } from "../frontend/practice-shortcuts.js";
 import { isOfficialReference, q } from "../frontend/practice-exams/question.js";
 import { questionContent, withQuestionLocales } from "../frontend/practice-exams/localization.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceOptions, practiceResult,
@@ -39,97 +38,131 @@ const fifthHardExamId = "clf-c02-hard-05-v1";
 const sixthHardExamId = "clf-c02-hard-06-v1";
 const start = (options = {}) => { const model = freshPractice(); startPractice(model, { shuffle: false, ...options }, now, () => .25); return model; };
 
-test("treino escolhe um banco, aplica domínio ou categoria e respeita a quantidade disponível", () => {
+const terminal = (exam, ids, answers, completedAt, options = {}) => {
+  const model = freshPractice(exam.id);
+  const startedAt = options.startedAt ?? completedAt - 1000;
+  assert.ok(startPractice(model, { questionIds: ids, shuffle: false, timeLimitMinutes: options.time ?? null, mode: options.mode }, startedAt));
+  Object.assign(model.current, { id: options.id ?? model.current.id, bankVersion: options.version ?? exam.bankId, answers });
+  if (completedAt !== null) assert.ok(finishPractice(model, completedAt, options.expired));
+  if (options.status) model.current.status = options.status;
+  return model.current;
+};
+const wrong = ({ options, correct }) => [options.find(({ id }) => !correct.includes(id)).id, ...correct.slice(1)];
+
+test("U1–U4: banco automático desempata pela quantidade elegível e pela ordem do catálogo", () => {
   const exams = practiceExamsFor("clf-c02");
-  const { questionReferences } = createLearningIndex(buildLearningIndex());
-  const selection = { difficulty: "hard", scope: "domain", topic: "4" };
-  const ten = chooseQuickPractice(exams, { ...selection, limit: 10 }, [], questionReferences);
-  const twenty = chooseQuickPractice(exams, { ...selection, limit: 20 }, [], questionReferences);
-  assert.equal(ten.exam.id, fourthHardExamId);
-  assert.equal(twenty.exam.id, fourthHardExamId);
-  assert.equal(ten.questionIds.length, 10);
-  assert.equal(twenty.questionIds.length, 17);
-  const eligible = twenty.exam.questions.filter(({ domain }) => domain === "4").map(({ id }) => id);
-  assert.deepEqual(twenty.questionIds, eligible);
-  assert.deepEqual(ten.questionIds, eligible.slice(0, 10));
-  assert.equal(ten.mode, "study");
-  assert.equal(ten.timeLimitMinutes, null);
-  const category = { difficulty: "easy", scope: "category", topic: "integration", limit: 20 };
-  const integration = chooseQuickPractice(exams, category, [], questionReferences);
-  assert.equal(integration.exam.id, easyExamId);
-  assert.equal(integration.questionIds.length, 2);
-  assert.equal(chooseQuickPractice(exams, { ...category, topic: "categoria-sem-questoes" }, [], questionReferences), null);
-  assert.equal(chooseQuickPractice(exams, { ...selection, limit: 65 }, [], questionReferences), null);
-  for (const screen of ["quick", "review", "complete"]) {
-    const route = resolvePracticeRoute(practiceModePath("clf-c02", screen));
-    assert.equal(route.screen, screen);
+  for (const [difficulty, domain, limit, bank, count] of [
+    ["hard", "4", 20, fourthHardExamId, 17],
+    ["hard", "1", 20, hardExamId, 13],
+    ["intermediate", "4", 10, defaultPracticeExamId, 9],
+    ["very-hard", "1", 20, thirdVeryHardExamId, 11],
+  ]) {
+    const selection = pickTrainingBank(trainingBanks(exams, { difficulty, domain }, [], new Set()));
+    assert.equal(selection.exam.id, bank, difficulty + "/" + domain);
+    const ids = pickTrainingQuestions(selection, limit, () => .5);
+    assert.equal(ids.length, count);
+    assert.equal(new Set(ids).size, count);
+    assert.ok(ids.every((id) => questionById(id, bank).domain === domain));
   }
-  const content = practiceModePath("clf-c02", "quick", "s:sqs");
-  assert.equal(resolvePracticeRoute(content).ref, "s:sqs");
-  assert.equal(resolvePracticeRoute(`${content}/invalido`).screen, "certification");
+  for (const screen of ["quick", "review"])
+    assert.equal(resolvePracticeRoute(practiceModePath("clf-c02", screen)).screen, screen);
+  assert.match(resolvePracticeRoute("clf-c02/treino").message, /Dificuldade não encontrada/);
 });
 
-test("treino desempata pelo total, respeita a versão e só oferece repetição quando todos os bancos se esgotam", () => {
-  const exams = practiceExamsFor("clf-c02", "hard");
-  const selection = { difficulty: "hard", scope: "domain", topic: "4", limit: 20 };
-  const correct = (exam) => Object.fromEntries(exam.questions.map(({ id, correct }) => [id, correct]));
-  const [first, , third, fourth] = exams;
-  const seen = (exam, answers = correct(exam)) => ({ examId: exam.id, bankVersion: exam.bankId, answers });
-  const leave = (exam, count) => {
-    const answers = correct(exam);
-    for (const { id } of exam.questions.filter(({ domain }) => domain === "4").slice(0, count)) delete answers[id];
-    return seen(exam, answers);
-  };
-  const fullHistory = exams.map((exam) => seen(exam));
-  const recent = [leave(first, 2), fullHistory[1], leave(third, 2), ...fullHistory.slice(3)];
-  const priority = chooseQuickPractice(exams, selection, recent);
-  assert.equal(priority.exam, third);
-  assert.equal(priority.repeated, false);
-  assert.equal(priority.questionIds.length, 2);
-  const repeated = chooseQuickPractice(exams, selection, fullHistory);
-  assert.equal(repeated.exam, fourth);
-  assert.equal(repeated.repeated, true);
-  assert.equal(repeated.questionIds.length, 17);
-  assert.equal(new Set(repeated.questionIds).size, repeated.questionIds.length);
-  const otherVersion = { ...seen(fourth), bankVersion: "versao-anterior" };
-  const available = chooseQuickPractice(exams, selection, [otherVersion]);
-  assert.deepEqual(available.questionIds, repeated.questionIds);
-  assert.equal(available.repeated, false);
-  const multi = fourth.questions.find(({ correct }) => correct.length > 1);
-  const partial = chooseQuickPractice([fourth], { ...selection, topic: multi.domain },
-    [seen(fourth, { ...correct(fourth), [multi.id]: multi.correct.slice(0, 1) })]);
-  assert.deepEqual(partial.questionIds, [multi.id]);
-  assert.equal(partial.repeated, false);
+test("U5–U7: prioriza inéditas, completa pelas respostas mais antigas e exclui bancos ocupados", () => {
+  const easy = practiceExamsFor("clf-c02", "easy");
+  const handles = (exam, questions, at) => terminal(exam, questions.map(({ id }) => id),
+    Object.fromEntries(questions.map(({ id, correct }) => [id, correct])), at);
+  const settings = { difficulty: "easy", domain: "all" };
+  const done = handles(easy[0], easy[0].questions, now);
+  assert.equal(pickTrainingBank(trainingBanks(easy, settings, [done], new Set())).exam.id, easy[1].id);
+  const history = easy.flatMap((exam) => [
+    handles(exam, exam.questions.slice(0, 30), now),
+    handles(exam, exam.questions.slice(30, 60), now - 10_000),
+  ]);
+  const candidates = trainingBanks(easy, settings, history, new Set());
+  const choice = pickTrainingBank(candidates);
+  assert.equal(choice.exam.id, easy[0].id);
+  assert.equal(pickTrainingBank(candidates, easy[2].id).exam.id, easy[2].id);
+  const ids = pickTrainingQuestions(choice, 20, () => .25);
+  assert.deepEqual(new Set(ids.slice(0, 5)), new Set(easy[0].questions.slice(60).map(({ id }) => id)));
+  assert.deepEqual(ids.slice(5), easy[0].questions.slice(30, 45).map(({ id }) => id));
+  const occupied = new Set(easy.map(({ id }) => id));
+  assert.equal(pickTrainingBank(trainingBanks(easy, settings, history, occupied)), null);
+  assert.equal(pickTrainingBank(trainingBanks(easy, settings, history, occupied), easy[0].id), null);
+  assert.equal(pickTrainingBank(trainingBanks(easy, { ...settings, domain: "desconhecido" }, [], new Set())), null);
+  const otherVersion = { ...done, bankVersion: "versao-anterior" };
+  assert.equal(pickTrainingBank(trainingBanks(easy, settings, [otherVersion], new Set())).exam.id, easy[0].id);
 });
 
-test("revisão segue conclusão efetiva, separa incompletas e isola o mesmo ID nos bancos e versões", () => {
-  const [first, second] = practiceExamsFor("clf-c02", "easy");
-  const single = first.questions.find(({ correct }) => correct.length === 1);
-  const multi = first.questions.find(({ correct }) => correct.length > 1);
-  const sameId = second.questions.find(({ id }) => id === single.id);
-  const wrong = ({ options, correct }) => [options.find(({ id }) => !correct.includes(id)).id, ...correct.slice(1)];
-  function entry(exam, id, startedAt, completedAt, questionIds, answers, options = {}) {
-    const model = freshPractice(exam.id);
-    assert.ok(startPractice(model, { questionIds, shuffle: false, timeLimitMinutes: options.time ?? null }, startedAt));
-    Object.assign(model.current, { id, bankVersion: options.version ?? exam.bankId, answers });
-    if (completedAt !== null) assert.ok(finishPractice(model, completedAt, options.expired));
-    if (options.status) model.current.status = options.status;
-    return model.current;
+test("U8–U11: a classificação exige os IDs da versão e distingue prazo, modo e subconjunto", () => {
+  const exam = practiceExamsFor("clf-c02", "hard")[3];
+  const all = exam.questions.map(({ id }) => id);
+  const current = { examId: exam.id, bankVersion: exam.bankId, questionIds: all, mode: "exam", timeLimitMinutes: 90 };
+  assert.equal(practiceAttemptKind(current, exam).complete, true);
+  assert.equal(practiceAttemptKind(current, exam).examConditions, true);
+  const fullStudy = practiceAttemptKind({ ...current, mode: "study", timeLimitMinutes: null }, exam);
+  assert.equal(fullStudy.complete, true);
+  assert.equal(fullStudy.examConditions, false);
+  const billing = exam.questions.filter(({ domain }) => domain === "4").slice(0, 10).map(({ id }) => id);
+  const training = practiceAttemptKind({ ...current, mode: "study", questionIds: billing, timeLimitMinutes: null }, exam);
+  assert.equal(training.type, "training");
+  assert.equal(training.domainId, "4");
+  assert.match(training.label, /Treino · Cobrança, preços e suporte · 10 de 65 questões/);
+  const legacy = practiceAttemptKind({ examId: exam.id, questionIds: all.slice(0, 20), mode: "exam", deadline: now + 5_400_000 }, exam);
+  assert.equal(legacy.type, "training");
+  assert.equal(legacy.domainId, null);
+  assert.match(legacy.label, /90 min/);
+  for (const change of [{ bankVersion: "outra-versao" }, { questionIds: [...all.slice(1), 999] },
+    { questionIds: [...all.slice(1), all[1]] }, { examId: defaultPracticeExamId }]) {
+    const info = practiceAttemptKind({ ...current, ...change }, exam);
+    assert.equal(info.type, "unknown");
+    assert.equal(info.complete, false);
   }
-  const firstWrong = entry(first, "primeiro-erro", now, now + 2000, [single.id], { [single.id]: wrong(single) });
-  const firstCorrect = entry(first, "acerto-posterior", now - 1000, now + 3000, [single.id], { [single.id]: single.correct });
-  const otherWrong = entry(second, "outro-banco", now, now + 2000, [sameId.id], { [sameId.id]: wrong(sameId) });
-  const historicCorrect = entry(second, "outro-gabarito", now, now + 9_000_000, [sameId.id], { [sameId.id]: sameId.correct },
-    { version: "versao-anterior" });
-  const expired = entry(first, "tempo-encerrado", now, now + 6_000_000, [multi.id], { [multi.id]: multi.correct.slice(0, 1) },
-    { time: 90, expired: true, status: "expired" });
-  const active = entry(first, "ainda-editando", now + 7_000_000, null, [multi.id], { [multi.id]: multi.correct }, { status: "active" });
-  const discarded = entry(first, "descartada", now, now + 8_000_000, [multi.id], { [multi.id]: multi.correct }, { status: "discarded" });
-  const history = [firstCorrect, historicCorrect, active, otherWrong, expired, discarded, firstWrong];
-  assert.equal(expired.completedAt, now + 90 * 60_000);
-  assert.deepEqual(practiceErrorGroups([first, second], history).map((group) =>
-    [group.exam.id, group.questionIds, group.incorrect, group.incomplete, group.timeLimitMinutes]),
-  [[first.id, [multi.id], 0, 1, null], [second.id, [sameId.id], 1, 0, null]]);
+});
+
+test("U12–U14 e U17: revisa a última conclusão, seleciona erros recentes e isola bancos e versões", () => {
+  const [exam, other] = practiceExamsFor("clf-c02", "easy");
+  const [first, ...rest] = exam.questions;
+  const ids = [first.id];
+  const a = terminal(exam, ids, { [first.id]: wrong(first) }, now - 4000);
+  const b = terminal(exam, ids, {}, now - 3000, { startedAt: now - 10_000 });
+  const c = terminal(exam, ids, { [first.id]: first.correct }, now - 1000);
+  const otherQuestion = other.questions.find(({ id }) => id === first.id);
+  const otherWrong = terminal(other, ids, { [first.id]: wrong(otherQuestion) }, now - 2000);
+  const oldVersion = terminal(other, ids, { [first.id]: otherQuestion.correct }, now, { version: "antiga" });
+  const active = terminal(exam, ids, { [first.id]: first.correct }, null, { startedAt: now, status: "active" });
+  const discarded = terminal(exam, ids, {}, now + 1000, { status: "discarded" });
+  assert.equal(pendingMistakes([exam], [a]).groups[0].incorrect, 1);
+  const missing = pendingMistakes([exam], [a, b, active]);
+  assert.equal(missing.groups[0].incorrect, 0);
+  assert.equal(missing.groups[0].incomplete, 1);
+  const resolved = pendingMistakes([exam, other], [c, active, b, otherWrong, discarded, oldVersion, a]);
+  assert.deepEqual(resolved.groups.map(({ exam }) => exam.id), [other.id]);
+  assert.equal(resolved.resolved, 1);
+  assert.equal(pendingMistakes([exam], [{ ...a, completedAt: now }, c]).groups[0].incorrect, 1);
+  const recent = rest.slice(0, 11).map(({ id }) => id);
+  const older = rest.slice(11, 23).map(({ id }) => id);
+  const earlier = terminal(exam, older, {}, now - 100_000);
+  const later = terminal(exam, recent, {}, now + 6_000_000, { startedAt: now - 5_400_000, time: 90, expired: true, status: "expired" });
+  const group = pendingMistakes([exam], [earlier, { ...later, questionIds: [...recent, 999] }]).groups[0];
+  assert.equal(later.completedAt, now);
+  assert.equal(group.incomplete, 23);
+  assert.deepEqual(group.questionIds.slice(0, 10), recent.slice(0, 10));
+  assert.ok(!group.questionIds.includes(999));
+  assert.equal(pendingMistakes([exam], [{ ...later, questionIds: [999] }]).groups.length, 0);
+});
+
+test("U15: o melhor resultado do cartão separa treino perfeito e simulado completo", () => {
+  const exam = practiceExams[0], all = exam.questions.map(({ id }) => id);
+  const answered = (count) => Object.fromEntries(exam.questions.slice(0, count).map(({ id, correct }) => [id, correct]));
+  const full = terminal(exam, all, answered(44), now - 1000, { mode: "exam" });
+  const short = terminal(exam, all.slice(0, 10), answered(10), now);
+  const summary = completedBankResults(exam, [short, full]);
+  assert.equal(practiceResult(short).percent, 100);
+  assert.equal(summary.trainings, 1);
+  assert.equal(summary.latest.result.percent, 68);
+  assert.equal(summary.best.attempt, full);
 });
 
 test("os dois bancos originais preservam o conteúdo e agregam 130 traduções e dicas com 542 alternativas comentadas", () => {
@@ -812,7 +845,7 @@ test("tentativas ficam separadas por conta; armazenamento indisponível mantém 
   handlers.configure({ render() {} });
   Object.assign(state, { view: "practice", studentView: null, practice: null, me: { email: "one@example.test" } });
   const openFirst = () => handlers.navigate(practiceExamPath(practiceExams[0]));
-  const begin = () => { handlers.action("setup"); handlers.setting("shuffle", false); handlers.setting("count", "10"); handlers.action("start"); };
+  const begin = () => { handlers.action("setup"); handlers.setting("mode", "study"); handlers.setting("shuffle", false); handlers.action("start"); };
   openFirst(); begin(); handlers.answer("A");
   assert.deepEqual(state.practice.model.current.answers[1], ["A"]);
   state.me = { email: "two@example.test" }; assert.equal(openFirst().model.current, null);
@@ -841,7 +874,7 @@ test("trocar de simulado preserva tentativas, históricos e a seleção da rota 
   handlers.configure({ render() {} });
   Object.assign(state, { view: "practice", studentView: null, practice: null, me: { email: "multi@example.test" } });
   const openExam = (index) => handlers.navigate(practiceExamPath(practiceExams[index]));
-  const begin = () => { handlers.action("setup"); handlers.setting("shuffle", false); handlers.setting("count", "10"); handlers.action("start"); };
+  const begin = () => { handlers.action("setup"); handlers.setting("mode", "study"); handlers.setting("shuffle", false); handlers.action("start"); };
   openExam(0); begin(); handlers.answer("A"); handlers.answer("B");
   const firstId = state.practice.model.current.id;
   openExam(1);
