@@ -1,10 +1,11 @@
 import { comparisonPath, comparisonReference, comparisons } from "../aws-comparisons/index.js";
+import { challengeForTask, challengePath } from "../aws-challenges-navigation.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { awsLibrarySearchTerms } from "../data/aws-library/index.js";
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import { studyStartPath } from "../data/aws-library/clf-c02/start-path.js";
 import { e, plural } from "../ui.js";
-import { routeAttrs } from "./aws-library.js";
+import { libraryRouteLink, routeAttrs } from "./aws-library.js";
 
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -102,8 +103,12 @@ function taskBrowser(entries, options, expanded) {
       const totalRead = contents.filter(({ key }) => studied(options.progress?.contents[key])).length;
       const count = options.progress?.readingKnown ? `${totalRead}/${contents.length} estudados` : plural(contents.length, "conteúdo", "conteúdos");
       const taskId = `aws-task-${id}`;
+      const challenge = options.showChallengeLinks !== undefined && challengeForTask(id);
       return [`<details id="${taskId}"${expanded.has(taskId) ? " open" : ""}><summary>
-        <span>${e(id)} · ${e(title)}</span><small>${e(count)}</small></summary>${entryList(contents, options)}</details>`];
+        <span>${e(id)} · ${e(title)}</span><small>${e(count)}</small></summary>
+        ${challenge ? `<p class="aws-challenge-task-link" data-aws-challenge-suggestion${options.showChallengeLinks ? "" : " hidden"}>
+          ${libraryRouteLink(challengePath(challenge.id), `Desafio de ${challenge.title.toLocaleLowerCase("pt-BR")}`)}</p>` : ""}
+        ${entryList(contents, options)}</details>`];
     });
     if (!details.length) return "";
     const id = `aws-domain-${domain.id}`;
@@ -211,6 +216,7 @@ export function updateDiscoveryCatalog(root, certification, options) {
     box.checked = options[box.dataset.awsDiscoveryFilter];
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const ref = focused?.dataset.awsDiscoveryRef;
+  const path = focused?.dataset.awsLibraryPath;
   const disclosure = focused?.closest("details")?.id;
   const category = focused?.dataset.awsLibraryCategory;
   list.innerHTML = section.html;
@@ -218,6 +224,7 @@ export function updateDiscoveryCatalog(root, certification, options) {
   const scope = disclosure ? document.getElementById(disclosure) : list;
   const replacement = ref ? [...(scope?.querySelectorAll("[data-aws-discovery-ref]") ?? [])]
     .find((item) => item.dataset.awsDiscoveryRef === ref) :
+    path ? [...(scope?.querySelectorAll("[data-aws-library-path]") ?? [])].find((item) => item.dataset.awsLibraryPath === path) ?? scope?.querySelector("summary") :
     category ? [...list.querySelectorAll("[data-aws-library-category]")].find((item) => item.dataset.awsLibraryCategory === category) :
       disclosure ? scope?.querySelector("summary") : list.querySelector("[data-aws-library-more]");
   (replacement ?? layout.querySelector("#aws-library-results-title")).focus({ preventScroll: true });

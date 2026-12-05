@@ -3,11 +3,14 @@ import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices }
 import { libraryLevels } from "../data/aws-library/certifications.js";
 import { librarySectionCounts } from "../data/aws-library/summary.js";
 import { awsIconTile } from "../aws-library-icons.js";
+import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
 
 const serviceCount = (count) => plural(count, "serviço", "serviços");
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
 export const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
+export const libraryRouteLink = (path, label, className = "text-link") =>
+  `<a class="${e(className)}" ${routeAttrs(path)}>${e(label)}</a>`;
 const accent = (category) => ` data-accent="${e(category.accent)}"`;
 
 export function officialLink({ label, url }) {
@@ -98,7 +101,12 @@ function libraryHomePage() {
   </div>`;
 }
 
-function certificationHeading(certification) {
+function challengeCatalogLink(show) {
+  return show === undefined ? "" : `<div data-aws-challenge-suggestion${show ? "" : " hidden"}>
+    ${libraryRouteLink(challengeCatalogPath, "Explorar desafios conceituais AWS", "button secondary")}</div>`;
+}
+
+function certificationHeading(certification, showChallenges) {
   const level = libraryLevels.find(({ id }) => id === certification.level);
   const preparing = certification.status === "preparing";
   return `<header class="aws-library-hero aws-library-cert-heading" data-level="${e(level.id)}">
@@ -109,17 +117,19 @@ function certificationHeading(certification) {
       ${paragraph(certification.description)}
       ${preparing ? '<p class="aws-library-cert-status">Em preparação · 0 conteúdos revisados</p>' : ""}
       ${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}
+      ${challengeCatalogLink(showChallenges)}
     </div>
   </header>`;
 }
 
-function discoveryHeading(certification) {
+function discoveryHeading(certification, showChallenges) {
   const { fundamentals, comparisons } = librarySectionCounts[certification.id];
   return `<header class="aws-discovery-heading">
     <p class="aws-library-cert-meta"><span class="aws-library-exam-code">${e(certification.code)}</span></p>
     <h1 tabindex="-1">${e(certification.title)}</h1>
     <p>${certification.services.length} fichas · ${fundamentals} fundamentos · ${comparisons} comparações</p>
     ${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}
+    ${challengeCatalogLink(showChallenges)}
   </header>`;
 }
 
@@ -172,9 +182,9 @@ function resultStatus(certification, services) {
 }
 
 function catalogPage(certification, filters, study) {
-  const { query, category, essentials, view } = filters;
+  const { query, category, essentials, view, showChallengeLinks } = filters;
   const services = filterAwsLibraryServices(certification, filters);
-  return `${certificationHeading(certification)}
+  return `${certificationHeading(certification, showChallengeLinks)}
     <div class="aws-library-filters" role="search" aria-label="Serviços da Biblioteca AWS">
       <div class="aws-library-field">
       <label for="aws-library-search">Buscar na Biblioteca</label>
@@ -381,8 +391,15 @@ export function awsLibraryPage({
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
   discovery, browse, limit, favorites, unstudied, progress,
+  challenge, challengeModule, challengeError, challengeAccount, showChallengeLinks,
 }) {
   if (home) return libraryHomePage();
+  if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${challengeModule ?
+    challengeModule.challengesPage(certification, challenge, challengeAccount) :
+    `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
+      <div class="aws-library-empty"><h1 tabindex="-1">Desafios conceituais AWS</h1>
+        ${challengeError ? '<p role="alert">Não foi possível carregar os desafios.</p><button type="button" class="button secondary" data-aws-challenge-retry>Tentar novamente</button>' :
+          '<p role="status">Carregando desafios…</p>'}</div>`}</div>`;
   let content;
   if (unknown) {
     content = `${libraryBreadcrumbs(certification, [["Página indisponível"]])}
@@ -415,15 +432,20 @@ export function awsLibraryPage({
   } else {
     if (service) content = detailPage(certification, service, study, comparator, visuals);
     else if (discovery) {
-      content = libraryBreadcrumbs(certification) + discoveryHeading(certification) + (discovery.module ?
-        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning }) :
+      content = libraryBreadcrumbs(certification) + discoveryHeading(certification, showChallengeLinks) + (discovery.module ?
+        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning, showChallengeLinks }) :
         discovery.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
           '<p role="status">Carregando catálogo…</p>');
-    } else content = libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view }, study);
+    } else content = libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view, showChallengeLinks }, study);
   }
   const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
   const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
   const recall = ref ? `<div data-flashcard-ref="${e(ref)}" data-flashcard-certification="${e(certification.id)}">${flashcardLinks?.renderFlashcardLink(ref, certification.id) || ""}</div>` : "";
   const area = flashcards !== undefined ? "flashcards" : comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services";
-  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${recall}${practice}</div>`;
+  const relatedChallenge = showChallengeLinks !== undefined && challengeForReference(ref);
+  const contextualChallenge = relatedChallenge ? `<section class="aws-challenge-context" aria-labelledby="aws-challenge-context"
+    data-aws-challenge-suggestion${showChallengeLinks ? "" : " hidden"}>
+    <h2 id="aws-challenge-context">Aplique este conteúdo</h2>
+    ${libraryRouteLink(challengePath(relatedChallenge.id), relatedChallenge.title, "button secondary")}</section>` : "";
+  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${contextualChallenge}${recall}${practice}</div>`;
 }

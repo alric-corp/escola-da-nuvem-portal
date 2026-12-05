@@ -1,0 +1,565 @@
+.aws-challenges-page,
+.aws-challenge-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.aws-challenges-page .button,
+[data-aws-challenge-suggestion] .button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.aws-challenges-page .aws-library-breadcrumbs li { min-inline-size: 0; max-inline-size: 100%; }
+
+.aws-challenge-hero {
+  border-inline-start: 4px solid var(--color-action);
+}
+
+.aws-challenge-hero > .aws-icon-tile {
+  align-self: center;
+}
+
+.aws-challenge-catalog,
+.aws-challenge-datasets,
+.aws-challenge-result-grid,
+.aws-challenge-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.aws-challenge-catalog-card,
+.aws-challenge-briefing,
+.aws-challenge-workspace,
+.aws-challenge-result,
+.aws-challenge-context {
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  min-inline-size: 0;
+}
+
+.aws-challenge-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.aws-challenge-context h2 { font-size: var(--type-h3); }
+.aws-challenge-task-link { padding: var(--space-2) var(--space-3); }
+[data-aws-challenge-suggestion] { max-inline-size: 100%; }
+[data-aws-challenge-suggestion][hidden] { display: none; }
+
+.aws-challenge-catalog-card {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.aws-challenge-catalog-copy {
+  flex: 1 1 12rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.aws-challenge-briefing,
+.aws-challenge-workspace,
+.aws-challenge-result {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.aws-challenge-briefing-split {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: var(--space-5);
+}
+
+.aws-challenge-briefing :is(section, .aws-challenge-assumptions) {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.aws-challenge-briefing h2 { margin-block-end: var(--space-1); }
+.aws-challenge-scenario { grid-column: 1; }
+
+.aws-challenge-assumptions,
+.aws-challenge-criteria {
+  padding-inline-start: 1.2em;
+}
+
+.aws-challenge-criteria {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.aws-challenge-requirements .aws-challenge-criteria {
+  list-style: none;
+  padding: 0;
+  gap: var(--space-2);
+}
+
+.aws-challenge-requirements .aws-challenge-criteria li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.aws-challenge-criteria strong {
+  color: var(--color-action);
+  font-variant-numeric: tabular-nums;
+}
+
+.aws-challenge-notice {
+  grid-column: 1 / -1;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--color-info);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-subtle);
+  font-size: var(--type-body-small);
+}
+
+.aws-challenge-local { font-size: var(--type-body-small); }
+
+.aws-challenge-disclosure {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+
+.aws-challenge-disclosure > summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+  color: var(--color-action);
+  font-weight: 650;
+}
+
+.aws-challenge-disclosure[open] > :not(summary) {
+  margin-block: var(--space-1) var(--space-3);
+}
+
+.aws-challenge-facts {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.aws-challenge-facts table { min-inline-size: 54rem; }
+.aws-challenge-facts caption { padding: var(--space-2); text-align: start; font-weight: 650; }
+.aws-challenge-facts :is(th, td) { white-space: normal; vertical-align: top; }
+
+.aws-challenge-workspace-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.aws-challenge-progress {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  font-size: var(--type-compact);
+  font-weight: 650;
+}
+
+.aws-challenge-progress progress {
+  inline-size: 100%;
+  block-size: .4rem;
+  accent-color: var(--color-action);
+}
+
+.aws-challenge-toolbox {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.aws-challenge-toolbox h3 { font-size: var(--type-body); }
+
+.aws-challenge-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.75rem), 1fr));
+  gap: var(--space-2);
+}
+
+.aws-challenge-option,
+.aws-challenge-target,
+.aws-challenge-drag-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  color: var(--color-text);
+  font: 650 var(--type-compact) / var(--leading-snug) var(--font-ui);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.aws-challenge-option,
+.aws-challenge-target {
+  min-block-size: 3rem;
+  cursor: pointer;
+}
+
+.aws-challenge-option { cursor: grab; }
+
+.aws-challenge-option > span:last-child,
+.aws-challenge-target > span:last-child,
+.aws-challenge-drag-preview > span:last-child {
+  flex: 1 1 4ch;
+  min-inline-size: 0;
+}
+
+.aws-challenge-option .aws-icon-tile,
+.aws-challenge-target .aws-icon-tile {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.aws-challenge-option .aws-icon-tile,
+.aws-challenge-target[data-filled] {
+  user-select: none;
+}
+
+.aws-challenge-option[aria-pressed="true"],
+.aws-challenge-target[aria-pressed="true"] {
+  background: var(--color-surface-selected);
+  border-color: var(--color-action);
+  box-shadow: inset 0 0 0 1px var(--color-action);
+}
+
+.aws-challenge-selected {
+  padding: var(--space-2);
+  background: var(--color-surface-selected);
+  border-radius: var(--radius-sm);
+  font-weight: 650;
+}
+
+.aws-challenge-canvas {
+  --wire: var(--color-action);
+  --wire-gap: max(1.125rem, 20px);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
+  background-size: 13px 13px;
+}
+
+.aws-challenge-slot-card,
+.aws-challenge-fixed-node {
+  background: var(--color-surface);
+  min-inline-size: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.aws-challenge-slot-card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--space-3);
+}
+
+.aws-challenge-slot-copy,
+.aws-challenge-slot-controls {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.aws-challenge-slot-copy h3 { font-size: var(--type-body); }
+.aws-challenge-slot-copy p { font-size: var(--type-body-small); }
+.aws-challenge-slot-copy .aws-challenge-criteria { font-size: var(--type-compact); }
+.aws-challenge-target { inline-size: 100%; min-block-size: 3.375rem; }
+
+.aws-challenge-target:not([data-filled]) {
+  border-style: dashed;
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.aws-challenge-empty-label::before {
+  content: "";
+  display: inline-block;
+  inline-size: .8em;
+  block-size: .8em;
+  margin-inline-end: .4em;
+  vertical-align: -.1em;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+
+.aws-challenge-remove {
+  justify-self: start;
+  min-block-size: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-action);
+  font: 650 var(--type-compact) / var(--leading-snug) var(--font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.aws-challenge-remove:hover { background: var(--color-surface-hover); }
+
+.aws-challenge-flow,
+.aws-challenge-branches,
+.aws-challenge-result-criteria {
+  padding: 0;
+  list-style: none;
+}
+
+.aws-challenge-flow {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: start;
+  gap: var(--wire-gap);
+}
+
+.aws-challenge-step {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.aws-challenge-step + .aws-challenge-step::before,
+.aws-challenge-step + .aws-challenge-step::after,
+.aws-challenge-branches li::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.aws-challenge-branches li::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(100% + 2px);
+  inset-block-start: calc(50% - 3px);
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid var(--wire);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  pointer-events: none;
+}
+
+.aws-challenge-step + .aws-challenge-step::before {
+  inset-inline-end: 100%;
+  inset-block-start: 1.75rem;
+  inline-size: var(--wire-gap);
+  border-block-start: 2px solid var(--wire);
+}
+
+.aws-challenge-step + .aws-challenge-step::after {
+  inset-inline-end: calc(100% + 2px);
+  inset-block-start: calc(1.75rem - 3px);
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid var(--wire);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+}
+
+.aws-challenge-branches {
+  display: grid;
+  gap: var(--space-2);
+  margin-inline-start: var(--space-2);
+  padding: var(--space-2) 0 0 var(--space-3);
+  border-inline-start: 2px solid var(--wire);
+}
+
+.aws-challenge-branches li { position: relative; }
+.aws-challenge-branches li::before {
+  inset-inline-end: 100%;
+  inset-block-start: 50%;
+  inline-size: var(--space-3);
+  border-block-start: 2px solid var(--wire);
+}
+
+.aws-challenge-fixed-node {
+  border-color: var(--color-field-border);
+  background: var(--color-surface-raised);
+  font-size: var(--type-compact);
+}
+
+.aws-challenge-fields label {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  font-weight: 600;
+}
+
+.aws-challenge-fields select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  font-size: var(--type-body);
+}
+
+.aws-challenge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.aws-challenge-result-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-block-start: 3px solid var(--outcome);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.aws-challenge-result-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.aws-challenge-result-criteria {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.aws-challenge-result-criteria li {
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-line);
+  font-size: var(--type-body-small);
+}
+
+.aws-challenge-result-criteria strong,
+.aws-challenge-slot-card p.aws-challenge-component-status { color: var(--outcome); }
+.aws-challenge-component-status { font-size: var(--type-compact); font-weight: 700; }
+.aws-challenge-slot-card[data-outcome] .aws-challenge-target { border-color: var(--outcome); }
+.aws-challenge-detail [data-outcome="met"] { --outcome: var(--color-success); }
+.aws-challenge-detail [data-outcome="unmet"] { --outcome: var(--color-danger); }
+
+.aws-challenge-notes,
+.aws-challenge-related {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.aws-challenge-notes dt { font-weight: 700; }
+.aws-challenge-notes dd { margin: 0; color: var(--color-text-muted); }
+.aws-challenge-related ul { padding-inline-start: 1.15em; }
+
+.aws-challenge-slot-card[data-available] .aws-challenge-target,
+.aws-challenge-detail[data-dragging] .aws-challenge-target {
+  border-color: var(--color-action);
+  border-style: dashed;
+}
+
+.aws-challenge-slot-card[data-over] {
+  border-color: var(--color-action);
+  background: var(--color-surface-selected);
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.aws-challenge-detail [data-drag-source] { opacity: .7; }
+
+.aws-challenge-drag-preview {
+  position: fixed;
+  z-index: 50;
+  max-inline-size: min(16rem, calc(100vw - 1rem));
+  border-color: var(--color-action);
+  box-shadow: var(--overlay-shadow);
+  pointer-events: none;
+}
+
+.aws-challenge-detail [hidden] { display: none; }
+
+@container (min-width: 58rem) {
+  .aws-challenge-palette { grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr)); }
+  .aws-challenge-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    align-content: start;
+  }
+}
+
+@container (max-width: 45rem) {
+  .aws-challenge-flow {
+    grid-auto-flow: row;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .aws-challenge-step + .aws-challenge-step::before {
+    inset-inline: var(--space-4) auto;
+    inset-block: auto 100%;
+    inline-size: 0;
+    block-size: var(--wire-gap);
+    border-block-start: 0;
+    border-inline-start: 2px solid var(--wire);
+  }
+
+  .aws-challenge-step + .aws-challenge-step::after {
+    inset-inline: calc(var(--space-4) - 2.5px) auto;
+    inset-block: auto calc(100% + 2px);
+    rotate: 135deg;
+  }
+}
+
+@container (max-width: 36rem) {
+  .aws-challenge-datasets,
+  .aws-challenge-result-grid,
+  .aws-challenge-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 60rem) {
+  .aws-challenge-briefing-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 44rem) {
+  .aws-challenge-catalog { grid-template-columns: minmax(0, 1fr); }
+  .aws-challenge-hero { flex-wrap: wrap; }
+  .aws-challenge-detail > .aws-challenge-hero > .aws-icon-tile { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aws-challenge-detail * { scroll-behavior: auto; transition: none; }
+}
