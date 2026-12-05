@@ -1,4 +1,4 @@
-import { callback, login, logout, parseSession, sameSession, session, sessionKey, sessionSubject } from "./auth.js";
+import { callback, login, logout, parseSession, rememberAppearanceOwner, sameSession, session, sessionKey, sessionSubject } from "./auth.js";
 import * as api from "./api.js";
 import { createLearningSync, learningSession, setLearningSession } from "./learning-sync.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
@@ -990,7 +990,8 @@ async function boot() {
     if (!current()) return;
     if (learningSession()?.subject !== me.userId) setLearningSession(null);
     state.me = me;
-    globalThis.portalAppearance?.account(me.email, demo, appearanceSession);
+    globalThis.portalAppearance?.account(me.email, demo);
+    if (!demo && appearanceSession) void rememberAppearanceOwner(appearanceSession, me.email);
     if (person && personOf(state.me) !== person) sessionGeneration++;
     importHandlers.resetDraftsForUser(state.me.email);
     feedbackHandlers.resetForUser(state.me.email);

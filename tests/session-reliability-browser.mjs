@@ -133,6 +133,61 @@ test("logout em outra aba termina enquanto a renovação ainda aguarda o Cognito
   assert.equal(await savedSession(first), null);
 });
 
+test("a gravação da aparência aguarda o lock e preserva o logout", { timeout: 15_000 }, async (t) => {
+  const saved = { accessToken: "acesso", refreshToken: "refresh", expires: Date.now() + 900_000 };
+  const { context, first } = await tabs(t, { session: saved });
+  const other = await context.newPage();
+  await other.goto(origin + "/seed");
+  await other.evaluate(() => {
+    window.logoutLock = navigator.locks.request("avanca.session-write", () => new Promise((done) => {
+      window.finishLogout = () => {
+        localStorage.removeItem("avanca.session");
+        done();
+      };
+    }));
+  });
+  await other.waitForFunction(() => !!window.finishLogout);
+  await first.goto(origin);
+  await authorized(first).waitFor();
+  assert.deepEqual(await savedSession(first), saved);
+
+  await other.evaluate(async () => {
+    window.finishLogout();
+    await window.logoutLock;
+    await navigator.locks.request("avanca.session-write", () => {});
+  });
+  assert.equal(await savedSession(other), null);
+});
+
+for (const signOut of [false, true]) test(
+  "um retorno OAuth perde a validade após " + (signOut ? "logout legado" : "login legado"),
+  { timeout: 15_000 }, async (t) => {
+  const legacy = { accessToken: "legado", refreshToken: "refresh-legado", expires: Date.now() + 900_000 };
+  const { context, first } = await tabs(t, { session: signOut ? legacy : undefined });
+  await context.route(origin + "/legacy-tab", (route) => route.fulfill({ body: "legacy", contentType: "text/html" }));
+  await context.route(origin + "/oauth2/authorize?**", (route) => route.fulfill({ status: 204 }));
+  await first.goto(origin + "/legacy-tab");
+  const request = first.waitForRequest((req) => new URL(req.url()).pathname === "/oauth2/authorize");
+  await first.evaluate(async (settings) => (await import("/auth.js")).login(settings), config);
+  const state = new URL((await request).url()).searchParams.get("state");
+
+  const other = await context.newPage();
+  await other.goto(origin + "/legacy-tab");
+  await other.evaluate((record) => {
+    if (record) localStorage.setItem("avanca.session", JSON.stringify(record));
+    else localStorage.removeItem("avanca.session");
+  }, signOut ? null : legacy);
+  let exchanged = 0;
+  await context.route(origin + "/oauth2/token", (route) => {
+    exchanged++;
+    return route.fulfill({ status: 400, json: { error: "invalid_grant" } });
+  });
+  await first.goto(origin + "/?" + new URLSearchParams({ code: "old-code", state }));
+  await first.getByText("A sessão mudou em outra aba. Atualize o portal para continuar.", { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(exchanged, 0);
+  assert.deepEqual(await savedSession(first), signOut ? null : legacy);
+});
+
 for (const signOut of [false, true]) test(
   "um login antigo em outra aba perde a validade após " + (signOut ? "novo login seguido de logout" : "outro login concluído"),
   { timeout: 20_000 }, async (t) => {

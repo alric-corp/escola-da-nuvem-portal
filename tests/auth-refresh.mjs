@@ -132,14 +132,19 @@ test("um callback OAuth atrasado preserva a conta nova ou o logout após a troca
   globalThis.location = { search: "?code=code&state=state", pathname: "/" };
   globalThis.history = { replaceState() {} };
   t.after(() => { delete globalThis.location; delete globalThis.history; });
-  let complete;
-  t.mock.method(globalThis, "fetch", () => new Promise((resolve) => { complete = resolve; }));
+  let complete, started;
+  t.mock.method(globalThis, "fetch", () => new Promise((resolve) => {
+    complete = resolve;
+    started();
+  }));
   for (const signOut of [false, true]) {
     data.clear();
     localStorage.setItem("avanca.oauth", JSON.stringify({
       created: Date.now(), state: "state", nonce: "nonce", verifier: "verifier", generation: null,
     }));
+    const sent = new Promise((resolve) => { started = resolve; });
     const exchange = callback(config);
+    await Promise.race([sent, exchange]);
     const other = { ...expired, accessToken: "outra-conta", refreshToken: "outra-renovacao", sessionId: "outro-login" };
     store(other);
     if (signOut) await clearSession();

@@ -46,6 +46,17 @@ export function sameSession(first, second) {
   return first.accessToken === second.accessToken;
 }
 
+export async function rememberAppearanceOwner(expected, email) {
+  if (!expected || !email) return;
+  try {
+    await withLock(sessionWriteLock, () => {
+      const current = session();
+      if (sameSession(expected, current) && current.appearanceOwner !== email)
+        localStorage.setItem(sessionKey, JSON.stringify({ ...current, appearanceOwner: email }));
+    });
+  } catch { /* A aparência continua aplicada nesta aba. */ }
+}
+
 export function discardSession(expected) {
   return withLock(sessionWriteLock, () => {
     const current = session();
@@ -57,8 +68,14 @@ export function discardSession(expected) {
   });
 }
 
-function generation() {
-  return session()?.sessionId ?? localStorage.getItem(sessionEndKey);
+async function generation(current) {
+  if (!current) return localStorage.getItem(sessionEndKey);
+  if (current.sessionId) return current.sessionId;
+  // A credencial de renovação identifica a sessão legada durante os refreshes.
+  // Só a impressão digital é guardada no fluxo OAuth.
+  const credential = new TextEncoder().encode(current.refreshToken || current.accessToken);
+  const digest = await crypto.subtle.digest("SHA-256", credential);
+  return "legacy:" + b64(new Uint8Array(digest));
 }
 
 function endSession() {
@@ -77,7 +94,7 @@ export function clearSession() {
 export async function login(config) {
   if (!config.authDomain || !config.userPoolClientId)
     throw new Error("O acesso ao portal ainda está sendo preparado.");
-  const startedIn = generation();
+  const startedIn = await generation(session());
   const verifier = random(),
     state = random(),
     nonce = random();
@@ -123,8 +140,9 @@ export async function callback(config) {
   if (params.has("error"))
     throw new Error("O login não foi concluído. Tente novamente.");
   const startedIn = flow.generation ?? null;
-  if (startedIn !== generation()) throw new Error(changedLogin);
   const beforeExchange = session();
+  if (startedIn !== await generation(beforeExchange) || !sameSession(beforeExchange, session()))
+    throw new Error(changedLogin);
   const res = await fetch(new URL("/oauth2/token", config.authDomain), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -153,8 +171,10 @@ export async function callback(config) {
   // comum), todo login falhava, e o token acabou de chegar do Cognito pela troca com PKCE.
   if (id.nonce !== flow.nonce || id.aud !== config.userPoolClientId)
     throw new Error("Sessão inválida. Entre novamente.");
-  await withLock(sessionWriteLock, () => {
-    if (startedIn !== generation() || !sameSession(beforeExchange, session())) throw new Error(changedLogin);
+  await withLock(sessionWriteLock, async () => {
+    const current = session();
+    if (!sameSession(beforeExchange, current) || startedIn !== await generation(current) ||
+        !sameSession(current, session())) throw new Error(changedLogin);
     localStorage.setItem(sessionKey, JSON.stringify({
       sessionId: random(),
       accessToken: tokens.access_token,
