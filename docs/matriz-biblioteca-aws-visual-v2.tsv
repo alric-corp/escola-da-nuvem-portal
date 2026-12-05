@@ -1,159 +1,193 @@
-Tipo	ID	Título	Categoria	Ícone	Arquivo ou ícones dos participantes	Visual	Título do diagrama	Domínios CLF-C02	Tarefas associadas
-Categoria	compute	Computação	Computação	Categoria oficial	categories/compute.svg	—	—	—	—
-Categoria	storage	Armazenamento	Armazenamento	Categoria oficial	categories/storage.svg	—	—	—	—
-Categoria	database	Bancos de dados	Bancos de dados	Categoria oficial	categories/database.svg	—	—	—	—
-Categoria	networking	Redes e entrega de conteúdo	Redes e entrega de conteúdo	Categoria oficial	categories/networking.svg	—	—	—	—
-Categoria	security	Segurança, identidade e conformidade	Segurança, identidade e conformidade	Categoria oficial	categories/security.svg	—	—	—	—
-Categoria	serverless	Serverless	Serverless	Categoria oficial	categories/serverless.svg	—	—	—	—
-Categoria	containers	Containers	Containers	Categoria oficial	categories/containers.svg	—	—	—	—
-Categoria	management	Gerenciamento e governança	Gerenciamento e governança	Categoria oficial	categories/management.svg	—	—	—	—
-Categoria	financial	Gestão financeira e custos	Gestão financeira e custos	Categoria oficial	categories/financial.svg	—	—	—	—
-Categoria	integration	Integração de aplicações	Integração de aplicações	Categoria oficial	categories/integration.svg	—	—	—	—
-Categoria	analytics	Analytics	Analytics	Categoria oficial	categories/analytics.svg	—	—	—	—
-Categoria	machine-learning	Machine Learning e IA	Machine Learning e IA	Categoria oficial	categories/machine-learning.svg	—	—	—	—
-Categoria	migration	Migração e transferência	Migração e transferência	Categoria oficial	categories/migration.svg	—	—	—	—
-Categoria	developer-tools	Ferramentas do desenvolvedor	Ferramentas do desenvolvedor	Categoria oficial	categories/developer-tools.svg	—	—	—	—
-Categoria	frontend	Frontend web e mobile	Frontend web e mobile	Categoria oficial	categories/frontend.svg	—	—	—	—
-Categoria	iot	Internet das Coisas (IoT)	Internet das Coisas (IoT)	Categoria oficial	categories/iot.svg	—	—	—	—
-Categoria	business	Aplicações empresariais	Aplicações empresariais	Categoria oficial	categories/business.svg	—	—	—	—
-Categoria	end-user	Computação para usuário final	Computação para usuário final	Categoria oficial	categories/end-user.svg	—	—	—	—
-Categoria	support	Capacitação e suporte	Capacitação e suporte	Categoria oficial	categories/support.svg	—	—	—	—
-Serviço	ec2	Amazon EC2	Computação	Serviço oficial	services/ec2.svg	Arquitetura em SVG	Aplicação web com EC2 em duas zonas	2 3 4	2.1 3.3 4.1
-Serviço	lightsail	Amazon Lightsail	Computação	Serviço oficial	services/lightsail.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	batch	AWS Batch	Computação	Serviço oficial	services/batch.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	elastic-beanstalk	AWS Elastic Beanstalk	Computação	Serviço oficial	services/elastic-beanstalk.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	outposts	AWS Outposts	Computação	Serviço oficial	services/outposts.svg	Etapas textuais preexistentes	—	3	3.2 3.3
-Serviço	ebs	Amazon Elastic Block Store (Amazon EBS)	Armazenamento	Serviço oficial	services/ebs.svg	Arquitetura em SVG	Volume de blocos anexado à EC2	3	3.6
-Serviço	efs	Amazon Elastic File System (Amazon EFS)	Armazenamento	Serviço oficial	services/efs.svg	Arquitetura em SVG	Arquivos compartilhados por NFS	3	3.6
-Serviço	fsx	Amazon FSx	Armazenamento	Serviço oficial	services/fsx.svg	Etapas textuais preexistentes	—	3	3.6
-Serviço	s3	Amazon S3	Armazenamento	Serviço oficial	services/s3.svg	Arquitetura em SVG	Objetos em um bucket regional	3	3.6
-Serviço	s3-glacier	Amazon S3 Glacier	Armazenamento	Serviço oficial	services/s3-glacier.svg	Etapas textuais preexistentes	—	3	3.6
-Serviço	backup	AWS Backup	Armazenamento	Serviço oficial	services/backup.svg	Etapas textuais preexistentes	—	3	3.6
-Serviço	elastic-disaster-recovery	AWS Elastic Disaster Recovery	Armazenamento	Serviço oficial	services/elastic-disaster-recovery.svg	Etapas textuais preexistentes	—	3	3.6
-Serviço	storage-gateway	AWS Storage Gateway	Armazenamento	Serviço oficial	services/storage-gateway.svg	Etapas textuais preexistentes	—	3	3.6
-Serviço	aurora	Amazon Aurora	Bancos de dados	Serviço oficial	services/aurora.svg	Etapas textuais preexistentes	—	3	3.4
-Serviço	documentdb	Amazon DocumentDB (com compatibilidade com MongoDB)	Bancos de dados	Serviço oficial	services/documentdb.svg	Etapas textuais preexistentes	—	3	3.4
-Serviço	dynamodb	Amazon DynamoDB	Bancos de dados	Serviço oficial	services/dynamodb.svg	Arquitetura em SVG	DynamoDB Global Tables com réplica ativa	3	3.4
-Serviço	elasticache	Amazon ElastiCache	Bancos de dados	Serviço oficial	services/elasticache.svg	Etapas textuais preexistentes	—	3	3.4
-Serviço	neptune	Amazon Neptune	Bancos de dados	Serviço oficial	services/neptune.svg	Etapas textuais preexistentes	—	3	3.4
-Serviço	rds	Amazon Relational Database Service (RDS)	Bancos de dados	Serviço oficial	services/rds.svg	Arquitetura em SVG	RDS Multi-AZ com uma instância standby	3	3.2 3.4
-Serviço	api-gateway	Amazon API Gateway	Redes e entrega de conteúdo	Serviço oficial	services/api-gateway.svg	Arquitetura em SVG	API serverless com Lambda e DynamoDB	3	3.5
-Serviço	cloudfront	Amazon CloudFront	Redes e entrega de conteúdo	Serviço oficial	services/cloudfront.svg	Arquitetura em SVG	CloudFront com bucket S3 privado	3	3.2 3.5
-Serviço	route-53	Amazon Route 53	Redes e entrega de conteúdo	Serviço oficial	services/route-53.svg	Etapas textuais preexistentes	—	3	3.5
-Serviço	vpc	Amazon Virtual Private Cloud (VPC)	Redes e entrega de conteúdo	Serviço oficial	services/vpc.svg	SVG exportado do draw.io	VPC com saída à internet por zona	3	3.5
-Serviço	client-vpn	AWS Client VPN	Redes e entrega de conteúdo	Serviço oficial	services/client-vpn.svg	Etapas textuais preexistentes	—	3	3.5
-Serviço	direct-connect	AWS Direct Connect	Redes e entrega de conteúdo	Serviço oficial	services/direct-connect.svg	Arquitetura em SVG	Conectividade privada com alternativa por VPN	3	3.5
-Serviço	global-accelerator	AWS Global Accelerator	Redes e entrega de conteúdo	Serviço oficial	services/global-accelerator.svg	Etapas textuais preexistentes	—	3	3.5
-Serviço	privatelink	AWS PrivateLink	Redes e entrega de conteúdo	Serviço oficial	services/privatelink.svg	Etapas textuais preexistentes	—	3	3.5
-Serviço	site-to-site-vpn	AWS Site-to-Site VPN	Redes e entrega de conteúdo	Serviço oficial	services/site-to-site-vpn.svg	Arquitetura em SVG	Conectividade privada com alternativa por VPN	3	3.5
-Serviço	transit-gateway	AWS Transit Gateway	Redes e entrega de conteúdo	Serviço oficial	services/transit-gateway.svg	Etapas textuais preexistentes	—	3	3.5
-Serviço	vpn	AWS VPN	Redes e entrega de conteúdo	Fallback de categoria oficial	categories/networking.svg	Arquitetura em SVG	Conectividade privada com alternativa por VPN	3	3.5
-Serviço	cognito	Amazon Cognito	Segurança, identidade e conformidade	Serviço oficial	services/cognito.svg	Etapas textuais preexistentes	—	2	2.3
-Serviço	detective	Amazon Detective	Segurança, identidade e conformidade	Serviço oficial	services/detective.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	guardduty	Amazon GuardDuty	Segurança, identidade e conformidade	Serviço oficial	services/guardduty.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	inspector	Amazon Inspector	Segurança, identidade e conformidade	Serviço oficial	services/inspector.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	macie	Amazon Macie	Segurança, identidade e conformidade	Serviço oficial	services/macie.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	artifact	AWS Artifact	Segurança, identidade e conformidade	Serviço oficial	services/artifact.svg	Fluxo de processo em SVG	Consulta de evidências de conformidade	2	2.2
-Serviço	acm	AWS Certificate Manager (ACM)	Segurança, identidade e conformidade	Serviço oficial	services/acm.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	cloudhsm	AWS CloudHSM	Segurança, identidade e conformidade	Serviço oficial	services/cloudhsm.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	directory-service	AWS Directory Service	Segurança, identidade e conformidade	Serviço oficial	services/directory-service.svg	Etapas textuais preexistentes	—	2	2.3
-Serviço	firewall-manager	AWS Firewall Manager	Segurança, identidade e conformidade	Serviço oficial	services/firewall-manager.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	iam-identity-center	AWS IAM Identity Center	Segurança, identidade e conformidade	Serviço oficial	services/iam-identity-center.svg	Etapas textuais preexistentes	—	2	2.3
-Serviço	iam	AWS Identity and Access Management (IAM)	Segurança, identidade e conformidade	Serviço oficial	services/iam.svg	Arquitetura em SVG	Acesso a um bucket com função IAM	2	2.3
-Serviço	kms	AWS Key Management Service (AWS KMS)	Segurança, identidade e conformidade	Serviço oficial	services/kms.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	ram	AWS Resource Access Manager (AWS RAM)	Segurança, identidade e conformidade	Serviço oficial	services/ram.svg	Etapas textuais preexistentes	—	2	2.3
-Serviço	secrets-manager	AWS Secrets Manager	Segurança, identidade e conformidade	Serviço oficial	services/secrets-manager.svg	Etapas textuais preexistentes	—	2	2.3 2.4
-Serviço	security-hub	AWS Security Hub	Segurança, identidade e conformidade	Serviço oficial	services/security-hub.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	shield	AWS Shield	Segurança, identidade e conformidade	Serviço oficial	services/shield.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	waf	AWS WAF	Segurança, identidade e conformidade	Serviço oficial	services/waf.svg	Etapas textuais preexistentes	—	2	2.4
-Serviço	fargate	AWS Fargate	Serverless	Serviço oficial	services/fargate.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	lambda	AWS Lambda	Serverless	Serviço oficial	services/lambda.svg	Arquitetura em SVG	API serverless com Lambda e DynamoDB	2 3	2.1 3.3
-Serviço	ecr	Amazon Elastic Container Registry (ECR)	Containers	Serviço oficial	services/ecr.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	ecs	Amazon Elastic Container Service (ECS)	Containers	Serviço oficial	services/ecs.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	eks	Amazon Elastic Kubernetes Service (EKS)	Containers	Serviço oficial	services/eks.svg	Etapas textuais preexistentes	—	3	3.3
-Serviço	cloudwatch	Amazon CloudWatch	Gerenciamento e governança	Serviço oficial	services/cloudwatch.svg	Etapas textuais preexistentes	—	2 3	2.2 3.1
-Serviço	auto-scaling	AWS Auto Scaling	Gerenciamento e governança	Serviço oficial	services/auto-scaling.svg	Arquitetura em SVG	Aplicação web com EC2 em duas zonas	3	3.3
-Serviço	cloudformation	AWS CloudFormation	Gerenciamento e governança	Serviço oficial	services/cloudformation.svg	Etapas textuais preexistentes	—	3	3.1
-Serviço	cloudtrail	AWS CloudTrail	Gerenciamento e governança	Serviço oficial	services/cloudtrail.svg	Arquitetura em SVG	Trilha de auditoria de chamadas de API	2	2.2
-Serviço	compute-optimizer	AWS Compute Optimizer	Gerenciamento e governança	Serviço oficial	services/compute-optimizer.svg	Etapas textuais preexistentes	—	4	4.2
-Serviço	config	AWS Config	Gerenciamento e governança	Serviço oficial	services/config.svg	Etapas textuais preexistentes	—	2	2.2
-Serviço	control-tower	AWS Control Tower	Gerenciamento e governança	Serviço oficial	services/control-tower.svg	Etapas textuais preexistentes	—	2	2.2
-Serviço	health-dashboard	AWS Health Dashboard	Gerenciamento e governança	Serviço oficial	services/health-dashboard.svg	Etapas textuais preexistentes	—	4	4.3
-Serviço	license-manager	AWS License Manager	Gerenciamento e governança	Serviço oficial	services/license-manager.svg	Etapas textuais preexistentes	—	4	4.2
-Serviço	management-console	AWS Management Console	Gerenciamento e governança	Serviço oficial	services/management-console.svg	Etapas textuais preexistentes	—	3	3.1
-Serviço	organizations	AWS Organizations	Gerenciamento e governança	Serviço oficial	services/organizations.svg	Etapas textuais preexistentes	—	2 4	2.2 4.2
-Serviço	service-catalog	AWS Service Catalog	Gerenciamento e governança	Serviço oficial	services/service-catalog.svg	Etapas textuais preexistentes	—	2 3	2.2 3.1
-Serviço	systems-manager	AWS Systems Manager	Gerenciamento e governança	Serviço oficial	services/systems-manager.svg	Etapas textuais preexistentes	—	3	3.1
-Serviço	trusted-advisor	AWS Trusted Advisor	Gerenciamento e governança	Serviço oficial	services/trusted-advisor.svg	Etapas textuais preexistentes	—	2 4	2.4 4.3
-Serviço	well-architected-tool	AWS Well-Architected Tool	Gerenciamento e governança	Serviço oficial	services/well-architected-tool.svg	Etapas textuais preexistentes	—	1	1.2
-Serviço	service-quotas	Service Quotas	Gerenciamento e governança	Fallback de categoria oficial	categories/management.svg	Etapas textuais preexistentes	—	3	3.1
-Serviço	budgets	AWS Budgets	Gestão financeira e custos	Serviço oficial	services/budgets.svg	Fluxo de processo em SVG	Do limite de orçamento ao aviso	4	4.2
-Serviço	cost-and-usage-reports	AWS Cost and Usage Reports	Gestão financeira e custos	Serviço oficial	services/cost-and-usage-reports.svg	Etapas textuais preexistentes	—	4	4.2
-Serviço	cost-explorer	AWS Cost Explorer	Gestão financeira e custos	Serviço oficial	services/cost-explorer.svg	Etapas textuais preexistentes	—	4	4.2
-Serviço	marketplace	AWS Marketplace	Gestão financeira e custos	Serviço oficial	services/marketplace.svg	Etapas textuais preexistentes	—	3 4	3.8 4.2
-Serviço	eventbridge	Amazon EventBridge	Integração de aplicações	Serviço oficial	services/eventbridge.svg	Arquitetura em SVG	Roteamento de eventos por regras	3	3.8
-Serviço	sns	Amazon Simple Notification Service (SNS)	Integração de aplicações	Serviço oficial	services/sns.svg	Arquitetura em SVG	Distribuição de pedidos com SNS, SQS e Lambda	3	3.8
-Serviço	sqs	Amazon Simple Queue Service (SQS)	Integração de aplicações	Serviço oficial	services/sqs.svg	Arquitetura em SVG	Distribuição de pedidos com SNS, SQS e Lambda	3	3.8
-Serviço	step-functions	AWS Step Functions	Integração de aplicações	Serviço oficial	services/step-functions.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	athena	Amazon Athena	Analytics	Serviço oficial	services/athena.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	emr	Amazon EMR	Analytics	Serviço oficial	services/emr.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	kinesis	Amazon Kinesis	Analytics	Serviço oficial	services/kinesis.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	opensearch	Amazon OpenSearch Service	Analytics	Serviço oficial	services/opensearch.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	redshift	Amazon Redshift	Analytics	Serviço oficial	services/redshift.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	glue	AWS Glue	Analytics	Serviço oficial	services/glue.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	quick	AWS Quick	Analytics	Serviço oficial	services/quick.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	comprehend	Amazon Comprehend	Machine Learning e IA	Serviço oficial	services/comprehend.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	lex	Amazon Lex	Machine Learning e IA	Serviço oficial	services/lex.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	polly	Amazon Polly	Machine Learning e IA	Serviço oficial	services/polly.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	amazon-q	Amazon Q	Machine Learning e IA	Serviço oficial	services/amazon-q.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	rekognition	Amazon Rekognition	Machine Learning e IA	Serviço oficial	services/rekognition.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	sagemaker-ai	Amazon SageMaker AI	Machine Learning e IA	Serviço oficial	services/sagemaker-ai.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	textract	Amazon Textract	Machine Learning e IA	Serviço oficial	services/textract.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	transcribe	Amazon Transcribe	Machine Learning e IA	Serviço oficial	services/transcribe.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	translate	Amazon Translate	Machine Learning e IA	Serviço oficial	services/translate.svg	Etapas textuais preexistentes	—	3	3.7
-Serviço	application-discovery-service	AWS Application Discovery Service	Migração e transferência	Serviço oficial	services/application-discovery-service.svg	Etapas textuais preexistentes	—	1	1.3
-Serviço	dms	AWS Database Migration Service (AWS DMS)	Migração e transferência	Serviço oficial	services/dms.svg	Etapas textuais preexistentes	—	1	1.3
-Serviço	migration-hub	AWS Migration Hub	Migração e transferência	Fallback de categoria oficial	categories/migration.svg	Etapas textuais preexistentes	—	1	1.3
-Serviço	schema-conversion-tool	AWS Schema Conversion Tool (AWS SCT)	Migração e transferência	Fallback de categoria oficial	categories/migration.svg	Etapas textuais preexistentes	—	1	1.3
-Serviço	transform-mgn	AWS Transform MGN	Migração e transferência	Serviço oficial	services/transform-mgn.svg	Etapas textuais preexistentes	—	1	1.3
-Serviço	migration-evaluator	Migration Evaluator	Migração e transferência	Serviço oficial	services/migration-evaluator.svg	Etapas textuais preexistentes	—	1	1.3 1.4
-Serviço	cli	AWS CLI	Ferramentas do desenvolvedor	Serviço oficial	services/cli.svg	Etapas textuais preexistentes	—	3	3.1
-Serviço	codebuild	AWS CodeBuild	Ferramentas do desenvolvedor	Serviço oficial	services/codebuild.svg	Etapas textuais preexistentes	—	3	3.1 3.8
-Serviço	codepipeline	AWS CodePipeline	Ferramentas do desenvolvedor	Serviço oficial	services/codepipeline.svg	Etapas textuais preexistentes	—	3	3.1 3.8
-Serviço	x-ray	AWS X-Ray	Ferramentas do desenvolvedor	Serviço oficial	services/x-ray.svg	Etapas textuais preexistentes	—	3	3.1 3.8
-Serviço	amplify	AWS Amplify	Frontend web e mobile	Serviço oficial	services/amplify.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	iot-core	AWS IoT Core	Internet das Coisas (IoT)	Serviço oficial	services/iot-core.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	connect	Amazon Connect Customer	Aplicações empresariais	Serviço oficial	services/connect.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	ses	Amazon Simple Email Service (SES)	Aplicações empresariais	Serviço oficial	services/ses.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	workspaces	Amazon WorkSpaces	Computação para usuário final	Serviço oficial	services/workspaces.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	workspaces-applications	Amazon WorkSpaces Applications	Computação para usuário final	Fallback de categoria oficial	categories/end-user.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	workspaces-secure-browser	Amazon WorkSpaces Secure Browser	Computação para usuário final	Fallback de categoria oficial	categories/end-user.svg	Etapas textuais preexistentes	—	3	3.8
-Serviço	aws-support	AWS Support	Capacitação e suporte	Serviço oficial	services/aws-support.svg	Etapas textuais preexistentes	—	4	4.3
-Comparação	computacao-elastica	EC2 × Lambda × Fargate × Elastic Beanstalk	Computação e contêineres	Por participante	ec2 = Serviço oficial services/ec2.svg | lambda = Serviço oficial services/lambda.svg | fargate = Serviço oficial services/fargate.svg | elastic-beanstalk = Serviço oficial services/elastic-beanstalk.svg	Comparação em SVG	Quem executa a aplicação?	2 3 4	2.1 3.3 4.1
-Comparação	containers-na-aws	ECS × EKS × Fargate × ECR	Computação e contêineres	Por participante	ecs = Serviço oficial services/ecs.svg | eks = Serviço oficial services/eks.svg | fargate = Serviço oficial services/fargate.svg | ecr = Serviço oficial services/ecr.svg	Comparação em SVG	Orquestrar, executar e distribuir imagens	3	3.3
-Comparação	armazenamento-aws	S3 × EBS × EFS × Instance Store	Armazenamento	Por participante	s3 = Serviço oficial services/s3.svg | ebs = Serviço oficial services/ebs.svg | efs = Serviço oficial services/efs.svg | instance-store = recurso oficial (resources/instance-store.svg)	Comparação em SVG	Objetos, blocos e arquivos no percurso do dado	3	3.6
-Comparação	classes-do-s3	Classes de armazenamento do S3	Armazenamento	Por participante	s3-standard = recurso oficial (resources/s3-standard.svg) | s3-intelligent-tiering = recurso oficial (resources/s3-intelligent-tiering.svg) | s3-standard-ia = recurso oficial (resources/s3-standard-ia.svg) | s3-one-zone-ia = recurso oficial (resources/s3-one-zone-ia.svg) | s3-express-one-zone = recurso oficial (resources/s3-express-one-zone.svg) | s3-glacier-instant-retrieval = recurso oficial (resources/s3-glacier-instant-retrieval.svg) | s3-glacier-flexible-retrieval = recurso oficial (resources/s3-glacier-flexible-retrieval.svg) | s3-glacier-deep-archive = recurso oficial (resources/s3-glacier-deep-archive.svg)	Tabela e cenários	—	3	3.6
-Comparação	backup-e-recuperacao	AWS Backup × AWS Elastic Disaster Recovery	Armazenamento	Por participante	backup = Serviço oficial services/backup.svg | elastic-disaster-recovery = Serviço oficial services/elastic-disaster-recovery.svg	Percursos preexistentes (2)	—	3	3.6
-Comparação	bancos-gerenciados	RDS × Aurora × DynamoDB	Bancos de dados	Por participante	rds = Serviço oficial services/rds.svg | aurora = Serviço oficial services/aurora.svg | dynamodb = Serviço oficial services/dynamodb.svg	Tabela e cenários	—	3	3.2 3.4
-Comparação	disponibilidade-e-replicas-rds	RDS Multi-AZ × Read Replicas	Bancos de dados	Por participante	rds-multi-az = recurso oficial (resources/rds-multi-az.svg) | rds-read-replicas = fallback conceitual | rds-multi-az-cluster = recurso oficial (resources/rds-multi-az-cluster.svg)	Percursos preexistentes (3)	—	3	3.4
-Comparação	ferramentas-de-custos	Budgets × Cost Explorer × Pricing Calculator × CUR	Custos e modelos de compra	Por participante	budgets = Serviço oficial services/budgets.svg | cost-explorer = Serviço oficial services/cost-explorer.svg | pricing-calculator = fallback conceitual | cost-and-usage-reports = Serviço oficial services/cost-and-usage-reports.svg	Tabela e cenários	—	4	4.2 4.3
-Comparação	modelos-de-compra	On-Demand × Reserved Instances × Spot × Savings Plans	Custos e modelos de compra	Por participante	on-demand = fallback conceitual | reserved-instances = fallback conceitual | spot = recurso oficial (resources/spot.svg) | savings-plans = fallback conceitual	Tabela e cenários	—	4	4.1
-Comparação	analytics-aws	Athena × Redshift × Glue × EMR	Analytics	Por participante	athena = Serviço oficial services/athena.svg | redshift = Serviço oficial services/redshift.svg | glue = Serviço oficial services/glue.svg | emr = Serviço oficial services/emr.svg	Percursos preexistentes (4)	—	3	3.7
-Comparação	direct-connect-vpn	Direct Connect × Site-to-Site VPN	Redes	Por participante	direct-connect = Serviço oficial services/direct-connect.svg | site-to-site-vpn = Serviço oficial services/site-to-site-vpn.svg	Percursos preexistentes (2)	—	3	3.5
-Comparação	security-groups-network-acls	Security Groups × Network ACLs	Redes	Por participante	security-groups = fallback conceitual | network-acls = recurso oficial (resources/network-acls.svg)	Percursos preexistentes (2)	—	3 2	2.4 3.5
-Comparação	privatelink-transit-gateway-peering	PrivateLink × Transit Gateway × VPC Peering	Redes	Por participante	privatelink = Serviço oficial services/privatelink.svg | transit-gateway = Serviço oficial services/transit-gateway.svg | vpc-peering = recurso oficial (resources/vpc-peering.svg)	Percursos preexistentes (3)	—	3	3.5
-Comparação	route-53-cloudfront-global-accelerator	Route 53 × CloudFront × Global Accelerator	Redes	Por participante	route-53 = Serviço oficial services/route-53.svg | cloudfront = Serviço oficial services/cloudfront.svg | global-accelerator = Serviço oficial services/global-accelerator.svg	Percursos preexistentes (3)	—	3	3.2 3.5
-Comparação	nat-internet-gateway	NAT Gateway × Internet Gateway	Redes	Por participante	nat-gateway = recurso oficial (resources/nat-gateway.svg) | internet-gateway = recurso oficial (resources/internet-gateway.svg)	Percursos preexistentes (2)	—	3	3.5
-Comparação	gateway-interface-endpoint	Gateway Endpoint × Interface Endpoint	Redes	Por participante	gateway-endpoint = recurso oficial (resources/gateway-endpoint.svg) | interface-endpoint = fallback conceitual	Percursos preexistentes (2)	—	3	3.5
-Comparação	guardduty-inspector-macie-security-hub	GuardDuty × Inspector × Macie × Security Hub	Segurança e governança	Por participante	guardduty = Serviço oficial services/guardduty.svg | inspector = Serviço oficial services/inspector.svg | macie = Serviço oficial services/macie.svg | security-hub = Serviço oficial services/security-hub.svg	Comparação em SVG	De onde vem cada descoberta de segurança?	2	2.4
-Comparação	shield-waf	Shield × WAF	Segurança e governança	Por participante	shield = Serviço oficial services/shield.svg | waf = Serviço oficial services/waf.svg	Percursos preexistentes (1)	—	2	2.4
-Comparação	iam-cognito-identity-center	IAM × Cognito × IAM Identity Center	Segurança e governança	Por participante	iam = Serviço oficial services/iam.svg | cognito = Serviço oficial services/cognito.svg | iam-identity-center = Serviço oficial services/iam-identity-center.svg	Percursos preexistentes (3)	—	2	2.3
-Comparação	kms-cloudhsm-secrets-manager	KMS × CloudHSM × Secrets Manager	Segurança e governança	Por participante	kms = Serviço oficial services/kms.svg | cloudhsm = Serviço oficial services/cloudhsm.svg | secrets-manager = Serviço oficial services/secrets-manager.svg	Percursos preexistentes (3)	—	2	2.3 2.4
-Comparação	cloudwatch-cloudtrail-config-x-ray	CloudWatch × CloudTrail × Config × X-Ray	Segurança e governança	Por participante	cloudwatch = Serviço oficial services/cloudwatch.svg | cloudtrail = Serviço oficial services/cloudtrail.svg | config = Serviço oficial services/config.svg | x-ray = Serviço oficial services/x-ray.svg	Comparação em SVG	O que cada ferramenta observa	2 3	2.2 3.1 3.8
-Comparação	mensageria-e-eventos	SNS × SQS × EventBridge × Step Functions	Integração	Por participante	sns = Serviço oficial services/sns.svg | sqs = Serviço oficial services/sqs.svg | eventbridge = Serviço oficial services/eventbridge.svg | step-functions = Serviço oficial services/step-functions.svg	Comparação em SVG	Distribuição, consumo e roteamento	3	3.8
-Comparação	texto-fala-e-traducao	Polly × Transcribe × Translate	Inteligência artificial	Por participante	polly = Serviço oficial services/polly.svg | transcribe = Serviço oficial services/transcribe.svg | translate = Serviço oficial services/translate.svg	Percursos preexistentes (3)	—	3	3.7
-Comparação	modelos-de-servico	IaaS × PaaS × SaaS	Conceitos fundamentais	Por participante	iaas = fallback conceitual | paas = fallback conceitual | saas = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.1 3.1
-Comparação	disponibilidade-e-recuperacao	Alta disponibilidade × tolerância a falhas × recuperação de desastres	Conceitos fundamentais	Por participante	alta-disponibilidade = fallback conceitual | tolerancia-a-falhas = fallback conceitual | recuperacao-de-desastres = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.1 1.2 3.2 3.3 3.6
-Comparação	escala-elasticidade-e-agilidade	Escalabilidade × elasticidade × agilidade	Conceitos fundamentais	Por participante	escalabilidade = fallback conceitual | elasticidade = fallback conceitual | agilidade = fallback conceitual	Percursos preexistentes (1)	—	1 3	1.1 1.2 3.2 3.3
-Comparação	escala-vertical-e-horizontal	Scale up × Scale out	Conceitos fundamentais	Por participante	scale-up = fallback conceitual | scale-out = fallback conceitual	Percursos preexistentes (2)	—	1 3	1.1 1.2 3.2 3.3
-Comparação	estrategias-de-migracao	Rehost × Replatform × Refactor	Conceitos fundamentais	Por participante	rehost = fallback conceitual | replatform = fallback conceitual | refactor = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.3 3.4
+Tipo	ID	Título	Categoria	Ícone	Arquivo ou ícones dos participantes	Visual	Título do diagrama	Domínios CLF-C02	Tarefas associadas	Nota de cobertura
+Categoria	compute	Computação	Computação	Categoria oficial	categories/compute.svg	—	—	—	—	—
+Categoria	storage	Armazenamento	Armazenamento	Categoria oficial	categories/storage.svg	—	—	—	—	—
+Categoria	database	Bancos de dados	Bancos de dados	Categoria oficial	categories/database.svg	—	—	—	—	—
+Categoria	networking	Redes e entrega de conteúdo	Redes e entrega de conteúdo	Categoria oficial	categories/networking.svg	—	—	—	—	—
+Categoria	security	Segurança, identidade e conformidade	Segurança, identidade e conformidade	Categoria oficial	categories/security.svg	—	—	—	—	—
+Categoria	serverless	Serverless	Serverless	Categoria oficial	categories/serverless.svg	—	—	—	—	—
+Categoria	containers	Containers	Containers	Categoria oficial	categories/containers.svg	—	—	—	—	—
+Categoria	management	Gerenciamento e governança	Gerenciamento e governança	Categoria oficial	categories/management.svg	—	—	—	—	—
+Categoria	financial	Gestão financeira e custos	Gestão financeira e custos	Categoria oficial	categories/financial.svg	—	—	—	—	—
+Categoria	integration	Integração de aplicações	Integração de aplicações	Categoria oficial	categories/integration.svg	—	—	—	—	—
+Categoria	analytics	Analytics	Analytics	Categoria oficial	categories/analytics.svg	—	—	—	—	—
+Categoria	machine-learning	Machine Learning e IA	Machine Learning e IA	Categoria oficial	categories/machine-learning.svg	—	—	—	—	—
+Categoria	migration	Migração e transferência	Migração e transferência	Categoria oficial	categories/migration.svg	—	—	—	—	—
+Categoria	developer-tools	Ferramentas do desenvolvedor	Ferramentas do desenvolvedor	Categoria oficial	categories/developer-tools.svg	—	—	—	—	—
+Categoria	frontend	Frontend web e mobile	Frontend web e mobile	Categoria oficial	categories/frontend.svg	—	—	—	—	—
+Categoria	iot	Internet das Coisas (IoT)	Internet das Coisas (IoT)	Categoria oficial	categories/iot.svg	—	—	—	—	—
+Categoria	business	Aplicações empresariais	Aplicações empresariais	Categoria oficial	categories/business.svg	—	—	—	—	—
+Categoria	end-user	Computação para usuário final	Computação para usuário final	Categoria oficial	categories/end-user.svg	—	—	—	—	—
+Categoria	support	Capacitação e suporte	Capacitação e suporte	Categoria oficial	categories/support.svg	—	—	—	—	—
+Serviço	ec2	Amazon EC2	Computação	Serviço oficial	services/ec2.svg	Arquitetura gráfica compartilhada	Aplicação web com EC2 em duas zonas	2 3 4	2.1 3.3 4.1	Cenário compartilhado por 2 fichas
+Serviço	lightsail	Amazon Lightsail	Computação	Serviço oficial	services/lightsail.svg	Explicação textual	—	3	3.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	batch	AWS Batch	Computação	Serviço oficial	services/batch.svg	Explicação textual	—	3	3.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	elastic-beanstalk	AWS Elastic Beanstalk	Computação	Serviço oficial	services/elastic-beanstalk.svg	Explicação textual	—	3	3.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	outposts	AWS Outposts	Computação	Serviço oficial	services/outposts.svg	Explicação textual	—	3	3.2 3.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	ebs	Amazon Elastic Block Store (Amazon EBS)	Armazenamento	Serviço oficial	services/ebs.svg	Arquitetura gráfica própria	Volume de blocos anexado à EC2	3	3.6	Cenário desta ficha
+Serviço	efs	Amazon Elastic File System (Amazon EFS)	Armazenamento	Serviço oficial	services/efs.svg	Arquitetura gráfica própria	Arquivos compartilhados por NFS	3	3.6	Cenário desta ficha
+Serviço	fsx	Amazon FSx	Armazenamento	Serviço oficial	services/fsx.svg	Arquitetura gráfica própria	Compartilhamento de arquivos gerenciado para aplicações Windows	3	3.6	Cenário desta ficha
+Serviço	s3	Amazon S3	Armazenamento	Serviço oficial	services/s3.svg	Arquitetura gráfica própria	Objetos em um bucket regional	3	3.6	Cenário desta ficha
+Serviço	s3-glacier	Amazon S3 Glacier	Armazenamento	Serviço oficial	services/s3-glacier.svg	Explicação textual	—	3	3.6	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	backup	AWS Backup	Armazenamento	Serviço oficial	services/backup.svg	Fluxo de processo em SVG	Do plano de backup à restauração de uma cópia	3	3.6	Cenário desta ficha
+Serviço	elastic-disaster-recovery	AWS Elastic Disaster Recovery	Armazenamento	Serviço oficial	services/elastic-disaster-recovery.svg	Arquitetura gráfica própria	Replicação de um servidor e retomada na AWS	3	3.6	Cenário desta ficha
+Serviço	storage-gateway	AWS Storage Gateway	Armazenamento	Serviço oficial	services/storage-gateway.svg	Arquitetura gráfica própria	Arquivos de um escritório armazenados como objetos no S3	3	3.6	Cenário desta ficha
+Serviço	aurora	Amazon Aurora	Bancos de dados	Serviço oficial	services/aurora.svg	Arquitetura gráfica própria	Escrita e leitura com o mesmo volume do Aurora	3	3.4	Cenário desta ficha
+Serviço	documentdb	Amazon DocumentDB (com compatibilidade com MongoDB)	Bancos de dados	Serviço oficial	services/documentdb.svg	Arquitetura gráfica própria	Catálogo com documentos de formatos diferentes	3	3.4	Cenário desta ficha
+Serviço	dynamodb	Amazon DynamoDB	Bancos de dados	Serviço oficial	services/dynamodb.svg	Arquitetura gráfica própria	DynamoDB Global Tables com réplica ativa	3	3.4	Cenário desta ficha
+Serviço	elasticache	Amazon ElastiCache	Bancos de dados	Serviço oficial	services/elasticache.svg	Arquitetura gráfica própria	Cache de leitura para um catálogo de produtos	3	3.4	Cenário desta ficha
+Serviço	neptune	Amazon Neptune	Bancos de dados	Serviço oficial	services/neptune.svg	Arquitetura gráfica própria	Relações entre contas e dispositivos em um grafo	3	3.4	Cenário desta ficha
+Serviço	rds	Amazon Relational Database Service (RDS)	Bancos de dados	Serviço oficial	services/rds.svg	Arquitetura gráfica própria	RDS Multi-AZ com uma instância standby	3	3.2 3.4	Cenário desta ficha
+Serviço	api-gateway	Amazon API Gateway	Redes e entrega de conteúdo	Serviço oficial	services/api-gateway.svg	Arquitetura gráfica compartilhada	API serverless com Lambda e DynamoDB	3	3.5	Cenário compartilhado por 2 fichas
+Serviço	cloudfront	Amazon CloudFront	Redes e entrega de conteúdo	Serviço oficial	services/cloudfront.svg	Arquitetura gráfica própria	CloudFront com bucket S3 privado	3	3.2 3.5	Cenário desta ficha
+Serviço	route-53	Amazon Route 53	Redes e entrega de conteúdo	Serviço oficial	services/route-53.svg	Arquitetura gráfica própria	Route 53 altera o destino em uma falha regional	3	3.5	Cenário desta ficha
+Serviço	vpc	Amazon Virtual Private Cloud (VPC)	Redes e entrega de conteúdo	Serviço oficial	services/vpc.svg	Arquitetura gráfica própria	VPC com saída à internet por zona	3	3.5	SVG exportado do draw.io
+Serviço	client-vpn	AWS Client VPN	Redes e entrega de conteúdo	Serviço oficial	services/client-vpn.svg	Explicação textual	—	3	3.5	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	direct-connect	AWS Direct Connect	Redes e entrega de conteúdo	Serviço oficial	services/direct-connect.svg	Arquitetura gráfica compartilhada	Conectividade privada com alternativa por VPN	3	3.5	Cenário compartilhado por 3 fichas
+Serviço	global-accelerator	AWS Global Accelerator	Redes e entrega de conteúdo	Serviço oficial	services/global-accelerator.svg	Arquitetura gráfica própria	Entrada anycast para um jogo global	3	3.5	Cenário desta ficha
+Serviço	privatelink	AWS PrivateLink	Redes e entrega de conteúdo	Serviço oficial	services/privatelink.svg	Arquitetura gráfica própria	Uma aplicação lê um segredo por um endpoint privado	3	3.5	Cenário desta ficha
+Serviço	site-to-site-vpn	AWS Site-to-Site VPN	Redes e entrega de conteúdo	Serviço oficial	services/site-to-site-vpn.svg	Arquitetura gráfica compartilhada	Conectividade privada com alternativa por VPN	3	3.5	Cenário compartilhado por 3 fichas
+Serviço	transit-gateway	AWS Transit Gateway	Redes e entrega de conteúdo	Serviço oficial	services/transit-gateway.svg	Arquitetura gráfica própria	VPCs de equipes usam uma saída compartilhada ao escritório	3	3.5	Cenário desta ficha
+Serviço	vpn	AWS VPN	Redes e entrega de conteúdo	Fallback de categoria oficial	categories/networking.svg	Arquitetura gráfica compartilhada	Conectividade privada com alternativa por VPN	3	3.5	Cenário compartilhado por 3 fichas
+Serviço	cognito	Amazon Cognito	Segurança, identidade e conformidade	Serviço oficial	services/cognito.svg	Explicação textual	—	2	2.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	detective	Amazon Detective	Segurança, identidade e conformidade	Serviço oficial	services/detective.svg	Explicação textual	—	2	2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	guardduty	Amazon GuardDuty	Segurança, identidade e conformidade	Serviço oficial	services/guardduty.svg	Fluxo de processo em SVG	Da detecção à triagem de exposições	2	2.4	Cenário compartilhado por 4 fichas
+Serviço	inspector	Amazon Inspector	Segurança, identidade e conformidade	Serviço oficial	services/inspector.svg	Fluxo de processo em SVG	Da detecção à triagem de exposições	2	2.4	Cenário compartilhado por 4 fichas
+Serviço	macie	Amazon Macie	Segurança, identidade e conformidade	Serviço oficial	services/macie.svg	Fluxo de processo em SVG	Da detecção à triagem de exposições	2	2.4	Cenário compartilhado por 4 fichas
+Serviço	artifact	AWS Artifact	Segurança, identidade e conformidade	Serviço oficial	services/artifact.svg	Fluxo de processo em SVG	Consulta de evidências de conformidade	2	2.2	Cenário desta ficha
+Serviço	acm	AWS Certificate Manager (ACM)	Segurança, identidade e conformidade	Serviço oficial	services/acm.svg	Explicação textual	—	2	2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	cloudhsm	AWS CloudHSM	Segurança, identidade e conformidade	Serviço oficial	services/cloudhsm.svg	Explicação textual	—	2	2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	directory-service	AWS Directory Service	Segurança, identidade e conformidade	Serviço oficial	services/directory-service.svg	Explicação textual	—	2	2.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	firewall-manager	AWS Firewall Manager	Segurança, identidade e conformidade	Serviço oficial	services/firewall-manager.svg	Explicação textual	—	2	2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	iam-identity-center	AWS IAM Identity Center	Segurança, identidade e conformidade	Serviço oficial	services/iam-identity-center.svg	Explicação textual	—	2	2.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	iam	AWS Identity and Access Management (IAM)	Segurança, identidade e conformidade	Serviço oficial	services/iam.svg	Arquitetura gráfica própria	Acesso a um bucket com função IAM	2	2.3	Cenário desta ficha
+Serviço	kms	AWS Key Management Service (AWS KMS)	Segurança, identidade e conformidade	Serviço oficial	services/kms.svg	Explicação textual	—	2	2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	ram	AWS Resource Access Manager (AWS RAM)	Segurança, identidade e conformidade	Serviço oficial	services/ram.svg	Explicação textual	—	2	2.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	secrets-manager	AWS Secrets Manager	Segurança, identidade e conformidade	Serviço oficial	services/secrets-manager.svg	Explicação textual	—	2	2.3 2.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	security-hub	AWS Security Hub	Segurança, identidade e conformidade	Serviço oficial	services/security-hub.svg	Fluxo de processo em SVG	Da detecção à triagem de exposições	2	2.4	Cenário compartilhado por 4 fichas
+Serviço	shield	AWS Shield	Segurança, identidade e conformidade	Serviço oficial	services/shield.svg	Arquitetura gráfica compartilhada	Proteção de borda para a página de login	2	2.4	Cenário compartilhado por 2 fichas
+Serviço	waf	AWS WAF	Segurança, identidade e conformidade	Serviço oficial	services/waf.svg	Arquitetura gráfica compartilhada	Proteção de borda para a página de login	2	2.4	Cenário compartilhado por 2 fichas
+Serviço	fargate	AWS Fargate	Serverless	Serviço oficial	services/fargate.svg	Arquitetura gráfica compartilhada	Da imagem à execução de uma API em contêiner	3	3.3	Cenário compartilhado por 3 fichas
+Serviço	lambda	AWS Lambda	Serverless	Serviço oficial	services/lambda.svg	Arquitetura gráfica compartilhada	API serverless com Lambda e DynamoDB	2 3	2.1 3.3	Cenário compartilhado por 2 fichas
+Serviço	ecr	Amazon Elastic Container Registry (ECR)	Containers	Serviço oficial	services/ecr.svg	Arquitetura gráfica compartilhada	Da imagem à execução de uma API em contêiner	3	3.3	Cenário compartilhado por 3 fichas
+Serviço	ecs	Amazon Elastic Container Service (ECS)	Containers	Serviço oficial	services/ecs.svg	Arquitetura gráfica compartilhada	Da imagem à execução de uma API em contêiner	3	3.3	Cenário compartilhado por 3 fichas
+Serviço	eks	Amazon Elastic Kubernetes Service (EKS)	Containers	Serviço oficial	services/eks.svg	Arquitetura gráfica própria	Implantação de uma aplicação em Kubernetes	3	3.3	Cenário desta ficha
+Serviço	cloudwatch	Amazon CloudWatch	Gerenciamento e governança	Serviço oficial	services/cloudwatch.svg	Explicação textual	—	2 3	2.2 3.1	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	auto-scaling	AWS Auto Scaling	Gerenciamento e governança	Serviço oficial	services/auto-scaling.svg	Arquitetura gráfica compartilhada	Aplicação web com EC2 em duas zonas	3	3.3	Cenário compartilhado por 2 fichas
+Serviço	cloudformation	AWS CloudFormation	Gerenciamento e governança	Serviço oficial	services/cloudformation.svg	Fluxo de processo em SVG	Um modelo para provisionar a fila e a função	3	3.1	Cenário desta ficha
+Serviço	cloudtrail	AWS CloudTrail	Gerenciamento e governança	Serviço oficial	services/cloudtrail.svg	Arquitetura gráfica própria	Trilha de auditoria de chamadas de API	2	2.2	Cenário desta ficha
+Serviço	compute-optimizer	AWS Compute Optimizer	Gerenciamento e governança	Serviço oficial	services/compute-optimizer.svg	Explicação textual	—	4	4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	config	AWS Config	Gerenciamento e governança	Serviço oficial	services/config.svg	Fluxo de processo em SVG	Avaliação de acesso público aos buckets	2	2.2	Cenário desta ficha
+Serviço	control-tower	AWS Control Tower	Gerenciamento e governança	Serviço oficial	services/control-tower.svg	Explicação textual	—	2	2.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	health-dashboard	AWS Health Dashboard	Gerenciamento e governança	Serviço oficial	services/health-dashboard.svg	Explicação textual	—	4	4.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	license-manager	AWS License Manager	Gerenciamento e governança	Serviço oficial	services/license-manager.svg	Explicação textual	—	4	4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	management-console	AWS Management Console	Gerenciamento e governança	Serviço oficial	services/management-console.svg	Explicação textual	—	3	3.1	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	organizations	AWS Organizations	Gerenciamento e governança	Serviço oficial	services/organizations.svg	Explicação textual	—	2 4	2.2 4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	service-catalog	AWS Service Catalog	Gerenciamento e governança	Serviço oficial	services/service-catalog.svg	Explicação textual	—	2 3	2.2 3.1	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	systems-manager	AWS Systems Manager	Gerenciamento e governança	Serviço oficial	services/systems-manager.svg	Fluxo de processo em SVG	Atualização de instâncias gerenciadas	3	3.1	Cenário desta ficha
+Serviço	trusted-advisor	AWS Trusted Advisor	Gerenciamento e governança	Serviço oficial	services/trusted-advisor.svg	Explicação textual	—	2 4	2.4 4.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	well-architected-tool	AWS Well-Architected Tool	Gerenciamento e governança	Serviço oficial	services/well-architected-tool.svg	Explicação textual	—	1	1.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	service-quotas	Service Quotas	Gerenciamento e governança	Fallback de categoria oficial	categories/management.svg	Explicação textual	—	3	3.1	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	budgets	AWS Budgets	Gestão financeira e custos	Serviço oficial	services/budgets.svg	Fluxo de processo em SVG	Do limite de orçamento ao aviso	4	4.2	Cenário desta ficha
+Serviço	cost-and-usage-reports	AWS Cost and Usage Reports	Gestão financeira e custos	Serviço oficial	services/cost-and-usage-reports.svg	Explicação textual	—	4	4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	cost-explorer	AWS Cost Explorer	Gestão financeira e custos	Serviço oficial	services/cost-explorer.svg	Explicação textual	—	4	4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	marketplace	AWS Marketplace	Gestão financeira e custos	Serviço oficial	services/marketplace.svg	Explicação textual	—	3 4	3.8 4.2	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	eventbridge	Amazon EventBridge	Integração de aplicações	Serviço oficial	services/eventbridge.svg	Arquitetura gráfica própria	Roteamento de eventos por regras	3	3.8	Cenário desta ficha
+Serviço	sns	Amazon Simple Notification Service (SNS)	Integração de aplicações	Serviço oficial	services/sns.svg	Arquitetura gráfica compartilhada	Distribuição de pedidos com SNS, SQS e Lambda	3	3.8	Cenário compartilhado por 2 fichas
+Serviço	sqs	Amazon Simple Queue Service (SQS)	Integração de aplicações	Serviço oficial	services/sqs.svg	Arquitetura gráfica compartilhada	Distribuição de pedidos com SNS, SQS e Lambda	3	3.8	Cenário compartilhado por 2 fichas
+Serviço	step-functions	AWS Step Functions	Integração de aplicações	Serviço oficial	services/step-functions.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	athena	Amazon Athena	Analytics	Serviço oficial	services/athena.svg	Arquitetura gráfica compartilhada	Preparação e consulta de vendas no data lake	3	3.7	Cenário compartilhado por 2 fichas
+Serviço	emr	Amazon EMR	Analytics	Serviço oficial	services/emr.svg	Arquitetura gráfica própria	Agregação de vendas com Apache Spark	3	3.7	Cenário desta ficha
+Serviço	kinesis	Amazon Kinesis	Analytics	Serviço oficial	services/kinesis.svg	Arquitetura gráfica própria	Posições de veículos em processamento contínuo	3	3.7	Cenário desta ficha
+Serviço	opensearch	Amazon OpenSearch Service	Analytics	Serviço oficial	services/opensearch.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	redshift	Amazon Redshift	Analytics	Serviço oficial	services/redshift.svg	Arquitetura gráfica própria	Histórico de vendas no data warehouse	3	3.7	Cenário desta ficha
+Serviço	glue	AWS Glue	Analytics	Serviço oficial	services/glue.svg	Arquitetura gráfica compartilhada	Preparação e consulta de vendas no data lake	3	3.7	Cenário compartilhado por 2 fichas
+Serviço	quick	AWS Quick	Analytics	Serviço oficial	services/quick.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	comprehend	Amazon Comprehend	Machine Learning e IA	Serviço oficial	services/comprehend.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	lex	Amazon Lex	Machine Learning e IA	Serviço oficial	services/lex.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	polly	Amazon Polly	Machine Learning e IA	Serviço oficial	services/polly.svg	Fluxo de processo em SVG	De uma aula gravada a uma narração em outro idioma	3	3.7	Cenário compartilhado por 3 fichas
+Serviço	amazon-q	Amazon Q	Machine Learning e IA	Serviço oficial	services/amazon-q.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	rekognition	Amazon Rekognition	Machine Learning e IA	Serviço oficial	services/rekognition.svg	Arquitetura gráfica própria	Triagem de fotos enviadas a um site	3	3.7	Cenário desta ficha
+Serviço	sagemaker-ai	Amazon SageMaker AI	Machine Learning e IA	Serviço oficial	services/sagemaker-ai.svg	Explicação textual	—	3	3.7	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	textract	Amazon Textract	Machine Learning e IA	Serviço oficial	services/textract.svg	Fluxo de processo em SVG	Extração e conferência de dados de recibos	3	3.7	Cenário desta ficha
+Serviço	transcribe	Amazon Transcribe	Machine Learning e IA	Serviço oficial	services/transcribe.svg	Fluxo de processo em SVG	De uma aula gravada a uma narração em outro idioma	3	3.7	Cenário compartilhado por 3 fichas
+Serviço	translate	Amazon Translate	Machine Learning e IA	Serviço oficial	services/translate.svg	Fluxo de processo em SVG	De uma aula gravada a uma narração em outro idioma	3	3.7	Cenário compartilhado por 3 fichas
+Serviço	application-discovery-service	AWS Application Discovery Service	Migração e transferência	Serviço oficial	services/application-discovery-service.svg	Explicação textual	—	1	1.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	dms	AWS Database Migration Service (AWS DMS)	Migração e transferência	Serviço oficial	services/dms.svg	Arquitetura gráfica própria	Migração de pedidos de MySQL para Amazon RDS	1	1.3	Cenário desta ficha
+Serviço	migration-hub	AWS Migration Hub	Migração e transferência	Fallback de categoria oficial	categories/migration.svg	Explicação textual	—	1	1.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	schema-conversion-tool	AWS Schema Conversion Tool (AWS SCT)	Migração e transferência	Fallback de categoria oficial	categories/migration.svg	Explicação textual	—	1	1.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	transform-mgn	AWS Transform MGN	Migração e transferência	Serviço oficial	services/transform-mgn.svg	Arquitetura gráfica própria	Migração de um servidor com teste e virada	1	1.3	Cenário desta ficha
+Serviço	migration-evaluator	Migration Evaluator	Migração e transferência	Serviço oficial	services/migration-evaluator.svg	Explicação textual	—	1	1.3 1.4	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	cli	AWS CLI	Ferramentas do desenvolvedor	Serviço oficial	services/cli.svg	Explicação textual	—	3	3.1	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	codebuild	AWS CodeBuild	Ferramentas do desenvolvedor	Serviço oficial	services/codebuild.svg	Explicação textual	—	3	3.1 3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	codepipeline	AWS CodePipeline	Ferramentas do desenvolvedor	Serviço oficial	services/codepipeline.svg	Explicação textual	—	3	3.1 3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	x-ray	AWS X-Ray	Ferramentas do desenvolvedor	Serviço oficial	services/x-ray.svg	Explicação textual	—	3	3.1 3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	amplify	AWS Amplify	Frontend web e mobile	Serviço oficial	services/amplify.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	iot-core	AWS IoT Core	Internet das Coisas (IoT)	Serviço oficial	services/iot-core.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	connect	Amazon Connect Customer	Aplicações empresariais	Serviço oficial	services/connect.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	ses	Amazon Simple Email Service (SES)	Aplicações empresariais	Serviço oficial	services/ses.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	workspaces	Amazon WorkSpaces	Computação para usuário final	Serviço oficial	services/workspaces.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	workspaces-applications	Amazon WorkSpaces Applications	Computação para usuário final	Fallback de categoria oficial	categories/end-user.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	workspaces-secure-browser	Amazon WorkSpaces Secure Browser	Computação para usuário final	Fallback de categoria oficial	categories/end-user.svg	Explicação textual	—	3	3.8	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Serviço	aws-support	AWS Support	Capacitação e suporte	Serviço oficial	services/aws-support.svg	Explicação textual	—	4	4.3	As etapas descrevem o uso, os componentes e o resultado em uma sequência linear.
+Comparação	computacao-elastica	EC2 × Lambda × Fargate × Elastic Beanstalk	Computação e contêineres	Por participante	ec2 = Serviço oficial services/ec2.svg | lambda = Serviço oficial services/lambda.svg | fargate = Serviço oficial services/fargate.svg | elastic-beanstalk = Serviço oficial services/elastic-beanstalk.svg	Comparação em SVG	Quem executa a aplicação?	2 3 4	2.1 3.3 4.1	Percursos em SVG seguem a seleção
+Comparação	containers-na-aws	ECS × EKS × Fargate × ECR	Computação e contêineres	Por participante	ecs = Serviço oficial services/ecs.svg | eks = Serviço oficial services/eks.svg | fargate = Serviço oficial services/fargate.svg | ecr = Serviço oficial services/ecr.svg	Comparação em SVG	Orquestrar, executar e distribuir imagens	3	3.3	Percursos em SVG seguem a seleção
+Comparação	armazenamento-aws	S3 × EBS × EFS × Instance Store	Armazenamento	Por participante	s3 = Serviço oficial services/s3.svg | ebs = Serviço oficial services/ebs.svg | efs = Serviço oficial services/efs.svg | instance-store = recurso oficial (resources/instance-store.svg)	Comparação em SVG	Objetos, blocos e arquivos no percurso do dado	3	3.6	Percursos em SVG seguem a seleção
+Comparação	classes-do-s3	Classes de armazenamento do S3	Armazenamento	Por participante	s3-standard = recurso oficial (resources/s3-standard.svg) | s3-intelligent-tiering = recurso oficial (resources/s3-intelligent-tiering.svg) | s3-standard-ia = recurso oficial (resources/s3-standard-ia.svg) | s3-one-zone-ia = recurso oficial (resources/s3-one-zone-ia.svg) | s3-express-one-zone = recurso oficial (resources/s3-express-one-zone.svg) | s3-glacier-instant-retrieval = recurso oficial (resources/s3-glacier-instant-retrieval.svg) | s3-glacier-flexible-retrieval = recurso oficial (resources/s3-glacier-flexible-retrieval.svg) | s3-glacier-deep-archive = recurso oficial (resources/s3-glacier-deep-archive.svg)	Tabela e cenários	—	3	3.6	Sem diagrama em SVG
+Comparação	backup-e-recuperacao	AWS Backup × AWS Elastic Disaster Recovery	Armazenamento	Por participante	backup = Serviço oficial services/backup.svg | elastic-disaster-recovery = Serviço oficial services/elastic-disaster-recovery.svg	Comparação em SVG	Recuperar dados ou iniciar servidores de contingência	3	3.6	Percursos em SVG seguem a seleção
+Comparação	bancos-gerenciados	RDS × Aurora × DynamoDB	Bancos de dados	Por participante	rds = Serviço oficial services/rds.svg | aurora = Serviço oficial services/aurora.svg | dynamodb = Serviço oficial services/dynamodb.svg	Tabela e cenários	—	3	3.2 3.4	Sem diagrama em SVG
+Comparação	disponibilidade-e-replicas-rds	RDS Multi-AZ × Read Replicas	Bancos de dados	Por participante	rds-multi-az = recurso oficial (resources/rds-multi-az.svg) | rds-read-replicas = fallback conceitual | rds-multi-az-cluster = recurso oficial (resources/rds-multi-az-cluster.svg)	Percursos preexistentes (3)	—	3	3.4	Sem diagrama em SVG
+Comparação	ferramentas-de-custos	Budgets × Cost Explorer × Pricing Calculator × CUR	Custos e modelos de compra	Por participante	budgets = Serviço oficial services/budgets.svg | cost-explorer = Serviço oficial services/cost-explorer.svg | pricing-calculator = fallback conceitual | cost-and-usage-reports = Serviço oficial services/cost-and-usage-reports.svg	Tabela e cenários	—	4	4.2 4.3	Sem diagrama em SVG
+Comparação	modelos-de-compra	On-Demand × Reserved Instances × Spot × Savings Plans	Custos e modelos de compra	Por participante	on-demand = fallback conceitual | reserved-instances = fallback conceitual | spot = recurso oficial (resources/spot.svg) | savings-plans = fallback conceitual	Tabela e cenários	—	4	4.1	Sem diagrama em SVG
+Comparação	analytics-aws	Athena × Redshift × Glue × EMR	Analytics	Por participante	athena = Serviço oficial services/athena.svg | redshift = Serviço oficial services/redshift.svg | glue = Serviço oficial services/glue.svg | emr = Serviço oficial services/emr.svg	Comparação em SVG	Do dado bruto à resposta	3	3.7	Percursos em SVG seguem a seleção
+Comparação	direct-connect-vpn	Direct Connect × Site-to-Site VPN	Redes	Por participante	direct-connect = Serviço oficial services/direct-connect.svg | site-to-site-vpn = Serviço oficial services/site-to-site-vpn.svg	Comparação em SVG	Do datacenter à VPC	3	3.5	Percursos em SVG seguem a seleção
+Comparação	security-groups-network-acls	Security Groups × Network ACLs	Redes	Por participante	security-groups = fallback conceitual | network-acls = recurso oficial (resources/network-acls.svg)	Percursos preexistentes (2)	—	3 2	2.4 3.5	Sem diagrama em SVG
+Comparação	privatelink-transit-gateway-peering	PrivateLink × Transit Gateway × VPC Peering	Redes	Por participante	privatelink = Serviço oficial services/privatelink.svg | transit-gateway = Serviço oficial services/transit-gateway.svg | vpc-peering = recurso oficial (resources/vpc-peering.svg)	Comparação em SVG	Qual alcance a conexão precisa ter?	3	3.5	Percursos em SVG seguem a seleção
+Comparação	route-53-cloudfront-global-accelerator	Route 53 × CloudFront × Global Accelerator	Redes	Por participante	route-53 = Serviço oficial services/route-53.svg | cloudfront = Serviço oficial services/cloudfront.svg | global-accelerator = Serviço oficial services/global-accelerator.svg	Percursos preexistentes (3)	—	3	3.2 3.5	Sem diagrama em SVG
+Comparação	nat-internet-gateway	NAT Gateway × Internet Gateway	Redes	Por participante	nat-gateway = recurso oficial (resources/nat-gateway.svg) | internet-gateway = recurso oficial (resources/internet-gateway.svg)	Percursos preexistentes (2)	—	3	3.5	Sem diagrama em SVG
+Comparação	gateway-interface-endpoint	Gateway Endpoint × Interface Endpoint	Redes	Por participante	gateway-endpoint = recurso oficial (resources/gateway-endpoint.svg) | interface-endpoint = fallback conceitual	Percursos preexistentes (2)	—	3	3.5	Sem diagrama em SVG
+Comparação	guardduty-inspector-macie-security-hub	GuardDuty × Inspector × Macie × Security Hub	Segurança e governança	Por participante	guardduty = Serviço oficial services/guardduty.svg | inspector = Serviço oficial services/inspector.svg | macie = Serviço oficial services/macie.svg | security-hub = Serviço oficial services/security-hub.svg	Comparação em SVG	De onde vem cada descoberta de segurança?	2	2.4	Percursos em SVG seguem a seleção
+Comparação	shield-waf	Shield × WAF	Segurança e governança	Por participante	shield = Serviço oficial services/shield.svg | waf = Serviço oficial services/waf.svg	Percursos preexistentes (1)	—	2	2.4	Sem diagrama em SVG
+Comparação	iam-cognito-identity-center	IAM × Cognito × IAM Identity Center	Segurança e governança	Por participante	iam = Serviço oficial services/iam.svg | cognito = Serviço oficial services/cognito.svg | iam-identity-center = Serviço oficial services/iam-identity-center.svg	Comparação em SVG	Quem entra e o que recebe?	2	2.3	Percursos em SVG seguem a seleção
+Comparação	kms-cloudhsm-secrets-manager	KMS × CloudHSM × Secrets Manager	Segurança e governança	Por participante	kms = Serviço oficial services/kms.svg | cloudhsm = Serviço oficial services/cloudhsm.svg | secrets-manager = Serviço oficial services/secrets-manager.svg	Percursos preexistentes (3)	—	2	2.3 2.4	Sem diagrama em SVG
+Comparação	cloudwatch-cloudtrail-config-x-ray	CloudWatch × CloudTrail × Config × X-Ray	Segurança e governança	Por participante	cloudwatch = Serviço oficial services/cloudwatch.svg | cloudtrail = Serviço oficial services/cloudtrail.svg | config = Serviço oficial services/config.svg | x-ray = Serviço oficial services/x-ray.svg	Comparação em SVG	O que cada ferramenta observa	2 3	2.2 3.1 3.8	Percursos em SVG seguem a seleção
+Comparação	mensageria-e-eventos	SNS × SQS × EventBridge × Step Functions	Integração	Por participante	sns = Serviço oficial services/sns.svg | sqs = Serviço oficial services/sqs.svg | eventbridge = Serviço oficial services/eventbridge.svg | step-functions = Serviço oficial services/step-functions.svg	Comparação em SVG	Distribuição, consumo e roteamento	3	3.8	Percursos em SVG seguem a seleção
+Comparação	texto-fala-e-traducao	Polly × Transcribe × Translate	Inteligência artificial	Por participante	polly = Serviço oficial services/polly.svg | transcribe = Serviço oficial services/transcribe.svg | translate = Serviço oficial services/translate.svg	Comparação em SVG	O que entra e o que sai?	3	3.7	Percursos em SVG seguem a seleção
+Comparação	modelos-de-servico	IaaS × PaaS × SaaS	Conceitos fundamentais	Por participante	iaas = fallback conceitual | paas = fallback conceitual | saas = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.1 3.1	Sem diagrama em SVG
+Comparação	disponibilidade-e-recuperacao	Alta disponibilidade × tolerância a falhas × recuperação de desastres	Conceitos fundamentais	Por participante	alta-disponibilidade = fallback conceitual | tolerancia-a-falhas = fallback conceitual | recuperacao-de-desastres = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.1 1.2 3.2 3.3 3.6	Sem diagrama em SVG
+Comparação	escala-elasticidade-e-agilidade	Escalabilidade × elasticidade × agilidade	Conceitos fundamentais	Por participante	escalabilidade = fallback conceitual | elasticidade = fallback conceitual | agilidade = fallback conceitual	Percursos preexistentes (1)	—	1 3	1.1 1.2 3.2 3.3	Sem diagrama em SVG
+Comparação	escala-vertical-e-horizontal	Scale up × Scale out	Conceitos fundamentais	Por participante	scale-up = fallback conceitual | scale-out = fallback conceitual	Percursos preexistentes (2)	—	1 3	1.1 1.2 3.2 3.3	Sem diagrama em SVG
+Comparação	estrategias-de-migracao	Rehost × Replatform × Refactor	Conceitos fundamentais	Por participante	rehost = fallback conceitual | replatform = fallback conceitual | refactor = fallback conceitual	Percursos preexistentes (3)	—	1 3	1.3 3.4	Sem diagrama em SVG
+Fundamento	beneficios-da-nuvem	O que é computação em nuvem	Conceitos da nuvem	—	—	Tabela didática	Seis vantagens da nuvem na visão geral da AWS	1	1.1	Representação do fundamento sem SVG
+Fundamento	elasticidade-e-resiliencia	Escalabilidade, elasticidade e resiliência	Conceitos da nuvem	—	—	Percurso didático em texto	Capacidade acompanhando a demanda	1 3	1.1 1.2 3.2 3.3	Representação do fundamento sem SVG
+Fundamento	modelos-de-nuvem	Modelos de implantação e de serviço	Conceitos da nuvem	—	—	Tabela didática	Responsabilidades típicas por modelo de serviço	1 3	1.1 3.1	Representação do fundamento sem SVG
+Fundamento	well-architected	Seis pilares do AWS Well-Architected	Conceitos da nuvem	—	—	Tabela didática	Os seis pilares aplicados à mesma carga de trabalho	1	1.2	Representação do fundamento sem SVG
+Fundamento	aws-caf	AWS CAF e suas seis perspectivas	Conceitos da nuvem	—	—	Tabela didática	Perspectivas e exemplos de responsáveis	1	1.3	Representação do fundamento sem SVG
+Fundamento	estrategias-de-migracao	Estratégias de migração e os 7 Rs	Conceitos da nuvem	—	—	Tabela didática	Como distinguir os 7 Rs	1 3	1.3 3.4	Representação do fundamento sem SVG
+Fundamento	economia-da-nuvem	Economia da nuvem e dimensionamento	Conceitos da nuvem	—	—	Tabela didática	Decisões econômicas e o que verificar	1	1.4	Representação do fundamento sem SVG
+Fundamento	responsabilidade-compartilhada	Responsabilidade compartilhada	Segurança e conformidade	—	—	Tabela didática	Como a divisão muda com o serviço	2	2.1	Representação do fundamento sem SVG
+Fundamento	identidades-e-permissoes	Identidades e permissões no IAM	Segurança e conformidade	—	—	Tabela didática	O papel de cada elemento no controle de acesso	2	2.3	Representação do fundamento sem SVG
+Fundamento	credenciais-e-federacao	Credenciais, federação e MFA	Segurança e conformidade	—	—	Percurso didático em texto	Uma pessoa acessa a conta de produção por federação	2	2.3	Representação do fundamento sem SVG
+Fundamento	criptografia	Criptografia e gestão de chaves	Segurança e conformidade	—	—	Tabela didática	Quem controla as chaves usadas pelo KMS	2	2.2	Representação do fundamento sem SVG
+Fundamento	governanca-e-conformidade	Governança e conformidade na nuvem	Segurança e conformidade	—	—	Percurso didático em texto	Do requisito à evidência de conformidade	2	2.2	Representação do fundamento sem SVG
+Fundamento	auditoria-e-observabilidade	Auditoria, configuração e monitoramento	Segurança e conformidade	—	—	Tabela didática	Perguntas diferentes pedem fontes diferentes	2	2.2 2.4	Representação do fundamento sem SVG
+Fundamento	protecao-e-deteccao	Proteção, detecção e resposta	Segurança e conformidade	—	—	Tabela didática	Controles adequados para diferentes necessidades de segurança	2	2.2 2.4	Representação do fundamento sem SVG
+Fundamento	operacao-da-aws	Acesso, provisionamento e operação	Tecnologia e serviços da nuvem	—	—	Tabela didática	Qual interface atende a tarefa?	3	3.1 3.8	Representação do fundamento sem SVG
+Fundamento	infraestrutura-global	Regiões, zonas e pontos de presença	Tecnologia e serviços da nuvem	—	—	Tabela didática	Região, AZ, data center e borda em uma mesma arquitetura	3	3.2	Representação do fundamento sem SVG
+Fundamento	multi-az-e-recuperacao	Multi-AZ, Multi-Region e recuperação	Tecnologia e serviços da nuvem	—	—	Tabela didática	Escolhas de continuidade e seus objetivos	3	3.2 3.6	Representação do fundamento sem SVG
+Fundamento	computacao-na-aws	Máquinas virtuais e capacidade de computação	Tecnologia e serviços da nuvem	—	—	Percurso didático em texto	Balanceamento e escala em uma aplicação web	3	3.3	Representação do fundamento sem SVG
+Fundamento	containers-e-serverless	Contêineres, orquestração e serverless	Tecnologia e serviços da nuvem	—	—	Tabela didática	Qual problema cada camada resolve?	3	3.3	Representação do fundamento sem SVG
+Fundamento	bancos-e-cache	Bancos de dados, cache e réplicas	Tecnologia e serviços da nuvem	—	—	Tabela didática	Escolha pelo tipo de dado ou operação	3	3.4	Representação do fundamento sem SVG
+Fundamento	tipos-de-armazenamento	Blocos, arquivos e objetos	Tecnologia e serviços da nuvem	—	—	Tabela didática	Quatro formas de guardar dados	3	3.6	Representação do fundamento sem SVG
+Fundamento	classes-do-s3	Classes de armazenamento e ciclo de vida do S3	Tecnologia e serviços da nuvem	—	—	Tabela didática	Pistas para escolher uma classe de armazenamento	3	3.6	Representação do fundamento sem SVG
+Fundamento	vpc-e-rotas	VPC, sub-redes e rotas	Tecnologia e serviços da nuvem	—	—	Percurso didático em texto	Caminho de entrada de um portal que separa camadas	3	3.5	Representação do fundamento sem SVG
+Fundamento	seguranca-de-redes	Security Groups e Network ACLs	Tecnologia e serviços da nuvem	—	—	Tabela didática	Security Group e Network ACL na mesma VPC	3 2	3.5 2.4	Representação do fundamento sem SVG
+Fundamento	conectividade-e-dns	DNS e conectividade privada ou híbrida	Tecnologia e serviços da nuvem	—	—	Fundamento com SVG e tabela didática	Do datacenter à VPC	3	3.5	Reuso de direct-connect-vpn
+Fundamento	integracao-e-eventos	Mensagens, eventos e desacoplamento	Tecnologia e serviços da nuvem	—	—	Tabela didática	Como reconhecer o requisito de integração	3	3.8	Representação do fundamento sem SVG
+Fundamento	analytics-e-ia	Data lake, data warehouse e analytics	Tecnologia e serviços da nuvem	—	—	Fundamento com SVG e percurso didático em texto	Do dado bruto à resposta	3	3.7	Reuso de analytics-aws
+Fundamento	machine-learning-e-ia	Machine learning e IA generativa	Tecnologia e serviços da nuvem	—	—	Tabela didática	Pistas de entrada e saída para escolher um serviço	3	3.7	Representação do fundamento sem SVG
+Fundamento	servicos-por-caso-de-uso	Outros serviços por caso de uso	Tecnologia e serviços da nuvem	—	—	Tabela didática	Reconhecimento de necessidades de negócio e operação	3	3.8	Representação do fundamento sem SVG
+Fundamento	modelos-de-compra	Modelos de compra de computação	Cobrança, preços e suporte	—	—	Tabela didática	Modelo adequado à necessidade de compra	4	4.1	Representação do fundamento sem SVG
+Fundamento	cobranca-e-custos	Cobrança, transferência e alocação de custos	Cobrança, preços e suporte	—	—	Percurso didático em texto	Do recurso provisionado ao gasto atribuído	4	4.1 4.2	Representação do fundamento sem SVG
+Fundamento	ferramentas-de-custos	Ferramentas para estimar, analisar e otimizar gastos	Cobrança, preços e suporte	—	—	Tabela didática	Perguntas de custo e a ferramenta correspondente	4	4.2 4.3	Representação do fundamento sem SVG
+Fundamento	suporte-aws	Planos do AWS Support e saúde dos serviços	Cobrança, preços e suporte	—	—	Tabela didática	O que distingue os planos de AWS Support	4	4.3	Representação do fundamento sem SVG
+Fundamento	orientacao-e-parceiros	Orientação técnica, parceiros e relato de abuso	Cobrança, preços e suporte	—	—	Tabela didática	Onde procurar para cada necessidade	4	4.3	Representação do fundamento sem SVG

@@ -356,3 +356,43 @@ test("Capturas sintéticas do Comparador em release estática", { skip: !evidenc
   await mobile.getByRole("group", { name: "Selecione de 2 a 4 participantes" }).evaluate((selector) => selector.scrollIntoView({ block: "start" }));
   await screenshot(mobile, "comparador-mobile");
 });
+
+test("Novos diagramas acompanham a seleção e as fichas separam cenários em mobile", async (t) => {
+  const page = await open(t, { width: 320, height: 820, colorScheme: "dark", zoom: 2 });
+  const group = getComparison("analytics-aws");
+  await page.goto(libraryUrl(comparisonPath(group, ["athena", "redshift", "glue", "emr"])));
+  await comparisonHeading(page, group).waitFor();
+  const flows = page.getByRole("region", { name: "Fluxos comparativos", exact: true });
+  const lanes = flows.locator('[data-boundary="lane"] > text');
+  assert.equal(await lanes.count(), 4);
+  const emr = page.locator('[data-aws-compare-participant="emr"]');
+  await emr.press("Space");
+  assert.deepEqual(await lanes.allTextContents(), ["Amazon Athena", "Amazon Redshift", "AWS Glue"]);
+  const description = flows.getByText("Descrição do diagrama", { exact: true });
+  await description.press("Enter");
+  assert.doesNotMatch(await flows.locator(".aws-diagram-description").innerText(), /Amazon EMR/);
+  assert.match(await flows.locator(".aws-diagram-description").innerText(), /Executa|Lê arquivos/);
+  const expand = flows.getByRole("button", { name: /Ampliar diagrama/ });
+  await expand.press("Enter");
+  assert.ok(await flows.getByRole("dialog").locator("svg").isVisible());
+  await page.keyboard.press("Escape");
+  assert.ok(await expand.evaluate((element) => element === document.activeElement));
+  assert.ok(await fits(page));
+
+  await page.goto(libraryUrl("clf-c02/fundamentos/conectividade-e-dns"));
+  const foundation = page.locator("#aws-library-foundation-visual + .aws-diagram");
+  await foundation.waitFor();
+  assert.equal(await foundation.locator('[data-boundary="lane"]').count(), 2);
+  assert.ok(await fits(page));
+
+  await page.goto(libraryUrl("clf-c02/sqs"));
+  const graphic = page.locator("[data-aws-diagram-service=sqs] .aws-diagram");
+  await graphic.waitFor();
+  assert.ok(await graphic.getByText("Cenário visual", { exact: true }).isVisible());
+  assert.ok(await page.getByText("Exemplo da ficha — Geração de relatórios no portal", { exact: true }).isVisible());
+  await graphic.getByText("Descrição do diagrama", { exact: true }).press("Enter");
+  assert.equal(await graphic.getByRole("list", { name: "Etapas do cenário visual" }).getByRole("listitem").count(), 3);
+  await page.getByLabel("Aparência").selectOption("light");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  assert.ok(await fits(page));
+});

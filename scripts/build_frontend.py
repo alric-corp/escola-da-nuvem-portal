@@ -19,6 +19,8 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "ui.js", "state.js", "h
           "data/aws-flashcards/deck.json", "data/aws-flashcards/references.json",
           "aws-library-diagrams.js", "pages/aws-library-diagrams.js",
           "data/aws-library/diagrams/graph.js", "data/aws-library/diagrams/services.js", "data/aws-library/diagrams/comparisons.js",
+          "data/aws-library/diagrams/services-data.js", "data/aws-library/diagrams/services-network.js",
+          "data/aws-library/diagrams/services-platform.js",
           "assets/aws-diagrams/vpc-light.svg", "assets/aws-diagrams/vpc-dark.svg",
           "aws-library-icons.js", "aws-library-navigation.js", "aws-library.css", "pages/aws-library.js", "pages/aws-fundamentals.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",

@@ -1,4 +1,7 @@
 import { boundary, link, resourceNode as resource, serviceNode as service } from "./graph.js";
+import { dataDiagrams } from "./services-data.js";
+import { networkDiagrams } from "./services-network.js";
+import { platformDiagrams } from "./services-platform.js";
 
 const region = (title, box) => boundary(title, "region", box, "region");
 const vpc = (title, box) => boundary(title, "vpc", box, "vpc");
@@ -7,33 +10,62 @@ const subnet = (title, kind, box) => boundary(title, kind, box, kind + "-subnet"
 
 const ec2 = {
   title: "Aplicação web com EC2 em duas zonas",
-  summary: "Um ALB público distribui tráfego HTTP entre instâncias privadas. O Auto Scaling mantém a capacidade da aplicação e o RDS Multi-AZ oferece contingência para o banco.",
-  size: [966, 552],
+  summary: "Um único Application Load Balancer público recebe HTTPS em duas zonas. O balanceador encerra TLS e encaminha requisições HTTP às instâncias EC2 privadas neste exemplo.",
+  size: [1000, 625],
   groups: [
-    region("Região AWS", [182, 12, 766, 524]),
-    vpc("VPC da aplicação", [199, 49, 733, 470]),
-    zone("Availability Zone A", [218, 178, 329, 324]),
-    zone("Availability Zone B", [582, 178, 329, 324]),
-    subnet("Sub-rede privada A", "private", [232, 215, 301, 273]),
-    subnet("Sub-rede privada B", "private", [596, 215, 301, 273]),
-    boundary("Grupo EC2 Auto Scaling", "control", [247, 254, 635, 113], "auto-scaling"),
+    region("Região AWS", [180, 12, 806, 597]),
+    vpc("VPC da aplicação", [196, 48, 774, 545]),
+    zone("Availability Zone A", [212, 150, 348, 427]),
+    zone("Availability Zone B", [604, 150, 350, 427]),
+    subnet("Sub-rede pública A", "public", [225, 182, 322, 119]),
+    subnet("Sub-rede pública B", "public", [618, 182, 322, 119]),
+    subnet("Sub-rede privada A", "private", [225, 331, 322, 232]),
+    subnet("Sub-rede privada B", "private", [618, 331, 322, 232]),
+    boundary("Auto Scaling", "control", [244, 365, 677, 109], "auto-scaling"),
   ],
   nodes: [
-    resource("users", "users", "Clientes web", 15, 90, "Navegadores", 145),
-    resource("alb", "alb", "Application Load Balancer", 447, 90, "Público · duas AZs", 235),
-    resource("web-a", "instance", "Instância EC2 A", 292, 290, "Aplicação", 181),
-    resource("web-b", "instance", "Instância EC2 B", 656, 290, "Aplicação", 181),
-    service("primary", "rds", "RDS primário", 292, 416, "Leitura e gravação", 181),
-    service("standby", "rds", "RDS standby", 656, 416, "Reserva · sem leitura", 181),
+    resource("users", "users", "Clientes web", 15, 71, "Navegadores", 140),
+    resource("igw", "internet-gateway", "Internet gateway", 463, 74, "Anexado à VPC", 240),
+    resource("alb-a", "alb", "Nó do ALB", 286, 221, "Sub-rede A · termina TLS", 200),
+    resource("alb-b", "alb", "Nó do mesmo ALB", 679, 221, "Sub-rede B · termina TLS", 200),
+    resource("web-a", "instance", "Instância EC2 A", 286, 401, "Backend do catálogo", 200),
+    resource("web-b", "instance", "Instância EC2 B", 679, 401, "Backend do catálogo", 200),
+    service("primary", "rds", "RDS primário", 286, 495, "Leitura e gravação", 200),
+    service("standby", "rds", "RDS standby", 679, 495, "Reserva · sem leitura", 200),
   ],
   edges: [
-    link("users", "alb", "HTTPS"),
-    link("alb", "web-a", "Tráfego", { fromSide: "bottom", toSide: "right", via: [[564.5, 168], [512, 168], [512, 322.5]], labelAt: [480, 185] }),
-    link("alb", "web-b", "Tráfego", { fromSide: "bottom", toSide: "right", via: [[564.5, 168], [868, 168], [868, 322.5]], labelAt: [767, 161] }),
-    link("web-a", "primary", "SQL", { fromSide: "bottom", toSide: "top", labelAt: [402, 394] }),
-    link("web-b", "primary", "Mesmo endpoint", { fromSide: "bottom", toSide: "top", via: [[746.5, 392], [382.5, 392]], labelAt: [582, 384] }),
-    link("primary", "standby", "Replicação síncrona", { kind: "replication" }),
+    link("users", "igw", "HTTPS", { via: [[169, 103.5], [169, 106.5]], labelAt: [315, 98] }),
+    link("igw", "alb-a", "", { fromSide: "bottom", toSide: "top", via: [[583, 144], [386, 144]] }),
+    link("igw", "alb-b", "", { fromSide: "bottom", toSide: "top", via: [[583, 144], [779, 144]] }),
+    link("alb-a", "web-a", "HTTP", { fromSide: "bottom", toSide: "top", labelAt: [424, 319] }),
+    link("alb-b", "web-b", "HTTP", { fromSide: "bottom", toSide: "top", labelAt: [817, 319] }),
+    link("web-a", "primary", "SQL", { fromSide: "bottom", toSide: "top", labelAt: [408, 488] }),
+    link("web-b", "primary", "SQL · mesmo endpoint", { fromSide: "left", toSide: "right", via: [[579, 433.5], [579, 499], [518, 499], [518, 510]], labelAt: [577, 426] }),
+    link("primary", "standby", "Replicação síncrona", { kind: "replication", labelAt: [583, 548] }),
   ],
+  lesson: {
+    scenario: "Uma loja hospeda o backend do catálogo em duas zonas e mantém os dados em uma implantação RDS Multi-AZ com uma instância standby.",
+    steps: [
+      "O navegador abre HTTPS com o ALB público. As sub-redes públicas têm rota ao internet gateway, e cada uma abriga um nó do mesmo balanceador.",
+      "O listener termina TLS e encaminha HTTP aos alvos saudáveis nas sub-redes privadas. As setas mostram caminhos possíveis. O ALB também pode distribuir tráfego entre zonas.",
+      "As instâncias consultam o endpoint primário do RDS. O Auto Scaling repõe capacidade e o RDS mantém uma réplica síncrona para failover.",
+    ],
+    result: "O backend pode continuar operando em outra zona, e o RDS pode promover a standby após uma falha.",
+    limits: [
+      "O failover pode interromper conexões temporariamente. A standby desta modalidade fica reservada para failover.",
+      "O exemplo termina TLS no ALB. Se o cenário exigir criptografia até o backend, configure HTTPS também no grupo de destinos.",
+      "O desenho resume a topologia. Separe os controles de segurança, as rotas e as sub-redes do banco conforme os requisitos da aplicação.",
+    ],
+    sources: [
+      { label: "Sub-redes do Application Load Balancer", url: "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html" },
+      { label: "Listeners HTTPS", url: "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html" },
+      { label: "RDS Multi-AZ com standby", url: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html" },
+    ],
+  },
+  focus: {
+    ec2: "As instâncias executam o backend e recebem conexões do balanceador por endereços privados.",
+    "auto-scaling": "O grupo mantém a capacidade desejada e substitui instâncias não saudáveis nas zonas configuradas.",
+  },
 };
 
 export const vpcDiagram = {
@@ -66,6 +98,17 @@ export const vpcDiagram = {
     link("igw", "internet", "Saída IPv4", { fromSide: "left", toSide: "right" }),
   ],
   export: "vpc",
+  lesson: {
+    scenario: "As instâncias privadas precisam iniciar conexões IPv4 com a internet, por exemplo para baixar atualizações.",
+    steps: [
+      "A tabela de rotas da sub-rede privada encaminha o tráfego de saída ao NAT gateway da mesma zona.",
+      "O NAT público usa um IP elástico e encaminha o tráfego ao internet gateway pela rota da sub-rede pública.",
+      "As respostas voltam pelo NAT à instância que iniciou a conexão.",
+    ],
+    result: "A aplicação tem saída para a internet. O exemplo da ficha mostra outro caminho, de entrada por um balanceador.",
+    limits: ["O NAT público atende conexões IPv4 iniciadas dentro da VPC. Uma conexão iniciada na internet requer uma entrada própria, como a do ALB no exemplo da ficha."],
+    sources: [{ label: "VPC com servidores em sub-redes privadas e NAT", url: "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html" }],
+  },
 };
 
 const objects = {
@@ -81,7 +124,7 @@ const objects = {
   ],
   edges: [
     link("app", "s3", "PUT / GET"),
-    link("s3", "bucket", "Acesso autorizado", { via: [[449, 125.5], [449, 96.5]], labelAt: [454, 86] }),
+    link("s3", "bucket", "Acesso autorizado", { via: [[449, 125.5], [449, 96.5]], labelAt: [446, 77] }),
     link("bucket", "object", "Contém", { fromSide: "bottom", via: [[585, 159.5]], labelAt: [622, 151] }),
   ],
 };
@@ -139,8 +182,26 @@ const api = {
   edges: [
     link("client", "api", "HTTPS"),
     link("api", "lambda", "Invoca"),
-    link("lambda", "ddb", "Lê e grava"),
+    link("lambda", "ddb", "Consulta"),
   ],
+  lesson: {
+    scenario: "Um aplicativo consulta os itens de um catálogo por uma API HTTPS.",
+    steps: [
+      "O cliente solicita os produtos pela rota da API. O API Gateway encaminha a invocação à função.",
+      "A função aplica a lógica da consulta e lê a tabela DynamoDB usando as permissões da sua função de execução.",
+      "O resultado retorna ao cliente como resposta da API.",
+    ],
+    result: "O aplicativo recebe os itens solicitados sem manter um servidor de aplicação dedicado.",
+    limits: ["O diagrama resume a chamada e a leitura de dados. Autorização do cliente, tratamento de falhas e observabilidade precisam ser definidos no ambiente real."],
+    sources: [
+      { label: "API HTTP com Lambda e DynamoDB", url: "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-dynamo-db.html" },
+      { label: "Função de execução do Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html" },
+    ],
+  },
+  focus: {
+    lambda: "Neste cenário a função responde à API. O exemplo da ficha usa a chegada de uma imagem ao S3 para invocar a função.",
+    "api-gateway": "O API Gateway oferece o endpoint HTTPS e encaminha a chamada pela rota configurada.",
+  },
 };
 
 const fanout = {
@@ -163,6 +224,24 @@ const fanout = {
     link("orders", "worker", "Lote"),
     link("orders", "dlq", "Redrive", { kind: "event", fromSide: "bottom", via: [[638.5, 154], [751, 154], [751, 276.5]], labelAt: [750, 145] }),
   ],
+  lesson: {
+    scenario: "Uma loja distribui cada pedido a um consumidor de processamento e a outro de auditoria.",
+    steps: [
+      "A API publica a compra no tópico SNS. Cada fila inscrita recebe sua cópia.",
+      "Um mapeamento de origem de eventos consulta a fila de pedidos e invoca o Lambda em lotes. A fila de auditoria pode ser consumida independentemente.",
+      "Se uma mensagem ultrapassar o limite de recebimentos configurado na política de redrive, o SQS a encaminha à fila de falhas.",
+    ],
+    result: "Processamento e auditoria avançam em ritmos separados, e as mensagens com falhas repetidas ficam disponíveis para análise.",
+    limits: ["Em entregas repetidas, o consumidor precisa reconhecer pedidos que já processou. O desenho omite o consumidor da fila de auditoria."],
+    sources: [
+      { label: "Distribuição de SNS para filas SQS", url: "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html" },
+      { label: "Origem de eventos SQS no Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html" },
+    ],
+  },
+  focus: {
+    sqs: "Nesta arquitetura, as filas guardam pedidos e eventos de auditoria. O exemplo da ficha abaixo usa a mesma ideia de fila para gerar relatórios e gravá-los no S3.",
+    sns: "O tópico distribui cópias do evento às filas inscritas. Cada fila pode ter seu próprio consumidor.",
+  },
 };
 
 const eventRouting = {
@@ -322,4 +401,5 @@ export const serviceDiagrams = {
   rds, dynamodb: globalTables, cloudfront: cdn, cloudtrail: audit,
   iam: identity, "direct-connect": hybrid, vpn: hybrid, "site-to-site-vpn": hybrid,
   budgets, artifact,
+  ...dataDiagrams, ...networkDiagrams, ...platformDiagrams,
 };

@@ -176,11 +176,12 @@ export const platformServices = {
       analogy: "É alugar um computador já na rede do provedor e decidir quais programas instalar e como operá-lo.",
       concreteExample: "Uma empresa coloca o backend de catálogo em instâncias EC2 e guarda os dados da aplicação no RDS.",
       architectureExample: {
+        title: "Exemplo da ficha — Backend de catálogo em duas zonas",
         scenario: "Manter um backend disponível mesmo com falha de uma zona.",
         components: ["Application Load Balancer", "Grupo de Auto Scaling com instâncias EC2 em duas zonas", "RDS Multi-AZ para os dados persistentes"],
         nodes: ["Usuários", "Application Load Balancer", "EC2 em duas zonas", "Amazon RDS"],
-        flow: ["O balanceador recebe requisições e as envia às instâncias saudáveis nas zonas disponíveis.", "O backend roda em EC2 e consulta o banco. O grupo de Auto Scaling repõe instâncias indisponíveis."],
-        result: "As operações continuam quando parte das instâncias fica indisponível."
+        flow: ["O ALB público recebe HTTPS em duas sub-redes públicas e encaminha HTTP às instâncias saudáveis nas sub-redes privadas neste exemplo.", "O backend roda em EC2 e consulta o endpoint primário do RDS. O grupo de Auto Scaling repõe instâncias indisponíveis."],
+        result: "A aplicação pode continuar atendendo pela zona saudável. Durante um failover do RDS, o backend pode precisar restabelecer conexões."
       },
       commonPitfalls: [
         "Em EC2, você configura e atualiza o sistema convidado. Lambda executa funções em resposta a invocações e Fargate fornece capacidade gerenciada para contêineres.",
@@ -288,6 +289,7 @@ export const platformServices = {
       analogy: "É chamar um técnico para executar uma tarefa específica sempre que chega um pedido.",
       concreteExample: "Ao receber uma imagem, o Lambda gera uma versão pequena para o catálogo de uma loja.",
       architectureExample: {
+        title: "Exemplo da ficha — Miniaturas a partir de eventos do S3",
         scenario: "Gerar miniaturas automaticamente para cada imagem nova.",
         components: ["S3 para imagens originais", "Lambda com o código de redimensionamento", "S3 de destino para miniaturas"],
         nodes: ["Evento de objeto no S3", "Função Lambda", "Miniatura no S3"],
@@ -428,6 +430,7 @@ export const platformServices = {
       analogy: "É um depósito no qual cada caixa tem uma etiqueta única e as prateleiras servem para organizar as caixas.",
       concreteExample: "Uma loja guarda fotos dos produtos em um bucket privado e usa CloudFront para distribuir as imagens aos visitantes.",
       architectureExample: {
+        title: "Exemplo da ficha — Publicação de imagens com CloudFront",
         scenario: "Publicar imagens de produtos sem abrir o bucket ao público.",
         components: ["S3 com acesso público bloqueado", "CloudFront com controle de acesso à origem", "Navegador do cliente"],
         nodes: ["Navegador", "Amazon CloudFront", "Bucket S3 privado"],

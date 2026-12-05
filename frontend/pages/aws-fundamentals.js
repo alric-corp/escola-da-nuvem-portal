@@ -1,3 +1,5 @@
+import { diagramFigure } from "../aws-library-diagrams.js";
+import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { e, icon, plural } from "../ui.js";
 import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-library/index.js";
@@ -211,7 +213,9 @@ const exhibits = {
 
 function visualExample(topic) {
   const visual = topic.visual;
-  const exhibit = Object.hasOwn(exhibits, topic.id) ? exhibits[topic.id]() : "";
+  const graph = foundationGraph(topic.id);
+  const exhibit = graph ? diagramFigure(graph, `foundation-${topic.id}`) :
+    (Object.hasOwn(exhibits, topic.id) ? exhibits[topic.id]() : "");
   if (visual.type === "table") {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));

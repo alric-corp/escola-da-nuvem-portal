@@ -6,7 +6,7 @@ import {
 } from "../aws-comparisons/index.js";
 import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
-import { comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
+import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { e, icon, plural } from "../ui.js";
 import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, routeAttrs, section } from "./aws-library.js";
 
@@ -209,7 +209,7 @@ function detail(certification, group, ids) {
   const active = selectedParticipants(group, ids);
   const links = [["compare-table", "Diferenças"], ["compare-choice", "Como escolher"],
     ["compare-scenarios", "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
-  if (comparisonGraph(group.id, active)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
+  if (Object.hasOwn(comparisonBlueprints, group.id)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
   const review = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(group.reviewedAt));
   return `${comparisonBreadcrumbs(certification, group.title)}
     <article class="aws-library-detail aws-compare-detail" ${categoryAccent(group)}>
@@ -226,7 +226,7 @@ function detail(certification, group, ids) {
       ${sharing(group, active)}
       ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
-      ${section("compare-analogy", "Analogia comparativa", `${paragraph(group.analogy.comparison)}
+      ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph("A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}
       ${contextualReferences(group)}
       ${section("compare-sources", "Referências oficiais", `<ul class="aws-library-source-links">${group.sources

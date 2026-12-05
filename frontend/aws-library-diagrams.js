@@ -50,6 +50,14 @@ function exportedDrawing(graph) {
   </g>`;
 }
 
+function lessonDetails({ steps, result, limits, sources }) {
+  return `<ol aria-label="Etapas do cenário visual">${steps.map((step) => `<li>${e(step)}</li>`).join("")}</ol>
+    <p><strong>Resultado esperado</strong> ${e(result)}</p>
+    <p><strong>Limitações do cenário</strong></p><ul>${limits.map((limit) => `<li>${e(limit)}</li>`).join("")}</ul>
+    <p><strong>Referências oficiais do cenário</strong></p><ul>${sources.map(({ label, url }) =>
+      `<li><a class="text-link" href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)}</a></li>`).join("")}</ul>`;
+}
+
 export function diagramFigure(graph, id) {
   const [w, h] = graph.size;
   const key = e(`aws-diagram-${id}`);
@@ -63,6 +71,8 @@ export function diagramFigure(graph, id) {
         <p class="aws-diagram-kind">${graph.type === "process" ? "Fluxo didático" : graph.type === "comparison" ? "Comparação visual" : "Arquitetura didática"}</p>
         <h3 id="${key}-title">${e(graph.title)}</h3>
         <p>${e(graph.summary)}</p>
+        ${graph.lesson ? `<p><strong>Cenário visual</strong> ${e(graph.lesson.scenario)}</p>` : ""}
+        ${graph.focus?.[id] ? `<p><strong>Nesta ficha</strong> ${e(graph.focus[id])}</p>` : ""}
       </div>
       <button type="button" class="button secondary aws-diagram-expand" data-aws-diagram-expand
         aria-haspopup="dialog" aria-label="Ampliar diagrama de ${e(graph.title)}">Ampliar</button>
@@ -87,6 +97,7 @@ export function diagramFigure(graph, id) {
       ${groups.length ? `<p>Limites ou agrupamentos. ${groups.map(({ title }) => e(title)).join(" · ")}.</p>` : ""}
       <ul>${graph.edges.map(({ from, to, label, both }) =>
         `<li>${e(nodes.get(from).title)} ${both ? "↔" : "→"} ${e(nodes.get(to).title)}${label ? ` · ${e(label)}` : ""}</li>`).join("")}</ul>
+      ${graph.lesson ? lessonDetails(graph.lesson) : ""}
     </details>
     <dialog class="aws-diagram-dialog" aria-labelledby="${key}-dialog-title">
       <header><h2 id="${key}-dialog-title">${e(graph.title)}</h2>

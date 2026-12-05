@@ -11,6 +11,7 @@ export const operationsServices = {
       analogy: "É como abrir caixas extras em um supermercado quando a fila cresce e fechá-los quando o movimento diminui.",
       concreteExample: "Quando a utilização média de CPU aumenta, um grupo lança mais instâncias EC2 para atender ao portal de inscrições.",
       architectureExample: {
+        title: "Exemplo da ficha — Portal de inscrições com demanda variável",
         scenario: "Um portal tem demanda variável durante as inscrições.",
         components: ["Amazon EC2 em um grupo do Auto Scaling", "Amazon CloudWatch", "Application Load Balancer"],
         flow: ["O CloudWatch fornece métricas para a política do grupo.", "O grupo ajusta o número de instâncias, e o balanceador distribui as requisições entre os destinos saudáveis."],
