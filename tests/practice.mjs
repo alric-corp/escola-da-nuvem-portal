@@ -812,6 +812,86 @@ test("preserva IDs independentes, prefere cópia remota do mesmo ID e projeta pa
   assert.deepEqual(surviving.activeAttempts.map(({ id }) => id), [local.id]);
 });
 
+test("responder e conferir na projeção editável preserva o snapshot remoto confirmado", () => {
+  const current = start({ questionIds: [1, 2], timeLimitMinutes: null }).current;
+  const [first] = current.questionIds;
+  const question = questionById(first, current.examId);
+  const [firstChoice, secondChoice] = question.correct;
+  const order = question.options.map(({ id }) => id).reverse();
+  const remote = recordOf({
+    ...current, answers: { [first]: [firstChoice] }, optionOrder: { [first]: order }, flagged: [first],
+  });
+  const confirmed = structuredClone(remote);
+  const read = () => buildSyncedPractice(current.examId, [], [], [remote], () => [], current.id).current;
+  const editing = read();
+  assert.equal(selectPracticeAnswer(editing, secondChoice, now + 1), true);
+  assert.equal(checkPracticeAnswer(editing), true);
+  assert.deepEqual(diffPractice(read(), editing), {
+    answers: { [first]: [...question.correct].sort() }, checked: [first],
+  });
+  editing.answers[first].pop();
+  editing.flagged.push(2);
+  editing.optionOrder[first].reverse();
+  editing.questionIds.reverse();
+  assert.deepEqual(remote, confirmed);
+  assert.deepEqual(read().answers, { [first]: [firstChoice] });
+  assert.deepEqual(read().checked, []);
+  const comparable = attemptFromRecord(remote);
+  comparable.answers[first].pop();
+  assert.deepEqual(remote, confirmed);
+});
+
+test("editar duas mudanças projetadas não altera versões nem arrays de operações que aguardam envio", () => {
+  const current = start({ questionIds: [1, 2], timeLimitMinutes: null }).current;
+  const [first, second] = current.questionIds;
+  const firstOptions = [...questionById(first, current.examId).correct];
+  const secondOptions = [...questionById(second, current.examId).correct];
+  const remote = recordOf(current);
+  const pending = [
+    { command: { expectedVersion: 1, action: "patch", data: { answers: { [first]: firstOptions }, checked: [first] } }, status: "queued" },
+    { command: { expectedVersion: 2, action: "patch", data: { index: 1, answers: { [second]: secondOptions } } }, status: "queued" },
+  ];
+  const frozenRequest = structuredClone(pending);
+  const read = () => buildSyncedPractice(current.examId, [], [], [remote], () => pending, current.id).current;
+  const editing = read();
+  assert.equal(editing.syncVersion, 3);
+  assert.equal(checkPracticeAnswer(editing), true);
+  const patch = diffPractice(read(), editing);
+  assert.deepEqual(patch, { checked: [first, second] });
+  editing.checked.pop();
+  editing.answers[first].pop();
+  editing.answers[second].pop();
+  assert.deepEqual(patch.checked, [first, second]);
+  assert.deepEqual(pending, frozenRequest);
+  assert.deepEqual(read().checked, [first]);
+  assert.deepEqual(read().answers, {
+    ...frozenRequest[0].command.data.answers, ...frozenRequest[1].command.data.answers,
+  });
+});
+
+test("diferenças de ordem em conjuntos não produzem patches nem bloqueiam conciliação", () => {
+  const current = start({ questionIds: [1, 2, 3], timeLimitMinutes: null }).current;
+  const [first, second, third] = current.questionIds;
+  const firstChoices = [...questionById(first, current.examId).correct];
+  const secondChoices = [...questionById(second, current.examId).correct];
+  const attempt = attemptFromRecord(recordOf(current));
+  const base = {
+    ...attempt, checked: [second, first], flagged: [second, first], answers: {
+      [first]: firstChoices.toReversed(), [second]: secondChoices,
+    },
+  };
+  const latest = {
+    ...base, checked: [first, second], flagged: [first, second],
+    answers: { ...base.answers, [first]: firstChoices }, syncVersion: base.syncVersion + 1,
+  };
+  assert.deepEqual(diffPractice(base, latest), {});
+  const flagThird = { flagged: [first, second, third] };
+  assert.deepEqual(compatiblePracticePatch(base, latest, flagThird, now + 1), flagThird);
+  const answerSet = { answers: { [first]: firstChoices.toReversed() } };
+  assert.deepEqual(compatiblePracticePatch(base, latest, answerSet, now + 1), answerSet);
+  assert.equal(compatiblePracticePatch(base, { ...latest, flagged: [first] }, flagThird, now + 1), null);
+});
+
 test("só concilia respostas independentes em tentativa ainda ativa e preserva a ordem das alternativas publicada pelo servidor", () => {
   const current = start().current;
   const [first, second] = current.questionIds;

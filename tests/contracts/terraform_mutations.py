@@ -16,6 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "infra" / "terraform"
+LEARNING = ROOT / "infra" / "terraform-learning"
 KEY = "POST /cohorts/{code}/participation"
 RESOURCE = 'aws_apigatewayv2_route.portal["' + KEY + '"]'
 BASELINE_HASH = "c30736ca652e8d28253caba8b0e986730812b3a3163ddd37666826f2471d1af6"
@@ -81,7 +82,7 @@ def main():
     assert native.count(marker) == 1
     mock_setup = native.split(marker)[0]
     assert 'mock_provider "aws"' in mock_setup and 'mock_provider "archive"' in mock_setup
-    academic_keys = '[for key in keys(aws_apigatewayv2_route.portal) : key if !contains(keys(local.learning_routes), key)]'
+    academic_keys = 'keys(aws_apigatewayv2_route.portal)'
     route_hash = 'sha256(jsonencode(sort(concat([aws_apigatewayv2_route.me.route_key], ' + academic_keys + '))))'
 
     def change(part):
@@ -122,14 +123,23 @@ def main():
     cases.append(("K_http_methods", change(block + extra), 40,
                   'alltrue([for method in ["PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] : contains(keys(aws_apigatewayv2_route.portal), "${method} /cohorts/{code}/api2-${lower(method)}")])',
                   False, False))
-    learning_path = path_item(original, "/learning/clf-c02/progress").split("    post:\n", 1)[0]
+    learning_native = (LEARNING / "tests" / "learning.tftest.hcl").read_text()
+    learning_setup = learning_native.split('run "learning_routes" {', 1)[0]
+    learning_paths = path_item(original, "/learning/clf-c02/progress")
+    learning_path, post_path = learning_paths.split("    post:\n", 1)
+    learning_cases = []
     for name, before, after in (
         ("L_learning_public", security, "      security: []\n"),
         ("M_learning_scope", scopes, ""),
         ("N_learning_target", "      x-portal-integration: learning\n", ""),
     ):
         changed_learning = replace_once(learning_path, before, after)
-        cases.append((name, replace_once(original, learning_path, changed_learning), 35, None, True, False))
+        candidate = replace_once(original, learning_path, changed_learning)
+        cases.append((name, candidate, 35, None, True, False))
+        learning_cases.append((name, candidate))
+    learning_cases.append(("O_missing_post", replace_once(original, learning_paths, learning_path)))
+    learning_cases.append(("P_extra_method", replace_once(original, learning_paths,
+                            learning_paths + "    patch:\n" + post_path)))
 
     entry_name = "openapi/src/portal.yaml"
     domain_name = "openapi/src/domains/cohorts.yaml"
@@ -179,25 +189,31 @@ def main():
         source_cases.append((name, {entry_name: changed_entry, domain_name: changed_domain},
                              count, condition, guard, rejects_baseline))
 
-    sources = [yaml_path] + openapi_inputs() + sorted(MODULE.glob("*.tf")) + [MODULE / "tests" / "routes.tftest.hcl"]
+    sources = ([yaml_path] + openapi_inputs() + sorted(MODULE.glob("*.tf")) + sorted(LEARNING.glob("*.tf"))
+               + [MODULE / "tests" / "routes.tftest.hcl", LEARNING / "tests" / "learning.tftest.hcl"])
     hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
-    providers = MODULE / ".terraform" / "providers"
-    assert providers.is_dir(), "Run terraform init -backend=false before the mutation suite"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("AWS_", "TF_VAR_", "TF_CLI_ARGS")) and k not in ("TF_DATA_DIR", "TF_WORKSPACE")}
     env.update(AWS_EC2_METADATA_DISABLED="true", TF_IN_AUTOMATION="true", TF_INPUT="false")
     passed = rejected = 0
     try:
         with tempfile.TemporaryDirectory(prefix="portal-api2-") as folder:
             project = Path(folder)
-            module = project / "infra" / "terraform"
-            (module / "tests").mkdir(parents=True)
-            (module / ".terraform").mkdir()
-            (module / ".terraform" / "providers").symlink_to(providers.resolve(), target_is_directory=True)
-            for path in MODULE.iterdir():
-                if path.is_file() and (path.suffix in (".tf", ".json", ".tftpl") or path.name == ".terraform.lock.hcl"):
-                    # Never copy .tfvars.json despite its suffix.
-                    if not path.name.endswith(".tfvars.json"):
-                        shutil.copyfile(path, module / path.name)
+            def copy_root(source):
+                module = project / "infra" / source.name
+                providers = source / ".terraform" / "providers"
+                assert providers.is_dir(), f"Run terraform init -backend=false in {source.name} before the mutation suite"
+                (module / "tests").mkdir(parents=True)
+                (module / ".terraform").mkdir()
+                (module / ".terraform" / "providers").symlink_to(providers.resolve(), target_is_directory=True)
+                for path in source.iterdir():
+                    if path.is_file() and (path.suffix in (".tf", ".json", ".tftpl") or path.name == ".terraform.lock.hcl"):
+                        # Never copy .tfvars.json despite its suffix.
+                        if not path.name.endswith(".tfvars.json"):
+                            shutil.copyfile(path, module / path.name)
+                return module
+
+            module = copy_root(MODULE)
+            learning_module = copy_root(LEARNING)
             for name in ("backend", "frontend"):
                 (project / name).symlink_to(ROOT / name, target_is_directory=True)
             (project / "openapi").mkdir()
@@ -206,9 +222,9 @@ def main():
             assert (project / "openapi" / "portal.yaml").read_bytes() == yaml_path.read_bytes(), "Clean source bundle diverged"
             (module / "tests" / "routes.tftest.hcl").write_text(native)
 
-            def run(file):
+            def run(file, config=module):
                 return subprocess.run(
-                    ["terraform", "-chdir=" + str(module), "test", "-no-color", "-filter=tests/" + file],
+                    ["terraform", "-chdir=" + str(config), "test", "-no-color", "-filter=tests/" + file],
                     env=env, text=True, capture_output=True, timeout=90,
                 )
 
@@ -229,7 +245,7 @@ def main():
                     body += assertion("length(local.routes) == " + str(count + 2) + " && length(" + academic_keys + ") == " + str(count - 1), "Unexpected route count")
                     body += assertion(condition, "Mutation was not reflected in evaluated resources")
                     body += assertion('aws_apigatewayv2_route.me.route_key == "GET /me" && !contains(keys(aws_apigatewayv2_route.portal), "GET /me")', "Historical me address changed")
-                    body += assertion('alltrue([for route in concat([aws_apigatewayv2_route.me], values(aws_apigatewayv2_route.portal)) : route.target == (contains(keys(local.learning_routes), route.route_key) ? "integrations/learning-integration-test" : "integrations/integration-test") && route.api_id == "api-test" && (route.authorization_type == "JWT" ? route.authorizer_id == "authorizer-test" : route.authorizer_id == null)])', "Environment integration or authorizer changed")
+                    body += assertion('alltrue([for route in concat([aws_apigatewayv2_route.me], values(aws_apigatewayv2_route.portal)) : route.target == "integrations/integration-test" && route.api_id == "api-test" && (route.authorization_type == "JWT" ? route.authorizer_id == "authorizer-test" : route.authorizer_id == null)])', "Environment integration or authorizer changed")
                 body += "}\n"
                 (module / "tests" / "mutation.tftest.hcl").write_text(body)
                 result = run("mutation.tftest.hcl")
@@ -240,9 +256,18 @@ def main():
                     assert baseline.returncode != 0 and "Test assertion failed" in baseline.stderr + baseline.stdout, label + ": baseline failed for the wrong reason\n" + baseline.stdout + baseline.stderr
                     rejected += 1
                 print(label + ": PASS" + (" (guard refused the invalid contract)" if guard else " (evaluated resources verified)"), flush=True)
+            body = learning_setup + '\nrun "mutation" {\n  command = plan\n  expect_failures = [aws_apigatewayv2_integration.learning]\n}\n'
+            (learning_module / "tests" / "mutation.tftest.hcl").write_text(body)
+            for name, source in learning_cases:
+                (project / "openapi" / "portal.yaml").write_text(source)
+                result = run("mutation.tftest.hcl", learning_module)
+                assert result.returncode == 0 and "1 passed, 0 failed" in result.stdout, name + "\n" + result.stdout + result.stderr
+                passed += 1
+                print("learning:" + name + ": PASS (guard refused the invalid contract)", flush=True)
     finally:
         assert {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources} == hashes, "Original sources changed"
-    print(f"{passed} mutation scenarios passed ({len(cases)} direct bundle + {len(source_cases)} regenerated source); "
+    print(f"{passed} mutation scenarios passed ({len(cases)} direct bundle + {len(source_cases)} regenerated source"
+          f" + {len(learning_cases)} learning guards); "
           f"{rejected} expected baseline rejections; original SHA-256 unchanged")
 
 

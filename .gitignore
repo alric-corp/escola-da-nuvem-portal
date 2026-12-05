@@ -9,6 +9,7 @@ backend.hcl
 crash.log
 crash.*.log
 infra/terraform/.build/
+infra/terraform-learning/.build/
 portal-config.json
 
 # Dados de alunos e credenciais não pertencem ao Git

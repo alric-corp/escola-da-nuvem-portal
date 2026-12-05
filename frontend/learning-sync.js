@@ -166,14 +166,24 @@ export function createLearningSync({
     return version;
   }
 
-  function entryFor(command, optimistic) {
-    const { kind, id, expectedVersion } = command;
-    const dependency = expectedVersion > (record(kind, id)?.version ?? 0) && [...journal].find(([, entry]) =>
-      entry.command.kind === kind && entry.command.id === id && entry.status !== "conflict" &&
-      (entry.ack?.version ?? entry.command.expectedVersion + 1) === expectedVersion);
+  function projectedPredecessor({ kind, id, expectedVersion }) {
+    if (expectedVersion <= (record(kind, id)?.version ?? 0)) return undefined;
+    const candidates = [...journal].filter(([, entry]) => entry.command.kind === kind && entry.command.id === id &&
+      entry.status !== "conflict" && (entry.ack?.version ?? entry.command.expectedVersion + 1) === expectedVersion);
+    if (candidates.length !== 1) return null;
+    const [[slot, entry]] = candidates;
+    return { slot, operationId: entry.command.operationId };
+  }
+
+  function entryFor(command, optimistic, predecessor) {
+    if (predecessor) {
+      const live = journal.get(predecessor.slot);
+      if (live?.command.operationId !== predecessor.operationId || live.status === "conflict") predecessor = null;
+    }
     return {
-      command: structuredClone(command), status: "queued", queuedAt: clock(),
-      ...(dependency ? { after: dependency[0] } : {}),
+      command: structuredClone(command), queuedAt: clock(),
+      ...(predecessor === null ? { status: "conflict", reason: "dependency_conflict" } : { status: "queued" }),
+      ...(predecessor ? { after: predecessor.slot, afterOperationId: predecessor.operationId } : {}),
       ...(optimistic === undefined ? {} : { optimistic: structuredClone(optimistic) }),
     };
   }
@@ -186,9 +196,11 @@ export function createLearningSync({
 
   function enqueue(command, { optimistic } = {}) {
     if (!current()) return null;
+    // Capture the predecessor that this view saw before loading peer-tab slot changes.
+    const predecessor = projectedPredecessor(command);
     reloadJournal();
     const operationId = crypto.randomUUID();
-    const entry = entryFor({ ...command, operationId }, optimistic);
+    const entry = entryFor({ ...command, operationId }, optimistic, predecessor);
     if (!saveSlot(queuePrefix + operationId, entry)) return admissionFailed();
     wake();
     return operationId;
@@ -212,17 +224,40 @@ export function createLearningSync({
   const conflictSlot = (operationId) => [...journal].find(([, entry]) =>
     entry.status === "conflict" && entry.command.operationId === operationId);
 
-  function fenceDependents(key, confirmedVersion) {
-    const blocked = [{ key, confirmedVersion }];
-    for (const parent of blocked) {
+  function predecessorId(entry) {
+    // Existing journal entries identified the original operation by the slot suffix.
+    return entry.afterOperationId ?? entry.after.slice(queuePrefix.length);
+  }
+
+  function settleDependents(key, receipt) {
+    reloadJournal();
+    const settled = [{ key, receipt }];
+    for (const parent of settled) {
       for (const [slot, entry] of journal) {
-        if (entry.after !== parent.key || entry.status !== "queued" ||
-            entry.command.expectedVersion === parent.confirmedVersion) continue;
-        if (!saveSlot(slot, { ...entry, status: "conflict", reason: "dependency_conflict" })) return false;
-        blocked.push({ key: slot });
+        if (entry.after !== parent.key || entry.status !== "queued") continue;
+        if (parent.receipt && predecessorId(entry) === parent.receipt.operationId &&
+            entry.command.expectedVersion === parent.receipt.version) {
+          const { after, afterOperationId, ...readyEntry } = entry;
+          if (!saveSlot(slot, readyEntry)) return false;
+        } else {
+          if (!saveSlot(slot, { ...entry, status: "conflict", reason: "dependency_conflict" })) return false;
+          settled.push({ key: slot });
+        }
       }
     }
     return true;
+  }
+
+  function fenceUnconfirmedDependencies() {
+    for (const [key, entry] of journal) {
+      if (entry.status !== "queued" || !entry.after) continue;
+      const parent = journal.get(entry.after);
+      if (parent && parent.status !== "conflict" && parent.command.operationId === predecessorId(entry)) continue;
+      // An absent or replaced slot does not establish that its command committed.
+      if (!settleDependents(key) || !saveSlot(key, { ...entry, status: "conflict", reason: "dependency_conflict" })) {
+        throw new Error("learning_journal_unavailable");
+      }
+    }
   }
 
   function retainImportDecision(entry) {
@@ -233,7 +268,7 @@ export function createLearningSync({
     if (!current()) return false;
     reloadJournal();
     const slot = conflictSlot(operationId);
-    if (!slot || !fenceDependents(slot[0]) || !retainImportDecision(slot[1]) || !saveSlot(slot[0], undefined)) return false;
+    if (!slot || !settleDependents(slot[0]) || !retainImportDecision(slot[1]) || !saveSlot(slot[0], undefined)) return false;
     wake();
     return true;
   }
@@ -244,7 +279,7 @@ export function createLearningSync({
     const slot = conflictSlot(operationId);
     if (!slot || slot[1].command.kind !== command.kind || slot[1].command.id !== command.id) return null;
     const next = crypto.randomUUID();
-    if (!fenceDependents(slot[0]) || !retainImportDecision(slot[1]) || !saveSlot(slot[0], entryFor({ ...command, operationId: next }, optimistic))) return null;
+    if (!settleDependents(slot[0]) || !retainImportDecision(slot[1]) || !saveSlot(slot[0], entryFor({ ...command, operationId: next }, optimistic))) return null;
     wake();
     return next;
   }
@@ -299,15 +334,16 @@ export function createLearningSync({
         // change the studied flag, completion time, or editorial revision.
         if (error.code === "version_conflict" && remote && command.kind === "reading" && command.action === "set" &&
             Object.keys(command.data).length === 1 && Number.isSafeInteger(command.data.lastReadAt)) {
+          if (!settleDependents(key)) throw error;
           if ((remote.data.lastReadAt ?? 0) >= command.data.lastReadAt) {
-            if (!fenceDependents(key, remote.version) || !saveSlot(key, undefined)) throw error;
+            if (!saveSlot(key, undefined)) throw error;
           } else {
             const rebased = { ...command, operationId: crypto.randomUUID(), expectedVersion: remote.version };
             if (!saveSlot(key, entryFor(rebased, entry.optimistic))) throw error;
           }
           return;
         }
-        if (!fenceDependents(key) || !saveSlot(key, { ...entry, status: "conflict", reason: error.code })) throw error;
+        if (!settleDependents(key) || !saveSlot(key, { ...entry, status: "conflict", reason: error.code })) throw error;
         return;
       }
       if (!current()) return;
@@ -328,7 +364,7 @@ export function createLearningSync({
     if (command.action === "import" && !persist(importedPrefix + command.operationId, true)) {
       throw new Error("learning_journal_unavailable");
     }
-    if (!fenceDependents(key, entry.ack.version) || !saveSlot(key, undefined)) throw new Error("learning_journal_unavailable");
+    if (!settleDependents(key, entry.ack) || !saveSlot(key, undefined)) throw new Error("learning_journal_unavailable");
   }
 
   async function readConflict(command) {
@@ -345,7 +381,7 @@ export function createLearningSync({
 
   function actionable() {
     const entries = [...journal.entries()];
-    return entries.filter(([, entry]) => entry.status !== "conflict" && !journal.has(entry.after))
+    return entries.filter(([, entry]) => entry.status !== "conflict" && !entry.after)
       .sort(([, a], [, b]) => orderEntries(a, b));
   }
 
@@ -385,6 +421,7 @@ export function createLearningSync({
     const run = async () => {
       if (!current()) return;
       reloadJournal();
+      fenceUnconfirmedDependencies();
       if (!loaded.size && needsRefresh) {
         needsRefresh = false;
         try { await refresh(); }
@@ -426,7 +463,7 @@ export function createLearningSync({
   function onStorage(key) {
     if (!key?.startsWith(prefix) || !current()) return;
     loadSlot(key);
-    if (key.startsWith(queuePrefix) && actionable().length) wake();
+    if (key.startsWith(queuePrefix)) wake();
   }
 
   function start(migrate) {

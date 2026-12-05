@@ -214,7 +214,11 @@ function requestAttemptTransition(ui, attempt, action) {
 
 function canRetryExpiry(ui, attempt, previous) {
   const remote = ui.sync.record("attempt", attempt.id);
-  if (remote?.data?.status !== "active" || remote.version !== attempt.syncVersion || ui.sync.now() < remote.data.deadline) return false;
+  const deadline = remote?.data?.deadline;
+  if (remote?.data?.status !== "active" || remote.version !== attempt.syncVersion ||
+      !Number.isSafeInteger(deadline) || ui.sync.now() < deadline) return false;
+  // O encerramento usa as respostas confirmadas. A resposta rejeitada continua em conflito.
+  if (previous.reason === "dependency_conflict") return true;
   if (previous.reason === "version_conflict") return previous.command.expectedVersion < remote.version;
   // A leitura após a rejeição atualiza o relógio. A margem limita novas tentativas
   // se o servidor ainda estiver alguns instantes atrás da estimativa do navegador.

@@ -1789,7 +1789,7 @@ paths:
       operationId: mutateLearningProgress
       summary: Aplicar uma operação incremental ao progresso CLF-C02
       description: |
-        Corpo JSON UTF-8 de até 32768 bytes. O recibo e a revisão são gravados juntos. Repetir a operação com o mesmo UUID e conteúdo retorna o recibo original enquanto disponível (TTL de 30 dias). expectedVersion é zero para criar ou importar. Uma importação idêntica retorna unchanged, uma divergente retorna 409. Para atualizar, use a revisão lida no servidor. Ao receber 409, consulte o estado atual antes de reconciliar. Reenvie a mesma operação em caso de erro transitório ou resposta perdida. A ordem de chegada das respostas não determina a revisão atual.
+        Corpo JSON UTF-8 de até 32768 bytes. O recibo e a revisão são gravados juntos. Repetir a operação com o mesmo UUID e conteúdo retorna o recibo original enquanto disponível (TTL de 30 dias). expectedVersion é zero para criar ou importar. Uma importação idêntica retorna unchanged, uma divergente retorna 409. Para atualizar, use a revisão lida no servidor. Ao receber 409, consulte o estado atual antes de reconciliar. Reenvie a mesma operação em caso de erro transitório ou resposta perdida. A ordem de chegada das respostas não determina a revisão atual. A pausa operacional mantém as leituras disponíveis. Durante a pausa ou se o controle mudar antes da transação, preserve a operação pendente e reenvie o mesmo UUID e conteúdo.
       tags:
         - learning
       security:
@@ -1839,7 +1839,7 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
         '503':
-          $ref: '#/components/responses/LearningRetry'
+          $ref: '#/components/responses/LearningWriteRetry'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
   /me:
@@ -2053,6 +2053,22 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/LearningError'
+    LearningWriteRetry:
+      description: |
+        Gravações temporariamente pausadas ou controle alterado durante a operação (learning_writes_paused), ou falha transitória de persistência (storage_unavailable). A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - error
+            properties:
+              error:
+                type: string
+                enum:
+                  - learning_writes_paused
+                  - storage_unavailable
   schemas:
     ErrorResponse:
       type: object

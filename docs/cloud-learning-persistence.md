@@ -48,7 +48,7 @@ O adaptador usa chaves `avanca.learning-sync.v1.<sub>.clf-c02` no armazenamento 
 
 ## Arquitetura e modelo DynamoDB
 
-O portal usa o API Gateway HTTP e o mesmo authorizer Cognito. As duas operações de progresso apontam para uma Lambda Python 3.13 dedicada, com 256 MiB ARM64. A Lambda deriva a partição de `sub` do contexto JWT e exige `token_use=access` e o escopo `portal/access`. Um instrutor ou administrador autenticado só alcança a partição de sua própria conta. O navegador usa o bearer token já existente. O papel da Lambda permite `GetItem`, `Query` e as ações de escrita condicional necessárias para transações na tabela de progresso, além da escrita em seu grupo de logs. [Terraform da persistência](../infra/terraform/learning.tf)
+O portal usa o API Gateway HTTP e o mesmo authorizer Cognito. As duas operações de progresso apontam para uma Lambda Python 3.13 dedicada, com 256 MiB ARM64. A Lambda deriva a partição de `sub` do contexto JWT e exige `token_use=access` e o escopo `portal/access`. Um instrutor ou administrador autenticado só alcança a partição de sua própria conta. O navegador usa o bearer token já existente. O papel da Lambda permite `GetItem`, `Query` e as ações de escrita condicional necessárias para transações na tabela de progresso, além da escrita em seu grupo de logs. [Terraform da persistência](../infra/terraform-learning/)
 
 A tabela dedicada Standard sob demanda separa o volume, os acessos IAM e o ciclo de vida educacionais dos dados de notas, turmas e publicações. Na tabela acadêmica, prefixos poderiam separar os itens logicamente e reaproveitar recursos. Backups e restaurações abrangeriam os dois conjuntos e a superfície de permissões cresceria. O volume previsto cabe numa tabela regional sob demanda com PITR, sem índices adicionais. Os limites de API e o armazenamento por entidade mantêm os itens abaixo do limite DynamoDB de 400 KiB. [Limites do DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html#limits-items)
 
@@ -59,8 +59,11 @@ A tabela dedicada Standard sob demanda separa o volume, os acessos IAM e o ciclo
 | mesma partição | `favorite#<id>`, `reading#<id>` | Estado individual do conteúdo, incluindo remoções e desmarcações |
 | mesma partição | `journey#<id>` | Meta ou preferência com versão da forma dos dados |
 | mesma partição | `op#<operationId>` | Digest canônico da operação, recibo e TTL |
+| `CONTROL#CLF-C02` | `WRITES` | Controle operacional com `enabled` e `generation`, acessível somente na operação da infraestrutura |
 
 `GetItem` consulta uma chave completa. `Query` combina partição e prefixo de tipo, com paginação e leitura forte. Por operação, uma transação condiciona o novo registro à revisão esperada e grava o recibo com o digest do pedido. Uma criação usa condição de ausência. Enquanto o recibo existir, o reenvio válido devolve a confirmação original. Reuso do UUID com outro pedido resulta em conflito. Se a transação falhar, nenhum dos dois itens é confirmado. Os tombstones continuam participando do controle de versões e impedem que uma criação antiga faça reaparecer um favorito.
+
+Na fila, uma operação dependente guarda o identificador do predecessor. Ela só segue depois do recibo do próprio predecessor na revisão prevista. Descartar ou substituir uma operação rejeitada conserva as dependências em conflito. Uma revisão lida pode justificar reenviar uma consulta de leitura que só avança `lastReadAt`, mas esse reenvio é uma nova operação. As alterações que dependiam da consulta rejeitada conservam seu UUID, payload e revisão original para conciliação.
 
 Os itens guardam IDs, parâmetros, estado e agregados. Enunciados, alternativas, explicações, diagramas e conteúdo integral continuam nas releases versionadas. A projeção de correção dos simulados nasce do catálogo desse mesmo código, no ZIP da Lambda, e contém os IDs de questões e alternativas, gabarito, domínio e duração. O gerador e o CI verificam a imutabilidade da correção, da ordem de opções e da duração sob um ID existente. O CI também compara o catálogo com o da branch de base. Publique outro ID ao alterar esses campos e mantenha o banco anterior acessível. [Gerador da projeção](../scripts/build-learning-exam-catalog.mjs) · [Política de versões](simulados-clf-c02.md)
 
@@ -71,6 +74,8 @@ Em `attempt/create`, envie `examId`, `bankVersion`, `mode` (`study` ou `exam`), 
 Em `attempt/patch`, envie apenas os campos alterados entre `index` (a partir de zero), `answers`, `checked`, `flagged`, `timerVisible` e `contentLanguage`. `answers` substitui as seleções apenas das questões enviadas e `[]` limpa a seleção daquela questão. `checked` e `flagged` são conjuntos completos. Uma resposta já conferida em prática fica bloqueada. A API valida a versão e o prazo no servidor antes de admitir a gravação. Uma operação admitida antes do prazo pode ter sua confirmação entregue depois dele.
 
 `finalize`, `expire` e `discard` usam dados vazios. A edição vencida retorna conflito. `expire` antes do prazo retorna conflito. A leitura entrega o estado persistido e `serverTime`. Ao receber uma tentativa ativa cujo prazo já passou, o adaptador pode enviar `expire` com a versão observada. Uma finalização após o prazo usa as respostas já confirmadas, carimba a conclusão no prazo original e grava o resultado no mesmo item. Uma tentativa terminal rejeita novas alterações. O resultado contém totais, percentual, IDs de erros e desempenho por domínio, calculados com o banco fixado. A lista de tentativas é a base do histórico. Ordene por `completedAt` na apresentação. IDs distintos podem representar tentativas independentes do mesmo simulado. Se dois dispositivos iniciarem IDs diferentes, exponha a escolha de retomada sem misturar respostas.
+
+Na reconexão após o prazo, o cliente pode concluir a tentativa na revisão remota ainda ativa após conferir o relógio do servidor. O encerramento usa um comando vazio e mantém as respostas atrasadas em conflito para consulta. O resultado mostra apenas o que foi confirmado na tentativa remota. A projeção editável usa uma cópia separada do estado remoto e dos dados da fila, preservando a comparação entre as respostas locais rejeitadas e o registro confirmado.
 
 Em `flashcard/review`, avaliações `missed`, `hard` e `recalled` preservam o algoritmo atual. O servidor calcula o estado no momento da aplicação, inclusive para avaliações pendentes reenviadas depois de ficar offline, e impede a regressão do horário em relação à revisão anterior. `missed` volta a −1 e agenda dez minutos. `hard` mantém o estágio e agenda metade do intervalo, com doze horas no estágio −1. `recalled` avança pelos intervalos de 1, 3, 7, 14, 30, 60 e 90 dias, até o último estágio. O recibo e a revisão condicional impedem que a mesma avaliação avance duas vezes. [Algoritmo existente](../frontend/aws-flashcards.js)
 
@@ -87,28 +92,39 @@ Em `flashcard/review`, avaliações `missed`, `hard` e `recalled` preservam o al
 
 ## Procedimento de implantação e ativação
 
-O plano de 5 de dezembro de 2026 consultou o estado de produção com as variáveis vigentes, em `us-east-1`, sem gravá-lo. O primeiro plano com o arquivo local propunha excluir a role e a política do operador de recuperação manual. A comparação foi refeita preservando o ARN configurado na relação de confiança em produção. O plano corrigido tem **11 criações, 6 atualizações, 0 destruições e 0 substituições**. Um plano equivalente da `main` contém 1 criação e as mesmas 6 atualizações, com os mesmos valores. São diferenças preexistentes de ACM, hashes de pacotes Lambda e configuração de entrega SES. A sincronização acrescenta apenas estes dez recursos.
+A aprendizagem tem uma raiz Terraform e state próprios no backend S3 existente. O plano isolado usa a HTTP API, o stage `$default` e o authorizer Cognito existentes como dependências verificadas de leitura. Ele gerencia os dez recursos de aprendizagem. O plano acadêmico continua disponível para reconciliar ACM, SES e pacotes Lambda em uma revisão separada. [Escopo, dependências e plano Terraform](learning-terraform.md)
 
-| Área | Recursos adicionais |
-| --- | --- |
-| Armazenamento | Tabela DynamoDB de progresso, com TTL dos recibos e PITR de 35 dias |
-| Execução e acesso | Lambda ARM64, role, política da role e grupo próprio de logs |
-| HTTP API existente | Integração Lambda, duas rotas autenticadas e duas permissões de invocação limitadas ao método e caminho |
+1. Confirme a conta, a região, a revisão aprovada e o backend da raiz de aprendizagem. Revise o plano completo dessa raiz com dez criações, zero alterações nos recursos existentes e zero exclusões. Guarde o binário do plano em armazenamento privado.
+2. Após autorização do Owner, aplique somente o plano isolado revisado. Confira tabela, PITR, Lambda, integração e as duas rotas com JWT e `portal/access`. Verifique a recusa de chamadas anônimas. A API começa com gravações pausadas enquanto o item de controle estiver ausente.
+3. Depois que a correção de sessão do [PR #45](https://github.com/alric-corp/escola-da-nuvem-portal/pull/45) estiver incorporada à release aprovada, faça o QA com duas contas sintéticas, em contextos independentes. Encerre fluxos OAuth antigos e recarregue as abas de teste antes dos novos logins. Habilite as gravações da API no momento autorizado e valide a sincronização, a retomada após expiração e a pausa com uma aba já aberta.
+4. Após o QA do backend e autorização da ativação geral, defina `"learningSync": true` em `FRONTEND_CONFIG_JSON` no fluxo versionado. Use `allow_config_change`, aprove o manifesto e verifique a release ativa. A migração é por conta e mantém os dados locais até confirmar cada gravação. [Runbook de releases](../infra/FRONTEND-RELEASES.md)
 
-O ZIP de aprendizagem leva o handler, validação, persistência e projeção de correção. O pacote acadêmico continua separado. Revise as mudanças anteriores da `main` como parte da aprovação da infraestrutura. [Plano de operação do repositório](../infra/README.md)
+## Pausa e retomada de gravações
 
-1. Na revisão aprovada, confirme a conta AWS, a configuração do backend S3 e o arquivo de variáveis de produção, incluindo o operador de recuperação manual vigente. Gere e revise um plano novo com o procedimento abaixo. Trate diferenças acadêmicas ou de SES em relação ao plano de base como bloqueadoras para este rollout até a revisão do Owner. Guarde o plano em armazenamento privado.
-2. Após aprovação explícita, implante o plano de backend revisado. Confira a tabela, o PITR, a Lambda e as duas rotas com JWT e `portal/access`. Verifique que as duas rotas recusam chamada anônima e que uma conta de teste autenticada consegue ler e gravar exclusivamente seu próprio progresso. A publicação do frontend e o smoke estático não atestam essa etapa.
-3. A configuração pública omite `learningSync` por padrão e também aceita `false`. Depois de verificar o backend produtivo, defina `"learningSync": true` em `FRONTEND_CONFIG_JSON` do ambiente aprovado. Use o fluxo de publicação versionada para mudança de configuração, com `allow_config_change`, e confirme a release ativa. Valide Jornada, Flashcards e retomada de simulado com duas sessões da conta de teste. O PR preserva os quatro checks e o fluxo automático de publicação pós-merge. [Runbook de releases](../infra/FRONTEND-RELEASES.md)
+O backend consulta o item `CONTROL#CLF-C02` com `sk=WRITES` em modo consistente antes de admitir um POST autenticado. Um controle ausente, inválido ou desativado resulta em `503 learning_writes_paused`. O GET continua disponível. O navegador mantém a operação na fila e trata a pausa como indisponibilidade temporária. Cada transação de gravação verifica `enabled` e a geração lida na admissão. Uma alteração da geração corta as gravações que ainda não foram confirmadas, mesmo se a API voltar a aceitar escritas logo em seguida. Gravações já confirmadas e respostas de recibos já admitidas podem chegar ao cliente depois da pausa. [Isolamento das transações DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html#transaction-isolation)
+
+O operador precisa de acesso a `GetItem`, `PutItem` e `UpdateItem` na chave de controle da tabela de aprendizagem. A função de runtime consulta esse item e inclui a condição na transação, enquanto as gravações do controle pertencem à operação autorizada. Use o nome da tabela confirmado no plano e a região da implantação. Para inicializar um item ainda ausente, crie-o com geração 1 e bloqueio de sobrescrita.
 
 ```sh
-terraform -chdir=infra/terraform init -backend-config=backend.hcl
-terraform -chdir=infra/terraform validate
-terraform -chdir=infra/terraform plan -out=learning-full-stack.tfplan
-terraform -chdir=infra/terraform show learning-full-stack.tfplan
+learning_table=restart-portal-prod-learning
+learning_control='{"pk":{"S":"CONTROL#CLF-C02"},"sk":{"S":"WRITES"}}'
+
+aws dynamodb put-item --region us-east-1 --table-name "$learning_table"   --item '{"pk":{"S":"CONTROL#CLF-C02"},"sk":{"S":"WRITES"},"enabled":{"BOOL":false},"generation":{"N":"1"}}'   --condition-expression 'attribute_not_exists(pk)'
 ```
 
-Para rollback, publique a configuração anterior com `learningSync` omitido ou falso ou reative a release anterior compatível, pelo runbook aprovado. Preserve a tabela DynamoDB, o PITR, as versões de bancos e as chaves locais. Pausar o frontend suspende a fila. Ao reativar, as operações pendentes voltam com os mesmos UUIDs, e registros criados enquanto a sincronização esteve desligada passam pela importação e suas regras de conflito. O histórico remoto pode ficar temporariamente oculto na interface local durante a pausa. A versão anterior não precisa ler o diário da nova para conservar o progresso.
+Para pausar ou retomar, informe a geração observada e escolha `false` ou `true` conforme a operação autorizada. Em caso de disputa da geração, releia o item e confira a intenção antes de repetir.
+
+```sh
+learning_generation=$(aws dynamodb get-item --region us-east-1 --table-name "$learning_table"   --key "$learning_control" --consistent-read --query 'Item.generation.N' --output text)
+learning_enabled=false
+learning_values=$(jq -cn --arg expected "$learning_generation" --argjson enabled "$learning_enabled"   '{":expected":{N:$expected},":enabled":{BOOL:$enabled},":one":{N:"1"}}')
+
+aws dynamodb update-item --region us-east-1 --table-name "$learning_table" --key "$learning_control"   --expression-attribute-names '{"#enabled":"enabled","#generation":"generation"}'   --expression-attribute-values "$learning_values"   --condition-expression '#generation = :expected'   --update-expression 'SET #enabled = :enabled, #generation = #generation + :one'   --return-values ALL_NEW
+```
+
+Registre a nova geração e confirme a leitura consistente do item. Com uma conta sintética autenticada, envie `{}` pela rota POST e confirme `503 learning_writes_paused` durante a pausa. O mesmo corpo, com as gravações habilitadas, resulta em erro de validação antes de gravar. Na retomada, confira um comando válido dessa conta e seu reenvio com o mesmo UUID. Conserve tokens e dados pessoais fora das evidências.
+
+Para rollback, confirme primeiro a pausa na API. Em seguida, publique a configuração anterior com `learningSync` omitido ou falso ou reative a release compatível pelo workflow. As abas com a release anterior permanecem sujeitas à pausa do backend. A tabela, o PITR, as versões de bancos e as chaves locais preservam as operações para a retomada pelos mesmos UUIDs. O histórico exclusivamente remoto pode ficar temporariamente oculto na interface local. [Runbook de releases](../infra/FRONTEND-RELEASES.md)
 
 ## Operação offline e evidências
 
@@ -153,3 +169,7 @@ Hipóteses por aluno ativo em 20 dias de estudo no mês
 | 1.000 | 0,880 | 0,427 | 0,263 | 0,975 | 0,244 | 0,195 | 0,489 | 0,463 | **3,94** |
 
 Totais arredondados após a soma. O mês de importação depende da quantidade de registros locais e dos conflitos entre dispositivos. Cada registro importado segue a mesma cobrança de gravação da operação regular. O custo de backups inclui PITR contínuo. Restauração eventual tem cobrança separada de US$ 0,15 por GiB na mesma região. [Preços de backup e restauração](https://aws.amazon.com/dynamodb/pricing/)
+
+### Impacto incremental da pausa
+
+Uma mutação nova e bem-sucedida acrescenta uma leitura consistente e uma verificação transacional do item de controle, totalizando três unidades adicionais para um item de até 4 KiB. Com a tarifa de US-East (N. Virginia) de US$ 0,125 por milhão de unidades de leitura, o acréscimo de DynamoDB é US$ 0,375 por milhão de mutações novas. No cenário de 1.000 alunos com 300 mutações novas por aluno ao mês, são aproximadamente US$ 0,11 além da estimativa acima. Uma requisição barrada ou um replay de recibo faz somente a nova leitura inicial do controle. Retries ainda consomem tráfego de API e Lambda conforme o uso. O segundo state armazena um pequeno objeto versionado no bucket S3 já existente. [Preços do DynamoDB](https://aws.amazon.com/dynamodb/pricing/#on-demand-pricing)
