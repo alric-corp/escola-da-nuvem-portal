@@ -197,3 +197,196 @@ test("server time remains monotonic if the browser wall clock is changed", async
   monotonic += 50;
   assert.equal(sync.now(), 1_700_000_000_050);
 });
+
+for (const [kind, id, action, first, second] of [
+  ["favorite", "s:s3", "set", { active: true }, { active: false }],
+  ["reading", "s:s3", "set", { studied: true }, { studied: false }],
+  ["journey", "study-goals", "set", { schemaVersion: 1, category: "goal", value: { contentsPerWeek: 3 } },
+    { schemaVersion: 1, category: "goal", value: { contentsPerWeek: 5 } }],
+  ["flashcard", "fc-iam.v1", "review", { rating: "recalled" }, { rating: "missed" }],
+]) {
+  test(`${kind}: o recibo do predecessor libera a operação dependente na revisão prevista`, async (t) => {
+    let online = true;
+    let remote = makeRecord(kind, id, {}, 1);
+    const sent = [];
+    const sync = createLearningSync({
+      subject: "learner", local: storage(), online: () => online,
+      api: {
+        list: (requestedKind) => page(requestedKind === kind ? [remote] : []),
+        get: () => ({ record: remote }),
+        mutate(command) {
+          sent.push(command);
+          assert.equal(command.expectedVersion, remote.version);
+          remote = makeRecord(kind, id, command.data, remote.version + 1);
+          return ack(command, remote.version);
+        },
+      },
+    });
+    t.after(sync.stop);
+    sync.start();
+    await eventually(() => sync.status() === "synced");
+    online = false;
+    const parent = sync.enqueue({ kind, id, action, expectedVersion: sync.nextVersion(kind, id), data: first });
+    const child = sync.enqueue({ kind, id, action, expectedVersion: sync.nextVersion(kind, id), data: second });
+    assert.equal(sync.pending(kind, id)[1].afterOperationId, parent);
+    online = true;
+    sync.wake({ force: true });
+    await eventually(() => sync.status() === "synced" && sent.length === 2);
+    assert.deepEqual(sent.map(({ operationId }) => operationId), [parent, child]);
+    assert.deepEqual(remote.data, second);
+  });
+
+  test(`${kind}: a revisão concorrente não libera a operação dependente nem altera sua intenção`, async (t) => {
+    let online = true;
+    let remote = makeRecord(kind, id, {}, 1);
+    const sent = [];
+    const sync = createLearningSync({
+      subject: "learner", local: storage(), online: () => online,
+      api: {
+        list: (requestedKind) => page(requestedKind === kind ? [remote] : []),
+        get: () => ({ record: remote }),
+        mutate(command) {
+          sent.push(command);
+          if (command.expectedVersion !== remote.version) throw error(409, "version_conflict");
+          remote = makeRecord(kind, id, command.data, remote.version + 1);
+          return ack(command, remote.version);
+        },
+      },
+    });
+    t.after(sync.stop);
+    sync.start();
+    await eventually(() => sync.status() === "synced");
+    online = false;
+    const parent = sync.enqueue({ kind, id, action, expectedVersion: sync.nextVersion(kind, id), data: first });
+    sync.enqueue({ kind, id, action, expectedVersion: sync.nextVersion(kind, id), data: second });
+    const original = sync.pending(kind, id)[1].command;
+    const winner = makeRecord(kind, id, { aNewerDevice: true }, 2);
+    remote = winner;
+    online = true;
+    sync.wake({ force: true });
+    await eventually(() => sync.pending(kind, id).every(({ status }) => status === "conflict"));
+    assert.equal(sync.discardConflict(parent), true);
+    assert.deepEqual(sent.map(({ operationId }) => operationId), [parent]);
+    assert.deepEqual(remote, winner);
+    assert.deepEqual(sync.pending(kind, id)[0].command, original);
+    assert.equal(sync.pending(kind, id)[0].reason, "dependency_conflict");
+  });
+}
+
+test("um slot de predecessor ausente não confirma a operação, nem após reiniciar a fila", async (t) => {
+  const local = storage();
+  const first = createLearningSync({ subject: "learner", local, online: () => false, api: {} });
+  t.after(first.stop);
+  first.enqueue(favorite("s:s3", true));
+  const original = first.enqueue(favorite("s:s3", false, 1));
+  local.removeItem(first.pending("favorite", "s:s3")[1].after);
+  first.stop();
+  const received = [];
+  const second = createLearningSync({ subject: "learner", local, online: () => true, api: {
+    list: () => page(),
+    mutate(command) { received.push(command); },
+  } });
+  t.after(second.stop);
+  second.start();
+  await eventually(() => second.pending()[0]?.status === "conflict");
+  assert.equal(second.pending()[0].command.operationId, original);
+  assert.equal(second.pending()[0].reason, "dependency_conflict");
+  assert.deepEqual(received, []);
+});
+
+test("uma visita rebaseada é uma nova operação e não libera as dependências da operação rejeitada", async (t) => {
+  let online = true;
+  let remote = makeRecord("reading", "s:s3", { studied: true, studiedVersion: "r1", lastReadAt: 100 }, 1);
+  const sent = [];
+  const sync = createLearningSync({ subject: "learner", local: storage(), online: () => online, api: {
+    list: (kind) => page(kind === "reading" ? [remote] : []),
+    get: () => ({ record: remote }),
+    mutate(command) {
+      sent.push(command);
+      if (command.expectedVersion !== remote.version) throw error(409, "version_conflict");
+      remote = makeRecord(command.kind, command.id, { ...remote.data, ...command.data }, remote.version + 1);
+      return ack(command, remote.version);
+    },
+  } });
+  t.after(sync.stop);
+  sync.start();
+  await eventually(() => sync.status() === "synced");
+  online = false;
+  const visit = sync.enqueue({ kind: "reading", id: "s:s3", action: "set", expectedVersion: 1, data: { lastReadAt: 300 } });
+  const mark = sync.enqueue({ kind: "reading", id: "s:s3", action: "set", expectedVersion: 2, data: { studied: false } });
+  remote = makeRecord("reading", "s:s3", { studied: true, studiedVersion: "r2", lastReadAt: 200 }, 2);
+  online = true;
+  sync.wake({ force: true });
+  await eventually(() => remote.version === 3 && sync.pending().length === 1);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].operationId, visit);
+  assert.notEqual(sent[1].operationId, visit);
+  assert.equal(sync.pending()[0].command.operationId, mark);
+  assert.equal(sync.pending()[0].reason, "dependency_conflict");
+  assert.deepEqual(remote.data, { studied: true, studiedVersion: "r2", lastReadAt: 300 });
+});
+
+test("um predecessor removido por outra aba entre projeção e admissão deixa o comando em conflito", async (t) => {
+  const local = storage();
+  let online = true;
+  let remote = makeRecord("reading", "s:s3", { studied: true, studiedVersion: "r1", lastReadAt: 100 }, 1);
+  const sent = [];
+  const sync = createLearningSync({
+    subject: "learner", local, online: () => online,
+    api: {
+      list: (kind) => page(kind === "reading" ? [remote] : []),
+      get: () => ({ record: remote }),
+      mutate(command) { sent.push(command); },
+    },
+  });
+  t.after(sync.stop);
+  sync.start();
+  await eventually(() => sync.status() === "synced");
+  online = false;
+  const parent = sync.enqueue({ kind: "reading", id: "s:s3", action: "set", expectedVersion: 1, data: { lastReadAt: 200 } });
+  const expected = sync.nextVersion("reading", "s:s3");
+  assert.equal(expected, 2);
+  local.removeItem(local.key(0));
+  const winner = makeRecord("reading", "s:s3", { studied: true, studiedVersion: "r2", lastReadAt: 300 }, 2);
+  remote = winner;
+  const pending = sync.enqueue({ kind: "reading", id: "s:s3", action: "set", expectedVersion: expected, data: { studied: false } });
+  assert.notEqual(parent, pending);
+  online = true;
+  sync.wake({ force: true });
+  await eventually(() => sync.record("reading", "s:s3")?.version === 2);
+  assert.equal(sync.pending()[0].reason, "dependency_conflict");
+  assert.equal(sync.pending()[0].command.operationId, pending);
+  assert.deepEqual(sync.pending()[0].command.data, { studied: false });
+  assert.deepEqual(sent, []);
+  assert.deepEqual(remote, winner);
+});
+
+test("uma revisão projetada não escolhe arbitrariamente entre dois predecessores de abas concorrentes", async (t) => {
+  const local = storage();
+  const sync = createLearningSync({ subject: "learner", local, online: () => false, api: {} });
+  t.after(sync.stop);
+  sync.enqueue(favorite("s:ec2", true));
+  sync.enqueue(favorite("s:ec2", false));
+  assert.equal(sync.nextVersion("favorite", "s:ec2"), 1);
+  const dependent = sync.enqueue(favorite("s:ec2", true, 1));
+  const saved = sync.pending("favorite", "s:ec2").find(({ command }) => command.operationId === dependent);
+  assert.equal(saved.status, "conflict");
+  assert.equal(saved.reason, "dependency_conflict");
+  assert.equal(saved.after, undefined);
+});
+
+test("um UUID substituído no mesmo slot não toma o lugar do predecessor que a aba observou", (t) => {
+  const local = storage();
+  const sync = createLearningSync({ subject: "learner", local, online: () => false, api: {} });
+  t.after(sync.stop);
+  const original = sync.enqueue(favorite("s:ec2", true));
+  const slot = local.key(0);
+  const record = JSON.parse(local.getItem(slot));
+  record.command = { ...record.command, operationId: crypto.randomUUID(), data: { active: false } };
+  local.setItem(slot, JSON.stringify(record));
+  const dependent = sync.enqueue(favorite("s:ec2", true, 1));
+  const saved = sync.pending("favorite", "s:ec2").find(({ command }) => command.operationId === dependent);
+  assert.notEqual(record.command.operationId, original);
+  assert.equal(saved.status, "conflict");
+  assert.equal(saved.reason, "dependency_conflict");
+});

@@ -21,7 +21,7 @@ from referencing.jsonschema import DRAFT4
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 import learning
-from learning_store import RECEIPT_RETENTION_SECONDS, decode, encode
+from learning_store import RECEIPT_RETENTION_SECONDS, WRITE_CONTROL_KEY, decode, encode
 
 
 PATH = "/learning/clf-c02/progress"
@@ -76,9 +76,13 @@ class LearningIntegrationTests(unittest.TestCase):
         self.client.update_time_to_live(
             TableName=TABLE, TimeToLiveSpecification={"Enabled": True, "AttributeName": "expiresAtTtl"},
         )
+        self.set_write_control(enabled=True, generation=1)
         self.enterContext(patch.dict(os.environ, {"LEARNING_TABLE_NAME": TABLE}))
         self.enterContext(patch("learning.dynamodb", return_value=self.client))
         self.clock = self.enterContext(patch("learning.clock_ms", return_value=NOW))
+
+    def set_write_control(self, **fields):
+        self.client.put_item(TableName=TABLE, Item=encode({**WRITE_CONTROL_KEY, **fields}))
 
     def schema(self, method, suffix, value):
         pointer = PATH.replace("/", "~1")
@@ -122,6 +126,78 @@ class LearningIntegrationTests(unittest.TestCase):
         self.invoke(call("GET", query={"kind": "favorite"}, subject=""), 401)
         self.invoke(call("GET", query={"kind": "favorite"}, scope="openid"), 403)
         self.invoke({"routeKey": f"GET {PATH}"}, 401)
+
+    def test_missing_or_invalid_write_control_defaults_to_paused_after_authorization(self):
+        change = command("favorite", "service:s3", "set", {"active": True})
+        self.client.delete_item(TableName=TABLE, Key=encode(WRITE_CONTROL_KEY))
+        self.assertEqual(self.post(change, 503), {"error": "learning_writes_paused"})
+        self.invoke({"routeKey": f"POST {PATH}"}, 401)
+        self.invoke(call("POST", payload=change, scope="openid"), 403)
+        invalid = (
+            {},
+            {"enabled": "true", "generation": 1},
+            {"enabled": True, "generation": True},
+            {"enabled": True, "generation": 0},
+            {"enabled": True, "generation": "1"},
+        )
+        with patch.object(self.client, "transact_write_items") as transact:
+            for control in invalid:
+                with self.subTest(control=control):
+                    self.set_write_control(**control)
+                    self.assertEqual(self.post(change, 503), {"error": "learning_writes_paused"})
+            transact.assert_not_called()
+        self.get("favorite", change["id"], 404)
+
+    def test_pause_keeps_reads_and_receipts_and_resumes_with_original_operation_ids(self):
+        card = "recall-s3.v1"
+        review = command("flashcard", card, "review", {"rating": "recalled"})
+        first = self.post(review)
+        change = command("flashcard", card, "review", {"rating": "hard"}, first["version"])
+        initial = self.get("flashcard", card)
+        self.set_write_control(enabled=False, generation=2)
+
+        self.assertEqual(self.post(review, 503), {"error": "learning_writes_paused"})
+        self.assertEqual(self.post(change, 503), {"error": "learning_writes_paused"})
+        self.assertEqual(self.get("flashcard", card), initial)
+        listing = self.invoke(call("GET", {"kind": "flashcard"}))
+        self.assertEqual(listing["items"], [initial["record"]])
+
+        self.set_write_control(enabled=True, generation=3)
+        self.assertEqual(self.post(review), first)
+        accepted = self.post(change)
+        self.assertEqual(self.post(change), accepted)
+        saved = self.get("flashcard", card)["record"]
+        self.assertEqual((saved["version"], saved["data"]["count"]), (2, 2))
+
+    def test_generation_change_blocks_a_transaction_admitted_before_pause_even_after_resume(self):
+        transact = self.client.transact_write_items
+
+        for resumed in (False, True):
+            with self.subTest(resumed=resumed):
+                generation = 10 if resumed else 1
+                self.set_write_control(enabled=True, generation=generation)
+                favorite = command("favorite", f"service:s3-{generation}", "set", {"active": True})
+
+                def pause_during_call(**args):
+                    self.set_write_control(enabled=False, generation=generation + 1)
+                    if resumed:
+                        self.set_write_control(enabled=True, generation=generation + 2)
+                    return transact(**args)
+
+                with patch.object(self.client, "transact_write_items", side_effect=pause_during_call):
+                    self.assertEqual(self.post(favorite, 503), {"error": "learning_writes_paused"})
+                self.get("favorite", favorite["id"], 404)
+                receipt = self.client.get_item(
+                    TableName=TABLE, ConsistentRead=True, Key=encode({
+                        "pk": "USER#student-1#CERT#CLF-C02", "sk": f"op#{favorite['operationId']}",
+                    }),
+                )
+                self.assertNotIn("Item", receipt)
+                if not resumed:
+                    self.set_write_control(enabled=True, generation=generation + 2)
+                ack = self.post(favorite)
+                self.assertEqual(ack["version"], 1)
+                self.assertEqual(self.post(favorite), ack)
 
     def test_dual_device_race_allows_one_revision_and_replays_an_identical_winner(self):
         record_id = "service:s3"

@@ -56,3 +56,45 @@ test("switching accounts in the same browser fences the previous pending queue; 
   assert.equal(saved.session, null);
   assert.deepEqual(saved.pending, localQueues);
 });
+
+test("uma aba antiga conserva a operação durante a pausa do backend e retoma com o mesmo recibo", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "writes-pause";
+  const { page: old } = await fixture.open(subject, ec2);
+  await waitFor(async () => await status(old).textContent() === "Sincronizado");
+  await fixture.control({ writesEnabled: false });
+
+  const next = await fixture.context(subject);
+  await next.route("**/config.json", (route) => route.fulfill({ json: { apiUrl: fixture.origin, learningSync: false } }));
+  const newer = await next.newPage();
+  await newer.goto(fixture.origin + "/" + ec2);
+  await newer.locator('[data-study-reading="favorite"]').waitFor();
+  assert.equal(await status(newer).count(), 0);
+
+  await old.locator('[data-study-reading="favorite"][aria-pressed="false"]').click();
+  await waitFor(async () => await status(old).textContent() === "Sincronização indisponível");
+  const recent = await waitFor(async () => (await fixture.control()).requests.find((entry) =>
+    entry.method === "POST" && entry.kind === "favorite" && entry.status === 503));
+  assert.equal(recent.error, "learning_writes_paused");
+  const read = await fixture.api(subject, { kind: "favorite", id: "s:ec2" });
+  assert.equal(read.status, 404);
+  assert.equal((await fixture.api(subject, { kind: "reading", id: "s:ec2" })).status, 200);
+
+  const saved = await old.evaluate(async () =>
+    (await import("/learning-sync.js")).learningSession().pending("favorite", "s:ec2")[0]);
+  assert.equal(saved.status, "queued");
+  assert.equal(saved.command.operationId, recent.operationId);
+  await fixture.control({ writesEnabled: true });
+  await old.getByRole("button", { name: "Atualizar", exact: true }).click();
+  await waitFor(async () => await status(old).textContent() === "Sincronizado");
+  const result = (await fixture.api(subject, { kind: "favorite", id: "s:ec2" })).body.record;
+  assert.equal(result.data.active, true);
+  assert.equal(result.version, 1);
+  const replay = await fixture.api(subject, null, saved.command);
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.operationId, saved.command.operationId);
+  assert.equal(replay.body.version, result.version);
+  const messages = (await fixture.control()).requests.filter(({ method, kind }) => method === "POST" && kind === "favorite");
+  assert.ok(messages.some(({ status }) => status === 200));
+  assert.ok(messages.every(({ operationId }) => operationId === saved.command.operationId));
+});

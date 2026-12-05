@@ -60,6 +60,8 @@ paths:
         Para atualizar, use a revisão lida no servidor. Ao receber 409, consulte o estado
         atual antes de reconciliar. Reenvie a mesma operação em caso de erro transitório ou
         resposta perdida. A ordem de chegada das respostas não determina a revisão atual.
+        A pausa operacional mantém as leituras disponíveis. Durante a pausa ou se o controle
+        mudar antes da transação, preserve a operação pendente e reenvie o mesmo UUID e conteúdo.
       tags: [learning]
       security: [{ PortalJwt: [] }]
       x-portal-authorization-scopes: [portal/access]
@@ -101,7 +103,7 @@ paths:
         '429': { $ref: ../components/responses.yaml#/TooManyRequests }
         '500': { $ref: '#/responses/LearningFailure' }
         '502': { $ref: ../components/responses.yaml#/BadGateway }
-        '503': { $ref: '#/responses/LearningRetry' }
+        '503': { $ref: '#/responses/LearningWriteRetry' }
         '504': { $ref: ../components/responses.yaml#/GatewayTimeout }
 responses:
   InvalidLearningRequest:
@@ -122,3 +124,18 @@ responses:
       application/json:
         schema:
           $ref: ../components/learning.yaml#/LearningError
+  LearningWriteRetry:
+    description: >
+      Gravações temporariamente pausadas ou controle alterado durante a operação
+      (learning_writes_paused), ou falha transitória de persistência (storage_unavailable).
+      A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [error]
+          properties:
+            error:
+              type: string
+              enum: [learning_writes_paused, storage_unavailable]

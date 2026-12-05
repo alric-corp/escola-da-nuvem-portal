@@ -119,8 +119,9 @@ def read_progress(event, store):
 
 
 def write_progress(event, store):
+    generation = store.write_generation()
     require(not event.get("queryStringParameters"), "invalid_data")
-    return store.mutate(command_from(event), clock_ms)
+    return store.mutate(command_from(event), clock_ms, generation)
 
 
 def handler(event, context):
