@@ -181,7 +181,7 @@ test("Dica e idioma na prática mantêm foco, alternativas, marcação e cronôm
       window.displayNodes = ["#practice-language", "#practice-clock", "#practice-option-A", "#practice-question-title", "#practice-menu-toggle"]
         .map((selector) => [selector, document.querySelector(selector)]);
     });
-    await prompt.focus();
+    await page.getByRole("button", { name: "Revisar e concluir tentativa", exact: true }).focus();
     await page.keyboard.press("Tab");
     assert.ok(await hint.evaluate((button) => button === document.activeElement && button.matches(":focus-visible")));
     await page.keyboard.press("Space");
@@ -374,7 +374,7 @@ test("controles bilíngues refluem no celular com contraste e texto ampliado", a
       assert.equal(metrics.weight, metrics.inheritedWeight);
       if (options.width === 390) {
         if (process.env.PRACTICE_EVIDENCE)
-          await page.locator(".practice-attempt-meta").evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+          await page.locator(".practice-attempt-header").evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
         await evidence(page, "language-mobile", { fullPage: false });
       }
       assert.deepEqual(c.errors, []);
@@ -644,7 +644,7 @@ test("links diretos, reload e voltar recuperam o nível correto e recusam rotas 
       await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: badPath }));
       await page.getByRole("heading", { name: screen, exact: true }).waitFor();
       assert.equal(await page.getByText(info, { exact: true }).isVisible(), true);
-      assert.equal(await page.locator("#practice-setup, .practice-attempt-meta").count(), 0);
+      assert.equal(await page.locator("#practice-setup, .practice-attempt-header").count(), 0);
       const expected = {
         "Fácil": [easyExam, secondEasyExam, thirdEasyExam, fourthEasyExam, fifthEasyExam, sixthEasyExam],
         "Muito difícil": [veryHardExam, secondVeryHardExam, thirdVeryHardExam, fourthVeryHardExam, fifthVeryHardExam, sixthVeryHardExam],
@@ -1003,6 +1003,51 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
     assert.deepEqual((await saved(page)).current.questionIds, next.questionIds);
     assert.deepEqual(c.calls.slice(calls.length), ["GET /api/me", "GET /api/cohorts"]);
     assert.deepEqual(c.errors, []); assert.deepEqual(c.external, []);
+  } finally { await c.close(); }
+});
+
+test("a sequência de Tab alcança seleção, confirmação, avanço e explicação sem encobrir o foco no celular", async () => {
+  const c = await open({ width: 390, height: 844 }), { page } = c;
+  const focused = page.locator(":focus");
+  const tab = async () => {
+    await page.keyboard.press("Tab");
+    assert.ok(await focused.evaluate((item) => {
+      return [...item.getClientRects()].some(({ left, right, top, bottom }) => {
+        const x = (Math.max(0, left) + Math.min(right, innerWidth)) / 2;
+        const y = (Math.max(0, top) + Math.min(bottom, innerHeight)) / 2;
+        const visible = document.elementFromPoint(x, y);
+        return visible && (item.contains(visible) || visible.contains(item));
+      });
+    }), `Foco encoberto em ${await focused.evaluate((item) => item.id || item.textContent)}`);
+  };
+  try {
+    await startStudy(page);
+    await page.getByRole("heading", { level: 1, name: "Questão 1 de 10" }).waitFor();
+    await page.locator("#practice-menu-toggle").focus();
+    for (const expected of ["practice-show-time", "home", "request-finish", "practice-hint", "practice-language", "flag", "practice-option-A"]) {
+      await tab();
+      assert.equal(await focused.evaluate((item) => item.id || item.dataset.practiceAction), expected);
+    }
+    await page.keyboard.press("Space");
+    await tab();
+    assert.equal(await focused.getAttribute("id"), "practice-option-B");
+    await page.keyboard.press("Space");
+    await tab();
+    assert.equal(await focused.getAttribute("id"), "practice-check-answer");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Resposta correta", exact: true }).waitFor();
+    assert.equal(await page.locator("#practice-selection-hint").count(), 0);
+    assert.equal(await page.locator(".practice-question").getAttribute("data-practice-item"), "1");
+    assert.equal(await focused.getAttribute("id"), "practice-explanation");
+    await tab();
+    assert.equal(await focused.innerText(), "Próxima questão");
+    await tab();
+    assert.equal(await focused.evaluate((item) => item.closest(".practice-option-references") !== null), true);
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { level: 1, name: "Questão 2 de 10" }).waitFor();
+    assert.equal(await focused.getAttribute("id"), "practice-question-title");
+    assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
 
