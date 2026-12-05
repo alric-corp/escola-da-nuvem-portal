@@ -1,5 +1,6 @@
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
+import { learningSession } from "../learning-sync.js";
 import { flashStoragePrefix } from "../aws-flashcards-storage.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
@@ -31,12 +32,18 @@ const browserStorage = (key) => {
 function context() {
   if (!allowed() || !reader.module) return null;
   const owner = state.me.userId || state.me.email;
+  const sync = demo || !state.me.userId ? null : learningSession(state.me.userId);
   if (!account || account.owner !== owner) {
-    const store = reader.module.createStudyJourneyStorage({
+    account = { owner, versions: new Map(), filters: { ...defaults }, feedback: "", visit: "", draft: null,
+      refreshAt: Infinity, now: 0 };
+  }
+  if (!account.store || account.sync !== sync) {
+    account.sync = sync;
+    account.store = reader.module.createStudyJourneyStorage({
       ownerId: owner, certificationId, local: browserStorage("localStorage"), locks: navigator.locks,
-      memoryOnly: demo || !state.me.userId,
+      memoryOnly: demo || !state.me.userId, contentVersions: account.versions, sync,
+      clock: () => sync?.now() ?? Date.now(),
     });
-    account = { owner, store, filters: { ...defaults }, feedback: "", visit: "", draft: null, refreshAt: Infinity, now: 0 };
   }
   return account;
 }
@@ -71,28 +78,37 @@ export function content() {
       '<p role="alert">A jornada está indisponível. Tente carregar novamente.</p><button type="button" class="button secondary" data-study-retry>Tentar novamente</button>' :
       '<p role="status">Carregando seu progresso…</p>'}
   </div>`;
-  const now = Date.now();
+  const now = current.sync?.now() ?? Date.now();
+  for (const [key, { studyVersion }] of panel.module.journeyContent) {
+    if (studyVersion) current.versions.set(key, studyVersion);
+  }
   const progress = current.store.read();
   const models = studyPracticeModels(certificationId);
   const flashcards = cachedFlashcards(state.me, certificationId) ?? panel.module.storedFlashcardSnapshot({
     me: state.me, certificationId, local: browserStorage("localStorage"), session: browserStorage("sessionStorage"),
-    locks: navigator.locks, memoryOnly: demo || !state.me.userId,
+    locks: navigator.locks, memoryOnly: demo || !state.me.userId, sync: current.sync,
   });
   const tomorrow = new Date(now);
   tomorrow.setHours(24, 0, 0, 0);
   current.now = now;
-  current.refreshAt = Math.min(tomorrow.getTime(), ...[...models.values()].flatMap(({ current }) =>
-    current && !current.completedAt && current.deadline > now ? [current.deadline] : []),
-  ...[...flashcards.progress.values()].flatMap(({ dueAt }) => dueAt > now ? [dueAt] : []));
+  current.refreshAt = Math.min(tomorrow.getTime(), ...[...models.values()].flatMap(({ current, activeAttempts }) =>
+    (activeAttempts ?? [current]).flatMap((attempt) =>
+      attempt && !attempt.completedAt && attempt.deadline > now ? [attempt.deadline] : [])),
+  ...[...(flashcards?.progress?.values() ?? [])].flatMap(({ dueAt }) => dueAt > now ? [dueAt] : []));
   const hasHistory = [...models.values()].some(({ history }) => history.length);
+  const attemptsKnown = !current.sync || current.sync.hasLoaded("attempt") ||
+    [...models.values()].some(({ current, activeAttempts, history }) => current || activeAttempts?.length || history.length);
+  const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
+    (current.sync.hasLoaded("reading") && current.sync.hasLoaded("favorite"));
   const model = panel.module.buildStudyJourney({
     certification: practiceCertificationById(certificationId),
     exams: practiceExamsFor(certificationId), levels: practiceLevels, models,
     content: panel.module.journeyContent, learning: hasHistory ? learningForJourney() : null,
-    flashcards, progress, filters: current.filters, now,
+    flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown,
   });
   return reader.module.studyJourneyPage(model, {
-    filters: current.filters, status: current.feedback, storageWarning: current.store.warning(), goalsRevision: progress.goalsRevision,
+    filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
+    goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync),
   });
 }
 
@@ -100,11 +116,19 @@ function readingSlot() {
   return allowed() && state.view === "aws-library" ? $(".aws-library-page [data-study-content]") : null;
 }
 
-function paintReading(slot, current, status = "") {
+function localOnlyMessage(store) {
+  return store.warning()
+    ? "A alteração fica nesta aba até o fim da sessão. A fila de sincronização está indisponível."
+    : "A alteração fica neste dispositivo. A fila de sincronização está indisponível.";
+}
+
+function paintReading(slot, current) {
   const ref = slot.dataset.studyContent;
+  const status = current.readingFeedback?.ref === ref ? current.readingFeedback.message : "";
+  if (slot.dataset.studyVersion) current.versions.set(ref, slot.dataset.studyVersion);
   const item = current.store.read().contents[ref];
   const focused = slot.contains(document.activeElement) ? document.activeElement.id : "";
-  slot.innerHTML = reader.module.readingActions({ ref, studied: !!item?.studiedAt, favorite: !!item?.favorite,
+  slot.innerHTML = reader.module.readingActions({ ref, studied: !!(item?.studied || item?.studiedAt), favorite: !!item?.favorite,
     available: true, storageWarning: current.store.warning(), status });
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }
@@ -118,7 +142,10 @@ export function syncDom() {
   }
   const slot = readingSlot();
   if (!slot) {
-    if (account) account.visit = "";
+    if (account) {
+      account.visit = "";
+      account.readingFeedback = null;
+    }
     return;
   }
   if (!reader.module) return void load(reader);
@@ -127,6 +154,7 @@ export function syncDom() {
   const ref = slot.dataset.studyContent;
   if (current.visit !== ref) {
     current.visit = ref;
+    current.readingFeedback = null;
     current.store.visit(ref);
   }
 }
@@ -139,12 +167,18 @@ export async function markReading(button) {
   const ref = slot.dataset.studyContent;
   const favorite = button.dataset.studyReading === "favorite";
   button.disabled = true;
-  await (favorite ? current.store.setFavorite(ref, value) : current.store.setStudied(ref, value));
+  const { status } = await (favorite ? current.store.setFavorite(ref, value) : current.store.setStudied(ref, value));
   const visible = readingSlot();
   if (context() !== current || visible?.dataset.studyContent !== ref) return;
-  const status = favorite ? (value ? "Adicionado aos favoritos." : "Removido dos favoritos.") :
-    (value ? "Conteúdo marcado como estudado." : "Marcação de estudo removida.");
-  paintReading(visible, current, status);
+  let message = "Não foi possível registrar a alteração.";
+  if (status === "local-only") message = localOnlyMessage(current.store);
+  else if (status === "saved") {
+    if (current.sync) message = "Alteração registrada neste dispositivo.";
+    else if (favorite) message = value ? "Adicionado aos favoritos." : "Removido dos favoritos.";
+    else message = value ? "Conteúdo marcado como estudado." : "Marcação de estudo removida.";
+  }
+  current.readingFeedback = { ref, message };
+  paintReading(visible, current);
   document.getElementById(button.id)?.focus({ preventScroll: true });
 }
 
@@ -173,16 +207,28 @@ export async function saveGoals(form) {
   }
   const submit = form.querySelector('button[type="submit"]');
   if (submit) submit.disabled = true;
-  const { status } = await current.store.saveGoals(goals, Number(values.goalsRevision));
+  const revision = current.sync ? values.goalsRevision : Number(values.goalsRevision);
+  const { status } = await current.store.saveGoals(goals, revision);
   if (context() !== current || !active()) return;
   current.draft = null;
-  current.feedback = status === "saved" ? "Metas atualizadas." :
-    status === "stale" ? "As metas mudaram em outra aba. Confira os valores atualizados." : "Não foi possível salvar as metas.";
+  if (status === "local-only") current.feedback = localOnlyMessage(current.store);
+  else if (status === "saved") current.feedback = current.sync ? "Metas registradas neste dispositivo." : "Metas atualizadas.";
+  else if (status === "stale") current.feedback = current.sync
+    ? "As metas mudaram desde que você abriu o formulário. Confira os valores atualizados."
+    : "As metas mudaram em outra aba. Confira os valores atualizados.";
+  else current.feedback = "Não foi possível salvar as metas.";
   render();
 }
 
 export function refresh() {
   if (active()) render();
+}
+
+export function syncChanged() {
+  if (active()) return refresh();
+  const slot = readingSlot();
+  const current = context();
+  if (slot && current) paintReading(slot, current);
 }
 
 export function onStorage(key) {
@@ -198,6 +244,6 @@ export function onStorage(key) {
 }
 
 export function tick() {
-  const now = Date.now();
+  const now = account?.sync?.now() ?? Date.now();
   if (active() && account && (now >= account.refreshAt || now < account.now)) refresh();
 }

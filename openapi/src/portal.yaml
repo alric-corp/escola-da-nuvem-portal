@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Escola da Nuvem Portal API
-  version: 1.0.0
+  version: 1.1.0
   description: Contrato HTTP das rotas publicadas do portal. API-1 caracteriza o runtime existente;
     validação e autorização de negócio permanecem no backend.
 tags:
@@ -11,6 +11,7 @@ tags:
   - name: reminders
   - name: import
   - name: feedback
+  - name: learning
 paths:
   /access-request:
     $ref: ./domains/access.yaml#/paths/~1access-request
@@ -68,6 +69,8 @@ paths:
     $ref: ./domains/feedback.yaml#/paths/~1feedback~1{feedbackId}~1attachments~1{attachmentId}
   /feedback/{feedbackId}/attachments/{attachmentId}/complete:
     $ref: ./domains/feedback.yaml#/paths/~1feedback~1{feedbackId}~1attachments~1{attachmentId}~1complete
+  /learning/clf-c02/progress:
+    $ref: ./domains/learning.yaml#/paths/~1learning~1clf-c02~1progress
   /me:
     $ref: ./domains/access.yaml#/paths/~1me
   /requests:

@@ -32,17 +32,17 @@ const practicePrompts = new Set(practiceExams.flatMap(({ questions }) => questio
 
 export function buildFlashcards(rows = [...services, ...concepts, ...depth], { requireCoverage = true } = {}) {
   const content = new Map([
-    ...certification.services.map(({ slug, name, category, aliases, officialLinks }) => [
-      `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks },
+    ...certification.services.map(({ slug, name, category, aliases, officialLinks, studyVersion }) => [
+      `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks, studyVersion },
     ]),
-    ...fundamentals.map(({ id, title, english, aliases, services, references }) => [
+    ...fundamentals.map(({ id, title, english, aliases, services, references, studyVersion }) => [
       `f:${id}`, { name: title, path: `${certRoot}/fundamentos/${id}`, category: serviceCategory.get(services[0]) || "general",
-        aliases: [english, ...(aliases ?? [])], sources: references },
+        aliases: [english, ...(aliases ?? [])], sources: references, studyVersion },
     ]),
     ...comparisons.map((group) => [
       `c:${group.id}`, { name: group.title, path: comparisonPath(group), category: comparisonCategories[group.category],
         aliases: group.participants.map(({ label }) => label),
-        sources: group.sources.map(([label, url]) => ({ label, url })) },
+        sources: group.sources.map(([label, url]) => ({ label, url })), studyVersion: group.studyVersion },
     ]),
   ]);
   const ids = new Set(), prompts = new Set(), counts = new Map();
@@ -75,7 +75,9 @@ export function buildFlashcards(rows = [...services, ...concepts, ...depth], { r
   });
   const missing = [...content.keys()].filter((ref) => !counts.has(ref));
   if (requireCoverage && missing.length) throw new Error(`Conteúdos sem cartão: ${missing.join(", ")}`);
-  const references = Object.fromEntries([...content].map(([ref, { name, path }]) => [ref, { name, path, count: counts.get(ref) || 0 }]));
+  const references = Object.fromEntries([...content].map(([ref, { name, path, studyVersion }]) => [
+    ref, { name, path, count: counts.get(ref) || 0, ...(studyVersion ? { studyVersion } : {}) },
+  ]));
   const categories = certification.categories.map(({ id, name }) => ({ id, name }));
   if (cards.some(({ category }) => category === "general")) categories.push({ id: "general", name: "Conceitos transversais" });
   const domains = fundamentalDomains.map(({ id, title }) => ({ id, name: title }));

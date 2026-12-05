@@ -33,7 +33,8 @@ export async function frontendRoutes(url = new URL("frontend/api.js", root)) {
         const parameters = args[1].split(",").map((s) => s.trim()).filter(Boolean);
         const inputs = parameters.map((parameter) => {
           if (parameter === "body" || parameter === "filters") return {};
-          if (parameter === "cursor") return undefined;
+          if (parameter === "cursor" || parameter === "options") return undefined;
+          if (group === "learning" && ["kind", "id"].includes(parameter)) return "attempt";
           assert(["code", "userId", "feedbackId", "attachmentId"].includes(parameter), "Review new API argument: " + parameter);
           // The public dispatcher/Terraform name is id; the existing JS argument is feedbackId.
           const publicName = group === "adminFeedback" && name === "setStatus" && parameter === "feedbackId" ? "id" : parameter;
@@ -55,7 +56,8 @@ export async function frontendRoutes(url = new URL("frontend/api.js", root)) {
 }
 
 export function backendRoutes(path = new URL("backend/portal.py", root)) {
-  const result = spawnSync("python3", [fileURLToPath(new URL("backend_routes.py", import.meta.url)), fileURLToPath(path)], { encoding: "utf8" });
+  const result = spawnSync("python3", [fileURLToPath(new URL("backend_routes.py", import.meta.url)), fileURLToPath(path),
+    fileURLToPath(new URL("backend/learning.py", root))], { encoding: "utf8" });
   assert.equal(result.status, 0, "Backend route extraction failed:\n" + result.stderr);
   return JSON.parse(result.stdout).map((route) => ({ ...route, signature: signature(route.method, route.path) }));
 }

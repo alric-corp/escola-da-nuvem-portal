@@ -2,7 +2,7 @@ import { state } from "../state.js";
 import { demo, e, heading, icon } from "../ui.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { practiceBreadcrumbs, practiceCatalogPage } from "../practice-catalog.js";
-import { formatRemaining, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
+import { formatRemaining, practiceOptions, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers, timeLimitFor } from "../practice.js";
 import { isOfficialReference } from "../practice-exams/question.js";
 import { questionContent } from "../practice-exams/localization.js";
 
@@ -48,20 +48,36 @@ const questionNote = (content) => content.note ?
   `<p class="practice-content-note" data-practice-question-note lang="${content.lang}">${e(content.note)}</p>` : "";
 
 function confirmation(ui, result) {
-  if (!ui.confirm) return "";
+  if (!["discard", "finish"].includes(ui.confirm)) return "";
   const discard = ui.confirm === "discard";
   return `<section class="practice-confirm" aria-labelledby="practice-confirm-title"><h2 id="practice-confirm-title" tabindex="-1">${discard ? "Descartar esta tentativa?" : "Concluir a tentativa?"}</h2><p>${discard ? "As respostas desta tentativa serão descartadas. Seu histórico de tentativas concluídas será preservado." : `${result.unanswered} de ${result.total} questões estão sem uma resposta completa. Questões incompletas contam como erro; não há crédito parcial.`}</p><div class="practice-actions">${button(discard ? "discard" : "finish", discard ? "Descartar tentativa" : "Concluir e ver resultado", "primary")}${button("cancel", "Continuar respondendo")}</div></section>`;
 }
+function remaining(ui, attempt) {
+  return formatRemaining(remainingSeconds(attempt, attempt.syncVersion ? ui.sync?.now() : Date.now()));
+}
+
+function resumeActions(ui, active) {
+  if (active.length > 1) return `<section class="practice-section" aria-labelledby="practice-resume-title"><h2 id="practice-resume-title">Escolha uma tentativa para continuar</h2>
+    <ol class="practice-history">${active.map((attempt, index) => `<li><div><strong>${modeLabel(attempt)} · ${date(attempt.startedAt)} (Brasília)</strong><span>Questão ${attempt.index + 1} de ${attempt.questionIds.length}${attempt.deadline ? ` · até ${date(attempt.deadline)}` : " · Sem limite de tempo"}${attempt.localOnly ? " · Neste navegador" : ""}</span></div>
+    ${button("resume", `Continuar tentativa ${index + 1}`, "primary", attempt.id)}</li>`).join("")}</ol></section>`;
+  const attempt = active[0];
+  if (!attempt) return `<div class="practice-launch">${button("setup", ui.model.history.length ? "Refazer simulado" : "Iniciar simulado", "primary")}</div>`;
+  const time = attempt.deadline ? attempt.timerVisible === false ? "Tempo oculto. A contagem continua." : `${remaining(ui, attempt)} restantes` : "Sem limite de tempo";
+  const resumeValue = ui.sync ? attempt.id : "";
+  return `<section class="practice-resume" aria-labelledby="practice-resume-title"><div><h2 id="practice-resume-title">Você tem uma tentativa em andamento</h2><p>${modeLabel(attempt)} · ${practiceResult(attempt).answered} de ${attempt.questionIds.length} questões respondidas · ${time}${attempt.localOnly ? " · Neste navegador" : ""}.</p></div>
+    <div class="practice-actions">${button("resume", "Continuar simulado", "primary", resumeValue)}${!attempt.transitionPending ? button("request-discard", "Descartar tentativa", "secondary", resumeValue) : ""}</div></section>${confirmation(ui, practiceResult(attempt))}`;
+}
+
 function examPage(ui) {
-  const active = ui.model.current && !ui.model.current.completedAt ? ui.model.current : null;
+  const active = ui.model.activeAttempts || (ui.model.current && !ui.model.current.completedAt ? [ui.model.current] : []);
   const { exam, certification, level } = ui.route, { domains } = certification, questions = exam.questions;
   const guide = certification.guideUrl && isOfficialReference({ title: certification.title, url: certification.guideUrl });
   return `${heading([certification.code, level.title].filter(Boolean).map(e).join(" · "), e(exam.title), e(exam.description))}
     <dl class="practice-facts"><div><dt>Questões neste simulado</dt><dd>${questions.length} <span>questões</span></dd></div><div><dt>Conteúdo</dt><dd>${new Set(questions.map(({ domain }) => domain)).size} <span>domínios</span></dd></div><div><dt>Tempo padrão</dt><dd>${exam.minutes} <span>minutos</span></dd></div></dl>
-    ${active ? `<section class="practice-resume" aria-labelledby="practice-resume-title"><div><h2 id="practice-resume-title">Você tem uma tentativa em andamento</h2><p>${modeLabel(active)} · ${practiceResult(active).answered} de ${active.questionIds.length} questões respondidas${active.deadline ? active.timerVisible === false ? " · Tempo oculto. A contagem continua." : ` · ${formatRemaining(remainingSeconds(active))} restantes` : " · Sem limite de tempo"}.</p></div><div class="practice-actions">${button("resume", "Continuar simulado", "primary")}${button("request-discard", "Descartar tentativa")}</div></section>${confirmation(ui, practiceResult(active))}`
-      : `<div class="practice-launch">${button("setup", ui.model.history.length ? "Refazer simulado" : "Iniciar simulado", "primary")}</div>`}
+    ${resumeActions(ui, active)}
+    ${ui.waitingStart?.map(({ command }) => `<p class="practice-content-note">Uma nova tentativa aguarda confirmação. ${button("wait-for-attempt", "Ver início pendente", "secondary", command.id)}</p>`).join("") || ""}
     <section class="practice-section" aria-labelledby="practice-domains-title"><h2 id="practice-domains-title">O que você vai praticar</h2><ul class="practice-domains">${domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${questions.filter((question) => question.domain === domain.id).length} questões no banco</span></div>${Number.isFinite(domain.weight) ? `<span>${domain.weight}% <small>do exame oficial</small></span>` : ""}</li>`).join("")}</ul>${guide ? `<a class="text-link" href="${e(certification.guideUrl)}" target="_blank" rel="noopener noreferrer">Ver guia oficial ${e(certification.code)} (abre em nova aba)</a>` : ""}</section>
-    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => { const result = practiceResult(attempt); return `<li><div><strong>${modeLabel(attempt)} · ${result.correct}/${result.total} acertos (${result.percent}%)</strong><span>${date(attempt.completedAt)} · Brasília · ${timeLabel(timeLimitFor(attempt), exam.minutes)}${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`; }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
+    <section class="practice-section" aria-labelledby="practice-history-title"><h2 id="practice-history-title">Suas tentativas</h2>${ui.model.history.length ? `<ol class="practice-history">${ui.model.history.map((attempt) => { const result = practiceResult(attempt); return `<li><div><strong>${modeLabel(attempt)} · ${result.correct}/${result.total} acertos (${result.percent}%)</strong><span>${date(attempt.completedAt)} · Brasília · ${timeLabel(timeLimitFor(attempt), exam.minutes)}${attempt.timedOut ? " · Tempo encerrado" : ""}</span></div>${button("open-result", "Ver resultado", "secondary", attempt.id)}</li>`; }).join("")}</ol>` : `<p>Suas tentativas concluídas aparecerão aqui, com o resultado por domínio e as questões para revisar.</p>`}<p class="practice-storage">${demo ? "Na demonstração, o progresso fica apenas na memória desta página." : ui.sync ? "As tentativas confirmadas fazem parte do histórico desta conta." : "Até 20 tentativas são salvas neste navegador para esta conta."}</p></section>`;
 }
 function setupPage(ui) {
   const { exam, certification } = ui.route;
@@ -86,7 +102,9 @@ function setupPage(ui) {
       </fieldset>
       <section class="practice-custom-settings" aria-labelledby="practice-custom-title"${setup.mode === "study" && !setup.questionIds ? "" : " hidden"}><h2 id="practice-custom-title">Questões da prática</h2><div class="practice-fields"><label for="practice-domain">Domínio<select id="practice-domain" name="domain" data-practice-setting="domain"><option value="all"${setup.domain === "all" ? " selected" : ""}>Todos os domínios</option>${domains.map((domain) => `<option value="${e(domain.id)}"${setup.domain === domain.id ? " selected" : ""}>${e(domain.title)}</option>`).join("")}</select></label><label for="practice-count">Quantidade de questões<select id="practice-count" name="count" data-practice-setting="count">${[["10", "Até 10 questões"], ["20", "Até 20 questões"], ["all", "Todas as disponíveis"]].map(([value, label]) => `<option value="${value}"${setup.count === value ? " selected" : ""}>${label}</option>`).join("")}</select></label></div><label class="practice-checkbox"><input id="practice-shuffle" name="shuffle" type="checkbox" data-practice-setting="shuffle"${setup.shuffle ? " checked" : ""}> Embaralhar questões</label></section>
       <p class="practice-setup-summary" role="status">${count} questões · ${modeLabel(setup)} · ${timeLabel(minutes, standard)}</p>
-      ${button("start", setup.mode === "exam" ? "Iniciar exame" : "Iniciar prática", "primary", "", count ? "" : "disabled")}
+      ${button("start", setup.mode === "exam" ? "Iniciar exame" : "Iniciar prática", "primary", "", `${count ? "" : "disabled "}${ui.sync ? "data-practice-sync-start" : ""}`)}
+      ${ui.sync ? `<p>Você também pode começar uma tentativa local e sincronizá-la quando a conexão voltar.</p>
+        ${button("start-local", "Iniciar neste navegador", "secondary", "", count ? "" : "disabled")}` : ""}
     </form>`;
 }
 function answerSummary(attempt, question) {
@@ -119,7 +137,7 @@ export function alternativeCard(question, option, selected, { graded = false, in
 }
 function explanations(attempt, question, content) {
   const selected = attempt.answers[question.id] || [];
-  return `${answerSummary(attempt, question)}${question.options.map((option) => alternativeCard(question, option, selected, { graded: true, content })).join("")}${questionNote(content)}${sourceLink(question)}`;
+  return `${answerSummary(attempt, question)}${practiceOptions(attempt, question).map((option) => alternativeCard(question, option, selected, { graded: true, content })).join("")}${questionNote(content)}${sourceLink(question)}`;
 }
 
 function setLocalizedText(node, text, lang) {
@@ -172,6 +190,14 @@ function attemptPage(ui, learning) {
   const attempt = ui.model.current;
   if (!attempt) return examPage(ui);
   if (attempt.completedAt) return resultPage(ui, attempt, learning);
+  if (attempt.transitionPending) {
+    const message = { import: "Aguardando a confirmação da importação.", finalize: "Aguardando o resultado do servidor.",
+      expire: "O tempo terminou. Aguardando o resultado do servidor.", discard: "Aguardando a confirmação do descarte." };
+    return `${heading(examContext(ui.route.exam, ui.route.certification), "Tentativa pendente", "", backToExam())}
+      <p role="status" data-practice-sync-wait>${message[attempt.transitionPending]}</p>`;
+  }
+  if (!attempt.localOnly && ui.conflicts?.some(({ command }) => command.id === attempt.id))
+    return `${heading(examContext(ui.route.exam, ui.route.certification), "Tentativa com alterações divergentes", "", backToExam())}`;
   const { exam, certification } = ui.route;
   const question = questionById(attempt.questionIds[attempt.index], attempt.examId), selected = attempt.answers[question.id] || [];
   const content = questionContent(question, attempt.contentLanguage);
@@ -181,7 +207,9 @@ function attemptPage(ui, learning) {
   const showHint = canHint && ui.showHint;
   const result = practiceResult(attempt), index = attempt.index;
   return `${heading(e(certification.code), attempt.mode === "exam" ? "Simulado em andamento" : "Modo de prática", `${e(exam.title)} · ${result.answered} de ${result.total} questões com resposta completa.`, backToExam())}
-    <div class="practice-attempt-meta"><p>${modeLabel(attempt)} · Questão ${index + 1} de ${result.total}</p>${attempt.deadline ? `<div class="practice-time-display"><label class="practice-time-switch" for="practice-show-time"><span>Mostrar tempo</span><input id="practice-show-time" type="checkbox" role="switch" data-practice-setting="timerVisible" aria-controls="practice-clock-region" aria-checked="${attempt.timerVisible !== false}"${attempt.timerVisible !== false ? " checked" : ""}></label><p class="practice-timer" id="practice-clock-region"${attempt.timerVisible === false ? " hidden" : ""}><span>Tempo restante</span><strong id="practice-clock" role="timer" aria-live="off">${formatRemaining(remainingSeconds(attempt))}</strong></p><p id="practice-time-hidden" role="status"${attempt.timerVisible !== false ? " hidden" : ""}>Tempo oculto. A contagem continua.</p></div>` : `<p>Sem limite de tempo</p>`}</div><progress class="practice-progress" max="${result.total}" value="${result.answered}" aria-label="Questões com resposta completa">${result.answered} de ${result.total}</progress>
+    ${attempt.localOnly ? `<div class="practice-content-note"><p>Tentativa neste navegador.</p>
+      ${button("sync-local-attempt", "Sincronizar esta tentativa")}</div>` : ""}
+    <div class="practice-attempt-meta"><p>${modeLabel(attempt)} · Questão ${index + 1} de ${result.total}</p>${attempt.deadline ? `<div class="practice-time-display"><label class="practice-time-switch" for="practice-show-time"><span>Mostrar tempo</span><input id="practice-show-time" type="checkbox" role="switch" data-practice-setting="timerVisible" aria-controls="practice-clock-region" aria-checked="${attempt.timerVisible !== false}"${attempt.timerVisible !== false ? " checked" : ""}></label><p class="practice-timer" id="practice-clock-region"${attempt.timerVisible === false ? " hidden" : ""}><span>Tempo restante</span><strong id="practice-clock" role="timer" aria-live="off">${remaining(ui, attempt)}</strong></p><p id="practice-time-hidden" role="status"${attempt.timerVisible !== false ? " hidden" : ""}>Tempo oculto. A contagem continua.</p></div>` : `<p>Sem limite de tempo</p>`}</div><progress class="practice-progress" max="${result.total}" value="${result.answered}" aria-label="Questões com resposta completa">${result.answered} de ${result.total}</progress>
     ${confirmation(ui, result)}
     <section class="practice-question" aria-labelledby="practice-question-title" data-practice-item="${question.id}">
       <p class="practice-question-context">Questão ${question.id} do banco${attempt.mode === "study" && domain ? ` · ${e(domain.title)}` : ""}</p>
@@ -196,7 +224,7 @@ function attemptPage(ui, learning) {
       <fieldset class="practice-options" aria-describedby="practice-selection-hint">
         <legend class="sr-only" data-practice-option-legend lang="${content.lang}">${optionLegend(question.id, content.lang)}</legend>
         <p id="practice-selection-hint" lang="${content.lang}">${selectionInstruction(question.correct.length, content.lang)}</p>
-        ${question.options.map((option) => alternativeCard(question, option, selected, { content, graded: checked, interactive: true,
+        ${practiceOptions(attempt, question).map((option) => alternativeCard(question, option, selected, { content, graded: checked, interactive: true,
           disabled: checked || (question.correct.length > 1 && selected.length === question.correct.length && !selected.includes(option.id)) })).join("")}
       </fieldset>
       ${attempt.mode === "study" ? `<div class="practice-question-actions">${button("check", checked ? "Resposta confirmada" : "Confirmar resposta", "primary", "", `id="practice-check-answer"${checked ? ' aria-disabled="true"' : selected.length !== question.correct.length ? " disabled" : ""}`)}</div>` : ""}
@@ -228,11 +256,44 @@ function resultPage(ui, supplied, learning) {
         <div class="practice-review-body">${unavailableTranslation(question)}${explanations(attempt, question, content)}${questionLearning(attempt, id, learning)}</div></details>`;
     }).join("")}</div>` : `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
+function legacyImport(ui) {
+  if (!ui.canImportLegacy) return "";
+  if (ui.confirm !== "legacy") return `<p class="practice-content-note">${button("request-legacy-import", "Importar histórico deste navegador")}</p>`;
+  return `<section class="practice-confirm" aria-labelledby="practice-confirm-title"><h2 id="practice-confirm-title" tabindex="-1">Este histórico é seu?</h2>
+    <p>Confirme apenas se você reconhece que fez estas tentativas neste navegador com a sua conta. Se o navegador for compartilhado ou você tiver dúvida, deixe o histórico no aparelho.</p>
+    <div class="practice-actions">${button("confirm-legacy-import", "Confirmar e importar", "primary")}${button("dismiss-legacy-import", "Deixar no navegador")}</div></section>`;
+}
+
+function attemptConflicts(ui) {
+  if (!ui.conflicts?.length) return "";
+  return `<section class="practice-section" aria-labelledby="practice-conflict-title" data-practice-attempt-conflict>
+    <h2 id="practice-conflict-title">Alterações de tentativa para conferir</h2><p>A versão sincronizada continua disponível. As alterações locais são mantidas até você decidir.</p>
+    ${ui.conflicts.map(({ command, optimistic }) => {
+      const latest = ui.sync.record("attempt", command.id)?.data;
+      const local = optimistic?.base || command.data;
+      const answers = command.action === "patch" ? command.data.answers : command.action === "import" ? local.answers : null;
+      const label = local.startedAt ? `${modeLabel(local)} · ${date(local.startedAt)} (Brasília)` : "Nova tentativa";
+      const display = (items) => items?.length ? items.join(" + ") : "Sem resposta";
+      const differences = Object.entries(answers || {}).filter(([id, choices]) =>
+        JSON.stringify(choices) !== JSON.stringify(latest?.answers?.[id] || []));
+      return `<details><summary>${e(label)}</summary><p>${latest?.completedAt ? "A versão sincronizada já foi concluída." : "O servidor e o navegador têm estados diferentes para esta tentativa."}</p>
+        ${differences.length ? `<ul>${differences.map(([id, choices]) => `<li>Questão ${e(id)} · Neste navegador: ${e(display(choices))} · Sincronizada: ${e(display(latest?.answers?.[id]))}.</li>`).join("")}</ul>` : ""}
+        <p>${latest ? "Usar a versão sincronizada descarta esta alteração pendente." : "Você pode manter o registro no navegador para revisar mais tarde."}</p>
+        ${latest ? button("keep-remote-attempt", "Usar versão sincronizada", "secondary", command.operationId) : ""}</details>`;
+    }).join("")}</section>`;
+}
+
+function waitingPage(ui) {
+  return `${heading(examContext(ui.route.exam, ui.route.certification), "Início pendente", "", backToExam())}
+    <p role="status" data-practice-sync-wait>Aguardando o servidor confirmar o início e o prazo da tentativa.</p>`;
+}
+
 export function practicePage(ui, learning) {
   if (!ui || !state.me || state.studentView) return "";
-  const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado" }[ui.screen];
+  const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado", waiting: "Início" }[ui.screen];
   const content = ui.route.exam ? practiceBreadcrumbs(ui.route, step) +
-    (ui.screen === "setup" ? setupPage(ui) : ui.screen === "attempt" ? attemptPage(ui, learning)
-      : ui.screen === "result" ? resultPage(ui, undefined, learning) : examPage(ui)) : practiceCatalogPage(ui);
-  return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}</div>`;
+    (ui.screen === "setup" ? setupPage(ui) : ui.screen === "attempt" ? attemptPage(ui, learning) :
+      ui.screen === "result" ? resultPage(ui, undefined, learning) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui)) : practiceCatalogPage(ui);
+  return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}
+    ${ui.syncMessage ? `<p role="status">${e(ui.syncMessage)}</p>` : ""}${legacyImport(ui)}${attemptConflicts(ui)}</div>`;
 }

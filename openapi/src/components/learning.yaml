@@ -1,0 +1,464 @@
+LearningKind:
+  type: string
+  enum: [attempt, flashcard, favorite, reading, journey]
+LearningId:
+  type: string
+  pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$'
+LearningFlashcardId:
+  type: string
+  description: Identificador estável do cartão seguido de .v e sua versão editorial.
+  pattern: '^[a-z0-9-]{1,100}\.v[1-9][0-9]{0,9}$'
+LearningOperationId:
+  type: string
+  description: UUID v4 ou v5 canônico, em minúsculas. Persistir antes do primeiro envio.
+  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+LearningExpectedVersion:
+  type: integer
+  minimum: 0
+  maximum: 9007199254740991
+LearningVersion:
+  type: integer
+  minimum: 1
+  maximum: 9007199254740991
+LearningTime:
+  type: integer
+  minimum: 1
+  maximum: 8640000000000000
+LearningNullableTime:
+  type: integer
+  nullable: true
+  minimum: 1
+  maximum: 8640000000000000
+LearningZero:
+  type: integer
+  enum: [0]
+LearningEmpty:
+  type: object
+  additionalProperties: false
+LearningCommand:
+  allOf:
+    - type: object
+      additionalProperties: false
+      required: [operationId, kind, id, expectedVersion, action, data]
+      properties:
+        operationId: { $ref: '#/LearningOperationId' }
+        kind: { $ref: '#/LearningKind' }
+        id: { $ref: '#/LearningId' }
+        expectedVersion: { $ref: '#/LearningExpectedVersion' }
+        action: { type: string }
+        data: { type: object }
+    - oneOf:
+        - type: object
+          properties:
+            kind: { type: string, enum: [attempt] }
+            action: { type: string, enum: [create] }
+            expectedVersion: { $ref: '#/LearningZero' }
+            data: { $ref: '#/LearningAttemptCreate' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [attempt] }
+            action: { type: string, enum: [patch] }
+            expectedVersion: { $ref: '#/LearningVersion' }
+            data: { $ref: '#/LearningAttemptPatch' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [attempt] }
+            action: { type: string, enum: [finalize, expire, discard] }
+            expectedVersion: { $ref: '#/LearningVersion' }
+            data: { $ref: '#/LearningEmpty' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [attempt] }
+            action: { type: string, enum: [import] }
+            expectedVersion: { $ref: '#/LearningZero' }
+            data: { $ref: '#/LearningAttemptImport' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [flashcard] }
+            action: { type: string, enum: [review] }
+            id: { $ref: '#/LearningFlashcardId' }
+            data: { $ref: '#/LearningFlashcardReview' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [flashcard] }
+            action: { type: string, enum: [import] }
+            id: { $ref: '#/LearningFlashcardId' }
+            expectedVersion: { $ref: '#/LearningZero' }
+            data: { $ref: '#/LearningFlashcardState' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [favorite] }
+            action: { type: string, enum: [set, import] }
+            data: { $ref: '#/LearningFavorite' }
+          anyOf:
+            - properties:
+                action: { type: string, enum: [set] }
+            - properties:
+                action: { type: string, enum: [import] }
+                expectedVersion: { $ref: '#/LearningZero' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [reading] }
+            action: { type: string, enum: [set] }
+            data: { $ref: '#/LearningReadingPatch' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [reading] }
+            action: { type: string, enum: [import] }
+            expectedVersion: { $ref: '#/LearningZero' }
+            data: { $ref: '#/LearningReadingImport' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [journey] }
+            id:
+              not: { type: string, enum: [study-goals] }
+            action: { type: string, enum: [set, import] }
+            data: { $ref: '#/LearningJourney' }
+          anyOf:
+            - properties:
+                action: { type: string, enum: [set] }
+            - properties:
+                action: { type: string, enum: [import] }
+                expectedVersion: { $ref: '#/LearningZero' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [journey] }
+            id: { type: string, enum: [study-goals] }
+            action: { type: string, enum: [set, import] }
+            data: { $ref: '#/LearningStudyGoals' }
+          anyOf:
+            - properties:
+                action: { type: string, enum: [set] }
+            - properties:
+                action: { type: string, enum: [import] }
+                expectedVersion: { $ref: '#/LearningZero' }
+LearningAck:
+  type: object
+  additionalProperties: false
+  required: [operationId, kind, id, version, updatedAt, outcome]
+  properties:
+    operationId: { $ref: '#/LearningOperationId' }
+    kind: { $ref: '#/LearningKind' }
+    id: { $ref: '#/LearningId' }
+    version: { $ref: '#/LearningVersion' }
+    updatedAt: { $ref: '#/LearningTime' }
+    outcome: { type: string, enum: [applied, unchanged] }
+LearningRecord:
+  allOf:
+    - type: object
+      additionalProperties: false
+      required: [kind, id, version, updatedAt, data]
+      properties:
+        kind: { $ref: '#/LearningKind' }
+        id: { $ref: '#/LearningId' }
+        version: { $ref: '#/LearningVersion' }
+        updatedAt: { $ref: '#/LearningTime' }
+        data: { type: object }
+    - oneOf:
+        - properties:
+            kind: { type: string, enum: [attempt] }
+            data: { $ref: '#/LearningAttemptState' }
+        - properties:
+            kind: { type: string, enum: [flashcard] }
+            id: { $ref: '#/LearningFlashcardId' }
+            data: { $ref: '#/LearningFlashcardState' }
+        - properties:
+            kind: { type: string, enum: [favorite] }
+            data: { $ref: '#/LearningFavorite' }
+        - properties:
+            kind: { type: string, enum: [reading] }
+            data: { $ref: '#/LearningReading' }
+        - properties:
+            kind: { type: string, enum: [journey] }
+            id:
+              not: { type: string, enum: [study-goals] }
+            data: { $ref: '#/LearningJourney' }
+        - properties:
+            kind: { type: string, enum: [journey] }
+            id: { type: string, enum: [study-goals] }
+            data: { $ref: '#/LearningStudyGoals' }
+LearningSingle:
+  type: object
+  additionalProperties: false
+  required: [record, serverTime]
+  properties:
+    record: { $ref: '#/LearningRecord' }
+    serverTime: { $ref: '#/LearningTime' }
+LearningPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor, serverTime]
+  properties:
+    items:
+      type: array
+      maxItems: 50
+      items: { $ref: '#/LearningRecord' }
+    nextCursor: { type: string, nullable: true, maxLength: 144 }
+    serverTime: { $ref: '#/LearningTime' }
+LearningError:
+  type: object
+  additionalProperties: false
+  required: [error]
+  properties:
+    error: { type: string }
+    currentVersion: { $ref: '#/LearningExpectedVersion' }
+LearningRating:
+  type: string
+  enum: [missed, hard, recalled]
+LearningFlashcardReview:
+  type: object
+  additionalProperties: false
+  required: [rating]
+  properties:
+    rating: { $ref: '#/LearningRating' }
+LearningFlashcardState:
+  type: object
+  additionalProperties: false
+  required: [rating, stage, reviewedAt, dueAt, count]
+  properties:
+    rating: { $ref: '#/LearningRating' }
+    stage: { type: integer, minimum: -1, maximum: 6 }
+    reviewedAt: { $ref: '#/LearningTime' }
+    dueAt: { $ref: '#/LearningTime' }
+    count: { $ref: '#/LearningVersion' }
+LearningFavorite:
+  type: object
+  additionalProperties: false
+  required: [active]
+  properties:
+    active: { type: boolean, description: 'false representa uma remoção sincronizável.' }
+LearningEditorialVersion:
+  type: string
+  pattern: '^[a-zA-Z0-9_.-]{1,80}$'
+LearningReadingPatch:
+  description: >
+    Alterar apenas lastReadAt preserva a marcação explícita. studied=true usa a hora do servidor
+    na criação da marcação ou ao mudar a versão editorial. studied=false remove data e versão.
+    studiedVersion só pode ser enviado junto a studied=true.
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    studied: { type: boolean }
+    lastReadAt: { $ref: '#/LearningTime' }
+    studiedVersion: { $ref: '#/LearningEditorialVersion' }
+LearningReadingImport:
+  description: A importação da última consulta pode omitir studied quando só existir a data da consulta.
+  type: object
+  additionalProperties: false
+  properties:
+    studied: { type: boolean }
+    lastReadAt: { $ref: '#/LearningTime' }
+    studiedAt: { $ref: '#/LearningTime' }
+    studiedVersion: { $ref: '#/LearningEditorialVersion' }
+  anyOf:
+    - required: [studied]
+      properties:
+        studied: { type: boolean }
+    - required: [lastReadAt]
+      properties:
+        lastReadAt: { $ref: '#/LearningTime' }
+LearningReading:
+  description: >
+    studiedAt é a data de conclusão explícita e lastReadAt é a data da consulta mais recente.
+    Registros legados com studied=true podem vir sem data. Na importação, studiedVersion
+    só pode acompanhar uma marcação estudada com studiedAt válido.
+  type: object
+  additionalProperties: false
+  required: [studied]
+  properties:
+    studied: { type: boolean }
+    lastReadAt: { $ref: '#/LearningTime' }
+    studiedAt: { $ref: '#/LearningTime' }
+    studiedVersion: { $ref: '#/LearningEditorialVersion' }
+LearningStudyGoalTarget:
+  type: integer
+  minimum: 1
+  maximum: 999
+  nullable: true
+LearningStudyGoals:
+  type: object
+  description: Metas da Jornada editadas atomicamente usando a revisão do registro study-goals.
+  additionalProperties: false
+  required: [schemaVersion, category, value]
+  properties:
+    schemaVersion: { type: integer, enum: [1] }
+    category: { type: string, enum: [goal] }
+    value:
+      type: object
+      additionalProperties: false
+      required: [flashcardsPerDay, contentsPerWeek, examsPerWeek, examDate]
+      properties:
+        flashcardsPerDay: { $ref: '#/LearningStudyGoalTarget' }
+        contentsPerWeek: { $ref: '#/LearningStudyGoalTarget' }
+        examsPerWeek: { $ref: '#/LearningStudyGoalTarget' }
+        examDate:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+LearningJourneyScalar:
+  oneOf:
+    - type: boolean
+    - { type: integer, minimum: -2147483648, maximum: 2147483647 }
+    - { type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$' }
+LearningJourney:
+  type: object
+  description: Contrato provisório para uma meta ou preferência por chave. Evite texto livre.
+  additionalProperties: false
+  required: [schemaVersion, category, value]
+  properties:
+    schemaVersion: { type: integer, minimum: 1, maximum: 2147483647 }
+    category: { type: string, enum: [goal, preference] }
+    value:
+      description: >
+        Valor simples ou mapa raso de até 12 valores simples. Chaves do mapa têm até
+        32 caracteres ASCII, começam com letra e aceitam letras, números, hífen e
+        sublinhado. null representa uma remoção.
+      oneOf:
+        - $ref: '#/LearningJourneyScalar'
+        - type: object
+          maxProperties: 12
+          additionalProperties: { $ref: '#/LearningJourneyScalar' }
+        - type: string
+          nullable: true
+          enum: [null]
+LearningQuestions:
+  type: array
+  maxItems: 65
+  uniqueItems: true
+  items: { type: integer, minimum: 1, maximum: 9007199254740991 }
+LearningOptions:
+  type: object
+  maxProperties: 65
+  description: >
+    Chaves são IDs decimais de questões, com opções referenciadas pelas letras do banco.
+    Em answers, [] limpa a seleção de uma questão. Em optionOrder, cada entrada
+    deve ser uma permutação completa das alternativas da questão.
+  additionalProperties:
+    type: array
+    maxItems: 6
+    uniqueItems: true
+    items: { type: string, enum: [A, B, C, D, E, F] }
+LearningExamVersion:
+  type: string
+  description: ID publicado no catálogo imutável de bancos CLF-C02.
+  maxLength: 128
+LearningExamMode:
+  type: string
+  enum: [study, exam]
+LearningExamDuration:
+  type: integer
+  nullable: true
+  enum: [90, 135, 180, null]
+LearningExamIndex:
+  type: integer
+  minimum: 0
+  maximum: 64
+LearningExamLanguage:
+  type: string
+  enum: [pt-BR, en]
+LearningAttemptCreate:
+  type: object
+  additionalProperties: false
+  required: [examId, bankVersion, mode, questionIds, timeLimitMinutes]
+  properties:
+    examId: { $ref: '#/LearningExamVersion' }
+    bankVersion: { $ref: '#/LearningExamVersion' }
+    mode: { $ref: '#/LearningExamMode' }
+    questionIds:
+      allOf:
+        - $ref: '#/LearningQuestions'
+        - { type: array, minItems: 1, items: { type: integer } }
+    timeLimitMinutes: { $ref: '#/LearningExamDuration' }
+    optionOrder: { $ref: '#/LearningOptions' }
+    timerVisible: { type: boolean, default: true }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+LearningAttemptPatch:
+  type: object
+  description: >
+    answers altera as questões enviadas. checked e flagged, quando enviados, substituem
+    suas respectivas listas. Confirmações de resposta valem para estudo e são irreversíveis.
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    index: { $ref: '#/LearningExamIndex' }
+    answers: { $ref: '#/LearningOptions' }
+    checked: { $ref: '#/LearningQuestions' }
+    flagged: { $ref: '#/LearningQuestions' }
+    timerVisible: { type: boolean }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+LearningAttemptImport:
+  type: object
+  description: Snapshot local legado. O backend recalcula o resultado com o banco fixado.
+  additionalProperties: false
+  required: [examId, bankVersion, mode, questionIds, timeLimitMinutes, index, answers, checked, flagged, startedAt, deadline, completedAt, timedOut]
+  properties:
+    examId: { $ref: '#/LearningExamVersion' }
+    bankVersion: { $ref: '#/LearningExamVersion' }
+    mode: { $ref: '#/LearningExamMode' }
+    questionIds:
+      allOf:
+        - $ref: '#/LearningQuestions'
+        - { type: array, minItems: 1, items: { type: integer } }
+    timeLimitMinutes: { $ref: '#/LearningExamDuration' }
+    optionOrder: { $ref: '#/LearningOptions' }
+    index: { $ref: '#/LearningExamIndex' }
+    answers: { $ref: '#/LearningOptions' }
+    checked: { $ref: '#/LearningQuestions' }
+    flagged: { $ref: '#/LearningQuestions' }
+    timerVisible: { type: boolean }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+    startedAt: { $ref: '#/LearningTime' }
+    deadline: { $ref: '#/LearningNullableTime' }
+    completedAt: { $ref: '#/LearningNullableTime' }
+    timedOut: { type: boolean }
+LearningAttemptState:
+  type: object
+  additionalProperties: false
+  required: [examId, bankVersion, mode, questionIds, timeLimitMinutes, optionOrder, index, answers, checked, flagged, timerVisible, contentLanguage, startedAt, deadline, completedAt, timedOut, status, result]
+  properties:
+    examId: { $ref: '#/LearningExamVersion' }
+    bankVersion: { $ref: '#/LearningExamVersion' }
+    mode: { $ref: '#/LearningExamMode' }
+    questionIds: { $ref: '#/LearningQuestions' }
+    timeLimitMinutes: { $ref: '#/LearningExamDuration' }
+    optionOrder: { $ref: '#/LearningOptions' }
+    index: { $ref: '#/LearningExamIndex' }
+    answers: { $ref: '#/LearningOptions' }
+    checked: { $ref: '#/LearningQuestions' }
+    flagged: { $ref: '#/LearningQuestions' }
+    timerVisible: { type: boolean }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+    startedAt: { $ref: '#/LearningTime' }
+    deadline: { $ref: '#/LearningNullableTime' }
+    completedAt: { $ref: '#/LearningNullableTime' }
+    timedOut: { type: boolean }
+    status: { type: string, enum: [active, completed, expired, discarded] }
+    result: { $ref: '#/LearningAttemptResult' }
+LearningAttemptResult:
+  type: object
+  nullable: true
+  additionalProperties: false
+  required: [total, answered, unanswered, correct, incorrect, percent, domains, wrongIds]
+  properties:
+    total: { type: integer, minimum: 1, maximum: 65 }
+    answered: { type: integer, minimum: 0, maximum: 65 }
+    unanswered: { type: integer, minimum: 0, maximum: 65 }
+    correct: { type: integer, minimum: 0, maximum: 65 }
+    incorrect: { type: integer, minimum: 0, maximum: 65 }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    domains:
+      type: array
+      minItems: 4
+      maxItems: 4
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, total, correct, percent]
+        properties:
+          id: { type: string, enum: ['1', '2', '3', '4'] }
+          total: { type: integer, minimum: 0, maximum: 65 }
+          correct: { type: integer, minimum: 0, maximum: 65 }
+          percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+    wrongIds: { $ref: '#/LearningQuestions' }

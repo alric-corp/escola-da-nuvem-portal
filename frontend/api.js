@@ -1,7 +1,7 @@
 // Rede do portal: API autenticada, envio direto ao S3 e confirmação de cadastro no Cognito. Não conhece estado, DOM nem navegação;
 // quem chama decide o que mostrar. Os caminhos repetem exatamente os que o app já usava,
 // inclusive onde o código da turma não passa por encodeURIComponent.
-import { validSession } from "./auth.js";
+import { sessionSubject, validSession } from "./auth.js";
 
 let config = null;
 let onSessionExpired = null;
@@ -22,18 +22,31 @@ export function setTransport(fn) {
 
 async function http(path, options = {}) {
   if (!config) throw new Error("configure() precisa ser chamado antes da primeira requisição.");
+  const active = () => !options.current || options.current();
+  const verifyContext = () => {
+    if (!active() || options.signal?.aborted) throw new DOMException("Sessão alterada", "AbortError");
+  };
+  verifyContext();
   const auth = await validSession(config);
   if (!auth || auth.expires <= Date.now()) {
+    const savedSubject = options.subject && sessionSubject();
+    if (options.signal?.aborted || (savedSubject && savedSubject !== options.subject)) {
+      throw new DOMException("Sessão alterada", "AbortError");
+    }
     onSessionExpired();
     throw new Error("Sua sessão expirou. Entre novamente.");
   }
+  verifyContext();
+  if (options.subject && sessionSubject(auth) !== options.subject) throw new DOMException("Sessão alterada", "AbortError");
   const method = options.method || "GET";
   // Só GET é repetido: reenviar um POST automaticamente arrisca duplicar uma ação
   // (publicar notas, enviar lembrete). Espera crescente com variação para não sincronizar
   // clientes que foram limitados juntos (ex.: uma turma inteira abrindo o portal).
-  const attempts = method === "GET" ? 4 : 1;
+  const attempts = method === "GET" && !options.subject ? 4 : 1;
   let res;
   for (let attempt = 0; attempt < attempts; attempt++) {
+    const timeout = AbortSignal.timeout(35000);
+    const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
     // Sem resposta (rede ou tempo esgotado): o próprio erro do fetch, marcado como network para quem precisa distinguir.
     res = await fetch(config.apiUrl + path, {
       method,
@@ -43,7 +56,7 @@ async function http(path, options = {}) {
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(35000),
+      signal,
     }).catch((err) => { throw Object.assign(err, { network: true }); });
     if (res.status !== 429 || attempt === attempts - 1) break;
     await new Promise((resolve) =>
@@ -54,9 +67,10 @@ async function http(path, options = {}) {
   const data = (res.headers.get("content-type") || "").includes("application/json")
     ? await res.json().catch(() => ({}))
     : {};
+  verifyContext();
   if (!res.ok) {
     // O status acompanha a mensagem: quem chama pode tratar um conflito (409) de outro jeito sem ler o texto.
-    const failure = (message) => Object.assign(new Error(message), { status: res.status });
+    const failure = (message) => Object.assign(new Error(message), { status: res.status, code: data.error });
     if (res.status === 401) onSessionExpired();
     if (res.status === 429)
       throw failure(
@@ -79,6 +93,14 @@ const attachmentsPath = (feedbackId) => `/feedback/${encodeURIComponent(feedback
 
 export const me = {
   get: () => request("/me"),
+};
+
+const learningPath = "/learning/clf-c02/progress";
+export const learning = {
+  list: (kind, cursor, options) => request(learningPath + "?" +
+    new URLSearchParams({ kind, limit: "50", ...(cursor ? { cursor } : {}) }), options),
+  get: (kind, id, options) => request(learningPath + "?" + new URLSearchParams({ kind, id }), options),
+  mutate: (body, options) => request(learningPath, { ...options, method: "POST", body }),
 };
 
 export const cohorts = {

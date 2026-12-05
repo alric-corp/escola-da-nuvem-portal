@@ -1,6 +1,7 @@
 import { flashCardKey, flashReviewDelay, nextFlashReview, recallLabels, reviewSchedule, sessionSizes } from "./aws-flashcards.js";
 
 const schema = 1;
+const cardKeyPattern = /^[a-z0-9-]{1,100}\.v([1-9][0-9]{0,9})$/;
 const tokenPattern = /^[a-z0-9-]{1,100}$/i;
 const positiveTime = (value) => Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
 export const sameFlashRevision = (a, b) => (a?.token ?? null) === (b?.token ?? null);
@@ -35,16 +36,75 @@ export function flashStoragePrefix(ownerId, certificationId) {
   return `avanca.flashcards.v1.${encodeURIComponent(ownerId)}.${encodeURIComponent(certificationId)}`;
 }
 
-export function createFlashStorage({ ownerId, certificationId, local, session, locks, memoryOnly = false }) {
+const reviewData = ({ rating, stage, reviewedAt, dueAt, count }) => ({ rating, stage, reviewedAt, dueAt, count });
+const hasRemoteRevision = (review) => Number.isSafeInteger(review?.remoteRevision) && review.remoteRevision > 0;
+
+export function flashReviewImports({ ownerId, certificationId, local }) {
+  if (!ownerId || !local) return [];
+  const prefix = flashStoragePrefix(ownerId, certificationId) + ".";
+  const imports = [];
+  try {
+    for (let index = 0; index < local.length; index++) {
+      const key = local.key(index);
+      if (!key?.startsWith(prefix)) continue;
+      const id = key.slice(prefix.length);
+      const version = Number(id.match(cardKeyPattern)?.[1]);
+      if (!version) continue;
+      const record = restoreFlashReview(local.getItem(key), version);
+      if (record && !hasRemoteRevision(record)) imports.push({ kind: "flashcard", id, data: reviewData(record) });
+    }
+  } catch { /* Preserve the entries that could be read. */ }
+  return imports;
+}
+
+function sameReviewData(local, remote) {
+  return local && Object.entries(reviewData(remote)).every(([field, value]) => local[field] === value);
+}
+
+function confirmedReview(record, version, localReview) {
+  if (!record) return null;
+  const token = sameReviewData(localReview, record.data) ? localReview.token : `remote-${record.version}`;
+  const candidate = { schema, version, token, remoteRevision: record.version, ...reviewData(record.data) };
+  return restoreFlashReview(JSON.stringify(candidate), version);
+}
+
+const mirrored = new WeakMap();
+
+export function mirrorConfirmedFlashReviews(sync, { local, locks, certificationId }) {
+  if (!local || !locks?.request) return;
+  const seen = mirrored.get(sync) ?? new Map();
+  mirrored.set(sync, seen);
+  const prefix = flashStoragePrefix(sync.ownerId, certificationId) + ".";
+  for (const record of sync.records("flashcard")) {
+    const version = Number(record.id.match(cardKeyPattern)?.[1]);
+    if (!version || (seen.get(record.id) ?? 0) >= record.version) continue;
+    seen.set(record.id, record.version);
+    const key = prefix + record.id;
+    locks.request(key, () => {
+      const raw = local.getItem(key);
+      const localReview = restoreFlashReview(raw, version);
+      const confirmed = confirmedReview(record, version, localReview);
+      const same = sameReviewData(localReview, record.data);
+      if (confirmed && (raw === null || same || hasRemoteRevision(localReview) && localReview.remoteRevision < record.version)) {
+        local.setItem(key, JSON.stringify(confirmed));
+      }
+    }).catch(() => {});
+  }
+}
+
+export function createFlashStorage({ ownerId, certificationId, local, session, locks, memoryOnly = false, sync = null }) {
+  if (memoryOnly || certificationId !== "clf-c02" || sync?.ownerId !== ownerId) sync = null;
   const prefix = flashStoragePrefix(ownerId, certificationId);
+  const gesturePrefix = prefix.replace("avanca.flashcards.v1.", "avanca.flashcards.sync.v1.");
   const sessionKey = `${prefix}.session`;
   const cache = new Map();
+  const gestures = new Map();
   let unavailable = memoryOnly || !local || !locks?.request;
   let sessionUnavailable = memoryOnly || !session;
   let activeSession;
   const keyFor = (card) => `${prefix}.${flashCardKey(card)}`;
 
-  function review(card) {
+  function localReview(card) {
     const key = keyFor(card);
     if (!unavailable) {
       try {
@@ -54,6 +114,47 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
       } catch { unavailable = true; }
     }
     return cache.get(key) || null;
+  }
+
+  function review(card) {
+    const legacy = localReview(card);
+    if (!sync) return legacy;
+    const id = flashCardKey(card);
+    const remote = sync.record("flashcard", id);
+    const provisional = sync.pending("flashcard", id).findLast(({ command, status }) =>
+      command.action === "review" && status !== "conflict" && command.expectedVersion >= (remote?.version ?? 0));
+    return provisional?.optimistic ?? confirmedReview(remote, card.version, legacy) ?? legacy;
+  }
+
+  function gesture(card) {
+    const id = flashCardKey(card);
+    if (!unavailable) {
+      try {
+        const value = JSON.parse(local.getItem(`${gesturePrefix}.${id}`));
+        if (value && typeof value.token === "string" && tokenPattern.test(value.token) &&
+            Object.hasOwn(recallLabels, value.rating)) return value;
+      } catch { /* Try the copy from this tab. */ }
+    }
+    return gestures.get(id);
+  }
+
+  function recoveredRating(card, token) {
+    if (sync) {
+      const pending = sync.pending("flashcard", flashCardKey(card)).find(({ optimistic }) => optimistic?.token === token);
+      if (pending) return pending.optimistic.rating;
+      const attempted = gesture(card);
+      if (attempted?.token === token) return attempted.rating;
+    }
+    const local = localReview(card);
+    return local?.token === token ? local.rating : null;
+  }
+
+  function confirmation(card, token) {
+    const id = flashCardKey(card);
+    const operation = sync?.pending("flashcard", id).find(({ optimistic }) => optimistic?.token === token);
+    if (operation) return { status: operation.status === "conflict" ? "conflict" : "pending", record: operation.optimistic };
+    const remote = confirmedReview(sync?.record("flashcard", id), card.version, localReview(card));
+    return { status: remote ? "confirmed" : "pending", record: remote };
   }
 
   function progress(cards) {
@@ -83,19 +184,49 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
   async function rate(card, expected, rating, token, clock = Date.now) {
     if (typeof token !== "string" || !tokenPattern.test(token)) return { status: "invalid" };
     const key = keyFor(card);
-    const save = () => {
+    const save = async () => {
       const current = review(card);
-      if (current?.token === token) return { status: "already", record: current };
+      const previousRating = recoveredRating(card, token);
+      if (previousRating) {
+        const receipt = sync ? confirmation(card, token) : { status: "already" };
+        return { status: "already", record: receipt.record ?? current, rating: previousRating };
+      }
       if (!sameFlashRevision(current, expected)) return { status: "stale", record: current };
       const result = nextFlashReview(current, rating, clock());
       if (!result) return { status: "invalid" };
       const record = { schema, version: card.version, token, ...result };
+      if (sync) {
+        const id = flashCardKey(card);
+        // If this card was reviewed before sync was enabled, store its starting
+        // schedule before the incremental review, even during initial offline use.
+        const source = localReview(card);
+        let expectedVersion = sync.nextVersion("flashcard", id) || (hasRemoteRevision(source) ? source.remoteRevision : 0);
+        if (!expectedVersion && source && !hasRemoteRevision(source)) {
+          await sync.importRecord("flashcard", id, reviewData(source));
+          const latest = review(card);
+          if (!sameFlashRevision(latest, current)) return { status: "stale", record: latest };
+          expectedVersion = sync.nextVersion("flashcard", id);
+        }
+        // A starting schedule that couldn't be persisted remotely must stay local.
+        const operationId = (!source || expectedVersion) && sync.enqueue({
+          kind: "flashcard", id, action: "review", expectedVersion, data: { rating },
+        }, { optimistic: record });
+        if (operationId) {
+          const attempted = { token, rating };
+          gestures.set(id, attempted);
+          if (!unavailable) {
+            try { local.setItem(`${gesturePrefix}.${id}`, JSON.stringify(attempted)); }
+            catch { /* The review itself is persisted in the sync queue. */ }
+          }
+          return { status: "pending", record };
+        }
+      }
       if (!unavailable) {
         try { local.setItem(key, JSON.stringify(record)); }
         catch { unavailable = true; }
       }
       cache.set(key, record);
-      return { status: "saved", record };
+      return { status: sync ? "local" : "saved", record };
     };
     if (!unavailable) {
       try { return await locks.request(key, save); }
@@ -105,7 +236,7 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
   }
 
   return {
-    prefix, review, progress, rate, loadSession, saveSession,
+    prefix, review, progress, rate, recoveredRating, confirmation, loadSession, saveSession,
     warning: () => ({ progress: unavailable, session: sessionUnavailable }),
   };
 }

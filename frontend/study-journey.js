@@ -1,6 +1,6 @@
 import { flashStats } from "./aws-flashcards.js";
 import { practiceExamPath } from "./practice-navigation.js";
-import { sameAnswers } from "./practice.js";
+import { practiceResult, sameAnswers } from "./practice.js";
 
 export const studyHistoryPeriods = [0, 7, 30, 90];
 const modes = ["study", "exam"];
@@ -40,12 +40,14 @@ function activity(exam, attempt, labels) {
 function scoreActivity(info, attempt, questions) {
   const counts = emptyCounts();
   const domains = new Map();
+  const confirmed = attempt.remoteResult && practiceResult(attempt);
+  const errors = confirmed && new Set(confirmed.wrongIds);
   for (const id of attempt.questionIds) {
     const question = questions.get(id);
     if (!question) continue;
     const answers = attempt.answers[id] || [];
     const field = answers.length !== question.correct.length ? "incomplete" :
-      sameAnswers(question, answers) ? "correct" : "wrong";
+      (errors ? !errors.has(id) : sameAnswers(question, answers)) ? "correct" : "wrong";
     counts.total++;
     counts[field]++;
     const domain = domains.get(question.domain) || emptyCounts();
@@ -53,7 +55,7 @@ function scoreActivity(info, attempt, questions) {
     domain[field]++;
     domains.set(question.domain, domain);
   }
-  return { info: { ...info, ...counts, percent: percent(counts) }, domains, attempt };
+  return { info: { ...info, ...counts, percent: confirmed?.percent ?? percent(counts) }, domains, attempt };
 }
 
 function sumCounts(items) {
@@ -71,8 +73,8 @@ function attemptViews(exams, models, levels, now) {
   for (const exam of exams) {
     const model = models.get(exam.id);
     if (!model) continue;
-    const current = model.current;
-    if (current && current.completedAt === null) {
+    for (const current of model.activeAttempts ?? [model.current]) {
+      if (!current || current.completedAt !== null) continue;
       const info = activity(exam, current, labels);
       if (info.deadline !== null && info.deadline <= now) expired.push(info);
       else active.push(info);
@@ -86,10 +88,10 @@ function attemptViews(exams, models, levels, now) {
       complete.push(scoreActivity(activity(exam, attempt, labels), attempt, questions));
     }
   }
-  const recentFirst = (a, b) => b.startedAt - a.startedAt || compareId(a.examId, b.examId);
+  const recentFirst = (a, b) => b.startedAt - a.startedAt || compareId(a.examId, b.examId) || compareId(a.id, b.id);
   active.sort(recentFirst);
   expired.sort(recentFirst);
-  complete.sort((a, b) => b.info.completedAt - a.info.completedAt || recentFirst(a.info, b.info) || compareId(a.info.id, b.info.id));
+  complete.sort((a, b) => b.info.completedAt - a.info.completedAt || recentFirst(a.info, b.info));
   return { active, expired, complete };
 }
 
@@ -138,6 +140,8 @@ function mistakeTopics(rows, planFor, catalog) {
     b.refCount - a.refCount || b.latestErrorAt - a.latestErrorAt || compareId(a.key, b.key));
 }
 
+const markedStudied = (item) => Boolean(item?.studied || item?.studiedAt);
+
 function libraryStatus(content, progress) {
   if (!content) return null;
   const totals = countKinds(), studied = countKinds(), favorites = [];
@@ -145,7 +149,7 @@ function libraryStatus(content, progress) {
     const kind = key[0];
     if (!Object.hasOwn(totals, kind)) continue;
     totals[kind]++;
-    if (progress.contents?.[key]?.studiedAt) studied[kind]++;
+    if (markedStudied(progress.contents?.[key])) studied[kind]++;
     if (progress.contents?.[key]?.favorite) favorites.push({ ...item, key });
   }
   const visit = progress.lastViewed;
@@ -179,7 +183,7 @@ function recommendationPlan({ certification, levels, exams, views, content, prog
   if (views.active.length) {
     const current = views.active[0];
     add({ key: `exam:${current.examId}`, title: `Retomar ${current.title}`, path: current.path,
-      area: "practice", entry: "resume", reason: `Tentativa em andamento · questão ${current.index + 1} de ${current.total}.` });
+      area: "practice", entry: "resume", resultId: current.id, reason: `Tentativa em andamento · questão ${current.index + 1} de ${current.total}.` });
   }
   if (flashcards?.session) {
     add({ key: "flashcards", title: "Retomar sessão de Flashcards", path: flashPath, area: "library",
@@ -195,12 +199,12 @@ function recommendationPlan({ certification, levels, exams, views, content, prog
       `Relacionado a ${topic.refCount} erros nos últimos 30 dias.`);
   }
   const last = library?.lastViewed;
-  if (last && !progress.contents?.[last.key]?.studiedAt)
+  if (last && !markedStudied(progress.contents?.[last.key]))
     addContent(last, "É o último conteúdo que você consultou.");
   if (content) {
     const ordered = [...new Set([...nextContent, ...[...content.keys()].sort(compareId)])];
     const fresh = ordered.find((key) => content.has(key) && !plans.has(key) && key !== last?.key &&
-      !progress.contents?.[key]?.studiedAt && kinds.includes(key[0]));
+      !markedStudied(progress.contents?.[key]) && kinds.includes(key[0]));
     if (fresh) addContent({ ...content.get(fresh), key: fresh }, "Um conteúdo do catálogo para avançar na preparação.");
   }
   if (!views.active.length) {
@@ -216,19 +220,20 @@ function recommendationPlan({ certification, levels, exams, views, content, prog
   return [...plans.values()].slice(0, 5);
 }
 
-function progressForGoals(library, views, now, content, progress, flashcards) {
+function progressForGoals(library, views, now, content, progress, flashcards, attemptsKnown) {
   const from = weekStart(now);
   return {
     flashcardsPerDay: flashcards?.today ?? null,
     contentsPerWeek: library && [...content.keys()].filter((key) =>
       inRange(progress.contents?.[key]?.studiedAt, from, now)).length,
-    examsPerWeek: new Set(views.complete.filter(({ info }) =>
-      inRange(info.completedAt, from, now)).map(({ info }) => info.examId)).size,
+    examsPerWeek: attemptsKnown ? new Set(views.complete.filter(({ info }) =>
+      inRange(info.completedAt, from, now)).map(({ info }) => info.examId)).size : null,
   };
 }
 
 export function buildStudyJourney({
-  certification, levels, exams, models, content = null, learning, flashcards = null, progress = {}, filters = {}, now = Date.now(),
+  certification, levels, exams, models, content = null, learning, flashcards = null, progress = {}, filters = {},
+  attemptsKnown = true, readingKnown = true, now = Date.now(),
 }) {
   const activeExams = exams.filter((exam) => exam.available && exam.certificationId === certification.id);
   const selected = {
@@ -249,10 +254,11 @@ export function buildStudyJourney({
   const canReviewMistakes = !!(flashcards && planFor && views.complete.some(({ info, attempt }) =>
     info.wrong && planFor(attempt).items.some(({ key }) => content?.has(key) ?? true)));
   const status = flashcardStatus(flashcards, now, canReviewMistakes);
-  const library = libraryStatus(content, progress);
+  const library = libraryStatus(readingKnown ? content : null, progress);
   return {
     certification, levels, filters: selected,
     exams: {
+      available: attemptsKnown,
       distinct: new Set(views.complete.map(({ info }) => info.examId)).size, completed: views.complete.length,
       active: views.active, expired: views.expired,
       byMode: Object.fromEntries(modes.map((mode) => [mode, summaryForMode(views.complete
@@ -271,6 +277,6 @@ export function buildStudyJourney({
     goals: {
       flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null, ...progress.goals,
     },
-    goalProgress: progressForGoals(library, views, now, content, progress, status),
+    goalProgress: progressForGoals(library, views, now, content, progress, status, attemptsKnown),
   };
 }

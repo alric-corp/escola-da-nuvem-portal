@@ -323,7 +323,7 @@ function detailPage(certification, service, study, comparator, visuals) {
             ${officialLink(service.officialLinks[0])}
           </div>
         </div>
-        <div data-study-content="s:${e(service.slug)}"></div>
+        <div data-study-content="s:${e(service.slug)}"${service.studyVersion ? ` data-study-version="${e(service.studyVersion)}"` : ""}></div>
       </header>
       <div class="aws-library-editorial">
         <aside class="aws-library-editorial-index" aria-label="Índice da ficha">${readingIndex(items)}</aside>

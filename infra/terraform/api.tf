@@ -1,7 +1,10 @@
 data "archive_file" "api" {
-  type        = "zip"
-  source_dir  = "${path.module}/../../backend"
-  excludes    = ["test_identity.py", "test_portal.py", "test_grades.py", "test_reminders.py", "test_journey.py", "test_canvas.py", "__pycache__", ".pytest_cache"]
+  type       = "zip"
+  source_dir = "${path.module}/../../backend"
+  excludes = concat([
+    "test_identity.py", "test_portal.py", "test_grades.py", "test_reminders.py", "test_journey.py", "test_canvas.py",
+    "test_learning*.py", "__pycache__", ".pytest_cache",
+  ], sort(tolist(local.learning_package_files)))
   output_path = "${path.module}/.build/identity.zip"
 }
 
@@ -92,7 +95,8 @@ locals {
   openapi_operations = flatten([
     for path, item in local.openapi_spec.paths : [
       for method, operation in item : {
-        route_key = "${upper(method)} ${path}"
+        route_key   = "${upper(method)} ${path}"
+        integration = try(operation["x-portal-integration"], "identity")
         authorization_type = try(anytrue([
           for requirement in try(operation.security, local.openapi_spec.security, []) :
           contains(keys(requirement), "PortalJwt")
@@ -101,9 +105,10 @@ locals {
       } if contains(local.openapi_http_methods, method)
     ]
   ])
-  routes        = { for operation in local.openapi_operations : operation.route_key => operation }
-  me_route_key  = "GET /me" # Seleção do address histórico, não uma segunda declaração da rota.
-  portal_routes = { for key, route in local.routes : key => route if key != local.me_route_key }
+  routes          = { for operation in local.openapi_operations : operation.route_key => operation }
+  me_route_key    = "GET /me" # Seleção do address histórico, não uma segunda declaração da rota.
+  portal_routes   = { for key, route in local.routes : key => route if key != local.me_route_key }
+  learning_routes = { for key, route in local.routes : key => route if route.integration == "learning" }
 
   # Falhar antes de provisionar se uma forma de segurança não suportada pudesse virar pública.
   # O adapter atual suporta [] (pública) ou exatamente PortalJwt; alternativas OR não são inferidas.
@@ -121,9 +126,13 @@ locals {
           || startswith(key, "x-")
         ]),
         alltrue([for method, operation in item : try(
-          jsonencode(try(operation.security, local.openapi_spec.security, [])) == jsonencode([{ PortalJwt = [] }])
-          || (length(try(operation.security, local.openapi_spec.security, [])) == 0
-          && length(try(operation["x-portal-authorization-scopes"], [])) == 0), false
+          try(operation["x-portal-integration"], "identity") == (startswith(path, "/learning/") ? "learning" : "identity")
+          && (
+            (jsonencode(try(operation.security, local.openapi_spec.security, [])) == jsonencode([{ PortalJwt = [] }])
+            && (!startswith(path, "/learning/") || toset(try(operation["x-portal-authorization-scopes"], [])) == toset(["portal/access"])))
+            || (!startswith(path, "/learning/") && length(try(operation.security, local.openapi_spec.security, [])) == 0
+            && length(try(operation["x-portal-authorization-scopes"], [])) == 0)
+          ), false
         ) if contains(local.openapi_http_methods, method)])
       ]
     ]))
@@ -141,7 +150,7 @@ resource "aws_apigatewayv2_route" "me" {
   lifecycle {
     precondition {
       condition     = local.openapi_routing_valid
-      error_message = "OpenAPI: path/método ou segurança não suportados; use PortalJwt ou security=[] sem scopes."
+      error_message = "OpenAPI: path, método, segurança ou integração inválidos. Rotas /learning/ exigem integração learning e JWT portal/access."
     }
   }
 }
@@ -150,15 +159,17 @@ resource "aws_apigatewayv2_route" "portal" {
   for_each             = local.portal_routes
   api_id               = aws_apigatewayv2_api.portal.id
   route_key            = each.value.route_key
-  target               = "integrations/${aws_apigatewayv2_integration.identity.id}"
+  target               = "integrations/${each.value.integration == "learning" ? aws_apigatewayv2_integration.learning.id : aws_apigatewayv2_integration.identity.id}"
   authorization_type   = each.value.authorization_type
   authorizer_id        = each.value.authorization_type == "JWT" ? aws_apigatewayv2_authorizer.portal.id : null
   authorization_scopes = each.value.authorization_scopes
 
+  depends_on = [aws_lambda_permission.learning]
+
   lifecycle {
     precondition {
       condition     = local.openapi_routing_valid
-      error_message = "OpenAPI: path/método ou segurança não suportados; use PortalJwt ou security=[] sem scopes."
+      error_message = "OpenAPI: path, método, segurança ou integração inválidos. Rotas /learning/ exigem integração learning e JWT portal/access."
     }
   }
 }

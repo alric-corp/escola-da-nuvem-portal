@@ -10,6 +10,9 @@ const contentKey = (value) => typeof value === "string" && contentPattern.test(v
 const isVersion = (value) => typeof value === "string" && versionPattern.test(value);
 
 export const studyGoalLimits = Object.freeze({ flashcardsPerDay: 999, contentsPerWeek: 999, examsPerWeek: 999 });
+const goalsId = "study-goals";
+const emptyContent = () => ({ favorite: false, studiedAt: null, studiedVersion: null });
+const goalsData = (value) => ({ schemaVersion: 1, category: "goal", value });
 const emptyGoals = () => ({ flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null });
 const emptyRecord = () => ({ schema, contents: {}, lastViewed: null, goals: emptyGoals(), goalsRevision: 0 });
 
@@ -56,6 +59,7 @@ function restore(raw) {
     lastViewed: contentKey(last?.key) && timestamp(last.at) ? { key: last.key, at: last.at } : null,
     goals: parseStudyGoals(record.goals) || emptyGoals(),
     goalsRevision: revision(record.goalsRevision) ? record.goalsRevision : 0,
+    ...(isRecord(record.remoteWrites) ? { remoteWrites: record.remoteWrites } : {}),
   };
 }
 
@@ -65,8 +69,97 @@ export function studyJourneyStorageKey(ownerId, certificationId) {
   return `avanca.study-journey.v1:${encodeURIComponent(ownerId)}:${certificationId}`;
 }
 
+function withRemoteWrite(record, kind, id, queued) {
+  // A previously synchronized local store can outlive a disabled feature flag.
+  // Keep explicit local changes available for migration when sync is re-enabled.
+  return { ...record, remoteWrites: { ...record.remoteWrites, [`${kind}:${id}`]: Boolean(queued) } };
+}
+
+export async function migrateStudyJourney(sync, local) {
+  let record;
+  try {
+    const storage = local ?? globalThis.localStorage;
+    record = restore(storage?.getItem(studyJourneyStorageKey(sync.subject, sync.certification)));
+  } catch { return; }
+  const writes = record.remoteWrites ?? {};
+  const readings = new Map();
+  for (const [id, item] of Object.entries(record.contents)) {
+    if (item.favorite && !writes[`favorite:${id}`]) {
+      await sync.importRecord("favorite", id, { active: true });
+    }
+    if (item.studiedAt && !writes[`studied:${id}`]) {
+      readings.set(id, { studied: true, studiedAt: item.studiedAt,
+        ...(item.studiedVersion ? { studiedVersion: item.studiedVersion } : {}) });
+    }
+  }
+  for (const [field, queued] of Object.entries(writes)) {
+    if (queued !== false) continue;
+    const separator = field.indexOf(":");
+    const kind = field.slice(0, separator);
+    const id = field.slice(separator + 1);
+    if (!contentKey(id)) continue;
+    if (kind === "favorite" && !record.contents[id]?.favorite) {
+      await sync.importRecord("favorite", id, { active: false });
+    } else if (kind === "studied" && !record.contents[id]?.studiedAt) {
+      readings.set(id, { studied: false });
+    }
+  }
+  const last = record.lastViewed;
+  if (last && !writes[`visit:${last.key}`]) {
+    readings.set(last.key, { ...readings.get(last.key), lastReadAt: last.at });
+  }
+  for (const [id, data] of readings) await sync.importRecord("reading", id, data);
+  if (record.goalsRevision > 0 && !writes[`goals:${goalsId}`]) {
+    await sync.importRecord("journey", goalsId, goalsData(record.goals));
+  }
+}
+
+function optimisticCommands(sync, kind) {
+  const conflicts = new Set();
+  const commands = [];
+  for (const entry of sync.pending(kind)) {
+    const { command, status, optimistic } = entry;
+    if (status === "conflict") conflicts.add(command.id);
+    if (conflicts.has(command.id) || command.action !== "set") continue;
+    if ((sync.record(kind, command.id)?.version ?? 0) > command.expectedVersion) continue;
+    commands.push({ id: command.id, ...command.data, ...optimistic });
+  }
+  return commands;
+}
+
+function project(record, sync) {
+  if (!sync) return record;
+  const contents = { ...record.contents };
+  let lastViewed = record.lastViewed;
+  const favorite = (id, active) => {
+    if (contentKey(id) && typeof active === "boolean") {
+      contents[id] = { ...(contents[id] ?? emptyContent()), favorite: active };
+    }
+  };
+  const reading = (id, { studied, studiedAt, studiedVersion, lastReadAt }) => {
+    if (!contentKey(id)) return;
+    if (typeof studied === "boolean") {
+      const item = contents[id] ?? emptyContent();
+      contents[id] = { ...item, studied, studiedAt: studied && timestamp(studiedAt) ? studiedAt : null,
+        studiedVersion: studied && isVersion(studiedVersion) ? studiedVersion : null };
+    }
+    if (timestamp(lastReadAt) && (!lastViewed || lastReadAt >= lastViewed.at)) {
+      lastViewed = { key: id, at: lastReadAt };
+    }
+  };
+  for (const remote of sync.records("favorite")) favorite(remote.id, remote.data.active);
+  for (const remote of sync.records("reading")) reading(remote.id, remote.data);
+  for (const pending of optimisticCommands(sync, "favorite")) favorite(pending.id, pending.active);
+  for (const { id, ...data } of optimisticCommands(sync, "reading")) reading(id, data);
+  const remoteGoals = sync.record("journey", goalsId)?.data?.value;
+  const pendingGoals = optimisticCommands(sync, "journey").filter(({ id }) => id === goalsId).at(-1)?.value;
+  const goals = parseStudyGoals(pendingGoals ?? remoteGoals) ?? record.goals;
+  const goalsRevision = `${record.goalsRevision}:${sync.nextVersion("journey", goalsId)}`;
+  return { contents, lastViewed, goals, goalsRevision };
+}
+
 export function createStudyJourneyStorage({
-  ownerId, certificationId, local, locks, memoryOnly = false, clock = Date.now, contentVersions = new Map(),
+  ownerId, certificationId, local, locks, memoryOnly = false, clock = Date.now, contentVersions = new Map(), sync = null,
 }) {
   const storageKey = studyJourneyStorageKey(ownerId, certificationId);
   let readable = Boolean(storageKey && local && !memoryOnly);
@@ -86,16 +179,19 @@ export function createStudyJourneyStorage({
   }
 
   function snapshot(record) {
+    const visible = project(record, sync);
     const contents = {};
-    for (const [key, { favorite, studiedAt, studiedVersion }] of Object.entries(record.contents)) {
+    for (const [key, { favorite, studied, studiedAt, studiedVersion }] of Object.entries(visible.contents)) {
       const compatible = !versionOf(key) || studiedVersion === versionOf(key);
-      if (favorite || (studiedAt && compatible)) contents[key] = { favorite, studiedAt: compatible ? studiedAt : null };
+      if (!favorite && !((studied || studiedAt) && compatible)) continue;
+      contents[key] = { favorite, studiedAt: compatible ? studiedAt : null };
+      if (studied && compatible && !studiedAt) contents[key].studied = true;
     }
     return {
       contents,
-      lastViewed: record.lastViewed && { ...record.lastViewed },
-      goals: { ...record.goals },
-      goalsRevision: record.goalsRevision,
+      lastViewed: visible.lastViewed && { ...visible.lastViewed },
+      goals: { ...visible.goals },
+      goalsRevision: visible.goalsRevision,
     };
   }
 
@@ -126,21 +222,37 @@ export function createStudyJourneyStorage({
     const at = field === "studiedAt" && enabled ? clock() : null;
     return update((record) => {
       if (!contentKey(key) || typeof enabled !== "boolean" || (at !== null && !timestamp(at))) return ["invalid"];
-      const previous = record.contents[key] ?? { favorite: false, studiedAt: null, studiedVersion: null };
-      const item = { ...previous };
-      if (field === "favorite") item.favorite = enabled;
-      else {
-        const version = versionOf(key);
-        if (enabled && previous.studiedAt && previous.studiedVersion === version) return ["saved"];
+      const previous = project(record, sync).contents[key] ?? emptyContent();
+      const item = { ...(record.contents[key] ?? emptyContent()) };
+      const version = versionOf(key);
+      let kind, data, optimistic;
+      if (field === "favorite") {
+        if (enabled === previous.favorite) return ["saved"];
+        kind = "favorite";
+        data = { active: enabled };
+        item.favorite = enabled;
+      } else {
+        if (enabled && previous.studiedAt && (!version || previous.studiedVersion === version)) return ["saved"];
+        if (!enabled && !(previous.studied || previous.studiedAt)) return ["saved"];
+        kind = "reading";
+        data = { studied: enabled, ...(enabled && version ? { studiedVersion: version } : {}) };
         item.studiedAt = at;
         item.studiedVersion = enabled ? version : null;
+        optimistic = { studiedAt: item.studiedAt, studiedVersion: item.studiedVersion };
       }
-      if (item.favorite === previous.favorite && item.studiedAt === previous.studiedAt &&
-          item.studiedVersion === previous.studiedVersion) return ["saved"];
       const contents = { ...record.contents };
       if (item.favorite || item.studiedAt) contents[key] = item;
       else delete contents[key];
-      return ["saved", { ...record, contents }];
+      let next = { ...record, contents };
+      if (sync) {
+        const queued = sync.enqueue({ kind, id: key, action: "set", data,
+          expectedVersion: sync.nextVersion(kind, key) }, { optimistic });
+        next = withRemoteWrite(next, kind === "reading" ? "studied" : "favorite", key, queued);
+        if (!queued) return ["local-only", next];
+      } else if (record.remoteWrites) {
+        next = withRemoteWrite(next, kind === "reading" ? "studied" : "favorite", key, false);
+      }
+      return ["saved", next];
     });
   }
 
@@ -148,20 +260,40 @@ export function createStudyJourneyStorage({
     const at = clock();
     return update((record) => {
       if (!contentKey(key) || !timestamp(at)) return ["invalid"];
-      if (record.lastViewed?.key === key) return ["saved"];
+      if (record.lastViewed?.key === key && (!sync || record.lastViewed.at >= at)) return ["saved"];
       if (record.lastViewed && record.lastViewed.at > at) return ["stale"];
-      return ["saved", { ...record, lastViewed: { key, at } }];
+      let next = { ...record, lastViewed: { key, at } };
+      if (sync) {
+        const kind = "reading";
+        const queued = sync.enqueue({ kind, id: key, action: "set", data: { lastReadAt: at },
+          expectedVersion: sync.nextVersion(kind, key) });
+        next = withRemoteWrite(next, "visit", key, queued);
+        if (!queued) return ["local-only", next];
+      } else if (record.remoteWrites) {
+        next = withRemoteWrite(next, "visit", key, false);
+      }
+      return ["saved", next];
     });
   }
 
   function saveGoals(values, expectedRevision) {
     const goals = parseStudyGoals(values);
     return update((record) => {
-      if (!goals || !revision(expectedRevision)) return ["invalid"];
-      if (expectedRevision !== record.goalsRevision) return ["stale"];
-      if (Object.keys(goals).every((key) => goals[key] === record.goals[key])) return ["saved"];
+      const visible = project(record, sync);
+      if (!goals || (sync ? typeof expectedRevision !== "string" : !revision(expectedRevision))) return ["invalid"];
+      if (expectedRevision !== visible.goalsRevision) return ["stale"];
+      if (Object.keys(goals).every((key) => goals[key] === visible.goals[key])) return ["saved"];
       if (!revision(record.goalsRevision + 1)) return ["invalid"];
-      return ["saved", { ...record, goals, goalsRevision: record.goalsRevision + 1 }];
+      let next = { ...record, goals, goalsRevision: record.goalsRevision + 1 };
+      if (sync) {
+        const queued = sync.enqueue({ kind: "journey", id: goalsId, action: "set", data: goalsData(goals),
+          expectedVersion: Number(expectedRevision.split(":")[1]) });
+        next = withRemoteWrite(next, "goals", goalsId, queued);
+        if (!queued) return ["local-only", next];
+      } else if (record.remoteWrites) {
+        next = withRemoteWrite(next, "goals", goalsId, false);
+      }
+      return ["saved", next];
     });
   }
 

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { buildFlashcards, flashMatrix } from "../scripts/build-flashcards.mjs";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
+import { createLearningSync } from "../frontend/learning-sync.js";
 import {
   cardsForMistakes, day, flashCardKey, flashStats, matchingFlashcards, minute, nextFlashReview, reviewSchedule, selectFlashcards,
 } from "../frontend/aws-flashcards.js";
 import {
-  createFlashStorage, flashStoragePrefix, restoreFlashReview, restoreFlashSession,
+  createFlashStorage, flashReviewImports, flashStoragePrefix, mirrorConfirmedFlashReviews, restoreFlashReview, restoreFlashSession,
 } from "../frontend/aws-flashcards-storage.js";
 
 const when = Date.parse("2026-12-04T18:00:00.000Z");
@@ -16,6 +18,8 @@ const fixtureCard = { id: "teste-cartao", version: 1, category: "compute", domai
 function memoryStore() {
   const entries = new Map();
   return {
+    get length() { return entries.size; },
+    key: (index) => [...entries.keys()][index] ?? null,
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => entries.set(key, value),
     removeItem: (key) => entries.delete(key),
@@ -259,4 +263,176 @@ test("storage corrompido ou indisponível mantém a sessão de estudo utilizáve
   await noLocks.rate(fixtureCard, null, "hard", "sem-lock", () => when);
   assert.equal(noLocks.review(fixtureCard).rating, "hard");
   assert.equal(broken.review(fixtureCard).rating, "missed");
+});
+
+function flashSync(ownerId) {
+  const entries = new Map();
+  const queue = [];
+  const sync = {
+    ownerId,
+    entries,
+    queue,
+    records: () => [...entries.values()],
+    record: (kind, id) => entries.get(id),
+    pending: (kind, id) => queue.filter(({ command }) => command.kind === kind && command.id === id),
+    nextVersion(kind, id) {
+      const version = this.record(kind, id)?.version ?? 0;
+      const tail = this.pending(kind, id).findLast(({ status }) => status !== "conflict");
+      return Math.max(version, tail ? tail.command.expectedVersion + 1 : 0);
+    },
+    enqueue(command, options = {}) {
+      queue.push({ command, optimistic: options.optimistic, status: "queued" });
+      return "queued-op";
+    },
+    async importRecord(kind, id, data) {
+      this.enqueue({ kind, id, action: "import", expectedVersion: 0, data });
+    },
+  };
+  return sync;
+}
+
+test("importa revisões antigas por sub e versão e mantém cópias divergentes na projeção local", async () => {
+  const options = browserStore();
+  const { local, locks, ownerId, certificationId } = options;
+  const prefix = flashStoragePrefix(ownerId, certificationId);
+  const id = flashCardKey(fixtureCard);
+  const data = nextFlashReview(null, "hard", when);
+  const record = { schema: 1, version: 1, token: "legado", ...data };
+  local.setItem(`${prefix}.${id}`, JSON.stringify(record));
+  const previousId = "cartao-editorial-antigo.v2";
+  local.setItem(`${prefix}.${previousId}`, JSON.stringify({ ...record, version: 2 }));
+  local.setItem(`${prefix}.quebrado.v1`, "{");
+  local.setItem(`${prefix}.session`, "legado");
+  local.setItem(`${flashStoragePrefix("outra-conta", certificationId)}.${id}`, JSON.stringify(record));
+
+  assert.deepEqual(flashReviewImports(options), [id, previousId].map((id) => ({ kind: "flashcard", id, data })));
+
+  const sync = flashSync(ownerId);
+  const confirmed = nextFlashReview(null, "recalled", when + 200);
+  sync.entries.set(id, { id, version: 2, data: confirmed });
+  sync.entries.set(previousId, { id: previousId, version: 1, data });
+  mirrorConfirmedFlashReviews(sync, { local, locks, certificationId });
+  await locks.request(`${prefix}.${id}`, () => {});
+  await locks.request(`${prefix}.${previousId}`, () => {});
+  assert.deepEqual(JSON.parse(local.getItem(`${prefix}.${id}`)), record);
+  assert.equal(JSON.parse(local.getItem(`${prefix}.${previousId}`)).remoteRevision, 1);
+  assert.deepEqual(flashReviewImports(options), [{ kind: "flashcard", id, data }]);
+  assert.deepEqual(createFlashStorage({ ...options, sync }).review(fixtureCard), {
+    schema: 1, version: 1, token: "remote-2", remoteRevision: 2, ...confirmed,
+  });
+});
+
+test("confirma revisão pendente com o horário aplicado pelo servidor e preserva a avaliação após recarga", async () => {
+  const options = browserStore();
+  const { local, locks, ownerId, certificationId } = options;
+  const id = flashCardKey(fixtureCard);
+  const key = `${flashStoragePrefix(ownerId, certificationId)}.${id}`;
+  const sync = flashSync(ownerId);
+  const first = createFlashStorage({ ...options, sync });
+  const secondTab = createFlashStorage({ ...options, sync, session: memoryStore() });
+  const token = "sessao-avaliacao-0";
+
+  const pending = await first.rate(fixtureCard, null, "recalled", token, () => when);
+  assert.equal(pending.status, "pending");
+  assert.equal(pending.record.dueAt, when + day);
+  assert.equal(local.getItem(key), null, "a cópia compatível só deve ser gravada depois de confirmar");
+  assert.equal(secondTab.review(fixtureCard).count, 1);
+  assert.equal((await secondTab.rate(fixtureCard, null, "hard", "noutra-aba")).status, "stale");
+  assert.equal((await first.rate(fixtureCard, null, "recalled", token)).status, "already");
+  assert.equal(sync.queue.length, 1);
+
+  const applied = nextFlashReview(null, "recalled", when + 2000);
+  sync.entries.set(id, { id, version: 1, data: applied });
+  sync.queue.length = 0;
+  mirrorConfirmedFlashReviews(sync, { local, locks, certificationId });
+  await locks.request(key, () => {});
+
+  const reloaded = createFlashStorage({ ...options, sync });
+  const confirmed = reloaded.confirmation(fixtureCard, token);
+  assert.equal(confirmed.status, "confirmed");
+  assert.equal(confirmed.record.dueAt, when + 2000 + day);
+  assert.equal(reloaded.recoveredRating(fixtureCard, token), "recalled");
+  assert.equal((await reloaded.rate(fixtureCard, null, "recalled", token)).status, "already");
+  assert.equal(sync.queue.length, 0);
+  assert.equal(createFlashStorage(options).review(fixtureCard).dueAt, applied.dueAt);
+  assert.equal(createFlashStorage({ ...options, ownerId: "outra-conta", sync }).review(fixtureCard), null);
+});
+
+test("envia estado inicial legado antes da avaliação e mantém o vencedor remoto quando há conflito", async () => {
+  const options = browserStore();
+  const localOnly = createFlashStorage(options);
+  const legacy = await localOnly.rate(fixtureCard, null, "recalled", "legado", () => when);
+  const sync = flashSync(options.ownerId);
+  const storage = createFlashStorage({ ...options, sync });
+  const token = "revisao-segunda";
+  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", token, () => when + 1);
+  assert.equal(rated.record.count, 2);
+  assert.deepEqual(sync.queue.map(({ command }) => [command.expectedVersion, command.action]), [[0, "import"], [1, "review"]]);
+  const competing = nextFlashReview(null, "missed", when + 3000);
+  const id = flashCardKey(fixtureCard);
+  sync.entries.set(id, { id, version: 1, data: competing });
+  for (const entry of sync.queue) entry.status = "conflict";
+  assert.equal(storage.confirmation(fixtureCard, token).status, "conflict");
+  assert.equal(storage.review(fixtureCard).rating, "missed");
+  assert.deepEqual(localOnly.review(fixtureCard), legacy.record);
+});
+
+test("mantém a revisão revelada como pré-condição enquanto prepara a importação", async () => {
+  const options = browserStore();
+  const localOnly = createFlashStorage(options);
+  await localOnly.rate(fixtureCard, null, "recalled", "legado", () => when);
+  const sync = flashSync(options.ownerId);
+  const id = flashCardKey(fixtureCard);
+  sync.importRecord = async () => {
+    sync.entries.set(id, { id, version: 1, data: nextFlashReview(null, "missed", when + 2000) });
+  };
+  const storage = createFlashStorage({ ...options, sync });
+  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", "aba-antiga", () => when + 1);
+  assert.equal(rated.status, "stale");
+  assert.equal(sync.queue.length, 0);
+  assert.equal(storage.review(fixtureCard).rating, "missed");
+});
+
+test("o adaptador real repete a avaliação inteira após perda do recibo e usa a agenda retornada", async (t) => {
+  const options = browserStore();
+  const appliedAt = when + 4000;
+  const attempts = [];
+  let saved = null;
+  const sync = createLearningSync({
+    subject: options.ownerId, local: options.local, locks: { request: async (_, options, work) => work({}) },
+    online: () => true, clock: () => when, random: () => 0,
+    api: {
+      list: async () => ({ items: [], nextCursor: null, serverTime: appliedAt }),
+      get: async () => ({ record: saved, serverTime: appliedAt }),
+      mutate: async (command) => {
+        attempts.push(structuredClone(command));
+        if (!saved) {
+          saved = { kind: command.kind, id: command.id, version: 1, updatedAt: appliedAt,
+            data: nextFlashReview(null, command.data.rating, appliedAt) };
+          throw new Error("resposta perdida depois de gravar");
+        }
+        assert.deepEqual(command, attempts[0]);
+        return { operationId: command.operationId, kind: command.kind, id: command.id, version: 1 };
+      },
+    },
+  });
+  t.after(() => sync.stop());
+  const until = async (predicate) => {
+    for (let left = 100; left > 0 && !predicate(); left--) await sleep(10);
+    assert.ok(predicate());
+  };
+  const store = createFlashStorage({ ...options, sync });
+  sync.start();
+  const token = "sessao-falha-0";
+  const provisional = await store.rate(fixtureCard, null, "recalled", token, () => when);
+  assert.equal(provisional.status, "pending");
+  await until(() => sync.status() === "unavailable");
+  assert.equal(store.confirmation(fixtureCard, token).status, "pending");
+
+  sync.wake({ force: true });
+  await until(() => sync.status() === "synced");
+  assert.equal(attempts.length, 2);
+  assert.equal(store.confirmation(fixtureCard, token).status, "confirmed");
+  assert.equal(store.review(fixtureCard).count, 1);
+  assert.equal(store.review(fixtureCard).dueAt, appliedAt + day);
 });

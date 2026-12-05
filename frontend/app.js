@@ -1,5 +1,7 @@
-import { callback, clearSession, login, logout, session } from "./auth.js";
+import { callback, clearSession, login, logout, session, sessionSubject } from "./auth.js";
 import * as api from "./api.js";
+import { createLearningSync, learningSession, setLearningSession } from "./learning-sync.js";
+import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -67,6 +69,15 @@ let resendTimer = 0;
 // nova abre como admin normal. O aluno visualizado nunca vai para a URL nem para avanca.context.
 const STUDENT_VIEW_KEY = "avanca.student-view";
 const STUDENT_VIEW_MARK = "visualizar-aluno";
+const learningViews = ["practice", "aws-library", "study-journey"];
+const learningLabels = {
+  synced: "Sincronizado", syncing: "Sincronizando…", pending: "Alterações pendentes",
+  offline: "Sem conexão", unavailable: "Sincronização indisponível", conflict: "Conflito que precisa de atenção",
+};
+const learningKinds = {
+  favorite: "Favorito", reading: "Leitura", journey: "Metas e preferências", flashcard: "Avaliação de Flashcard",
+  attempt: "Tentativa de simulado",
+};
 const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library", "study-journey"];
@@ -90,6 +101,65 @@ function cachedJourneyFlashcards(me, certification) {
 function learningForJourney() {
   if (!learningModule.module && !learningModule.error) loadLibraryModule(learningModule);
   return learningModule.module?.studyLearning;
+}
+
+function learningLocal() {
+  try { return window.localStorage; } catch { return null; }
+}
+
+function paintLearningStatus() {
+  const sync = learningSession(state.me?.userId);
+  const slot = $("#learning-sync-status");
+  if (!slot || !sync) return;
+  const label = learningLabels[sync.status()];
+  const message = slot.querySelector('[role="status"]');
+  if (message.textContent !== label) message.textContent = label;
+  const list = slot.querySelector(".learning-sync-conflicts");
+  const conflicts = sync.pending().filter(({ status }) => status === "conflict");
+  const signature = conflicts.map(({ command }) => command.operationId).join(",");
+  if (signature === list.dataset.operations) return;
+  list.dataset.operations = signature;
+  list.hidden = !conflicts.length;
+  list.querySelector("ul").innerHTML = conflicts.map(({ command }) =>
+    `<li>${e(learningKinds[command.kind])} · ${e(command.id)}
+      <button type="button" class="text-link" data-action="accept-learning-remote" data-operation-id="${e(command.operationId)}">Usar versão sincronizada</button></li>`).join("");
+}
+
+function startLearningSync() {
+  const me = state.me;
+  if (config.learningSync !== true || demo || state.studentView || !me?.userId || sessionSubject() !== me.userId) {
+    setLearningSession(null);
+    return;
+  }
+  if (learningSession(me.userId)) return;
+  const local = learningLocal();
+  const stillAuthenticated = () => state.me?.userId === me.userId && !state.studentView && sessionSubject() === me.userId;
+  const sync = createLearningSync({
+    subject: me.userId, api: api.learning, local, locks: navigator.locks, stillAuthenticated,
+    onChange(kinds) {
+      if (learningSession(me.userId) !== sync) return;
+      if (kinds.includes("flashcard")) {
+        void mirrorConfirmedFlashReviews(sync, { local, locks: navigator.locks, certificationId: sync.certification });
+        if (activeFlashcardRoute() && flashcardModule.module) {
+          flashcardModule.module.refreshFlashcardDashboard();
+          render();
+        }
+      }
+      if (kinds.includes("attempt")) practiceHandlers.syncChanged();
+      if (kinds.length) studyJourney.syncChanged();
+      paintLearningStatus();
+    },
+  });
+  setLearningSession(sync);
+  sync.start(async () => {
+    const { migrateStudyJourney } = await import("./study-journey-storage.js");
+    await Promise.all([
+      migrateStudyJourney(sync),
+      practiceHandlers.migratePractice(sync, me),
+      ...flashReviewImports({ ownerId: me.userId, certificationId: sync.certification, local })
+        .map(({ kind, id, data }) => sync.importRecord(kind, id, data)),
+    ]);
+  });
 }
 
 function saveContext() {
@@ -128,6 +198,7 @@ const validReturn = (r) => (r?.view === "admin-feedback" && /^[\w-]{1,40}$/.test
 async function enterStudentView(studentId, returnTo = null) {
   if (!admin() || demo || !state.code || !/^\d{1,32}$/.test(studentId)) return;
   state.studentView = { code: state.code, studentId, name: "", returnTo: validReturn(returnTo) };
+  setLearningSession(null);
   state.view = "overview";
   resetStudentFilters();
   history.replaceState({}, "", `${location.pathname}?modo=${STUDENT_VIEW_MARK}`);
@@ -142,6 +213,7 @@ async function exitStudentView(message = "") {
   state.report = null;
   state.reportError = "";
   state.view = back ? back.view : "access";
+  startLearningSync();
   resetStudentFilters();
   if (message) notice(message, true);
   if (back) {
@@ -294,8 +366,12 @@ function render() {
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
-  ${studentViewBanner()}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view)
+    ? `<section id="learning-sync-status" class="learning-sync-status" aria-label="Sincronização do progresso"><span role="status"></span>
+      <button type="button" class="text-link" data-action="refresh-learning-sync">Atualizar</button>
+      <details hidden class="learning-sync-conflicts"><summary>Revisar alterações em conflito</summary><ul></ul></details></section>` : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
+  paintLearningStatus();
   fitFeedbackMessages();
   mountPracticeNavigation();
   watchTableRegions();
@@ -912,6 +988,7 @@ async function boot() {
     const appearanceSession = globalThis.portalAppearance && session();
     const me = await api.me.get();
     if (!current()) return;
+    if (learningSession()?.subject !== me.userId) setLearningSession(null);
     state.me = me;
     globalThis.portalAppearance?.account(me.email, demo, appearanceSession);
     if (person && personOf(state.me) !== person) sessionGeneration++;
@@ -941,6 +1018,7 @@ async function boot() {
         resetStudentFilters();
       } else forgetStudentView();
     }
+    startLearningSync();
     const requestedLibrary = awsLibraryPath(location.search);
     const requestedPractice = practicePath(location.search);
     const requestedJourney = studyJourneyPath(location.search);
@@ -1197,6 +1275,12 @@ const actions = {
     showResult('[data-fb-pick="form"]');
   },
   "switch-account": () => signOut(),
+  "refresh-learning-sync": () => learningSession()?.wake({ force: true }),
+  "accept-learning-remote": (button) => {
+    if (confirm("Usar o estado sincronizado e retirar esta alteração pendente da fila?")) {
+      learningSession()?.discardConflict(button.dataset.operationId);
+    }
+  },
   "demo-role": async () => {
     demoRole = demoRole === "student" ? "instructor" : "student";
     api.setTransport((await import("./demo.js")).demoAPI(demoRole));
@@ -1225,6 +1309,7 @@ function expireSession() {
   bootRequest++;
   sessionGeneration++;
   saveContext();
+  setLearningSession(null);
   clearSession();
   globalThis.portalAppearance?.account(null);
   state.me = null;
@@ -1245,6 +1330,7 @@ function signOut() {
   feedbackHandlers.resetForUser("");
   adminFeedbackHandlers.resetForUser("");
   forgetStudentView();
+  setLearningSession(null);
   studyJourney.reset();
   localStorage.removeItem("avanca.context");
   if (demo) location.assign("./");
@@ -1340,13 +1426,27 @@ function updateFlashcardSetting(target) {
 }
 
 window.addEventListener("storage", (event) => {
+  const sync = learningSession();
+  if (sync && (event.key === "avanca.session" || event.key === null) && sessionSubject() !== sync.subject) {
+    setLearningSession(null);
+    location.reload();
+    return;
+  }
+  sync?.onStorage(event.key);
+  practiceHandlers.onStorage(event.key);
   studyJourney.onStorage(event.key);
   if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
       flashcardModule.module.refreshFlashcardDashboard()) render();
 });
 window.addEventListener("focus", () => {
+  learningSession()?.wake({ refresh: true });
   studyJourney.refresh();
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
+});
+window.addEventListener("online", () => learningSession()?.wake({ force: true }));
+window.addEventListener("offline", () => paintLearningStatus());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) learningSession()?.wake({ refresh: true });
 });
 setInterval(() => {
   studyJourney.tick();

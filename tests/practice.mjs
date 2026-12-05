@@ -7,8 +7,11 @@ import { createPracticeCatalog, defaultPracticeExamId, practiceCertifications, p
 import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { isOfficialReference, q } from "../frontend/practice-exams/question.js";
 import { questionContent, withQuestionLocales } from "../frontend/practice-exams/localization.js";
-import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceResult,
+import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceOptions, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
+
+import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
+  importablePracticeAttempts, importPracticeData } from "../frontend/practice-sync.js";
 
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
@@ -769,4 +772,79 @@ test("trocar de simulado preserva tentativas, históricos e a seleção da rota 
   state.me = { email: "another@example.test" };
   assert.equal(openExam(0).model.history.length, 0);
   assert.equal(state.practice.examId, defaultPracticeExamId);
+});
+
+
+const recordOf = (attempt, version = 1) => ({
+  kind: "attempt", id: attempt.id, version, updatedAt: now,
+  data: { ...importPracticeData(attempt), status: attempt.completedAt ? "completed" : "active", result: null },
+});
+
+test("importa tentativas legadas válidas individualmente e prefere o resultado local já concluído ao rascunho do mesmo ID", () => {
+  const current = start({ timeLimitMinutes: null }).current;
+  const complete = { ...current, completedAt: now + 1000 };
+  const raw = JSON.stringify({ bank: current.examId, current, history: [null, { id: "corrupto" }, complete] });
+  const [only] = importablePracticeAttempts(raw, current.examId);
+  assert.equal(only.id, current.id);
+  assert.equal(only.completedAt, now + 1000);
+  assert.equal(importPracticeData(only).bankVersion, current.examId);
+  assert.equal(importPracticeData(only).deadline, null);
+  assert.equal(createPracticeData(only).startedAt, undefined);
+  assert.equal(JSON.parse(raw).history.length, 3);
+});
+
+test("preserva IDs independentes, prefere cópia remota do mesmo ID e projeta patches da versão esperada", () => {
+  const current = start().current;
+  const remote = recordOf(current);
+  const local = { ...current, id: "independente", startedAt: now + 100, deadline: current.deadline + 100 };
+  const [first, second] = current.questionIds;
+  const pending = [{ command: { expectedVersion: 1, action: "patch", data: { answers: { [first]: ["A"] }, index: 1 } }, status: "queued" }];
+  const model = buildSyncedPractice(current.examId, [local], [{ ...current, answers: { [second]: ["B"] } }],
+    [remote], () => pending, current.id);
+  assert.deepEqual(model.activeAttempts.map(({ id }) => id), [local.id, current.id]);
+  assert.equal(model.current.id, current.id);
+  assert.equal(model.current.deadline, remote.data.deadline);
+  assert.equal(model.current.index, 1);
+  assert.equal(model.current.syncVersion, 2);
+  assert.deepEqual(model.current.answers, { [first]: ["A"] });
+  const closed = { ...remote, version: 2, data: { ...remote.data, status: "discarded" } };
+  const surviving = buildSyncedPractice(current.examId, [local], [current], [closed], () => pending, current.id);
+  assert.deepEqual(surviving.activeAttempts.map(({ id }) => id), [local.id]);
+});
+
+test("só concilia respostas independentes em tentativa ainda ativa e preserva a ordem das alternativas publicada pelo servidor", () => {
+  const current = start().current;
+  const [first, second] = current.questionIds;
+  const question = questionById(first, current.examId);
+  const order = question.options.map(({ id }) => id).reverse();
+  const baseline = attemptFromRecord(recordOf({ ...current, optionOrder: { [first]: order } }));
+  const latest = { ...baseline, answers: { [second]: ["B"] }, syncVersion: 2 };
+  const data = diffPractice(baseline, { ...baseline, answers: { [first]: ["A"] } });
+  assert.deepEqual(data, { answers: { [first]: ["A"] } });
+  assert.deepEqual(practiceOptions(latest, question).map(({ id }) => id), order);
+  assert.deepEqual(compatiblePracticePatch(baseline, latest, data, now + 1), data);
+  assert.equal(compatiblePracticePatch(baseline, { ...latest, answers: { [first]: ["C"] } }, data, now + 1), null);
+  assert.equal(compatiblePracticePatch(baseline, { ...latest, checked: [first] }, data, now + 1), null);
+  const wantsToCheck = { ...baseline, answers: { [first]: ["A", "B"] } };
+  const altered = { ...latest, answers: { [first]: ["B", "C"] } };
+  assert.equal(compatiblePracticePatch(wantsToCheck, altered, { checked: [first] }, now + 1), null);
+  assert.equal(compatiblePracticePatch(baseline, { ...latest, status: "completed" }, data, now + 1), null);
+  assert.equal(compatiblePracticePatch(baseline, latest, data, latest.deadline), null);
+});
+
+test("resultado confirmado usa totais de domínio do backend e mantém os rótulos do catálogo", () => {
+  const model = start({ questionIds: [1], timeLimitMinutes: null });
+  finishPractice(model, now + 1000);
+  const attempt = model.current;
+  const domainOfQuestion = questionById(1, attempt.examId).domain;
+  const record = recordOf(attempt, 4);
+  record.data.result = {
+    total: 1, answered: 1, unanswered: 0, correct: 1, incorrect: 0, percent: 100, wrongIds: [],
+    domains: practiceDomains.map(({ id }) => ({ id, total: Number(id === domainOfQuestion),
+      correct: Number(id === domainOfQuestion), percent: id === domainOfQuestion ? 100 : null })),
+  };
+  const result = practiceResult(attemptFromRecord(record));
+  assert.equal(result.correct, 1);
+  assert.equal(result.domains.find(({ id }) => id === domainOfQuestion).percent, 100);
+  assert.equal(result.domains[0].title, practiceDomains[0].title);
 });

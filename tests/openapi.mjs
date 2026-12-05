@@ -18,14 +18,14 @@ const fingerprint = () => ["openapi/portal.yaml", "infra/terraform/api.tf", "fro
 const originalHashes = fingerprint();
 
 test("OpenAPI 3.0.3: metadata, references, operationIds, parameters, responses and security", () => validateStructure(contract));
-test("OpenAPI counts exactly 35 HTTP operations; metadata is not a method", () => {
-  assert.equal(operations(contract).length, 35);
-  assert.equal(backend.length, 35);
+test("OpenAPI counts exactly 37 HTTP operations; metadata is not a method", () => {
+  assert.equal(operations(contract).length, 37);
+  assert.equal(backend.length, 37);
   const c = copy();
   c.paths["/me"].summary = "Metadata";
   c.paths["/me"]["x-note"] = true;
   c.paths["/me"].parameters = [];
-  assert.equal(operations(c).length, 35);
+  assert.equal(operations(c).length, 37);
 });
 test("OpenAPI ↔ backend: exact methods and path parameter names", () => {
   assert.deepEqual(operations(contract).map((r) => r.signature).sort(), backend.map((r) => r.signature).sort());

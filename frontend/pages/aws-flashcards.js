@@ -5,6 +5,7 @@ import {
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
 import { createFlashStorage } from "../aws-flashcards-storage.js";
+import { learningSession } from "../learning-sync.js";
 import { demo, e, icon, plural } from "../ui.js";
 import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
 import { flashcardReferences } from "./flashcard-links.js";
@@ -18,6 +19,7 @@ const shortDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" });
 let current;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
+const flashClock = (sync) => sync?.now() ?? Date.now();
 const routeKey = (segments) => segments.join("/");
 const button = (action, label, kind = "secondary", attrs = "") =>
   `<button type="button" class="button ${kind}" data-flashcard-action="${e(action)}" ${attrs}>${label}</button>`;
@@ -28,13 +30,14 @@ function storage(name) {
 
 function viewFor(me, certificationId, segments) {
   const owner = me.userId || me.email;
-  if (!current || current.owner !== owner || current.certificationId !== certificationId) {
+  const sync = !demo && certificationId === "clf-c02" && me.userId ? learningSession(me.userId) : null;
+  if (!current || current.owner !== owner || current.certificationId !== certificationId || current.sync !== sync) {
     const store = createFlashStorage({
       ownerId: me.userId || "local", certificationId, local: storage("localStorage"), session: storage("sessionStorage"),
-      locks: navigator.locks, memoryOnly: demo || !me.userId,
+      locks: navigator.locks, memoryOnly: demo || !me.userId, sync,
     });
-    current = { owner, certificationId, store, screen: "home", size: defaultSessionSize,
-      session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: Date.now() };
+    current = { owner, certificationId, store, sync, screen: "home", size: defaultSessionSize,
+      session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: flashClock(sync) };
   }
   const route = routeKey(segments);
   if (current.route !== route) {
@@ -42,7 +45,7 @@ function viewFor(me, certificationId, segments) {
     Object.assign(current, {
       route, screen: "home", mode: selection?.mode || "daily", refs: selection?.refs || [],
       invalid: !selection || selection.refs.some((ref) => !flashcardReferences[ref]?.count),
-      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: Date.now(),
+      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: flashClock(sync),
     });
     if (current.invalid) Object.assign(current, { mode: "daily", refs: [] });
   }
@@ -75,6 +78,9 @@ function modeSettings(ui, getMissedQuestions) {
 function storageNotice(ui) {
   const warning = ui.store.warning();
   if (demo) return '<p class="flashcards-note">Na demonstração, o progresso dura enquanto esta página estiver aberta.</p>';
+  if (ui.sync) return warning.session
+    ? '<p class="flashcards-note" role="status">A sessão atual se encerra ao recarregar. O agendamento depende da confirmação da sincronização.</p>'
+    : '<p class="flashcards-note">O agendamento é confirmado pela sincronização. A fila da sessão fica nesta aba.</p>';
   if (warning.progress) return '<p class="flashcards-note" role="status">O progresso ficará nesta aba. O armazenamento seguro entre abas está indisponível.</p>';
   if (warning.session) return '<p class="flashcards-note" role="status">As avaliações são salvas neste navegador. Esta sessão será descartada ao recarregar.</p>';
   return '<p class="flashcards-note">Seu progresso fica neste navegador. Limpar os dados do site remove as avaliações.</p>';
@@ -167,6 +173,13 @@ function home(certification, ui, getMissedQuestions) {
 
 function recordMessage(ui) {
   if (ui.message) return `<p role="status" class="flashcards-notice">${e(ui.message)}</p>`;
+  if (ui.lastReview) {
+    const { card, token } = ui.lastReview;
+    const { status, record } = ui.store.confirmation(card, token);
+    if (status === "conflict") return '<p role="status" class="flashcards-notice">O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.</p>';
+    if (status === "pending") return '<p role="status" class="flashcards-notice">Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.</p>';
+    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)}.</p>`;
+  }
   return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)}.</p>` : "";
 }
 
@@ -196,7 +209,7 @@ function study(certification, ui) {
     ${recordMessage(ui)}
     <article class="flashcard-surface">
       <p class="flashcard-kicker">Cartão ${session.outcomes.length + 1} de ${total} · ${e(flashcardTypes[card.type])}</p>
-      <h2 data-flashcard-question tabindex="-1">${e(card.question)}</h2>
+      <h2 id="flashcard-question" data-flashcard-question tabindex="-1">${e(card.question)}</h2>
       ${ui.revealed ? `<div data-flashcard-answer class="flashcard-answer">
         <p class="flashcard-kicker">${title}</p>
         <div class="flashcard-answer-heading">
@@ -214,7 +227,7 @@ function study(certification, ui) {
         <p>Escolha uma avaliação. O intervalo começa ao confirmar a avaliação.</p>
         <div>${Object.entries(recallLabels).map(([id, label], index) => {
           const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
-          return `<button type="button" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
+          return `<button type="button" id="flashcard-rate-${id}" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
             aria-label="${e(label)}" aria-describedby="flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
             <span>${e(label)}</span><small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
         }).join("")}</div>
@@ -273,9 +286,9 @@ function resumeSession(ui) {
   // Recupere uma avaliação já gravada se a página fechou antes do avanço da fila.
   while (ui.session.outcomes.length < ui.session.queue.length) {
     const position = ui.session.outcomes.length;
-    const review = ui.store.review(byKey.get(ui.session.queue[position]));
-    if (review?.token !== `${ui.session.id}-${position}`) break;
-    ui.session.outcomes.push(review.rating);
+    const rating = ui.store.recoveredRating(byKey.get(ui.session.queue[position]), `${ui.session.id}-${position}`);
+    if (!rating) break;
+    ui.session.outcomes.push(rating);
   }
   ui.revealed = false;
   if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
@@ -288,15 +301,15 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const action = target.dataset.flashcardAction;
   if (ui.screen === "home" && action === "mode" && Object.hasOwn(flashcardModes, target.dataset.value)) {
     ui.mode = target.dataset.value;
-    ui.clock = Date.now();
+    ui.clock = flashClock(ui.sync);
     return render("#flashcard-setup-heading");
   }
   if (ui.screen === "home" && action === "start" && (!ui.session || ui.session.finished)) {
-    ui.clock = Date.now();
+    ui.clock = flashClock(ui.sync);
     const { selected } = modeSettings(ui, getMissedQuestions);
     if (!selected.length) return render("#flashcard-setup-heading");
     ui.session = { schema: 1, id: crypto.randomUUID(), focus: true, finished: false, queue: selected.map(flashCardKey), outcomes: [] };
-    ui.message = ""; ui.nextAt = null;
+    ui.message = ""; ui.nextAt = null; ui.lastReview = null;
     resumeSession(ui);
     return render("[data-flashcard-question]");
   }
@@ -309,12 +322,12 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     return render("#flashcard-session-summary");
   }
   if (ui.screen === "summary" && action === "home") {
-    ui.screen = "home"; ui.session = null; ui.clock = Date.now();
+    ui.screen = "home"; ui.session = null; ui.clock = flashClock(ui.sync);
     return render(".aws-library-page h1");
   }
   if (ui.screen !== "study") return;
   if (action === "pause") {
-    ui.screen = "home"; ui.revealed = false; ui.clock = Date.now();
+    ui.screen = "home"; ui.revealed = false; ui.clock = flashClock(ui.sync);
     return render("#flashcard-resume-heading");
   }
   if (action === "focus") {
@@ -333,16 +346,19 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
   ui.busy = true;
-  const result = await ui.store.rate(card, ui.expected, rating, `${ui.session.id}-${position}`);
+  const token = `${ui.session.id}-${position}`;
+  const result = await ui.store.rate(card, ui.expected, rating, token, () => flashClock(ui.sync));
   ui.busy = false;
   if (result.status === "invalid") {
     ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
     if (current === ui) render("#flashcard-response");
     return;
   }
-  ui.nextAt = result.status === "stale" ? null : result.record.dueAt;
-  ui.message = result.status === "stale" ? "Este cartão foi avaliado em outra aba. O registro mais recente foi mantido." : "";
-  ui.session.outcomes.push(result.status === "stale" ? null : result.record.rating);
+  ui.nextAt = result.status === "stale" ? null : result.record?.dueAt;
+  ui.lastReview = result.status === "pending" ? { card, token } : null;
+  ui.message = result.status === "stale" ? "Este cartão foi avaliado em outra aba ou dispositivo. O registro mais recente foi mantido." :
+    result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
+  ui.session.outcomes.push(result.status === "stale" ? null : result.rating ?? result.record.rating);
   ui.revealed = false;
   if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
   else ui.store.saveSession(ui.session);
@@ -351,7 +367,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {
   if (current?.screen !== "home") return false;
-  const now = Date.now();
+  const now = flashClock(current.sync);
   if (deadlineOnly && now >= current.clock && now < current.refreshAt) return false;
   current.clock = now;
   if (!deadlineOnly) current.missed = null;
@@ -364,7 +380,10 @@ export function isFlashcardStorageKey(key) {
 
 
 export function studyFlashcardSnapshot(me, certificationId) {
-  if (current?.owner !== (me.userId || me.email) || current.certificationId !== certificationId) return null;
+  if (current?.owner !== (me.userId || me.email) || current.certificationId !== certificationId ||
+      current.sync !== learningSession(me.userId)) return null;
   const available = cards.filter((card) => card.certification === certificationId);
-  return { cards: available, progress: current.store.progress(available), session: current.session };
+  const progress = current.store.progress(available);
+  if (current.sync && !current.sync.hasLoaded("flashcard") && !progress.size) return null;
+  return { cards: available, progress, session: current.session };
 }

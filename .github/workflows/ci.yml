@@ -38,6 +38,8 @@ jobs:
       - run: npm ci
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
+      - name: Verifica a projeção dos bancos de simulados
+        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$(git rev-parse HEAD^1)"
       - name: Testes do backend
         run: python -m unittest discover -s backend
       - name: Testes de integração (Moto, sem AWS real)
@@ -81,19 +83,19 @@ jobs:
       - name: Baixa o Chromium do Playwright
         timeout-minutes: 5
         run: npx playwright install chromium
-      - name: Constrói o frontend e roda os testes de navegador
-        run: npm run test:browser
       # Reutiliza npm ci e o Chromium acima; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
       - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
         run: python3 tests/contracts/stale_mutations.py
       - name: Mutações de lifecycle do Feedback e dos rascunhos (C7.5, sem AWS real)
         run: python3 tests/contracts/lifecycle_mutations.py
-      # As mutações da release usam Moto e o Chromium acima (uma delas roda a suíte de navegador da release).
-      # O setup-python vem depois das mutações anteriores, que continuam no python3 do sistema.
+      # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Constrói o frontend e roda os testes de navegador
+        run: npm run test:browser
+      # As mutações da release usam o mesmo Moto e Chromium.
       - name: Mutações da pipeline de release do frontend (Moto e Chromium locais, sem AWS real)
         run: python tests/contracts/release_mutations.py
 
@@ -135,13 +137,17 @@ jobs:
         run: python3 ../../tests/contracts/terraform_mutations.py
       - name: Transições e mutações do alias manual (mocks, sem AWS real)
         run: python3 ../../tests/contracts/manual_alias_transitions.py
-      - name: Pacote das Lambdas sem o cache do pytest
+      - name: Verifica separação e conteúdo dos pacotes das Lambdas
         run: |
-          pacote=$(unzip -Z1 .build/identity.zip)
-          echo "$pacote"
-          grep -qx 'portal.py' <<< "$pacote"
-          if grep -E '(^|/)\.pytest_cache(/|$)' <<< "$pacote"; then
-            echo "O cache do pytest entrou no pacote das Lambdas." >&2
+          identity=$(unzip -Z1 .build/identity.zip)
+          learning=$(unzip -Z1 .build/learning.zip)
+          grep -qx 'portal.py' <<< "$identity"
+          for file in learning.py learning_attempts.py learning_exam_catalog.json learning_records.py learning_store.py learning_validation.py; do
+            grep -Fxq "$file" <<< "$learning"
+          done
+          if grep -Eq '(^|/)(\.pytest_cache|__pycache__)(/|$)' <<< "$identity"$'\n'"$learning" ||
+            grep -Eq '^(test_)?learning' <<< "$identity" || grep -Eq '^(test_|portal\.py$)' <<< "$learning"; then
+            echo "Um pacote inclui arquivos de testes ou do outro domínio." >&2
             exit 1
           fi
 

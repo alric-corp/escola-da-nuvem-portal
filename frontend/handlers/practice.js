@@ -1,53 +1,251 @@
 import { state } from "../state.js";
 import { demo } from "../ui.js";
+import { learningSession } from "../learning-sync.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
-  practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, selectPracticeAnswer, startPractice } from "../practice.js";
+  ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceCertificationForExam, practiceExamsFor } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
 import { questionContent } from "../practice-exams/localization.js";
+import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
+  importablePracticeAttempts, importPracticeData } from "../practice-sync.js";
 
 let render = () => {};
-const owner = () => state.me?.email?.trim().toLowerCase() || "";
-const allowed = () => !!owner() && !state.studentView;
+const certificationId = "clf-c02";
+const email = (me = state.me) => me?.email?.trim().toLowerCase() || "";
+const owner = () => state.me?.userId || email();
+const accountSync = () => state.me?.userId ? learningSession(state.me.userId) : null;
+const allowed = () => !!owner() && !!(email() || accountSync()) && !state.studentView && !state.classReport;
 const freshSetup = (examId, questionIds = null) => ({ mode: "study", extended: false,
   time: String(practiceTimeLimits(examId)[1]), domain: "all", count: "all", shuffle: true, questionIds });
+const bindingKey = (me) => `avanca.practice-owner.v1.${encodeURIComponent(email(me))}`;
+const accountNow = (attempt) => attempt?.syncVersion ? accountSync()?.now() ?? Date.now() : Date.now();
+const syncPrefix = (examId, me = state.me) => ownedPracticePrefix(me?.userId || "", examId);
+const protectedKey = (sub, suffix) => `avanca.practice-sub.v1.${encodeURIComponent(sub)}.${suffix}`;
+
+function usesLegacyKey(me) {
+  if (!email(me)) return false;
+  try {
+    const binding = localStorage.getItem(bindingKey(me));
+    return !binding || binding === me.userId;
+  } catch { return false; }
+}
+
+function localKey(ui, examId) {
+  if (ui.legacyKey) return practiceKey(email(), examId);
+  if (state.me?.userId) return protectedKey(state.me.userId, examId);
+  return null;
+}
 
 function ensure() {
   if (!allowed()) return null;
-  if (state.practice?.owner !== owner()) {
-    state.practice = { owner: owner(), examId: "", model: null, models: new Map(), route: resolvePracticeRoute(),
-      screen: "catalog", reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
+  const sync = accountSync();
+  const previous = state.practice;
+  const legacyKey = !sync && usesLegacyKey(state.me);
+  if (previous?.owner !== owner() || previous.sync !== sync || previous.legacyKey !== legacyKey) {
+    state.practice = { owner: owner(), sync, legacyKey, examId: "", model: null, models: new Map(),
+      selected: new Map(), localModels: new Map(), route: resolvePracticeRoute(), screen: "catalog",
+      reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
+    if (previous?.owner === owner() && previous.sync === sync && previous.legacyKey !== legacyKey)
+      return navigate(previous.route.path);
   }
   return state.practice;
 }
 
 function save(model = state.practice?.model) {
-  if (!allowed() || state.practice?.owner !== owner() || demo) return;
+  const ui = state.practice;
+  if (!allowed() || ui?.owner !== owner() || demo || ui.sync || ui.legacyKey !== usesLegacyKey(state.me)) return;
+  const key = localKey(ui, model.bank);
+  if (!key) {
+    ui.storageError = true;
+    return;
+  }
   try {
-    localStorage.setItem(practiceKey(owner(), model.bank), JSON.stringify(model));
-    if (state.practice.model === model) localStorage.setItem(practiceSelectionKey(owner()), model.bank);
-    state.practice.storageError = false;
-  } catch { state.practice.storageError = true; }
+    localStorage.setItem(key, JSON.stringify(model));
+    if (ui.model === model) {
+      const selection = ui.legacyKey ? practiceSelectionKey(email()) : protectedKey(owner(), "selected");
+      localStorage.setItem(selection, model.bank);
+    }
+    ui.storageError = false;
+  } catch { ui.storageError = true; }
+}
+
+function localAttempts(ui, examId) {
+  const prefix = syncPrefix(examId);
+  const attempts = new Map();
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(prefix)) continue;
+      try {
+        const raw = JSON.parse(localStorage.getItem(key));
+        const item = restorePracticeAttempt(raw, examId);
+        if (item && key === prefix + item.id) attempts.set(item.id, item);
+      } catch { /* Uma entrada inválida fica intacta e as demais continuam acessíveis. */ }
+    }
+  } catch { /* Os rascunhos em memória continuam acessíveis nesta aba. */ }
+  for (const [key, draft] of ui?.localModels || []) {
+    if (!key.startsWith(prefix)) continue;
+    if (draft) attempts.set(draft.id, draft);
+    else attempts.delete(key.slice(prefix.length));
+  }
+  return [...attempts.values()];
+}
+
+function saveLocalAttempt(ui, attempt, action) {
+  const key = syncPrefix(attempt.examId) + attempt.id;
+  try {
+    if (action === "discard") localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(attempt));
+    ui.localModels.delete(key);
+    ui.storageError = false;
+  } catch {
+    ui.localModels.set(key, action === "discard" ? null : attempt);
+    ui.storageError = true;
+  }
+  if (attempt.completedAt) void ui.sync.importRecord("attempt", attempt.id, importPracticeData(attempt));
+}
+
+function isBound(me) {
+  if (!me?.userId || !email(me)) return false;
+  try { return localStorage.getItem(bindingKey(me)) === me.userId; }
+  catch { return false; }
+}
+
+function savedPracticeSource(key, examId) {
+  try { return importablePracticeAttempts(localStorage.getItem(key), examId); }
+  catch { return []; }
+}
+
+function savedLegacy(me, examId) {
+  return email(me) ? savedPracticeSource(practiceKey(email(me), examId), examId) : [];
+}
+
+function legacyAvailable(me) {
+  if (!me?.userId || !email(me)) return false;
+  try {
+    return !localStorage.getItem(bindingKey(me)) && practiceExamsFor(certificationId)
+      .some(({ id }) => savedLegacy(me, id).length > 0);
+  } catch { return false; }
+}
+
+export async function migratePractice(sync, me) {
+  if (accountSync() !== sync || !allowed() || demo || me?.userId !== state.me?.userId) return;
+  const bound = isBound(me);
+  for (const { id } of practiceExamsFor(certificationId)) {
+    const own = localAttempts(state.practice, id).filter(({ completedAt }) => completedAt);
+    const protectedLocal = savedPracticeSource(protectedKey(me.userId, id), id);
+    const legacy = bound ? savedLegacy(me, id) : [];
+    // Uma tentativa iniciada explicitamente sem sincronização pode continuar no aparelho
+    // com seu relógio original. Seu resultado entra na fila ao concluir.
+    const candidates = new Map([...legacy, ...protectedLocal, ...own].map((attempt) => [attempt.id, attempt]));
+    for (const attempt of candidates.values()) {
+      if (accountSync() !== sync || !allowed()) return;
+      await sync.importRecord("attempt", attempt.id, importPracticeData(attempt));
+    }
+  }
+}
+
+async function confirmLegacy(ui) {
+  const me = state.me;
+  if (!legacyAvailable(me) || !navigator.locks?.request) {
+    ui.syncMessage = "O navegador não pôde confirmar a origem deste histórico.";
+    ui.confirm = "";
+    return render();
+  }
+  let bound = false;
+  try {
+    await navigator.locks.request(bindingKey(me), () => {
+      if (accountSync() !== ui.sync || !allowed() || state.me.userId !== me.userId || !legacyAvailable(me)) return;
+      localStorage.setItem(bindingKey(me), me.userId);
+      bound = true;
+    });
+  } catch { /* Sem vínculo persistido, a importação permanece pausada. */ }
+  if (ensure() !== ui) return;
+  ui.confirm = "";
+  ui.syncMessage = bound ? "Histórico local incluído na sincronização." : "O navegador não pôde confirmar a origem deste histórico.";
+  if (bound) void migratePractice(ui.sync, me);
+  syncChanged();
+  render();
+}
+
+function readSyncedModel(ui, examId, records = ui.sync.records("attempt")) {
+  const owned = localAttempts(ui, examId).map((attempt) => {
+    const promoting = !attempt.completedAt && ui.sync.pending("attempt", attempt.id)
+      .some(({ command, status }) => command.action === "import" && status !== "conflict");
+    return { ...attempt, localOnly: true, ...(promoting ? { transitionPending: "import" } : {}) };
+  });
+  const protectedLocal = savedPracticeSource(protectedKey(state.me.userId, examId), examId);
+  const legacy = [...(isBound(state.me) ? savedLegacy(state.me, examId) : []), ...protectedLocal]
+    .map((attempt) => ({ ...attempt, legacy: true }));
+  const model = buildSyncedPractice(examId, owned, legacy, records,
+    (id) => ui.sync.pending("attempt", id), ui.selected.get(examId));
+  if (model.current?.legacy && !model.current.completedAt) model.current = { ...model.current, transitionPending: "import" };
+  return model;
+}
+
+function readModel(examId, ui) {
+  const legacyKey = usesLegacyKey(state.me);
+  const inMemory = ui?.legacyKey === legacyKey ? ui.models.get(examId) : null;
+  if (demo || (inMemory && ui.storageError)) return inMemory || freshPractice(examId);
+  const key = localKey({ legacyKey }, examId);
+  return key ? restorePractice(localStorage.getItem(key), examId) : freshPractice(examId);
+}
+
+function requestAttemptTransition(ui, attempt, action) {
+  if (!attempt.syncVersion || attempt.transitionPending) return false;
+  if (action === "expire" && ui.expireRetry?.id === attempt.id && Date.now() < ui.expireRetry.at) return false;
+  const already = ui.sync.pending("attempt", attempt.id);
+  if (already.some(({ command, status }) => status !== "conflict" && ["expire", "discard", "finalize"].includes(command.action))) return false;
+  const command = { kind: "attempt", id: attempt.id, action, data: {}, expectedVersion: attempt.syncVersion };
+  const options = { optimistic: { base: attempt } };
+  const previousExpiry = action === "expire" && already.find(({ command, status }) => command.action === "expire" && status === "conflict");
+  if (previousExpiry && !canRetryExpiry(ui, attempt, previousExpiry)) return false;
+  const operation = previousExpiry
+    ? ui.sync.replaceConflict(previousExpiry.command.operationId, command, options)
+    : ui.sync.enqueue(command, options);
+  if (!operation) {
+    ui.syncMessage = "Não foi possível guardar a alteração para sincronização.";
+    if (action === "expire") ui.expireRetry = { id: attempt.id, at: Date.now() + 15_000 };
+    return false;
+  }
+  attempt.transitionPending = action;
+  return true;
+}
+
+function canRetryExpiry(ui, attempt, previous) {
+  const remote = ui.sync.record("attempt", attempt.id);
+  if (remote?.data?.status !== "active" || remote.version !== attempt.syncVersion || ui.sync.now() < remote.data.deadline) return false;
+  if (previous.reason === "version_conflict") return previous.command.expectedVersion < remote.version;
+  // A leitura após a rejeição atualiza o relógio. A margem limita novas tentativas
+  // se o servidor ainda estiver alguns instantes atrás da estimativa do navegador.
+  return previous.reason === "attempt_not_expired" && Date.now() >= previous.queuedAt + 15_000;
 }
 
 function expireModel(ui, model) {
-  const now = Date.now();
-  const before = model.current;
+  const before = model.current, now = accountNow(before);
   if (!before?.deadline || before.completedAt || now < before.deadline) return false;
-
-  // Outra aba pode ter avançado desde que esta abriu a página do simulado.
-  // Resolva a expiração com a versão mais recente antes de persistir o resultado.
-  if (!demo && !ui.storageError) {
-    try {
-      const serialized = localStorage.getItem(practiceKey(owner(), model.bank));
-      if (serialized) {
-        const latest = restorePractice(serialized, model.bank);
-        if (latest.current || JSON.parse(serialized)?.current === null) Object.assign(model, latest);
-      }
-    } catch { /* O estado em memória mantém o comportamento com armazenamento indisponível. */ }
+  if (ui.sync) {
+    if (before.syncVersion) return requestAttemptTransition(ui, before, "expire");
+    if (!before.localOnly || before.transitionPending || !expirePractice({ current: before, history: [] }, now)) return false;
+    saveLocalAttempt(ui, before, "finish");
+    model.history = [before, ...model.history.filter(({ id }) => id !== before.id)];
+  } else {
+    // Outra aba pode ter avançado desde que esta abriu a página do simulado.
+    if (ui.legacyKey !== usesLegacyKey(state.me)) return false;
+    const key = localKey(ui, model.bank);
+    if (!demo && !ui.storageError && key) {
+      try {
+        const serialized = localStorage.getItem(key);
+        if (serialized) {
+          const latest = restorePractice(serialized, model.bank);
+          if (latest.current || JSON.parse(serialized)?.current === null) Object.assign(model, latest);
+        }
+      } catch { /* O estado em memória mantém o comportamento com armazenamento indisponível. */ }
+    }
+    const expired = expirePractice(model, now);
+    if (expired) save(model);
+    if (!expired && model.current === before) return false;
   }
-
-  const expired = expirePractice(model, now);
   if (ui.model === model && ui.screen === "attempt") {
     if (model.current?.completedAt) {
       Object.assign(ui, { screen: "result", reviewId: model.current.id, confirm: "", filter: "wrong", showHint: false });
@@ -55,19 +253,12 @@ function expireModel(ui, model) {
       Object.assign(ui, { screen: "exam", reviewId: "", confirm: "", showHint: false });
     }
   }
-  if (expired) save(model);
-  return expired || model.current !== before;
-}
-
-function readModel(account, examId, ui) {
-  const inMemory = ui?.models.get(examId);
-  if (demo || (inMemory && ui.storageError)) return inMemory || freshPractice(examId);
-  return restorePractice(localStorage.getItem(practiceKey(account, examId)), examId);
+  return true;
 }
 
 function modelFor(ui, examId, refresh = false) {
   if (refresh || !ui.models.has(examId)) {
-    try { ui.models.set(examId, readModel(owner(), examId, ui)); }
+    try { ui.models.set(examId, ui.sync ? readSyncedModel(ui, examId) : readModel(examId, ui)); }
     catch {
       ui.storageError = true;
       if (!ui.models.has(examId)) ui.models.set(examId, freshPractice(examId));
@@ -78,43 +269,157 @@ function modelFor(ui, examId, refresh = false) {
   return model;
 }
 
+function examOf({ command, optimistic }, sync) {
+  return command.data.examId || optimistic?.base?.examId || sync.record("attempt", command.id)?.data.examId;
+}
+
+function earlyExpiry({ command, status, reason }) {
+  return command.action === "expire" && status === "conflict" && reason === "attempt_not_expired";
+}
+
+function attemptsForScreen(ui) {
+  if (!ui.sync) return;
+  const pending = ui.sync.pending("attempt");
+  const forExam = (item) => !ui.examId || examOf(item, ui.sync) === ui.examId;
+  ui.canImportLegacy = legacyAvailable(state.me);
+  ui.conflicts = pending.filter((item) => forExam(item) && item.status === "conflict" && !earlyExpiry(item));
+  ui.waitingStart = pending.filter((item) => forExam(item) && item.status !== "conflict" && item.command.action === "create");
+}
+
+function reconcilePractice(sync) {
+  for (const { command, status, optimistic } of sync.pending("attempt")) {
+    if (status !== "conflict" || command.action !== "patch" || sync.pending("attempt", command.id).length !== 1) continue;
+    const latest = attemptFromRecord(sync.record("attempt", command.id));
+    const patch = compatiblePracticePatch(optimistic?.base, latest, command.data, sync.now());
+    if (patch) sync.replaceConflict?.(command.operationId, { ...command, data: patch, expectedVersion: latest.syncVersion },
+      { optimistic: { base: latest } });
+  }
+}
+
+export function syncChanged() {
+  const sync = accountSync();
+  if (!sync || !allowed()) return;
+  reconcilePractice(sync);
+  const ui = state.practice;
+  if (!ui || ui.owner !== owner()) return;
+  // A sessão pode ter sido iniciada após /me e após uma navegação síncrona.
+  if (ui.sync !== sync) {
+    const path = ui.route.path;
+    navigate(path);
+    if (state.view === "practice") render();
+    return;
+  }
+  const before = JSON.stringify([ui.screen, [...ui.models], ui.conflicts, ui.waitingStart, ui.canImportLegacy]);
+  for (const id of ui.models.keys()) {
+    const model = modelFor(ui, id, true);
+    if (id === ui.examId) ui.model = model;
+  }
+  attemptsForScreen(ui);
+  if (ui.waitingId) {
+    const ready = ui.model?.activeAttempts?.find(({ id }) => id === ui.waitingId);
+    if (ready) {
+      ui.selected.set(ui.examId, ready.id);
+      ui.model.current = ready;
+      ui.waitingId = "";
+      ui.screen = "attempt";
+    } else if (ui.conflicts.some(({ command }) => command.id === ui.waitingId)) {
+      ui.waitingId = "";
+      ui.screen = "exam";
+    }
+  }
+  if (ui.screen === "attempt") {
+    if (ui.selected.get(ui.examId) !== ui.model?.current?.id) ui.screen = "exam";
+    else if (ui.model?.current?.completedAt)
+      Object.assign(ui, { screen: "result", reviewId: ui.model.current.id, confirm: "", filter: "wrong", showHint: false });
+  }
+  if (state.view === "practice" && before !== JSON.stringify([ui.screen, [...ui.models], ui.conflicts, ui.waitingStart, ui.canImportLegacy]))
+    render();
+}
+
 export function navigate(path) {
   const ui = ensure();
   if (!ui) return null;
   const route = resolvePracticeRoute(path);
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
-    reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false });
+    reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false, waitingId: "", syncMessage: "" });
   if (route.exam) ui.model = modelFor(ui, route.exam.id, true);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
+  attemptsForScreen(ui);
   return ui;
 }
 
-export function studyPracticeModels(certificationId) {
+export function studyPracticeModels(certification) {
   if (!allowed()) return new Map();
-  const account = owner();
-  const ui = state.practice?.owner === account ? state.practice : null;
-  return new Map(practiceExamsFor(certificationId).map(({ id }) => {
-    try { return [id, readModel(account, id, ui)]; }
-    catch { return [id, ui?.models.get(id) || freshPractice(id)]; }
+  const sync = accountSync();
+  const ui = state.practice?.owner === owner() ? state.practice : null;
+  // A Jornada pode ser aberta sem ter visitado Simulados.
+  const context = ui?.sync === sync ? ui : null;
+  const syncContext = sync && (context || { sync, localModels: new Map(), selected: new Map() });
+  const records = sync?.records("attempt");
+  return new Map(practiceExamsFor(certification).map(({ id }) => {
+    try { return [id, syncContext ? readSyncedModel(syncContext, id, records) : readModel(id, ui)]; }
+    catch {
+      const sameSource = sync ? ui?.sync === sync : ui?.legacyKey === usesLegacyKey(state.me);
+      return [id, (sameSource && ui?.models.get(id)) || freshPractice(id)];
+    }
   }));
 }
 
-export function completedPracticeAttempts(certificationId) {
-  return [...studyPracticeModels(certificationId).values()].flatMap(({ history }) => history);
+export function completedPracticeAttempts(certification) {
+  return [...studyPracticeModels(certification).values()].flatMap(({ history }) => history);
 }
 
-export function isStudyPracticeStorageKey(key, certificationId) {
+export function isStudyPracticeStorageKey(key, certification) {
   if (!allowed()) return false;
-  return key === null || practiceExamsFor(certificationId).some(({ id }) => key === practiceKey(owner(), id));
+  return key === null || key === bindingKey(state.me) || practiceExamsFor(certification)
+    .some(({ id }) => (usesLegacyKey(state.me) && key === practiceKey(email(), id)) || key.startsWith(syncPrefix(id)) ||
+      (state.me?.userId && key === protectedKey(state.me.userId, id)));
+}
+
+export function onStorage(key) {
+  if (!isStudyPracticeStorageKey(key, certificationId)) return;
+  if (accountSync()) syncChanged();
+  else if (state.view === "practice" && state.practice?.legacyKey !== usesLegacyKey(state.me)) {
+    ensure();
+    render();
+  }
+}
+
+function saveProgress(ui, attempt, previous) {
+  if (!ui.sync) {
+    save();
+    return true;
+  }
+  if (attempt.localOnly) {
+    saveLocalAttempt(ui, attempt, "patch");
+    return true;
+  }
+  const data = diffPractice(previous, attempt);
+  if (!Object.keys(data).length) return true;
+  const operation = ui.sync.enqueue({ kind: "attempt", id: attempt.id, action: "patch", expectedVersion: previous.syncVersion, data },
+    { optimistic: { base: previous } });
+  if (operation) attempt.syncVersion += 1;
+  else {
+    const index = ui.model.activeAttempts.findIndex(({ id }) => id === previous.id);
+    if (index >= 0) ui.model.activeAttempts[index] = previous;
+    ui.model.current = previous;
+    ui.syncMessage = "Não foi possível guardar a alteração para sincronização.";
+  }
+  return !!operation;
 }
 
 export function view() { return ensure(); }
 export function setting(name, value) {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
-  if (name === "timerVisible" && typeof value === "boolean" && ui.screen === "attempt" && ui.model.current?.deadline && !ui.model.current.completedAt) {
-    ui.model.current.timerVisible = value;
-    save();
+  const attempt = ui.model?.current;
+  if (name === "timerVisible" && typeof value === "boolean" && ui.screen === "attempt" && attempt?.deadline && editable(ui, attempt)) {
+    const previous = structuredClone(attempt);
+    attempt.timerVisible = value;
+    if (!saveProgress(ui, attempt, previous)) {
+      render();
+      return false;
+    }
     return true;
   }
   if (ui.screen !== "setup") return;
@@ -141,14 +446,23 @@ export function tick() {
   if (redraw) return { expired: true, focusResult: wasTaking && ui.screen === "result" };
   const attempt = ui.model?.current;
   if (!attempt || attempt.completedAt || !attempt.deadline) return null;
-  return { remaining: formatRemaining(remainingSeconds(attempt)) };
+  return { remaining: formatRemaining(remainingSeconds(attempt, accountNow(attempt))) };
 }
+function editable(ui, attempt) {
+  return attempt && !attempt.completedAt && !attempt.transitionPending &&
+    (!attempt.syncVersion || !attempt.deadline || accountNow(attempt) < attempt.deadline) &&
+    (attempt.localOnly || !ui.sync || !ui.sync.pending("attempt", attempt.id).some((entry) => entry.status === "conflict" && !earlyExpiry(entry)));
+}
+
 export function answer(optionId) {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
-  if (ui.screen !== "attempt") { render(); return; }
-  if (selectPracticeAnswer(ui.model.current, optionId)) {
-    save(); render();
+  const attempt = ui.model?.current;
+  if (ui.screen !== "attempt" || !editable(ui, attempt)) { render(); return; }
+  const previous = structuredClone(attempt);
+  if (selectPracticeAnswer(attempt, optionId, accountNow(attempt))) {
+    saveProgress(ui, attempt, previous);
+    render();
   }
 }
 
@@ -159,7 +473,7 @@ export function changeContent(action) {
   const taking = ui.screen === "attempt";
   if (expireModel(ui, model) && taking) { render(); return { expired: true }; }
   const attempt = taking ? model.current : model.history.find(({ id }) => id === ui.reviewId) || model.current;
-  if (!attempt) return;
+  if (!attempt || (taking && !editable(ui, attempt))) return;
   const question = taking ? questionById(attempt.questionIds[attempt.index], attempt.examId) : null;
 
   if (action === "hint") {
@@ -170,30 +484,135 @@ export function changeContent(action) {
     const available = question ? !!question.locales?.en :
       attempt.questionIds.some((id) => questionById(id, attempt.examId)?.locales?.en);
     if (toEnglish && !available) return;
+    const previous = structuredClone(attempt);
     attempt.contentLanguage = toEnglish ? "en" : "pt-BR";
     if (model.current?.id === attempt.id) model.current.contentLanguage = attempt.contentLanguage;
-    save();
+    if (taking) saveProgress(ui, attempt, previous);
+    else save();
   } else return;
-  return { attempt, question, showHint: taking && attempt.mode === "study" && ui.showHint, storageError: ui.storageError };
+  return { attempt: taking ? ui.model.current : attempt, question, showHint: taking && attempt.mode === "study" && ui.showHint, storageError: ui.storageError };
+}
+
+function startAttempt(ui, local = false) {
+  const settings = ui.setup;
+  const timeLimitMinutes = !settings.extended ? practiceTimeLimits(ui.examId)[0] : settings.time === "none" ? null : Number(settings.time);
+  const model = ui.sync ? freshPractice(ui.examId) : ui.model;
+  if (!startPractice(model, { ...settings, timeLimitMinutes })) return false;
+  const attempt = model.current;
+  if (ui.sync && !local) {
+    const operation = ui.sync.enqueue({ kind: "attempt", id: attempt.id, action: "create", expectedVersion: 0,
+      data: createPracticeData(attempt) });
+    if (!operation) {
+      ui.syncMessage = "Não foi possível guardar o início da tentativa. Você pode iniciar neste navegador.";
+      return false;
+    }
+    ui.waitingId = attempt.id;
+    ui.screen = "waiting";
+    attemptsForScreen(ui);
+    return true;
+  }
+  if (ui.sync) {
+    attempt.localOnly = true;
+    ui.selected.set(ui.examId, attempt.id);
+    saveLocalAttempt(ui, attempt, "create");
+    ui.model = modelFor(ui, ui.examId, true);
+  }
+  Object.assign(ui, { screen: "attempt", confirm: "", reviewId: "", showHint: false });
+  return true;
+}
+
+function resumeAttempt(ui, id) {
+  let attempt = ui.model.current;
+  if (ui.sync) {
+    const choices = ui.model.activeAttempts;
+    if (!id && choices.length > 1) {
+      ui.screen = "exam";
+      return true;
+    }
+    attempt = id ? choices.find((item) => item.id === id) : choices[0] || attempt;
+  }
+  if (!attempt) return false;
+  if (ui.sync) ui.selected.set(ui.examId, attempt.id);
+  ui.model.current = attempt;
+  Object.assign(ui, {
+    screen: attempt.completedAt ? "result" : "attempt", reviewId: attempt.completedAt ? attempt.id : "",
+    confirm: "", showHint: false, filter: "wrong",
+  });
+  return true;
+}
+
+async function syncLocalAttempt(ui, attempt) {
+  attempt.transitionPending = "import";
+  render();
+  const original = { ...attempt };
+  const queued = await ui.sync.importRecord("attempt", attempt.id, importPracticeData(original));
+  if (ensure() !== ui) return;
+  if (!queued) {
+    delete attempt.transitionPending;
+    ui.syncMessage = "Não foi possível preparar a sincronização. A tentativa continua neste navegador.";
+    render();
+  }
+}
+
+function finishAttempt(ui, attempt, action) {
+  if (ui.sync && attempt.syncVersion) return requestAttemptTransition(ui, attempt, action);
+  if (action === "discard") {
+    if (ui.sync) {
+      saveLocalAttempt(ui, attempt, "discard");
+      ui.selected.delete(ui.examId);
+      ui.model = modelFor(ui, ui.examId, true);
+    } else ui.model.current = null;
+    ui.screen = "exam";
+  } else {
+    if (ui.sync) {
+      finishPractice({ current: attempt, history: [] });
+      saveLocalAttempt(ui, attempt, "finish");
+      ui.model = modelFor(ui, ui.examId, true);
+    } else finishPractice(ui.model);
+    Object.assign(ui, { screen: "result", reviewId: attempt.id, filter: "wrong" });
+  }
+  return true;
 }
 
 export function action(name, value = "") {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
+  if (name === "request-legacy-import" && ui.canImportLegacy) {
+    ui.confirm = "legacy";
+    render();
+    return "confirm";
+  }
+  if (name === "confirm-legacy-import" && ui.confirm === "legacy") return void confirmLegacy(ui);
+  if (name === "dismiss-legacy-import" && ui.confirm === "legacy") {
+    ui.confirm = "";
+    return render();
+  }
+  if (name === "keep-remote-attempt" && ui.conflicts?.some(({ command }) => command.operationId === value)) {
+    if (!globalThis.confirm("Usar a versão sincronizada e retirar esta alteração da fila?")) return;
+    ui.sync.discardConflict(value);
+    syncChanged();
+    return render();
+  }
   if (!ui.model) return;
   expireModel(ui, ui.model);
   const attempt = ui.model.current;
   let moveFocus = false;
-  if (name === "home") { ui.screen = "exam"; ui.confirm = ""; ui.showHint = false; moveFocus = true; }
-  else if (name === "resume" && attempt && !attempt.completedAt) { ui.screen = "attempt"; ui.confirm = ""; ui.showHint = false; moveFocus = true; }
-  else if (name === "setup" && (!attempt || attempt.completedAt)) {
+  if (name === "sync-local-attempt" && attempt?.localOnly && editable(ui, attempt))
+    return void syncLocalAttempt(ui, attempt);
+  if (name === "home") {
+    Object.assign(ui, { screen: "exam", confirm: "", showHint: false, waitingId: "" });
+    moveFocus = true;
+  } else if (name === "resume") {
+    if (!resumeAttempt(ui, value)) return;
+    moveFocus = true;
+  } else if (name === "wait-for-attempt" && ui.waitingStart?.some(({ command }) => command.id === value)) {
+    ui.waitingId = value;
+    ui.screen = "waiting";
+    moveFocus = true;
+  } else if (name === "setup" && (!attempt || attempt.completedAt || ui.sync)) {
     ui.setup = freshSetup(ui.examId); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
-  } else if (name === "start" && ui.screen === "setup") {
-    const settings = ui.setup;
-    const timeLimitMinutes = !settings.extended ? practiceTimeLimits(ui.examId)[0] : settings.time === "none" ? null : Number(settings.time);
-    if (startPractice(ui.model, { ...settings, timeLimitMinutes })) {
-      ui.screen = "attempt"; ui.confirm = ""; ui.reviewId = ""; ui.showHint = false; moveFocus = true;
-    }
+  } else if (["start", "start-local"].includes(name) && ui.screen === "setup") {
+    moveFocus = startAttempt(ui, name === "start-local");
   } else if (name === "open-result") {
     const result = ui.model.history.find(({ id }) => id === value);
     if (!result) return;
@@ -205,13 +624,20 @@ export function action(name, value = "") {
     const wrong = practiceResult(result).wrongIds;
     if (!wrong.length || (attempt && !attempt.completedAt)) return;
     ui.setup = freshSetup(ui.examId, wrong); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
-  } else if (name === "request-discard" && attempt && !attempt.completedAt) ui.confirm = "discard";
-  else if (name === "discard" && ui.confirm === "discard") { ui.model.current = null; ui.screen = "exam"; ui.confirm = ""; moveFocus = true; }
-  else if (name === "cancel") ui.confirm = "";
-  else if (ui.screen === "attempt" && attempt && !attempt.completedAt) {
+  } else if (name === "request-discard") {
+    if (value && !resumeAttempt(ui, value)) return;
+    if (!editable(ui, ui.model.current)) return;
+    ui.confirm = "discard";
+  }
+  else if (name === "discard" && ui.confirm === "discard" && editable(ui, attempt)) {
+    moveFocus = finishAttempt(ui, attempt, "discard"); ui.confirm = "";
+  } else if (name === "cancel") ui.confirm = "";
+  else if (ui.screen === "attempt" && editable(ui, attempt)) {
+    const previous = structuredClone(attempt);
     if (name === "check") {
       if (!checkPracticeAnswer(attempt)) return;
-      save(); render();
+      saveProgress(ui, attempt, previous);
+      render();
       return "explanation";
     } else if (name === "jump") {
       const index = Number(value);
@@ -223,13 +649,13 @@ export function action(name, value = "") {
       attempt.flagged = attempt.flagged.includes(id) ? attempt.flagged.filter((item) => item !== id) : [...attempt.flagged, id];
     } else if (name === "request-finish") ui.confirm = "finish";
     else if (name === "finish" && ui.confirm === "finish") {
-      finishPractice(ui.model); ui.screen = "result"; ui.reviewId = attempt.id; ui.filter = "wrong"; ui.confirm = ""; moveFocus = true;
+      moveFocus = finishAttempt(ui, attempt, "finalize"); ui.confirm = "";
     }
-  } else if (name === "resume" && attempt?.completedAt) { ui.screen = "result"; ui.reviewId = attempt.id; moveFocus = true; }
-  else if (attempt?.completedAt && ui.screen === "result") moveFocus = true;
+    if (name === "jump" || name === "flag") saveProgress(ui, attempt, previous);
+  } else if (attempt?.completedAt && ui.screen === "result") moveFocus = true;
   else return;
-  // Retomar ou consultar um resultado troca apenas a tela. Evita gravar sobre outra aba.
-  if (name !== "resume" && name !== "open-result") save();
+  // Retomar ou consultar um resultado troca apenas a tela.
+  if (name !== "resume" && name !== "open-result" && name !== "jump" && name !== "flag") save();
   render();
   return moveFocus || name === "cancel" ? "question" : ui.confirm ? "confirm" : "";
 }
