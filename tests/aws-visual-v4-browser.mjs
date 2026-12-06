@@ -247,7 +247,7 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   await heading.waitFor();
   const compact = page.locator(".aws-library-index-compact");
   assert.equal(await compact.evaluate((node) => node.open), false);
-  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(8 seções\)$/);
+  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(9 seções\)$/);
   assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
   // O ícone fica ao lado do nome, com 40 px, e o primeiro conteúdo de estudo aparece logo depois do índice.
   const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
@@ -281,6 +281,11 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   assert.ok(await page.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).isVisible());
   await compact.locator("summary").focus();
   await page.keyboard.press("Enter");
+  const demonstration = compact.getByRole("link", { name: "Explore como funciona", exact: true });
+  assert.ok(await demonstration.isVisible());
+  await demonstration.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-interactive");
+  assert.equal(await page.locator("[data-aws-anim-workbench]").count(), 0);
   const link = compact.getByRole("link", { name: "Pontos de atenção" });
   assert.ok(await link.isVisible());
   await link.click();

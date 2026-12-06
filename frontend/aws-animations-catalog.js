@@ -2,21 +2,12 @@
 // Não carrega o motor nem os modelos declarativos ao abrir a Biblioteca ou a ficha:
 // cada demonstração é importada e inicializada apenas sob demanda quando o aluno solicita.
 
-import { awsIconAsset, serviceIconAsset } from "./aws-library-icons.js";
+import { awsIconImages, awsIconVariants } from "./aws-library-icons.js";
 import { e } from "./ui.js";
 
 export function renderTransparentAwsIcon([family, id], size = 34) {
-  const light = family === "services" ? serviceIconAsset(id).url : awsIconAsset(family, id);
-  const dark = family === "resources" ? awsIconAsset("resources-dark", id) : null;
-  if (!light) return "";
-  return dark
-    ? `<span class="aws-anim-pure-icon" aria-hidden="true">
-        <img class="aws-visual-icon-light" src="${e(light)}" width="${size}" height="${size}" alt="" decoding="async">
-        <img class="aws-visual-icon-dark" src="${e(dark)}" width="${size}" height="${size}" alt="" decoding="async">
-      </span>`
-    : `<span class="aws-anim-pure-icon" aria-hidden="true">
-        <img src="${e(light)}" width="${size}" height="${size}" alt="" decoding="async">
-      </span>`;
+  const variants = awsIconVariants(family, id);
+  return variants.light ? `<span class="aws-anim-pure-icon" aria-hidden="true">${awsIconImages(variants, { size })}</span>` : "";
 }
 
 export const interactiveAnimationCatalog = Object.freeze([

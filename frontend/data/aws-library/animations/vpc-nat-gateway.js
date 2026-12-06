@@ -4,22 +4,14 @@
 import { validateExperienceModel } from "../../../aws-animations-schema.js";
 
 function stepPreset(stepIndex) {
-  switch (stepIndex) {
-    case 0:
-      return { natConfigured: false, privateRoute: false, publicRoute: true, flowMode: "outbound-blocked" };
-    case 1:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "ready" };
-    case 2:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "outbound-priv" };
-    case 3:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "translating" };
-    case 4:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "internet-reach" };
-    case 5:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "response" };
-    default:
-      return { natConfigured: true, privateRoute: true, publicRoute: true, flowMode: "unsolicited" };
-  }
+  const flowModes = ["outbound-blocked", "ready", "outbound-priv", "translating", "internet-reach", "response", "unsolicited"];
+  return {
+    natConfigured: stepIndex > 0,
+    privateRoute: stepIndex > 0,
+    publicRoute: true,
+    outboundStarted: stepIndex >= 2,
+    flowMode: flowModes[stepIndex],
+  };
 }
 
 function diagnoseOutbound(params) {
@@ -94,8 +86,9 @@ function deriveNatVisual({ stepIndex, params }) {
     };
   } else if (flowMode === "response") {
     packets.push(
-      { edgeId: "ext-igw-return", kind: "response", label: "200 OK → EIP", offset: 0.08, staticAt: 0.45 },
-      { edgeId: "nat-ec2-return", kind: "response", label: "Traduzido → 10.0.2.25", offset: 0.52, staticAt: 0.62 },
+      { edgeId: "ext-igw-return", kind: "response", label: "Destino: EIP", offset: 0.08, staticAt: 0.45 },
+      { edgeId: "igw-nat-return", kind: "response", label: "Destino: 10.0.1.10", offset: 0.32, staticAt: 0.54 },
+      { edgeId: "nat-ec2-return", kind: "response", label: "Destino: 10.0.2.25", offset: 0.62, staticAt: 0.62 },
     );
     inspector = {
       stage: "Retorno legítimo de conexão iniciada internamente",
@@ -107,7 +100,7 @@ function deriveNatVisual({ stepIndex, params }) {
     };
   } else if (flowMode === "internet-reach") {
     packets.push(
-      { edgeId: "nat-igw", kind: "traffic", label: "EIP 198.51.100.42", offset: 0.12, staticAt: 0.5 },
+      { edgeId: "nat-igw", kind: "traffic", label: "Orig: 10.0.1.10", offset: 0.12, staticAt: 0.5 },
       { edgeId: "igw-ext", kind: "traffic", label: "Orig: 198.51.100.42", offset: 0.54, staticAt: 0.66 },
     );
     inspector = {
@@ -121,7 +114,8 @@ function deriveNatVisual({ stepIndex, params }) {
   } else if (flowMode === "translating") {
     packets.push(
       { edgeId: "ec2-nat", kind: "traffic", label: "Orig: 10.0.2.25", offset: 0.1, staticAt: 0.48 },
-      { edgeId: "nat-igw", kind: "traffic", label: "10.0.1.10 → 198.51.100.42", offset: 0.55, staticAt: 0.58 },
+      { edgeId: "nat-igw", kind: "traffic", label: "Orig: 10.0.1.10", offset: 0.55, staticAt: 0.58 },
+      { edgeId: "igw-ext", kind: "traffic", label: "Orig: 198.51.100.42", offset: 0.75, staticAt: 0.58 },
     );
     inspector = {
       stage: "Tradução progressiva no NAT Gateway e no IGW",
@@ -208,13 +202,17 @@ function deriveNatVisual({ stepIndex, params }) {
         dimmed: !natConfigured,
       },
       "igw-ext": {
-        active: diag.ok && flowMode === "internet-reach",
+        active: diag.ok && ["translating", "internet-reach"].includes(flowMode),
         dimmed: !diag.ok,
       },
       "ext-igw-return": {
         hidden: flowMode !== "response",
         active: flowMode === "response",
         kind: "response",
+      },
+      "igw-nat-return": {
+        hidden: flowMode !== "response",
+        active: flowMode === "response",
       },
       "nat-ec2-return": {
         hidden: flowMode !== "response",
@@ -318,7 +316,8 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       { id: "ec2-nat", from: "ec2-priv", to: "nat", kind: "traffic", label: "Rota 0.0.0.0/0 → NAT", labelAt: [678, 272], points: [[748, 318], [748, 136], [610, 136]] },
       { id: "nat-igw", from: "nat", to: "igw", kind: "traffic", label: "Rota 0.0.0.0/0 → IGW", labelAt: [432, 114], points: [[542, 136], [306, 136]] },
       { id: "igw-ext", from: "igw", to: "ext-service", kind: "traffic", label: "Orig: EIP", labelAt: [184, 112], points: [[238, 134], [130, 134]] },
-      { id: "ext-igw-return", from: "ext-service", to: "nat", kind: "response", label: "Resposta legítima", labelAt: [414, 246], points: [[96, 224], [272, 224], [272, 236], [576, 236], [576, 224]] },
+      { id: "ext-igw-return", from: "ext-service", to: "igw", kind: "response", points: [[130, 153], [238, 153]] },
+      { id: "igw-nat-return", from: "igw", to: "nat", kind: "response", points: [[306, 153], [542, 153]] },
       { id: "nat-ec2-return", from: "nat", to: "ec2-priv", kind: "response", label: "Retorno → 10.0.2.25", labelAt: [812, 236], points: [[610, 152], [846, 152], [846, 352], [782, 352]] },
       { id: "unsolicited-igw", from: "ext-unsolicited", to: "igw", kind: "blocked", label: "Tentativa externa", labelAt: [184, 340], points: [[130, 362], [272, 362], [272, 232]] },
       { id: "igw-nat-inbound", from: "igw", to: "nat", kind: "blocked", label: "Bloqueado sem sessão", labelAt: [426, 246], points: [[292, 232], [536, 232], [536, 224]] },
@@ -388,8 +387,8 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       shortTitle: "Resposta",
       title: "Resposta legítima traduzida de volta",
       durationMs: 4200,
-      happening: "O pacote de resposta percorre IGW → NAT Gateway, onde o destino é traduzido de volta para 10.0.2.25 e entregue à instância privada.",
-      guidedObservation: "Observe as setas verdes tracejadas de retorno chegando até a instância privada.",
+      happening: "O IGW mapeia o destino de Elastic IP para 10.0.1.10. Em seguida, o NAT Gateway restaura o destino 10.0.2.25 e entrega a resposta à instância privada.",
+      guidedObservation: "Siga as setas de retorno e compare o endereço de destino antes do IGW, entre o IGW e o NAT Gateway, e na sub-rede privada.",
       resultExplanation: "Respostas a conexões iniciadas de dentro da sub-rede privada são reconhecidas na tabela de estado do NAT Gateway e encaminhadas normalmente.",
     },
     {
@@ -451,16 +450,18 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
     }
 
     if (eventId === "simulate-unsolicited") {
-      const withNat = { ...params, natConfigured: true, publicRoute: true, flowMode: "unsolicited" };
+      if (!params.natConfigured || !params.publicRoute) {
+        return { valid: false, error: "Para testar a entrada pelo Elastic IP, configure o Public NAT Gateway e sua rota pública para o Internet Gateway." };
+      }
       return {
         valid: true,
         stepIndex: 6,
         stepProgress: 0.75,
-        params: withNat,
+        params: { ...params, flowMode: "unsolicited" },
         outcome: {
           tone: "danger",
           title: "Conexão externa não solicitada descartada",
-          detail: "O cliente externo 203.0.113.99 tentou iniciar uma nova conexão pelo Elastic IP 198.51.100.42; sem sessão iniciada internamente, o NAT Gateway descartou o pacote.",
+          detail: "O cliente externo tentou iniciar uma conexão pelo Elastic IP. Sem uma sessão correspondente, o NAT Gateway descartou o pacote.",
           announcement: "Conexão externa não solicitada descartada pelo NAT Gateway; a instância privada permaneceu inacessível diretamente.",
         },
       };
@@ -487,6 +488,9 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
             announcement: diag.reason,
           },
         };
+      }
+      if (!params.outboundStarted) {
+        return { valid: false, error: "Envie uma requisição de saída para abrir a sessão antes de observar a resposta." };
       }
       return {
         valid: true,
@@ -521,7 +525,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
         valid: true,
         stepIndex: 3,
         stepProgress: 0.65,
-        params: { ...next, flowMode: "translating" },
+        params: { ...next, outboundStarted: true, flowMode: "translating" },
         outcome: {
           tone: "success",
           title: "Saída traduzida pelo Public NAT Gateway",
@@ -531,6 +535,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       };
     }
 
+    next.outboundStarted = false;
     next.flowMode = diag.ok ? "ready" : "outbound-blocked";
     return {
       valid: true,
@@ -557,7 +562,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
     },
     {
       title: "Alta disponibilidade em produção",
-      text: "Este diagrama usa uma única AZ para clareza didática; em cargas críticas de produção, cria-se um NAT Gateway em cada AZ utilizada para evitar dependência entre zonas.",
+      text: "O exemplo é um Public NAT Gateway zonal em uma única AZ. Com NAT zonal em várias AZs, roteie cada sub-rede privada ao NAT da mesma zona para evitar dependência entre zonas.",
     },
   ],
   reflectionQuestion: {

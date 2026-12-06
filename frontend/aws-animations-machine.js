@@ -29,6 +29,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       sequenceId: seq.id,
       stepIndex: 0,
       stepProgress: 0,
+      hasPlaybackFrame: false,
       playing: false,
       speed: preserved.speed,
       reducedMotion: preserved.reducedMotion,
@@ -84,6 +85,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       stepProgress: state.reducedMotion ? 1 : state.stepProgress,
       playing: state.playing,
       speed: state.speed,
+      hasPlaybackFrame: state.hasPlaybackFrame,
       reducedMotion: state.reducedMotion,
       viewMode: state.viewMode,
       params: cloneParams(state.params),
@@ -96,9 +98,7 @@ export function createAnimationMachine(rawModel, options = {}) {
   }
 
   function play() {
-    if (state.viewMode === "static") {
-      state = { ...state, viewMode: "interactive" };
-    }
+    if (state.reducedMotion || state.viewMode === "static") return getSnapshot();
     const seq = currentSequence();
     if (state.stepIndex >= seq.steps.length - 1 && state.stepProgress >= 0.99) {
       state = {
@@ -110,7 +110,7 @@ export function createAnimationMachine(rawModel, options = {}) {
         validationError: null,
       };
     }
-    state = { ...state, playing: true, validationError: null };
+    state = { ...state, playing: true, hasPlaybackFrame: true, validationError: null };
     return emit("play");
   }
 
@@ -142,6 +142,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       playing: false,
       stepIndex: index,
       stepProgress: 0,
+      hasPlaybackFrame: false,
       params: syncStepParams(index, state.params),
       outcome: null,
       validationError: null,
@@ -192,7 +193,6 @@ export function createAnimationMachine(rawModel, options = {}) {
       ...state,
       reducedMotion: reduced,
       playing: reduced ? false : state.playing,
-      stepProgress: reduced ? 1 : state.stepProgress,
     };
     return emit("reduced-motion");
   }
@@ -246,6 +246,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       playing: false,
       stepIndex: nextStepIndex,
       stepProgress: result.stepProgress ?? 0.55,
+      hasPlaybackFrame: false,
       params: cloneParams(result.params ?? state.params),
       outcome: result.outcome || null,
       validationError: null,

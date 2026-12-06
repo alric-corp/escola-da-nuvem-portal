@@ -16,9 +16,9 @@ function deriveElbVisual({ stepIndex, stepProgress, params }) {
   const low = demand === "low";
 
   const baseLoad = low ? 18 : high ? 78 : 35;
-  const bHealthy = targetB === "healthy" || (targetB === "recovering" && stepProgress >= 0.5);
-  const bChecking = targetB === "recovering" && stepProgress < 0.5;
   const bFailingTransition = targetB === "unhealthy" && stepIndex === 2 && stepProgress < 0.35;
+  const bChecking = targetB === "recovering" && stepProgress < 0.5;
+  const bHealthy = targetB === "healthy" || bFailingTransition || (targetB === "recovering" && !bChecking);
 
   const healthyCount = bHealthy ? 3 : 2;
   const redistributionFactor = healthyCount === 2 ? 1.32 : 1;
@@ -27,7 +27,7 @@ function deriveElbVisual({ stepIndex, stepProgress, params }) {
   const loadB = bHealthy ? Math.min(95, Math.round(baseLoad + 2)) : 0;
 
   const statusB = bFailingTransition
-    ? { status: "checking", statusLabel: "Falhando health check" }
+    ? { status: "checking", statusLabel: "Health check falhou · Ainda em rotação" }
     : bChecking
       ? { status: "checking", statusLabel: "Verificando saúde" }
       : bHealthy
@@ -43,18 +43,21 @@ function deriveElbVisual({ stepIndex, stepProgress, params }) {
     { edgeId: "users-alb", kind: "traffic", label: "HTTPS", offset: 0.05, staticAt: 0.42 },
     ...(high ? [{ edgeId: "users-alb", kind: "traffic", label: "HTTPS", offset: 0.52, staticAt: 0.78 }] : []),
     { edgeId: "alb-ec2a", kind: "traffic", label: "HTTP", offset: 0.18, staticAt: 0.62 },
-    ...(bHealthy
-      ? [{ edgeId: "alb-ec2b", kind: "traffic", label: "HTTP", offset: 0.38, staticAt: 0.58 }]
-      : [{ edgeId: "alb-ec2b", kind: "health", label: "Health check", offset: 0.25, staticAt: 0.5 }]),
+    ...(bHealthy ? [{ edgeId: "alb-ec2b", kind: "traffic", label: "HTTP", offset: 0.38, staticAt: 0.58 }] : []),
+    ...(!bHealthy || bFailingTransition ? [{ edgeId: "alb-ec2b", kind: "health", label: "Health check", offset: 0.25, staticAt: 0.5 }] : []),
     { edgeId: "alb-ec2c", kind: "traffic", label: "HTTP", offset: 0.64, staticAt: 0.66 },
   ];
 
   return {
-    headline: !bHealthy
-      ? "EC2 B está fora de rotação após falhar nas verificações; o ALB encaminha tráfego apenas a EC2 A e EC2 C."
-      : high
-        ? "A demanda subiu e elevou a carga das três instâncias; o ALB distribui requisições sem criar servidores."
-        : "O ALB distribui requisições HTTP/HTTPS entre os destinos registrados e saudáveis do Target Group.",
+    headline: bFailingTransition
+      ? "EC2 B falha nas verificações e continua em rotação até atingir o limiar de falhas consecutivas."
+      : bChecking
+        ? "EC2 B continua fora de rotação enquanto o ALB verifica a recuperação."
+        : !bHealthy
+          ? "EC2 B está fora de rotação após falhar nas verificações; o ALB encaminha tráfego apenas a EC2 A e EC2 C."
+          : high
+            ? "A demanda subiu e elevou a carga das três instâncias; o ALB distribui requisições sem criar servidores."
+            : "O ALB distribui requisições HTTP/HTTPS entre os destinos registrados e saudáveis do Target Group.",
     boundaries: {
       tg: { emphasized: !bHealthy },
     },
@@ -76,7 +79,7 @@ function deriveElbVisual({ stepIndex, stepProgress, params }) {
         ...statusB,
         load: loadB,
         dimmed: !bHealthy && !bChecking && !bFailingTransition,
-        emphasized: !bHealthy || bChecking,
+        emphasized: !bHealthy || bFailingTransition,
       },
       ec2c: {
         ...statusHealthy(loadC),

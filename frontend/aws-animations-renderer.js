@@ -2,7 +2,7 @@
 // Utiliza ícones oficiais AWS (incluindo variantes Dark oficiais), sem placas brancas artificiais,
 // com estados multimodais (cor + forma/símbolo + texto) e alternativa estática completa.
 
-import { awsIconAsset, serviceIconAsset } from "./aws-library-icons.js";
+import { awsIconVariants, iconThemeClass } from "./aws-library-icons.js";
 import { renderTransparentAwsIcon } from "./aws-animations-catalog.js";
 import { roundedPath } from "./aws-library-diagrams.js";
 import { ALLOWED_SPEEDS, BOUNDARY_KIND_META, EDGE_KIND_META, NODE_STATUS_META } from "./aws-animations-schema.js";
@@ -12,22 +12,14 @@ const ICON_SIZE = 44;
 const GROUP_ICON_SIZE = 22;
 const MAX_ANIMATED_PACKETS = 6;
 
-function resolveIconUrls([family, id]) {
-  if (family === "services") return { light: serviceIconAsset(id).url, dark: null };
-  return {
-    light: awsIconAsset(family, id),
-    dark: family === "resources" ? awsIconAsset("resources-dark", id) : null,
-  };
-}
-
 function renderSvgIcon(iconSpec, x, y, size) {
   if (!iconSpec) return "";
-  const { light, dark } = resolveIconUrls(iconSpec);
+  const { light, dark } = awsIconVariants(...iconSpec);
   if (!light) return "";
   const attrs = `x="${x}" y="${y}" width="${size}" height="${size}"`;
   return dark
-    ? `<image class="aws-svg-icon aws-svg-icon-light" href="${e(light)}" ${attrs}/>
-       <image class="aws-svg-icon aws-svg-icon-dark" href="${e(dark)}" ${attrs}/>`
+    ? `<image class="aws-svg-icon ${iconThemeClass.light}" href="${e(light)}" ${attrs}/>
+       <image class="aws-svg-icon ${iconThemeClass.dark}" href="${e(dark)}" ${attrs}/>`
     : `<image class="aws-svg-icon" href="${e(light)}" ${attrs}/>`;
 }
 
@@ -151,7 +143,8 @@ function renderNode(node, visualNodes = {}) {
 }
 
 export function renderPacketsMarkup(snapshot) {
-  const { sequence, visual, stepProgress, playing, reducedMotion } = snapshot;
+  const { sequence, visual, stepProgress, hasPlaybackFrame, reducedMotion } = snapshot;
+  const staticPositions = reducedMotion || !hasPlaybackFrame;
   const edgeMap = new Map(sequence.topology.edges.map((edge) => [edge.id, edge]));
   const packets = (visual.packets || []).slice(0, MAX_ANIMATED_PACKETS);
 
@@ -161,10 +154,10 @@ export function renderPacketsMarkup(snapshot) {
     const points = packet.reverse ? [...edge.points].reverse() : edge.points;
     let progress;
     if (packet.blockedAt !== undefined) {
-      progress = reducedMotion || !playing
+      progress = staticPositions
         ? packet.blockedAt
         : Math.min(packet.blockedAt, ((stepProgress * 1.4 + (packet.offset || 0)) % 1.15));
-    } else if (reducedMotion || !playing) {
+    } else if (staticPositions) {
       progress = packet.staticAt ?? Math.min(0.84, 0.3 + idx * 0.22);
     } else {
       const speedFactor = packet.cycles || 1.5;
@@ -184,9 +177,15 @@ export function renderPacketsMarkup(snapshot) {
   }).join("");
 }
 
-function renderLegend(sequence) {
-  const edgeKinds = [...new Set(sequence.topology.edges.map((edge) => edge.kind))];
-  const boundaryKinds = [...new Set((sequence.topology.boundaries || []).map((b) => b.kind))];
+function renderLegend(sequence, visual) {
+  const visibleEdges = sequence.topology.edges.filter(({ id }) => !visual.edges?.[id]?.hidden);
+  const edgeKinds = [...new Set([
+    ...visibleEdges.map(({ id, kind }) => visual.edges?.[id]?.kind || kind),
+    ...(visual.packets || []).map(({ kind }) => kind || "traffic"),
+  ])];
+  const boundaryKinds = [...new Set((sequence.topology.boundaries || [])
+    .filter(({ id }) => !visual.boundaries?.[id]?.hidden)
+    .map(({ id, kind }) => visual.boundaries?.[id]?.kind || kind))];
   return `<ul class="aws-anim-legend" aria-label="Legenda visual da topologia">
     ${edgeKinds.map((kind) => `<li><span class="aws-anim-legend-line" data-edge-kind="${e(kind)}" aria-hidden="true"></span><span>${e(EDGE_KIND_META[kind]?.label || kind)}</span></li>`).join("")}
     ${boundaryKinds.map((kind) => `<li><span class="aws-anim-legend-box" data-boundary="${e(kind)}" aria-hidden="true"></span><span>${e(BOUNDARY_KIND_META[kind] || kind)}</span></li>`).join("")}
@@ -278,8 +277,11 @@ function renderNodeStateList(sequence, visual) {
   return `<ul class="aws-anim-state-list" aria-label="Resumo textual dos componentes nesta etapa">${items.join("")}</ul>`;
 }
 
-function renderScenarioControls(snapshot) {
+function renderScenarioControls(snapshot, eventId, feedback) {
   const { sequence, params } = snapshot;
+  const messages = (control) => [control.event, control.incrementEvent, control.decrementEvent].includes(eventId)
+    ? feedback
+    : "";
   return `<div class="aws-anim-scenario-controls" role="group" aria-label="Ações interativas do cenário">
     ${sequence.controls.map((control) => {
       if (control.type === "stepper") {
@@ -290,19 +292,19 @@ function renderScenarioControls(snapshot) {
             <button type="button" class="button secondary aws-anim-btn-compact" data-anim-event="${e(control.decrementEvent)}" aria-label="Diminuir ${e(control.label)}">−</button>
             <button type="button" class="button secondary aws-anim-btn-compact" data-anim-event="${e(control.incrementEvent)}" aria-label="Aumentar ${e(control.label)}">+</button>
           </div>
-        </div>`;
+        </div>${messages(control)}`;
       }
       if (control.type === "toggle") {
         const active = Boolean(params[control.param]);
         const label = active ? control.activeLabel || control.label : control.inactiveLabel || control.label;
         return `<button type="button" class="button secondary aws-anim-toggle" data-anim-event="${e(control.event)}" aria-pressed="${active}">
           <span aria-hidden="true">${active ? "✓" : "○"}</span> ${e(label)}
-        </button>`;
+        </button>${messages(control)}`;
       }
       const isPrimary = control.variant === "primary";
       return `<button type="button" class="button ${isPrimary ? "primary" : "secondary"}" data-anim-event="${e(control.event)}"${control.payload ? ` data-anim-payload='${e(JSON.stringify(control.payload))}'` : ""}>
         ${e(control.label)}
-      </button>`;
+      </button>${messages(control)}`;
     }).join("")}
   </div>`;
 }
@@ -311,27 +313,16 @@ function renderStaticView(model, sequence) {
   const { staticAlternative } = model;
   return `<div class="aws-anim-static-view" data-anim-static-equivalent>
     <p class="aws-anim-static-intro"><strong>Equivalente estático acessível.</strong> ${e(staticAlternative.summary)}</p>
-    <div class="table-scroll">
-      <table class="aws-anim-static-table">
-        <caption>Resumo completo de estados e comportamento de ${e(model.title)}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Etapa / Situação</th>
-            <th scope="col">Responsável principal</th>
-            <th scope="col">O que acontece</th>
-            <th scope="col">Resultado no sistema</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${staticAlternative.rows.map(([stage, actor, action, outcome]) => `<tr>
-            <th scope="row">${e(stage)}</th>
-            <td>${e(actor)}</td>
-            <td>${e(action)}</td>
-            <td>${e(outcome)}</td>
-          </tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
+    <ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
+      ${staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
+        <h4>${e(stage)}</h4>
+        <dl>
+          <div><dt>Responsável</dt><dd>${e(actor)}</dd></div>
+          <div><dt>O que acontece</dt><dd>${e(action)}</dd></div>
+          <div><dt>Resultado</dt><dd>${e(outcome)}</dd></div>
+        </dl>
+      </li>`).join("")}
+    </ol>
     <ol class="aws-anim-static-steps" aria-label="Etapas detalhadas de ${e(sequence.title)}">
       ${sequence.steps.map((step, index) => `<li>
         <strong>Etapa ${index + 1} — ${e(step.title)}.</strong> ${e(step.happening)}
@@ -341,7 +332,7 @@ function renderStaticView(model, sequence) {
   </div>`;
 }
 
-export function renderWorkbenchBodyMarkup(snapshot) {
+export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
   const { model, sequence, stepIndex, stepCount, step, playing, speed, viewMode, visual, outcome, validationError, reducedMotion } = snapshot;
   const [w, h] = sequence.topology.viewBox;
   const markerPrefix = `aws-anim-arrow-${model.id}-${sequence.id}`;
@@ -352,24 +343,24 @@ export function renderWorkbenchBodyMarkup(snapshot) {
       </div>`
     : "";
 
-  const transportBar = `<div class="aws-anim-transport" role="toolbar" aria-label="Controles de reprodução e etapas">
-    <div class="aws-anim-transport-main">
-      <button type="button" class="button primary" data-anim-cmd="toggle-play" aria-pressed="${playing}"${reducedMotion ? ' title="Com movimento reduzido ativo, avance pelas etapas manualmente"' : ""}>
+  const transportBar = `<div class="aws-anim-transport" role="group" aria-label="Controles de reprodução e etapas">
+    ${viewMode === "static" ? "" : `<div class="aws-anim-transport-main">
+      <button type="button" class="button primary" data-anim-cmd="toggle-play" aria-pressed="${playing}"${reducedMotion ? " disabled" : ""}>
         ${playing ? "Pausar" : "Reproduzir"}
       </button>
       <button type="button" class="button secondary" data-anim-cmd="prev-step"${stepIndex === 0 ? " disabled" : ""}>Etapa anterior</button>
       <button type="button" class="button secondary" data-anim-cmd="next-step"${stepIndex >= stepCount - 1 ? " disabled" : ""}>Próxima etapa</button>
       <button type="button" class="button secondary" data-anim-cmd="restart">Reiniciar</button>
-    </div>
+    </div>`}
     <div class="aws-anim-transport-meta">
-      <label class="aws-anim-speed-label">
+      ${viewMode === "static" ? "" : `<label class="aws-anim-speed-label">
         <span>Velocidade</span>
         <select data-anim-speed aria-label="Velocidade da animação">
           ${ALLOWED_SPEEDS.map((val) => `<option value="${val}"${val === speed ? " selected" : ""}>${String(val).replace(".", ",")}×</option>`).join("")}
         </select>
-      </label>
+      </label>`}
       <button type="button" class="button secondary" data-anim-cmd="toggle-static" aria-pressed="${viewMode === "static"}">
-        ${viewMode === "static" ? "Voltar à demonstração interativa" : "Visualização estática"}
+        ${viewMode === "static" ? "Voltar à simulação" : "Visualização estática"}
       </button>
     </div>
   </div>`;
@@ -377,7 +368,7 @@ export function renderWorkbenchBodyMarkup(snapshot) {
   const stepProgressNav = `<div class="aws-anim-progress">
     <div class="aws-anim-progress-head">
       <span class="aws-anim-step-counter">Etapa ${stepIndex + 1} de ${stepCount} · <strong>${e(step.title)}</strong></span>
-      ${reducedMotion ? '<span class="aws-anim-reduced-badge">Movimento reduzido ativo · transições estáticas</span>' : ""}
+      ${reducedMotion ? '<span class="aws-anim-reduced-badge">Movimento reduzido ativo · avance pelas etapas manualmente.</span>' : ""}
     </div>
     <ol class="aws-anim-step-pills" aria-label="Ir direto para uma etapa">
       ${sequence.steps.map((item, idx) => `<li>
@@ -390,7 +381,7 @@ export function renderWorkbenchBodyMarkup(snapshot) {
   </div>`;
 
   const alertsMarkup = `
-    ${validationError ? `<p class="aws-anim-alert" data-tone="danger" role="alert"><strong>Limite de configuração:</strong> ${e(validationError)}</p>` : ""}
+    ${validationError ? `<p class="aws-anim-alert" data-tone="danger" role="alert"><strong>Ação indisponível:</strong> ${e(validationError)}</p>` : ""}
     ${outcome ? `<div class="aws-anim-outcome" data-tone="${e(outcome.tone || "info")}">
       <p><strong>${e(outcome.title)}:</strong> ${e(outcome.detail)}</p>
     </div>` : ""}`;
@@ -418,7 +409,7 @@ export function renderWorkbenchBodyMarkup(snapshot) {
             <g class="aws-anim-packets" data-anim-packets aria-hidden="true">${renderPacketsMarkup(snapshot)}</g>
           </svg>
         </div>
-        ${renderLegend(sequence)}
+        ${renderLegend(sequence, visual)}
         ${renderNodeStateList(sequence, visual)}
       </div>
       ${renderTelemetryWidgets(visual)}
@@ -430,7 +421,7 @@ export function renderWorkbenchBodyMarkup(snapshot) {
           </div>
           <div>
             <h4>Observação guiada</h4>
-            <p>${e(step.guidedObservation)}</p>
+            <p>${e(visual.observationOverride || step.guidedObservation)}</p>
           </div>
           <div>
             <h4>Por que isso acontece</h4>
@@ -440,13 +431,13 @@ export function renderWorkbenchBodyMarkup(snapshot) {
       </section>
       <section class="aws-anim-experiment" aria-label="Experimente alterar condições">
         <h4>Experimente no cenário</h4>
-        ${renderScenarioControls(snapshot)}
+        ${renderScenarioControls(snapshot, scenarioEvent, alertsMarkup)}
+        ${scenarioEvent ? "" : alertsMarkup}
       </section>`;
 
   return `${sequenceSwitcher}
     ${transportBar}
-    ${stepProgressNav}
-    ${alertsMarkup}
+    ${viewMode === "static" ? "" : stepProgressNav}
     ${stageMarkup}`;
 }
 
@@ -482,11 +473,10 @@ export function renderWorkbenchShell(snapshot) {
           <ul>${model.assumptions.map((item) => `<li>${e(item)}</li>`).join("")}</ul>
         </div>
       </details>
-      ${model.reflectionQuestion ? `<details class="aws-anim-details">
-        <summary>Pergunta opcional de reflexão</summary>
+      ${model.reflectionQuestion ? `<p>${e(model.reflectionQuestion.prompt)}</p><details class="aws-anim-details">
+        <summary>Ver resposta comentada</summary>
         <div class="aws-anim-details-content">
-          <p><strong>Reflita:</strong> ${e(model.reflectionQuestion.prompt)}</p>
-          <p><strong>Chave conceitual:</strong> ${e(model.reflectionQuestion.answer)}</p>
+          <p>${e(model.reflectionQuestion.answer)}</p>
         </div>
       </details>` : ""}
       <div class="aws-anim-sources">

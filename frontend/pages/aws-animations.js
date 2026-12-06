@@ -41,6 +41,7 @@ export function closeAllAnimations() {
 }
 
 export async function openInteractiveAnimation(triggerButton) {
+  if (!triggerButton?.isConnected) return null;
   const id = triggerButton?.dataset?.awsAnimOpen;
   const slot = triggerButton?.closest("[data-aws-anim-slot]");
   const entry = interactiveAnimationCatalog.find((item) => item.id === id);
@@ -73,7 +74,7 @@ export async function openInteractiveAnimation(triggerButton) {
   } catch {
     if (slot.isConnected) {
       slot.innerHTML = `${renderAnimationTeaserCard(entry)}
-        <p class="aws-anim-alert" data-tone="danger" role="alert">Não foi possível abrir a demonstração de ${e(entry.title)}. Tente novamente.</p>`;
+        <p class="aws-anim-alert" data-tone="danger" role="alert">Não foi possível abrir a demonstração de ${e(entry.title)}. Recarregue a página para tentar novamente.</p>`;
       slot.querySelector(`[data-aws-anim-open="${CSS.escape(id)}"]`)?.focus();
     }
     return null;

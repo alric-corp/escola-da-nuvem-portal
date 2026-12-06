@@ -66,18 +66,18 @@ function deriveVpcIgwVisual({ stepIndex, params }) {
   if (flowing) {
     packets.push(
       { edgeId: "inet-igw", kind: "traffic", label: "HTTPS 443", offset: 0.05, staticAt: 0.45 },
-      { edgeId: "igw-rt", kind: "traffic", label: "HTTPS", offset: 0.28, staticAt: 0.55 },
-      { edgeId: "sg-ec2", kind: "traffic", label: "HTTPS", offset: 0.52, staticAt: 0.6 },
-      { edgeId: "ec2-inet-return", kind: "response", label: "200 OK", offset: 0.72, staticAt: 0.5 },
+      { edgeId: "igw-ec2", kind: "traffic", label: "HTTPS", offset: 0.28, staticAt: 0.6 },
+      { edgeId: "ec2-igw-return", kind: "response", label: "200 OK", offset: 0.52, staticAt: 0.5 },
+      { edgeId: "igw-inet-return", kind: "response", label: "200 OK", offset: 0.72, staticAt: 0.5 },
     );
   } else if (diag.blocker === "igw") {
     packets.push({ edgeId: "inet-igw", kind: "blocked", label: "Sem IGW", blockedAt: 0.82 });
   } else if (diag.blocker === "route") {
-    packets.push({ edgeId: "igw-rt", kind: "blocked", label: "Sem rota", blockedAt: 0.78 });
+    packets.push({ edgeId: "igw-ec2", kind: "blocked", label: "Sem rota", blockedAt: 0.17 });
   } else if (diag.blocker === "ip") {
-    packets.push({ edgeId: "rt-sg", kind: "blocked", label: "Sem IP público", blockedAt: 0.75 });
+    packets.push({ edgeId: "igw-ec2", kind: "blocked", label: "Sem IP público", blockedAt: 0.24 });
   } else if (diag.blocker === "sg") {
-    packets.push({ edgeId: "sg-ec2", kind: "blocked", label: "SG bloqueia 443", blockedAt: 0.68 });
+    packets.push({ edgeId: "igw-ec2", kind: "blocked", label: "SG bloqueia 443", blockedAt: 0.86 });
   }
 
   return {
@@ -118,36 +118,36 @@ function deriveVpcIgwVisual({ stepIndex, params }) {
         emphasized: stepIndex === 4 || diag.blocker === "sg",
       },
       ec2: {
-        status: diag.ok ? "healthy" : publicIpAssigned ? "initializing" : "unconfigured",
-        statusLabel: diag.ok ? "Comunicação ativa" : publicIpAssigned ? "Com IP público" : "Só IP privado",
+        status: flowing ? "healthy" : publicIpAssigned ? "allowed" : "unconfigured",
+        statusLabel: flowing ? "Comunicação ativa" : publicIpAssigned ? "Com IP público" : "Só IP privado",
         subtitle: publicIpAssigned ? "Priv 10.0.1.15 · Púb 198.51.100.25" : "Privado 10.0.1.15 · Sem IP público",
         emphasized: stepIndex === 3 || stepIndex === 5 || diag.blocker === "ip",
       },
     },
     edges: {
       "inet-igw": {
-        active: igwAttached && diag.ok,
+        active: igwAttached && params.testAttempted,
         kind: !igwAttached ? "blocked" : "traffic",
       },
-      "igw-rt": {
+      "rt-igw": {
         active: igwAttached && routeConfigured,
-        kind: igwAttached && !routeConfigured ? "blocked" : "traffic",
-        dimmed: !igwAttached,
-      },
-      "rt-sg": {
-        active: subnetIsPublic && publicIpAssigned,
-        kind: subnetIsPublic && !publicIpAssigned ? "blocked" : "traffic",
-        dimmed: !subnetIsPublic,
+        dimmed: !routeConfigured,
       },
       "sg-ec2": {
-        active: diag.ok,
-        kind: subnetIsPublic && publicIpAssigned && !httpsAllowed ? "blocked" : "traffic",
-        dimmed: !subnetIsPublic || !publicIpAssigned,
+        active: httpsAllowed,
       },
-      "ec2-inet-return": {
+      "igw-ec2": {
+        active: flowing,
+        kind: igwAttached && !diag.ok ? "blocked" : "traffic",
+        dimmed: !igwAttached,
+      },
+      "ec2-igw-return": {
         hidden: !flowing,
         active: flowing,
-        kind: "response",
+      },
+      "igw-inet-return": {
+        hidden: !flowing,
+        active: flowing,
       },
     },
     packets,
@@ -172,13 +172,17 @@ function deriveVpcIgwVisual({ stepIndex, params }) {
       },
     ],
     packetInspector: {
-      stage: diag.ok ? "Comunicação pública bidirecional" : "Diagnóstico de conectividade",
+      stage: flowing ? "Comunicação pública bidirecional" : "Diagnóstico de conectividade",
       sourceIp: "203.0.113.8 (cliente externo)",
       translatedIp: publicIpAssigned && igwAttached
         ? "198.51.100.25 ↔ 10.0.1.15 (mapeado no IGW)"
         : "Sem mapeamento público ativo",
       destIp: publicIpAssigned ? "198.51.100.25 (IP público da instância)" : "10.0.1.15 (privado, não roteável na internet)",
-      status: diag.ok ? "✓ Requisição entregue e resposta 200 OK retornada" : `✕ Bloqueado (${diag.blocker.toUpperCase()})`,
+      status: flowing
+        ? "✓ Requisição entregue e resposta 200 OK retornada"
+        : diag.ok
+          ? "Configuração pronta para testar"
+          : `✕ Bloqueado (${diag.blocker.toUpperCase()})`,
       note: "A instância EC2 enxerga internamente seu endereço privado (10.0.1.15); o IGW realiza o mapeamento 1:1 com o endereço público (198.51.100.25).",
     },
   };
@@ -233,16 +237,17 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
     nodes: [
       { id: "internet", title: "Internet", subtitle: "Cliente 203.0.113.8", icon: ["resources", "internet"], at: [92, 232] },
       { id: "igw", title: "Internet Gateway", subtitle: "Borda da VPC", icon: ["resources", "internet-gateway"], at: [306, 232] },
-      { id: "rt", title: "Tabela de rotas", subtitle: "Decide caminho", icon: ["services", "vpc"], at: [534, 170] },
-      { id: "sg", title: "Security Group", subtitle: "Firewall stateful", icon: ["categories", "security"], at: [648, 294] },
-      { id: "ec2", title: "Instância EC2", subtitle: "Privado 10.0.1.15", icon: ["resources", "instance"], at: [792, 182] },
+      { id: "rt", title: "Tabela de rotas", subtitle: "Decide caminho", icon: ["services", "vpc"], at: [528, 146] },
+      { id: "sg", title: "Security Group", subtitle: "Firewall stateful", icon: ["categories", "security"], at: [634, 306] },
+      { id: "ec2", title: "Instância EC2", subtitle: "Privado 10.0.1.15", icon: ["resources", "instance"], at: [792, 232] },
     ],
     edges: [
       { id: "inet-igw", from: "internet", to: "igw", kind: "traffic", label: "HTTPS", labelAt: [198, 208], points: [[124, 232], [274, 232]] },
-      { id: "igw-rt", from: "igw", to: "rt", kind: "traffic", label: "Rota", labelAt: [414, 148], points: [[338, 218], [392, 218], [392, 170], [500, 170]] },
-      { id: "rt-sg", from: "rt", to: "sg", kind: "traffic", points: [[568, 170], [596, 170], [596, 294], [614, 294]] },
-      { id: "sg-ec2", from: "sg", to: "ec2", kind: "traffic", label: "TCP 443", labelAt: [718, 274], points: [[682, 294], [734, 294], [734, 182], [758, 182]] },
-      { id: "ec2-inet-return", from: "ec2", to: "internet", kind: "response", label: "Resposta HTTPS", labelAt: [418, 408], points: [[826, 182], [860, 182], [860, 396], [254, 396], [254, 322], [92, 322]] },
+      { id: "rt-igw", from: "rt", to: "igw", kind: "control", label: "Rota padrão", labelAt: [390, 146], points: [[494, 146], [306, 146], [306, 198]] },
+      { id: "sg-ec2", from: "sg", to: "ec2", kind: "control", label: "Regra TCP 443", labelAt: [742, 327], points: [[668, 306], [742, 306], [742, 246], [758, 246]] },
+      { id: "igw-ec2", from: "igw", to: "ec2", kind: "traffic", label: "HTTPS", labelAt: [655, 211], points: [[338, 232], [758, 232]] },
+      { id: "ec2-igw-return", from: "ec2", to: "igw", kind: "response", label: "Resposta HTTPS", labelAt: [500, 386], points: [[826, 246], [867, 246], [867, 408], [378, 408], [378, 246], [338, 246]] },
+      { id: "igw-inet-return", from: "igw", to: "internet", kind: "response", points: [[274, 246], [124, 246]] },
     ],
   },
   initialParams: stepPreset(0),
@@ -309,8 +314,8 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
       title: "Requisição entregue e resposta retornando",
       durationMs: 4500,
       happening: "Com todas as quatro condições satisfeitas, a requisição HTTPS chega à instância EC2 e a resposta retorna ao cliente externo.",
-      guidedObservation: "Acompanhe o pacote HTTPS chegando à instância e a resposta 200 OK retornando pelo caminho autorizado.",
-      resultExplanation: "Como o Security Group é stateful, ao permitir a entrada da requisição HTTPS, o retorno correspondente da resposta é autorizado automaticamente.",
+      guidedObservation: "Siga o HTTPS do cliente até a instância passando pelo IGW. A resposta também passa pelo IGW para voltar à internet.",
+      resultExplanation: "A tabela de rotas e o Security Group orientam e autorizam o tráfego. O IGW faz o mapeamento IPv4 nos dois sentidos. Por ser stateful, o Security Group autoriza automaticamente a resposta da conexão permitida.",
     },
   ],
   transitions: [
@@ -404,7 +409,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
     },
   ],
   reflectionQuestion: {
-    prompt: "Se você anexar um Internet Gateway e configurar a rota 0.0.0.0/0 → IGW, mas esquecer a regra de entrada no Security Group, o que acontece com o pacote HTTPS?",
+    prompt: "A instância tem IPv4 público, a aplicação responde, a NACL permite o tráfego e a sub-rede tem rota para o IGW. O que acontece com a requisição HTTPS sem a regra de entrada no Security Group?",
     answer: "O pacote é encaminhado até a sub-rede pública, mas é descartado pelo Security Group antes de alcançar a aplicação na instância EC2, pois Security Groups negam por padrão qualquer entrada não autorizada.",
   },
   references: [
@@ -421,7 +426,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
       ["3. Configurar rota", "Tabela de rotas", "Regra 0.0.0.0/0 → IGW adicionada à sub-rede.", "Sub-rede passa a ser classificada como pública."],
       ["4. Endereçamento", "IPv4 público / Elastic IP", "Endereço público 198.51.100.25 associado à instância (privado 10.0.1.15).", "Instância passa a ter endereço alcançável pela internet."],
       ["5. Security Group", "Security Group", "Regra de entrada TCP 443 liberada.", "Firewall stateful autoriza conexões HTTPS."],
-      ["6. Comunicação", "Fluxo completo", "Requisição chega à aplicação e resposta retorna ao usuário.", "Conectividade pública bidirecional concluída."],
+      ["6. Comunicação", "Fluxo completo", "Via IGW, a requisição chega à aplicação e a resposta retorna ao usuário.", "O IGW mapeia o IPv4 nos dois sentidos."],
     ],
   },
 });

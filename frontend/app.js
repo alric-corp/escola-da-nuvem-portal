@@ -1924,9 +1924,23 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-anim-open")) {
-      void (libraryAnimations.module ? Promise.resolve(libraryAnimations.module) :
-        libraryAnimations.load().then((mod) => { libraryAnimations.module = mod; return mod; }))
-        .then((mod) => mod.openInteractiveAnimation(button));
+      libraryAnimations.loading ||= libraryAnimations.load().then((mod) => {
+        libraryAnimations.module = mod;
+        return mod;
+      }).catch((error) => {
+        libraryAnimations.loading = null;
+        throw error;
+      });
+      void libraryAnimations.loading.then((mod) => mod.openInteractiveAnimation(button)).catch(() => {
+        const slot = button.isConnected && button.closest("[data-aws-anim-slot]");
+        if (!slot || slot.querySelector('[role="alert"]')) return;
+        const alert = document.createElement("p");
+        alert.className = "aws-anim-alert";
+        alert.dataset.tone = "danger";
+        alert.setAttribute("role", "alert");
+        alert.textContent = "Não foi possível carregar a demonstração. Recarregue a página para tentar novamente.";
+        slot.append(alert);
+      });
       return;
     }
     if (button.hasAttribute("data-aws-library-view")) {

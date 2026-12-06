@@ -125,8 +125,10 @@ function failoverPreset(stepIndex) {
 
 function deriveFailoverVisual({ params }) {
   const { primaryHealthy, cacheExpired, phase } = params;
-  const returnedIp = primaryHealthy ? "198.51.100.10 (Primário)" : "203.0.113.20 (Secundário)";
-  const staleClientStillHitsPrimary = !primaryHealthy && !cacheExpired;
+  const detecting = phase === "detecting";
+  const recoveringCaches = phase === "recovered";
+  const returnedIp = primaryHealthy || detecting ? "198.51.100.10 (Primário)" : "203.0.113.20 (Secundário)";
+  const staleClientStillHitsPrimary = !detecting && !primaryHealthy && !cacheExpired;
 
   const packets = [];
   if (primaryHealthy) {
@@ -135,10 +137,12 @@ function deriveFailoverVisual({ params }) {
       { edgeId: "r53-resolver-fo", kind: "dnsAnswer", label: "198.51.100.10", offset: 0.35, staticAt: 0.55 },
       { edgeId: "fresh-primary", kind: "traffic", label: "HTTPS → Primário", offset: 0.6, staticAt: 0.62 },
     );
-  } else if (phase === "detecting") {
+  } else if (detecting) {
     packets.push(
       { edgeId: "r53-hc-primary", kind: "blocked", label: "Health check falhou", blockedAt: 0.78 },
       { edgeId: "r53-hc-secondary", kind: "health", label: "Secundário OK", offset: 0.4, staticAt: 0.55 },
+      { edgeId: "r53-resolver-fo", kind: "dnsAnswer", label: "198.51.100.10", offset: 0.12, staticAt: 0.52 },
+      { edgeId: "fresh-primary", kind: "blocked", label: "HTTPS falha", blockedAt: 0.8 },
     );
   } else if (staleClientStillHitsPrimary) {
     packets.push(
@@ -154,7 +158,9 @@ function deriveFailoverVisual({ params }) {
   }
 
   return {
-    headline: primaryHealthy
+    headline: detecting
+      ? "O primário falha nos health checks. Até atingir o limiar, o DNS autoritativo ainda responde com o endereço do primário."
+      : primaryHealthy
       ? "Destino primário saudável: o Route 53 responde o IP primário (198.51.100.10) nas consultas DNS."
       : staleClientStillHitsPrimary
         ? "Route 53 já responde o secundário (203.0.113.20) para novas consultas, mas clientes com cache ativo ainda podem tentar o IP antigo até o TTL expirar."
@@ -162,50 +168,54 @@ function deriveFailoverVisual({ params }) {
     nodes: {
       "client-fresh": {
         status: "active",
-        statusLabel: primaryHealthy ? "Usa primário" : "Nova consulta → Secundário",
+        statusLabel: detecting ? "DNS ainda aponta ao primário" : primaryHealthy ? "Usa primário" : "Nova consulta → Secundário",
       },
       "client-cached": {
-        status: staleClientStillHitsPrimary ? "degraded" : "healthy",
-        statusLabel: staleClientStillHitsPrimary ? "Cache antigo ainda vigente" : "Cache atualizado",
-        emphasized: staleClientStillHitsPrimary,
+        status: staleClientStillHitsPrimary || detecting ? "degraded" : recoveringCaches ? "cached" : "healthy",
+        statusLabel: staleClientStillHitsPrimary ? "Cache antigo ainda vigente" :
+          detecting || recoveringCaches ? "Cache anterior segue válido" : "Consulta alinhada ao DNS",
+        emphasized: staleClientStillHitsPrimary || recoveringCaches,
       },
       "resolver-fo": {
-        status: staleClientStillHitsPrimary ? "cached" : "expired",
-        statusLabel: staleClientStillHitsPrimary ? "Parte em cache antigo" : "Consulta atualizada",
+        status: staleClientStillHitsPrimary || detecting || recoveringCaches ? "cached" : "active",
+        statusLabel: detecting || recoveringCaches ? "Resolução anterior vigente" :
+          staleClientStillHitsPrimary ? "Parte em cache antigo" : "Resposta autoritativa atual",
       },
       "route53-fo": {
         status: "healthy",
-        statusLabel: primaryHealthy ? "Política Failover → Primário" : "Failover ativo → Secundário",
+        statusLabel: detecting ? "Verificações em andamento" : primaryHealthy ? "Política Failover → Primário" : "Failover ativo → Secundário",
         emphasized: true,
       },
       primary: {
-        status: primaryHealthy ? "healthy" : "unhealthy",
-        statusLabel: primaryHealthy ? "Saudável · 198.51.100.10" : "Não saudável · 198.51.100.10",
+        status: primaryHealthy ? "healthy" : detecting ? "checking" : "unhealthy",
+        statusLabel: primaryHealthy ? "Saudável · 198.51.100.10" :
+          detecting ? "Verificações falhando" : "Não saudável · 198.51.100.10",
         dimmed: !primaryHealthy && !staleClientStillHitsPrimary,
         emphasized: !primaryHealthy,
       },
       secondary: {
-        status: !primaryHealthy ? "healthy" : "standby",
-        statusLabel: !primaryHealthy ? "Ativo no failover · 203.0.113.20" : "Saudável em espera · 203.0.113.20",
-        emphasized: !primaryHealthy,
+        status: !primaryHealthy && !detecting ? "healthy" : "standby",
+        statusLabel: !primaryHealthy && !detecting ? "Ativo no failover · 203.0.113.20" : "Saudável em espera · 203.0.113.20",
+        emphasized: !primaryHealthy && !detecting,
       },
     },
     edges: {
       "fresh-resolver": { active: true },
-      "r53-resolver-fo": { active: phase !== "detecting" },
+      "r53-resolver-fo": { active: true },
       "r53-hc-primary": { active: primaryHealthy, kind: primaryHealthy ? "health" : "blocked" },
       "r53-hc-secondary": { active: !primaryHealthy },
-      "fresh-primary": { active: primaryHealthy, hidden: !primaryHealthy },
-      "fresh-secondary": { active: !primaryHealthy && phase !== "detecting", hidden: primaryHealthy },
+      "fresh-primary": { active: primaryHealthy, hidden: !primaryHealthy && !detecting, kind: detecting ? "blocked" : "traffic" },
+      "fresh-secondary": { active: !primaryHealthy && !detecting, hidden: primaryHealthy || detecting },
       "cached-primary-stale": { hidden: !staleClientStillHitsPrimary, active: false, kind: "blocked" },
     },
     packets,
     dnsInspector: {
       domain: "app.exemplo.org (Política Failover)",
-      cacheState: staleClientStillHitsPrimary ? "Transição: alguns clientes retêm IP antigo em cache" : "Consultas alinhadas à resposta autoritativa atual",
-      ttlLabel: staleClientStillHitsPrimary ? "TTL pendente em caches existentes" : "Renovado após expiração",
+      cacheState: detecting ? "Aguardando a decisão dos health checks" : staleClientStillHitsPrimary ? "Transição: alguns clientes retêm IP antigo em cache" :
+        recoveringCaches ? "Novas consultas preferem o primário. Caches ainda válidos conservam seus endereços." : "Consultas alinhadas à resposta autoritativa atual",
+      ttlLabel: staleClientStillHitsPrimary || detecting || recoveringCaches ? "TTL dos caches existentes preservado" : "Renovado após expiração",
       returnedIp,
-      targetLabel: primaryHealthy ? "Destino primário (198.51.100.10)" : "Destino secundário saudável (203.0.113.20)",
+      targetLabel: detecting ? "Primário ainda publicado (198.51.100.10), com falha" : primaryHealthy ? "Destino primário (198.51.100.10)" : "Destino secundário saudável (203.0.113.20)",
       note: "O TTL não é garantia matemática exata do tempo total de failover: entram na conta o intervalo dos health checks e o respeito ao TTL por resolvedores e navegadores.",
     },
   };
@@ -591,6 +601,9 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
           };
         }
         if (eventId === "fail-primary") {
+          if (!params.primaryHealthy && params.phase !== "detecting") {
+            return { valid: false, error: "A falha do primário já foi confirmada neste cenário." };
+          }
           return {
             valid: true,
             stepIndex: 2,
@@ -599,12 +612,15 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
             outcome: {
               tone: "warning",
               title: "Falha detectada no primário · Failover DNS ativado",
-              detail: "Novas consultas DNS já recebem o secundário (203.0.113.20), enquanto clientes com cache válido ainda podem tentar o IP antigo até expirar.",
+              detail: "Neste atalho, o limiar de falhas já foi atingido. Novas consultas recebem 203.0.113.20. Clientes com cache válido ainda usam o IP antigo até o TTL expirar.",
               announcement: "Falha simulada no primário: Route 53 passou a responder o destino secundário para novas consultas.",
             },
           };
         }
         if (eventId === "expire-failover-ttl") {
+          if (params.phase === "detecting") {
+            return { valid: false, error: "Avance para Mudança DNS e cache. O roteiro demonstra o vencimento do cache depois que o Route 53 troca a resposta autoritativa." };
+          }
           return {
             valid: true,
             stepIndex: params.primaryHealthy ? 0 : 3,
@@ -621,30 +637,34 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
           };
         }
         if (eventId === "query-failover") {
-          const targetText = params.primaryHealthy ? "198.51.100.10 (primário saudável)" : "203.0.113.20 (secundário saudável)";
+          const detecting = params.phase === "detecting";
+          const targetText = detecting ? "198.51.100.10 (primário ainda publicado)" :
+            params.primaryHealthy ? "198.51.100.10 (primário saudável)" : "203.0.113.20 (secundário saudável)";
           return {
             valid: true,
-            stepIndex: params.primaryHealthy ? 0 : 3,
             stepProgress: 0.65,
-            params: { ...params, cacheExpired: true, phase: params.primaryHealthy ? "normal" : "secondary-all" },
+            params,
             outcome: {
               tone: "info",
               title: "Nova consulta DNS respondida",
-              detail: `O Route 53 retornou ${targetText}, e o cliente conectou-se diretamente via HTTPS.`,
+              detail: detecting
+                ? `O Route 53 retornou ${targetText}. O cliente ainda pode falhar ao conectar via HTTPS.`
+                : `O Route 53 retornou ${targetText}, e o cliente conectou-se diretamente via HTTPS. O TTL dos outros clientes segue vigente.`,
               announcement: `Nova consulta DNS recebeu ${targetText}.`,
             },
           };
         }
         if (eventId === "recover-primary") {
+          if (params.primaryHealthy) return { valid: false, error: "O destino primário já está saudável." };
           return {
             valid: true,
             stepIndex: 4,
             stepProgress: 0.7,
-            params: { primaryHealthy: true, cacheExpired: true, phase: "recovered" },
+            params: { ...params, primaryHealthy: true, phase: params.phase === "detecting" ? "normal" : "recovered" },
             outcome: {
               tone: "success",
               title: "Destino primário recuperado",
-              detail: "Após aprovar os Health Checks consecutivos, o Route 53 voltou a responder o endereço primário (198.51.100.10) nas novas consultas.",
+              detail: "O Route 53 voltou a responder 198.51.100.10 nas novas consultas. Clientes com o secundário em cache podem continuar usando esse destino até o TTL expirar.",
               announcement: "Destino primário recuperado e restaurado nas respostas do Route 53.",
             },
           };

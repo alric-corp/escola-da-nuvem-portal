@@ -54,7 +54,7 @@ export function createTimelineController(machine, options = {}) {
 
   function stepFrame(timestamp) {
     frameId = null;
-    if (destroyed) return;
+    if (!activeTimelines.has(controller)) return;
     if (!isConnected()) {
       destroy();
       return;
@@ -80,11 +80,12 @@ export function createTimelineController(machine, options = {}) {
       }
     }
 
-    frameId = scheduler.request(stepFrame);
+    if (activeTimelines.has(controller) && frameId === null) frameId = scheduler.request(stepFrame);
   }
 
   function startLoop() {
-    if (destroyed || frameId !== null) return;
+    // tick notifica os assinantes no próprio quadro, quando frameId está vazio e o loop continua ativo.
+    if (destroyed || activeTimelines.has(controller)) return;
     const snap = machine.getSnapshot();
     if (!snap.playing || snap.reducedMotion || snap.viewMode === "static") return;
     activeTimelines.add(controller);
@@ -117,7 +118,7 @@ export function createTimelineController(machine, options = {}) {
   }
 
   function isRunning() {
-    return frameId !== null && !destroyed;
+    return activeTimelines.has(controller);
   }
 
   function destroy() {

@@ -21,10 +21,30 @@ function stepPreset(stepIndex) {
     case 5:
       return { min: 3, desired: 5, max: 5, available: 5, demand: "low", phase: "cooldown" };
     case 6:
-      return { min: 3, desired: 3, max: 5, available: 3, demand: "low", phase: "draining" };
+      return { min: 3, desired: 3, max: 5, available: 3, demand: "low", phase: "draining", retiring: 2 };
     default:
       return { min: 3, desired: 3, max: 5, available: 3, demand: "normal", phase: "steady" };
   }
+}
+
+function adjustCapacity(params, desired) {
+  const available = Math.min(params.available, desired);
+  const retiring = (params.retiring ?? 0) + (params.available - available);
+  const phase = available < desired ? "provisioning" : retiring ? "draining" : "steady";
+  return {
+    ...params,
+    desired,
+    available,
+    phase,
+    retiring: phase === "draining" ? retiring : 0,
+    availableBeforeProvisioning: phase === "provisioning" ? available : null,
+  };
+}
+
+function capacityStep({ phase }) {
+  if (phase === "provisioning") return 3;
+  if (phase === "draining") return 6;
+  return 7;
 }
 
 function provisioningLifecycleState(stepProgress) {
@@ -33,7 +53,7 @@ function provisioningLifecycleState(stepProgress) {
   return { status: "checking", statusLabel: "Verificando" };
 }
 
-function deriveAutoScalingVisual({ stepProgress, params }) {
+function deriveAutoScalingVisual({ stepIndex, stepProgress, params }) {
   const { min, desired, max, available, demand, phase } = params;
   const totalDemandUnits = demand === "spike" ? 255 : demand === "low" ? 95 : 135;
   const activeCount = Math.max(1, available);
@@ -101,7 +121,7 @@ function deriveAutoScalingVisual({ stepProgress, params }) {
         subtitle: "Aguarda aptidão",
       };
       edges[edgeId] = { active: false, dimmed: true, kind: "control", label: "" };
-    } else if (phase === "draining" && slot <= Math.min(MAX_LIMIT, available + 2)) {
+    } else if (phase === "draining" && slot <= available + (params.retiring ?? 0)) {
       nodes[nodeId] = {
         status: "draining",
         statusLabel: "Em retirada",
@@ -129,6 +149,10 @@ function deriveAutoScalingVisual({ stepProgress, params }) {
 
   return {
     headline: gapNote,
+    ...(stepIndex === 3 && phase !== "provisioning" ? {
+      happeningOverride: "A capacidade atual já está disponível. O grupo ficaria em provisionamento se ainda faltassem instâncias.",
+      observationOverride: "Aumente a capacidade desejada dentro do limite para acompanhar o provisionamento. Se o grupo estiver no máximo, use Reiniciar para voltar ao exemplo inicial.",
+    } : {}),
     boundaries: {
       asg: {
         title: `Auto Scaling Group · Mín ${min} | Desejada ${desired} | Máx ${max}`,
@@ -216,16 +240,28 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       { id: "alb-ec2-5", from: "alb", to: "ec2-5", kind: "traffic", points: [[272, 198], [272, 224], [860, 224], [860, 312]] },
     ],
   },
-  initialParams: {
-    min: 3,
-    desired: 3,
-    max: 5,
-    available: 3,
-    demand: "normal",
-    phase: "steady",
-  },
-  applyStepParams(stepIndex) {
-    return stepPreset(stepIndex);
+  initialParams: stepPreset(0),
+  applyStepParams(stepIndex, params) {
+    if (!params.interactive) return stepPreset(stepIndex);
+    // As etapas guiadas usam um exemplo fixo até a primeira interação. Depois, avançar conserva os limites escolhidos.
+    switch (stepIndex) {
+      case 0: return { ...params, demand: "normal" };
+      case 1: return { ...params, demand: "spike" };
+      case 2: {
+        const desired = Math.min(params.max, Math.max(params.desired, params.available + 2));
+        const adjusted = adjustCapacity({ ...params, demand: "spike" }, desired);
+        return adjusted.phase === "provisioning" ? { ...adjusted, phase: "decision" } : adjusted;
+      }
+      case 3: {
+        const available = params.availableBeforeProvisioning ?? params.available;
+        return adjustCapacity({ ...params, available }, params.desired);
+      }
+      case 4: return params.available < params.desired ? { ...params, available: params.desired, phase: "steady", retiring: 0 } : params;
+      case 5: return { ...params, demand: "low" };
+      case 6: return adjustCapacity({ ...params, demand: "low" }, params.min);
+      case 7: return params.phase === "draining" ? { ...params, demand: "normal", phase: "steady", retiring: 0 } : params;
+      default: return params;
+    }
   },
   states: [
     { id: "steady-3", description: "Operação normal com 3 instâncias InService." },
@@ -243,8 +279,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Operação normal",
       title: "Operação normal",
       durationMs: 3800,
-      happening: "Três instâncias EC2 estão InService e saudáveis no Target Group, atendendo às requisições com carga dentro da faixa ilustrativa.",
-      guidedObservation: "Confira o medidor de capacidade: Mínima = 3, Desejada = 3, Disponíveis (InService) = 3 e Máxima = 5.",
+      happening: "Com demanda normal, o ALB distribui requisições entre as instâncias saudáveis do Target Group.",
+      guidedObservation: "Confira as capacidades mínima, desejada, disponível e máxima no medidor. O roteiro começa com 3 instâncias e admite até 5.",
       resultExplanation: "Em regime estável, o EC2 Auto Scaling mantém a quantidade desejada de instâncias saudáveis sem adicionar recursos desnecessários.",
     },
     {
@@ -252,8 +288,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Pico de tráfego",
       title: "Pico de tráfego",
       durationMs: 3800,
-      happening: "A demanda de requisições aumenta e os indicadores de carga das três instâncias sobem acima da meta acompanhada pelo Amazon CloudWatch.",
-      guidedObservation: "Observe que o ALB continua distribuindo o pico entre as três instâncias existentes enquanto o CloudWatch registra a elevação da métrica.",
+      happening: "A demanda de requisições aumenta e o CloudWatch registra a mudança na carga das instâncias disponíveis.",
+      guidedObservation: "Observe que o ALB distribui o pico entre os destinos saudáveis já existentes.",
       resultExplanation: "O CloudWatch monitora métricas agregadas do grupo (como utilização média de CPU ou contagem de requisições por destino) para acionar políticas dinâmicas.",
     },
     {
@@ -261,8 +297,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Decisão de escalar",
       title: "Decisão de escalabilidade",
       durationMs: 4000,
-      happening: "A política de escalabilidade reage ao alarme do CloudWatch e eleva a capacidade desejada do grupo de 3 para 5 (respeitando o limite máximo de 5).",
-      guidedObservation: "Compare no painel: a Capacidade desejada já mudou para 5, mas as instâncias efetivamente disponíveis (InService) ainda são 3.",
+      happening: "A política pode elevar a capacidade desejada até o limite máximo configurado.",
+      guidedObservation: "Compare a capacidade desejada com a quantidade que já está disponível. Elas podem divergir enquanto o grupo lança suas instâncias.",
       resultExplanation: "Aumentar a capacidade desejada é uma decisão imediata de controle, porém novas instâncias precisam ser inicializadas antes de atender clientes.",
     },
     {
@@ -270,7 +306,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Provisionamento",
       title: "Provisionamento das novas instâncias",
       durationMs: 5200,
-      happening: "EC2 4 e EC2 5 são lançadas e avançam pelos estados Pending, Inicializando e Aguardando verificações até ficarem prontas.",
+      happening: "As instâncias que faltam para a capacidade desejada passam por Pending, inicialização e verificações até ficarem prontas.",
       guidedObservation: "Note que as instâncias em provisionamento não estão 'OFFLINE' e nenhuma requisição HTTP é enviada a elas antes de estarem InService e saudáveis.",
       resultExplanation: "O ciclo de vida protege a experiência do usuário: o ALB só encaminha tráfego após o registro e a aprovação nos health checks.",
     },
@@ -279,8 +315,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Scale out concluído",
       title: "Scale out concluído",
       durationMs: 4000,
-      happening: "As cinco instâncias passam ao estado InService e destino saudável, dividindo o atendimento das requisições.",
-      guidedObservation: "Repare que todas as cinco conexões do ALB agora transportam requisições e a carga ilustrativa por instância diminui.",
+      happening: "Ao concluir o provisionamento, as instâncias em espera entram em InService e os destinos saudáveis passam a dividir a demanda.",
+      guidedObservation: "Compare o número de destinos que recebem tráfego com a etapa anterior.",
       resultExplanation: "No scale out (escalabilidade horizontal), adicionamos mais unidades ao grupo para absorver a demanda, respeitando o teto da capacidade máxima.",
     },
     {
@@ -288,8 +324,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Queda na demanda",
       title: "Redução da demanda",
       durationMs: 3800,
-      happening: "O volume de requisições diminui e o Amazon CloudWatch passa a observar métricas baixas nas cinco instâncias.",
-      guidedObservation: "Veja a queda nos indicadores percentuais de carga enquanto as cinco instâncias ainda permanecem ativas durante a janela de avaliação.",
+      happening: "O volume de requisições diminui e o Amazon CloudWatch observa a queda na carga.",
+      guidedObservation: "Veja a queda nos indicadores de carga durante a janela de avaliação. A demanda menor, sozinha, ainda não encerra instâncias.",
       resultExplanation: "Políticas de escalabilidade aguardam janelas mais conservadoras antes de remover capacidade para evitar encerrar instâncias diante de oscilações curtas.",
     },
     {
@@ -297,8 +333,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Scale in",
       title: "Scale in e retirada gradual",
       durationMs: 4400,
-      happening: "A política reduz a capacidade desejada de 5 para 3; EC2 4 e EC2 5 entram em retirada respeitando o deregistration delay configurado.",
-      guidedObservation: "Observe que novas requisições deixam de ir para EC2 4 e EC2 5 enquanto elas concluem solicitações já em andamento.",
+      happening: "A redução da capacidade desejada retira apenas os destinos excedentes, respeitando o mínimo configurado.",
+      guidedObservation: "Os destinos em retirada deixam de receber requisições novas durante o deregistration delay, enquanto podem concluir solicitações em andamento.",
       resultExplanation: "O connection draining (deregistration delay) evita interromper requisições ativas antes do encerramento definitivo das instâncias excedentes.",
     },
     {
@@ -306,8 +342,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       shortTitle: "Estabilização",
       title: "Estabilização na capacidade desejada",
       durationMs: 3800,
-      happening: "Concluída a retirada, o grupo volta a operar com três instâncias InService, economizando custos de capacidade ociosa.",
-      guidedObservation: "Confirme que a frota nunca desce abaixo da capacidade mínima configurada (3 neste exemplo).",
+      happening: "Concluída a retirada, o grupo deixa de manter as instâncias excedentes.",
+      guidedObservation: "Confira a capacidade desejada e o piso configurado antes e depois da retirada.",
       resultExplanation: "A elasticidade na AWS combina adicionar capacidade quando necessário (scale out) e liberar capacidade quando a demanda cessa (scale in).",
     },
   ],
@@ -348,7 +384,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     capacityBounds: [MIN_LIMIT, MAX_LIMIT],
   },
   deriveVisualState: deriveAutoScalingVisual,
-  reduceEvent({ eventId, params }) {
+  reduceEvent({ eventId, params: previous }) {
+    const params = { ...previous, interactive: true };
     if (eventId === "reset-scenario") {
       return {
         valid: true,
@@ -391,6 +428,9 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     }
 
     if (eventId === "complete-provisioning") {
+      if (params.available >= params.desired) {
+        return { valid: false, error: "Já há capacidade disponível suficiente para o valor desejado." };
+      }
       return {
         valid: true,
         stepIndex: params.desired > 3 ? 4 : 7,
@@ -399,6 +439,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
           ...params,
           available: params.desired,
           phase: "steady",
+          retiring: 0,
         },
         outcome: {
           tone: "success",
@@ -411,24 +452,21 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
 
     if (eventId === "reduce-demand") {
       const nextDesired = params.min;
-      const draining = params.available > nextDesired;
+      const adjusted = adjustCapacity({ ...params, demand: "low" }, nextDesired);
+      const draining = adjusted.phase === "draining";
+      const provisioning = adjusted.phase === "provisioning";
       return {
         valid: true,
-        stepIndex: draining ? 6 : 7,
+        stepIndex: capacityStep(adjusted),
         stepProgress: 0.65,
-        params: {
-          ...params,
-          demand: "low",
-          desired: nextDesired,
-          available: nextDesired,
-          phase: draining ? "draining" : "steady",
-        },
+        params: adjusted,
         outcome: {
           tone: "info",
-          title: draining ? "Demanda reduzida · Scale in em andamento" : "Demanda reduzida no limite mínimo",
+          title: draining ? "Demanda reduzida · Scale in em andamento" : "Demanda reduzida",
           detail: draining
             ? `Capacidade desejada reduzida até o mínimo (${nextDesired}). As instâncias excedentes entraram em retirada gradual.`
-            : `O grupo já opera na capacidade mínima configurada (${params.min}) e não remove mais instâncias.`,
+            : provisioning ? `O piso permanece em ${nextDesired}. Ainda há instâncias em provisionamento.`
+              : `O grupo opera na capacidade mínima configurada (${nextDesired}).`,
           announcement: draining
             ? `Scale in iniciado: capacidade desejada reduzida para ${nextDesired} com retirada gradual.`
             : `Demanda reduzida; grupo mantido na capacidade mínima de ${params.min}.`,
@@ -439,14 +477,12 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     if (eventId === "normal-demand") {
       return {
         valid: true,
-        stepIndex: params.available > 3 ? 4 : 0,
-        stepProgress: 0.5,
-        params: { ...params, demand: "normal", phase: "steady", available: params.desired },
+        params: { ...params, demand: "normal" },
         outcome: {
           tone: "success",
           title: "Demanda normalizada",
-          detail: `Fluxo estabilizado com ${params.desired} instância(s) InService.`,
-          announcement: `Demanda normalizada com ${params.desired} instâncias disponíveis.`,
+          detail: `A demanda voltou ao normal com ${params.available} instância(s) disponíveis de ${params.desired} desejadas. O ciclo de capacidade continua.`,
+          announcement: `Demanda normalizada com ${params.available} instâncias disponíveis.`,
         },
       };
     }
@@ -496,17 +532,13 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
           error: `A capacidade desejada (${nextDesired}) não pode ficar abaixo da capacidade mínima configurada (${params.min}).`,
         };
       }
-      const draining = params.available > nextDesired;
+      const adjusted = adjustCapacity(params, nextDesired);
+      const draining = adjusted.phase === "draining";
       return {
         valid: true,
-        stepIndex: draining ? 6 : 0,
+        stepIndex: capacityStep(adjusted),
         stepProgress: 0.6,
-        params: {
-          ...params,
-          desired: nextDesired,
-          available: nextDesired,
-          phase: draining ? "draining" : "steady",
-        },
+        params: adjusted,
         outcome: {
           tone: "info",
           title: "Capacidade desejada reduzida manualmente",
@@ -528,11 +560,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
         valid: true,
         stepIndex: 3,
         stepProgress: 0.45,
-        params: {
-          ...params,
-          desired: nextDesired,
-          phase: nextDesired > params.available ? "provisioning" : "steady",
-        },
+        params: adjustCapacity(params, nextDesired),
         outcome: {
           tone: "info",
           title: "Capacidade desejada aumentada",
@@ -592,7 +620,11 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     },
     {
       title: "Substituição por saúde ≠ aumentar capacidade desejada",
-      text: "Se uma das 3 instâncias falhar nos health checks, o Auto Scaling encerra a instância defeituosa e lança outra para manter a capacidade desejada em 3 — isso é autorrecuperação, não aumento do desejado para 4.",
+      text: "O Auto Scaling substitui instâncias consideradas não saudáveis e mantém a capacidade desejada. Para usar falhas do balanceador como sinal de substituição, habilite os health checks do Elastic Load Balancing no grupo.",
+    },
+    {
+      title: "Warmup e saúde no balanceador",
+      text: "O warmup adia a contribuição da instância às métricas agregadas do Auto Scaling após ela entrar em InService. O ALB usa seu próprio health check para encaminhar tráfego a destinos saudáveis.",
     },
     {
       title: "Scaling dinâmico, programado e manual",
@@ -612,6 +644,8 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       label: "Ciclo de vida das instâncias no Amazon EC2 Auto Scaling",
       url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html",
     },
+    { label: "Verificações de saúde do Auto Scaling Group", url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html" },
+    { label: "Warmup de instâncias", url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html" },
   ],
   staticAlternative: {
     summary: "Demonstração em oito etapas mostrando um Auto Scaling Group (mínimo 3, desejado 3, máximo 5) escalando horizontalmente com métricas do CloudWatch e distribuição pelo ALB.",

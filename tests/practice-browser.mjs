@@ -1720,7 +1720,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await library.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
     await library.getByRole("heading", { name: "Compare com outros serviços", exact: true }).waitFor();
     assert.deepEqual(await library.locator(".aws-library-detail-section > h2").allTextContents(), [
-      "O que é", "Para que serve", "Exemplo concreto", "Arquitetura e fluxo", "Analogia",
+      "O que é", "Para que serve", "Exemplo concreto", "Arquitetura e fluxo", "Explore como funciona", "Analogia",
       "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados",
       "Compare com outros serviços", "Referências oficiais",
     ]);

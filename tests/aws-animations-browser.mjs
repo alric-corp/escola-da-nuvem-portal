@@ -52,11 +52,12 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function openPage(t, { width = 1440, height = 900, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1 } = {}) {
+async function openPage(t, { width = 1440, height = 900, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme,
     reducedMotion,
+    hasTouch,
     locale: "pt-BR",
   });
   const page = await context.newPage();
@@ -136,14 +137,19 @@ test("interação por teclado, controles de cenário, visualização estática, 
   // Visualização estática equivalente
   await wb.getByRole("button", { name: "Visualização estática" }).click();
   await wb.locator("[data-anim-static-equivalent]").waitFor();
-  await wb.getByRole("button", { name: "Voltar à demonstração interativa" }).click();
+  assert.equal(await wb.getByRole("button", { name: "Reproduzir" }).count(), 0);
+  await wb.getByRole("button", { name: "Voltar à simulação" }).press("ArrowRight");
+  assert.equal(await wb.locator("[data-anim-static-equivalent]").count(), 1);
+  await wb.getByRole("button", { name: "Voltar à simulação" }).click();
 
   // Iniciar reprodução e mudar de página encerra todos os timers e não grava telemetria nem storage
   await wb.getByRole("button", { name: "Reproduzir" }).click();
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 1);
 
-  await page.goto(libraryUrl("clf-c02/route-53"));
-  await page.locator("h1", { hasText: "Amazon Route 53" }).waitFor();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Minha jornada de estudos" }).click();
+  await wb.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, "a navegação deve preservar o documento da aplicação");
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 0);
   assert.equal(
     await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].some((k) => /anim/i.test(k))),
@@ -151,6 +157,7 @@ test("interação por teclado, controles de cenário, visualização estática, 
   );
 
   // Route 53 alterna entre Resolução DNS e Failover e fecha com Escape devolvendo foco
+  await page.goto(libraryUrl("clf-c02/route-53"));
   await page.locator('[data-aws-anim-open="route-53-dns-failover"]').click();
   const r53 = page.locator('[data-aws-anim-workbench="route-53-dns-failover"]');
   await r53.waitFor();
@@ -161,6 +168,100 @@ test("interação por teclado, controles de cenário, visualização estática, 
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-aws-anim-open")), "route-53-dns-failover");
 });
 
+test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a largura disponível", async (t) => {
+  const { page } = await openPage(t, { width: 390, height: 844, hasTouch: true });
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await page.locator('[data-aws-anim-open="vpc-internet-gateway"]').tap();
+  const vpc = page.locator('[data-aws-anim-workbench="vpc-internet-gateway"]');
+  const check = vpc.getByRole("button", { name: "Testar conectividade" });
+  await check.tap();
+  const result = vpc.locator('[data-anim-event="test-connectivity"] + .aws-anim-outcome strong');
+  await result.waitFor();
+  assert.match(await result.innerText(), /Conectividade bloqueada/);
+  const feedback = await result.evaluate((element) => {
+    const nav = document.querySelector(".sidebar nav");
+    const clippingBottom = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    const title = element.getBoundingClientRect();
+    const trigger = element.closest(".aws-anim-outcome").previousElementSibling.getBoundingClientRect();
+    return { fullFeedbackVisible: title.top >= 0 && title.bottom <= clippingBottom, fullTriggerVisible: trigger.top >= 0 && trigger.bottom <= clippingBottom };
+  });
+  assert.deepEqual(feedback, { fullFeedbackVisible: true, fullTriggerVisible: true });
+
+  const enlarged = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await enlarged.page.goto(libraryUrl("clf-c02/vpc"));
+  await enlarged.page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
+  const nat = enlarged.page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await nat.getByRole("button", { name: "Visualização estática" }).click();
+  const staticView = nat.locator("[data-anim-static-equivalent]");
+  const list = staticView.getByRole("list", { name: /Resumo de estados/ });
+  assert.equal(await list.getByRole("listitem").count(), 7);
+  const firstRow = list.getByRole("listitem").first();
+  const words = [
+    [staticView.locator(".aws-anim-static-intro"), "Demonstração"],
+    [firstRow.locator("dd").filter({ hasText: "Conectividade" }), "Conectividade"],
+  ];
+  for (const [locator, word] of words) {
+    assert.equal(await locator.evaluate((element, term) => {
+      const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (textNodes.nextNode()) {
+        const start = textNodes.currentNode.textContent.indexOf(term);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(textNodes.currentNode, start);
+        range.setEnd(textNodes.currentNode, start + term.length);
+        return range.getClientRects().length;
+      }
+      return 0;
+    }, word), 1, `A palavra ${word} cabe inteira`);
+  }
+  assert.equal(await fitsViewport(enlarged.page), true);
+});
+
+test("topologia focada mantém a posição e o foco ao avançar e ao reduzir movimento", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  await page.locator('[data-aws-anim-open="elastic-load-balancing"]').click();
+  const wb = page.locator('[data-aws-anim-workbench="elastic-load-balancing"]');
+  await wb.getByRole("button", { name: "Reproduzir" }).press("Enter");
+  const diagram = wb.getByRole("region", { name: /Topologia interativa/ });
+  await diagram.focus();
+  const position = await diagram.evaluate((node) => {
+    node.scrollLeft = 100;
+    return node.scrollLeft;
+  });
+  assert.ok(position > 0);
+  await wb.locator(".aws-anim-step-counter").filter({ hasText: /Etapa 2 de 4/ }).waitFor();
+  assert.equal(await diagram.evaluate((node, scroll) => node === document.activeElement && node.scrollLeft === scroll, position), true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await wb.getByText(/Movimento reduzido ativo/).waitFor();
+  assert.equal(await diagram.evaluate((node, scroll) => node === document.activeElement && node.scrollLeft === scroll, position), true);
+});
+
+test("abrir por teclado mostra o título focado em 320 px com texto a 200%", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const opener = page.locator('[data-aws-anim-open="ec2-auto-scaling"]');
+  await opener.press("Enter");
+  const heading = page.locator("#aws-anim-heading-ec2-auto-scaling");
+  await heading.waitFor();
+  assert.equal(await heading.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return document.activeElement === node && bounds.top >= 0 && bounds.bottom < innerHeight;
+  }), true);
+});
+
+test("falha ao baixar o módulo preserva a leitura e informa como recuperar a demonstração", async (t) => {
+  const { page } = await openPage(t);
+  await page.route("**/pages/aws-animations.js", (route) => route.abort());
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const opener = page.locator('[data-aws-anim-open="elastic-load-balancing"]');
+  await opener.press("Enter");
+  await page.getByRole("alert").getByText(/Recarregue a página para tentar novamente/).waitFor();
+  assert.equal(await opener.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await page.getByRole("heading", { name: "O que é", exact: true }).count(), 1);
+  assert.equal(await page.locator("[data-aws-anim-workbench]").count(), 0);
+});
+
 test("movimento reduzido, temas Claro/Escuro/Sistema e variantes oficiais Dark nos ícones", async (t) => {
   const { page } = await openPage(t, { colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto(libraryUrl("clf-c02/vpc"));
@@ -168,20 +269,25 @@ test("movimento reduzido, temas Claro/Escuro/Sistema e variantes oficiais Dark n
   const wb = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
   await wb.waitFor();
   await wb.getByText(/Movimento reduzido ativo/).waitFor();
+  assert.ok(await wb.getByRole("button", { name: "Reproduzir" }).isDisabled());
+  await wb.getByRole("button", { name: "Próxima etapa" }).press("Enter");
+  assert.match(await wb.locator(".aws-anim-step-counter").innerText(), /Etapa 2 de 7/);
 
   // No tema escuro, o nó com ícone geral (internet / client) exibe a variante resources-dark oficial
-  const darkIconVisible = await wb.locator('.aws-anim-node[data-node-id="ext-service"]').evaluate((node) => {
+  const visibleIcon = () => wb.locator('.aws-anim-node[data-node-id="ext-service"]').evaluate((node) => {
     const imgs = [...node.querySelectorAll("image")];
     const light = imgs.find((el) => el.getAttribute("href")?.includes("/resources/internet.svg"));
     const dark = imgs.find((el) => el.getAttribute("href")?.includes("/resources-dark/internet.svg"));
-    return Boolean(light && dark && getComputedStyle(light).display === "none" && getComputedStyle(dark).display !== "none");
+    if (!light || !dark) return "missing";
+    return [light, dark].filter((el) => getComputedStyle(el).display !== "none").map((el) => el === dark ? "dark" : "light").join(",");
   });
-  assert.equal(darkIconVisible, true);
+  assert.equal(await visibleIcon(), "dark");
 
   // Alternar aparência pelo rodapé (Claro, Escuro, Sistema) mantém integridade visual
-  for (const label of ["Claro", "Sistema", "Escuro"]) {
-    const btn = page.locator(".main-footer").getByRole("button", { name: label });
-    if (await btn.count()) await btn.click();
+  for (const [label, theme] of [["Claro", "light"], ["Sistema", "dark"], ["Escuro", "dark"]]) {
+    await page.getByRole("combobox", { name: "Aparência" }).selectOption({ label });
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+    assert.equal(await visibleIcon(), theme);
     assert.ok(await fitsViewport(page));
   }
 });

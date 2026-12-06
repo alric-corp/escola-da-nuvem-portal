@@ -13,6 +13,7 @@ function prefersReducedMotionNow() {
 function captureFocusedControl(container) {
   const active = container?.ownerDocument?.activeElement;
   if (!active || !container.contains(active)) return null;
+  if (active.matches(".aws-anim-svg-scroll")) return ".aws-anim-svg-scroll";
   for (const attr of ["data-anim-cmd", "data-anim-event", "data-anim-step", "data-anim-sequence", "data-anim-speed"]) {
     if (active.hasAttribute(attr)) {
       const value = active.getAttribute(attr);
@@ -22,14 +23,21 @@ function captureFocusedControl(container) {
   return null;
 }
 
+function visualStateWithoutPackets({ packets, ...visualState }) {
+  return JSON.stringify(visualState);
+}
+
 export function mountInteractiveAnimation(slot, model, { opener = null, onClose = null, scheduler = null } = {}) {
   const reducedMotion = prefersReducedMotionNow();
   const machine = createAnimationMachine(model, { reducedMotion });
 
-  slot.innerHTML = renderWorkbenchShell(machine.getSnapshot());
+  const initial = machine.getSnapshot();
+  slot.innerHTML = renderWorkbenchShell(initial);
   const workbench = slot.querySelector("[data-aws-anim-workbench]");
   const bodyEl = workbench.querySelector("[data-anim-body]");
   const liveEl = workbench.querySelector("[data-anim-live]");
+  let renderedVisualState = visualStateWithoutPackets(initial.visual);
+  let scenarioEvent = null;
 
   const timeline = createTimelineController(machine, {
     scheduler,
@@ -50,7 +58,8 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       destroy({ returnFocus: false });
       return;
     }
-    if (reason === "tick") {
+    const nextVisualState = visualStateWithoutPackets(snapshot.visual);
+    if (reason === "tick" && nextVisualState === renderedVisualState) {
       const packetsGroup = bodyEl.querySelector("[data-anim-packets]");
       if (packetsGroup) {
         packetsGroup.innerHTML = renderPacketsMarkup(snapshot);
@@ -59,7 +68,11 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     }
 
     const focusSelector = captureFocusedControl(bodyEl);
-    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot);
+    const diagramScroll = bodyEl.querySelector(".aws-anim-svg-scroll")?.scrollLeft ?? 0;
+    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, scenarioEvent);
+    renderedVisualState = nextVisualState;
+    const diagram = bodyEl.querySelector(".aws-anim-svg-scroll");
+    if (diagram) diagram.scrollLeft = diagramScroll;
     if (liveEl && liveEl.textContent !== snapshot.announcement) {
       liveEl.textContent = snapshot.announcement;
     }
@@ -67,8 +80,10 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       const restored = bodyEl.querySelector(focusSelector);
       if (restored && !restored.disabled) {
         restored.focus({ preventScroll: true });
-      } else if (focusSelector.includes("prev-step") || focusSelector.includes("next-step")) {
-        bodyEl.querySelector('[data-anim-cmd="toggle-play"]')?.focus({ preventScroll: true });
+      } else {
+        const fallback = bodyEl.querySelector('[data-anim-cmd="toggle-play"]:not(:disabled)') ||
+          bodyEl.querySelector('[data-anim-step][aria-current="step"]');
+        fallback?.focus({ preventScroll: true });
       }
     }
   });
@@ -125,7 +140,10 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       if (button.dataset.animPayload) {
         try { payload = JSON.parse(button.dataset.animPayload); } catch { payload = {}; }
       }
-      machine.dispatch(button.dataset.animEvent, payload);
+      scenarioEvent = button.dataset.animEvent;
+      machine.dispatch(scenarioEvent, payload);
+      bodyEl.querySelector(".aws-anim-outcome strong, .aws-anim-alert strong")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }
 
@@ -142,8 +160,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       destroy({ returnFocus: true });
       return;
     }
-    const inScrollableSvg = event.target.matches?.(".aws-anim-svg-scroll");
-    if (inScrollableSvg) return;
+    if (event.target.matches?.(".aws-anim-svg-scroll") || bodyEl.querySelector("[data-anim-static-equivalent]")) return;
     const tag = event.target.tagName;
     if (tag === "SELECT" || tag === "INPUT" || tag === "SUMMARY") return;
 
@@ -160,7 +177,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   workbench.addEventListener("change", handleChange);
   workbench.addEventListener("keydown", handleKeydown);
 
-  workbench.querySelector("h3")?.focus({ preventScroll: true });
+  workbench.querySelector("h3")?.focus();
 
   let closed = false;
   function destroy({ returnFocus = false } = {}) {
