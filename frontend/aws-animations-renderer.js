@@ -238,17 +238,20 @@ function renderTelemetryWidgets(visual) {
   }
 
   if (visual.routeTables?.length) {
+    const columns = ["Destino", "Alvo", "Estado"];
     blocks.push(`<div class="aws-anim-route-tables">
-      ${visual.routeTables.map((table) => `<section class="aws-anim-widget" aria-label="${e(table.title)}">
+      ${visual.routeTables.map((table) => `<section class="aws-anim-widget aws-anim-route-widget" aria-label="${e(table.title)}">
         <h4 class="aws-anim-widget-title">${e(table.title)}</h4>
-        <table class="aws-anim-route-table">
-          <thead><tr><th scope="col">Destino</th><th scope="col">Alvo</th><th scope="col">Estado</th></tr></thead>
-          <tbody>
-            ${table.routes.map((route) => `<tr${route.active ? ' data-route-active="true"' : ""}${route.missing ? ' data-route-missing="true"' : ""}>
-              <td><code>${e(route.destination)}</code></td>
-              <td><code>${e(route.target)}</code></td>
-              <td>${route.active ? "▶ Usada nesta etapa" : route.missing ? "✕ Ausente" : e(route.status || "Ativa")}</td>
-            </tr>`).join("")}
+        <table class="aws-anim-route-table" role="table" aria-label="${e(table.title)}">
+          <thead role="rowgroup"><tr role="row">${columns.map((label) => `<th role="columnheader" scope="col">${label}</th>`).join("")}</tr></thead>
+          <tbody role="rowgroup">
+            ${table.routes.map((route) => {
+              const status = route.active ? "▶ Usada nesta etapa" : route.missing ? "✕ Ausente" : e(route.status || "Ativa");
+              const values = [`<code>${e(route.destination)}</code>`, `<code>${e(route.target)}</code>`, status];
+              return `<tr role="row"${route.active ? ' data-route-active="true"' : ""}${route.missing ? ' data-route-missing="true"' : ""}>
+                ${values.map((value, index) => `<td role="cell"><span class="aws-anim-route-label" aria-hidden="true">${columns[index]}</span>${value}</td>`).join("")}
+              </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </section>`).join("")}
