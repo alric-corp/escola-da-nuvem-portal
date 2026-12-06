@@ -83,11 +83,35 @@ export const groupIcons = {
   region: "region", vpc: "vpc", public: "public-subnet", private: "private-subnet", autoscaling: "auto-scaling",
 };
 
+/**
+ * Semântica das conexões. Cada tipo tem traço e ponta próprios (aws-visual.css) e item de legenda com texto,
+ * para que o significado não dependa só da cor. O tipo é escolhido pelo significado técnico de cada conexão,
+ * nunca pelo nome do serviço. "default" continua válido para fluxos em que a forma de comunicação não é o objeto
+ * de estudo; "sync" e "default" usam o mesmo traço contínuo e por isso não aparecem no mesmo diagrama.
+ * Sentido da seta: chamada e evento vão de quem inicia ao destino; a resposta volta a quem chamou; a consulta
+ * (poll) vai do consumidor à origem consultada; a associação não tem sentido.
+ */
 export const edgeKinds = {
-  default: "Caminho principal",
-  event: "Evento, consulta ou ação de controle",
-  replication: "Replicação ou contingência",
+  default: "Fluxo principal: dados, tráfego ou ação no sentido da seta",
+  sync: "Chamada síncrona: quem chama aguarda a resposta",
+  return: "Resposta: volta a quem fez a chamada",
+  async: "Mensagem assíncrona: fica guardada até ser consumida",
+  event: "Evento ou notificação: a origem não aguarda o destino",
+  poll: "Consulta (poll): o consumidor busca os dados na origem",
+  replication: "Replicação, cópia ou contingência",
+  blocked: "Caminho que não acontece",
+  assoc: "Associação, sem fluxo de dados",
 };
+
+// Nome curto do tipo na descrição textual do diagrama.
+export const edgeKindNames = {
+  default: "fluxo principal", sync: "chamada síncrona", return: "resposta", async: "mensagem assíncrona",
+  event: "evento ou notificação", poll: "consulta (poll)", replication: "replicação ou contingência",
+  blocked: "caminho que não acontece", assoc: "associação",
+};
+
+// Sem ponta de seta: a associação não tem sentido e o caminho bloqueado não chega ao destino.
+export const undirectedKinds = new Set(["assoc", "blocked"]);
 
 export const boundaryKinds = {
   account: "Conta AWS",
@@ -111,7 +135,7 @@ function union(boxes) {
   return [x, y, right - x, bottom - y];
 }
 
-function resolveGroups(groups, nodes) {
+function resolveGroups(groups, nodes, spacing = GROUP_PAD) {
   const byId = new Map(groups.map((item) => [item.id, item]));
   const boxes = new Map();
   const visit = (item, trail = []) => {
@@ -128,10 +152,11 @@ function resolveGroups(groups, nodes) {
     });
     const [top, right, bottom, left] = item.pad ?? [0, 0, 0, 0];
     const [x, y, w, h] = union(memberBoxes);
-    const titleSpace = item.title ? GROUP_TITLE : GROUP_PAD;
-    const box = [x - GROUP_PAD - left, y - titleSpace - top, w + 2 * GROUP_PAD + left + right, h + titleSpace + GROUP_PAD + top + bottom];
+    const lines = titleLines(item);
+    const titleSpace = item.title ? GROUP_TITLE + (lines.length - 1) * TITLE_LINE : spacing;
+    const box = [x - spacing - left, y - titleSpace - top, w + 2 * spacing + left + right, h + titleSpace + spacing + top + bottom];
     // O título nunca ultrapassa o limite: a caixa cresce igualmente para os dois lados.
-    const titleWidth = item.title ? textWidth(item.title, 12.5, 650) + (item.icon ?? groupIcons[item.kind] ? 32 : 12) + 12 : 0;
+    const titleWidth = item.title ? Math.max(...lines.map((line) => textWidth(line, 12.5, 650))) + (item.icon ?? groupIcons[item.kind] ? 32 : 12) + 12 : 0;
     if (box[2] < titleWidth) {
       box[0] -= (titleWidth - box[2]) / 2;
       box[2] = titleWidth;
@@ -139,7 +164,13 @@ function resolveGroups(groups, nodes) {
     boxes.set(item.id, box.map(round));
     return boxes.get(item.id);
   };
-  return groups.map((item) => ({ ...item, box: visit(item), icon: item.icon ?? groupIcons[item.kind] }));
+  return groups.map((item) => ({ ...item, box: visit(item), icon: item.icon ?? groupIcons[item.kind], titleLines: titleLines(item) }));
+}
+
+// Título do limite em uma linha ou, com `titleWidth` (arranjo estreito), em até duas linhas sem cortar palavras.
+function titleLines({ title, titleWidth }) {
+  if (!title) return [];
+  return titleWidth ? wrap(title, titleWidth, 12.5, 650, 2) : [title];
 }
 
 export function nodePorts(item) {
@@ -214,6 +245,15 @@ export function labelBox(points, edge) {
   return [round(center[0] - width / 2), round(center[1] - height / 2), round(width), height];
 }
 
+// O caminho bloqueado para antes do destino, onde fica o ✕: a conexão não se completa.
+export function blockedPath(points) {
+  const [ax, ay] = points.at(-2), [bx, by] = points.at(-1);
+  const length = Math.hypot(bx - ax, by - ay) || 1;
+  const stop = Math.min(22, length / 2);
+  const end = [bx - (bx - ax) / length * stop, by - (by - ay) / length * stop].map(round);
+  return { points: [...points.slice(0, -1), end], mark: end };
+}
+
 // Marcador numérico da etapa: dentro da pílula do rótulo ou, sem rótulo, no meio do primeiro segmento.
 function badgeAt(points, edge, box) {
   if (edge.badgeAt) return edge.badgeAt;
@@ -222,15 +262,62 @@ function badgeAt(points, edge, box) {
   return [(ax + bx) / 2, (ay + by) / 2];
 }
 
+// Opções de posição de uma conexão. Um arranjo alternativo substitui só estas; tipo, rótulo, etapa e sentido
+// continuam vindo do modelo principal.
+const routeOptions = ["route", "fromSide", "toSide", "fromOffset", "toOffset", "middle", "via", "labelAt", "labelWidth", "badgeAt"];
+export const edgeKey = ({ from, to }) => `${from}>${to}`;
+
+/**
+ * Arranjo alternativo da mesma topologia, por exemplo o estreito para telas de celular. O arranjo declara só
+ * posição: centro e largura de rótulo dos nós (`nodes`, `widths`), rotas das conexões pela chave "origem>destino"
+ * (`edges`), folga dos limites (`groups`, `spacing`) e margem. Nós, conexões, limites, títulos, tipos,
+ * etapas e textos continuam no modelo principal: não existe uma segunda fonte de verdade.
+ */
+export function arrangement(spec, name) {
+  const layout = spec.layouts?.[name];
+  if (!layout) return null;
+  const keys = spec.edges.map(edgeKey);
+  for (const key of Object.keys(layout.edges ?? {})) {
+    if (!keys.includes(key)) throw new Error(`${spec.title} (${name}): conexão desconhecida ${key}`);
+    if (keys.indexOf(key) !== keys.lastIndexOf(key)) throw new Error(`${spec.title} (${name}): conexão ambígua ${key}`);
+  }
+  for (const id of Object.keys(layout.groups ?? {})) {
+    if (!(spec.groups ?? []).some((item) => item.id === id)) throw new Error(`${spec.title} (${name}): limite desconhecido ${id}`);
+  }
+  const nodes = spec.nodes.map((item) => {
+    const at = layout.nodes[item.id];
+    if (!at) throw new Error(`${spec.title} (${name}): sem posição para ${item.id}`);
+    return node(item.id, item.icon, item.title, at, item.subtitle, layout.widths?.[item.id] ?? item.width);
+  });
+  const edges = spec.edges.map((edge) => ({
+    ...Object.fromEntries(Object.entries(edge).filter(([key]) => !routeOptions.includes(key))),
+    ...(layout.edges?.[edgeKey(edge)] ?? {}),
+  }));
+  const groups = (spec.groups ?? []).map(({ pad, box, ...item }) => ({ ...item, ...(layout.groups?.[item.id] ?? {}) }));
+  const { layouts, export: exported, ...rest } = spec;
+  return { ...rest, nodes, edges, groups, spacing: layout.spacing, margin: layout.margin };
+}
+
 /**
  * Calcula a geometria completa de um diagrama: limites, rotas, rótulos e área de desenho.
- * Os nós, os títulos e o conteúdo editorial permanecem como declarados.
+ * Os nós, os títulos e o conteúdo editorial permanecem como declarados. Os arranjos alternativos declarados
+ * em `layouts` são calculados da mesma forma e ficam em `arrangements`.
  */
 export function diagram(spec) {
+  const graph = compute(spec);
+  if (spec.layouts) graph.arrangements = Object.fromEntries(Object.keys(spec.layouts).map((name) => [name, compute(arrangement(spec, name))]));
+  return graph;
+}
+
+function compute(spec) {
+  const margin = spec.margin ?? MARGIN;
   const nodes = new Map(spec.nodes.map((item) => [item.id, item]));
   if (nodes.size !== spec.nodes.length) throw new Error(`Nó repetido em ${spec.title}`);
-  const groups = resolveGroups(spec.groups ?? [], nodes);
+  const groups = resolveGroups(spec.groups ?? [], nodes, spec.spacing);
   const firstStep = new Set();
+  const kinds = new Set(spec.edges.map(({ kind }) => kind || "default"));
+  for (const kind of kinds) if (!Object.hasOwn(edgeKinds, kind)) throw new Error(`Tipo de conexão desconhecido em ${spec.title}: ${kind}`);
+  if (kinds.has("default") && kinds.has("sync")) throw new Error(`${spec.title}: "default" e "sync" no mesmo diagrama`);
   const edges = spec.edges.map((edge) => {
     const points = routeEdge(nodes, edge);
     const badge = edge.step && (edge.badge ?? !firstStep.has(edge.step));
@@ -244,12 +331,12 @@ export function diagram(spec) {
     ...edges.flatMap(({ points, labelBox: box }) => [union(points.map(([x, y]) => [x, y, 0, 0])), ...(box ? [box] : [])]),
   ];
   const [x, y, w, h] = union(extents);
-  const offset = [MARGIN - x, MARGIN - y];
+  const offset = [margin - x, margin - y];
   const move = ([left, top, width, height]) => [left + offset[0], top + offset[1], width, height];
   const movePoint = ([px, py]) => [px + offset[0], py + offset[1]];
   return {
     ...spec,
-    size: [Math.ceil((w + 2 * MARGIN) / GRID) * GRID, Math.ceil((h + 2 * MARGIN) / GRID) * GRID],
+    size: [Math.ceil((w + 2 * margin) / GRID) * GRID, Math.ceil((h + 2 * margin) / GRID) * GRID],
     nodes: spec.nodes.map((item) => ({ ...item, at: movePoint(item.at), box: move(item.box) })),
     groups: groups.map((item) => ({ ...item, box: move(item.box) })),
     edges: edges.map((edge) => ({

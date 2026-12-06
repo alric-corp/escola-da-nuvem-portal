@@ -833,9 +833,13 @@
 .aws-library-study-nav a svg { flex: none; }
 .aws-library-study-nav [aria-current="page"] { background: var(--color-surface-selected); }
 
-/* Catálogo CLF-C02 */
+/* Ícones oficiais AWS. O desenho oficial fica sobre o fundo da página, sem placa: os quadrados coloridos dos
+   ícones de serviço e de categoria fazem parte do arquivo, e as áreas externas permanecem transparentes.
+   No tema escuro, os ícones gerais de glifo escuro usam a variante Dark publicada pela AWS. Placas, fluxos e
+   diagramas compartilham as classes de variante abaixo, sem filtro e sem rasterização. */
+:root:not([data-theme="dark"]) .aws-icon-dark,
+:root[data-theme="dark"] .aws-icon-light { display: none !important; }
 .aws-icon-tile {
-  --icon-tile-bg: #fff;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -843,12 +847,12 @@
   max-inline-size: 100%;
   padding: .22em;
   border-radius: .36em;
-  background: var(--icon-tile-bg);
   vertical-align: middle;
 }
 .aws-icon-tile img { display: block; max-inline-size: 100%; block-size: auto; object-fit: contain; }
+/* Sem ícone oficial, o símbolo neutro do Hybrid fica numa área tingida que o diferencia de um ícone AWS. */
 .aws-icon-tile[data-aws-icon="neutral"] {
-  --icon-tile-bg: color-mix(in srgb, var(--library-accent, var(--color-action)) 10%, var(--color-surface));
+  background: color-mix(in srgb, var(--library-accent, var(--color-action)) 10%, var(--color-surface));
   color: var(--library-accent, var(--color-action));
 }
 .aws-library-catalog-tools {

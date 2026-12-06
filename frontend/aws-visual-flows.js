@@ -1,4 +1,4 @@
-import { awsIconAsset, serviceIconAsset } from "./aws-library-icons.js";
+import { awsIconAsset, awsIconImages, awsIconVariants, serviceIconAsset } from "./aws-library-icons.js";
 import { pictogram, pictogramNames } from "./aws-visual-pictograms.js";
 import { e } from "./ui.js";
 
@@ -32,10 +32,7 @@ export function flowIcon(reference, size = 40) {
   if (!resolved) return "";
   const { family, id } = resolved;
   if (family === "pictogram") return pictogram(id, Math.round(size * 0.6));
-  const light = family === "services" ? serviceIconAsset(id).url : awsIconAsset(family, id);
-  const dark = family === "resources" ? awsIconAsset("resources-dark", id) : null;
-  const image = (url, theme) => `<img${theme ? ` class="aws-visual-icon-${theme}"` : ""} src="${e(url)}" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`;
-  return dark ? image(light, "light") + image(dark, "dark") : image(light);
+  return awsIconImages(awsIconVariants(family, id), { size });
 }
 
 function figure(kind, reference) {

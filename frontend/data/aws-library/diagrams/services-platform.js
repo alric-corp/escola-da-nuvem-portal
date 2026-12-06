@@ -11,9 +11,9 @@ const containers = diagram({
     service("ecs", "ecs", "Amazon ECS", [648, 352], "Serviço com duas tarefas", 168),
   ],
   edges: [
-    link("build", "registry", "Publica imagem", { step: 1 }),
-    link("task", "registry", "Baixa imagem", { step: 3 }),
-    link("ecs", "task", "Inicia tarefas", { kind: "event", labelAt: [648, 256], step: 2 }),
+    link("build", "registry", "Publica imagem", { kind: "sync", step: 1 }),
+    link("task", "registry", "Baixa imagem", { kind: "sync", step: 3 }),
+    link("ecs", "task", "Inicia tarefas", { kind: "sync", labelAt: [648, 256], step: 2 }),
   ],
   focus: {
     ecr: "O repositório armazena a imagem versionada que as tarefas baixam ao iniciar.",
@@ -50,8 +50,8 @@ const eks = diagram({
     resource("workers", "instance", "Nós de trabalho", [632, 104], "Pods em EC2", 168),
   ],
   edges: [
-    link("team", "eks", "Aplica manifesto", { kind: "event", step: 1 }),
-    link("eks", "workers", "Agenda Pods", { kind: "event", step: 2 }),
+    link("team", "eks", "Aplica manifesto", { step: 1 }),
+    link("eks", "workers", "Agenda Pods", { step: 2 }),
   ],
   lesson: {
     scenario: "Uma equipe já usa manifests Kubernetes e quer manter duas cópias da API de agendamento em um cluster gerenciado.",
@@ -82,8 +82,8 @@ const elasticache = diagram({
     service("db", "rds", "Banco no Amazon RDS", [152, 352], "Fonte dos dados", 184),
   ],
   edges: [
-    link("app", "cache", "Consulta ou preenche", { both: true, step: 1 }),
-    link("app", "db", "Se a chave faltar", { both: true, kind: "event", labelAt: [152, 246], step: 2 }),
+    link("app", "cache", "Consulta ou preenche", { kind: "sync", both: true, step: 1 }),
+    link("app", "db", "Se a chave faltar", { kind: "sync", both: true, labelAt: [152, 246], step: 2 }),
   ],
   lesson: {
     scenario: "Durante uma promoção, várias pessoas consultam os mesmos produtos. A loja quer reduzir o número de leituras repetidas no banco.",
@@ -116,10 +116,10 @@ const aurora = diagram({
     resource("volume", "instance-store", "Volume do cluster", [712, 272], "Dados em múltiplas AZs", 176),
   ],
   edges: [
-    link("app", "writer", "Grava", { route: "vh", step: 1 }),
-    link("app", "reader", "Consulta", { route: "vh", step: 2 }),
-    link("writer", "volume", "Grava no volume", { route: "hv", step: 3 }),
-    link("reader", "volume", "Lê do volume", { route: "hv", step: 3 }),
+    link("app", "writer", "Grava", { kind: "sync", route: "vh", step: 1 }),
+    link("app", "reader", "Consulta", { kind: "sync", route: "vh", step: 2 }),
+    link("writer", "volume", "Grava no volume", { kind: "sync", route: "hv", step: 3 }),
+    link("reader", "volume", "Lê do volume", { kind: "sync", route: "hv", step: 3 }),
   ],
   lesson: {
     scenario: "Uma loja precisa registrar pedidos sem sobrecarregar a instância principal com os relatórios de vendas.",
@@ -151,9 +151,9 @@ const documentdb = diagram({
     resource("book", "document", "Documento de livro", [704, 336], "Autor e ISBN", 168),
   ],
   edges: [
-    link("app", "catalog", "Grava e consulta", { both: true, step: 1 }),
-    link("catalog", "coat", "Campos próprios", { middle: 520, labelAt: [520, 168], step: 2 }),
-    link("catalog", "book", "", { middle: 520, step: 2 }),
+    link("app", "catalog", "Grava e consulta", { kind: "sync", both: true, step: 1 }),
+    link("catalog", "coat", "Campos próprios", { kind: "assoc", middle: 520, labelAt: [520, 168], step: 2 }),
+    link("catalog", "book", "", { kind: "assoc", middle: 520, step: 2 }),
   ],
   lesson: {
     scenario: "Um marketplace vende livros e roupas. A API do catálogo precisa registrar atributos diferentes para cada tipo de mercadoria.",
@@ -186,10 +186,10 @@ const neptune = diagram({
     resource("b", "client", "Conta B", [688, 448], "Vértice"),
   ],
   edges: [
-    link("analyst", "db", "Consulta o grafo", { kind: "event", step: 2 }),
-    link("db", "device", "Encontra o vínculo", { kind: "event", step: 2 }),
-    link("a", "device", "Usa", { step: 1 }),
-    link("b", "device", "Usa", { step: 1 }),
+    link("analyst", "db", "Consulta o grafo", { step: 2 }),
+    link("db", "device", "Encontra o vínculo", { step: 2 }),
+    link("a", "device", "Usa", { kind: "assoc", step: 1 }),
+    link("b", "device", "Usa", { kind: "assoc", step: 1 }),
   ],
   lesson: {
     scenario: "Uma fintech investiga contas recém-criadas que podem compartilhar o mesmo dispositivo de acesso.",
@@ -219,9 +219,9 @@ const backup = diagram({
     resource("restore", "efs-file-system", "Cópia restaurada", [632, 352], "Novo sistema de arquivos", 184),
   ],
   edges: [
-    link("source", "backup", "Dados do EFS", { step: 1 }),
-    link("backup", "vault", "Registra ponto", { step: 2 }),
-    link("vault", "restore", "Restaura sob demanda", { kind: "event", labelAt: [632, 248], step: 3 }),
+    link("source", "backup", "Dados do EFS", { kind: "replication", step: 1 }),
+    link("backup", "vault", "Registra ponto", { kind: "replication", step: 2 }),
+    link("vault", "restore", "Restaura sob demanda", { kind: "replication", labelAt: [632, 248], step: 3 }),
   ],
   lesson: {
     scenario: "Uma empresa quer recuperar os arquivos de uma pasta no Amazon EFS caso ela seja apagada por engano.",
@@ -255,8 +255,8 @@ const storageGateway = diagram({
     resource("bucket", "s3-bucket", "Bucket Amazon S3", [680, 104], "Objetos do projeto", 168),
   ],
   edges: [
-    link("app", "gateway", "Arquivos via NFS", { both: true, step: 1 }),
-    link("gateway", "bucket", "Objetos", { both: true, step: 2 }),
+    link("app", "gateway", "Arquivos via NFS", { kind: "sync", both: true, step: 1 }),
+    link("gateway", "bucket", "Objetos", { kind: "sync", both: true, step: 2 }),
   ],
   lesson: {
     scenario: "Um escritório de engenharia quer guardar projetos no S3 sem reescrever a aplicação que usa um compartilhamento de arquivos NFS.",
@@ -285,9 +285,9 @@ const fsx = diagram({
     service("ad", "directory-service", "Microsoft AD", [704, 248], "Domínio gerenciado", 168),
   ],
   edges: [
-    link("app", "fsx", "SMB", { both: true, route: "hv", labelAt: [272, 104], step: 2 }),
-    link("report", "fsx", "SMB", { both: true, route: "hv", labelAt: [272, 392], step: 2 }),
-    link("fsx", "ad", "Ingressa no domínio", { kind: "event", step: 1 }),
+    link("app", "fsx", "SMB", { kind: "sync", both: true, route: "hv", labelAt: [272, 104], step: 2 }),
+    link("report", "fsx", "SMB", { kind: "sync", both: true, route: "hv", labelAt: [272, 392], step: 2 }),
+    link("fsx", "ad", "Ingressa no domínio", { kind: "assoc", step: 1 }),
   ],
   lesson: {
     scenario: "Uma empresa migra duas aplicações Windows para a AWS e quer que ambas continuem lendo e gravando arquivos da folha de pagamento com permissões do domínio.",
@@ -326,7 +326,7 @@ const disasterRecovery = diagram({
   edges: [
     link("source", "staging", "Replica blocos", { kind: "replication", step: 1 }),
     link("staging", "recovery", "Ponto de recuperação", { kind: "replication", step: 3 }),
-    link("drs", "recovery", "Lança sob demanda", { kind: "event", route: "hv", labelAt: [592, 424], step: 3 }),
+    link("drs", "recovery", "Lança sob demanda", { route: "hv", labelAt: [592, 424], step: 3 }),
   ],
   lesson: {
     scenario: "Uma distribuidora precisa retomar seu servidor local de pedidos na AWS se o escritório ficar indisponível.",

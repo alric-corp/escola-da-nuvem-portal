@@ -1,0 +1,444 @@
+{
+ "services": {
+  "ec2": [
+   ["alb-a","web-a","HTTP","sync"],
+   ["alb-b","web-b","HTTP","sync"],
+   ["igw","alb-a","","sync"],
+   ["igw","alb-b","","sync"],
+   ["primary","standby","Replicação síncrona","replication"],
+   ["users","igw","HTTPS","sync"],
+   ["web-a","primary","SQL","sync"],
+   ["web-b","primary","SQL · mesmo endpoint","sync"]
+  ],
+  "auto-scaling": [
+   ["alb-a","web-a","HTTP","sync"],
+   ["alb-b","web-b","HTTP","sync"],
+   ["igw","alb-a","","sync"],
+   ["igw","alb-b","","sync"],
+   ["primary","standby","Replicação síncrona","replication"],
+   ["users","igw","HTTPS","sync"],
+   ["web-a","primary","SQL","sync"],
+   ["web-b","primary","SQL · mesmo endpoint","sync"]
+  ],
+  "vpc": [
+   ["ec2-a","nat-a","Rota ao NAT A","sync"],
+   ["ec2-b","nat-b","Rota ao NAT B","sync"],
+   ["igw","internet","Saída IPv4","sync"],
+   ["internet","ec2-a","Sem entrada direta","blocked"],
+   ["nat-a","ec2-a","Respostas","return"],
+   ["nat-a","igw","Rota ao IGW","sync"],
+   ["nat-b","ec2-b","Respostas","return"],
+   ["nat-b","igw","Rota ao IGW","sync"]
+  ],
+  "s3": [
+   ["app","s3","PUT / GET","sync"],
+   ["bucket","object","Contém","assoc"],
+   ["s3","bucket","Acesso autorizado","sync"]
+  ],
+  "ebs": [
+   ["instance","volume","Leitura e gravação","sync"],
+   ["volume","snapshot","Cria snapshot","replication"]
+  ],
+  "efs": [
+   ["app-a","target-a","NFS","sync"],
+   ["app-b","target-b","NFS","sync"],
+   ["target-a","efs","","sync"],
+   ["target-b","efs","","sync"]
+  ],
+  "lambda": [
+   ["api","client","Resposta da API","return"],
+   ["api","lambda","Invoca","sync"],
+   ["client","api","HTTPS","sync"],
+   ["lambda","api","Resultado","return"],
+   ["lambda","ddb","Consulta","sync"]
+  ],
+  "api-gateway": [
+   ["api","client","Resposta da API","return"],
+   ["api","lambda","Invoca","sync"],
+   ["client","api","HTTPS","sync"],
+   ["lambda","api","Resultado","return"],
+   ["lambda","ddb","Consulta","sync"]
+  ],
+  "sqs": [
+   ["orders","dlq","Redrive","async"],
+   ["orders","worker","Lote","async"],
+   ["producer","topic","Publica","event"],
+   ["topic","audit","Cópia","event"],
+   ["topic","orders","Cópia","event"],
+   ["worker","orders","Consulta a fila","poll"]
+  ],
+  "sns": [
+   ["orders","dlq","Redrive","async"],
+   ["orders","worker","Lote","async"],
+   ["producer","topic","Publica","event"],
+   ["topic","audit","Cópia","event"],
+   ["topic","orders","Cópia","event"],
+   ["worker","orders","Consulta a fila","poll"]
+  ],
+  "eventbridge": [
+   ["bus","queue","Regra de criação","event"],
+   ["bus","workflow","Regra de cancelamento","event"],
+   ["source","bus","PutEvents","event"]
+  ],
+  "rds": [
+   ["app","primary","Endpoint do RDS","sync"],
+   ["primary","standby","Replicação síncrona","replication"]
+  ],
+  "dynamodb": [
+   ["app-a","table-a","API local","sync"],
+   ["app-b","table-b","API local","sync"],
+   ["table-a","table-b","Replicação assíncrona","replication"]
+  ],
+  "cloudfront": [
+   ["client","edge","HTTPS","sync"],
+   ["edge","origin","Falta de cache · OAC","sync"]
+  ],
+  "cloudtrail": [
+   ["analyst","logs","Consulta","sync"],
+   ["api","trail","Eventos","event"],
+   ["trail","logs","Entrega","async"]
+  ],
+  "iam": [
+   ["ec2","role","Obtém credenciais","sync"],
+   ["ec2","s3","GetObject com credenciais temporárias","sync"]
+  ],
+  "direct-connect": [
+   ["direct","gateway","BGP","default"],
+   ["gateway","app","","default"],
+   ["local","direct","Link dedicado","default"],
+   ["local","vpn","Internet","replication"],
+   ["vpn","gateway","IPsec","replication"]
+  ],
+  "vpn": [
+   ["direct","gateway","BGP","default"],
+   ["gateway","app","","default"],
+   ["local","direct","Link dedicado","default"],
+   ["local","vpn","Internet","replication"],
+   ["vpn","gateway","IPsec","replication"]
+  ],
+  "site-to-site-vpn": [
+   ["direct","gateway","BGP","default"],
+   ["gateway","app","","default"],
+   ["local","direct","Link dedicado","default"],
+   ["local","vpn","Internet","replication"],
+   ["vpn","gateway","IPsec","replication"]
+  ],
+  "budgets": [
+   ["bill","budget","Avalia","default"],
+   ["budget","team","Notifica","event"]
+  ],
+  "artifact": [
+   ["artifact","report","Disponibiliza","default"],
+   ["owner","artifact","Consulta","default"]
+  ],
+  "athena": [
+   ["analyst","athena","Envia SQL","default"],
+   ["catalog","athena","Esquema","default"],
+   ["curated","athena","Lê arquivos","default"],
+   ["etl","catalog","Registra esquema","default"],
+   ["etl","curated","Grava Parquet","default"],
+   ["raw","etl","Lê CSV","default"]
+  ],
+  "glue": [
+   ["analyst","athena","Envia SQL","default"],
+   ["catalog","athena","Esquema","default"],
+   ["curated","athena","Lê arquivos","default"],
+   ["etl","catalog","Registra esquema","default"],
+   ["etl","curated","Grava Parquet","default"],
+   ["raw","etl","Lê CSV","default"]
+  ],
+  "redshift": [
+   ["source","warehouse","Carga COPY","default"],
+   ["warehouse","dashboard","Indicadores","default"]
+  ],
+  "emr": [
+   ["input","spark","Lê em paralelo","default"],
+   ["spark","output","Grava totais","default"]
+  ],
+  "kinesis": [
+   ["consumer","alerts","Desvios","event"],
+   ["consumer","stream","Lê registros","poll"],
+   ["producer","stream","Registros","async"],
+   ["stream","consumer","Lotes","async"]
+  ],
+  "transcribe": [
+   ["original","transcribe","Áudio em PT","default"],
+   ["polly","audio","Áudio sintetizado","default"],
+   ["transcribe","translate","Texto revisado","default"],
+   ["translate","polly","Texto em inglês","default"]
+  ],
+  "translate": [
+   ["original","transcribe","Áudio em PT","default"],
+   ["polly","audio","Áudio sintetizado","default"],
+   ["transcribe","translate","Texto revisado","default"],
+   ["translate","polly","Texto em inglês","default"]
+  ],
+  "polly": [
+   ["original","transcribe","Áudio em PT","default"],
+   ["polly","audio","Áudio sintetizado","default"],
+   ["transcribe","translate","Texto revisado","default"],
+   ["translate","polly","Texto em inglês","default"]
+  ],
+  "rekognition": [
+   ["app","review","Encaminha","default"],
+   ["app","vision","API e resultado","default"],
+   ["photos","app","Novo objeto","event"]
+  ],
+  "textract": [
+   ["app","extract","AnalyzeExpense com a referência","default"],
+   ["app","receipt","Grava a imagem","default"],
+   ["app","review","Tela de conferência","default"],
+   ["extract","app","Campos extraídos","return"],
+   ["receipt","extract","Lê documento","default"]
+  ],
+  "cloudformation": [
+   ["stack","function","Cria função","default"],
+   ["stack","queue","Cria fila","default"],
+   ["template","stack","Declaração","default"]
+  ],
+  "systems-manager": [
+   ["patch","fleet","Verifica e instala","default"],
+   ["policy","patch","Configura","default"]
+  ],
+  "config": [
+   ["bucket","recorder","Registra alterações","event"],
+   ["recorder","rule","Avalia configuração","event"]
+  ],
+  "dms": [
+   ["source","task","Linhas e alterações","replication"],
+   ["task","target","Carga e CDC","replication"]
+  ],
+  "transform-mgn": [
+   ["source","staging","Blocos dos discos","replication"],
+   ["staging","cutover","Lança na virada","default"],
+   ["staging","test","Lança teste","default"]
+  ],
+  "route-53": [
+   ["browser","resolver","Consulta DNS","sync"],
+   ["browser","secondary","HTTPS após resolução DNS","sync"],
+   ["dns","primary","Saúde do alvo","poll"],
+   ["dns","resolver","Resposta: destino secundário","return"],
+   ["resolver","browser","Repassa a resposta","return"],
+   ["resolver","dns","Consulta à zona","sync"]
+  ],
+  "global-accelerator": [
+   ["edge","nlb-a","Rede global AWS","default"],
+   ["edge","nlb-b","Outro destino elegível","default"],
+   ["player","edge","UDP ao IP fixo","default"]
+  ],
+  "privatelink": [
+   ["app","endpoint","HTTPS","sync"],
+   ["endpoint","app","","return"],
+   ["endpoint","secrets","AWS PrivateLink","sync"],
+   ["secrets","endpoint","Devolve o segredo","return"]
+  ],
+  "transit-gateway": [
+   ["hub","vpn","Anexo VPN","default"],
+   ["team-a","hub","Anexo da VPC A","default"],
+   ["team-b","hub","Anexo da VPC B","default"],
+   ["team-c","hub","Anexo da VPC C","default"],
+   ["vpn","office","IPsec","default"]
+  ],
+  "guardduty": [
+   ["activity","guardduty","Sinais","default"],
+   ["configuration","cspm","Avaliação","default"],
+   ["cspm","hub","Achado de postura","event"],
+   ["guardduty","hub","Achado de ameaça","event"],
+   ["inspector","hub","Achado de pacote","event"],
+   ["macie","hub","Achado de dados","event"],
+   ["objects","macie","Classificação","default"],
+   ["packages","inspector","Varredura","default"]
+  ],
+  "inspector": [
+   ["activity","guardduty","Sinais","default"],
+   ["configuration","cspm","Avaliação","default"],
+   ["cspm","hub","Achado de postura","event"],
+   ["guardduty","hub","Achado de ameaça","event"],
+   ["inspector","hub","Achado de pacote","event"],
+   ["macie","hub","Achado de dados","event"],
+   ["objects","macie","Classificação","default"],
+   ["packages","inspector","Varredura","default"]
+  ],
+  "macie": [
+   ["activity","guardduty","Sinais","default"],
+   ["configuration","cspm","Avaliação","default"],
+   ["cspm","hub","Achado de postura","event"],
+   ["guardduty","hub","Achado de ameaça","event"],
+   ["inspector","hub","Achado de pacote","event"],
+   ["macie","hub","Achado de dados","event"],
+   ["objects","macie","Classificação","default"],
+   ["packages","inspector","Varredura","default"]
+  ],
+  "security-hub": [
+   ["activity","guardduty","Sinais","default"],
+   ["configuration","cspm","Avaliação","default"],
+   ["cspm","hub","Achado de postura","event"],
+   ["guardduty","hub","Achado de ameaça","event"],
+   ["inspector","hub","Achado de pacote","event"],
+   ["macie","hub","Achado de dados","event"],
+   ["objects","macie","Classificação","default"],
+   ["packages","inspector","Varredura","default"]
+  ],
+  "shield": [
+   ["browser","distribution","HTTPS","sync"],
+   ["distribution","origin","Bloqueadas pela regra","blocked"],
+   ["distribution","origin","HTTPS permitido","sync"],
+   ["shield","distribution","Mitigação de DDoS","assoc"],
+   ["waf","distribution","ACL web associada","assoc"]
+  ],
+  "waf": [
+   ["browser","distribution","HTTPS","sync"],
+   ["distribution","origin","Bloqueadas pela regra","blocked"],
+   ["distribution","origin","HTTPS permitido","sync"],
+   ["shield","distribution","Mitigação de DDoS","assoc"],
+   ["waf","distribution","ACL web associada","assoc"]
+  ],
+  "ecr": [
+   ["build","registry","Publica imagem","sync"],
+   ["ecs","task","Inicia tarefas","sync"],
+   ["task","registry","Baixa imagem","sync"]
+  ],
+  "ecs": [
+   ["build","registry","Publica imagem","sync"],
+   ["ecs","task","Inicia tarefas","sync"],
+   ["task","registry","Baixa imagem","sync"]
+  ],
+  "eks": [
+   ["eks","workers","Agenda Pods","default"],
+   ["team","eks","Aplica manifesto","default"]
+  ],
+  "fargate": [
+   ["build","registry","Publica imagem","sync"],
+   ["ecs","task","Inicia tarefas","sync"],
+   ["task","registry","Baixa imagem","sync"]
+  ],
+  "elasticache": [
+   ["app","cache","Consulta ou preenche","sync"],
+   ["app","db","Se a chave faltar","sync"]
+  ],
+  "aurora": [
+   ["app","reader","Consulta","sync"],
+   ["app","writer","Grava","sync"],
+   ["reader","volume","Lê do volume","sync"],
+   ["writer","volume","Grava no volume","sync"]
+  ],
+  "documentdb": [
+   ["app","catalog","Grava e consulta","sync"],
+   ["catalog","book","","assoc"],
+   ["catalog","coat","Campos próprios","assoc"]
+  ],
+  "neptune": [
+   ["a","device","Usa","assoc"],
+   ["analyst","db","Consulta o grafo","default"],
+   ["b","device","Usa","assoc"],
+   ["db","device","Encontra o vínculo","default"]
+  ],
+  "backup": [
+   ["backup","vault","Registra ponto","replication"],
+   ["source","backup","Dados do EFS","replication"],
+   ["vault","restore","Restaura sob demanda","replication"]
+  ],
+  "storage-gateway": [
+   ["app","gateway","Arquivos via NFS","sync"],
+   ["gateway","bucket","Objetos","sync"]
+  ],
+  "fsx": [
+   ["app","fsx","SMB","sync"],
+   ["fsx","ad","Ingressa no domínio","assoc"],
+   ["report","fsx","SMB","sync"]
+  ],
+  "elastic-disaster-recovery": [
+   ["drs","recovery","Lança sob demanda","default"],
+   ["source","staging","Replica blocos","replication"],
+   ["staging","recovery","Ponto de recuperação","replication"]
+  ]
+ },
+ "comparisons": {
+  "computacao-elastica": [
+   ["ec2-client","ec2-ec2","HTTP","default"],
+   ["elastic-beanstalk-elastic-beanstalk","elastic-beanstalk-ec2","Provisiona","default"],
+   ["fargate-ecs","fargate-fargate","Agenda","default"],
+   ["lambda-app","lambda-lambda","Invoca","event"]
+  ],
+  "armazenamento-aws": [
+   ["ebs-instance","ebs-ebs","Volume anexado","default"],
+   ["efs-instance-b","efs-efs","NFS","default"],
+   ["efs-instance","efs-efs","NFS","default"],
+   ["instance-store-instance","instance-store-instance-store","Acesso local","default"],
+   ["s3-app","s3-s3-bucket","PUT / GET","default"]
+  ],
+  "mensageria-e-eventos": [
+   ["eventbridge-eventbridge","eventbridge-lambda","Filtra","event"],
+   ["eventbridge-eventbridge","eventbridge-queue","Filtra","event"],
+   ["sns-sns","sns-queue-b","Envia","event"],
+   ["sns-sns","sns-queue","Envia","event"],
+   ["sqs-lambda","sqs-queue","Consulta","poll"],
+   ["sqs-queue","sqs-lambda","Entrega do lote","async"],
+   ["step-functions-step-functions","step-functions-lambda","Orquestra","sync"]
+  ],
+  "cloudwatch-cloudtrail-config-x-ray": [
+   ["cloudtrail-users","cloudtrail-cloudtrail","Eventos","event"],
+   ["cloudwatch-app","cloudwatch-cloudwatch","Coleta","default"],
+   ["config-instance","config-config","Avalia","default"],
+   ["x-ray-app","x-ray-x-ray","Segmentos","default"]
+  ],
+  "guardduty-inspector-macie-security-hub": [
+   ["guardduty-logs","guardduty-guardduty","Analisa","default"],
+   ["inspector-instance","inspector-inspector","Avalia","default"],
+   ["macie-s3-bucket","macie-macie","Inspeciona","default"],
+   ["security-hub-logs","security-hub-security-hub","Prioriza","default"]
+  ],
+  "containers-na-aws": [
+   ["ecr-ecr","ecr-app","Entrega imagem","default"],
+   ["ecs-ecs","ecs-app","Agenda","default"],
+   ["eks-eks","eks-app","Agenda","default"],
+   ["fargate-ecs","fargate-fargate","Executa em","default"]
+  ],
+  "iam-cognito-identity-center": [
+   ["cognito-cognito","cognito-document","Retorna tokens","default"],
+   ["cognito-users","cognito-cognito","Faz login","default"],
+   ["iam-app","iam-iam-role","Usa a função","default"],
+   ["iam-iam-role","iam-document","Recebe credenciais","default"],
+   ["iam-identity-center-iam-identity-center","iam-identity-center-app","Usa acesso atribuído","default"],
+   ["iam-identity-center-users","iam-identity-center-iam-identity-center","Entra pelo portal","default"]
+  ],
+  "privatelink-transit-gateway-peering": [
+   ["privatelink-app","privatelink-privatelink","Acessa IP privado","default"],
+   ["privatelink-privatelink","privatelink-client","Entrega a requisição","default"],
+   ["transit-gateway-app","transit-gateway-transit-gateway","Rota ao hub","default"],
+   ["transit-gateway-transit-gateway","transit-gateway-client","Encaminha ao anexo","default"],
+   ["vpc-peering-app","vpc-peering-vpc-peering","Rota ao par","default"],
+   ["vpc-peering-vpc-peering","vpc-peering-client","Alcança a VPC B","default"]
+  ],
+  "analytics-aws": [
+   ["athena-athena","athena-document","Retorna resultado","default"],
+   ["athena-s3-bucket","athena-athena","Lê arquivos","default"],
+   ["emr-emr","emr-document","Grava resultado","default"],
+   ["emr-s3-bucket","emr-emr","Lê entradas","default"],
+   ["glue-glue","glue-curated","Grava resultado","default"],
+   ["glue-s3-bucket","glue-glue","Lê dados","default"],
+   ["redshift-document","redshift-redshift","Carrega tabelas","default"],
+   ["redshift-redshift","redshift-app","Consulta dados","default"]
+  ],
+  "direct-connect-vpn": [
+   ["direct-connect-data-center","direct-connect-direct-connect","Conexão dedicada","default"],
+   ["direct-connect-direct-connect","direct-connect-vpn-gateway","Roteamento BGP","default"],
+   ["site-to-site-vpn-data-center","site-to-site-vpn-vpn-connection","Via internet neste caso","default"],
+   ["site-to-site-vpn-vpn-connection","site-to-site-vpn-vpn-gateway","Túneis criptografados","default"]
+  ],
+  "backup-e-recuperacao": [
+   ["backup-backup","backup-document","Executa restauração","replication"],
+   ["backup-instance","backup-backup","Cria cópia agendada","replication"],
+   ["elastic-disaster-recovery-elastic-disaster-recovery","elastic-disaster-recovery-app","Inicia recuperação","default"],
+   ["elastic-disaster-recovery-instance","elastic-disaster-recovery-elastic-disaster-recovery","Replica blocos","replication"]
+  ],
+  "texto-fala-e-traducao": [
+   ["polly-document","polly-polly","Envia texto","default"],
+   ["polly-polly","polly-app","Gera fala","default"],
+   ["transcribe-app","transcribe-transcribe","Envia áudio","default"],
+   ["transcribe-transcribe","transcribe-document","Extrai texto","default"],
+   ["translate-document","translate-translate","Envia texto","default"],
+   ["translate-translate","translate-translation","Retorna tradução","default"]
+  ]
+ }
+}

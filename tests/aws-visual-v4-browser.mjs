@@ -1,0 +1,241 @@
+// Visual Learning Experience V4 em Chromium: arranjos estreitos no celular, ampliação com rolagem local,
+// destaque de etapas no arranjo estreito, legenda das conexões e ícones oficiais sem placa nas superfícies.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const root = path.resolve("frontend/dist");
+const prefix = "/releases/visual-v4/";
+const priority = ["ec2", "vpc", "sqs", "lambda", "s3"];
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
+  ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css", ".woff2": "font/woff2" };
+// Os cinco diagramas numa coluna de celular, com as larguras calculadas do arranjo estreito.
+const harness = `<!doctype html><html lang="pt-BR" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="styles.css"></head>
+<body><div class="main" style="padding:0 15px"><main class="aws-library-page" id="catalog"></main></div><script type="module">
+  const { diagramFigure } = await import("./aws-library-diagrams.js");
+  const { serviceDiagrams } = await import("./data/aws-library/diagrams/services.js");
+  const slugs = ${JSON.stringify(priority)};
+  document.getElementById("catalog").innerHTML = slugs.map((slug) => diagramFigure(serviceDiagrams[slug], slug)).join("");
+  window.graphs = slugs.map((slug) => {
+    const { nodes, edges, groups } = serviceDiagrams[slug].arrangements.narrow;
+    return { nodes: nodes.map(({ id, width }) => ({ id, width })),
+      labels: edges.filter(({ labelBox }) => labelBox).map(({ labelBox, badge }) => labelBox[2] - (badge ? 24 : 0)),
+      groups: groups.map(({ title, box, kind }) => ({ title, right: box[0] + box[2], kind })) };
+  });
+  document.documentElement.dataset.ready = "1";
+</script></body></html>`;
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (pathname === prefix + "ensaio-estreito.html") return response.writeHead(200, { "Content-Type": "text/html" }).end(harness);
+  if (!pathname.startsWith(prefix)) return response.writeHead(404).end();
+  const file = path.resolve(root, pathname.slice(prefix.length) || "index.html");
+  if (!file.startsWith(root + path.sep)) return response.writeHead(403).end();
+  try {
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" }).end(await readFile(file));
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+let browser, origin;
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch({ headless: true });
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR", reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await context.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  if (zoom !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
+  }
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+  });
+  return page;
+}
+const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+
+test("os cinco diagramas prioritários usam o arranjo estreito em 320, 360 e 390 px, sem rolagem e com texto legível", async (t) => {
+  for (const colorScheme of ["light", "dark"]) {
+    for (const width of [320, 360, 390]) {
+      const page = await open(t, { width, height: 844, colorScheme });
+      for (const slug of priority) {
+        await page.goto(libraryUrl(`clf-c02/${slug}`));
+        const figure = page.locator(`[data-aws-diagram-service=${slug}] .aws-diagram`);
+        await figure.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const state = await figure.evaluate((node) => {
+          const narrow = node.querySelector(".aws-diagram-narrow");
+          const svg = narrow.querySelector("svg");
+          const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+          const title = svg.querySelector(".aws-svg-node-title");
+          return {
+            narrow: getComputedStyle(narrow).display, wide: getComputedStyle(node.querySelector(".aws-diagram-frame")).display,
+            pan: getComputedStyle(node.querySelector(".aws-diagram-pan")).display,
+            scale, text: parseFloat(getComputedStyle(title).fontSize) * scale,
+            inside: svg.getBoundingClientRect().left >= -0.5 && svg.getBoundingClientRect().right <= innerWidth + 0.5,
+          };
+        });
+        const label = `${slug} ${width} ${colorScheme}`;
+        assert.equal(state.narrow, "block", label);
+        assert.equal(state.wide, "none", label);
+        assert.equal(state.pan, "none", label);
+        assert.ok(state.inside, label);
+        // Sem redução excessiva: o desenho fica entre 92% e 125% do tamanho de referência.
+        assert.ok(state.scale >= 0.92 && state.scale <= 1.25, `${label}: escala ${state.scale.toFixed(2)}`);
+        assert.ok(state.text >= 12, `${label}: texto ${state.text.toFixed(1)} px`);
+        assert.ok(await fits(page), `${label}: rolagem horizontal`);
+      }
+    }
+  }
+});
+
+test("o texto do arranjo estreito cabe nos nós, nas pílulas e nos limites calculados", async (t) => {
+  const page = await open(t, { width: 360, height: 844 });
+  await page.goto(origin + prefix + "ensaio-estreito.html");
+  await page.waitForSelector("html[data-ready='1']");
+  await page.evaluate(() => document.fonts.ready);
+  const problems = await page.evaluate(() => {
+    const found = [];
+    document.querySelectorAll(".aws-diagram").forEach((figure, index) => {
+      const graph = window.graphs[index];
+      const narrow = figure.querySelector(".aws-diagram-narrow");
+      narrow.querySelectorAll(".aws-svg-node").forEach((node, position) => {
+        for (const span of node.querySelectorAll("tspan")) {
+          if (span.getComputedTextLength() > graph.nodes[position].width - 4) found.push(`${graph.nodes[position].id}: ${span.textContent}`);
+        }
+      });
+      narrow.querySelectorAll(".aws-svg-edge-label").forEach((label, position) => {
+        for (const span of label.querySelectorAll("tspan")) {
+          if (span.getComputedTextLength() > graph.labels[position] - 6) found.push(`rótulo: ${span.textContent}`);
+        }
+      });
+      for (const title of narrow.querySelectorAll(".aws-svg-group-label text")) {
+        const group = graph.groups.find(({ title: text }) => text.replace(/\s+/g, "") === title.textContent.replace(/\s+/g, ""));
+        const box = title.getBBox();
+        if (!group) found.push(`limite sem título: ${title.textContent}`);
+        else if (box.x + box.width > group.right + 0.5) found.push(`limite: ${group.title}`);
+      }
+    });
+    return found;
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("no celular, Ampliar abre o arranjo amplo com rolagem local; Esc fecha e devolve o foco", async (t) => {
+  const page = await open(t, { width: 360, height: 800 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const figure = page.locator("[data-aws-diagram-service=ec2] .aws-diagram");
+  await figure.waitFor();
+  const expand = figure.getByRole("button", { name: /^Ampliar diagrama/ });
+  await expand.focus();
+  await page.keyboard.press("Enter");
+  const dialog = figure.locator("dialog");
+  await dialog.waitFor();
+  const inside = await dialog.evaluate((node) => {
+    const scroll = node.querySelector(".aws-diagram-scroll");
+    const svg = scroll?.querySelector("svg");
+    return { open: node.open, scrollable: scroll.scrollWidth > scroll.clientWidth, width: svg.viewBox.baseVal.width, tabindex: scroll.tabIndex };
+  });
+  assert.equal(inside.open, true);
+  assert.equal(inside.scrollable, true);
+  assert.ok(inside.width > 800);
+  assert.equal(inside.tabindex, 0);
+  assert.ok(await fits(page));
+  await page.keyboard.press("Escape");
+  await figure.locator(".aws-diagram-frame .aws-diagram-scroll").waitFor({ state: "attached" });
+  assert.equal(await dialog.evaluate((node) => node.open), false);
+  assert.equal(await expand.evaluate((node) => node === document.activeElement), true);
+  // O desenho amplo volta à figura, ainda oculto no celular.
+  assert.equal(await figure.locator(".aws-diagram-frame .aws-diagram-scroll").count(), 1);
+  assert.equal(await figure.locator(".aws-diagram-frame").evaluate((node) => getComputedStyle(node).display), "none");
+});
+
+test("as etapas destacam o percurso também no arranjo estreito, pelo teclado, incluindo a resposta pelo API Gateway", async (t) => {
+  const page = await open(t, { width: 390, height: 844 });
+  await page.goto(libraryUrl("clf-c02/lambda"));
+  const figure = page.locator("[data-aws-diagram-service=lambda] .aws-diagram");
+  await figure.waitFor();
+  const steps = figure.getByRole("group", { name: "Etapas do cenário" });
+  await steps.getByRole("radio", { name: "Ver o diagrama completo" }).focus();
+  for (let index = 0; index < 3; index++) await page.keyboard.press("ArrowDown");
+  assert.equal(await steps.getByRole("radio", { name: /^Etapa 3 / }).isChecked(), true);
+  const state = await figure.locator(".aws-diagram-narrow svg").evaluate((svg) => ({
+    on: [...svg.querySelectorAll(".aws-svg-connector[data-steps~='3']")].map((edge) => [edge.dataset.edge, getComputedStyle(edge).opacity]),
+    off: [...svg.querySelectorAll(".aws-svg-connector:not([data-steps~='3'])")].map((edge) => getComputedStyle(edge).opacity),
+  }));
+  assert.deepEqual(state.on, [["return", "1"], ["return", "1"]]);
+  assert.ok(state.off.length > 0 && state.off.every((value) => Number(value) < 0.5));
+});
+
+test("a legenda nomeia cada tipo de conexão do diagrama com amostra desenhada", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl("clf-c02/sqs"));
+  const legend = page.locator("[data-aws-diagram-service=sqs] .aws-diagram-legend");
+  await legend.waitFor();
+  const items = await legend.locator("li[data-edge-kind]").evaluateAll((nodes) => nodes.map((node) => ({
+    kind: node.dataset.edgeKind, text: node.textContent.trim(), swatch: Boolean(node.querySelector("svg .aws-svg-connector path")),
+  })));
+  assert.deepEqual(items.map(({ kind }) => kind).sort(), ["async", "event", "poll"]);
+  assert.ok(items.every(({ swatch }) => swatch));
+  assert.match(items.find(({ kind }) => kind === "poll").text, /^Consulta \(poll\): o consumidor busca os dados na origem$/);
+  // O padrão de linha difere entre os tipos, sem depender da cor.
+  const dashes = await page.locator("[data-aws-diagram-service=sqs] .aws-diagram-frame .aws-svg-connector").evaluateAll((nodes) =>
+    Object.fromEntries(nodes.map((node) => [node.dataset.edge, getComputedStyle(node.querySelector("path")).strokeDasharray])));
+  assert.equal(new Set(Object.values(dashes)).size, 3);
+});
+
+test("ícones AWS sem placa no catálogo, fichas, fundamentos, comparador, Flashcards e desafios, nos temas Escuro, Sistema e Claro", async (t) => {
+  const routes = ["clf-c02", "clf-c02/ec2", "clf-c02/fundamentos/modelos-de-nuvem", "clf-c02/fundamentos/modelos-de-compra",
+    "clf-c02/comparador/armazenamento-aws", "clf-c02/flashcards", "clf-c02/desafios"];
+  const modes = [["dark", "system"], ["light", "dark"], ["light", "system"]];
+  for (const [colorScheme, appearance] of modes) {
+    const page = await open(t, { width: 1280, height: 900, colorScheme });
+    let darkVariants = 0;
+    for (const route of routes) {
+      await page.goto(libraryUrl(route));
+      await page.locator("h1").first().waitFor();
+      await page.waitForLoadState("networkidle");
+      // A escolha de aparência vale para a conta de demonstração depois que a sessão é identificada.
+      if (appearance !== "system") await page.selectOption("#appearance", appearance);
+      const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+      assert.equal(theme, appearance === "system" ? colorScheme : appearance, route);
+      const state = await page.evaluate(() => {
+        const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).display !== "none";
+        const tiles = [...document.querySelectorAll(".aws-icon-tile")].filter(visible);
+        return {
+          tiles: tiles.length,
+          plates: tiles.filter((tile) => tile.dataset.awsIcon !== "neutral" && getComputedStyle(tile).backgroundColor !== "rgba(0, 0, 0, 0)").length,
+          wrongVariant: [...document.querySelectorAll(document.documentElement.dataset.theme === "dark" ? ".aws-icon-light" : ".aws-icon-dark")].filter(visible).length,
+          darkShown: [...document.querySelectorAll(".aws-icon-dark")].filter(visible).length,
+          filters: [...document.querySelectorAll(".aws-icon-tile img, .aws-svg-icon, .aws-flow-figure img, .aws-concept-icon img")]
+            .filter((node) => getComputedStyle(node).filter !== "none").length,
+        };
+      });
+      assert.ok(state.tiles > 0 || route === "clf-c02/flashcards", `${route}: sem ícones`);
+      assert.equal(state.plates, 0, `${route} (${theme}): placa sob ícone oficial`);
+      assert.equal(state.wrongVariant, 0, `${route} (${theme}): variante do outro tema visível`);
+      assert.equal(state.filters, 0, `${route}: filtro sobre ícone`);
+      darkVariants += state.darkShown;
+    }
+    // Os ícones gerais de glifo escuro aparecem com a variante Dark oficial no tema escuro.
+    if ((appearance === "system" ? colorScheme : appearance) === "dark") assert.ok(darkVariants > 0);
+    else assert.equal(darkVariants, 0);
+  }
+});

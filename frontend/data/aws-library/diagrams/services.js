@@ -29,14 +29,14 @@ const ec2 = diagram({
     service("standby", "rds", "RDS standby", [680, 832], "Reserva · sem leitura", 184),
   ],
   edges: [
-    link("users", "igw", "HTTPS", { step: 1 }),
-    link("igw", "alb-a", "", { middle: 264, fromOffset: -12, step: 1 }),
-    link("igw", "alb-b", "", { middle: 264, fromOffset: 12, step: 1 }),
-    link("alb-a", "web-a", "HTTP", { labelAt: [360, 508], step: 2 }),
-    link("alb-b", "web-b", "HTTP", { labelAt: [680, 508], step: 2 }),
-    link("web-a", "primary", "SQL", { labelAt: [360, 757], step: 3 }),
+    link("users", "igw", "HTTPS", { kind: "sync", step: 1 }),
+    link("igw", "alb-a", "", { kind: "sync", middle: 264, fromOffset: -12, step: 1 }),
+    link("igw", "alb-b", "", { kind: "sync", middle: 264, fromOffset: 12, step: 1 }),
+    link("alb-a", "web-a", "HTTP", { kind: "sync", labelAt: [360, 508], step: 2 }),
+    link("alb-b", "web-b", "HTTP", { kind: "sync", labelAt: [680, 508], step: 2 }),
+    link("web-a", "primary", "SQL", { kind: "sync", labelAt: [360, 757], step: 3 }),
     link("web-b", "primary", "SQL · mesmo endpoint", {
-      fromSide: "left", toSide: "right", toOffset: -12, via: [[520, 640], [520, 820]], labelAt: [520, 757], labelWidth: 84, step: 3,
+      kind: "sync", fromSide: "left", toSide: "right", toOffset: -12, via: [[520, 640], [520, 820]], labelAt: [520, 757], labelWidth: 84, step: 3,
     }),
     link("primary", "standby", "Replicação síncrona", { kind: "replication", fromOffset: 12, toOffset: 12, step: 3 }),
   ],
@@ -58,6 +58,35 @@ const ec2 = diagram({
       { label: "Listeners HTTPS", url: "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html" },
       { label: "RDS Multi-AZ com standby", url: "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html" },
     ],
+  },
+  // Celular: as duas zonas continuam lado a lado, com rótulos de nó e de limite em duas linhas. As consultas da
+  // zona B e a replicação seguem por corredores abaixo das zonas, onde os rótulos cabem inteiros.
+  layouts: {
+    narrow: {
+      nodes: {
+        users: [154, 56], igw: [154, 272], "alb-a": [88, 520], "alb-b": [220, 520],
+        "web-a": [88, 760], "web-b": [220, 760], primary: [88, 936], standby: [220, 936],
+      },
+      widths: { "alb-a": 92, "alb-b": 92, "web-a": 92, "web-b": 92, primary: 92, standby: 92 },
+      edges: {
+        "users>igw": { labelAt: [154, 146] },
+        "igw>alb-a": { fromOffset: -12, middle: 360 },
+        "igw>alb-b": { fromOffset: 12, middle: 360 },
+        "alb-a>web-a": { labelAt: [88, 639] },
+        "alb-b>web-b": { labelAt: [220, 639] },
+        "web-a>primary": { labelAt: [88, 888] },
+        "web-b>primary": { fromSide: "right", toSide: "bottom", toOffset: -12, via: [[292, 760], [292, 1104], [76, 1104]], labelAt: [184, 1104] },
+        "primary>standby": { fromSide: "bottom", toSide: "bottom", fromOffset: 12, via: [[100, 1060], [220, 1060]], labelAt: [160, 1060], labelWidth: 80 },
+      },
+      groups: {
+        vpc: { pad: [0, 20, 88, 0] },
+        "az-a": { titleWidth: 80 }, "az-b": { titleWidth: 80 },
+        "public-a": { titleWidth: 72 }, "public-b": { titleWidth: 72 },
+        "private-a": { titleWidth: 72, pad: [24, 0, 0, 0] }, "private-b": { titleWidth: 72, pad: [24, 0, 0, 0] },
+      },
+      spacing: 8,
+      margin: 12,
+    },
   },
   focus: {
     ec2: "As instâncias executam o backend e recebem conexões do balanceador por endereços privados.",
@@ -87,13 +116,43 @@ export const vpcDiagram = diagram({
     resource("ec2-b", "instance", "Instância EC2 B", [680, 624], "Sem IP público", 184),
   ],
   edges: [
-    link("ec2-a", "nat-a", "Rota ao NAT A", { labelAt: [360, 500], step: 1 }),
-    link("ec2-b", "nat-b", "Rota ao NAT B", { labelAt: [680, 500], step: 1 }),
-    link("nat-a", "igw", "Rota ao IGW", { middle: 264, toOffset: -12, labelAt: [440, 264], step: 2 }),
-    link("nat-b", "igw", "Rota ao IGW", { middle: 264, toOffset: 12, labelAt: [600, 264], step: 2 }),
-    link("igw", "internet", "Saída IPv4", { step: 2 }),
+    link("ec2-a", "nat-a", "Rota ao NAT A", { kind: "sync", labelAt: [360, 500], step: 1 }),
+    link("ec2-b", "nat-b", "Rota ao NAT B", { kind: "sync", labelAt: [680, 500], step: 1 }),
+    link("nat-a", "igw", "Rota ao IGW", { kind: "sync", middle: 264, toOffset: -12, labelAt: [440, 264], step: 2 }),
+    link("nat-b", "igw", "Rota ao IGW", { kind: "sync", middle: 264, toOffset: 12, labelAt: [600, 264], step: 2 }),
+    link("igw", "internet", "Saída IPv4", { kind: "sync", step: 2 }),
+    // Etapa 3: as respostas voltam pelo NAT da zona à instância que iniciou a conexão.
+    link("nat-a", "ec2-a", "Respostas", { kind: "return", fromSide: "right", toSide: "right", via: [[416, 384], [416, 624]], labelAt: [416, 540], step: 3 }),
+    link("nat-b", "ec2-b", "Respostas", { kind: "return", fromSide: "right", toSide: "right", via: [[736, 384], [736, 624]], labelAt: [736, 540], step: 3 }),
+    // O resumo da lição: as instâncias privadas ficam sem entrada direta da internet.
+    link("internet", "ec2-a", "Sem entrada direta", { kind: "blocked", route: "vh" }),
   ],
   export: "vpc",
+  // Celular: as zonas ficam empilhadas. A saída sobe pela coluna central, as respostas descem pela direita de
+  // cada zona e o caminho bloqueado vem da internet pela esquerda até a instância privada.
+  layouts: {
+    narrow: {
+      nodes: { internet: [144, 56], igw: [144, 272], "nat-a": [144, 480], "ec2-a": [144, 680], "nat-b": [144, 880], "ec2-b": [144, 1080] },
+      widths: { internet: 120, "nat-a": 120, "nat-b": 120, "ec2-a": 120, "ec2-b": 120 },
+      edges: {
+        "igw>internet": { labelAt: [144, 146] },
+        "nat-a>igw": { labelAt: [144, 358] },
+        "nat-b>igw": { fromSide: "right", toSide: "right", fromOffset: -12, via: [[306, 868], [306, 272]], labelAt: [240, 272] },
+        "ec2-a>nat-a": { labelAt: [144, 570] },
+        "ec2-b>nat-b": { labelAt: [144, 970] },
+        "nat-a>ec2-a": { fromSide: "right", toSide: "right", via: [[220, 480], [220, 680]], labelAt: [220, 600] },
+        "nat-b>ec2-b": { fromSide: "right", toSide: "right", fromOffset: 12, via: [[220, 892], [220, 1080]], labelAt: [220, 1000] },
+        "internet>ec2-a": { fromSide: "left", toSide: "left", via: [[12, 56], [12, 680]], labelAt: [63, 56], labelWidth: 80 },
+      },
+      groups: {
+        vpc: { pad: [0, 16, 0, 0] },
+        "public-a": { pad: [0, 64, 0, 0] }, "public-b": { pad: [0, 64, 0, 0] },
+        "private-a": { pad: [0, 64, 0, 0] }, "private-b": { pad: [0, 64, 0, 0] },
+      },
+      spacing: 10,
+      margin: 12,
+    },
+  },
   lesson: {
     scenario: "As instâncias privadas precisam iniciar conexões IPv4 com a internet, por exemplo para baixar atualizações.",
     steps: [
@@ -118,10 +177,13 @@ const objects = diagram({
     resource("object", "s3-object", "capa.jpg", [784, 120], "Objeto", 136),
   ],
   edges: [
-    link("app", "s3", "PUT / GET"),
-    link("s3", "bucket", "Acesso autorizado"),
-    link("bucket", "object", "Contém"),
+    link("app", "s3", "PUT / GET", { kind: "sync" }),
+    link("s3", "bucket", "Acesso autorizado", { kind: "sync" }),
+    link("bucket", "object", "Contém", { kind: "assoc" }),
   ],
+  layouts: {
+    narrow: { nodes: { app: [104, 56], s3: [104, 280], bucket: [104, 504], object: [104, 728] }, margin: 12 },
+  },
 });
 
 const blocks = diagram({
@@ -137,8 +199,8 @@ const blocks = diagram({
     resource("snapshot", "document", "Snapshot EBS", [624, 120], "Backup regional"),
   ],
   edges: [
-    link("instance", "volume", "Leitura e gravação"),
-    link("volume", "snapshot", "Cria snapshot", { kind: "event" }),
+    link("instance", "volume", "Leitura e gravação", { kind: "sync" }),
+    link("volume", "snapshot", "Cria snapshot", { kind: "replication" }),
   ],
 });
 
@@ -159,10 +221,10 @@ const files = diagram({
     resource("efs", "efs-file-system", "Amazon EFS", [640, 228], "Sistema regional"),
   ],
   edges: [
-    link("app-a", "target-a", "NFS"),
-    link("app-b", "target-b", "NFS"),
-    link("target-a", "efs", "", { toOffset: -10, middle: 528 }),
-    link("target-b", "efs", "", { toOffset: 10, middle: 528 }),
+    link("app-a", "target-a", "NFS", { kind: "sync" }),
+    link("app-b", "target-b", "NFS", { kind: "sync" }),
+    link("target-a", "efs", "", { kind: "sync", toOffset: -10, middle: 528 }),
+    link("target-b", "efs", "", { kind: "sync", toOffset: 10, middle: 528 }),
   ],
 });
 
@@ -177,9 +239,12 @@ const api = diagram({
     resource("ddb", "dynamodb-table", "Tabela DynamoDB", [800, 120], "Itens persistidos"),
   ],
   edges: [
-    link("client", "api", "HTTPS", { step: 1 }),
-    link("api", "lambda", "Invoca", { step: 1 }),
-    link("lambda", "ddb", "Consulta", { step: 2 }),
+    link("client", "api", "HTTPS", { kind: "sync", fromOffset: -14, toOffset: -14, step: 1 }),
+    link("api", "lambda", "Invoca", { kind: "sync", fromOffset: -14, toOffset: -14, step: 1 }),
+    link("lambda", "ddb", "Consulta", { kind: "sync", step: 2 }),
+    // A resposta volta pelo mesmo caminho: a função devolve o resultado ao API Gateway, que responde ao cliente.
+    link("lambda", "api", "Resultado", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
+    link("api", "client", "Resposta da API", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
   ],
   lesson: {
     scenario: "Um aplicativo consulta os itens de um catálogo por uma API HTTPS.",
@@ -194,6 +259,20 @@ const api = diagram({
       { label: "API HTTP com Lambda e DynamoDB", url: "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-dynamo-db.html" },
       { label: "Função de execução do Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html" },
     ],
+  },
+  // Celular: a chamada desce e a resposta sobe pelo mesmo caminho, com os rótulos ao lado de cada linha.
+  layouts: {
+    narrow: {
+      nodes: { client: [120, 56], api: [120, 280], lambda: [120, 504], ddb: [120, 728] },
+      edges: {
+        "client>api": { fromSide: "bottom", toSide: "top", fromOffset: -12, toOffset: -12, labelAt: [62, 170] },
+        "api>client": { fromSide: "top", toSide: "bottom", fromOffset: 12, toOffset: 12, labelAt: [193, 170] },
+        "api>lambda": { fromSide: "bottom", toSide: "top", fromOffset: -12, toOffset: -12, labelAt: [76, 412] },
+        "lambda>api": { fromSide: "top", toSide: "bottom", fromOffset: 12, toOffset: 12, labelAt: [186, 412] },
+      },
+      groups: { region: { pad: [0, 48, 0, 0] } },
+      margin: 12,
+    },
   },
   focus: {
     lambda: "Neste cenário a função responde à API. O exemplo da ficha usa a chegada de uma imagem ao S3 para invocar a função.",
@@ -214,11 +293,13 @@ const fanout = diagram({
     resource("dlq", "queue", "Fila de falhas", [568, 344], "DLQ do SQS"),
   ],
   edges: [
-    link("producer", "topic", "Publica", { step: 1 }),
-    link("topic", "orders", "Cópia", { step: 1 }),
-    link("topic", "audit", "Cópia", { step: 1 }),
-    link("orders", "worker", "Lote", { step: 2 }),
-    link("orders", "dlq", "Redrive", { kind: "event", step: 3 }),
+    link("producer", "topic", "Publica", { kind: "event", step: 1 }),
+    link("topic", "orders", "Cópia", { kind: "event", step: 1 }),
+    link("topic", "audit", "Cópia", { kind: "event", step: 1 }),
+    // O mapeamento de origem de eventos do Lambda consulta a fila (poll); as mensagens chegam à função em lotes.
+    link("worker", "orders", "Consulta a fila", { kind: "poll", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("orders", "worker", "Lote", { kind: "async", fromOffset: 14, toOffset: 14, step: 2 }),
+    link("orders", "dlq", "Redrive", { kind: "async", step: 3 }),
   ],
   lesson: {
     scenario: "Uma loja distribui cada pedido a um consumidor de processamento e a outro de auditoria.",
@@ -233,6 +314,18 @@ const fanout = diagram({
       { label: "Distribuição de SNS para filas SQS", url: "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html" },
       { label: "Origem de eventos SQS no Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html" },
     ],
+  },
+  // Celular: o percurso principal desce pela coluna da esquerda; as cópias de auditoria e a DLQ ficam à direita.
+  layouts: {
+    narrow: {
+      nodes: { producer: [80, 56], topic: [80, 280], audit: [232, 280], orders: [80, 504], dlq: [232, 504], worker: [80, 728] },
+      widths: { producer: 120, topic: 120, audit: 120, orders: 120, dlq: 120, worker: 120 },
+      edges: {
+        "worker>orders": { fromSide: "top", toSide: "bottom", fromOffset: 12, toOffset: 12, labelAt: [159, 636] },
+        "orders>worker": { fromSide: "bottom", toSide: "top", fromOffset: -12, toOffset: -12, labelAt: [42, 636] },
+      },
+      margin: 12,
+    },
   },
   focus: {
     sqs: "Nesta arquitetura, as filas guardam pedidos e eventos de auditoria. O exemplo da ficha abaixo usa a mesma ideia de fila para gerar relatórios e gravá-los no S3.",
@@ -251,9 +344,9 @@ const eventRouting = diagram({
     service("workflow", "step-functions", "Step Functions", [688, 328], "Pedido cancelado", 168),
   ],
   edges: [
-    link("source", "bus", "PutEvents"),
-    link("bus", "queue", "Regra de criação", { middle: 456, labelAt: [552, 104] }),
-    link("bus", "workflow", "Regra de cancelamento", { middle: 456, labelAt: [552, 328], labelWidth: 112 }),
+    link("source", "bus", "PutEvents", { kind: "event" }),
+    link("bus", "queue", "Regra de criação", { kind: "event", middle: 456, labelAt: [552, 104] }),
+    link("bus", "workflow", "Regra de cancelamento", { kind: "event", middle: 456, labelAt: [552, 328], labelWidth: 112 }),
   ],
 });
 
@@ -271,7 +364,7 @@ const rds = diagram({
     service("primary", "rds", "RDS primário", [376, 200], "Atende consultas", 168),
     resource("standby", "rds-multi-az", "Standby Multi-AZ", [672, 200], "Sem tráfego de leitura", 168),
   ],
-  edges: [link("app", "primary", "Endpoint do RDS"), link("primary", "standby", "Replicação síncrona", { kind: "replication" })],
+  edges: [link("app", "primary", "Endpoint do RDS", { kind: "sync" }), link("primary", "standby", "Replicação síncrona", { kind: "replication" })],
 });
 
 const globalTables = diagram({
@@ -288,8 +381,8 @@ const globalTables = diagram({
     resource("table-b", "dynamodb-table", "Réplica DynamoDB B", [600, 312], "Leitura e gravação local", 200),
   ],
   edges: [
-    link("app-a", "table-a", "API local"),
-    link("app-b", "table-b", "API local"),
+    link("app-a", "table-a", "API local", { kind: "sync" }),
+    link("app-b", "table-b", "API local", { kind: "sync" }),
     link("table-a", "table-b", "Replicação assíncrona", { kind: "replication", both: true }),
   ],
 });
@@ -306,7 +399,7 @@ const cdn = diagram({
     service("edge", "cloudfront", "Amazon CloudFront", [352, 128], "Cache no edge", 168),
     resource("origin", "s3-bucket", "Bucket Amazon S3", [656, 128], "Origem privada", 168),
   ],
-  edges: [link("client", "edge", "HTTPS"), link("edge", "origin", "Falta de cache · OAC")],
+  edges: [link("client", "edge", "HTTPS", { kind: "sync" }), link("edge", "origin", "Falta de cache · OAC", { kind: "sync" })],
 });
 
 const audit = diagram({
@@ -320,9 +413,9 @@ const audit = diagram({
     resource("analyst", "users", "Auditoria", [800, 120], "Analisa os logs"),
   ],
   edges: [
-    link("api", "trail", "Eventos"),
-    link("trail", "logs", "Entrega"),
-    link("analyst", "logs", "Consulta", { kind: "event" }),
+    link("api", "trail", "Eventos", { kind: "event" }),
+    link("trail", "logs", "Entrega", { kind: "async" }),
+    link("analyst", "logs", "Consulta", { kind: "sync" }),
   ],
 });
 
@@ -336,8 +429,8 @@ const identity = diagram({
     resource("s3", "s3-bucket", "Bucket S3", [712, 296], "Objetos autorizados", 168),
   ],
   edges: [
-    link("ec2", "role", "Obtém credenciais", { kind: "event", route: "vh" }),
-    link("ec2", "s3", "GetObject com credenciais temporárias", { labelWidth: 160 }),
+    link("ec2", "role", "Obtém credenciais", { kind: "sync", route: "vh" }),
+    link("ec2", "s3", "GetObject com credenciais temporárias", { kind: "sync", labelWidth: 160 }),
   ],
 });
 
@@ -374,7 +467,7 @@ const budgets = diagram({
     service("budget", "budgets", "AWS Budgets", [344, 96], "Limite configurado"),
     resource("team", "users", "Equipe", [584, 96], "Recebe o aviso"),
   ],
-  edges: [link("bill", "budget", "Avalia"), link("budget", "team", "Notifica")],
+  edges: [link("bill", "budget", "Avalia"), link("budget", "team", "Notifica", { kind: "event" })],
 });
 
 const artifact = diagram({

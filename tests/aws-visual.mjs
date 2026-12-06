@@ -26,7 +26,12 @@ const services = certification.services;
 
 function allGraphs() {
   const graphs = new Map();
-  for (const [slug, graph] of Object.entries(serviceDiagrams)) if (!graphs.has(graph)) graphs.set(graph, `serviço ${slug}`);
+  for (const [slug, graph] of Object.entries(serviceDiagrams)) {
+    if (graphs.has(graph)) continue;
+    graphs.set(graph, `serviço ${slug}`);
+    // Os arranjos alternativos (estreito) passam pelas mesmas verificações de geometria.
+    for (const [name, arranged] of Object.entries(graph.arrangements ?? {})) graphs.set(arranged, `serviço ${slug} (${name})`);
+  }
   for (const id of Object.keys(comparisonBlueprints)) {
     const { participants } = comparisons.find((item) => item.id === id);
     graphs.set(comparisonGraph(id, participants), `comparação ${id}`);
@@ -53,24 +58,65 @@ function members(graph) {
   return new Map(graph.groups.map((group) => [group.id, resolve(group)]));
 }
 
-test("a topologia dos 70 grafos é idêntica à da main: nós, ícones, rótulos, conexões, limites e roteiros", async () => {
+// Mudanças de topologia da V4. Cada conexão acrescentada ou com sentido corrigido vem do texto da própria lição
+// ou do resumo do diagrama: a resposta volta pelo API Gateway, o mapeamento de origem de eventos consulta a fila
+// e o fluxo, o resolvedor repassa a resposta, o segredo volta pelo endpoint, o WAF bloqueia requisições, o NAT
+// devolve as respostas e a internet não inicia conexão com a instância privada. O Route 53 consulta a saúde do
+// alvo e o esquema segue do Data Catalog ao Athena, no mesmo sentido dos demais dados do diagrama.
+const v4Changes = {
+  added: {
+    "API serverless com Lambda e DynamoDB": [["lambda", "api", "Resultado"], ["api", "client", "Resposta da API"]],
+    "Distribuição de pedidos com SNS, SQS e Lambda": [["worker", "orders", "Consulta a fila"]],
+    "Posições de veículos em processamento contínuo": [["consumer", "stream", "Lê registros"]],
+    "Route 53 altera o destino em uma falha regional": [["resolver", "browser", "Repassa a resposta"]],
+    "Uma aplicação lê um segredo por um endpoint privado": [["secrets", "endpoint", "Devolve o segredo"], ["endpoint", "app", ""]],
+    "Proteção de borda para a página de login": [["distribution", "origin", "Bloqueadas pela regra"]],
+    "VPC com saída à internet por zona": [["nat-a", "ec2-a", "Respostas"], ["nat-b", "ec2-b", "Respostas"], ["internet", "ec2-a", "Sem entrada direta"]],
+    "Distribuição, consumo e roteamento": [["sqs-lambda", "sqs-queue", "Consulta"]],
+  },
+  reversed: {
+    "Route 53 altera o destino em uma falha regional": [["primary", "dns", "Saúde do alvo"]],
+    "Preparação e consulta de vendas no data lake": [["athena", "catalog", "Esquema"]],
+  },
+};
+
+test("a topologia dos 70 grafos é a da main com as mudanças documentadas da V4, e cada conexão tem o tipo revisado", async () => {
   const base = JSON.parse(readFileSync(new URL("./fixtures/aws-diagram-topology-base.json", import.meta.url), "utf8"));
+  const reviewed = JSON.parse(readFileSync(new URL("./fixtures/aws-diagram-edge-kinds.json", import.meta.url), "utf8"));
+  const edgeList = (edges) => edges.map((edge) => JSON.stringify(edge)).sort();
   const topology = (graph) => ({
     title: graph.title, summary: graph.summary, type: graph.type || "architecture",
     nodes: graph.nodes.map(({ id, icon, title, subtitle }) => [id, icon.join("/"), title, subtitle || ""]).sort(),
-    edges: graph.edges.map(({ from, to, label, kind, both }) => [from, to, label || "", kind || "default", Boolean(both)]).sort(),
+    edges: edgeList(graph.edges.map(({ from, to, label, both }) => [from, to, label || "", Boolean(both)])),
     groups: (graph.groups ?? []).map(({ title }) => title).sort(),
     lesson: graph.lesson ?? null, focus: graph.focus ?? null,
   });
+  // A base registra o tipo de conexão da main; a V4 substitui os tipos pela revisão semântica registrada à parte.
+  const expected = (item) => {
+    const reversed = v4Changes.reversed[item.title] ?? [];
+    const added = v4Changes.added[item.title] ?? [];
+    const edges = item.edges.map(([from, to, label, , both]) =>
+      reversed.some(([a, b, text]) => a === from && b === to && text === label) ? [to, from, label, both] : [from, to, label, both]);
+    return { ...item, edges: edgeList([...edges, ...added.map(([from, to, label]) => [from, to, label, false])]) };
+  };
+  const kinds = (graph) => graph.edges.map(({ from, to, label, kind }) => JSON.stringify([from, to, label || "", kind || "default"])).sort();
   assert.deepEqual(Object.keys(serviceDiagrams).sort(), Object.keys(base.services).sort());
-  // Única mudança de topologia: correção técnica do Textract (achado da OP 3), verificada no teste seguinte.
-  for (const [slug, graph] of Object.entries(serviceDiagrams)) if (slug !== "textract") assert.deepEqual(topology(graph), base.services[slug], slug);
+  // A correção técnica do Textract (achado da OP 3) é verificada no teste próprio.
+  for (const [slug, graph] of Object.entries(serviceDiagrams)) {
+    if (slug !== "textract") assert.deepEqual(topology(graph), expected(base.services[slug]), slug);
+    assert.deepEqual(kinds(graph), reviewed.services[slug].map((edge) => JSON.stringify(edge)).sort(), `${slug}: tipos revisados`);
+  }
   const textract = topology(serviceDiagrams.textract);
   assert.deepEqual({ ...textract, nodes: undefined, edges: undefined }, { ...base.services.textract, nodes: undefined, edges: undefined });
   for (const id of Object.keys(base.comparisons)) {
     const { participants } = comparisons.find((item) => item.id === id);
-    assert.deepEqual(topology(comparisonGraph(id, participants)), base.comparisons[id], id);
+    const graph = comparisonGraph(id, participants);
+    assert.deepEqual(topology(graph), expected(base.comparisons[id]), id);
+    assert.deepEqual(kinds(graph), reviewed.comparisons[id].map((edge) => JSON.stringify(edge)).sort(), `${id}: tipos revisados`);
   }
+  // Toda mudança documentada existe de fato.
+  const titles = new Set([...Object.values(serviceDiagrams).map(({ title }) => title), ...Object.values(comparisonBlueprints).map(({ title }) => title)]);
+  for (const title of [...Object.keys(v4Changes.added), ...Object.keys(v4Changes.reversed)]) assert.ok(titles.has(title), title);
 });
 
 test("os limites usam tipos com significado e cada nó fica inteiro dentro ou fora de cada limite", () => {
@@ -114,7 +160,8 @@ test("diagramas sem sobreposições: nós, rótulos, títulos de limites e rotas
       for (const other of labels.slice(index + 1)) assert.ok(!intersects(edge.labelBox, other.labelBox), `${name}: ${edge.label} × ${other.label}`);
     }
     for (const group of graph.groups.filter(({ title }) => title)) {
-      const title = [group.box[0] + (group.icon ? 32 : 12), group.box[1] + 4, textWidth(group.title, 12.5, 650), 18];
+      const lines = group.titleLines ?? [group.title];
+      const title = [group.box[0] + (group.icon ? 32 : 12), group.box[1] + 4, Math.max(...lines.map((line) => textWidth(line, 12.5, 650))), 18 + (lines.length - 1) * 16];
       assert.ok(title[0] + title[2] <= group.box[0] + group.box[2] + 0.5, `${name}: título ${group.title} maior que o limite`);
       for (const node of nodes) assert.ok(!intersects(title, iconBox(node)) && !intersects(title, textBox(node)), `${name}: título ${group.title} sobre ${node.id}`);
       for (const edge of labels) assert.ok(!intersects(title, edge.labelBox), `${name}: título ${group.title} sob ${edge.label}`);

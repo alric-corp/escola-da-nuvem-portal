@@ -13,14 +13,14 @@ const renamed = (item, id) => ({ ...item, id });
 const vertical = (start, end, action, kind) => ({
   nodes: [start, end], edges: [link(start.id, end.id, action, { kind })],
 });
-const sequence = (start, middle, end, actions) => ({
+const sequence = (start, middle, end, actions, kinds = []) => ({
   nodes: [start, middle, end],
-  edges: [link(start.id, middle.id, actions[0]), link(middle.id, end.id, actions[1])],
+  edges: [link(start.id, middle.id, actions[0], { kind: kinds[0] }), link(middle.id, end.id, actions[1], { kind: kinds[1] })],
 });
-const branch = (from, a, b, label) => ({
+const branch = (from, a, b, label, kind) => ({
   nodes: [from, a, b],
   edges: [a, b].map((target) => link(from.id, target.id, label, {
-    middle: 200, labelAt: [target.at[0], 226],
+    kind, middle: 200, labelAt: [target.at[0], 226],
   })),
 });
 
@@ -30,9 +30,9 @@ export const comparisonBlueprints = {
     summary: "A máquina virtual dá controle do sistema convidado. Lambda executa uma função por invocação, Fargate fornece computação para contêineres e Beanstalk gerencia o ambiente de uma aplicação.",
     lanes: {
       ec2: vertical(resource("client", "Usuário", "Acessa a aplicação", 0), service("ec2", "Amazon EC2", "Equipe administra o SO", 1), "HTTP"),
-      lambda: vertical(resource("app", "Origem do evento", "Requisição ou evento", 0), service("lambda", "AWS Lambda", "Executa a função", 1), "Invoca"),
+      lambda: vertical(resource("app", "Origem do evento", "Requisição ou evento", 0), service("lambda", "AWS Lambda", "Executa a função", 1), "Invoca", "event"),
       fargate: vertical(service("ecs", "Amazon ECS ou EKS", "Orquestra os contêineres", 0), service("fargate", "AWS Fargate", "Executa tarefa ou pod", 1), "Agenda"),
-      "elastic-beanstalk": vertical(service("elastic-beanstalk", "Elastic Beanstalk", "Publica o pacote", 0), service("ec2", "Ambiente com EC2", "Executa a aplicação", 1), "Provisiona", "event"),
+      "elastic-beanstalk": vertical(service("elastic-beanstalk", "Elastic Beanstalk", "Publica o pacote", 0), service("ec2", "Ambiente com EC2", "Executa a aplicação", 1), "Provisiona"),
     },
   },
   "armazenamento-aws": {
@@ -62,14 +62,20 @@ export const comparisonBlueprints = {
     lanes: {
       sns: branch(service("sns", "Tópico Amazon SNS", "Recebe a publicação", 0),
         resource("queue", "Fila A", "", 1, -60, 104),
-        renamed(resource("queue", "Fila B", "", 1, 60, 104), "queue-b"), "Envia"),
-      sqs: vertical(resource("queue", "Fila Amazon SQS", "Retém mensagens", 0),
-        service("lambda", "Consumidor Lambda", "Consulta a fila", 1), "Entrega do lote"),
+        renamed(resource("queue", "Fila B", "", 1, 60, 104), "queue-b"), "Envia", "event"),
+      // O consumidor consulta a fila (poll) e recebe as mensagens em lotes; a seta da consulta parte do consumidor.
+      sqs: {
+        nodes: [resource("queue", "Fila Amazon SQS", "Retém mensagens", 0), service("lambda", "Consumidor Lambda", "Consulta a fila", 1)],
+        edges: [
+          link("lambda", "queue", "Consulta", { kind: "poll", fromSide: "right", toSide: "right", via: [[208, 272], [208, 88]], labelAt: [208, 184] }),
+          link("queue", "lambda", "Entrega do lote", { kind: "async", labelAt: [124, 222] }),
+        ],
+      },
       eventbridge: branch(service("eventbridge", "Amazon EventBridge", "Barramento e regras", 0),
         resource("queue", "Fila", "", 1, -60, 104),
-        service("lambda", "Função", "", 1, 60, 104), "Filtra"),
+        service("lambda", "Função", "", 1, 60, 104), "Filtra", "event"),
       "step-functions": vertical(service("step-functions", "Step Functions", "Mantém estado", 0),
-        service("lambda", "Tarefa Lambda", "Retorna o resultado", 1), "Orquestra"),
+        service("lambda", "Tarefa Lambda", "Retorna o resultado", 1), "Orquestra", "sync"),
     },
   },
   "cloudwatch-cloudtrail-config-x-ray": {
@@ -79,9 +85,9 @@ export const comparisonBlueprints = {
       cloudwatch: vertical(resource("app", "Aplicação e recursos", "Métricas e logs", 0),
         service("cloudwatch", "Amazon CloudWatch", "Painel e alarmes", 1), "Coleta"),
       cloudtrail: vertical(resource("users", "Usuário ou função", "Chamadas de API", 0),
-        service("cloudtrail", "AWS CloudTrail", "Registra ações", 1), "Eventos"),
+        service("cloudtrail", "AWS CloudTrail", "Registra ações", 1), "Eventos", "event"),
       config: vertical(resource("instance", "Recurso AWS", "Configuração", 0),
-        service("config", "AWS Config", "Histórico e regras", 1), "Avalia", "event"),
+        service("config", "AWS Config", "Histórico e regras", 1), "Avalia"),
       "x-ray": vertical(resource("app", "Requisição", "Passa por serviços", 0),
         service("x-ray", "AWS X-Ray", "Rastro distribuído", 1), "Segmentos"),
     },
@@ -175,10 +181,10 @@ export const comparisonBlueprints = {
     lanes: {
       backup: sequence(resource("instance", "Volume em uso", "Recurso protegido", 0),
         service("backup", "AWS Backup", "Plano e pontos de backup", 1),
-        resource("document", "Volume restaurado", "A partir de um ponto", 2), ["Cria cópia agendada", "Executa restauração"]),
+        resource("document", "Volume restaurado", "A partir de um ponto", 2), ["Cria cópia agendada", "Executa restauração"], ["replication", "replication"]),
       "elastic-disaster-recovery": sequence(resource("instance", "Servidor de origem", "Aplicação em execução", 0),
         service("elastic-disaster-recovery", "Disaster Recovery", "Área de staging na AWS", 1),
-        resource("app", "Instância recuperada", "Lançada em contingência", 2), ["Replica blocos", "Inicia recuperação"]),
+        resource("app", "Instância recuperada", "Lançada em contingência", 2), ["Replica blocos", "Inicia recuperação"], ["replication"]),
     },
   },
   "texto-fala-e-traducao": {
