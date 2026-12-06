@@ -726,37 +726,72 @@
   overflow-wrap: anywhere;
 }
 
+.aws-anim-route-widget {
+  container: aws-anim-routes / inline-size;
+}
+
 .aws-anim-route-table {
   inline-size: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--type-compact);
   white-space: normal;
 }
 
-.aws-anim-route-table th,
-.aws-anim-route-table td,
 .aws-anim-workbench code {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 
-.aws-anim-route-table th:nth-child(1),
-.aws-anim-route-table td:nth-child(1) {
-  inline-size: 38%;
+.aws-anim-route-table :is(th, td, code) {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
-.aws-anim-route-table th:nth-child(2),
-.aws-anim-route-table td:nth-child(2) {
-  inline-size: 28%;
-}
-
-.aws-anim-route-table th,
-.aws-anim-route-table td {
+.aws-anim-route-table :is(th, td) {
   padding: var(--space-1) var(--space-2);
   border-block-end: 1px solid var(--color-line);
   text-align: start;
-  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.aws-anim-route-label {
+  display: none;
+}
+
+@container aws-anim-routes (max-width: 20rem) {
+  .aws-anim-route-table {
+    display: block;
+    position: relative;
+  }
+
+  .aws-anim-route-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .aws-anim-route-table :is(tbody, tr, td) {
+    display: block;
+  }
+
+  .aws-anim-route-table tbody tr {
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .aws-anim-route-table td {
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+
+  .aws-anim-route-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-weight: 650;
+  }
 }
 
 .aws-anim-route-table tr[data-route-active="true"] {
@@ -932,6 +967,9 @@
 
 @media (max-width: 360px) {
   .aws-anim-workbench {
+    padding-inline: var(--space-1);
+  }
+  .aws-anim-route-widget {
     padding-inline: var(--space-1);
   }
   .aws-anim-workbench:has([data-anim-static-equivalent]) {

@@ -47,9 +47,8 @@ function deriveNatVisual({ stepIndex, params }) {
   const { natConfigured, privateRoute, publicRoute, flowMode } = params;
   const diag = diagnoseOutbound(params);
 
-  const highlightPrivateDefault = diag.ok && ["outbound-priv", "translating", "internet-reach", "response"].includes(flowMode);
-  const highlightPublicDefault = diag.ok && ["translating", "internet-reach", "response"].includes(flowMode);
-  const highlightLocalVpc = diag.ok && ["outbound-priv", "response"].includes(flowMode) && stepIndex === 2;
+  const highlightPrivateDefault = diag.ok && ["outbound-priv", "translating", "internet-reach"].includes(flowMode);
+  const highlightPublicDefault = diag.ok && ["translating", "internet-reach"].includes(flowMode);
 
   const packets = [];
   let inspector;
@@ -235,7 +234,7 @@ function deriveNatVisual({ stepIndex, params }) {
       {
         title: "Tabela de rotas — Sub-rede pública (10.0.1.0/24)",
         routes: [
-          { destination: "10.0.0.0/16", target: "local", active: highlightLocalVpc, status: "CIDR da VPC" },
+          { destination: "10.0.0.0/16", target: "local", status: "CIDR da VPC" },
           publicRoute
             ? { destination: "0.0.0.0/0", target: "igw-exemplo", active: highlightPublicDefault, status: "Saída p/ Internet" }
             : { destination: "0.0.0.0/0", target: "ausente", missing: true },

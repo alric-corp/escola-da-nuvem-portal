@@ -52,12 +52,13 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function openPage(t, { width = 1440, height = 900, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false } = {}) {
+async function openPage(t, { width = 1440, height = 900, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false, isMobile = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme,
     reducedMotion,
     hasTouch,
+    isMobile,
     locale: "pt-BR",
   });
   const page = await context.newPage();
@@ -76,7 +77,7 @@ async function openPage(t, { width = 1440, height = 900, colorScheme = "light", 
     await context.close();
     assert.deepEqual(errors, []);
   });
-  return { page, requestedPaths };
+  return { page, context, requestedPaths };
 }
 
 const libraryUrl = (route) => `${origin}${prefix}?${new URLSearchParams({ demo: "1", biblioteca: route })}`;
@@ -217,6 +218,107 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
     }, word), 1, `A palavra ${word} cabe inteira`);
   }
   assert.equal(await fitsViewport(enlarged.page), true);
+});
+
+async function assertWholeWords(locator, description) {
+  const { measured, fragments } = await locator.evaluate((root) => {
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = new Range();
+    let measured = 0;
+    const fragments = [];
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      if (!text.parentElement.getClientRects().length) continue;
+      const pattern = text.parentElement.closest("code") ? /\S+/gu : /\p{L}[\p{L}\p{M}]+/gu;
+      for (const token of text.textContent.matchAll(pattern)) {
+        range.setStart(text, token.index);
+        range.setEnd(text, token.index + token[0].length);
+        const lines = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size;
+        if (lines > 0) measured++;
+        if (lines > 1) fragments.push(token[0]);
+      }
+    }
+    return { measured, fragments };
+  });
+  assert.ok(measured > 0, `${description}: havia conteúdo visível para medir`);
+  assert.deepEqual(fragments, [], `${description}: palavras e endereços devem caber inteiros`);
+}
+
+test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200%", async (t) => {
+  const { page, context } = await openPage(t, {
+    width: 320,
+    height: 844,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    isMobile: true,
+    hasTouch: true,
+  });
+  const category = "clf-c02/categorias/networking";
+  const currentPath = () => new URL(page.url()).searchParams.get("biblioteca");
+  await page.goto(libraryUrl("clf-c02"));
+  await page.locator(`a[data-aws-library-path="${category}"]`).press("Enter");
+  assert.equal(currentPath(), category);
+  await page.locator('#aws-library-results [data-aws-discovery-ref="s:vpc"]').tap();
+  assert.equal(currentPath(), "clf-c02/vpc");
+  const breadcrumbs = page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
+  assert.equal(await breadcrumbs.locator(`a[data-aws-library-path="${category}"]`).count(), 1);
+
+  await page.getByRole("combobox", { name: "Aparência" }).selectOption("dark");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.locator('[data-aws-anim-open="vpc-nat-gateway"]').tap();
+  const nat = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await nat.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await page.evaluate(() => [
+    innerWidth, document.documentElement.scrollWidth,
+    getComputedStyle(document.documentElement).fontSize, document.documentElement.dataset.theme,
+  ]), [320, 320, "32px", "dark"]);
+  assert.ok(await nat.getByRole("button", { name: "Reproduzir" }).isDisabled());
+
+  await nat.getByRole("button", { name: "Visualização estática" }).press("Enter");
+  const alternative = nat.locator("[data-anim-static-equivalent]");
+  assert.equal(await alternative.locator(".aws-anim-static-states > li").count(), 7);
+  assert.equal(await alternative.locator(".aws-anim-static-steps > li").count(), 7);
+  assert.equal(await nat.getByRole("table").count(), 0);
+  for (const group of ["intro", "states", "steps"]) {
+    await assertWholeWords(alternative.locator(`.aws-anim-static-${group}`), `Equivalente estático / ${group}`);
+  }
+  assert.ok(await fitsViewport(page));
+  await nat.getByRole("button", { name: "Voltar à simulação" }).press("Enter");
+
+  const tableFor = (subnet) => nat.getByRole("region", { name: `Tabela de rotas — Sub-rede ${subnet}` }).getByRole("table");
+  const publicTable = tableFor("pública (10.0.1.0/24)");
+  const privateTable = tableFor("privada (10.0.2.0/24)");
+  for (const [index, routesInUse] of [
+    [0, [[], []]],
+    [2, [[], ["0.0.0.0/0 nat-publico"]]],
+    [3, [["0.0.0.0/0 igw-exemplo"], ["0.0.0.0/0 nat-publico"]]],
+    [5, [[], []]],
+  ]) {
+    await nat.locator(`[data-anim-step="${index}"]`).press("Enter");
+    for (const [table, active] of [[publicTable, routesInUse[0]], [privateTable, routesInUse[1]]]) {
+      assert.equal(await table.evaluate((node) => getComputedStyle(node).fontSize), "28px");
+      await assertWholeWords(table.locator("tbody"), `Simulação / etapa ${index + 1}`);
+      assert.ok(await table.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+      assert.deepEqual(await table.getByRole("columnheader").allTextContents(), ["Destino", "Alvo", "Estado"]);
+      assert.equal(await table.getByRole("cell", { name: "10.0.0.0/16", exact: true }).count(), 1);
+      assert.deepEqual(await table.getByRole("row", { name: /Usada nesta etapa/ }).evaluateAll((rows) => rows.map(
+        (row) => [...row.querySelectorAll("code")].map((code) => code.textContent).join(" "),
+      )), active);
+    }
+    assert.ok(await fitsViewport(page));
+  }
+  assert.equal(await nat.getByRole("table", { name: /^Tabela de rotas — Sub-rede/ }).count(), 2);
+
+  await page.keyboard.press("Escape");
+  await nat.waitFor({ state: "detached" });
+  const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  await nav.getByRole("link", { name: "Desafios", exact: true }).press("Enter");
+  await page.locator(".aws-challenge-catalog article").first().waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(currentPath(), "clf-c02/desafios");
 });
 
 test("alternar leitura estática por teclado mantém o controle focado na área visível a 320 px e 200%", async (t) => {
