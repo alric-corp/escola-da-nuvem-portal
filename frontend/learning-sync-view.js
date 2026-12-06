@@ -1,6 +1,6 @@
 import { flashCardKey, recallLabels } from "./aws-flashcards.js";
 import { awsLibraryService } from "./data/aws-library/index.js";
-import { practiceExamById } from "./practice-content.js";
+import { practiceExamById, practiceLevels } from "./practice-content.js";
 import { formatStudyDateTime } from "./study-dates.js";
 import { e, formatOperationalDate } from "./ui.js";
 
@@ -53,7 +53,9 @@ function contentName({ command, optimistic }, confirmed) {
   }
   if (kind === "attempt") {
     const examId = confirmed?.examId ?? data?.examId ?? optimistic?.base?.examId;
-    return practiceExamById(examId)?.title || "Simulado";
+    const exam = practiceExamById(examId);
+    const level = practiceLevels.find(({ id: levelId }) => levelId === exam?.difficultyId);
+    return [level?.title, exam?.title || "Simulado"].filter(Boolean).join(" · ");
   }
   return "Minha Jornada de Estudos";
 }

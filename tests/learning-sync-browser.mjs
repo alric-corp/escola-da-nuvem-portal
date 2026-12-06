@@ -252,6 +252,43 @@ test("uma tentativa indisponível conserva a última informação conhecida sem 
   assert.equal((await pending(page))[0].command.operationId, draft.operationId);
 });
 
+test("simulados com o mesmo título são distintos pela dificuldade na lista e na confirmação", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "sync-attempt-difficulty";
+  const deadline = Date.now() + 90 * 60_000;
+  const pendingByLevel = new Map();
+  const storage = {};
+  for (const [level, examId] of [["Fácil", "clf-c02-easy-01-v1"], ["Muito difícil", "clf-c02-very-hard-01-v1"]]) {
+    const id = randomUUID();
+    const draft = { ...remoteCommand("attempt", id, { flagged: [1] }, 3), action: "patch" };
+    pendingByLevel.set(level, draft.operationId);
+    Object.assign(storage, queuedConflict(subject, draft), {
+      ["avanca.learning-sync.v1." + subject + ".clf-c02.record.attempt:" + id]: {
+        kind: "attempt", id, version: 4, data: { examId, status: "active", deadline, answers: {} },
+      },
+    });
+  }
+
+  const { page } = await fixture.open(subject, "?jornada=clf-c02", storage);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
+  const rows = panel(page).locator("[data-learning-conflict]");
+  let question;
+  for (const [level] of pendingByLevel) {
+    const name = level + " · Simulado 1";
+    const row = rows.filter({ has: page.getByText(name, { exact: true }) });
+    await row.getByText(name, { exact: true }).waitFor();
+    page.once("dialog", (dialog) => {
+      question = dialog.message();
+      return level === "Fácil" ? dialog.dismiss() : dialog.accept();
+    });
+    await row.getByRole("button", { name: "Usar versão sincronizada" }).press("Enter");
+    assert.ok(question.includes(name));
+    assert.doesNotMatch(question, /clf-c02/);
+  }
+  assert.deepEqual((await pending(page)).map(({ command }) => command.operationId), [pendingByLevel.get("Fácil")]);
+  assert.equal((await fixture.control()).requests.filter(({ method }) => method === "POST").length, 0);
+});
+
 test("o painel diferencia falha de armazenamento de falta de acesso à sincronização", async (t) => {
   const fixture = await learningFixture(t);
   const storage = await fixture.context("sync-storage");
