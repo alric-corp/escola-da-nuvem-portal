@@ -80,6 +80,9 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       const restored = bodyEl.querySelector(focusSelector);
       if (restored && !restored.disabled) {
         restored.focus({ preventScroll: true });
+        if (reason === "view-mode") {
+          restored.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        }
       } else {
         const fallback = bodyEl.querySelector('[data-anim-cmd="toggle-play"]:not(:disabled)') ||
           bodyEl.querySelector('[data-anim-step][aria-current="step"]');

@@ -318,7 +318,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       { id: "igw-ext", from: "igw", to: "ext-service", kind: "traffic", label: "Orig: EIP", labelAt: [184, 112], points: [[238, 134], [130, 134]] },
       { id: "ext-igw-return", from: "ext-service", to: "igw", kind: "response", points: [[130, 153], [238, 153]] },
       { id: "igw-nat-return", from: "igw", to: "nat", kind: "response", points: [[306, 153], [542, 153]] },
-      { id: "nat-ec2-return", from: "nat", to: "ec2-priv", kind: "response", label: "Retorno → 10.0.2.25", labelAt: [812, 236], points: [[610, 152], [846, 152], [846, 352], [782, 352]] },
+      { id: "nat-ec2-return", from: "nat", to: "ec2-priv", kind: "response", points: [[610, 152], [846, 152], [846, 352], [782, 352]] },
       { id: "unsolicited-igw", from: "ext-unsolicited", to: "igw", kind: "blocked", label: "Tentativa externa", labelAt: [184, 340], points: [[130, 362], [272, 362], [272, 232]] },
       { id: "igw-nat-inbound", from: "igw", to: "nat", kind: "blocked", label: "Bloqueado sem sessão", labelAt: [426, 246], points: [[292, 232], [536, 232], [536, 224]] },
     ],

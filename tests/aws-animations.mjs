@@ -308,6 +308,16 @@ test("Experiência 01 (ELB): aumento de carga não provisiona instâncias, falha
 test("Experiência 02 (EC2 Auto Scaling): valida limites mínimo ≤ desejado ≤ máximo, estados de provisionamento e retirada", () => {
   const machine = createAnimationMachine(ec2AutoScalingAnimation);
   const initial = machine.getSnapshot();
+  const { boundaries, nodes } = initial.sequence.topology;
+  const [x, y, width, height] = boundaries.find(({ id }) => id === "vpc").box;
+  for (const id of ["cloudwatch", "autoscaling"]) {
+    const { at: [, cy] } = nodes.find((node) => node.id === id);
+    assert.ok(cy + 30 < y, `${id} fica acima da borda da VPC`);
+  }
+  for (const node of nodes.filter(({ id }) => id === "alb" || id.startsWith("ec2-"))) {
+    const [cx, cy] = node.at;
+    assert.ok(cx - 30 > x && cx + 30 < x + width && cy - 30 > y && cy + 30 < y + height, `${node.id} fica na VPC`);
+  }
   assert.deepEqual(
     [initial.params.min, initial.params.desired, initial.params.max, initial.params.available],
     [3, 3, 5, 3],

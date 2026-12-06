@@ -191,7 +191,9 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
   await enlarged.page.goto(libraryUrl("clf-c02/vpc"));
   await enlarged.page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
   const nat = enlarged.page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
-  await nat.getByRole("button", { name: "Visualização estática" }).click();
+  const staticToggle = nat.getByRole("button", { name: "Visualização estática" });
+  await staticToggle.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await staticToggle.press("Enter");
   const staticView = nat.locator("[data-anim-static-equivalent]");
   const list = staticView.getByRole("list", { name: /Resumo de estados/ });
   assert.equal(await list.getByRole("listitem").count(), 7);
@@ -215,6 +217,23 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
     }, word), 1, `A palavra ${word} cabe inteira`);
   }
   assert.equal(await fitsViewport(enlarged.page), true);
+});
+
+test("alternar leitura estática por teclado mantém o controle focado na área visível a 320 px e 200%", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await page.goto(libraryUrl("clf-c02/auto-scaling"));
+  await page.locator('[data-aws-anim-open="ec2-auto-scaling"]').click();
+  const toggle = page.locator('[data-anim-cmd="toggle-static"]');
+  await toggle.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  for (const showStatic of [true, false]) {
+    await toggle.press("Enter");
+    assert.equal(await toggle.getAttribute("aria-pressed"), String(showStatic));
+    assert.equal(await toggle.evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+      return element === document.activeElement && top >= 0 && bottom <= innerHeight - navHeight;
+    }), true, `Controle focado visível na leitura estática: ${showStatic}`);
+  }
 });
 
 test("topologia focada mantém a posição e o foco ao avançar e ao reduzir movimento", async (t) => {
