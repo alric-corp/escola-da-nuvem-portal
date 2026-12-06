@@ -1676,8 +1676,11 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "storage");
     assert.equal(await cards.count(), 8);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    const essentials = library.getByLabel("Essenciais", { exact: true });
+    const filters = library.locator(".aws-discovery-filter-panel");
+    await filters.locator("summary").press("Enter");
+    const essentials = filters.getByRole("checkbox", { name: "Essenciais", exact: true });
     await essentials.check();
+    assert.ok(await filters.getByText("1 ativo", { exact: true }).isVisible());
     assert.ok(await cards.count() > 0);
     const expected = awsLibraryCertifications[0].services.filter(({ category, examRelevance }) =>
       category === "storage" && examRelevance === "essencial").map(({ slug }) => `s:${slug}`).sort();
@@ -1737,6 +1740,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await search.inputValue(), "amazon EC2");
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "compute");
     assert.equal(await essentials.isChecked(), true);
+    assert.ok(await filters.getByText("1 ativo", { exact: true }).isVisible());
     assert.equal(await ec2.count(), 1);
     await navigation.getByRole("button", { name: "Simulados AWS", exact: true }).click();
     assert.equal(studyRoute(), null);
