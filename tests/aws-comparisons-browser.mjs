@@ -44,6 +44,7 @@ const selected = (page) => page.locator("[data-aws-compare-participant]:checked"
   .evaluateAll((checkboxes) => checkboxes.map((item) => item.dataset.awsCompareParticipant));
 const breadcrumb = (page) => page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
 const studyNav = (page) => page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+const catalogNav = (page) => page.getByRole("navigation", { name: "Outras formas de estudar" });
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
 const practiceUrl = (exam) => origin + prefix + "?" + new URLSearchParams({ demo: "1", simulados: practiceExamPath(exam) });
@@ -94,8 +95,9 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
   await menu.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
   assert.equal(await menu.getByText("Comparador", { exact: true }).count(), 0);
   await page.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
-  assert.equal(await studyNav(page).getByRole("link", { name: "Serviços AWS", exact: true }).getAttribute("aria-current"), "page");
-  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  assert.equal(libraryPath(page), "clf-c02");
+  assert.equal(await breadcrumb(page).locator('[aria-current="page"]').innerText(), "CLF-C02");
+  await catalogNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
   await waitForCatalog(page);
   assert.equal(await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await page.locator("#aws-compare-results .aws-compare-card").count(), comparisons.length);
@@ -301,7 +303,7 @@ test("Abrir o Comparador pela navegação preserva a tentativa em andamento", as
   await page.getByRole("button", { name: "Abrir menu de navegação", exact: true }).click();
   await page.getByRole("dialog", { name: "Navegação do portal" }).getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
   await page.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
-  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  await catalogNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
   await waitForCatalog(page);
   await page.goBack();
   await page.goBack();
