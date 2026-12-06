@@ -1,38 +1,254 @@
-// As dimensões e posições pertencem à composição didática de cada diagrama.
-export const serviceNode = (id, service, title, x, y, subtitle = "", width = 168) =>
-  ({ id, icon: ["services", service], title, subtitle, box: [x, y, width, 65] });
-export const resourceNode = (id, resource, title, x, y, subtitle = "", width = 168) =>
-  ({ id, icon: ["resources", resource], title, subtitle, box: [x, y, width, 65] });
-export const boundary = (title, kind, box, icon) => ({ title, kind, box, icon });
-export const link = (from, to, label, options = {}) => ({ from, to, label, ...options });
+// Modelo declarativo dos diagramas da Biblioteca AWS (Visual Learning System V3).
+//
+// Cada diagrama declara nós, limites e conexões. Os nós ficam no grid de 8 px pelo centro do ícone (`at`).
+// Os limites são calculados a partir dos membros, e as conexões são roteadas de forma ortogonal a partir
+// dos lados dos ícones. O mesmo modelo calculado alimenta o SVG do portal, a exportação do draw.io,
+// a descrição textual e os testes de sobreposição.
 
-function port([x, y, w, h], side) {
+export const GRID = 8;
+export const ICON = 48;
+const PORT_GAP = 6;
+const LABEL_GAP = 8;
+const TITLE_LINE = 16;
+const SUBTITLE_LINE = 15;
+const GROUP_TITLE = 40;
+const GROUP_PAD = 16;
+const MARGIN = 24;
+
+// Larguras aproximadas da Inter por classe de caractere, em em. Os testes de navegador medem o texto real
+// e falham se um rótulo ultrapassar a área calculada aqui.
+const narrow = new Set("iIjlt.,;:'|!·()[]f/ ");
+const wide = new Set("mwMW@%");
+export function textWidth(text, size = 13, weight = 600) {
+  let em = 0;
+  for (const char of String(text)) {
+    if (char === " ") em += 0.28;
+    else if (narrow.has(char)) em += 0.32;
+    else if (wide.has(char)) em += 0.86;
+    else if (/[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(char)) em += 0.67;
+    else if (/[0-9]/.test(char)) em += 0.6;
+    else if (char === "→" || char === "↔") em += 0.9;
+    else em += 0.56;
+  }
+  return em * size * (weight >= 600 ? 1.04 : 1) * 1.04;
+}
+
+// Quebra em até `max` linhas sem cortar palavras. Uma palavra maior que a largura fica na própria linha.
+export function wrap(text, width, size, weight, max = 2) {
+  if (!text) return [];
+  const words = String(text).split(" ");
+  const lines = [];
+  for (const word of words) {
+    const last = lines.at(-1);
+    if (last !== undefined && textWidth(`${last} ${word}`, size, weight) <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  if (lines.length <= max) return lines;
+  return [...lines.slice(0, max - 1), lines.slice(max - 1).join(" ")];
+}
+
+const round = (value) => Math.round(value * 2) / 2;
+
+/**
+ * Nó com ícone oficial e rótulo abaixo do ícone.
+ * @param {string} id
+ * @param {[string, string]} icon família e identificador no catálogo de ícones
+ * @param {string} title
+ * @param {[number, number]} at centro do ícone
+ * @param {string} [subtitle]
+ * @param {number} [width] largura reservada ao rótulo
+ */
+export function node(id, icon, title, at, subtitle = "", width = 152) {
+  const titleLines = wrap(title, width - 8, 13, 600);
+  const subtitleLines = wrap(subtitle, width - 8, 12, 400);
+  const height = ICON + LABEL_GAP + titleLines.length * TITLE_LINE + subtitleLines.length * SUBTITLE_LINE;
+  const [cx, cy] = at;
   return {
-    top: [x + w / 2, y],
-    right: [x + w, y + h / 2],
-    bottom: [x + w / 2, y + h],
-    left: [x, y + h / 2],
-  }[side];
+    id, icon, title, subtitle, at, width, titleLines, subtitleLines,
+    box: [cx - width / 2, cy - ICON / 2, width, height],
+  };
 }
+export const service = (id, slug, title, at, subtitle, width) => node(id, ["services", slug], title, at, subtitle, width);
+export const resource = (id, slug, title, at, subtitle, width) => node(id, ["resources", slug], title, at, subtitle, width);
 
-export function edgePoints(nodes, edge) {
-  return [
-    port(nodes.get(edge.from).box, edge.fromSide || "right"),
-    ...(edge.via ?? []),
-    port(nodes.get(edge.to).box, edge.toSide || "left"),
-  ];
-}
+/**
+ * Limite ou agrupamento. `members` lista nós e outros limites. `pad` acrescenta espaço [cima, direita, baixo, esquerda].
+ * `overlay` identifica um limite que atravessa outros, como um grupo de Auto Scaling em duas zonas.
+ */
+export const group = (id, title, kind, members, options = {}) => ({ id, title, kind, members, ...options });
 
-export function edgeLabel(points, edge) {
-  if (edge.labelAt) return edge.labelAt;
-  const [a, b] = points.slice(1).map((point, index) => [points[index], point])
-    .reduce((largest, pair) => Math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]) >
-      Math.hypot(largest[1][0] - largest[0][0], largest[1][1] - largest[0][1]) ? pair : largest);
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 9];
-}
+export const link = (from, to, label = "", options = {}) => ({ from, to, label, ...options });
+
+export const groupIcons = {
+  region: "region", vpc: "vpc", public: "public-subnet", private: "private-subnet", autoscaling: "auto-scaling",
+};
 
 export const edgeKinds = {
   default: "Caminho principal",
   event: "Evento, consulta ou ação de controle",
   replication: "Replicação ou contingência",
 };
+
+export const boundaryKinds = {
+  account: "Conta AWS",
+  region: "Região AWS",
+  vpc: "VPC",
+  zone: "Availability Zone",
+  public: "Sub-rede pública",
+  private: "Sub-rede privada",
+  autoscaling: "Grupo de Auto Scaling",
+  onprem: "Ambiente fora da AWS",
+  edge: "Borda da rede AWS",
+  logical: "Agrupamento lógico",
+  lane: "Coluna de comparação",
+};
+
+function union(boxes) {
+  const x = Math.min(...boxes.map(([left]) => left));
+  const y = Math.min(...boxes.map(([, top]) => top));
+  const right = Math.max(...boxes.map(([left, , w]) => left + w));
+  const bottom = Math.max(...boxes.map(([, top, , h]) => top + h));
+  return [x, y, right - x, bottom - y];
+}
+
+function resolveGroups(groups, nodes) {
+  const byId = new Map(groups.map((item) => [item.id, item]));
+  const boxes = new Map();
+  const visit = (item, trail = []) => {
+    if (boxes.has(item.id)) return boxes.get(item.id);
+    if (trail.includes(item.id)) throw new Error(`Limite circular: ${[...trail, item.id].join(" → ")}`);
+    if (item.box) {
+      boxes.set(item.id, item.box);
+      return item.box;
+    }
+    const memberBoxes = item.members.map((member) => {
+      if (nodes.has(member)) return nodes.get(member).box;
+      if (byId.has(member)) return visit(byId.get(member), [...trail, item.id]);
+      throw new Error(`Membro desconhecido em ${item.id}: ${member}`);
+    });
+    const [top, right, bottom, left] = item.pad ?? [0, 0, 0, 0];
+    const [x, y, w, h] = union(memberBoxes);
+    const titleSpace = item.title ? GROUP_TITLE : GROUP_PAD;
+    const box = [x - GROUP_PAD - left, y - titleSpace - top, w + 2 * GROUP_PAD + left + right, h + titleSpace + GROUP_PAD + top + bottom];
+    boxes.set(item.id, box.map(round));
+    return boxes.get(item.id);
+  };
+  return groups.map((item) => ({ ...item, box: visit(item), icon: item.icon ?? groupIcons[item.kind] }));
+}
+
+export function nodePorts(item) {
+  const [cx, cy] = item.at;
+  const [, y, , h] = item.box;
+  return {
+    top: [cx, cy - ICON / 2 - PORT_GAP],
+    bottom: [cx, y + h + PORT_GAP],
+    left: [cx - ICON / 2 - PORT_GAP, cy],
+    right: [cx + ICON / 2 + PORT_GAP, cy],
+  };
+}
+
+const horizontal = (side) => side === "left" || side === "right";
+
+function sides(source, target, route) {
+  const dx = target.at[0] - source.at[0];
+  const dy = target.at[1] - source.at[1];
+  const across = dx >= 0 ? ["right", "left"] : ["left", "right"];
+  const down = dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
+  if (Math.abs(dy) < 4) return across;
+  if (Math.abs(dx) < 4) return down;
+  if (route === "hv") return [across[0], down[1]];
+  if (route === "vh") return [down[0], across[1]];
+  return Math.abs(dx) >= Math.abs(dy) ? across : down;
+}
+
+function shift(point, side, offset = 0) {
+  return horizontal(side) ? [point[0], point[1] + offset] : [point[0] + offset, point[1]];
+}
+
+export function routeEdge(nodes, edge) {
+  const source = nodes.get(edge.from);
+  const target = nodes.get(edge.to);
+  if (!source || !target) throw new Error(`Conexão com nó desconhecido: ${edge.from} → ${edge.to}`);
+  const [defaultFrom, defaultTo] = sides(source, target, edge.route);
+  const fromSide = edge.fromSide ?? defaultFrom;
+  const toSide = edge.toSide ?? defaultTo;
+  const start = shift(nodePorts(source)[fromSide], fromSide, edge.fromOffset);
+  const end = shift(nodePorts(target)[toSide], toSide, edge.toOffset);
+  if (edge.via) return [start, ...edge.via, end];
+  if (horizontal(fromSide) && horizontal(toSide)) {
+    if (start[1] === end[1]) return [start, end];
+    const middle = edge.middle ?? Math.round((start[0] + end[0]) / 2 / GRID) * GRID;
+    return [start, [middle, start[1]], [middle, end[1]], end];
+  }
+  if (!horizontal(fromSide) && !horizontal(toSide)) {
+    if (start[0] === end[0]) return [start, end];
+    const middle = edge.middle ?? Math.round((start[1] + end[1]) / 2 / GRID) * GRID;
+    return [start, [start[0], middle], [end[0], middle], end];
+  }
+  return horizontal(fromSide) ? [start, [end[0], start[1]], end] : [start, [start[0], end[1]], end];
+}
+
+export function labelLines(label, width = 150) {
+  return String(label).split("\n").flatMap((line) => wrap(line, width, 12, 500, 3));
+}
+
+export function labelBox(points, edge) {
+  if (!edge.label) return null;
+  const lines = labelLines(edge.label, edge.labelWidth);
+  const width = Math.max(...lines.map((line) => textWidth(line, 12, 500))) + 14 + (edge.badge ? 24 : 0);
+  const height = lines.length * 15 + 7;
+  let center = edge.labelAt;
+  if (!center) {
+    const segments = points.slice(1).map((point, index) => [points[index], point]);
+    const [[ax, ay], [bx, by]] = segments.reduce((best, segment) =>
+      Math.hypot(segment[1][0] - segment[0][0], segment[1][1] - segment[0][1]) >
+        Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1]) ? segment : best);
+    center = [(ax + bx) / 2, (ay + by) / 2];
+  }
+  return [round(center[0] - width / 2), round(center[1] - height / 2), round(width), height];
+}
+
+// Marcador numérico da etapa: dentro da pílula do rótulo ou, sem rótulo, no meio do primeiro segmento.
+function badgeAt(points, edge, box) {
+  if (edge.badgeAt) return edge.badgeAt;
+  if (box) return [box[0] + 12, box[1] + box[3] / 2];
+  const [[ax, ay], [bx, by]] = [points[0], points[1]];
+  return [(ax + bx) / 2, (ay + by) / 2];
+}
+
+/**
+ * Calcula a geometria completa de um diagrama: limites, rotas, rótulos e área de desenho.
+ * Os nós, os títulos e o conteúdo editorial permanecem como declarados.
+ */
+export function diagram(spec) {
+  const nodes = new Map(spec.nodes.map((item) => [item.id, item]));
+  if (nodes.size !== spec.nodes.length) throw new Error(`Nó repetido em ${spec.title}`);
+  const groups = resolveGroups(spec.groups ?? [], nodes);
+  const firstStep = new Set();
+  const edges = spec.edges.map((edge) => {
+    const points = routeEdge(nodes, edge);
+    const badge = edge.step && (edge.badge ?? !firstStep.has(edge.step));
+    if (edge.step) firstStep.add(edge.step);
+    const box = labelBox(points, { ...edge, badge });
+    const labelText = edge.label ? labelLines(edge.label, edge.labelWidth) : [];
+    return { ...edge, points, labelBox: box, labelText, badge: badge ? badgeAt(points, edge, box) : null };
+  });
+  const extents = [
+    ...spec.nodes.map(({ box }) => box), ...groups.map(({ box }) => box),
+    ...edges.flatMap(({ points, labelBox: box }) => [union(points.map(([x, y]) => [x, y, 0, 0])), ...(box ? [box] : [])]),
+  ];
+  const [x, y, w, h] = union(extents);
+  const offset = [MARGIN - x, MARGIN - y];
+  const move = ([left, top, width, height]) => [left + offset[0], top + offset[1], width, height];
+  const movePoint = ([px, py]) => [px + offset[0], py + offset[1]];
+  return {
+    ...spec,
+    size: [Math.ceil((w + 2 * MARGIN) / GRID) * GRID, Math.ceil((h + 2 * MARGIN) / GRID) * GRID],
+    nodes: spec.nodes.map((item) => ({ ...item, at: movePoint(item.at), box: move(item.box) })),
+    groups: groups.map((item) => ({ ...item, box: move(item.box) })),
+    edges: edges.map((edge) => ({
+      ...edge, points: edge.points.map(movePoint), labelBox: edge.labelBox && move(edge.labelBox),
+      badge: edge.badge && movePoint(edge.badge),
+    })),
+  };
+}

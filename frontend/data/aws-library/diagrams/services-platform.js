@@ -1,20 +1,19 @@
-import { boundary, link, resourceNode as resource, serviceNode as service } from "./graph.js";
+import { diagram, group, link, resource, service } from "./graph.js";
 
-const containers = {
+const containers = diagram({
   title: "Da imagem à execução de uma API em contêiner",
   summary: "O ECR guarda a imagem da API. O ECS controla o número de tarefas, e o Fargate fornece a capacidade para executá-las.",
-  size: [946, 336],
-  groups: [boundary("Região AWS", "region", [303, 14, 628, 305], "region")],
+  groups: [group("region", "Região AWS", "region", ["registry", "task", "ecs"])],
   nodes: [
-    resource("build", "app", "Pipeline de build", 28, 86, "Imagem da API", 181),
-    service("registry", "ecr", "Amazon ECR", 337, 86, "Repositório privado", 199),
-    service("task", "fargate", "AWS Fargate", 701, 86, "Tarefa ECS em execução", 210),
-    service("ecs", "ecs", "Amazon ECS", 701, 222, "Serviço com duas tarefas", 210),
+    resource("build", "app", "Pipeline de build", [104, 112], "Imagem da API", 168),
+    service("registry", "ecr", "Amazon ECR", [384, 112], "Repositório privado", 168),
+    service("task", "fargate", "AWS Fargate", [648, 112], "Tarefa ECS em execução", 168),
+    service("ecs", "ecs", "Amazon ECS", [648, 352], "Serviço com duas tarefas", 168),
   ],
   edges: [
-    link("build", "registry", "Publica imagem"),
-    link("task", "registry", "Baixa imagem", { fromSide: "left", toSide: "right" }),
-    link("ecs", "task", "Inicia tarefas", { fromSide: "top", toSide: "bottom", kind: "event", labelAt: [753, 192] }),
+    link("build", "registry", "Publica imagem", { step: 1 }),
+    link("task", "registry", "Baixa imagem", { step: 3 }),
+    link("ecs", "task", "Inicia tarefas", { kind: "event", labelAt: [648, 256], step: 2 }),
   ],
   focus: {
     ecr: "O repositório armazena a imagem versionada que as tarefas baixam ao iniciar.",
@@ -39,21 +38,20 @@ const containers = {
       { label: "AWS Fargate para Amazon ECS", url: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html" },
     ],
   },
-};
+});
 
-const eks = {
+const eks = diagram({
   title: "Implantação de uma aplicação em Kubernetes",
   summary: "A equipe declara quantos Pods quer executar. O plano de controle Kubernetes no EKS agenda os Pods em nós de trabalho.",
-  size: [878, 230],
-  groups: [boundary("Região AWS", "region", [271, 15, 592, 199], "region")],
+  groups: [group("region", "Região AWS", "region", ["eks", "workers"])],
   nodes: [
-    resource("team", "document", "Equipe Kubernetes", 20, 88, "Manifesto Deployment", 187),
-    service("eks", "eks", "Amazon EKS", 307, 88, "Plano de controle", 193),
-    resource("workers", "instance", "Nós de trabalho", 649, 88, "Pods em EC2", 185),
+    resource("team", "document", "Equipe Kubernetes", [104, 104], "Manifesto Deployment", 168),
+    service("eks", "eks", "Amazon EKS", [384, 104], "Plano de controle", 168),
+    resource("workers", "instance", "Nós de trabalho", [632, 104], "Pods em EC2", 168),
   ],
   edges: [
-    link("team", "eks", "Aplica manifesto", { kind: "event" }),
-    link("eks", "workers", "Agenda Pods", { kind: "event" }),
+    link("team", "eks", "Aplica manifesto", { kind: "event", step: 1 }),
+    link("eks", "workers", "Agenda Pods", { kind: "event", step: 2 }),
   ],
   lesson: {
     scenario: "Uma equipe já usa manifests Kubernetes e quer manter duas cópias da API de agendamento em um cluster gerenciado.",
@@ -72,21 +70,20 @@ const eks = {
       { label: "Grupos de nós gerenciados do Amazon EKS", url: "https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html" },
     ],
   },
-};
+});
 
-const elasticache = {
+const elasticache = diagram({
   title: "Cache de leitura para um catálogo de produtos",
   summary: "A aplicação consulta o ElastiCache antes de ir ao banco de dados. Se a chave faltar ou expirar, a aplicação lê o valor do banco e preenche o cache.",
-  size: [650, 313],
-  groups: [boundary("Região AWS", "region", [15, 14, 620, 284], "region")],
+  groups: [group("region", "Região AWS", "region", ["app", "cache", "db"])],
   nodes: [
-    resource("app", "app", "API da loja", 38, 69, "Consulta a ficha do item", 208),
-    service("cache", "elasticache", "Amazon ElastiCache", 401, 69, "Cache em memória", 209),
-    service("db", "rds", "Banco no Amazon RDS", 38, 205, "Fonte dos dados", 208),
+    resource("app", "app", "API da loja", [152, 104], "Consulta a ficha do item", 184),
+    service("cache", "elasticache", "Amazon ElastiCache", [472, 104], "Cache em memória", 184),
+    service("db", "rds", "Banco no Amazon RDS", [152, 352], "Fonte dos dados", 184),
   ],
   edges: [
-    link("app", "cache", "Consulta ou preenche", { both: true }),
-    link("app", "db", "Se a chave faltar", { fromSide: "bottom", toSide: "top", both: true, kind: "event", labelAt: [207, 172] }),
+    link("app", "cache", "Consulta ou preenche", { both: true, step: 1 }),
+    link("app", "db", "Se a chave faltar", { both: true, kind: "event", labelAt: [152, 246], step: 2 }),
   ],
   lesson: {
     scenario: "Durante uma promoção, várias pessoas consultam os mesmos produtos. A loja quer reduzir o número de leituras repetidas no banco.",
@@ -102,28 +99,27 @@ const elasticache = {
     ],
     sources: [{ label: "Estratégias de cache e carregamento sob demanda", url: "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html" }],
   },
-};
+});
 
-const aurora = {
+const aurora = diagram({
   title: "Escrita e leitura com o mesmo volume do Aurora",
   summary: "A API envia as gravações à instância primária e as consultas de relatório a uma réplica Aurora. Ambas acessam o volume do cluster.",
-  size: [930, 366],
   groups: [
-    boundary("Região AWS", "region", [221, 13, 694, 338], "region"),
-    boundary("Zona de Disponibilidade A", "zone", [287, 54, 242, 124]),
-    boundary("Zona de Disponibilidade B", "zone", [287, 214, 242, 124]),
+    group("region", "Região AWS", "region", ["zone-a", "zone-b", "volume"]),
+    group("zone-a", "Zona de Disponibilidade A", "zone", ["writer"]),
+    group("zone-b", "Zona de Disponibilidade B", "zone", ["reader"]),
   ],
   nodes: [
-    resource("app", "app", "API da loja", 23, 177, "Pedidos e relatórios", 175),
-    service("writer", "aurora", "Aurora primária", 305, 98, "Leituras e gravações", 206),
-    service("reader", "aurora", "Réplica Aurora", 305, 258, "Somente leitura", 206),
-    resource("volume", "instance-store", "Volume do cluster", 689, 177, "Dados em múltiplas AZs", 206),
+    resource("app", "app", "API da loja", [96, 272], "Pedidos e relatórios", 152),
+    service("writer", "aurora", "Aurora primária", [416, 136], "Leituras e gravações", 200),
+    service("reader", "aurora", "Réplica Aurora", [416, 408], "Somente leitura", 200),
+    resource("volume", "instance-store", "Volume do cluster", [712, 272], "Dados em múltiplas AZs", 176),
   ],
   edges: [
-    link("app", "writer", "Grava", { fromSide: "top", via: [[110.5, 130.5]], labelAt: [180, 121] }),
-    link("app", "reader", "Consulta", { fromSide: "bottom", via: [[110.5, 290.5]], labelAt: [180, 282] }),
-    link("writer", "volume", "Grava no volume", { toSide: "top", via: [[792, 130.5]], labelAt: [606, 122] }),
-    link("reader", "volume", "Lê do volume", { toSide: "bottom", via: [[792, 290.5]], labelAt: [606, 282] }),
+    link("app", "writer", "Grava", { route: "vh", step: 1 }),
+    link("app", "reader", "Consulta", { route: "vh", step: 2 }),
+    link("writer", "volume", "Grava no volume", { route: "hv", step: 3 }),
+    link("reader", "volume", "Lê do volume", { route: "hv", step: 3 }),
   ],
   lesson: {
     scenario: "Uma loja precisa registrar pedidos sem sobrecarregar a instância principal com os relatórios de vendas.",
@@ -142,23 +138,22 @@ const aurora = {
       { label: "Endpoints de conexão do Aurora", url: "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html" },
     ],
   },
-};
+});
 
-const documentdb = {
+const documentdb = diagram({
   title: "Catálogo com documentos de formatos diferentes",
   summary: "A API grava descrições em uma mesma coleção do DocumentDB. Cada tipo de produto mantém os atributos que fazem sentido para ele.",
-  size: [925, 274],
-  groups: [boundary("Coleção de produtos", "zone", [644, 15, 265, 242])],
+  groups: [group("collection", "Coleção de produtos", "logical", ["coat", "book"])],
   nodes: [
-    resource("app", "app", "API de catálogo", 24, 113, "Driver MongoDB", 182),
-    service("catalog", "documentdb", "Amazon DocumentDB", 332, 113, "Coleção de produtos", 213),
-    resource("coat", "document", "Documento de roupa", 666, 58, "Tecido e tamanho", 220),
-    resource("book", "document", "Documento de livro", 666, 172, "Autor e ISBN", 220),
+    resource("app", "app", "API de catálogo", [104, 224], "Driver MongoDB", 168),
+    service("catalog", "documentdb", "Amazon DocumentDB", [376, 224], "Coleção de produtos", 168),
+    resource("coat", "document", "Documento de roupa", [704, 112], "Tecido e tamanho", 168),
+    resource("book", "document", "Documento de livro", [704, 336], "Autor e ISBN", 168),
   ],
   edges: [
-    link("app", "catalog", "Grava e consulta", { both: true }),
-    link("catalog", "coat", "Campos próprios", { fromSide: "top", via: [[438.5, 90.5]], labelAt: [586, 81] }),
-    link("catalog", "book", "", { fromSide: "bottom", via: [[438.5, 204.5]] }),
+    link("app", "catalog", "Grava e consulta", { both: true, step: 1 }),
+    link("catalog", "coat", "Campos próprios", { middle: 520, labelAt: [576, 112], step: 2 }),
+    link("catalog", "book", "", { middle: 520, step: 2 }),
   ],
   lesson: {
     scenario: "Um marketplace vende livros e roupas. A API do catálogo precisa registrar atributos diferentes para cada tipo de mercadoria.",
@@ -177,25 +172,24 @@ const documentdb = {
       { label: "Operações e tipos de dados compatíveis", url: "https://docs.aws.amazon.com/documentdb/latest/devguide/mongo-apis.html" },
     ],
   },
-};
+});
 
-const neptune = {
+const neptune = diagram({
   title: "Relações entre contas e dispositivos em um grafo",
   summary: "No Neptune, contas e dispositivos são vértices, e as relações de uso são arestas. A equipe consulta o grafo para localizar contas ligadas ao mesmo dispositivo.",
-  size: [930, 369],
-  groups: [boundary("Trecho do grafo", "zone", [614, 15, 301, 339])],
+  groups: [group("graph", "Trecho do grafo", "logical", ["a", "device", "b"])],
   nodes: [
-    resource("analyst", "users", "Equipe antifraude", 26, 152, "Investiga novas contas", 196),
-    service("db", "neptune", "Amazon Neptune", 338, 152, "Banco de grafos", 174),
-    resource("a", "client", "Conta A", 657, 60, "Vértice", 187),
-    resource("device", "app", "Dispositivo X", 657, 152, "Vértice", 187),
-    resource("b", "client", "Conta B", 657, 244, "Vértice", 187),
+    resource("analyst", "users", "Equipe antifraude", [104, 272], "Investiga novas contas", 168),
+    service("db", "neptune", "Amazon Neptune", [384, 272], "Banco de grafos", 168),
+    resource("a", "client", "Conta A", [688, 96], "Vértice"),
+    resource("device", "app", "Dispositivo X", [688, 272], "Vértice"),
+    resource("b", "client", "Conta B", [688, 448], "Vértice"),
   ],
   edges: [
-    link("analyst", "db", "Consulta o grafo", { kind: "event" }),
-    link("db", "device", "Encontra o vínculo", { kind: "event" }),
-    link("a", "device", "Usa", { fromSide: "bottom", toSide: "top", labelAt: [774, 141] }),
-    link("b", "device", "Usa", { fromSide: "top", toSide: "bottom", labelAt: [774, 232] }),
+    link("analyst", "db", "Consulta o grafo", { kind: "event", step: 2 }),
+    link("db", "device", "Encontra o vínculo", { kind: "event", step: 2 }),
+    link("a", "device", "Usa", { step: 1 }),
+    link("b", "device", "Usa", { step: 1 }),
   ],
   lesson: {
     scenario: "Uma fintech investiga contas recém-criadas que podem compartilhar o mesmo dispositivo de acesso.",
@@ -211,24 +205,23 @@ const neptune = {
     ],
     sources: [{ label: "Banco de grafos Amazon Neptune", url: "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html" }],
   },
-};
+});
 
-const backup = {
+const backup = diagram({
   type: "process",
   title: "Do plano de backup à restauração de uma cópia",
   summary: "O plano do AWS Backup protege recursos selecionados. Um ponto de recuperação no cofre permite restaurar uma cópia quando necessário.",
-  size: [921, 358],
-  groups: [boundary("Conta AWS", "region", [15, 14, 890, 329])],
+  groups: [group("account", "Conta AWS", "account", ["source", "backup", "vault", "restore"])],
   nodes: [
-    resource("source", "efs-file-system", "Sistema de arquivos EFS", 38, 87, "Recurso protegido", 220),
-    service("backup", "backup", "AWS Backup", 345, 87, "Agenda e retenção", 182),
-    resource("vault", "document", "Cofre de backup", 654, 87, "Pontos de recuperação", 212),
-    resource("restore", "efs-file-system", "Cópia restaurada", 654, 230, "Novo sistema de arquivos", 212),
+    resource("source", "efs-file-system", "Sistema de arquivos EFS", [120, 112], "Recurso protegido", 184),
+    service("backup", "backup", "AWS Backup", [376, 112], "Agenda e retenção", 168),
+    resource("vault", "document", "Cofre de backup", [632, 112], "Pontos de recuperação", 184),
+    resource("restore", "efs-file-system", "Cópia restaurada", [632, 352], "Novo sistema de arquivos", 184),
   ],
   edges: [
-    link("source", "backup", "Dados do EFS"),
-    link("backup", "vault", "Registra ponto"),
-    link("vault", "restore", "Restaura sob demanda", { fromSide: "bottom", toSide: "top", kind: "event", labelAt: [669, 195] }),
+    link("source", "backup", "Dados do EFS", { step: 1 }),
+    link("backup", "vault", "Registra ponto", { step: 2 }),
+    link("vault", "restore", "Restaura sob demanda", { kind: "event", labelAt: [632, 248], step: 3 }),
   ],
   lesson: {
     scenario: "Uma empresa quer recuperar os arquivos de uma pasta no Amazon EFS caso ela seja apagada por engano.",
@@ -247,24 +240,23 @@ const backup = {
       { label: "Restauração de sistemas de arquivos Amazon EFS", url: "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-efs.html" },
     ],
   },
-};
+});
 
-const storageGateway = {
+const storageGateway = diagram({
   title: "Arquivos de um escritório armazenados como objetos no S3",
   summary: "Uma aplicação local usa um compartilhamento NFS. O S3 File Gateway mantém cache local e transfere os arquivos ao bucket como objetos.",
-  size: [934, 233],
   groups: [
-    boundary("Escritório", "zone", [15, 14, 568, 202]),
-    boundary("Região AWS", "region", [687, 14, 231, 202], "region"),
+    group("office", "Escritório", "onprem", ["app", "gateway"]),
+    group("region", "Região AWS", "region", ["bucket"]),
   ],
   nodes: [
-    resource("app", "app", "Aplicação local", 34, 89, "Gera arquivos de projeto", 202),
-    service("gateway", "storage-gateway", "S3 File Gateway", 354, 89, "Compartilhamento e cache", 211),
-    resource("bucket", "s3-bucket", "Bucket Amazon S3", 706, 89, "Objetos do projeto", 190),
+    resource("app", "app", "Aplicação local", [120, 104], "Gera arquivos de projeto", 184),
+    service("gateway", "storage-gateway", "S3 File Gateway", [376, 104], "Compartilhamento e cache", 184),
+    resource("bucket", "s3-bucket", "Bucket Amazon S3", [680, 104], "Objetos do projeto", 168),
   ],
   edges: [
-    link("app", "gateway", "Arquivos via NFS", { both: true }),
-    link("gateway", "bucket", "Objetos", { both: true }),
+    link("app", "gateway", "Arquivos via NFS", { both: true, step: 1 }),
+    link("gateway", "bucket", "Objetos", { both: true, step: 2 }),
   ],
   lesson: {
     scenario: "Um escritório de engenharia quer guardar projetos no S3 sem reescrever a aplicação que usa um compartilhamento de arquivos NFS.",
@@ -280,23 +272,22 @@ const storageGateway = {
     ],
     sources: [{ label: "S3 File Gateway, compartilhamentos e cache", url: "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html" }],
   },
-};
+});
 
-const fsx = {
+const fsx = diagram({
   title: "Compartilhamento de arquivos gerenciado para aplicações Windows",
   summary: "Dois servidores Windows usam o mesmo compartilhamento SMB no FSx for Windows File Server. O sistema de arquivos faz parte do domínio Microsoft Active Directory.",
-  size: [960, 330],
-  groups: [boundary("VPC da empresa", "vpc", [15, 14, 928, 302], "vpc")],
+  groups: [group("vpc", "VPC da empresa", "vpc", ["app", "report", "fsx", "ad"])],
   nodes: [
-    resource("app", "instance", "Servidor da folha", 38, 70, "Aplicação Windows", 203),
-    resource("report", "instance", "Servidor de relatórios", 38, 207, "Aplicação Windows", 203),
-    service("fsx", "fsx", "Amazon FSx for Windows", 350, 138, "Compartilhamento SMB", 236),
-    service("ad", "directory-service", "Microsoft AD", 704, 138, "Domínio gerenciado", 220),
+    resource("app", "instance", "Servidor da folha", [120, 104], "Aplicação Windows", 168),
+    resource("report", "instance", "Servidor de relatórios", [120, 392], "Aplicação Windows", 184),
+    service("fsx", "fsx", "Amazon FSx for Windows", [416, 248], "Compartilhamento SMB", 184),
+    service("ad", "directory-service", "Microsoft AD", [704, 248], "Domínio gerenciado", 168),
   ],
   edges: [
-    link("app", "fsx", "SMB", { toSide: "top", via: [[468, 102.5]], labelAt: [343, 93], both: true }),
-    link("report", "fsx", "SMB", { toSide: "bottom", via: [[468, 239.5]], labelAt: [343, 231], both: true }),
-    link("fsx", "ad", "Ingressa no domínio", { kind: "event" }),
+    link("app", "fsx", "SMB", { both: true, route: "hv", labelAt: [272, 104], step: 2 }),
+    link("report", "fsx", "SMB", { both: true, route: "hv", labelAt: [272, 392], step: 2 }),
+    link("fsx", "ad", "Ingressa no domínio", { kind: "event", step: 1 }),
   ],
   lesson: {
     scenario: "Uma empresa migra duas aplicações Windows para a AWS e quer que ambas continuem lendo e gravando arquivos da folha de pagamento com permissões do domínio.",
@@ -315,28 +306,27 @@ const fsx = {
       { label: "Integração do FSx com Active Directory", url: "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/fsx-aws-managed-ad.html" },
     ],
   },
-};
+});
 
-const disasterRecovery = {
+const disasterRecovery = diagram({
   title: "Replicação de um servidor e retomada na AWS",
   summary: "O Elastic Disaster Recovery mantém os discos do servidor replicados na AWS. A equipe inicia uma instância de recuperação durante um teste ou incidente.",
-  size: [978, 367],
   groups: [
-    boundary("Ambiente local", "zone", [15, 13, 221, 195]),
-    boundary("Região AWS de recuperação", "region", [309, 13, 654, 339], "region"),
-    boundary("Sub-rede de replicação", "zone", [327, 57, 243, 150]),
-    boundary("Rede de recuperação", "zone", [706, 57, 239, 150]),
+    group("on-premises", "Ambiente local", "onprem", ["source"]),
+    group("region", "Região AWS de recuperação", "region", ["replication-subnet", "recovery-network", "drs"]),
+    group("replication-subnet", "Sub-rede de replicação", "logical", ["staging"]),
+    group("recovery-network", "Rede de recuperação", "logical", ["recovery"]),
   ],
   nodes: [
-    resource("source", "instance", "Servidor de pedidos", 31, 111, "Agente de replicação", 193),
-    service("staging", "ebs", "Área de preparação", 346, 111, "Discos replicados no EBS", 205),
-    resource("recovery", "instance", "Instância EC2", 724, 111, "Servidor recuperado", 203),
-    service("drs", "elastic-disaster-recovery", "AWS DRS", 346, 255, "Teste ou recuperação", 205),
+    resource("source", "instance", "Servidor de pedidos", [112, 168], "Agente de replicação", 168),
+    service("staging", "ebs", "Área de preparação", [416, 168], "Discos replicados no EBS", 184),
+    resource("recovery", "instance", "Instância EC2", [720, 168], "Servidor recuperado", 168),
+    service("drs", "elastic-disaster-recovery", "AWS DRS", [416, 424], "Teste ou recuperação", 184),
   ],
   edges: [
-    link("source", "staging", "Replica blocos", { kind: "replication" }),
-    link("staging", "recovery", "Ponto de recuperação", { kind: "replication" }),
-    link("drs", "recovery", "Lança sob demanda", { toSide: "bottom", via: [[825.5, 287.5]], labelAt: [681, 278], kind: "event" }),
+    link("source", "staging", "Replica blocos", { kind: "replication", step: 1 }),
+    link("staging", "recovery", "Ponto de recuperação", { kind: "replication", step: 3 }),
+    link("drs", "recovery", "Lança sob demanda", { kind: "event", route: "hv", labelAt: [592, 424], step: 3 }),
   ],
   lesson: {
     scenario: "Uma distribuidora precisa retomar seu servidor local de pedidos na AWS se o escritório ficar indisponível.",
@@ -355,7 +345,7 @@ const disasterRecovery = {
       { label: "Lançamento de instâncias de recuperação", url: "https://docs.aws.amazon.com/drs/latest/userguide/failback-preparing-failover.html" },
     ],
   },
-};
+});
 
 export const platformDiagrams = {
   ecr: containers,

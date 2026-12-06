@@ -1,0 +1,252 @@
+/* EDN Visual Learning System: arquiteturas, fluxos didáticos e ilustrações conceituais da Biblioteca AWS.
+   As cores dos limites seguem os grupos oficiais de arquitetura AWS (Região, VPC, AZ, sub-redes, Auto Scaling,
+   conta e datacenter). Os textos usam variações com contraste mínimo de 4,5:1 em cada tema. */
+
+/* Diagramas: figura, legenda, etapas e alternativa textual */
+.aws-diagram {
+  container-type: inline-size;
+  --diagram-canvas: light-dark(#fff, #11161d);
+  --diagram-ink: var(--color-text);
+  --diagram-muted: var(--color-text-muted);
+  --diagram-line: light-dark(#3d4a5c, #b4c0ce);
+  --diagram-label-border: light-dark(#c9d1db, #3b4552);
+  --diagram-highlight: var(--color-action);
+  --boundary-account: #cd2264;
+  --boundary-account-text: light-dark(#cd2264, #f07ba7);
+  --boundary-region: #00a4a6;
+  --boundary-region-text: light-dark(#126a9c, #7cc2fd);
+  --boundary-zone: light-dark(#147eba, #4a9fe0);
+  --boundary-vpc: #8c4fff;
+  --boundary-vpc-text: light-dark(#6f36e0, #b49cff);
+  --boundary-public: #7aa116;
+  --boundary-public-fill: light-dark(#f2f6e8, #1e271c);
+  --boundary-public-text: light-dark(#2f6e0e, #a6d65f);
+  --boundary-private: #00a4a6;
+  --boundary-private-fill: light-dark(#e6f6f7, #0f272d);
+  --boundary-private-text: light-dark(#0e6d8f, #5fd4d6);
+  --boundary-autoscaling: #d86613;
+  --boundary-autoscaling-text: light-dark(#b4530c, #f5a35c);
+  --boundary-neutral: #7d8998;
+  --boundary-neutral-text: light-dark(#5a6c86, #b9c3d0);
+  --boundary-lane: light-dark(#eff1f4, #1c222b);
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.aws-diagram figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
+}
+.aws-diagram-caption { flex: 1 1 23rem; display: grid; gap: var(--space-1); min-inline-size: 0; }
+.aws-diagram-caption h3 { font-size: var(--type-h3); }
+.aws-diagram-caption p { max-inline-size: 72ch; }
+.aws-diagram-caption .aws-diagram-kind { color: var(--library-accent); font-size: var(--type-compact); font-weight: 700; }
+.aws-diagram-expand { flex: none; }
+.aws-diagram .aws-diagram-pan { display: none; font-size: var(--type-compact); }
+@container (max-width: 740px) {
+  .aws-diagram .aws-diagram-pan { display: block; }
+}
+.aws-diagram-frame { min-inline-size: 0; min-block-size: .25rem; }
+.aws-diagram-scroll {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--diagram-canvas);
+}
+.aws-diagram-canvas {
+  display: block;
+  max-inline-size: 100%;
+  min-inline-size: min(42rem, 740px);
+  block-size: auto;
+  margin-inline: auto;
+  color: var(--diagram-ink);
+  font-family: var(--font-ui);
+}
+.aws-diagram-canvas text { fill: var(--diagram-ink); font-size: 13px; font-weight: 600; }
+.aws-diagram-canvas .aws-svg-node-subtitle { fill: var(--diagram-muted); font-size: 12px; font-weight: 400; }
+
+/* Limites e agrupamentos */
+.aws-svg-group > rect { fill: none; stroke: var(--boundary-neutral); stroke-width: 1.5; }
+.aws-diagram-canvas .aws-svg-group > text { font-size: 12.5px; font-weight: 650; }
+.aws-svg-group[data-boundary="account"] > rect { stroke: var(--boundary-account); }
+.aws-svg-group[data-boundary="region"] > rect { stroke: var(--boundary-region); stroke-dasharray: 7 4; }
+.aws-svg-group[data-boundary="zone"] > rect { stroke: var(--boundary-zone); stroke-dasharray: 5 4; }
+.aws-svg-group[data-boundary="vpc"] > rect { stroke: var(--boundary-vpc); }
+.aws-svg-group[data-boundary="public"] > rect { fill: var(--boundary-public-fill); stroke: var(--boundary-public); stroke-width: 1; }
+.aws-svg-group[data-boundary="private"] > rect { fill: var(--boundary-private-fill); stroke: var(--boundary-private); stroke-width: 1; }
+.aws-svg-group[data-boundary="autoscaling"] > rect { stroke: var(--boundary-autoscaling); stroke-dasharray: 6 4; }
+.aws-svg-group:is([data-boundary="logical"], [data-boundary="edge"]) > rect { stroke-dasharray: 4 4; }
+.aws-svg-group[data-boundary="lane"] > rect { fill: var(--boundary-lane); stroke: none; }
+.aws-diagram-canvas .aws-svg-group[data-boundary="lane"] > text { fill: var(--diagram-ink); }
+.aws-diagram-canvas .aws-svg-group-label text {
+  fill: var(--boundary-neutral-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  stroke: var(--diagram-canvas);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.aws-diagram-canvas .aws-svg-group-label[data-halo="public"] text { stroke: var(--boundary-public-fill); }
+.aws-diagram-canvas .aws-svg-group-label[data-halo="private"] text { stroke: var(--boundary-private-fill); }
+.aws-diagram-canvas .aws-svg-group-label[data-halo="lane"] text { stroke: var(--boundary-lane); }
+.aws-diagram-canvas .aws-svg-group-label[data-boundary-label="account"] text { fill: var(--boundary-account-text); }
+.aws-diagram-canvas .aws-svg-group-label:is([data-boundary-label="region"], [data-boundary-label="zone"]) text { fill: var(--boundary-region-text); }
+.aws-diagram-canvas .aws-svg-group-label[data-boundary-label="vpc"] text { fill: var(--boundary-vpc-text); }
+.aws-diagram-canvas .aws-svg-group-label[data-boundary-label="public"] text { fill: var(--boundary-public-text); }
+.aws-diagram-canvas .aws-svg-group-label[data-boundary-label="private"] text { fill: var(--boundary-private-text); }
+.aws-diagram-canvas .aws-svg-group-label[data-boundary-label="autoscaling"] text { fill: var(--boundary-autoscaling-text); }
+
+/* Ícones oficiais: a variante escura substitui a clara somente nos ícones gerais que a AWS publica nos dois temas */
+.aws-svg-icon-dark { display: none; }
+:root[data-theme="dark"] .aws-svg-icon-light { display: none; }
+:root[data-theme="dark"] .aws-svg-icon-dark { display: inline; }
+
+/* Conexões, rótulos e etapas */
+.aws-svg-connector path { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.aws-svg-connector[data-edge="event"] path { stroke-dasharray: 4 3.5; }
+.aws-svg-connector[data-edge="replication"] path { stroke-dasharray: 9 4; }
+.aws-svg-arrow { fill: var(--diagram-line); }
+.aws-svg-edge-label rect { fill: var(--diagram-canvas); stroke: var(--diagram-label-border); stroke-width: 1; }
+.aws-diagram-canvas .aws-svg-edge-label text { fill: var(--diagram-muted); font-size: 12px; font-weight: 550; }
+.aws-svg-step circle { fill: var(--diagram-ink); }
+.aws-diagram-canvas .aws-svg-step text { fill: var(--diagram-canvas); font-size: 11px; font-weight: 750; }
+.aws-svg-export-dark, :root[data-theme="dark"] .aws-svg-export-light { display: none; }
+:root[data-theme="dark"] .aws-svg-export-dark { display: block; }
+
+/* Destaque de uma etapa: os demais elementos permanecem visíveis com menor ênfase */
+:is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step) { transition: opacity var(--motion-fast, .15s) ease; }
+.aws-diagram:has([data-diagram-step="1"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="1"]),
+.aws-diagram:has([data-diagram-step="2"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="2"]),
+.aws-diagram:has([data-diagram-step="3"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="3"]),
+.aws-diagram:has([data-diagram-step="4"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="4"]),
+.aws-diagram:has([data-diagram-step="5"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="5"]) {
+  opacity: .2;
+}
+.aws-diagram:has([data-diagram-step="1"]:checked) .aws-svg-connector[data-steps~="1"] path,
+.aws-diagram:has([data-diagram-step="2"]:checked) .aws-svg-connector[data-steps~="2"] path,
+.aws-diagram:has([data-diagram-step="3"]:checked) .aws-svg-connector[data-steps~="3"] path,
+.aws-diagram:has([data-diagram-step="4"]:checked) .aws-svg-connector[data-steps~="4"] path,
+.aws-diagram:has([data-diagram-step="5"]:checked) .aws-svg-connector[data-steps~="5"] path {
+  stroke: var(--diagram-highlight);
+  stroke-width: 2.25;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step) { transition: none; }
+}
+
+.aws-library-page .aws-diagram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aws-library-page .aws-diagram-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-compact);
+}
+.aws-diagram-legend-line { flex: none; inline-size: 1.5rem; border-block-start: 2px solid var(--diagram-line); }
+.aws-diagram-legend-line[data-edge="event"] { border-block-start-style: dotted; }
+.aws-diagram-legend-line[data-edge="replication"] { border-block-start-style: dashed; }
+.aws-diagram-legend-boundary {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: .875rem;
+  border: 1.5px solid var(--boundary-neutral);
+  border-radius: 2px;
+}
+.aws-diagram-legend-boundary[data-boundary="account"] { border-color: var(--boundary-account); }
+.aws-diagram-legend-boundary[data-boundary="region"] { border-color: var(--boundary-region); border-style: dashed; }
+.aws-diagram-legend-boundary[data-boundary="zone"] { border-color: var(--boundary-zone); border-style: dashed; }
+.aws-diagram-legend-boundary[data-boundary="vpc"] { border-color: var(--boundary-vpc); }
+.aws-diagram-legend-boundary[data-boundary="public"] { border-color: var(--boundary-public); background: var(--boundary-public-fill); }
+.aws-diagram-legend-boundary[data-boundary="private"] { border-color: var(--boundary-private); background: var(--boundary-private-fill); }
+.aws-diagram-legend-boundary[data-boundary="autoscaling"] { border-color: var(--boundary-autoscaling); border-style: dashed; }
+.aws-diagram-legend-boundary:is([data-boundary="logical"], [data-boundary="edge"]) { border-style: dashed; }
+
+.aws-diagram-steps { display: grid; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.aws-diagram-steps legend { margin-block-end: var(--space-2); padding: 0; color: var(--color-text); font-weight: 650; }
+.aws-library-page .aws-diagram-step-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.aws-library-page .aws-diagram-step-list li { margin: 0; }
+.aws-diagram-step-list > li, .aws-diagram-step-list label, .aws-diagram-step-all {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  line-height: var(--leading-reading);
+}
+.aws-diagram-step-list > li:not(:has(label)) { grid-template-columns: auto minmax(0, 1fr); }
+.aws-diagram-step-list > li:has(.aws-diagram-step-spacer) {
+  grid-template-columns: 1.125rem auto minmax(0, 1fr);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+}
+.aws-diagram-steps-hint { margin: 0; color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-diagram-step-all { grid-template-columns: auto minmax(0, 1fr); }
+.aws-diagram-step-list label, .aws-diagram-step-all {
+  min-block-size: 44px;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.aws-diagram-step-list label:hover, .aws-diagram-step-all:hover { background: var(--color-surface-hover); }
+.aws-diagram-step-list label:has(:checked), .aws-diagram-step-all:has(:checked) {
+  border-color: var(--diagram-highlight);
+  background: var(--surface-selected, var(--color-surface-hover));
+}
+.aws-diagram-steps input { inline-size: 1.125rem; block-size: 1.125rem; margin: .2em 0 0; accent-color: var(--color-action); }
+.aws-diagram-steps label:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-diagram-step-number {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: var(--type-compact);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.aws-diagram-description summary {
+  display: list-item;
+  width: fit-content;
+  min-block-size: 44px;
+  align-content: center;
+  color: var(--color-action);
+  font-weight: 650;
+  cursor: pointer;
+}
+.aws-diagram-description ul { padding-inline-start: 1.25em; }
+.aws-diagram-description p { margin-block-end: var(--space-2); }
+.aws-diagram-dialog {
+  inline-size: min(calc(100vw - 1rem), 80rem);
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 1rem);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.aws-diagram-dialog::backdrop { background: rgb(13 24 43 / 65%); }
+.aws-diagram-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-3); }
+.aws-diagram-dialog .aws-diagram-canvas { min-inline-size: min(55rem, 980px); }

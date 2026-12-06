@@ -1,26 +1,25 @@
-import { boundary, link, resourceNode as resource, serviceNode as service } from "./graph.js";
+import { diagram, group, link, resource, service } from "./graph.js";
 
-const region = (title, box) => boundary(title, "region", box, "region");
-const vpc = (title, box) => boundary(title, "vpc", box, "vpc");
-
-const route53 = {
+const route53 = diagram({
   title: "Route 53 altera o destino em uma falha regional",
   summary: "O DNS responde com o destino secundário saudável. Depois de resolver o nome, o navegador abre a conexão HTTPS diretamente com esse destino.",
-  size: [968, 433],
-  groups: [region("Região primária", [734, 168, 218, 114]), region("Região secundária", [734, 300, 218, 114])],
+  groups: [
+    group("primary-region", "Região primária", "region", ["primary"]),
+    group("secondary-region", "Região secundária", "region", ["secondary"]),
+  ],
   nodes: [
-    resource("browser", "client", "Navegador", 22, 155, "loja.example", 156),
-    resource("resolver", "internet", "Resolvedor DNS", 277, 73, "Consulta e cache", 192),
-    service("dns", "route-53", "Amazon Route 53", 566, 73, "Zona pública · failover", 201),
-    resource("primary", "alb", "ALB primário", 754, 204, "Sem saúde", 178),
-    resource("secondary", "alb", "ALB secundário", 754, 336, "Saudável", 178),
+    resource("browser", "client", "Navegador", [96, 184], "loja.example", 136),
+    resource("resolver", "internet", "Resolvedor DNS", [336, 184], "Consulta e cache"),
+    service("dns", "route-53", "Amazon Route 53", [592, 184], "Zona pública · failover", 176),
+    resource("primary", "alb", "ALB primário", [872, 184], "Sem saúde"),
+    resource("secondary", "alb", "ALB secundário", [872, 440], "Saudável"),
   ],
   edges: [
-    link("browser", "resolver", "Consulta DNS", { kind: "event", fromSide: "top", via: [[100, 105.5]] }),
-    link("resolver", "dns", "Consulta à zona", { kind: "event" }),
-    link("dns", "resolver", "Resposta: destino secundário", { kind: "event", fromSide: "top", toSide: "top", via: [[666.5, 48], [373, 48]] }),
-    link("primary", "dns", "Saúde do alvo", { kind: "event", fromSide: "left", toSide: "bottom", via: [[666.5, 236.5]], labelAt: [613, 202] }),
-    link("browser", "secondary", "HTTPS após resolução DNS", { fromSide: "bottom", via: [[100, 368.5]] }),
+    link("browser", "resolver", "Consulta DNS", { kind: "event", step: 2 }),
+    link("resolver", "dns", "Consulta à zona", { kind: "event", step: 2 }),
+    link("dns", "resolver", "Resposta: destino secundário", { kind: "event", fromSide: "top", toSide: "top", via: [[592, 72], [336, 72]], step: 2 }),
+    link("primary", "dns", "Saúde do alvo", { kind: "event", step: 1 }),
+    link("browser", "secondary", "HTTPS após resolução DNS", { route: "vh", step: 3 }),
   ],
   lesson: {
     scenario: "Uma loja mantém o mesmo domínio para o site primário e para a aplicação de recuperação em outra Região.",
@@ -36,27 +35,26 @@ const route53 = {
       { label: "Saúde dos alvos de registros alias", url: "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html" },
     ],
   },
-};
+});
 
-const accelerator = {
+const accelerator = diagram({
   title: "Entrada anycast para um jogo global",
   summary: "O acelerador padrão recebe UDP em IPs estáticos anycast e usa a rede global da AWS para alcançar endpoints regionais.",
-  size: [934, 350],
   groups: [
-    boundary("Borda da rede AWS", "control", [284, 85, 261, 159]),
-    region("Região A", [692, 34, 227, 119]),
-    region("Região B", [692, 194, 227, 119]),
+    group("edge-network", "Borda da rede AWS", "edge", ["edge"]),
+    group("region-a", "Região A", "region", ["nlb-a"]),
+    group("region-b", "Região B", "region", ["nlb-b"]),
   ],
   nodes: [
-    resource("player", "users", "Jogadores", 18, 144, "Cliente do jogo", 160),
-    service("edge", "global-accelerator", "Global Accelerator", 303, 144, "IPs estáticos anycast", 223),
-    resource("nlb-a", "app", "Endpoint NLB A", 714, 75, "Servidor de jogo A", 185),
-    resource("nlb-b", "app", "Endpoint NLB B", 714, 235, "Servidor de jogo B", 185),
+    resource("player", "users", "Jogadores", [96, 232], "Cliente do jogo", 136),
+    service("edge", "global-accelerator", "Global Accelerator", [352, 232], "IPs estáticos anycast", 176),
+    resource("nlb-a", "app", "Endpoint NLB A", [736, 112], "Servidor de jogo A", 168),
+    resource("nlb-b", "app", "Endpoint NLB B", [736, 352], "Servidor de jogo B", 168),
   ],
   edges: [
-    link("player", "edge", "UDP ao IP fixo"),
-    link("edge", "nlb-a", "Rede global AWS", { via: [[614, 176.5], [614, 107.5]] }),
-    link("edge", "nlb-b", "Outro destino elegível", { fromSide: "bottom", via: [[414.5, 267.5]], labelAt: [557, 257] }),
+    link("player", "edge", "UDP ao IP fixo", { step: 1 }),
+    link("edge", "nlb-a", "Rede global AWS", { middle: 488, labelAt: [576, 112], step: 2 }),
+    link("edge", "nlb-b", "Outro destino elegível", { middle: 488, labelAt: [576, 352], labelWidth: 112, step: 2 }),
   ],
   lesson: {
     scenario: "Um jogo recebe conexões UDP em duas Regiões e precisa manter estáveis os endereços conhecidos pelos jogadores.",
@@ -69,23 +67,25 @@ const accelerator = {
     limits: ["As duas setas regionais indicam destinos possíveis para conexões, sem duplicar pacotes.", "O acelerador não armazena respostas em cache nem preserva o estado de uma partida se o servidor falhar."],
     sources: [{ label: "Endpoints e IPs estáticos do Global Accelerator", url: "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html" }],
   },
-};
+});
 
-const privateLink = {
+const privateLink = diagram({
   title: "Uma aplicação lê um segredo por um endpoint privado",
   summary: "A instância acessa a API do Secrets Manager pela interface de rede do endpoint na VPC. O caminho dispensa um internet gateway ou NAT para essa chamada.",
-  size: [930, 256],
   groups: [
-    region("Região AWS", [14, 12, 901, 228]),
-    vpc("VPC da aplicação", [34, 53, 568, 172]),
-    boundary("Sub-rede privada", "private", [49, 92, 538, 119], "private-subnet"),
+    group("region", "Região AWS", "region", ["vpc", "secrets"]),
+    group("vpc", "VPC da aplicação", "vpc", ["subnet"]),
+    group("subnet", "Sub-rede privada", "private", ["app", "endpoint"]),
   ],
   nodes: [
-    resource("app", "instance", "Aplicação em EC2", 68, 131, "Sem IP público", 183),
-    service("endpoint", "privatelink", "Endpoint de interface", 362, 131, "ENI com IP privado", 209),
-    service("secrets", "secrets-manager", "AWS Secrets Manager", 687, 131, "API regional", 213),
+    resource("app", "instance", "Aplicação em EC2", [128, 136], "Sem IP público", 168),
+    service("endpoint", "privatelink", "Endpoint de interface", [376, 136], "ENI com IP privado", 168),
+    service("secrets", "secrets-manager", "AWS Secrets Manager", [688, 136], "API regional", 168),
   ],
-  edges: [link("app", "endpoint", "HTTPS"), link("endpoint", "secrets", "AWS PrivateLink")],
+  edges: [
+    link("app", "endpoint", "HTTPS", { step: 2 }),
+    link("endpoint", "secrets", "AWS PrivateLink", { step: 2 }),
+  ],
   lesson: {
     scenario: "A aplicação em uma sub-rede privada precisa recuperar a senha do banco no Secrets Manager sem passar pela internet pública.",
     steps: [
@@ -97,27 +97,26 @@ const privateLink = {
     limits: ["O endpoint oferece conectividade a um serviço específico. O security group precisa permitir a conexão, e o papel IAM da aplicação ainda deve autorizar a chamada."],
     sources: [{ label: "Usar um endpoint de VPC para o Secrets Manager", url: "https://docs.aws.amazon.com/secretsmanager/latest/userguide/vpc-endpoint-overview.html" }],
   },
-};
+});
 
-const transitGateway = {
+const transitGateway = diagram({
   title: "VPCs de equipes usam uma saída compartilhada ao escritório",
   summary: "Os anexos ligam cada VPC e a VPN a um roteador regional. As tabelas do Transit Gateway permitem o caminho de ida e volta ao escritório sem abrir comunicação entre as equipes.",
-  size: [1115, 434],
-  groups: [region("Região AWS", [14, 12, 852, 404])],
+  groups: [group("region", "Região AWS", "region", ["team-a", "team-b", "team-c", "hub", "vpn"])],
   nodes: [
-    service("team-a", "vpc", "VPC de vendas", 42, 86, "10.10.0.0/16", 192),
-    service("team-b", "vpc", "VPC de operações", 42, 185, "10.20.0.0/16", 192),
-    service("team-c", "vpc", "VPC de suporte", 42, 284, "10.30.0.0/16", 192),
-    service("hub", "transit-gateway", "AWS Transit Gateway", 389, 185, "Tabelas de rotas", 218),
-    service("vpn", "site-to-site-vpn", "Site-to-Site VPN", 686, 185, "Túneis IPsec", 165),
-    resource("office", "data-center", "Escritório", 938, 185, "172.16.0.0/16", 158),
+    service("team-a", "vpc", "VPC de vendas", [112, 112], "10.10.0.0/16"),
+    service("team-b", "vpc", "VPC de operações", [112, 304], "10.20.0.0/16"),
+    service("team-c", "vpc", "VPC de suporte", [112, 496], "10.30.0.0/16"),
+    service("hub", "transit-gateway", "AWS Transit Gateway", [400, 304], "Tabelas de rotas", 168),
+    service("vpn", "site-to-site-vpn", "Site-to-Site VPN", [640, 304], "Túneis IPsec"),
+    resource("office", "data-center", "Escritório", [896, 304], "172.16.0.0/16"),
   ],
   edges: [
-    link("team-a", "hub", "Anexo da VPC A", { both: true, toSide: "top", via: [[498, 118.5]] }),
-    link("team-b", "hub", "Anexo da VPC B", { both: true }),
-    link("team-c", "hub", "Anexo da VPC C", { both: true, toSide: "bottom", via: [[498, 316.5]] }),
-    link("hub", "vpn", "Anexo VPN", { both: true }),
-    link("vpn", "office", "IPsec", { both: true }),
+    link("team-a", "hub", "Anexo da VPC A", { both: true, route: "hv", labelAt: [256, 112], step: 1 }),
+    link("team-b", "hub", "Anexo da VPC B", { both: true, step: 1 }),
+    link("team-c", "hub", "Anexo da VPC C", { both: true, route: "hv", labelAt: [256, 496], step: 1 }),
+    link("hub", "vpn", "Anexo VPN", { both: true, step: 2 }),
+    link("vpn", "office", "IPsec", { both: true, step: 2 }),
   ],
   lesson: {
     scenario: "Três equipes precisam consultar um sistema na rede do escritório. Cada equipe usa sua própria VPC e deve ficar isolada das demais.",
@@ -130,37 +129,36 @@ const transitGateway = {
     limits: ["Esse desenho omite as sub-redes usadas pelos anexos e os detalhes da configuração dos túneis. Regras de segurança ainda precisam permitir o tráfego desejado.", "Os prefixos do exemplo não se sobrepõem. As tabelas de ida e retorno devem ser configuradas conforme a segmentação desejada."],
     sources: [{ label: "Anexos e roteamento no Transit Gateway", url: "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html" }],
   },
-};
+});
 
-const findings = {
+const findings = diagram({
   title: "Da detecção à triagem de exposições",
   summary: "A equipe recebe sinais de ameaças, vulnerabilidades, dados sensíveis e postura. O Security Hub correlaciona os sinais disponíveis para indicar exposições que merecem atenção.",
   type: "process",
-  size: [1017, 513],
   groups: [
-    boundary("Recursos monitorados", "lane", [14, 16, 226, 481]),
-    boundary("Serviços que geram achados", "lane", [324, 16, 237, 481]),
+    group("sources", "Recursos monitorados", "lane", ["activity", "packages", "objects", "configuration"]),
+    group("detectors", "Serviços que geram achados", "lane", ["guardduty", "inspector", "macie", "cspm"]),
   ],
   nodes: [
-    resource("activity", "logs", "Atividade da conta", 31, 68, "Ex.: consultas DNS", 192),
-    resource("packages", "instance", "Aplicação em EC2", 31, 180, "Pacotes instalados", 192),
-    resource("objects", "s3-bucket", "Bucket S3", 31, 292, "Documentos", 192),
-    resource("configuration", "app", "Recursos AWS", 31, 404, "Configurações", 192),
-    service("guardduty", "guardduty", "Amazon GuardDuty", 343, 68, "Ameaças", 198),
-    service("inspector", "inspector", "Amazon Inspector", 343, 180, "Vulnerabilidades", 198),
-    service("macie", "macie", "Amazon Macie", 343, 292, "Dados sensíveis", 198),
-    service("cspm", "security-hub", "Security Hub CSPM", 343, 404, "Controles de postura", 198),
-    service("hub", "security-hub", "AWS Security Hub", 765, 180, "Correlação e triagem", 190),
+    resource("activity", "logs", "Atividade da conta", [112, 104], "Ex.: consultas DNS", 168),
+    resource("packages", "instance", "Aplicação em EC2", [112, 264], "Pacotes instalados", 168),
+    resource("objects", "s3-bucket", "Bucket S3", [112, 424], "Documentos", 168),
+    resource("configuration", "app", "Recursos AWS", [112, 584], "Configurações", 168),
+    service("guardduty", "guardduty", "Amazon GuardDuty", [392, 104], "Ameaças", 168),
+    service("inspector", "inspector", "Amazon Inspector", [392, 264], "Vulnerabilidades", 168),
+    service("macie", "macie", "Amazon Macie", [392, 424], "Dados sensíveis", 168),
+    service("cspm", "security-hub", "Security Hub CSPM", [392, 584], "Controles de postura", 168),
+    service("hub", "security-hub", "AWS Security Hub", [760, 344], "Correlação e triagem", 168),
   ],
   edges: [
-    link("activity", "guardduty", "Sinais"),
-    link("packages", "inspector", "Varredura"),
-    link("objects", "macie", "Classificação"),
-    link("configuration", "cspm", "Avaliação"),
-    link("guardduty", "hub", "Achado de ameaça", { kind: "event", toSide: "top", via: [[860, 100.5]] }),
-    link("inspector", "hub", "Achado de pacote", { kind: "event" }),
-    link("macie", "hub", "Achado de dados", { kind: "event", toSide: "bottom", via: [[860, 324.5]] }),
-    link("cspm", "hub", "Achado de postura", { kind: "event", toSide: "right", via: [[985, 436.5], [985, 212.5]] }),
+    link("activity", "guardduty", "Sinais", { step: 1 }),
+    link("packages", "inspector", "Varredura", { step: 1 }),
+    link("objects", "macie", "Classificação", { step: 1 }),
+    link("configuration", "cspm", "Avaliação", { step: 2 }),
+    link("guardduty", "hub", "Achado de ameaça", { kind: "event", route: "hv", labelAt: [592, 104], step: 2 }),
+    link("inspector", "hub", "Achado de pacote", { kind: "event", toOffset: -12, middle: 640, labelAt: [552, 264], step: 2 }),
+    link("macie", "hub", "Achado de dados", { kind: "event", toOffset: 12, middle: 656, labelAt: [552, 424], step: 2 }),
+    link("cspm", "hub", "Achado de postura", { kind: "event", route: "hv", labelAt: [592, 584], step: 2 }),
   ],
   focus: {
     guardduty: "O GuardDuty analisa sinais de atividade, como consultas DNS do Route 53 Resolver, e gera achados de possíveis ameaças.",
@@ -184,25 +182,27 @@ const findings = {
       { label: "Descoberta de dados sensíveis com Amazon Macie", url: "https://docs.aws.amazon.com/macie/latest/user/data-classification.html" },
     ],
   },
-};
+});
 
-const edgeProtection = {
+const edgeProtection = diagram({
   title: "Proteção de borda para a página de login",
   summary: "O Shield Standard atua contra DDoS de rede e transporte. Na mesma distribuição, o AWS WAF avalia requisições web com regras configuradas pela loja.",
-  size: [974, 366],
-  groups: [boundary("Borda da rede AWS", "control", [182, 19, 567, 329]), region("Região da aplicação", [770, 95, 188, 126])],
+  groups: [
+    group("edge-network", "Borda da rede AWS", "edge", ["shield", "distribution", "waf"]),
+    group("region", "Região da aplicação", "region", ["origin"]),
+  ],
   nodes: [
-    resource("browser", "client", "Clientes web", 16, 137, "Navegadores", 142),
-    service("distribution", "cloudfront", "Amazon CloudFront", 378, 137, "Distribuição", 196),
-    resource("origin", "alb", "ALB da loja", 784, 137, "Origem HTTPS", 159),
-    service("shield", "shield", "AWS Shield Standard", 205, 52, "Proteção automática", 207),
-    service("waf", "waf", "AWS WAF", 524, 251, "ACL web · /login", 183),
+    resource("browser", "client", "Clientes web", [96, 304], "Navegadores", 136),
+    service("distribution", "cloudfront", "Amazon CloudFront", [376, 304], "Distribuição", 168),
+    resource("origin", "alb", "ALB da loja", [704, 304], "Origem HTTPS"),
+    service("shield", "shield", "AWS Shield Standard", [376, 96], "Proteção automática", 168),
+    service("waf", "waf", "AWS WAF", [376, 504], "ACL web · /login", 168),
   ],
   edges: [
-    link("browser", "distribution", "HTTPS"),
-    link("distribution", "origin", "HTTPS permitido"),
-    link("shield", "distribution", "Mitigação de DDoS", { kind: "event", toSide: "top", via: [[476, 84.5]], labelAt: [498, 75] }),
-    link("waf", "distribution", "ACL web associada", { kind: "event", fromSide: "left", toSide: "bottom", via: [[476, 283.5]], labelAt: [555, 236] }),
+    link("browser", "distribution", "HTTPS", { step: 1 }),
+    link("distribution", "origin", "HTTPS permitido", { step: 3 }),
+    link("shield", "distribution", "Mitigação de DDoS", { kind: "event", step: 1 }),
+    link("waf", "distribution", "ACL web associada", { kind: "event", step: 2 }),
   ],
   focus: {
     shield: "O Shield Standard protege automaticamente a distribuição contra ataques DDoS comuns de rede e transporte. O Shield Advanced acrescenta proteções para recursos elegíveis e requer assinatura.",
@@ -223,7 +223,7 @@ const edgeProtection = {
       { label: "Usar AWS WAF com CloudFront", url: "https://docs.aws.amazon.com/waf/latest/developerguide/cloudfront-features.html" },
     ],
   },
-};
+});
 
 export const networkDiagrams = {
   "route-53": route53,

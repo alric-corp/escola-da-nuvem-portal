@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 
 ICON_DIR = "assets/aws-icons"
-FAMILIES = ("categories", "services", "resources", "groups")
-MEMBER_FAMILY = ("Category-Icons", "Architecture-Service-Icons", "Resource-Icons", "Architecture-Group-Icons")
+FAMILIES = ("categories", "services", "resources", "resources-dark", "groups")
+MEMBER_FAMILY = ("Category-Icons", "Architecture-Service-Icons", "Resource-Icons", "Resource-Icons", "Architecture-Group-Icons")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SVG = "{http://www.w3.org/2000/svg}"
 SVG_ELEMENTS = frozenset("svg g title desc rect path defs clipPath text tspan circle ellipse line polyline polygon".split())
