@@ -203,13 +203,20 @@ async function capture(browser, origin, prefix, target, variantName, out) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await context.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
-  if (variant.zoom !== 1) {
-    const cdp = await context.newCDPSession(page);
+  // O Chromium pode trocar o processo da página na navegação e perder a fonte ampliada: aplica antes e depois
+  // da navegação e espera a fonte-raiz chegar ao tamanho pedido.
+  const fontSizes = { fontSizes: { standard: 16 * variant.zoom, fixed: 13 * variant.zoom } };
+  const cdp = variant.zoom !== 1 ? await context.newCDPSession(page) : null;
+  if (cdp) {
     await cdp.send("Page.enable");
-    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * variant.zoom, fixed: 13 * variant.zoom } });
+    await cdp.send("Page.setFontSizes", fontSizes);
   }
   await page.goto(origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: target.route }));
   await page.locator("h1").first().waitFor();
+  if (cdp) {
+    await cdp.send("Page.setFontSizes", fontSizes);
+    await page.waitForFunction((size) => getComputedStyle(document.documentElement).fontSize === `${size}px`, 16 * variant.zoom);
+  }
   await page.waitForLoadState("networkidle");
   if (variant.appearance) await page.selectOption("#appearance", variant.appearance);
   await page.evaluate(() => document.fonts.ready);
@@ -217,12 +224,21 @@ async function capture(browser, origin, prefix, target, variantName, out) {
   const folder = path.join(out, target.name);
   await mkdir(folder, { recursive: true });
   const shots = [];
-  if (args.full) {
+  // Mede antes das capturas: a captura de página inteira restaura a fonte padrão do Chromium.
+  const metrics = await page.evaluate(measure);
+  const restoreFont = async () => {
+    if (!cdp) return;
+    await cdp.send("Page.setFontSizes", fontSizes);
+    await page.waitForFunction((size) => getComputedStyle(document.documentElement).fontSize === `${size}px`, 16 * variant.zoom);
+  };
+  // A captura de página inteira restaura a fonte padrão; com texto ampliado, valem a primeira tela e as regiões.
+  if (args.full && variant.zoom === 1) {
     const file = path.join(folder, `${variantName}-pagina.jpg`);
     await page.screenshot({ path: file, fullPage: true, type: "jpeg", quality: 70 });
     shots.push(file);
   }
   for (const [region, selector] of regions) {
+    await restoreFont();
     if (region === "dobra") {
       const file = path.join(folder, `${variantName}-dobra.png`);
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -238,7 +254,6 @@ async function capture(browser, origin, prefix, target, variantName, out) {
     if (spread < 2) errors.push(`Captura uniforme: ${file} (desvio ${spread.toFixed(3)})`);
     shots.push(file);
   }
-  const metrics = await page.evaluate(measure);
   await context.close();
   return { target: target.name, variant: variantName, metrics, errors, shots };
 }

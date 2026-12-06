@@ -23,7 +23,7 @@ A auditoria encontrou limites com significado trocado. "Datacenter local", "Escr
 
 **Nós.** O ícone oficial de 48 px fica sobre o título e o subtítulo, sem cartão. Os ícones gerais (pessoas, cliente, aplicação, documento, disco, internet, logs e prédio) usam a variante oficial Dark no tema escuro. As oito variantes vêm do mesmo pacote e passam pela mesma verificação de origem e SHA-256.
 
-**Conexões.** Rotas ortogonais com cantos suaves partem dos lados do ícone. Linha contínua indica o caminho principal, pontilhada indica evento, consulta ou controle, e tracejada indica replicação ou contingência. Os rótulos ficam em pílulas. Um número na pílula liga a conexão à etapa do roteiro.
+**Conexões.** Rotas ortogonais com cantos suaves partem dos lados do ícone. Linha contínua indica o caminho principal, pontilhada indica evento, consulta ou controle, e tracejada indica replicação ou contingência. A V4 substituiu essa convenção por tipos semânticos de conexão; veja [biblioteca-aws-visual-v4.md](biblioteca-aws-visual-v4.md). Os rótulos ficam em pílulas. Um número na pílula liga a conexão à etapa do roteiro.
 
 **Fluxos didáticos.** Cada participante tem um papel. Serviço e recurso AWS usam o ícone oficial sem moldura. Pessoa usa círculo, sistema usa quadrado arredondado, dado usa a forma de documento e ação usa contorno tracejado. Evento usa hexágono azul, decisão usa losango âmbar, falha usa octógono vermelho e resultado usa círculo verde. Os pictogramas são desenhos originais no traço dos ícones do Design System. Quando o texto não identifica o serviço, como "Balanceador", o pictograma continua genérico. As etapas textuais formam um trilho numerado, e os exemplos prioritários mostram os serviços de cada etapa.
 
