@@ -2,7 +2,8 @@
 
 A referência é a release ATIVA, lida agora no domínio público: ponteiro na raiz e manifesto público da release. A
 comparação usa o núcleo do manifesto sem o SHA de origem. Esse núcleo cobre arquivos (SHA-256 de cada byte),
-config.json gerado das variables do environment, builder, dependências da raiz e contrato da API.
+config.json gerado das variables do environment, builder, dependências da raiz e contrato da API. O HTML raiz
+(pointer.html, fora de `files`) é comparado sem a identidade versionada da release.
 
 O modo de certificação do PR integrado (CERTIFICATION, vindo do gate) limita o que pode ser publicado:
 
@@ -19,7 +20,7 @@ Disparos manuais sempre publicam: os procedimentos de recuperação, publicaçã
 import json
 
 from frontend_release import (RELEASE_ID_RE, RELEASES_PREFIX, SHA_RE, ReleaseError, manifest_problems, pointer_release,
-                              smoke_problems, validate_public_origin)
+                              sha256_hex, smoke_problems, validate_public_origin)
 
 PUBLISH, NO_DEPLOY, REFUSED = "PUBLISH", "NO_DEPLOY", "REFUSED"
 FULL_CI, DOCS_ONLY = "FULL_CI", "DOCS_ONLY"
@@ -39,8 +40,22 @@ def _unproven(certification: str, reason: str) -> tuple:
     return PUBLISH, [reason]
 
 
-def decide(env: dict, built: dict, fetch, github_get) -> tuple:
-    """(decisão, motivos). fetch(url) -> (status, headers, corpo); github_get(path) -> (status, JSON)."""
+def canonical_pointer(pointer: bytes, release_id: str) -> bytes:
+    """index.html publicado sem a identidade versionada que o builder injeta (meta e caminhos releases/<id>/).
+
+    O HTML raiz não está em `files`: a comparação do conteúdo da raiz é feita por aqui. O id é substituído inteiro,
+    em todas as ocorrências; qualquer outra diferença de bytes continua diferença.
+    """
+    if not RELEASE_ID_RE.fullmatch(release_id or "") or pointer.count(release_id.encode()) < 2:
+        raise ReleaseError("Ponteiro sem a identidade da release.")
+    return pointer.replace(release_id.encode(), b"<release>")
+
+
+def decide(env: dict, built: dict, fetch, github_get, built_pointer: bytes = b"") -> tuple:
+    """(decisão, motivos). fetch(url) -> (status, headers, corpo); github_get(path) -> (status, JSON).
+
+    built_pointer: bytes do pointer.html construído; sem eles não há prova de equivalência do HTML raiz.
+    """
     if env.get("GITHUB_EVENT_NAME") != "push" or env.get("OPERATION") != "deploy":
         return PUBLISH, ["operação manual ou não automática: a publicação segue o operador"]
     certification = env.get("CERTIFICATION", "")
@@ -67,6 +82,19 @@ def decide(env: dict, built: dict, fetch, github_get) -> tuple:
         if status != 200 or not isinstance(compare, dict) or compare.get("status") not in ("ahead", "identical"):
             return _unproven(certification, f"a origem da release ativa ({source[:12]}) não é ancestral comprovada deste commit")
         different = [key for key in EQUIVALENCE_KEYS if core(active)[key] != core(built)[key]]
+        # HTML raiz: o ponteiro ativo precisa ser o atestado pelo manifesto e o servido na raiz e em /index.html; o
+        # construído precisa ser o descrito pelo manifesto construído. Sem a identidade versionada, os dois são iguais.
+        status, _, active_pointer = fetch(f"{origin}/{RELEASES_PREFIX}{active_id}/pointer.html")
+        if status != 200 or sha256_hex(active_pointer) != active["pointer"].get("sha256"):
+            return _unproven(certification, f"ponteiro da release ativa {active_id} ilegível ou diferente do manifesto")
+        for path in ("/", "/index.html"):
+            status, _, served_root = fetch(f"{origin}{path}")
+            if status != 200 or served_root != active_pointer:
+                return _unproven(certification, f"{path} servido difere do ponteiro atestado da release ativa {active_id}")
+        if sha256_hex(built_pointer) != built["pointer"].get("sha256"):
+            return _unproven(certification, "ponteiro construído ausente ou diferente do manifesto construído")
+        if canonical_pointer(active_pointer, active_id) != canonical_pointer(built_pointer, built["release_id"]):
+            different.append("index.html")
         if different:
             return _unproven(certification, f"conteúdo publicável difere da release ativa {active_id}: {', '.join(different)}")
         # Mesmo conteúdo descrito: confere os bytes servidos (relê o ponteiro e cada arquivo) antes de não publicar.

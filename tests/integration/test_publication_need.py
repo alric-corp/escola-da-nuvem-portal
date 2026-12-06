@@ -8,7 +8,7 @@ from pathlib import Path
 
 from release_fixtures import REPO, SHA, load_script
 import frontend_release as fr
-from publication_need import EQUIVALENCE_KEYS, NO_DEPLOY, PUBLISH, REFUSED, decide
+from publication_need import EQUIVALENCE_KEYS, NO_DEPLOY, PUBLISH, REFUSED, canonical_pointer, decide as _decide
 from test_frontend_release_head import AUTOMATIC, Run, load_workflow
 from release_fixtures import FakeGitHub
 
@@ -17,29 +17,47 @@ ACTIVE_SHA = "a1" * 20
 API = {"routes": ["GET /me"], "openapi_sha256": "0" * 64}
 
 
-ASSETS = {}
+ASSETS, POINTERS = {}, {}
+INDEX = ('<!doctype html><html><head><title>{title}</title><link rel="icon" href="logo.png" />'
+         '<link rel="stylesheet" href="styles.css" /><script src="app.js" type="module"></script></head><body></body></html>')
 
 
-def manifest(source_sha, app=b"console.log(1)", config=b'{"apiUrl": "https://api.example.test"}', builder="b" * 64):
-    assets = {"index.html": b"<html><head></head><body></body></html>", "app.js": app, "config.json": config, "logo.png": b"png"}
+def manifest(source_sha, app=b"console.log(1)", config=b'{"apiUrl": "https://api.example.test"}', builder="b" * 64, title="Portal"):
+    """Release moderna com ponteiro real (make_pointer), como o build: o HTML raiz fica fora de files."""
+    assets = {"app.js": app, "config.json": config, "logo.png": b"png", "styles.css": b"body{}"}
     ASSETS[source_sha] = assets
     core = fr.manifest_core("modern", source_sha, assets, builder, API)
     rid, digest = fr.release_id_for(core)
-    return dict(core, release_id=rid, content_digest=digest, pointer={"sha256": "c" * 64, "md5": "d" * 32, "size": 1})
+    pointer = fr.make_pointer(INDEX.format(title=title).encode(), rid, assets)
+    POINTERS[rid] = pointer
+    return dict(core, release_id=rid, content_digest=digest,
+                pointer={"sha256": fr.sha256_hex(pointer), "md5": fr.md5_hex(pointer), "size": len(pointer)})
+
+
+def decide(env, built, fetch, get, pointer=None):
+    """decide() com o pointer.html construído do próprio build (ou o informado)."""
+    return _decide(env, built, fetch, get, POINTERS.get(built.get("release_id"), b"") if pointer is None else pointer)
 
 
 class Public:
     """Domínio público simulado: raiz com o ponteiro da release ativa e o manifesto dela."""
 
-    def __init__(self, active, root_status=200, manifest_status=200, raw=None, damaged=()):
+    def __init__(self, active, root_status=200, manifest_status=200, raw=None, damaged=(), root=None, index=None, pointer=None):
         self.active, self.root_status, self.manifest_status, self.raw, self.urls = active, root_status, manifest_status, raw, []
         self.damaged = set(damaged)
+        attested = POINTERS[active["release_id"]]
+        self.pointer = attested if pointer is None else pointer
+        self.root = self.pointer if root is None else root
+        self.index = self.pointer if index is None else index
 
     def __call__(self, url):
         self.urls.append(url)
         if url == f"{ORIGIN}/":
-            body = f'<html><head><meta name="portal-release" content="{self.active["release_id"]}" /></head></html>'.encode()
-            return self.root_status, {}, body
+            return self.root_status, {}, self.root
+        if url == f"{ORIGIN}/index.html":
+            return 200, {}, self.index
+        if url == f"{ORIGIN}/releases/{self.active['release_id']}/pointer.html":
+            return 200, {}, self.pointer
         if url == f"{ORIGIN}/releases/{self.active['release_id']}/manifest.json":
             return self.manifest_status, {}, self.raw if self.raw is not None else json.dumps(self.active).encode()
         prefix = f"{ORIGIN}/releases/{self.active['release_id']}/"
@@ -90,6 +108,51 @@ class DecisionTests(unittest.TestCase):
         self.assertIn("FULL_CI", " ".join(reasons), "a recusa diz como recuperar")
         # A recuperação não fica oculta: um commit com FULL_CI (que testa a árvore inteira) publica a pendência.
         self.assertEqual(decide(env(CERTIFICATION="FULL_CI"), built, Public(active), compare())[0], PUBLISH)
+
+    def test_root_html_change_is_publishable_content(self):
+        # O HTML raiz não está em files: só o ponteiro canônico revela a mudança (título diferente, mesmos assets).
+        active, built = manifest(ACTIVE_SHA, title="Portal"), manifest(SHA, title="Portal novo")
+        self.assertEqual({k: v for k, v in active.items() if k in EQUIVALENCE_KEYS}, {k: v for k, v in built.items() if k in EQUIVALENCE_KEYS})
+        for certification, expected in (("FULL_CI", PUBLISH), ("DOCS_ONLY", REFUSED)):
+            with self.subTest(certification=certification):
+                decision, reasons = decide(env(CERTIFICATION=certification), built, Public(active), compare())
+                self.assertEqual(decision, expected)
+                self.assertIn("index.html", " ".join(reasons))
+
+    def test_served_root_must_be_the_attested_pointer(self):
+        active, built = manifest(ACTIVE_SHA), manifest(SHA)
+        forged = POINTERS[active["release_id"]].replace(b"<title>Portal</title>", b"<title>Outro</title>")
+        for label, public in (("raiz divergente", Public(active, root=forged)), ("index.html divergente", Public(active, index=forged)),
+                              ("pointer.html diferente do manifesto", Public(active, pointer=forged, root=forged, index=forged))):
+            for certification, expected in (("FULL_CI", PUBLISH), ("DOCS_ONLY", REFUSED)):
+                with self.subTest(label=label, certification=certification):
+                    self.assertEqual(decide(env(CERTIFICATION=certification), built, public, compare())[0], expected)
+        # Ponteiro servido (raiz, /index.html e pointer.html) com o HTML do build, mas o manifesto ativo atesta outro HTML:
+        # só a conferência com o sha256 do manifesto revela que o conteúdo ativo certificado não é o servido.
+        old = manifest(ACTIVE_SHA, title="Antigo")
+        mimic = POINTERS[built["release_id"]].replace(built["release_id"].encode(), old["release_id"].encode())
+        for certification, expected in (("FULL_CI", PUBLISH), ("DOCS_ONLY", REFUSED)):
+            with self.subTest(label="ponteiro servido sem atestado", certification=certification):
+                public = Public(old, pointer=mimic, root=mimic, index=mimic)
+                self.assertEqual(decide(env(CERTIFICATION=certification), built, public, compare())[0], expected)
+        # Fixtures próprias (outro conteúdo): o id da release depende do núcleo, e ids iguais compartilhariam o ponteiro.
+        current = manifest(ACTIVE_SHA, app=b"ponteiro-atestado")
+        changed = manifest(SHA, app=b"ponteiro-atestado", title="Novo")
+        lying = POINTERS[current["release_id"]].replace(current["release_id"].encode(), changed["release_id"].encode())
+        self.assertEqual(decide(env(CERTIFICATION="DOCS_ONLY"), changed, Public(current), compare(), lying)[0], REFUSED,
+                         "o ponteiro informado precisa ser o atestado pelo manifesto construído")
+        for pointer in (b"", POINTERS[built["release_id"]] + b" "):
+            with self.subTest(pointer=pointer[:10]):
+                self.assertEqual(decide(env(CERTIFICATION="FULL_CI"), built, Public(active), compare(), pointer)[0], PUBLISH)
+
+    def test_canonical_pointer_replaces_only_the_release_identity(self):
+        active = manifest(ACTIVE_SHA)
+        pointer = POINTERS[active["release_id"]]
+        canonical = canonical_pointer(pointer, active["release_id"])
+        self.assertNotIn(active["release_id"].encode(), canonical)
+        self.assertEqual(canonical.count(b"<release>"), pointer.count(active["release_id"].encode()))
+        with self.assertRaises(fr.ReleaseError):
+            canonical_pointer(b"<html></html>", active["release_id"])
 
     def test_damaged_served_bytes_republish_the_same_certified_content(self):
         active, built = manifest(ACTIVE_SHA), manifest(SHA)
@@ -159,6 +222,7 @@ class DecisionTests(unittest.TestCase):
     def test_legacy_flat_root_publishes(self):
         def flat(url):
             return 200, {}, b"<html><head></head></html>"
+        manifest(ACTIVE_SHA)
         self.assertEqual(decide(env(CERTIFICATION="FULL_CI"), manifest(SHA), flat, compare())[0], PUBLISH)
         self.assertEqual(decide(env(), manifest(SHA), flat, compare())[0], REFUSED)
 
@@ -166,7 +230,9 @@ class DecisionTests(unittest.TestCase):
         cli = load_script("check-publication-need")
         with tempfile.TemporaryDirectory() as tmp:
             release = Path(tmp)
-            (release / "manifest.json").write_text(json.dumps(manifest(SHA)), encoding="utf-8")
+            built = manifest(SHA)
+            (release / "manifest.json").write_text(json.dumps(built), encoding="utf-8")
+            (release / "pointer.html").write_bytes(POINTERS[built["release_id"]])
             output, summary = release / "out", release / "summary.md"
             import os
             previous = {k: os.environ.get(k) for k in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}

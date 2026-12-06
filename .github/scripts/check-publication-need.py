@@ -23,7 +23,11 @@ def main(argv=None, env=None, fetch=None, get=None):
         built = json.loads((args.release_dir / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         built = {}
-    decision, reasons = decide(env, built, fetch or http_fetch, get or (lambda path: github_get(path, env)))
+    try:
+        pointer = (args.release_dir / "pointer.html").read_bytes()
+    except OSError:
+        pointer = b""
+    decision, reasons = decide(env, built, fetch or http_fetch, get or (lambda path: github_get(path, env)), pointer)
     if decision == REFUSED:
         summary(["### Deploy recusado pelo Selective CD"] + [f"- {reason}" for reason in reasons])
         fail(" | ".join(reasons))
