@@ -3,6 +3,7 @@ import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
 import { conceptVisual } from "../aws-visual-concepts.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
+import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { e, plural } from "../ui.js";
 import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-library/index.js";
@@ -218,6 +219,7 @@ function detail(certification, topic, comparator, startPathReading) {
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
+  if (hasInteractiveAnimations(ref)) index.splice(topic.visual ? 2 : 1, 0, ["interactive", "Explore como funciona"]);
   return `${breadcrumbs(certification, topic.title)}
     <article class="aws-library-detail aws-library-foundation-detail" data-accent="${e(domain.accent)}">
       <header class="aws-library-detail-heading">
@@ -239,6 +241,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
       ${section("foundation-example", "Exemplo concreto", paragraph(topic.example))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${renderInteractiveSection(ref)}
       ${section("foundation-comparisons", "Como distinguir", list(topic.comparisons))}
       ${section("foundation-keywords", "Palavras-chave para ler a questão", paragraph(topic.keywords.join(" · ")))}
       ${section("foundation-pitfalls", "Erros comuns", list(topic.pitfalls))}

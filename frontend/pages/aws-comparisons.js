@@ -8,6 +8,7 @@ import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { comparisonFlowVisuals } from "../data/aws-library/visual/comparison-flows.js";
+import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { e, icon, plural } from "../ui.js";
 import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, routeAttrs, section } from "./aws-library.js";
 
@@ -208,7 +209,9 @@ function contextualReferences(group) {
 
 function detail(certification, group, ids) {
   const active = selectedParticipants(group, ids);
-  const links = [["compare-table", "Diferenças"], ["compare-choice", "Como escolher"],
+  const ref = `c:${group.id}`;
+  const links = [["compare-table", "Diferenças"], ...(hasInteractiveAnimations(ref) ? [["interactive", "Explore como funciona"]] : []),
+    ["compare-choice", "Como escolher"],
     ["compare-scenarios", "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
   if (Object.hasOwn(comparisonBlueprints, group.id)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
   const review = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(group.reviewedAt));
@@ -228,6 +231,7 @@ function detail(certification, group, ids) {
       ${sharing(group, active)}
       ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
+      ${renderInteractiveSection(ref)}
       ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph("A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}
       ${contextualReferences(group)}

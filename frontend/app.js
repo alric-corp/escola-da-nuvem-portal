@@ -85,6 +85,7 @@ const libraryDefaults = {
 };
 let libraryFilters = { ...libraryDefaults };
 const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
+const libraryAnimations = { load: () => import("./pages/aws-animations.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const libraryDiscovery = { load: () => import("./pages/aws-library-discovery.js") };
@@ -452,6 +453,7 @@ function render(options) {
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
   challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
+  libraryAnimations.module?.unmountDisconnectedAnimations();
   paintLearningStatus(previousLearningStatus);
   fitFeedbackMessages();
   mountPracticeNavigation();
@@ -495,6 +497,7 @@ function render(options) {
 function publicPage() {
   syncReadContext();
   guideTabsObserver?.disconnect();
+  libraryAnimations.module?.closeAllAnimations();
   const s = state.signupConfirmation;
   const focused = document.activeElement, focusId = focused?.id;
   const oldCodeField = $("#signup-code"), typed = oldCodeField?.value, caret = oldCodeField?.selectionStart;
@@ -1917,6 +1920,12 @@ document.addEventListener("click", (event) => {
         button.focus();
       }, { once: true });
       dialog.showModal();
+      return;
+    }
+    if (button.hasAttribute("data-aws-anim-open")) {
+      void (libraryAnimations.module ? Promise.resolve(libraryAnimations.module) :
+        libraryAnimations.load().then((mod) => { libraryAnimations.module = mod; return mod; }))
+        .then((mod) => mod.openInteractiveAnimation(button));
       return;
     }
     if (button.hasAttribute("data-aws-library-view")) {

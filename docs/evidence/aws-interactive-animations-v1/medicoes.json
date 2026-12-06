@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-06T19:04:37.318Z",
+  "baselineSha": "b16e8ab07b1c9d4e8e20f57987af26e4d5e0b5e0",
+  "distTotalFiles": 357,
+  "distTotalBytes": 8811457,
+  "animationAssetFiles": 13,
+  "animationAssetBytes": 234269,
+  "eagerBytesLoadedOnCatalogOrFichaOpen": {
+    "catalogAndCssOnly": true,
+    "engineLoadedBeforeUserInteraction": false
+  },
+  "ec2FichaMeasurement": {
+    "fichaInitialRequests": 132,
+    "fichaInitialBytes": 6652948,
+    "animationEngineLoadedBeforeClick": false,
+    "onDemandRequestsAdded": 49,
+    "onDemandBytesAdded": 726849
+  }
+}
