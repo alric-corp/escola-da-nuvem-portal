@@ -1056,6 +1056,7 @@ test("correção por alternativa exige confirmação e conserva a associação a
     assert.match(await page.locator('.practice-option:has(#practice-option-C)').innerText(), /Sua escolha · Incorreta/);
     assert.match(await page.locator('.practice-option:has(#practice-option-B)').innerText(), /Resposta correta · Não selecionada/);
     assert.match(await page.locator('.practice-option:has(#practice-option-D)').innerText(), /— Não selecionada/);
+    assert.equal(await page.getByRole("link", { name: "Entender o erro" }).getAttribute("href"), "#practice-option-reason-C");
     assert.equal(await page.evaluate(() => document.activeElement.id), "practice-explanation");
     const focus = await page.locator("#practice-explanation").boundingBox();
     assert.ok(focus.y >= -1 && focus.y < 900, "resumo da mesma questão recebe foco na área visível");
@@ -1339,10 +1340,14 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
     assert.equal(await page.locator(".practice-question").getAttribute("data-practice-item"), "1");
     assert.equal(await focused.getAttribute("id"), "practice-explanation");
     await tab();
-    assert.equal(await focused.innerText(), "Próxima questão");
+    assert.equal(await focused.innerText(), "Ler a explicação");
     await tab();
-    assert.equal(await focused.evaluate((item) => item.closest(".practice-option-references") !== null), true);
+    assert.equal(await focused.innerText(), "Próxima questão");
     await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    assert.equal(await focused.getAttribute("id"), "practice-option-reason-A");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await focused.innerText(), "Próxima questão");
     await page.keyboard.press("Enter");
     await page.getByRole("heading", { level: 1, name: "Questão 2 de 65" }).waitFor();
     assert.equal(await focused.getAttribute("id"), "practice-question-title");
@@ -1374,6 +1379,13 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
     const counts = page.locator(".practice-result-counts dd"), rates = page.locator(".practice-result-rates dd");
 
     await openHistory(6);
+    const reviewLink = page.getByRole("link", { name: "Abrir revisão comentada", exact: true });
+    const reviewBox = await reviewLink.boundingBox();
+    assert.ok(reviewBox.y + reviewBox.height <= 900);
+    await reviewLink.press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-review-title");
+    await page.getByText("Contagem de respostas", { exact: true }).press("Enter");
+    assert.ok(await counts.first().isVisible());
     assert.deepEqual(await counts.allTextContents(), ["10", "8", "6", "2", "2"]);
     assert.deepEqual(await rates.allTextContents(), ["60%", "75%"]);
     assert.match(await page.locator(".practice-score-note").innerText(), /nota oficial usa uma escala de 100 a 1.000/);
