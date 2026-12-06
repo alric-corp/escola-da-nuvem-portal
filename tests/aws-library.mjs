@@ -8,7 +8,7 @@ import { comparisons } from "../frontend/aws-comparisons/index.js";
 import flashcardServices from "../frontend/data/aws-flashcards/services.js";
 import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundamentals/domains.js";
 import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
-import { awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
+import { awsLibraryCatalogPath, awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceHref } from "../frontend/practice-navigation.js";
 import { awsLibraryVisualMatrix } from "../scripts/build-aws-library-matrix.mjs";
 
@@ -82,6 +82,22 @@ test("rotas usam o caminho da release, preservam parâmetros e separam Bibliotec
   for (const path of ["outra", "clf-c02/ausente", "clf-c02/ec2/extra", "clf-c02/"]) {
     assert.deepEqual(resolveAwsLibraryRoute(path), { certification, service: null, unknown: true }, path);
   }
+});
+
+test("rotas de categorias, tarefas e A–Z compartilham o catálogo sem substituir as fichas canônicas", () => {
+  const root = awsLibraryCatalogPath(certification.id);
+  assert.equal(root, "clf-c02/categorias");
+  assert.equal(resolveAwsLibraryRoute(root).catalogView, "categories");
+  for (const category of categories) {
+    const path = awsLibraryCatalogPath(certification.id, "categories", category.id);
+    const route = resolveAwsLibraryRoute(awsLibraryPath(awsLibraryHref(path, "https://portal.test/?simulados=clf-c02").split("?")[1]));
+    assert.equal(route.catalogCategory, category);
+    assert.equal(route.service, null);
+  }
+  for (const view of ["tasks", "alphabet"]) assert.equal(resolveAwsLibraryRoute(awsLibraryCatalogPath(certification.id, view)).catalogView, view);
+  for (const path of ["clf-c02/categorias/ausente", "clf-c02/categorias/compute/ec2", "clf-c02/servicos-a-z/compute", "aif-c01/categorias"])
+    assert.equal(resolveAwsLibraryRoute(path).unknown, true);
+  assert.equal(resolveAwsLibraryRoute("clf-c02/ec2").service, awsLibraryService("ec2"));
 });
 
 test("certificações pendentes não herdam conteúdos ou rotas de outra edição", () => {

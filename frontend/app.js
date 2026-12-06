@@ -37,7 +37,7 @@ import { adminFeedbackPage } from "./pages/admin-feedback.js";
 import { courseGuidePage } from "./pages/course-guide.js";
 import { practicePage, updatePracticeContent, updatePracticeSetup } from "./pages/practice.js";
 import { updateQuickPractice, updateReviewLimit } from "./pages/practice-modes.js";
-import { awsLibraryPage, updateAwsLibraryResults } from "./pages/aws-library.js";
+import { awsLibraryPage } from "./pages/aws-library.js";
 
 accessHandlers.configure({ render });
 importHandlers.configure({ render });
@@ -79,11 +79,9 @@ const learningViews = ["practice", "aws-library", "study-journey"];
 const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library", "study-journey"];
-const libraryDefaults = {
-  view: "cards", browse: "tasks", limit: null, favorites: false, unstudied: false,
-  query: "", category: "", essentials: false, foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "",
-};
+const libraryDefaults = { foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "" };
 let libraryFilters = { ...libraryDefaults };
+const libraryCatalogKey = () => awsLibraryPath(location.search) || awsLibraryLegacyHome;
 const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
 const libraryAnimations = { load: () => import("./pages/aws-animations.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
@@ -698,7 +696,7 @@ function content(name) {
       comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
       visuals: libraryVisuals.module,
       discovery: discovery ? libraryDiscovery : null,
-      progress: discovery ? studyJourney.libraryProgress() : null,
+      catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
       showChallengeLinks: showChallengeLinks(route),
     });
@@ -1621,7 +1619,11 @@ function refreshLibraryModule(entry) {
   const flashRoute = activeFlashcardRoute();
   const discovery = state.view === "aws-library" && libraryDiscoveryRoute(resolveAwsLibraryRoute(awsLibraryPath(location.search)));
   if (entry === libraryDiscovery) {
-    if (discovery) render();
+    if (discovery) {
+      const headingFocused = document.activeElement === $(".aws-library-page h1");
+      render();
+      if (headingFocused) $(".aws-library-page h1")?.focus({ preventScroll: true });
+    }
     return;
   }
   if (entry === flashcardModule) {
@@ -1669,8 +1671,6 @@ function refreshLibraryModule(entry) {
     }
     const related = $(".aws-library-page [data-aws-fundamentals-ref]");
     if (related) related.innerHTML = entry.module.renderRelatedFundamentals(certification, related.dataset.awsFundamentalsRef);
-    const matches = $("#aws-library-foundation-matches");
-    if (matches) matches.innerHTML = entry.module.renderFundamentalsMatches(certification, libraryFilters.query);
     return;
   }
   const headingFocused = document.activeElement === $(".aws-library-page h1");
@@ -1679,9 +1679,24 @@ function refreshLibraryModule(entry) {
 }
 
 function libraryDiscoveryRoute(route) {
-  return studentOnly() && !state.studentView && !route.home && !route.unknown &&
+  return !state.studentView && !route.home && !route.unknown &&
     route.certification?.id === "clf-c02" && !route.service &&
     route.foundation === undefined && route.comparison === undefined && route.flashcards === undefined && route.challenge === undefined;
+}
+
+function libraryCatalogOptions(route) {
+  const personalized = studentOnly();
+  const view = route.catalogView || "categories";
+  return {
+    query: "", essentials: false, favorites: false, unstudied: false, limit: null,
+    ...libraryFilters.catalog?.get(libraryCatalogKey()),
+    view, category: route.catalogCategory, personalized,
+    showStart: route.startPathOverview || (view === "categories" && !route.catalogCategory),
+    startPathOverview: route.startPathOverview,
+    learning: learningModule.module,
+    progress: personalized ? studyJourney.libraryProgress() : null,
+    showChallengeLinks: showChallengeLinks(route),
+  };
 }
 
 function showChallengeLinks({ certification, unknown, service, foundation, comparison, flashcards, challenge }) {
@@ -1708,9 +1723,7 @@ function refreshLibraryProgress() {
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   refreshChallengeLinks(route);
   if (!libraryDiscovery.module || !libraryDiscoveryRoute(route)) return;
-  libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, {
-    ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(), showChallengeLinks: showChallengeLinks(route),
-  });
+  libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, libraryCatalogOptions(route));
 }
 
 function loadAwsLibraryStudy() {
@@ -1724,7 +1737,7 @@ function loadAwsLibraryStudy() {
   if (libraryDiscoveryRoute(route)) {
     loadLibraryModule(libraryDiscovery);
     loadLibraryModule(learningModule);
-    studyJourney.loadPanel();
+    if (studentOnly()) studyJourney.loadPanel();
     return;
   }
   if (flashcards !== undefined) {
@@ -1754,26 +1767,31 @@ function visitAwsLibrary(path, { push = false } = {}) {
   state.view = "aws-library";
   loadAwsLibraryStudy();
   render();
-  const title = $(".aws-library-page h1");
+  const library = $(".aws-library-page");
+  const title = library?.querySelector("h1");
+  library?.scrollIntoView({ block: "start" });
   title?.focus({ preventScroll: true });
-  $(".aws-library-page")?.scrollIntoView({ block: "start" });
+  title?.scrollIntoView({ block: "nearest" });
 }
 
 function updateLibraryFilters(change) {
-  Object.assign(libraryFilters, change);
   const root = $(".aws-library-page");
   if (!root) return;
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  if (libraryDiscoveryRoute(route)) {
+    const key = libraryCatalogKey();
+    const catalog = libraryFilters.catalog ??= new Map();
+    catalog.set(key, { ...catalog.get(key), ...change });
+    libraryDiscovery.module?.updateDiscoveryCatalog(root, route.certification, libraryCatalogOptions(route));
+    return;
+  }
+  Object.assign(libraryFilters, change);
   const { certification, foundation, comparison } = route;
   if (comparison !== undefined) {
     libraryComparator.module?.updateComparisonResults(root, { query: libraryFilters.comparisonQuery, category: libraryFilters.comparisonCategory });
   } else if (foundation !== undefined) {
     libraryStudy.module?.updateFundamentalsResults(root, certification, { query: libraryFilters.foundationQuery, domain: libraryFilters.domain });
-  } else if (libraryDiscoveryRoute(route)) {
-    libraryDiscovery.module?.updateDiscoveryCatalog(root, certification, {
-      ...libraryFilters, learning: learningModule.module, progress: studyJourney.libraryProgress(), showChallengeLinks: showChallengeLinks(route),
-    });
-  } else updateAwsLibraryResults(root, { certification, ...libraryFilters, study: libraryStudy.module });
+  }
 }
 
 function visitStudyJourney(push = false) {
@@ -1904,12 +1922,6 @@ document.addEventListener("click", (event) => {
       $(".aws-library-page h1")?.focus();
       return;
     }
-    if (button.hasAttribute("data-aws-library-category")) {
-      const category = button.dataset.awsLibraryCategory;
-      updateLibraryFilters({ category: category === libraryFilters.category ? "" : category, limit: null });
-      $("#aws-library-results-title")?.focus();
-      return;
-    }
     if (button.hasAttribute("data-aws-diagram-expand")) {
       const figure = button.closest(".aws-diagram");
       const canvas = figure.querySelector(".aws-diagram-scroll");
@@ -1943,17 +1955,9 @@ document.addEventListener("click", (event) => {
       });
       return;
     }
-    if (button.hasAttribute("data-aws-library-view")) {
-      updateLibraryFilters({ view: button.dataset.awsLibraryView });
-      return;
-    }
-    if (button.hasAttribute("data-aws-discovery-view")) {
-      updateLibraryFilters({ browse: button.dataset.awsDiscoveryView, category: "", limit: null });
-      return;
-    }
     if (button.hasAttribute("data-aws-library-more") && libraryDiscovery.module) {
       const pageSize = libraryDiscovery.module.libraryPageSize;
-      const limit = libraryFilters.limit ?? pageSize;
+      const limit = libraryFilters.catalog?.get(libraryCatalogKey())?.limit ?? pageSize;
       updateLibraryFilters({ limit: limit + pageSize });
       $("#aws-discovery-page-list")?.querySelectorAll("[data-aws-discovery-ref]")[limit]?.focus();
       return;
@@ -1969,7 +1973,7 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-library-reset")) {
-      updateLibraryFilters({ query: "", category: "", essentials: false, favorites: false, unstudied: false, limit: null });
+      updateLibraryFilters({ query: "", essentials: false, favorites: false, unstudied: false, limit: null });
       $("#aws-library-search")?.focus();
       return;
     }
@@ -2111,9 +2115,7 @@ document.addEventListener("change", (event) => {
   }
   if (target.id === "aws-compare-category") return updateLibraryFilters({ comparisonCategory: target.value });
   if (target.id === "aws-foundations-domain") return updateLibraryFilters({ domain: target.value });
-  if (target.id === "aws-library-category") return updateLibraryFilters({ category: target.value, limit: null });
   if (target.dataset.awsDiscoveryFilter) return updateLibraryFilters({ [target.dataset.awsDiscoveryFilter]: target.checked, limit: null });
-  if (target.id === "aws-library-essentials") return updateLibraryFilters({ essentials: target.checked, limit: null });
   if (target.dataset.practiceSetting === "timerVisible") {
     if (practiceHandlers.setting("timerVisible", target.checked)) {
       updatePracticeClock();

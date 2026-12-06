@@ -1,5 +1,5 @@
-import { awsLibraryHome, awsLibraryHref } from "../aws-library-navigation.js";
-import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../data/aws-library/index.js";
+import { awsLibraryCatalogPath, awsLibraryHome, awsLibraryHref } from "../aws-library-navigation.js";
+import { awsLibraryCertifications, awsLibraryService } from "../data/aws-library/index.js";
 import { libraryLevels } from "../data/aws-library/certifications.js";
 import { librarySectionCounts } from "../data/aws-library/summary.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
@@ -9,9 +9,9 @@ import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js"
 import { layeredBlock, layeredList } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
-import { e, icon, plural } from "../ui.js";
+import { challengeCertification } from "../data/aws-challenges/catalog.js";
+import { e, icon } from "../ui.js";
 
-const serviceCount = (count) => plural(count, "serviço", "serviços");
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
 export const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
 export const libraryRouteLink = (path, label, className = "text-link") =>
@@ -26,34 +26,6 @@ export function officialLink({ label, url }) {
   } catch { return ""; }
 
   return `<a class="text-link aws-library-official" href="${e(url)}" target="_blank" rel="noopener noreferrer" aria-label="${e(label)} (abre em nova aba)">${e(label)} ${icon("external", 16)}</a>`;
-}
-
-const categoryFeatures = {
-  compute: ["ec2", "elastic-beanstalk"], storage: ["s3", "ebs", "efs"], database: ["rds", "dynamodb"],
-  networking: ["vpc", "route-53", "cloudfront"], security: ["iam", "kms", "waf"],
-  serverless: ["lambda", "fargate"], management: ["cloudwatch", "cloudtrail"], integration: ["sqs", "sns"],
-};
-
-const compactName = (service) => service.name.match(/\((?:Amazon |AWS )?([A-Z][A-Z0-9-]{1,8})\)/)?.[1] ||
-  service.name.replace(/^(?:Amazon|AWS) /, "");
-
-function categoryButton(category, selected) {
-  const names = categoryFeatures[category.id]?.map((slug) => compactName(awsLibraryService(slug)));
-  return `<li><button type="button" class="aws-library-category-card aws-library-family-card"${accent(category)} data-aws-library-category="${e(category.id)}"
-    aria-pressed="${category.id === selected}" aria-controls="aws-library-results" aria-label="Explorar ${e(category.name)}">
-    <span class="aws-library-family-top">${awsIconTile("categories", category.id, { size: 34 })}
-      <span class="aws-library-category-count">${serviceCount(category.count)}</span></span>
-    <span class="aws-library-category-name">${e(category.name)}</span>
-    <span class="aws-library-category-description">${e(category.description)}</span>
-    ${names?.length ? `<span class="aws-library-category-examples">${e(names.join(" · "))}</span>` : ""}
-  </button></li>`;
-}
-
-function categoryCards(categories, selected) {
-  return `<section class="aws-library-categories" aria-labelledby="aws-library-category-title">
-    <h2 id="aws-library-category-title">Categorias AWS</h2>
-    <ul class="aws-library-category-grid aws-library-families">${categories.map((category) => categoryButton(category, selected)).join("")}</ul>
-  </section>`;
 }
 
 function certificationStats(certification) {
@@ -101,12 +73,7 @@ function libraryHomePage() {
   </div>`;
 }
 
-function challengeCatalogLink(show) {
-  return show === undefined ? "" : `<div data-aws-challenge-suggestion${show ? "" : " hidden"}>
-    ${libraryRouteLink(challengeCatalogPath, "Explorar desafios conceituais AWS", "button secondary")}</div>`;
-}
-
-function certificationHeading(certification, showChallenges) {
+function certificationHeading(certification) {
   const level = libraryLevels.find(({ id }) => id === certification.level);
   const preparing = certification.status === "preparing";
   return `<header class="aws-library-hero aws-library-cert-heading" data-level="${e(level.id)}">
@@ -117,131 +84,17 @@ function certificationHeading(certification, showChallenges) {
       ${paragraph(certification.description)}
       ${preparing ? '<p class="aws-library-cert-status">Em preparação · 0 conteúdos revisados</p>' : ""}
       ${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}
-      ${challengeCatalogLink(showChallenges)}
     </div>
   </header>`;
 }
 
-function discoveryHeading(certification) {
+function discoveryHeading(certification, category) {
   const { fundamentals, comparisons } = librarySectionCounts[certification.id];
   return `<header class="aws-discovery-heading">
     <p class="aws-library-cert-meta"><span class="aws-library-exam-code">${e(certification.code)}</span></p>
-    <h1 tabindex="-1">${e(certification.title)}</h1>
-    <p>${certification.services.length} fichas · ${fundamentals} fundamentos · ${comparisons} comparações</p>
+    <h1 tabindex="-1">${e(category?.name || certification.title)}</h1>
+    <p>${category ? e(category.description) : `${certification.services.length} fichas · ${fundamentals} fundamentos · ${comparisons} comparações`}</p>
   </header>`;
-}
-
-function serviceCard(certification, service) {
-  const category = certification.categories.find(({ id }) => id === service.category);
-  const path = detailPath(certification, service);
-  const titleId = `aws-library-card-${service.slug}`;
-  return `<li><a class="aws-library-service-card"${accent(category)} ${routeAttrs(path)} aria-labelledby="${e(titleId)}">
-    <span class="aws-library-service-card-top">
-      ${awsIconTile("services", service.slug)}
-      ${service.examRelevance === "essencial" ? '<span class="aws-library-essential-tag">Essencial</span>' : ""}
-    </span>
-    <span class="aws-library-category-caption">${e(category.name)}</span>
-    <h3 id="${e(titleId)}">${e(service.name)}</h3>
-    <p>${e(service.summary)}</p>
-  </a></li>`;
-}
-
-function groupedServices(certification, services) {
-  return `<div class="aws-library-grouped">${certification.categories.map((category) => {
-    const members = services.filter((service) => service.category === category.id);
-    if (!members.length) return "";
-    const heading = `aws-library-group-${category.id}`;
-    return `<section aria-labelledby="${heading}"${accent(category)}>
-      <header>${awsIconTile("categories", category.id, { size: 28 })}<h3 id="${heading}">${e(category.name)}</h3>
-        <span>${serviceCount(members.length)}</span></header>
-      <ul>${members.map((service) => `<li><a ${routeAttrs(detailPath(certification, service))}>
-        ${awsIconTile("services", service.slug, { size: 23 })}<span>${e(service.name)}</span>
-      </a></li>`).join("")}</ul>
-    </section>`;
-  }).join("")}</div>`;
-}
-
-function catalogResults(certification, services, view) {
-  if (!services.length) {
-    return `<div class="aws-library-empty">
-      <p>Tente outro nome ou sigla, ou limpe os filtros para ver todos os serviços.</p>
-      <button type="button" class="button secondary" data-aws-library-reset>Limpar filtros</button>
-    </div>`;
-  }
-
-  if (view === "grouped") return groupedServices(certification, services);
-  return `<ul class="aws-library-service-grid">${services.map((service) => serviceCard(certification, service)).join("")}</ul>`;
-}
-
-function resultStatus(certification, services) {
-  if (!services.length) return "Nenhum serviço encontrado";
-  if (services.length === certification.services.length) return serviceCount(services.length);
-  return `${serviceCount(services.length)} de ${certification.services.length}`;
-}
-
-function catalogPage(certification, filters, study) {
-  const { query, category, essentials, view, showChallengeLinks } = filters;
-  const services = filterAwsLibraryServices(certification, filters);
-  return `${certificationHeading(certification, showChallengeLinks)}
-    <div class="aws-library-filters" role="search" aria-label="Serviços da Biblioteca AWS">
-      <div class="aws-library-field">
-      <label for="aws-library-search">Buscar na Biblioteca</label>
-        <input type="search" id="aws-library-search" value="${e(query)}" placeholder="Nome, sigla ou palavra-chave" autocomplete="off" aria-controls="aws-library-results aws-library-foundation-matches">
-      </div>
-      <div class="aws-library-field">
-        <label for="aws-library-category">Categoria</label>
-        <select id="aws-library-category" aria-controls="aws-library-results">
-          <option value="">Todas as categorias</option>
-          ${certification.categories.map(({ id, name }) => `<option value="${e(id)}"${id === category ? " selected" : ""}>${e(name)}</option>`).join("")}
-        </select>
-      </div>
-      <label class="aws-library-essentials" for="aws-library-essentials">
-        <input type="checkbox" id="aws-library-essentials" aria-controls="aws-library-results"${essentials ? " checked" : ""}>
-        Só essenciais
-      </label>
-    </div>
-    <div class="aws-library-catalog-tools">
-      <div class="aws-library-view-switch" role="group" aria-label="Visualização dos serviços">
-        <button type="button" data-aws-library-view="cards" aria-controls="aws-library-results" aria-pressed="${view === "cards"}">${icon("grid", 18)} Categorias e fichas</button>
-        <button type="button" data-aws-library-view="grouped" aria-controls="aws-library-results" aria-pressed="${view === "grouped"}">${icon("library", 18)} Lista agrupada</button>
-      </div>
-      <a class="text-link" href="#aws-library-results-title" data-aws-library-section="aws-library-results-title">Ir para serviços</a>
-    </div>
-    <div class="aws-library-category-browse"${query.trim() || view === "grouped" ? " hidden" : ""}>
-      ${categoryCards(certification.categories, category)}
-    </div>
-    <section class="aws-library-results-section" aria-labelledby="aws-library-results-title">
-      <div class="aws-library-results-heading">
-        <h2 id="aws-library-results-title" tabindex="-1">Serviços AWS</h2>
-        <p id="aws-library-result-status" role="status">${resultStatus(certification, services)}</p>
-      </div>
-      <div id="aws-library-results">${catalogResults(certification, services, view)}</div>
-    </section>
-    <div id="aws-library-foundation-matches">${study?.renderFundamentalsMatches(certification, query) || ""}</div>`;
-}
-
-export function updateAwsLibraryResults(root, { certification, query = "", category = "", essentials = false, view = "cards", study }) {
-  const results = root?.querySelector("#aws-library-results");
-  if (!results) return;
-  const search = root.querySelector("#aws-library-search");
-  if (search.value !== query) search.value = query;
-  root.querySelector("#aws-library-category").value = category;
-  root.querySelector("#aws-library-essentials").checked = essentials;
-  root.querySelector(".aws-library-category-browse").hidden = Boolean(query.trim()) || view === "grouped";
-  for (const button of root.querySelectorAll("[data-aws-library-view]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.awsLibraryView === view));
-  }
-  for (const button of root.querySelectorAll("[data-aws-library-category]")) {
-    const selected = button.dataset.awsLibraryCategory === category;
-    button.setAttribute("aria-pressed", String(selected));
-  }
-
-  const services = filterAwsLibraryServices(certification, { query, category, essentials });
-  const status = root.querySelector("#aws-library-result-status");
-  const message = resultStatus(certification, services);
-  if (status.textContent !== message) status.textContent = message;
-  results.innerHTML = catalogResults(certification, services, view);
-  root.querySelector("#aws-library-foundation-matches").innerHTML = study?.renderFundamentalsMatches(certification, query) || "";
 }
 
 export function libraryBreadcrumbs(certification, trail = []) {
@@ -370,7 +223,10 @@ function detailPage(certification, service, study, comparator, visuals, startPat
     ["pitfalls", "Pontos de atenção", "Aprofundamento"],
     ["related", "Conteúdos relacionados", "Continuidade"], ["sources", "Referências"],
   ];
-  return `${libraryBreadcrumbs(certification, [[service.name]])}
+  const categoryPath = awsLibraryCatalogPath(certification.id, "categories", category.id);
+  return `${libraryBreadcrumbs(certification, [
+    ["Categorias AWS", awsLibraryCatalogPath(certification.id)], [category.name, categoryPath], [service.name],
+  ])}
     <article class="aws-library-detail aws-library-service-detail"${accent(category)}>
       <header class="aws-library-detail-heading">
         ${awsIconTile("services", service.slug, { size: 64, eager: true })}
@@ -405,54 +261,46 @@ function detailPage(certification, service, study, comparator, visuals, startPat
             ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}`)}
           ${readingProgress(ref, service.studyVersion)}
           ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
+          ${libraryRouteLink(categoryPath, "Voltar à categoria")}
         </div>
       </div>
     </article>`;
 }
 
 const studyAreas = {
-  services: ["", "Serviços AWS", "grid"],
-  fundamentals: ["/fundamentos", "Fundamentos", "book"],
-  comparison: ["/comparador", "Comparador", "network"],
-  flashcards: ["/flashcards", "Flashcards", "library"],
+  services: ["/categorias", "Serviços"],
+  fundamentals: ["/fundamentos", "Fundamentos"],
+  comparison: ["/comparador", "Comparador"],
+  flashcards: ["/flashcards", "Flashcards"],
 };
 
 function studyNavigation(certification, area) {
   if (!certification.areas.length) return "";
+  const links = certification.areas.map((id) => {
+    const [suffix, label] = studyAreas[id];
+    return `<a ${routeAttrs(certification.id + suffix)}${area === id ? ' aria-current="page"' : ""}>${label}</a>`;
+  }).join("");
+  const challenges = certification.id === challengeCertification
+    ? `<a ${routeAttrs(challengeCatalogPath)}${area === "challenges" ? ' aria-current="page"' : ""}>Desafios</a>` : "";
   return `<nav class="aws-library-study-nav" aria-label="Áreas do ${e(certification.shortTitle)}">
-    ${certification.areas.map((id) => {
-      const [suffix, label, symbol] = studyAreas[id];
-      return `<a ${routeAttrs(certification.id + suffix)}${area === id ? ' aria-current="page"' : ""}>${icon(symbol, 18)} ${label}</a>`;
-    }).join("")}
-  </nav>`;
-}
-
-function discoveryNavigation(certification, showChallenges) {
-  return `<nav class="aws-discovery-other" aria-labelledby="aws-discovery-other-title">
-    <h2 id="aws-discovery-other-title">Outras formas de estudar</h2>
-    <ul>
-      ${certification.areas.filter((id) => id !== "services").map((id) => {
-        const [suffix, label] = studyAreas[id];
-        return `<li>${libraryRouteLink(certification.id + suffix, label)}</li>`;
-      }).join("")}
-      ${showChallenges === undefined ? "" : `<li data-aws-challenge-suggestion${showChallenges ? "" : " hidden"}>
-        ${libraryRouteLink(challengeCatalogPath, "Explorar desafios conceituais AWS")}</li>`}
-      <li>${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}</li>
-    </ul>
+    <div class="aws-library-study-links">${links}${challenges}</div>
+    ${challenges ? `<div class="aws-library-study-compact">
+      <details><summary>Áreas</summary><div class="aws-library-study-compact-links">${links}</div></details>
+      ${challenges}
+    </div>` : ""}
   </nav>`;
 }
 
 export function awsLibraryPage({
-  home, certification, service, foundation, unknown = false, query = "", category = "", essentials = false, view = "cards",
+  home, certification, service, foundation, unknown = false, catalogView, catalogCategory,
   foundationQuery = "", domain = "", study, studyError = false,
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
-  discovery, browse, limit, favorites, unstudied, progress,
-  startPathOverview, startPathReading,
+  discovery, catalogOptions, startPathReading,
   challenge, challengeModule, challengeError, challengeAccount, showChallengeLinks,
 }) {
   if (home) return libraryHomePage();
-  if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${challengeModule ?
+  if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${studyNavigation(certification, "challenges")}${challengeModule ?
     challengeModule.challengesPage(certification, challenge, challengeAccount) :
     `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
       <div class="aws-library-empty"><h1 tabindex="-1">Desafios conceituais AWS</h1>
@@ -489,12 +337,16 @@ export function awsLibraryPage({
       </div>`;
   } else {
     if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading);
-    else if (discovery) {
-      content = libraryBreadcrumbs(certification) + discoveryHeading(certification) + (discovery.module ?
-        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning, showChallengeLinks, startPathOverview }) :
-        discovery.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
-          '<p role="status">Carregando catálogo…</p>') + discoveryNavigation(certification, showChallengeLinks);
-    } else content = libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view, showChallengeLinks }, study);
+    else {
+      const categories = ["Categorias AWS", awsLibraryCatalogPath(certification.id)];
+      const trail = catalogCategory ? [categories, [catalogCategory.name]] :
+        catalogView === "alphabet" ? [["Serviços de A a Z"]] : catalogView === "tasks" ? [["Tarefas do guia"]] : [categories];
+      content = libraryBreadcrumbs(certification, trail) + discoveryHeading(certification, catalogCategory) + (discovery?.module ?
+        discovery.module.discoveryCatalog(certification, catalogOptions) :
+        discovery?.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
+          '<p role="status">Carregando catálogo…</p>') +
+        `<footer class="aws-discovery-reference">${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}</footer>`;
+    }
   }
   const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
   const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
@@ -505,5 +357,5 @@ export function awsLibraryPage({
     data-aws-challenge-suggestion${showChallengeLinks ? "" : " hidden"}>
     <h2 id="aws-challenge-context">Aplique este conteúdo</h2>
     ${libraryRouteLink(challengePath(relatedChallenge.id), relatedChallenge.title, "button secondary")}</section>` : "";
-  return `<div class="aws-library-page">${discovery ? "" : studyNavigation(certification, area)}${content}${contextualChallenge}${recall}${practice}</div>`;
+  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${contextualChallenge}${recall}${practice}</div>`;
 }

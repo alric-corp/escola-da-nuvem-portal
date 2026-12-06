@@ -1,18 +1,19 @@
 import { comparisonPath, comparisonReference, comparisons } from "../aws-comparisons/index.js";
 import { challengeForTask, challengePath } from "../aws-challenges-navigation.js";
 import { awsIconTile } from "../aws-library-icons.js";
+import { awsLibraryCatalogPath } from "../aws-library-navigation.js";
 import { awsLibrarySearchTerms } from "../data/aws-library/index.js";
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
+import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { e, plural } from "../ui.js";
 import { libraryRouteLink, routeAttrs, studyStartProgressMessage } from "./aws-library.js";
 
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
-const views = { tasks: "Por tarefa do guia", categories: "Por categoria", alphabet: "A–Z" };
 const filters = [["unstudied", "Não estudados"], ["favorites", "Favoritos"], ["essentials", "Essenciais"]];
 const activeFilters = (options) => filters.filter(([id]) => options[id]).length;
 const filterCount = (count) => count ? plural(count, "ativo", "ativos") : "";
+const showStarter = (options) => options.showStart && (options.startPathOverview || (!options.query.trim() && !activeFilters(options)));
 const stopWords = new Set(["a", "as", "o", "os", "de", "da", "das", "do", "dos", "e", "em", "para"]);
 const normalizedWords = (query) => awsLibrarySearchTerms(query).filter((word) => !stopWords.has(word))
   .map((word) => word.endsWith("gens") ? word.slice(0, -2) + "m" :
@@ -37,21 +38,22 @@ const comparisonEntries = comparisons.map((group) => ({
 }));
 
 function catalog(certification) {
+  const names = new Map(certification.categories.map(({ id, name }) => [id, name]));
   const services = certification.services.map((item) => ({
     kind: "service", key: `s:${item.slug}`, icon: item.slug, title: item.name, summary: item.summary,
     path: `${certification.id}/${item.slug}`, tasks: tasksOf(item.coverage),
     category: item.category, essential: item.examRelevance === "essencial",
-    search: [item.name, item.slug, item.summary, ...item.aliases].join(" "),
+    search: [item.name, item.slug, item.summary, names.get(item.category), ...item.aliases, ...(item.keywords || [])].join(" "),
   }));
   return [...services, ...topics, ...comparisonEntries];
 }
 
-function matches(entry, options, terms) {
+function matches(entry, options, terms, category) {
   const progress = options.progress?.contents[entry.key];
   if (options.favorites && !progress?.favorite) return false;
   if (options.unstudied && studied(progress)) return false;
   if (options.essentials && !entry.essential) return false;
-  if (options.browse === "categories" && options.category && entry.category !== options.category) return false;
+  if (category && entry.category !== category.id) return false;
   if (!terms.length) return true;
   const search = normalizedWords(entry.search).join(" ");
   return terms.every((term) => search.includes(term));
@@ -82,13 +84,14 @@ function entryList(entries, options, extra = "") {
   return `<ul class="aws-discovery-list${extra}"${extra ? ' id="aws-discovery-page-list"' : ""}>${entries.map((entry) => contentRow(entry, options)).join("")}</ul>`;
 }
 
-function starter(entries, progress, open) {
+function starter(entries, options, open) {
+  const { progress, personalized } = options;
   const path = studyStartPath.map((key) => entries.find((entry) => entry.key === key)).filter(Boolean);
   const completed = path.filter((entry) => studied(progress?.contents[entry.key])).length;
   const next = path.find((entry) => !studied(progress?.contents[entry.key]));
   return `<section class="aws-discovery-start" aria-labelledby="aws-discovery-start-title">
     <h2 id="aws-discovery-start-title">Comece por aqui</h2>
-    ${progress?.readingLoaded ? `<p>${completed} de ${path.length} leituras concluídas</p>
+    ${!personalized ? `<p>${path.length} leituras guiadas</p>` : progress?.readingLoaded ? `<p>${completed} de ${path.length} leituras concluídas</p>
       ${next ? `<a class="text-link aws-discovery-next" ${routeAttrs(studyStartRoute(next.key))}>${e(next.title)} ${e(completed ? "· Continuar" : "· Começar")}</a>` :
         "<p>Percurso inicial concluído.</p>"}` : `<p role="status">${e(studyStartProgressMessage(progress?.readingStatus))}</p>`}
     <details id="aws-discovery-start-path"${open ? " open" : ""}><summary>Ver percurso completo</summary><ol>
@@ -123,87 +126,94 @@ function taskBrowser(entries, options, expanded) {
   }).join("")}</div>`;
 }
 
-function categoriesGrid(certification, options) {
-  return `<ul class="aws-discovery-categories">${certification.categories.map(({ id, name, count }) => `<li>
-    <button type="button" class="button secondary aws-library-category-card" data-aws-library-category="${e(id)}"
-      aria-pressed="${options.category === id}" aria-controls="aws-library-results">
-      ${awsIconTile("categories", id, { size: 27 })}<span>${e(name)} <small>${e(plural(count, "ficha", "fichas"))}</small></span>
-    </button>
+function categoriesGrid(certification) {
+  return `<ul class="aws-discovery-categories">${certification.categories.map(({ id, name, count, description }) => `<li>
+    <a class="aws-library-category-card" ${routeAttrs(awsLibraryCatalogPath(certification.id, "categories", id))}>
+      ${awsIconTile("categories", id, { size: 34 })}
+      <span><strong>${e(name)}</strong><small>${e(plural(count, "serviço", "serviços"))}</small>
+        ${description ? `<span class="aws-discovery-category-description">${e(description)}</span>` : ""}</span>
+    </a>
   </li>`).join("")}</ul>`;
 }
 
-function pagedServices(entries, options) {
+function pagedServices(entries, options, { paginated, heading }) {
   const services = entries.filter(({ kind }) => kind === "service").sort((a, b) => collator.compare(a.title, b.title));
-  const visible = services.slice(0, options.limit ?? libraryPageSize);
-  return `${visible.length ? `<section aria-labelledby="aws-discovery-service-heading">
-      <h3 id="aws-discovery-service-heading">Serviços AWS</h3>${entryList(visible, options, " aws-discovery-page-list")}
-      ${services.length > visible.length ? `<button type="button" class="button secondary" data-aws-library-more aria-controls="aws-discovery-page-list">
-        Mostrar mais serviços <small>(${visible.length} de ${services.length})</small></button>` : ""}</section>` : ""}`;
+  const visible = paginated ? services.slice(0, options.limit ?? libraryPageSize) : services;
+  if (!visible.length) return "";
+  const list = `${entryList(visible, options, " aws-discovery-page-list")}
+    ${services.length > visible.length ? `<button type="button" class="button secondary" data-aws-library-more aria-controls="aws-discovery-page-list">
+      Mostrar mais serviços <small>(${visible.length} de ${services.length})</small></button>` : ""}`;
+  return heading ? `<section aria-labelledby="aws-discovery-service-heading">
+    <h3 id="aws-discovery-service-heading">Serviços AWS</h3>${list}</section>` : list;
 }
 
 function results(certification, entries, options, expanded = new Set()) {
+  const searching = Boolean(options.query.trim());
+  const category = searching ? undefined : options.category;
+  const filtered = searching || activeFilters(options);
+  const title = searching ? "Resultados na Biblioteca" : category ? "Serviços da categoria" : options.view === "tasks" ? "Tarefas do guia" :
+    options.view === "alphabet" ? "Serviços de A a Z" : filtered ? "Conteúdos filtrados" : "Categorias AWS";
   if (options.favorites && !options.progress?.favoritesKnown || options.unstudied && !options.progress?.readingKnown)
-    return { message: "Progresso em carregamento", html: "<p>As marcações desta conta vão aparecer quando o progresso estiver disponível.</p>" };
-  const terms = normalizedWords(options.query);
-  const found = entries.filter((entry) => matches(entry, options, terms));
-  const filtered = terms.length || options.unstudied || options.favorites || options.essentials;
-  const message = plural(found.length, "conteúdo", "conteúdos");
-  if (!found.length) return { message, html: `<div class="aws-library-empty"><p>Tente outro termo ou limpe os filtros.</p>
+    return { title, message: "Progresso em carregamento", html: "<p>As marcações desta conta vão aparecer quando o progresso estiver disponível.</p>" };
+  if (options.view === "categories" && !category && !filtered)
+    return { title, message: plural(certification.categories.length, "categoria", "categorias"), html: categoriesGrid(certification) };
+  const words = normalizedWords(options.query);
+  const terms = words.length ? words : awsLibrarySearchTerms(options.query);
+  const includeRelated = searching || (!category && options.view !== "alphabet" && (options.favorites || options.unstudied));
+  const byTask = options.view === "tasks" && !filtered;
+  const found = searching && !terms.length ? [] : entries.filter((entry) =>
+    (includeRelated || byTask || entry.kind === "service") && matches(entry, options, terms, category));
+  const message = includeRelated ? plural(found.length, "conteúdo", "conteúdos") : plural(found.length, "serviço", "serviços");
+  if (!found.length) return { title, message, html: `<div class="aws-library-empty"><p>Tente outro termo ou limpe os filtros.</p>
     <button type="button" class="button secondary" data-aws-library-reset>Limpar filtros</button></div>` };
 
-  if (options.browse === "tasks" && !filtered) {
-    const byTask = found.filter((entry) => entry.tasks.length);
-    return { message: plural(byTask.length, "conteúdo", "conteúdos"), html: taskBrowser(byTask, options, expanded) };
+  if (byTask) {
+    const contents = found.filter((entry) => entry.tasks.length);
+    return { title, message: plural(contents.length, "conteúdo", "conteúdos"), html: taskBrowser(contents, options, expanded) };
   }
-
-  if (options.browse === "categories" && !options.category && !filtered)
-    return { message: plural(certification.categories.length, "categoria", "categorias"), html: categoriesGrid(certification, options) };
 
   const moreMatches = [["foundation", "Fundamentos"], ["comparison", "Comparações"]].map(([kind, title]) => {
     const members = found.filter((entry) => entry.kind === kind);
     return members.length ? `<section aria-label="${title}"><h3>${title}</h3>${entryList(members, options)}</section>` : "";
   }).join("");
-  const showMoreMatches = terms.length || options.favorites || options.unstudied;
-  return { message: showMoreMatches ? message : plural(found.filter(({ kind }) => kind === "service").length, "ficha", "fichas"),
-    html: pagedServices(found, options) + (showMoreMatches ? moreMatches : "") };
+  return { title, message, html: pagedServices(found, options, { paginated: !category, heading: includeRelated }) + (includeRelated ? moreMatches : "") };
 }
 
 function controls(certification, options) {
   const count = activeFilters(options);
+  const alternatives = [["categories", "Voltar às categorias"], ["tasks", "Por tarefa do guia"], ["alphabet", "Ver todos os serviços (A–Z)"]];
   return `<div class="aws-discovery-controls">
     <div class="aws-library-field" role="search" aria-label="Catálogo CLF-C02">
       <label for="aws-library-search">Buscar na Biblioteca</label>
       <input type="search" id="aws-library-search" value="${e(options.query)}" placeholder="Nome, sigla ou assunto" autocomplete="off" aria-controls="aws-library-results">
     </div>
-    <div class="aws-discovery-switch" role="group" aria-label="Explorar Biblioteca">
-      ${Object.entries(views).map(([id, label]) => `<button type="button" class="button secondary" data-aws-discovery-view="${id}"
-        aria-controls="aws-library-results" aria-pressed="${options.browse === id}">${label}</button>`).join("")}
-    </div>
+    <nav class="aws-discovery-switch" aria-label="Explorar Biblioteca">
+      ${alternatives.filter(([id]) => id !== options.view || options.category).map(([id, label]) =>
+        libraryRouteLink(awsLibraryCatalogPath(certification.id, id), label)).join("")}
+      ${options.showStart && !options.startPathOverview ? libraryRouteLink(studyStartOverview, "Comece por aqui", "text-link aws-discovery-start-shortcut") : ""}
+    </nav>
     <details class="aws-discovery-filter-panel"${count ? " open" : ""}>
       <summary>Filtros de conteúdo <small id="aws-discovery-active-filters">${e(filterCount(count))}</small></summary>
       <div class="aws-discovery-filters" role="group" aria-label="Filtros de conteúdo">
-        ${filters.map(([id, label]) =>
+        ${filters.filter(([id]) => options.personalized || id === "essentials").map(([id, label]) =>
           `<label for="aws-library-${id}"><input id="aws-library-${id}" type="checkbox" data-aws-discovery-filter="${id}"${options[id] ? " checked" : ""}> ${label}</label>`).join("")}
       </div>
     </details>
-    <div class="aws-library-field" id="aws-discovery-category-field"${options.browse !== "categories" ? " hidden" : ""}>
-      <label for="aws-library-category">Categoria</label>
-      <select id="aws-library-category" aria-controls="aws-library-results"><option value="">Todas as categorias</option>
-        ${certification.categories.map(({ id, name }) => `<option value="${e(id)}"${options.category === id ? " selected" : ""}>${e(name)}</option>`).join("")}
-      </select></div>
   </div>`;
 }
 
 export function discoveryCatalog(certification, options) {
   const entries = catalog(certification), section = results(certification, entries, options);
-  return `<div id="aws-library-discovery" class="aws-library-discovery">
+  const path = options.showStart ? `<div id="aws-discovery-start"${showStarter(options) ? "" : " hidden"}>${starter(entries, options, options.startPathOverview)}</div>` : "";
+  return `<div id="aws-library-discovery" class="aws-library-discovery"${options.startPathOverview ? " data-aws-start-overview" : ""}>
     ${controls(certification, options)}
-    <div id="aws-discovery-start">${starter(entries, options.progress, options.startPathOverview)}</div>
+    ${options.startPathOverview ? path : ""}
     <section class="aws-discovery-browser" aria-labelledby="aws-library-results-title">
-      <div class="aws-discovery-results-heading"><h2 id="aws-library-results-title" tabindex="-1">Explore a Biblioteca</h2>
+      <div class="aws-discovery-results-heading"><h2 id="aws-library-results-title" tabindex="-1">${e(section.title)}</h2>
         <p id="aws-library-result-status" role="status">${e(section.message)}</p></div>
       <div id="aws-library-results">${section.html}</div>
     </section>
+    ${options.startPathOverview ? "" : path}
   </div>`;
 }
 
@@ -214,13 +224,13 @@ export function updateDiscoveryCatalog(root, certification, options) {
   const expanded = new Set([...list.querySelectorAll("details[open]")].map(({ id }) => id));
   const entries = catalog(certification), section = results(certification, entries, options, expanded);
   const status = layout.querySelector("#aws-library-result-status");
+  const heading = layout.querySelector("#aws-library-results-title");
   const input = layout.querySelector("#aws-library-search");
   if (input.value !== options.query) input.value = options.query;
+  if (heading.textContent !== section.title) heading.textContent = section.title;
   if (status.textContent !== section.message) status.textContent = section.message;
-  layout.querySelector("#aws-discovery-category-field").hidden = options.browse !== "categories";
-  layout.querySelector("#aws-library-category").value = options.category;
-  for (const button of layout.querySelectorAll("[data-aws-discovery-view]"))
-    button.setAttribute("aria-pressed", String(button.dataset.awsDiscoveryView === options.browse));
+  const starterSection = layout.querySelector("#aws-discovery-start");
+  if (starterSection) starterSection.hidden = !showStarter(options);
   for (const box of layout.querySelectorAll("[data-aws-discovery-filter]"))
     box.checked = options[box.dataset.awsDiscoveryFilter];
   layout.querySelector("#aws-discovery-active-filters").textContent = filterCount(activeFilters(options));
@@ -228,29 +238,28 @@ export function updateDiscoveryCatalog(root, certification, options) {
   const ref = focused?.dataset.awsDiscoveryRef;
   const path = focused?.dataset.awsLibraryPath;
   const disclosure = focused?.closest("details")?.id;
-  const category = focused?.dataset.awsLibraryCategory;
   list.innerHTML = section.html;
   if (!focused) return;
   const scope = disclosure ? document.getElementById(disclosure) : list;
   const replacement = ref ? [...(scope?.querySelectorAll("[data-aws-discovery-ref]") ?? [])]
     .find((item) => item.dataset.awsDiscoveryRef === ref) :
     path ? [...(scope?.querySelectorAll("[data-aws-library-path]") ?? [])].find((item) => item.dataset.awsLibraryPath === path) ?? scope?.querySelector("summary") :
-    category ? [...list.querySelectorAll("[data-aws-library-category]")].find((item) => item.dataset.awsLibraryCategory === category) :
       disclosure ? scope?.querySelector("summary") : list.querySelector("[data-aws-library-more]");
-  (replacement ?? layout.querySelector("#aws-library-results-title")).focus({ preventScroll: true });
+  (replacement ?? heading).focus({ preventScroll: true });
 }
 
 export function updateDiscoveryProgress(root, certification, options) {
   const path = root?.querySelector("#aws-discovery-start");
-  if (!path) return;
-  const focused = path.contains(document.activeElement) ? document.activeElement : null;
-  const currentPath = focused?.dataset.awsLibraryPath;
-  const selector = focused?.closest("details") ? "details [data-aws-library-path]" : ".aws-discovery-next";
-  path.innerHTML = starter(catalog(certification), options.progress, path.querySelector("details")?.open);
-  if (focused) {
-    const replacement = currentPath && [...path.querySelectorAll(selector)]
-      .find((link) => link.dataset.awsLibraryPath === currentPath);
-    (replacement || path.querySelector("summary")).focus({ preventScroll: true });
+  if (path) {
+    const focused = path.contains(document.activeElement) ? document.activeElement : null;
+    const currentPath = focused?.dataset.awsLibraryPath;
+    const selector = focused?.closest("details") ? "details [data-aws-library-path]" : ".aws-discovery-next";
+    path.innerHTML = starter(catalog(certification), options, path.querySelector("details")?.open);
+    if (focused) {
+      const replacement = currentPath && [...path.querySelectorAll(selector)]
+        .find((link) => link.dataset.awsLibraryPath === currentPath);
+      (replacement || path.querySelector("summary")).focus({ preventScroll: true });
+    }
   }
   updateDiscoveryCatalog(root, certification, options);
 }
