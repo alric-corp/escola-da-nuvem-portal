@@ -107,6 +107,8 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   const classify = ci.jobs.classify.steps.find((step) => step.id === "classify").run;
   assert.match(classify, /git show HEAD\^1:\.github\/scripts\/ci_classify\.py/);
   assert.match(classify, /mode=FULL_CI/);
+  // Só aceita a saída do classificador da base com base e árvore completas; senão, o fallback FULL_CI com os SHAs reais.
+  assert.match(classify, /grep -qxE 'base=\[0-9a-f\]\{40\}' <<< "\$result" && grep -qxE 'tree=\[0-9a-f\]\{40\}' <<< "\$result"/);
   assert.doesNotMatch(classify, /python3 -B \.github\/scripts\/ci_classify\.py/);
   assert.doesNotMatch(read(".github/workflows/ci.yml"), /secrets\.|id-token|configure-aws-credentials|pull_request_target/);
 });
@@ -243,7 +245,8 @@ test("workflow: gatilhos automático (CI aprovado no PR) e manual, padrão prepa
   assert.deepEqual(jobs.gate.outputs, { operation: "${{ steps.gate.outputs.operation }}", source: "${{ steps.gate.outputs.source }}",
     "expected-main-sha": "${{ steps.gate.outputs.expected-main-sha }}",
     "approved-release-id": "${{ steps.gate.outputs.approved-release-id }}",
-    "approved-manifest-sha256": "${{ steps.gate.outputs.approved-manifest-sha256 }}" });
+    "approved-manifest-sha256": "${{ steps.gate.outputs.approved-manifest-sha256 }}",
+    certification: "${{ steps.gate.outputs.certification }}" });
   assert.equal(steps("gate").at(-1).id, "gate");
 });
 
@@ -433,7 +436,7 @@ test("publicação e ativação: build sem credencial, pacote revalidado, deploy
     "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"]);
   const need = steps("build").find((s) => s.id === "need");
   assert.equal(need.if, undefined, "a decisão sempre roda e, fora do deploy automático, publica");
-  assert.deepEqual(Object.keys(need.env).sort(), ["GH_TOKEN", "OPERATION", "PUBLIC_ORIGIN", "RELEASE_DIR"]);
+  assert.deepEqual(Object.keys(need.env).sort(), ["CERTIFICATION", "GH_TOKEN", "OPERATION", "PUBLIC_ORIGIN", "RELEASE_DIR"]);
   const publish = steps("publish");
   const order = (predicate) => publish.findIndex(predicate);
   const download = order((s) => usesOf(s) === "actions/download-artifact");
@@ -551,6 +554,6 @@ test("deploy usa aprovação do PR e não repete suítes completas em workflow o
     assert.doesNotMatch(text, /npm (?:run )?(?:test(?::browser)?)(?:\s|$)|unittest discover|tests\/contracts\/\w+_mutations/);
   }
   const gate = read(".github/scripts/release_gate.py");
-  assert.match(gate, /problems \+= pr_approval_problems\(env, github_get\)/);
+  assert.match(gate, /problems \+= pr_approval_problems\(env, github_get, evidence\)/);
   assert.equal(jobs.gate.permissions["pull-requests"], "read");
 });

@@ -85,6 +85,7 @@ jobs:
       expected-main-sha: ${{ steps.gate.outputs.expected-main-sha }}
       approved-release-id: ${{ steps.gate.outputs.approved-release-id }}
       approved-manifest-sha256: ${{ steps.gate.outputs.approved-manifest-sha256 }}
+      certification: ${{ steps.gate.outputs.certification }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,6 +173,7 @@ jobs:
         env:
           RELEASE_DIR: ${{ steps.build.outputs.release-dir }}
           OPERATION: ${{ needs.gate.outputs.operation }}
+          CERTIFICATION: ${{ needs.gate.outputs.certification }}
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B .github/scripts/check-publication-need.py --release-dir "$RELEASE_DIR"

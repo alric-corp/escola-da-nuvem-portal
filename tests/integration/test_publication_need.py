@@ -8,7 +8,7 @@ from pathlib import Path
 
 from release_fixtures import REPO, SHA, load_script
 import frontend_release as fr
-from publication_need import EQUIVALENCE_KEYS, NO_DEPLOY, PUBLISH, decide
+from publication_need import EQUIVALENCE_KEYS, NO_DEPLOY, PUBLISH, REFUSED, decide
 from test_frontend_release_head import AUTOMATIC, Run, load_workflow
 from release_fixtures import FakeGitHub
 
@@ -17,8 +17,12 @@ ACTIVE_SHA = "a1" * 20
 API = {"routes": ["GET /me"], "openapi_sha256": "0" * 64}
 
 
+ASSETS = {}
+
+
 def manifest(source_sha, app=b"console.log(1)", config=b'{"apiUrl": "https://api.example.test"}', builder="b" * 64):
-    assets = {"index.html": b"<html><head></head><body></body></html>", "app.js": app, "config.json": config}
+    assets = {"index.html": b"<html><head></head><body></body></html>", "app.js": app, "config.json": config, "logo.png": b"png"}
+    ASSETS[source_sha] = assets
     core = fr.manifest_core("modern", source_sha, assets, builder, API)
     rid, digest = fr.release_id_for(core)
     return dict(core, release_id=rid, content_digest=digest, pointer={"sha256": "c" * 64, "md5": "d" * 32, "size": 1})
@@ -27,8 +31,9 @@ def manifest(source_sha, app=b"console.log(1)", config=b'{"apiUrl": "https://api
 class Public:
     """Domínio público simulado: raiz com o ponteiro da release ativa e o manifesto dela."""
 
-    def __init__(self, active, root_status=200, manifest_status=200, raw=None):
+    def __init__(self, active, root_status=200, manifest_status=200, raw=None, damaged=()):
         self.active, self.root_status, self.manifest_status, self.raw, self.urls = active, root_status, manifest_status, raw, []
+        self.damaged = set(damaged)
 
     def __call__(self, url):
         self.urls.append(url)
@@ -37,6 +42,14 @@ class Public:
             return self.root_status, {}, body
         if url == f"{ORIGIN}/releases/{self.active['release_id']}/manifest.json":
             return self.manifest_status, {}, self.raw if self.raw is not None else json.dumps(self.active).encode()
+        prefix = f"{ORIGIN}/releases/{self.active['release_id']}/"
+        assets = ASSETS[self.active["source_sha"]]
+        if url.startswith(prefix) and url[len(prefix):] in assets:
+            name = url[len(prefix):]
+            body = b"corrompido" if name in self.damaged else assets[name]
+            return 200, {"content-type": fr.MIME[name[name.rindex("."):]]}, body
+        if url == f"{ORIGIN}/logo.png":
+            return 200, {}, b"png"
         return 404, {}, b""
 
 
@@ -51,7 +64,8 @@ def compare(status="ahead", http=200):
 
 
 def env(**overrides):
-    base = {"GITHUB_EVENT_NAME": "push", "OPERATION": "deploy", "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "PUBLIC_ORIGIN": ORIGIN}
+    base = {"GITHUB_EVENT_NAME": "push", "OPERATION": "deploy", "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "PUBLIC_ORIGIN": ORIGIN,
+            "CERTIFICATION": "DOCS_ONLY"}
     base.update(overrides)
     return {k: v for k, v in base.items() if v is not None}
 
@@ -60,26 +74,46 @@ class DecisionTests(unittest.TestCase):
     def test_13_docs_only_commit_over_an_equivalent_active_release_is_no_deploy(self):
         active, built = manifest(ACTIVE_SHA), manifest(SHA)
         self.assertNotEqual(active["release_id"], built["release_id"], "o SHA de origem muda o id, não o conteúdo")
-        decision, reasons = decide(env(), built, Public(active), compare())
-        self.assertEqual(decision, NO_DEPLOY, reasons)
+        for certification in ("DOCS_ONLY", "FULL_CI"):
+            with self.subTest(certification=certification):
+                decision, reasons = decide(env(CERTIFICATION=certification), built, Public(active), compare())
+                self.assertEqual(decision, NO_DEPLOY, reasons)
         self.assertEqual(decide(env(), built, Public(active), compare("identical"))[0], NO_DEPLOY)
 
-    def test_12_docs_commit_after_a_refused_functional_deploy_still_publishes_the_pending_change(self):
+    def test_12_docs_commit_after_a_refused_functional_deploy_never_publishes_the_uncertified_change(self):
         # A release ativa é anterior à alteração funcional cujo deploy foi recusado; o build atual já a contém.
         active = manifest(ACTIVE_SHA, app=b"console.log('antes')")
         built = manifest(SHA, app=b"console.log('alteracao funcional pendente')")
-        decision, reasons = decide(env(), built, Public(active), compare())
-        self.assertEqual(decision, PUBLISH)
+        decision, reasons = decide(env(CERTIFICATION="DOCS_ONLY"), built, Public(active), compare())
+        self.assertEqual(decision, REFUSED, "certificação só documental não leva código novo à produção")
         self.assertIn("files", " ".join(reasons))
+        self.assertIn("FULL_CI", " ".join(reasons), "a recusa diz como recuperar")
+        # A recuperação não fica oculta: um commit com FULL_CI (que testa a árvore inteira) publica a pendência.
+        self.assertEqual(decide(env(CERTIFICATION="FULL_CI"), built, Public(active), compare())[0], PUBLISH)
 
-    def test_every_publishable_input_difference_publishes(self):
+    def test_damaged_served_bytes_republish_the_same_certified_content(self):
+        active, built = manifest(ACTIVE_SHA), manifest(SHA)
+        for certification in ("DOCS_ONLY", "FULL_CI"):
+            with self.subTest(certification=certification):
+                decision, reasons = decide(env(CERTIFICATION=certification), built, Public(active, damaged={"app.js"}), compare())
+                self.assertEqual(decision, PUBLISH, reasons)
+                self.assertIn("bytes servidos", " ".join(reasons))
+
+    def test_missing_or_invalid_certification_refuses_the_automatic_deploy(self):
+        active, built = manifest(ACTIVE_SHA), manifest(SHA)
+        for certification in (None, "", "LEGACY", "docs_only"):
+            with self.subTest(certification=certification):
+                self.assertEqual(decide(env(CERTIFICATION=certification), built, Public(active), compare())[0], REFUSED)
+
+    def test_every_publishable_input_difference_publishes_only_with_full_ci(self):
         variants = {"files": dict(app=b"outro"), "config": dict(config=b'{"apiUrl": "https://outra.example.test"}'),
                     "builder_sha256": dict(builder="e" * 64)}
         for key, change in variants.items():
-            with self.subTest(key=key):
-                decision, reasons = decide(env(), manifest(SHA, **change), Public(manifest(ACTIVE_SHA)), compare())
-                self.assertEqual(decision, PUBLISH)
-                self.assertIn(key, " ".join(reasons))
+            for certification, expected in (("FULL_CI", PUBLISH), ("DOCS_ONLY", REFUSED)):
+                with self.subTest(key=key, certification=certification):
+                    decision, reasons = decide(env(CERTIFICATION=certification), manifest(SHA, **change), Public(manifest(ACTIVE_SHA)), compare())
+                    self.assertEqual(decision, expected)
+                    self.assertIn(key, " ".join(reasons))
         self.assertEqual(set(EQUIVALENCE_KEYS) | {"source_sha"}, {"schema", "mode", "source_sha", "builder_sha256", "files", "config",
                                                                    "document_relative", "api"}, "o núcleo inteiro do manifesto")
 
@@ -106,22 +140,27 @@ class DecisionTests(unittest.TestCase):
             "origem à frente do commit": (Public(active), compare("behind")),
             "compare ilegível": (Public(active), compare(http=404)),
         }
-        for label, (public, get) in cases.items():
-            with self.subTest(label=label):
-                self.assertEqual(decide(env(), built, public, get)[0], PUBLISH)
-        self.assertEqual(decide(env(PUBLIC_ORIGIN="http://inseguro.test"), built, Public(active), compare())[0], PUBLISH)
-        self.assertEqual(decide(env(), dict(built, source_sha=ACTIVE_SHA), Public(active), compare())[0], PUBLISH)
-        self.assertEqual(decide(env(), {}, Public(active), compare())[0], PUBLISH)
-        self.assertEqual(decide(env(), legacy, Public(active), compare())[0], PUBLISH)
-
         def offline(url):
             raise OSError("rede indisponível")
-        self.assertEqual(decide(env(), built, offline, compare())[0], PUBLISH)
+        for certification, expected in (("FULL_CI", PUBLISH), ("DOCS_ONLY", REFUSED)):
+            full = env(CERTIFICATION=certification)
+            for label, (public, get) in cases.items():
+                with self.subTest(label=label, certification=certification):
+                    public.urls.clear()
+                    self.assertEqual(decide(full, built, public, get)[0], expected)
+            for label, decision in (("origem insegura", decide(env(CERTIFICATION=certification, PUBLIC_ORIGIN="http://inseguro.test"), built, Public(active), compare())),
+                                    ("build de outro commit", decide(full, dict(built, source_sha=ACTIVE_SHA), Public(active), compare())),
+                                    ("build vazio", decide(full, {}, Public(active), compare())),
+                                    ("build legado", decide(full, legacy, Public(active), compare())),
+                                    ("rede indisponível", decide(full, built, offline, compare()))):
+                with self.subTest(label=label, certification=certification):
+                    self.assertEqual(decision[0], expected)
 
     def test_legacy_flat_root_publishes(self):
         def flat(url):
             return 200, {}, b"<html><head></head></html>"
-        self.assertEqual(decide(env(), manifest(SHA), flat, compare())[0], PUBLISH)
+        self.assertEqual(decide(env(CERTIFICATION="FULL_CI"), manifest(SHA), flat, compare())[0], PUBLISH)
+        self.assertEqual(decide(env(), manifest(SHA), flat, compare())[0], REFUSED)
 
     def test_cli_writes_the_output_and_summary(self):
         cli = load_script("check-publication-need")
@@ -138,8 +177,14 @@ class DecisionTests(unittest.TestCase):
                     self.assertEqual(decision, NO_DEPLOY)
                     self.assertIn("publish=false", output.read_text())
                     output.write_text("")
-                    cli.main(["--release-dir", str(release / "inexistente")], env=env(), fetch=Public(manifest(ACTIVE_SHA)), get=compare())
+                    cli.main(["--release-dir", str(release / "inexistente")], env=env(CERTIFICATION="FULL_CI"),
+                             fetch=Public(manifest(ACTIVE_SHA)), get=compare())
                     self.assertIn("publish=true", output.read_text())
+                    output.write_text("")
+                    with self.assertRaises(SystemExit) as refused, contextlib.redirect_stderr(io.StringIO()):
+                        cli.main(["--release-dir", str(release / "inexistente")], env=env(), fetch=Public(manifest(ACTIVE_SHA)), get=compare())
+                    self.assertEqual(refused.exception.code, 1)
+                    self.assertNotIn("publish=", output.read_text(), "recusa não grava output que libere o publish")
             finally:
                 for key, value in previous.items():
                     if value is None:

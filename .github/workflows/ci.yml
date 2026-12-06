@@ -39,7 +39,8 @@ jobs:
           base_script="$RUNNER_TEMP/ci_classify_base.py"
           mode=FULL_CI
           if git show HEAD^1:.github/scripts/ci_classify.py > "$base_script" 2> /dev/null && [ -s "$base_script" ]; then
-            if result=$(python3 -B "$base_script" "$GITHUB_SHA") && grep -qxE 'mode=(DOCS_ONLY|FULL_CI)' <<< "$result"; then
+            if result=$(python3 -B "$base_script" "$GITHUB_SHA") && grep -qxE 'mode=(DOCS_ONLY|FULL_CI)' <<< "$result" \
+              && grep -qxE 'base=[0-9a-f]{40}' <<< "$result" && grep -qxE 'tree=[0-9a-f]{40}' <<< "$result"; then
               {
                 echo "$result"
                 echo "sha=$GITHUB_SHA"

@@ -193,7 +193,7 @@ class AutomaticDeployGateTests(unittest.TestCase):
                     self.assertEqual(code, expected)
                     outputs = output_file.read_text(encoding="utf-8")
                     if expected == 0:
-                        self.assertEqual(outputs, f"operation=deploy\nsource=main\nexpected-main-sha={SHA}\n")
+                        self.assertEqual(outputs, f"operation=deploy\nsource=main\nexpected-main-sha={SHA}\ncertification=FULL_CI\n")
                     else:
                         self.assertEqual(outputs, "", "gate recusado não publica decisão")
             self.assertIn("evento: `push`; operação: `deploy`", (Path(tmp) / "summary.md").read_text(encoding="utf-8"))

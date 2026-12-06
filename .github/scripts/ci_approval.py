@@ -181,7 +181,7 @@ def _docs_only_or_raise(get, repo, base_commit, head_tree, context):
     return result
 
 
-def pr_approval_problems(env, get):
+def pr_approval_problems(env, get, evidence=None):
     """Falha fechada; dados do evento não escolhem CI, PR, tree ou dispensam a verificação."""
     repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
     try:
@@ -246,6 +246,10 @@ def pr_approval_problems(env, get):
             # testado e, de novo, a integração (commit final contra o seu primeiro pai).
             _docs_only_or_raise(get, repo, tested_parents[0], tested_tree, "testada")
             _docs_only_or_raise(get, repo, final_parents[0], final_tree, "integrada")
+        if evidence is not None:
+            # Modo da certificação: o Selective CD só aceita publicar com DOCS_ONLY o conteúdo da release ativa.
+            evidence["certification"] = ci_classify.DOCS_ONLY if receipt is not None and receipt[1] == ci_classify.DOCS_ONLY \
+                else ci_classify.FULL_CI
         if env.get("GITHUB_ACTIONS") == "true":
             if base_changed:
                 print("A base avançou; equivalência comprovada pela árvore Git integral idêntica, sem repetir a suíte.")

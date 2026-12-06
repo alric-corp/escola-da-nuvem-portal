@@ -124,26 +124,45 @@ Para recalcular os pesos a partir de um JSON `{arquivo: segundos}` medido na CI,
 
 ### Shards das mutações da release
 
-`release_mutations.py --shard I/N` seleciona uma partição determinística dos 136 mutantes (92 anteriores e 44 novos da
-classificação, dos agregadores, do gate e do Selective CD). Cada mutante cai em exatamente um shard, e
+`release_mutations.py --shard I/N` seleciona uma partição determinística dos 142 mutantes (92 anteriores, 3 deles reapontados para
+as novas linhas, e 50 novos da classificação, dos agregadores, do gate e do Selective CD). Cada mutante cai em exatamente um shard, e
 `--list` mostra a seleção sem executar nada. Cada shard cria o próprio clone temporário e confere, no fim, que
 `git status --porcelain --untracked-files=all` do checkout não mudou. Mutante sobrevivente continua saindo com código
 diferente de zero.
 
 ## Selective CD
 
-O deploy automático (push na `main`) continua passando pelo gate e pelo build sem credenciais. Depois de construir e
-validar a release, `.github/scripts/check-publication-need.py` compara o núcleo do manifesto construído com o da release
-**ativa**, lida no domínio público (ponteiro na raiz e `releases/<id>/manifest.json`, validado pela integridade do
-próprio manifesto). O núcleo inclui arquivos, `config.json` gerado das variables do environment, builder, dependências da
-raiz e contrato da API, sem o SHA de origem. A origem da release ativa precisa ser ancestral do commit (API `compare`).
+O deploy automático (push na `main`) continua passando pelo gate e pelo build sem credenciais. O gate informa o modo de
+certificação do PR integrado (`certification`: `FULL_CI` ou `DOCS_ONLY`). Depois de construir e validar a release,
+`.github/scripts/check-publication-need.py` compara o núcleo do manifesto construído com o da release **ativa**, lida no
+domínio público (ponteiro na raiz e `releases/<id>/manifest.json`, validado pela integridade do próprio manifesto). O
+núcleo inclui arquivos, `config.json` gerado das variables do environment, builder, dependências da raiz e contrato da
+API, sem o SHA de origem. A origem da release ativa precisa ser ancestral do commit (API `compare`). Com núcleo idêntico,
+os bytes servidos também são conferidos: o ponteiro é relido e cada arquivo é baixado.
 
-- Núcleo idêntico: `NO_DEPLOY`. O job `publish` é pulado: não há credencial OIDC, envio, ativação nem invalidação.
-- Qualquer diferença, erro ou leitura incompleta: publica como antes.
-- Disparos manuais (`prepare`, `verify`, `publish`, `activate`, `rollback`, `deploy`) não mudam.
+| Certificação | Núcleo idêntico e bytes íntegros | Núcleo idêntico, bytes danificados | Conteúdo diferente ou sem prova |
+|---|---|---|---|
+| `FULL_CI` | `NO_DEPLOY` | publica (republica o mesmo conteúdo) | publica, como antes |
+| `DOCS_ONLY` | `NO_DEPLOY` | publica (republica o mesmo conteúdo) | **recusa** o deploy |
+| ausente ou inválida | recusa | recusa | recusa |
 
-A comparação é com a release ativa, e não com o commit anterior. Uma alteração funcional cujo deploy foi recusado
-continua no build e não está ativa, então o commit documental seguinte publica a alteração pendente.
+Em `NO_DEPLOY`, o job `publish` é pulado: não há credencial OIDC, envio, ativação nem invalidação. Disparos manuais
+(`prepare`, `verify`, `publish`, `activate`, `rollback`, `deploy`) não mudam.
+
+Uma árvore certificada só pela documentação nunca leva código novo à produção. Se uma alteração funcional foi integrada e
+o deploy dela foi recusado (por exemplo, por árvore diferente da testada), o commit documental seguinte também é
+recusado. A mensagem pede uma integração com `FULL_CI`, que testa a árvore inteira, ou o procedimento manual de
+publicação. A recuperação pendente continua visível.
+
+Limitações conhecidas:
+
+- Mudanças só no pipeline de publicação (`publish-release.py`, `activate-release`, `deploy-frontend.yml`) não alteram o
+  manifesto. Com conteúdo idêntico, não publicam, e a nova lógica de publicação só roda na próxima mudança de conteúdo.
+- O ponteiro público é lido com `Cache-Control: no-cache`. Toda ativação espera a invalidação de `/` e `/index.html`
+  terminar antes de concluir, e a concorrência `frontend-production` serializa os deploys. A leitura reflete, portanto,
+  a última ativação concluída. Uma ativação cuja invalidação falhou já termina com erro e pede recuperação.
+- No `FULL_CI`, os agregadores e o `ci.yml` vêm do PR, como antes desta mudança. O gate de deploy (versão da `main`)
+  continua exigindo cada job pelo nome e pela conclusão. Mudanças em `.github/**` e `scripts/ci/**` dependem de revisão.
 
 ## Comandos locais
 

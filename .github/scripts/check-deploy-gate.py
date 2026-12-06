@@ -40,7 +40,8 @@ def main(argv=None, env=None, get=None):
     get = get or (lambda path: github_get(path, env))
     if args.stage == "repository":
         event = load_event(env)
-        problems = repository_problems(env, get, event)
+        evidence = {}
+        problems = repository_problems(env, get, event, evidence)
         (operation, source, expected), _ = run_parameters(env, event)
         note = ""
         if not problems:
@@ -57,7 +58,9 @@ def main(argv=None, env=None, get=None):
         approval = ({"approved-release-id": env.get("APPROVED_RELEASE_ID", ""),
                      "approved-manifest-sha256": env.get("APPROVED_MANIFEST_SHA256", "")}
                     if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else {})
-        set_outputs(**{"operation": operation, "source": source, "expected-main-sha": expected, **approval})
+        # certification: FULL_CI ou DOCS_ONLY do CI do PR integrado; vazio quando não há certificação de PR (legado manual).
+        set_outputs(**{"operation": operation, "source": source, "expected-main-sha": expected,
+                       "certification": evidence.get("certification", ""), **approval})
     summary([f"### Gate ({args.stage}) aprovado",
              f"- evento: `{env.get('GITHUB_EVENT_NAME')}`; operação: `{operation}`; origem: `{source}`; commit: `{env.get('GITHUB_SHA')}`",
              f"- HEAD atual da main no GitHub confirmado igual ao commit desta execução",

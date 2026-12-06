@@ -391,7 +391,7 @@ class WorkflowWindowTests(unittest.TestCase):
         results = self.run_operation(AUTOMATIC)
         self.assertTrue(all(ok for _, ok, _, _ in results))
         self.assertEqual(self.outputs, {"operation": "deploy", "source": "main", "expected-main-sha": SHA,
-                                       "approved-release-id": "", "approved-manifest-sha256": ""})
+                                       "approved-release-id": "", "approved-manifest-sha256": "", "certification": "FULL_CI"})
 
     def test_automatic_run_with_red_ci_reaches_no_environment_job(self):
         for label, event in (("push de exclusão", ci_run_event(deleted=True)), ("push de outra branch", ci_run_event(ref="refs/heads/feature"))):

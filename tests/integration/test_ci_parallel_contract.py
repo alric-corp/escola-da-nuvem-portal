@@ -271,6 +271,20 @@ class ClassifiedGateTests(unittest.TestCase):
             return original(path)
         self.assertIn("testada", " | ".join(pr_approval_problems(auto_env(), call)))
 
+    def test_gate_reports_the_certification_mode_for_selective_cd(self):
+        for mode in ("FULL_CI", "DOCS_ONLY"):
+            evidence = {}
+            self.assertEqual(pr_approval_problems(auto_env(), classified_github(mode), evidence), [])
+            self.assertEqual(evidence, {"certification": mode})
+        evidence = {}
+        self.assertEqual(pr_approval_problems(auto_env(), FakeGitHub(), evidence), [])
+        self.assertEqual(evidence, {"certification": "FULL_CI"}, "contrato histórico de quatro jobs executa as suítes")
+        evidence = {}
+        github = classified_github("DOCS_ONLY")
+        github.documents["final"]["tree"]["sha"] = "9" * 40
+        self.assertTrue(pr_approval_problems(auto_env(), github, evidence))
+        self.assertEqual(evidence, {}, "recusa não informa modo")
+
     def test_full_ci_is_always_allowed_even_for_documentation_only_diffs(self):
         self.assertEqual(pr_approval_problems(auto_env(), classified_github("FULL_CI")), [])
 

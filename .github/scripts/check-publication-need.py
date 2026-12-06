@@ -1,6 +1,7 @@
-"""Job build: decide PUBLISH ou NO_DEPLOY (Selective CD) depois de construir e validar a release, sem AWS.
+"""Job build: decide PUBLISH, NO_DEPLOY ou recusa (Selective CD) depois de construir e validar a release, sem AWS.
 
-Grava o output `publish` (true/false) e explica a decisão no resumo. Ver publication_need.py.
+Grava o output `publish` (true/false) e explica a decisão no resumo; na recusa, falha o job e nada é publicado.
+Ver publication_need.py.
 """
 import argparse
 import json
@@ -9,8 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from publication_need import NO_DEPLOY, decide  # noqa: E402
-from release_cli import github_get, http_fetch, set_outputs, summary  # noqa: E402
+from publication_need import NO_DEPLOY, REFUSED, decide  # noqa: E402
+from release_cli import fail, github_get, http_fetch, set_outputs, summary  # noqa: E402
 
 
 def main(argv=None, env=None, fetch=None, get=None):
@@ -23,6 +24,9 @@ def main(argv=None, env=None, fetch=None, get=None):
     except (OSError, ValueError):
         built = {}
     decision, reasons = decide(env, built, fetch or http_fetch, get or (lambda path: github_get(path, env)))
+    if decision == REFUSED:
+        summary(["### Deploy recusado pelo Selective CD"] + [f"- {reason}" for reason in reasons])
+        fail(" | ".join(reasons))
     set_outputs(publish="false" if decision == NO_DEPLOY else "true", decision=decision)
     title = ("### NO_DEPLOY: nenhuma publicação necessária" if decision == NO_DEPLOY
              else "### PUBLISH: a release construída segue para publicação")
