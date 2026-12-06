@@ -11,6 +11,7 @@
   --diagram-line: light-dark(#3d4a5c, #b4c0ce);
   --diagram-label-border: light-dark(#c9d1db, #3b4552);
   --diagram-highlight: var(--color-action);
+  --diagram-blocked: var(--color-danger);
   --boundary-account: #cd2264;
   --boundary-account-text: light-dark(#cd2264, #f07ba7);
   --boundary-region: #00a4a6;
@@ -70,6 +71,26 @@
   color: var(--diagram-ink);
   font-family: var(--font-ui);
 }
+/* Arranjo estreito: a mesma topologia com outras posições, para ler sem rolagem horizontal. O arranjo amplo
+   continua disponível em "Ampliar", com rolagem local. Os diagramas sem arranjo estreito mantêm a rolagem local. */
+.aws-diagram-narrow {
+  display: none;
+  min-inline-size: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--diagram-canvas);
+}
+.aws-diagram-narrow .aws-diagram-canvas { inline-size: 100%; min-inline-size: 0; }
+@container (max-width: 740px) {
+  .aws-diagram[data-arrangements] > .aws-diagram-frame,
+  .aws-diagram[data-arrangements] > .aws-diagram-pan { display: none; }
+  .aws-diagram[data-arrangements] > .aws-diagram-narrow { display: block; }
+}
+/* No celular, a coluna principal tem 15 px de respiro lateral (styles.css, .main). O desenho estreito ocupa essa
+   faixa para manter o texto do diagrama perto do tamanho original, sem rolagem horizontal da página. */
+@media (max-width: 760px) {
+  .main .aws-diagram-narrow { margin-inline: -15px; border-inline: 0; border-radius: 0; }
+}
 .aws-diagram-canvas text { fill: var(--diagram-ink); font-size: 13px; font-weight: 600; }
 .aws-diagram-canvas .aws-svg-node-subtitle { fill: var(--diagram-muted); font-size: 12px; font-weight: 400; }
 
@@ -105,16 +126,29 @@
 .aws-diagram-canvas .aws-svg-group-label[data-boundary-label="private"] text { fill: var(--boundary-private-text); }
 .aws-diagram-canvas .aws-svg-group-label[data-boundary-label="autoscaling"] text { fill: var(--boundary-autoscaling-text); }
 
-/* Ícones oficiais: a variante escura substitui a clara somente nos ícones gerais que a AWS publica nos dois temas */
-.aws-svg-icon-dark { display: none; }
-:root[data-theme="dark"] .aws-svg-icon-light { display: none; }
-:root[data-theme="dark"] .aws-svg-icon-dark { display: inline; }
 
-/* Conexões, rótulos e etapas */
+/* Conexões: cada tipo tem traço e ponta próprios, além do item de legenda com texto (WCAG 1.4.1).
+   Contínuo com ponta cheia: fluxo principal ou chamada síncrona. Contínuo mais espesso com ponta aberta:
+   encaminhamento de tráfego de rede. Tracejado curto e fino com ponta aberta: resposta.
+   Tracejado longo com ponta aberta: mensagem assíncrona. Pontilhado: evento. Traço e ponto: consulta (poll).
+   Linha dupla: replicação ou contingência. Tracejado com ✕ e sem ponta: caminho que não acontece.
+   Contínuo fino sem ponta: associação. */
 .aws-svg-connector path { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.aws-svg-connector[data-edge="event"] path { stroke-dasharray: 4 3.5; }
-.aws-svg-connector[data-edge="replication"] path { stroke-dasharray: 9 4; }
+.aws-svg-connector[data-edge="sync"] path { stroke-width: 1.75; }
+.aws-svg-connector[data-edge="traffic"] path { stroke-width: 2.25; }
+.aws-svg-connector[data-edge="return"] path { stroke-width: 1.25; stroke-dasharray: 4 3; stroke-linecap: butt; }
+.aws-svg-connector[data-edge="async"] path { stroke-dasharray: 9 4; stroke-linecap: butt; }
+.aws-svg-connector[data-edge="event"] path { stroke-width: 2; stroke-dasharray: .1 4.5; }
+.aws-svg-connector[data-edge="poll"] path { stroke-dasharray: 10 3 2 3; stroke-linecap: butt; }
+.aws-svg-connector[data-edge="replication"] .aws-svg-connector-rail { stroke-width: 4.5; }
+.aws-svg-connector[data-edge="replication"] .aws-svg-connector-core { stroke: var(--diagram-canvas); stroke-width: 1.5; }
+.aws-svg-connector[data-edge="blocked"] path { stroke: var(--diagram-blocked); stroke-dasharray: 6 4; stroke-linecap: butt; }
+.aws-svg-connector[data-edge="blocked"] .aws-svg-blocked-mark { stroke-width: 2.25; stroke-dasharray: none; stroke-linecap: round; }
+.aws-svg-connector[data-edge="assoc"] path { stroke-width: 1.25; }
 .aws-svg-arrow { fill: var(--diagram-line); }
+.aws-svg-arrow-open { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; }
+.aws-svg-connector path.aws-svg-legend-arrow { fill: var(--diagram-line); stroke: none; stroke-dasharray: none; }
+.aws-svg-connector path.aws-svg-legend-chevron { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; stroke-dasharray: none; stroke-linejoin: miter; }
 .aws-svg-edge-label rect { fill: var(--diagram-canvas); stroke: var(--diagram-label-border); stroke-width: 1; }
 .aws-diagram-canvas .aws-svg-edge-label text { fill: var(--diagram-muted); font-size: 12px; font-weight: 550; }
 .aws-svg-step circle { fill: var(--diagram-ink); }
@@ -131,14 +165,15 @@
 .aws-diagram:has([data-diagram-step="5"]:checked) .aws-diagram-canvas :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step):not([data-steps~="5"]) {
   opacity: .2;
 }
-.aws-diagram:has([data-diagram-step="1"]:checked) .aws-svg-connector[data-steps~="1"] path,
-.aws-diagram:has([data-diagram-step="2"]:checked) .aws-svg-connector[data-steps~="2"] path,
-.aws-diagram:has([data-diagram-step="3"]:checked) .aws-svg-connector[data-steps~="3"] path,
-.aws-diagram:has([data-diagram-step="4"]:checked) .aws-svg-connector[data-steps~="4"] path,
-.aws-diagram:has([data-diagram-step="5"]:checked) .aws-svg-connector[data-steps~="5"] path {
+.aws-diagram:has([data-diagram-step="1"]:checked) .aws-svg-connector[data-steps~="1"] path:not(.aws-svg-connector-core),
+.aws-diagram:has([data-diagram-step="2"]:checked) .aws-svg-connector[data-steps~="2"] path:not(.aws-svg-connector-core),
+.aws-diagram:has([data-diagram-step="3"]:checked) .aws-svg-connector[data-steps~="3"] path:not(.aws-svg-connector-core),
+.aws-diagram:has([data-diagram-step="4"]:checked) .aws-svg-connector[data-steps~="4"] path:not(.aws-svg-connector-core),
+.aws-diagram:has([data-diagram-step="5"]:checked) .aws-svg-connector[data-steps~="5"] path:not(.aws-svg-connector-core) {
   stroke: var(--diagram-highlight);
   stroke-width: 2.25;
 }
+.aws-diagram:has([data-diagram-step]:checked:not([data-diagram-step="0"])) .aws-svg-connector[data-edge="replication"] .aws-svg-connector-rail { stroke-width: 4.5; }
 @media (prefers-reduced-motion: reduce) {
   :is(.aws-svg-connector, .aws-svg-node, .aws-svg-edge-label, .aws-svg-step) { transition: none; }
 }
@@ -159,9 +194,7 @@
   color: var(--color-text-muted);
   font-size: var(--type-compact);
 }
-.aws-diagram-legend-line { flex: none; inline-size: 1.5rem; border-block-start: 2px solid var(--diagram-line); }
-.aws-diagram-legend-line[data-edge="event"] { border-block-start-style: dotted; }
-.aws-diagram-legend-line[data-edge="replication"] { border-block-start-style: dashed; }
+.aws-diagram-legend-swatch { flex: none; inline-size: 2.5rem; block-size: .75rem; overflow: visible; }
 .aws-diagram-legend-boundary {
   flex: none;
   inline-size: 1.25rem;
@@ -250,6 +283,29 @@
 .aws-diagram-dialog::backdrop { background: rgb(13 24 43 / 65%); }
 .aws-diagram-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-3); }
 .aws-diagram-dialog .aws-diagram-canvas { min-inline-size: min(55rem, 980px); }
+
+/* Raias do Comparador: nas telas largas, as etapas de cada opção ficam embaixo da sua raia; no celular, cada
+   opção mostra a própria raia e as etapas logo abaixo, sem rolagem horizontal. */
+.aws-compare-lanes-frame { inline-size: 100%; min-inline-size: 0; margin-inline: auto; }
+.aws-compare-lanes { display: grid; align-items: start; row-gap: var(--space-5); min-inline-size: 0; }
+.aws-compare-lane { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.aws-compare-lane-canvas { display: none; }
+.aws-compare-lane-steps { container-type: inline-size; display: grid; gap: var(--space-2); min-inline-size: 0; }
+.aws-compare-lane-steps-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-weight: 650; }
+@container (max-width: 740px) {
+  .aws-compare-lanes-frame { max-inline-size: none !important; }
+  .aws-compare-lanes { grid-template-columns: minmax(0, 1fr) !important; padding-inline: 0 !important; }
+  .aws-compare-lane-canvas {
+    display: block;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--diagram-canvas);
+  }
+  .aws-compare-lane-canvas .aws-diagram-canvas { inline-size: 100%; min-inline-size: 0; max-inline-size: 22rem; }
+}
+
+.aws-concept-note-mark { margin-inline-start: .15em; font-size: .75em; font-weight: 750; }
+.aws-concept-notes { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding-inline-start: 1.25em; color: var(--color-text-muted); font-size: var(--type-compact); }
 
 /* Fluxos didáticos: participantes com papel semântico, trilho de etapas e componentes */
 .aws-compare-flow, .aws-library-foundation-flow { container-type: inline-size; }
@@ -345,9 +401,6 @@
   border-radius: 50%;
   background: var(--color-success) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8.5 2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
 }
-.aws-visual-icon-dark { display: none !important; }
-:root[data-theme="dark"] .aws-visual-icon-light { display: none !important; }
-:root[data-theme="dark"] .aws-visual-icon-dark { display: block !important; }
 
 /* Etapas textuais: trilho numerado, com os serviços citados em cada etapa */
 .aws-library-architecture-flow .aws-library-flow:not(.aws-library-flow-nodes),

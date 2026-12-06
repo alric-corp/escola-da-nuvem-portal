@@ -15,11 +15,13 @@ const route53 = diagram({
     resource("secondary", "alb", "ALB secundário", [872, 440], "Saudável"),
   ],
   edges: [
-    link("browser", "resolver", "Consulta DNS", { kind: "event", step: 2 }),
-    link("resolver", "dns", "Consulta à zona", { kind: "event", step: 2 }),
-    link("dns", "resolver", "Resposta: destino secundário", { kind: "event", fromSide: "top", toSide: "top", via: [[592, 72], [336, 72]], step: 2 }),
-    link("primary", "dns", "Saúde do alvo", { kind: "event", step: 1 }),
-    link("browser", "secondary", "HTTPS após resolução DNS", { route: "vh", step: 3 }),
+    link("browser", "resolver", "Consulta DNS", { kind: "sync", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("resolver", "dns", "Consulta à zona", { kind: "sync", step: 2 }),
+    link("dns", "resolver", "Resposta: destino secundário", { kind: "return", fromSide: "top", toSide: "top", via: [[592, 72], [336, 72]], step: 2 }),
+    link("resolver", "browser", "Repassa a resposta", { kind: "return", fromOffset: 14, toOffset: 14, step: 2 }),
+    // O Route 53 consulta a saúde dos alvos do registro: a seta parte de quem consulta.
+    link("dns", "primary", "Saúde do alvo", { kind: "poll", step: 1 }),
+    link("browser", "secondary", "HTTPS após resolução DNS", { kind: "sync", route: "vh", step: 3 }),
   ],
   lesson: {
     scenario: "Uma loja mantém o mesmo domínio para o site primário e para a aplicação de recuperação em outra Região.",
@@ -52,9 +54,9 @@ const accelerator = diagram({
     resource("nlb-b", "app", "Endpoint NLB B", [736, 352], "Servidor de jogo B", 168),
   ],
   edges: [
-    link("player", "edge", "UDP ao IP fixo", { step: 1 }),
-    link("edge", "nlb-a", "Rede global AWS", { middle: 488, labelAt: [576, 112], step: 2 }),
-    link("edge", "nlb-b", "Outro destino elegível", { middle: 488, labelAt: [576, 352], labelWidth: 112, step: 2 }),
+    link("player", "edge", "UDP ao IP fixo", { kind: "traffic", step: 1 }),
+    link("edge", "nlb-a", "Rede global AWS", { kind: "traffic", middle: 488, labelAt: [576, 112], step: 2 }),
+    link("edge", "nlb-b", "Outro destino elegível", { kind: "traffic", middle: 488, labelAt: [576, 352], labelWidth: 112, step: 2 }),
   ],
   lesson: {
     scenario: "Um jogo recebe conexões UDP em duas Regiões e precisa manter estáveis os endereços conhecidos pelos jogadores.",
@@ -83,8 +85,11 @@ const privateLink = diagram({
     service("secrets", "secrets-manager", "AWS Secrets Manager", [688, 136], "API regional", 168),
   ],
   edges: [
-    link("app", "endpoint", "HTTPS", { step: 2 }),
-    link("endpoint", "secrets", "AWS PrivateLink", { step: 2 }),
+    link("app", "endpoint", "HTTPS", { kind: "traffic", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("endpoint", "secrets", "AWS PrivateLink", { kind: "traffic", fromOffset: -14, toOffset: -14, step: 2 }),
+    // O segredo volta à aplicação pelo mesmo endpoint de interface.
+    link("secrets", "endpoint", "Devolve o segredo", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
+    link("endpoint", "app", "", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
   ],
   lesson: {
     scenario: "A aplicação em uma sub-rede privada precisa recuperar a senha do banco no Secrets Manager sem passar pela internet pública.",
@@ -112,11 +117,11 @@ const transitGateway = diagram({
     resource("office", "data-center", "Escritório", [896, 304], "172.16.0.0/16"),
   ],
   edges: [
-    link("team-a", "hub", "Anexo da VPC A", { both: true, route: "hv", labelAt: [256, 112], step: 1 }),
-    link("team-b", "hub", "Anexo da VPC B", { both: true, step: 1 }),
-    link("team-c", "hub", "Anexo da VPC C", { both: true, route: "hv", labelAt: [256, 496], step: 1 }),
-    link("hub", "vpn", "Anexo VPN", { both: true, step: 2 }),
-    link("vpn", "office", "IPsec", { both: true, step: 2 }),
+    link("team-a", "hub", "Anexo da VPC A", { kind: "traffic", both: true, route: "hv", labelAt: [256, 112], step: 1 }),
+    link("team-b", "hub", "Anexo da VPC B", { kind: "traffic", both: true, step: 1 }),
+    link("team-c", "hub", "Anexo da VPC C", { kind: "traffic", both: true, route: "hv", labelAt: [256, 496], step: 1 }),
+    link("hub", "vpn", "Anexo VPN", { kind: "traffic", both: true, step: 2 }),
+    link("vpn", "office", "IPsec", { kind: "traffic", both: true, step: 2 }),
   ],
   lesson: {
     scenario: "Três equipes precisam consultar um sistema na rede do escritório. Cada equipe usa sua própria VPC e deve ficar isolada das demais.",
@@ -199,10 +204,11 @@ const edgeProtection = diagram({
     service("waf", "waf", "AWS WAF", [376, 504], "ACL web · /login", 168),
   ],
   edges: [
-    link("browser", "distribution", "HTTPS", { step: 1 }),
-    link("distribution", "origin", "HTTPS permitido", { step: 3 }),
-    link("shield", "distribution", "Mitigação de DDoS", { kind: "event", step: 1 }),
-    link("waf", "distribution", "ACL web associada", { kind: "event", step: 2 }),
+    link("browser", "distribution", "HTTPS", { kind: "sync", step: 1 }),
+    link("distribution", "origin", "HTTPS permitido", { kind: "sync", fromOffset: -14, toOffset: -14, step: 3 }),
+    link("distribution", "origin", "Bloqueadas pela regra", { kind: "blocked", fromOffset: 14, toOffset: 14, step: 3 }),
+    link("shield", "distribution", "Mitigação de DDoS", { kind: "assoc", step: 1 }),
+    link("waf", "distribution", "ACL web associada", { kind: "assoc", step: 2 }),
   ],
   focus: {
     shield: "O Shield Standard protege automaticamente a distribuição contra ataques DDoS comuns de rede e transporte. O Shield Advanced acrescenta proteções para recursos elegíveis e requer assinatura.",

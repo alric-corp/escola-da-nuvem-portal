@@ -6,7 +6,7 @@ import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws
 import { awsIconTile } from "../aws-library-icons.js";
 import { architectureFlow, componentList } from "../aws-visual-flows.js";
 import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js";
-import { layeredList } from "../aws-reading-layers.js";
+import { layeredBlock, layeredList } from "../aws-reading-layers.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
 
@@ -259,6 +259,15 @@ export function readingIndex(items, label = "Nesta página") {
   </ul></nav>`;
 }
 
+// No celular, o mesmo índice fica recolhido para o conteúdo começar mais cedo. O índice completo aparece nas telas
+// largas; cada versão só é exibida na sua faixa de largura.
+export function compactReadingIndex(items, label = "Nesta página") {
+  return `<details class="aws-library-index-compact"><summary>${e(label)} <span>(${items.length} seções)</span></summary>
+    <nav aria-label="${e(label)}"><ul>${items.map(([id, title]) =>
+      `<li><a class="text-link" href="#aws-library-${id}" data-aws-library-section="aws-library-${id}">${e(title)}</a></li>`).join("")}</ul></nav>
+  </details>`;
+}
+
 export const paragraph = (value) => `<p>${e(value)}</p>`;
 export const list = (items) => `<ul>${items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>`;
 export const section = (id, title, contents) =>
@@ -267,12 +276,13 @@ export const section = (id, title, contents) =>
 // O percurso visual mora em aws-visual-flows.js; a Biblioteca, os fundamentos e o Comparador o importam daqui.
 export { architectureFlow };
 
-export function comparisonTable({ caption, headers, rows, headerIcons = [], rowIcons = [] }) {
+// `dimensions` marca cada linha com o índice da dimensão, para a consulta por dimensão do Comparador.
+export function comparisonTable({ caption, headers, rows, headerIcons = [], rowIcons = [], dimensions = false }) {
   return `<table class="aws-library-comparison-table" role="table">
     <caption>${e(caption)}</caption>
     <thead role="rowgroup"><tr role="row">${headers.map((header, index) =>
       `<th scope="col" role="columnheader">${headerIcons[index] || ""}<span>${e(header)}</span></th>`).join("")}</tr></thead>
-    <tbody role="rowgroup">${rows.map(([label, ...values], row) => `<tr role="row">
+    <tbody role="rowgroup">${rows.map(([label, ...values], row) => `<tr role="row"${dimensions ? ` data-dimension="${row}"` : ""}>
       <th scope="row" role="rowheader">${rowIcons[row] || ""}<span>${e(label)}</span></th>
       ${values.map((value, index) => `<td role="cell"><span class="aws-library-table-mobile-label" aria-hidden="true">${e(headers[index + 1])}</span>${e(value)}</td>`).join("")}
     </tr>`).join("")}</tbody>
@@ -336,6 +346,11 @@ export function startPathNavigation(certification, ref, getFundamental) {
   </nav>`;
 }
 
+// "Marcar leitura como concluída", "Favoritar" e o aviso de armazenamento ficam no fim da leitura, junto da
+// navegação seguinte: a definição aparece mais cedo no celular (achado A-01) e nada é ocultado.
+export const readingProgress = (ref, version) => `<div class="aws-library-reading-progress">
+  <div data-study-content="${e(ref)}"${version ? ` data-study-version="${e(version)}"` : ""}></div></div>`;
+
 export function relatedComparisonSlot(comparator, kind, id) {
   return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
 }
@@ -360,27 +375,22 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           <div class="aws-library-service-meta">
             <span class="aws-library-exam-code">${e(certification.code)}</span>
             <span class="aws-library-category-caption">${e(category.name)}</span>
+            ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
           </div>
           <h1 tabindex="-1">${e(service.name)}</h1>
           ${startPathContext(certification, ref, startPathReading)}
           ${paragraph(service.summary)}
-          ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
-          <div class="aws-library-hero-links">
-            <a class="text-link" href="#aws-library-architecture" data-aws-library-section="aws-library-architecture">Ver arquitetura e fluxo</a>
-            ${officialLink(service.officialLinks[0])}
-          </div>
         </div>
-        <div data-study-content="s:${e(service.slug)}"${service.studyVersion ? ` data-study-version="${e(service.studyVersion)}"` : ""}></div>
       </header>
       <div class="aws-library-editorial">
-        <aside class="aws-library-editorial-index" aria-label="Índice da ficha">${readingIndex(items)}</aside>
+        <aside class="aws-library-editorial-index" aria-label="Índice da ficha">${readingIndex(items)}${compactReadingIndex(items, "Nesta ficha")}</aside>
         <div class="aws-library-editorial-body">
           ${section("what-is", "O que é", paragraph(service.whatIs))}
           ${section("use-cases", "Para que serve", list(service.useCases))}
           ${section("example", "Exemplo concreto", paragraph(service.concreteExample))}
           ${section("architecture", "Arquitetura e fluxo", `
             <div data-aws-diagram-service="${e(service.slug)}">${visuals?.serviceDiagram(service.slug) || ""}</div>
-            ${architecture(service.architectureExample, exampleFlowVisuals[service.slug])}`)}
+            ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}`)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
           ${section("pitfalls", "Pegadinhas e pontos de atenção", layeredList(`s:${service.slug}`, "pitfalls", service.commonPitfalls))}
           ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
@@ -389,6 +399,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${relatedComparisonSlot(comparator, "service", service.slug)}
           ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>
             ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}`)}
+          ${readingProgress(ref, service.studyVersion)}
           ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
         </div>
       </div>

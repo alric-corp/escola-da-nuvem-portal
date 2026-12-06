@@ -9,14 +9,24 @@ const official = (reference, size = 32) => `<span class="aws-concept-icon" aria-
 const picto = (name, size = 22) => `<span class="aws-concept-picto" aria-hidden="true">${pictogram(name, size)}</span>`;
 
 // Papéis ARIA explícitos preservam a tabela quando o reflow em telas estreitas muda a exibição das linhas.
-function matrix({ title, columns, parties, rows, legend }) {
+// Notas por célula ("linha:coluna") explicam divisões que dependem da modalidade do serviço.
+function matrix({ title, columns, parties, rows, legend, notes = {} }) {
+  const keys = Object.keys(notes);
+  const mark = (row, column) => {
+    const index = keys.indexOf(`${row}:${column}`);
+    return index < 0 ? "" : `<sup class="aws-concept-note-mark" aria-hidden="true">${index + 1}</sup><span class="sr-only"> (nota ${index + 1})</span>`;
+  };
+  const noteList = keys.length ? `<ol class="aws-concept-notes" aria-label="Notas da matriz">${keys.map((key) => {
+    const [row, column] = key.split(":").map(Number);
+    return `<li><strong>${e(columns[column][0])} · ${e(rows[row][0])}.</strong> ${e(notes[key])}</li>`;
+  }).join("")}</ol>` : "";
   return `<table class="aws-concept-matrix" role="table" data-columns="${columns.length}">
     <caption class="sr-only">${e(title)}</caption>
     <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><span class="aws-concept-visually-muted">Camada</span></th>${columns.map(([label, reference]) =>
       `<th scope="col" role="columnheader">${official(reference, 28)}<span>${e(label)}</span></th>`).join("")}</tr></thead>
-    <tbody role="rowgroup">${rows.map(([layer, cells]) => `<tr role="row"><th scope="row" role="rowheader">${e(layer)}</th>${[...cells].map((cell, index) =>
-      `<td role="cell" data-party="${e(cell)}" data-column="${e(columns[index][0])}"><span>${e(parties[cell])}</span></td>`).join("")}</tr>`).join("")}</tbody>
-  </table>
+    <tbody role="rowgroup">${rows.map(([layer, cells], row) => `<tr role="row"><th scope="row" role="rowheader">${e(layer)}</th>${[...cells].map((cell, index) =>
+      `<td role="cell" data-party="${e(cell)}" data-column="${e(columns[index][0])}"><span>${e(parties[cell])}${mark(row, index)}</span></td>`).join("")}</tr>`).join("")}</tbody>
+  </table>${noteList}
   <ul class="aws-concept-legend">${legend.map(([party, name, role, detail]) => `<li data-party="${e(party)}">
     <span class="aws-concept-swatch" aria-hidden="true"></span><span><strong>${e(name)}</strong> · ${e(role)}<br>${e(detail)}</span></li>`).join("")}</ul>`;
 }

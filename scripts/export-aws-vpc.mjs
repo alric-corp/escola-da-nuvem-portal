@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { vpcDiagram } from "../frontend/data/aws-library/diagrams/services.js";
-import { ICON } from "../frontend/data/aws-library/diagrams/graph.js";
+import { ICON, blockedPath } from "../frontend/data/aws-library/diagrams/graph.js";
 
 const [binary] = process.argv.slice(2);
 const version = "32.7.4";
@@ -20,17 +20,30 @@ const [width, height] = vpcDiagram.size;
 // Mesmos valores dos tokens de diagrama em frontend/aws-visual.css: [contorno, texto, preenchimento].
 const palettes = {
   light: {
-    canvas: "#ffffff", ink: "#141e2f", muted: "#4b535e", line: "#3d4a5c", labelBorder: "#c9d1db",
+    canvas: "#ffffff", ink: "#141e2f", muted: "#4b535e", line: "#3d4a5c", labelBorder: "#c9d1db", blocked: "#bd1f3d",
     region: ["#00a4a6", "#126a9c"], zone: ["#147eba", "#126a9c"], vpc: ["#8c4fff", "#6f36e0"],
     public: ["#7aa116", "#2f6e0e", "#f2f6e8"], private: ["#00a4a6", "#0e6d8f", "#e6f6f7"],
   },
   dark: {
-    canvas: "#11161d", ink: "#ffffff", muted: "#b9bec6", line: "#b4c0ce", labelBorder: "#3b4552",
+    canvas: "#11161d", ink: "#ffffff", muted: "#b9bec6", line: "#b4c0ce", labelBorder: "#3b4552", blocked: "#ff8993",
     region: ["#00a4a6", "#7cc2fd"], zone: ["#4a9fe0", "#7cc2fd"], vpc: ["#8c4fff", "#b49cff"],
     public: ["#7aa116", "#a6d65f", "#1e271c"], private: ["#00a4a6", "#5fd4d6", "#0f272d"],
   },
 };
 const dashes = { region: "7 4", zone: "5 4" };
+// Mesmos traços e pontas do renderizador (aws-visual.css): o significado da conexão não depende da cor.
+const edgeStyles = {
+  default: { width: 1.5, arrow: "block" },
+  sync: { width: 1.75, arrow: "block" },
+  traffic: { width: 2.25, arrow: "open" },
+  return: { width: 1.25, arrow: "open", dash: "4 3" },
+  async: { width: 1.5, arrow: "open", dash: "9 4" },
+  event: { width: 2, arrow: "block", dash: "1 4" },
+  poll: { width: 1.5, arrow: "block", dash: "10 3 2 3" },
+  replication: { width: 1.5, arrow: "block", dash: "12 4" },
+  blocked: { width: 1.5, arrow: "none", dash: "6 4" },
+  assoc: { width: 1.25, arrow: "none" },
+};
 const filled = new Set(["public", "private"]);
 
 let counter = 0;
@@ -58,14 +71,29 @@ function drawio(palette) {
     cells.push(vertex("", group.box, `rounded=0;fillColor=${fill || "none"};strokeColor=${stroke};strokeWidth=${filled.has(group.kind) ? 1 : 1.5};` +
       `dashed=${dashes[group.kind] ? 1 : 0};dashPattern=${dashes[group.kind] || "1 0"}`));
   }
-  for (const edge of vpcDiagram.edges) {
-    const [start, ...rest] = edge.points;
+  const point = ([x, y], attributes = "") => `<mxPoint x="${x}" y="${y}"${attributes}/>`;
+  const line = (points, style) => {
+    const [start, ...rest] = points;
     const end = rest.pop();
-    const point = ([x, y], attributes = "") => `<mxPoint x="${x}" y="${y}"${attributes}/>`;
-    const style = `endArrow=block;endFill=1;endSize=6;startArrow=${edge.both ? "block" : "none"};startFill=1;startSize=6;` +
-      `strokeColor=${palette.line};strokeWidth=1.5;rounded=1;arcSize=16;html=0;` +
-      (edge.kind === "event" ? "dashed=1;dashPattern=4 3.5;" : edge.kind === "replication" ? "dashed=1;dashPattern=9 4;" : "");
     cells.push(`<mxCell id="${cellId("e")}" style="${style}" edge="1" parent="1"><mxGeometry relative="1" as="geometry">${point(start, ' as="sourcePoint"')}${point(end, ' as="targetPoint"')}<Array as="points">${rest.map((p) => point(p)).join("")}</Array></mxGeometry></mxCell>`);
+  };
+  for (const edge of vpcDiagram.edges) {
+    const kind = edge.kind || "default";
+    const { width: strokeWidth, arrow, dash } = edgeStyles[kind];
+    const color = kind === "blocked" ? palette.blocked : palette.line;
+    const fill = arrow === "block" ? 1 : 0;
+    const style = `endArrow=${arrow};endFill=${fill};endSize=6;startArrow=${edge.both ? arrow : "none"};startFill=${fill};startSize=6;` +
+      `strokeColor=${color};strokeWidth=${strokeWidth};rounded=1;arcSize=16;html=0;` + (dash ? `dashed=1;dashPattern=${dash};` : "");
+    if (kind !== "blocked") {
+      line(edge.points, style);
+      continue;
+    }
+    // O caminho bloqueado para antes do destino, onde fica o ✕.
+    const { points, mark: [x, y] } = blockedPath(edge.points);
+    line(points, style);
+    const cross = `endArrow=none;startArrow=none;strokeColor=${color};strokeWidth=2.25;html=0;`;
+    line([[x - 6, y - 6], [x + 6, y + 6]], cross);
+    line([[x + 6, y - 6], [x - 6, y + 6]], cross);
   }
   for (const group of vpcDiagram.groups) {
     const [x, y] = group.box;

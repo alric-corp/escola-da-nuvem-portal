@@ -1,21 +1,16 @@
-import { awsIconAsset, serviceIconAsset } from "./aws-library-icons.js";
-import { ICON, boundaryKinds, edgeKinds } from "./data/aws-library/diagrams/graph.js";
+import { awsIconVariants, iconThemeClass } from "./aws-library-icons.js";
+import { ICON, blockedPath, boundaryKinds, edgeKindNames, edgeKinds, undirectedKinds } from "./data/aws-library/diagrams/graph.js";
 import { e } from "./ui.js";
 
 const kindLabels = { process: "Fluxo didático", comparison: "Comparação visual" };
 
-// Ícones gerais da AWS têm variante oficial para fundo escuro. Os demais já foram desenhados para ambos os temas.
-function iconUrls([family, id]) {
-  if (family === "services") return { light: serviceIconAsset(id).url };
-  return { light: awsIconAsset(family, id), dark: family === "resources" ? awsIconAsset("resources-dark", id) : null };
-}
-
-function iconImage(icon, x, y, size) {
-  const { light, dark } = iconUrls(icon);
+// Mesma resolução de variantes das placas e dos fluxos: a versão Dark oficial substitui a clara no tema escuro.
+function iconImage([family, id], x, y, size) {
+  const { light, dark } = awsIconVariants(family, id);
   if (!light) return "";
   const attributes = `x="${x}" y="${y}" width="${size}" height="${size}"`;
-  return dark ? `<image class="aws-svg-icon aws-svg-icon-light" href="${e(light)}" ${attributes}/>
-    <image class="aws-svg-icon aws-svg-icon-dark" href="${e(dark)}" ${attributes}/>`
+  return dark ? `<image class="aws-svg-icon ${iconThemeClass.light}" href="${e(light)}" ${attributes}/>
+    <image class="aws-svg-icon ${iconThemeClass.dark}" href="${e(dark)}" ${attributes}/>`
     : `<image class="aws-svg-icon" href="${e(light)}" ${attributes}/>`;
 }
 
@@ -23,8 +18,12 @@ const stepsAttribute = (steps) => steps?.size ? ` data-steps="${[...steps].join(
 
 const GROUP_ICON = 24;
 const filled = new Set(["public", "private", "lane"]);
-const groupTitle = ({ title, box: [x, y], icon }) =>
-  title ? `<text x="${x + (icon ? GROUP_ICON + 8 : 12)}" y="${y + 17}">${e(title)}</text>` : "";
+const groupTitle = ({ title, titleLines = [title], box: [x, y], icon }) => {
+  if (!title) return "";
+  const left = x + (icon ? GROUP_ICON + 8 : 12);
+  return titleLines.length === 1 ? `<text x="${left}" y="${y + 17}">${e(title)}</text>`
+    : `<text>${titleLines.map((line, index) => `<tspan x="${left}" y="${y + 17 + index * 16}">${e(line)}</tspan>`).join("")}</text>`;
+};
 
 // As colunas do Comparador mantêm o título no próprio limite. Nos demais limites, título e ícone ficam numa
 // camada acima das conexões, com halo da cor do fundo, para que nenhuma linha atravesse o texto.
@@ -80,12 +79,41 @@ export function roundedPath(points, radius = 8) {
   return `${path} L${points.at(-1).join(" ")}`;
 }
 
-function edgeGraphic(edge, marker) {
+// Ponta aberta (tráfego de rede, resposta e mensagem assíncrona) ou cheia (demais tipos com sentido).
+const openArrow = new Set(["traffic", "return", "async"]);
+const markerFor = (kind, key) => undirectedKinds.has(kind) ? null : `${key}-${openArrow.has(kind) ? "open" : "arrow"}`;
+
+const blockedMark = ([x, y]) => `<path class="aws-svg-blocked-mark" d="M${x - 6} ${y - 6} L${x + 6} ${y + 6} M${x + 6} ${y - 6} L${x - 6} ${y + 6}"/>`;
+
+function edgeGraphic(edge, key) {
+  const kind = edge.kind || "default";
   const steps = edge.step ? new Set([edge.step]) : null;
-  return `<g class="aws-svg-connector" data-edge="${e(edge.kind || "default")}"${stepsAttribute(steps)}>
-    <path d="${roundedPath(edge.points)}" marker-end="url(#${marker})"${edge.both ? ` marker-start="url(#${marker})"` : ""}/>
-  </g>`;
+  const marker = markerFor(kind, key);
+  const ends = marker ? ` marker-end="url(#${marker})"${edge.both ? ` marker-start="url(#${marker})"` : ""}` : "";
+  let body;
+  if (kind === "blocked") {
+    const { points, mark } = blockedPath(edge.points);
+    body = `<path d="${roundedPath(points)}"/>${blockedMark(mark)}`;
+  } else if (kind === "replication") {
+    // Linha dupla: trilho largo e núcleo na cor do fundo.
+    const d = roundedPath(edge.points);
+    body = `<path class="aws-svg-connector-rail" d="${d}"${ends}/><path class="aws-svg-connector-core" d="${d}"/>`;
+  } else body = `<path d="${roundedPath(edge.points)}"${ends}/>`;
+  return `<g class="aws-svg-connector" data-edge="${e(kind)}"${stepsAttribute(steps)}>${body}</g>`;
 }
+
+// Amostra da legenda desenhada com as mesmas classes das conexões.
+function legendSwatch(kind) {
+  const arrow = undirectedKinds.has(kind) ? "" : openArrow.has(kind)
+    ? '<path class="aws-svg-legend-chevron" d="M31 2 L38 6 L31 10"/>' : '<path class="aws-svg-legend-arrow" d="M30 2 L38 6 L30 10 Z"/>';
+  const line = kind === "blocked" ? `<path d="M2 6 H26"/>${blockedMark([31, 6])}`
+    : kind === "replication" ? '<path class="aws-svg-connector-rail" d="M2 6 H32"/><path class="aws-svg-connector-core" d="M2 6 H32"/>'
+      : `<path d="M2 6 H${arrow ? 32 : 38}"/>`;
+  return `<svg class="aws-diagram-legend-swatch" viewBox="0 0 40 12" width="40" height="12" aria-hidden="true">
+    <g class="aws-svg-connector" data-edge="${e(kind)}">${line}${arrow}</g></svg>`;
+}
+
+const relation = { blocked: "✕", assoc: "—" };
 
 function badgeGraphic([x, y], step) {
   return `<g class="aws-svg-step" data-steps="${step}"><circle cx="${x}" cy="${y}" r="9"/>
@@ -156,16 +184,48 @@ function nodeSteps(graph) {
   return steps;
 }
 
-export function diagramFigure(graph, id) {
+// Desenho de um arranjo calculado. O arranjo estreito usa o mesmo grafo, com outras posições.
+function canvas(graph, key, title, steps) {
   const [w, h] = graph.size;
+  const groups = graph.groups ?? [];
+  return `<svg class="aws-diagram-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-labelledby="${title}">
+          <defs><marker id="${key}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse">
+            <path class="aws-svg-arrow" d="M 0 0 L 10 5 L 0 10 Z"/></marker>
+            <marker id="${key}-open" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+            <path class="aws-svg-arrow-open" d="M 1.5 1 L 9 5 L 1.5 9"/></marker></defs>
+          ${graph.export ? exportedDrawing(graph) : `
+            ${groups.map(groupGraphic).join("")}
+            ${graph.edges.map((edge) => edgeGraphic(edge, key)).join("")}
+            ${groups.map((item) => groupLabel(item, groups)).join("")}
+            ${graph.nodes.map((item) => nodeGraphic(item, steps.get(item.id))).join("")}
+            ${graph.edges.map(labelGraphic).join("")}`}
+        </svg>`;
+}
+
+// Raias do Comparador: no celular, cada opção mostra a própria raia e, logo abaixo, as suas etapas. Nas telas
+// largas, as etapas ficam embaixo da raia correspondente do desenho comparativo, na mesma largura.
+function laneBlock(graph, key, lanes) {
+  const [width] = graph.size;
+  const content = width - 48;
+  const percent = (value, total) => `${(value / total * 100).toFixed(3)}%`;
+  const style = `grid-template-columns: repeat(${lanes.length}, ${percent(248, content)}); column-gap: ${percent(8, content)}; padding-inline: ${percent(24, width)}`;
+  return `<div class="aws-compare-lanes-frame" style="max-inline-size: ${width}px">
+    <div class="aws-compare-lanes" style="${style}">${lanes.map((lane, index) => `<div class="aws-compare-lane" role="group" aria-label="${e(lane.label)}">
+      <div class="aws-compare-lane-canvas">${canvas(lane.graph, `${key}-lane-${index}`, `${key}-title`, nodeSteps(lane.graph))}</div>
+      ${lane.steps}
+    </div>`).join("")}</div>
+  </div>`;
+}
+
+export function diagramFigure(graph, id, { lanes } = {}) {
   const key = e(`aws-diagram-${id}`);
-  const marker = `${key}-arrow`;
+  const narrow = graph.arrangements?.narrow;
   const titles = new Map(graph.nodes.map((item) => [item.id, item.title]));
   const groups = graph.groups ?? [];
   const kinds = [...new Set(graph.edges.map((edge) => edge.kind || "default"))];
   const boundaries = [...new Set(groups.map(({ kind }) => kind))].filter((kind) => kind !== "lane");
   const steps = nodeSteps(graph);
-  return `<figure class="aws-diagram" aria-labelledby="${key}-title" data-layout="${graph.export ? "drawio" : "native"}" data-diagram-type="${e(graph.type || "architecture")}">
+  return `<figure class="aws-diagram" aria-labelledby="${key}-title" data-layout="${graph.export ? "drawio" : "native"}"${narrow || lanes ? ' data-arrangements="wide narrow"' : ""} data-diagram-type="${e(graph.type || "architecture")}">
     <figcaption>
       <div class="aws-diagram-caption">
         <p class="aws-diagram-kind">${kindLabels[graph.type] || "Arquitetura didática"}</p>
@@ -179,27 +239,22 @@ export function diagramFigure(graph, id) {
     <p class="aws-diagram-pan">Deslize ou use as setas para percorrer o diagrama.</p>
     <div class="aws-diagram-frame">
       <div class="aws-diagram-scroll" role="region" aria-label="Diagrama com rolagem horizontal" tabindex="0">
-        <svg class="aws-diagram-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-labelledby="${key}-title">
-          <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path class="aws-svg-arrow" d="M 0 0 L 10 5 L 0 10 Z"/></marker></defs>
-          ${graph.export ? exportedDrawing(graph) : `
-            ${groups.map(groupGraphic).join("")}
-            ${graph.edges.map((edge) => edgeGraphic(edge, marker)).join("")}
-            ${groups.map((item) => groupLabel(item, groups)).join("")}
-            ${graph.nodes.map((item) => nodeGraphic(item, steps.get(item.id))).join("")}
-            ${graph.edges.map(labelGraphic).join("")}`}
-        </svg>
+        ${canvas(graph, key, `${key}-title`, steps)}
       </div>
     </div>
+    ${lanes ? laneBlock(graph, key, lanes) : ""}
+    ${narrow ? `<div class="aws-diagram-narrow" data-arrangement="narrow">
+      ${canvas(narrow, `${key}-narrow`, `${key}-title`, steps).replace('class="aws-diagram-canvas"', `class="aws-diagram-canvas" style="max-inline-size: ${Math.round(narrow.size[0] * 1.25)}px"`)}
+    </div>` : ""}
     <ul class="aws-diagram-legend" aria-label="Legenda do diagrama">${kinds.map((kind) =>
-      `<li><span class="aws-diagram-legend-line" data-edge="${e(kind)}" aria-hidden="true"></span>${e(edgeKinds[kind])}</li>`).join("")}${
+      `<li data-edge-kind="${e(kind)}">${legendSwatch(kind)}${e(edgeKinds[kind])}</li>`).join("")}${
       boundaries.map((kind) => `<li><span class="aws-diagram-legend-boundary" data-boundary="${e(kind)}" aria-hidden="true"></span>${e(boundaryKinds[kind])}</li>`).join("")}</ul>
     ${graph.lesson ? lessonSteps(graph, key) : ""}
     <details class="aws-diagram-description">
       <summary>Descrição do diagrama</summary>
       ${groups.length ? `<p>Limites ou agrupamentos. ${groups.map(({ title, kind }) => e(title || boundaryKinds[kind])).join(" · ")}.</p>` : ""}
-      <ul>${graph.edges.map(({ from, to, label, both, step }) =>
-        `<li>${step ? `Etapa ${step}. ` : ""}${e(titles.get(from))} ${both ? "↔" : "→"} ${e(titles.get(to))}${label ? ` · ${e(label.replaceAll("\n", " "))}` : ""}</li>`).join("")}</ul>
+      <ul>${graph.edges.map(({ from, to, label, both, step, kind = "default" }) =>
+        `<li>${step ? `Etapa ${step}. ` : ""}${e(titles.get(from))} ${relation[kind] || (both ? "↔" : "→")} ${e(titles.get(to))}${label ? ` · ${e(label.replaceAll("\n", " "))}` : ""} (${edgeKindNames[kind]})</li>`).join("")}</ul>
       ${graph.lesson ? lessonDetails(graph.lesson) : ""}
     </details>
     <dialog class="aws-diagram-dialog" aria-labelledby="${key}-dialog-title">

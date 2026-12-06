@@ -1739,6 +1739,8 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.ok(await figure.getByRole("dialog").locator("svg").isVisible());
     await page.keyboard.press("Escape");
     assert.equal(await expand.evaluate((button) => button === document.activeElement), true);
+    // Na EC2, o exemplo da ficha repete o diagrama e fica em "Aprofundar": abre antes de medir o percurso.
+    await library.locator(".aws-library-deepen").filter({ has: page.locator(".aws-library-flow") }).evaluate((details) => { details.open = true; });
     const desktops = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
       steps.map((step) => step.getBoundingClientRect().top));
     assert.ok(desktops.length > 1);

@@ -254,12 +254,19 @@ test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, 
   assert.ok(await table(page).locator(".aws-library-table-mobile-label").first().isVisible());
   assert.equal(await table(page).getByRole("columnheader", { includeHidden: true }).count(), 5);
   const graphics = page.getByRole("region", { name: "Fluxos comparativos", exact: true });
-  const canvas = graphics.locator("svg.aws-diagram-canvas");
-  assert.ok(await canvas.isVisible());
-  assert.equal(await canvas.locator('[data-boundary="lane"]').count(), 4);
-  assert.ok(await graphics.locator(".aws-diagram-scroll").evaluate((scroll) => scroll.scrollWidth > scroll.clientWidth));
-  const flows = page.getByRole("region", { name: "Etapas dos fluxos", exact: true });
-  const route = flows.getByRole("list", { name: "Percurso do fluxo" }).first();
+  // No celular, cada opção mostra a própria raia, inteira e sem rolagem, com as etapas logo abaixo.
+  const lanes = graphics.locator(".aws-compare-lane");
+  assert.equal(await lanes.count(), 4);
+  for (let index = 0; index < 4; index++) {
+    const canvas = lanes.nth(index).locator(".aws-compare-lane-canvas svg.aws-diagram-canvas");
+    assert.ok(await canvas.isVisible());
+    assert.equal(await canvas.locator('[data-boundary="lane"]').count(), 1);
+    assert.ok(await canvas.evaluate((svg) => svg.getBoundingClientRect().right <= innerWidth + 0.5));
+    assert.equal(await lanes.nth(index).getByRole("list", { name: "Percurso do fluxo" }).count(), 1);
+  }
+  assert.equal(await graphics.locator(".aws-diagram-frame").evaluate((frame) => getComputedStyle(frame).display), "none");
+  assert.equal(await page.getByRole("region", { name: "Etapas dos fluxos", exact: true }).count(), 0);
+  const route = graphics.getByRole("list", { name: "Percurso do fluxo" }).first();
   const offsets = await route.getByRole("listitem").evaluateAll((steps) => steps.map((step) => step.getBoundingClientRect().top));
   assert.ok(offsets.length >= 3);
   assert.equal(new Set(offsets).size, offsets.length);
@@ -365,11 +372,16 @@ test("Novos diagramas acompanham a seleção e as fichas separam cenários em mo
   await page.goto(libraryUrl(comparisonPath(group, ["athena", "redshift", "glue", "emr"])));
   await comparisonHeading(page, group).waitFor();
   const flows = page.getByRole("region", { name: "Fluxos comparativos", exact: true });
-  const lanes = flows.locator('[data-boundary="lane"] > text');
+  // O desenho comparativo (usado em Ampliar) e as raias do celular acompanham a seleção.
+  const lanes = flows.locator('.aws-diagram-frame [data-boundary="lane"] > text');
+  const cards = flows.locator(".aws-compare-lane");
   assert.equal(await lanes.count(), 4);
+  assert.equal(await cards.count(), 4);
   const emr = page.locator('[data-aws-compare-participant="emr"]');
   await emr.press("Space");
   assert.deepEqual(await lanes.allTextContents(), ["Amazon Athena", "Amazon Redshift", "AWS Glue"]);
+  assert.deepEqual(await cards.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))), ["Amazon Athena", "Amazon Redshift", "AWS Glue"]);
+  assert.deepEqual(await flows.locator(".aws-compare-lane-canvas [data-boundary='lane'] > text").allTextContents(), ["Amazon Athena", "Amazon Redshift", "AWS Glue"]);
   const description = flows.getByText("Descrição do diagrama", { exact: true });
   await description.press("Enter");
   assert.doesNotMatch(await flows.locator(".aws-diagram-description").innerText(), /Amazon EMR/);

@@ -10,10 +10,17 @@ export const conceptVisuals = {
     parties: { c: "Cliente", a: "AWS" },
     rows: [
       ["Dados, identidades e permissões", "cccc"],
-      ["Código e configuração do serviço", "cccc"],
+      // Revisão V4 (OP 3): o cliente responde pelo código da própria aplicação, não pelo código interno do serviço.
+      ["Código da aplicação e configurações do cliente", "cccc"],
       ["Sistema operacional e plataforma", "caaa"],
       ["Infraestrutura física e virtualização", "aaaa"],
     ],
+    // Revisão V4: as células que dependem da modalidade ganham nota, para a ilustração não simplificar a divisão
+    // além do que diz a tabela detalhada. Texto técnico a validar na revisão editorial da OP 3.
+    notes: {
+      "2:1": "No RDS padrão, a AWS aplica a manutenção do sistema e do motor de banco de dados. O cliente escolhe a janela de manutenção e as opções de atualização.",
+      "2:2": "No Lambda com runtime gerenciado, a AWS atualiza o sistema e o runtime conforme o modo de atualização escolhido. Em funções empacotadas como imagem de contêiner, o cliente mantém o sistema e o runtime da própria imagem.",
+    },
     legend: [
       ["c", "Cliente", "Segurança na nuvem", "Dados, identidades, permissões e configurações sob seu controle."],
       ["a", "AWS", "Segurança da nuvem", "Infraestrutura física, rede e virtualização que sustentam os serviços."],

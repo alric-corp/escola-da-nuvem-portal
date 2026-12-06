@@ -528,6 +528,8 @@ test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (
   });
   try {
     await page.goto(libraryUrl("clf-c02/ec2"));
+    // Na EC2, o exemplo da ficha repete o diagrama e fica em "Aprofundar" (V4): abre o bloco antes de observar o percurso.
+    await page.locator("details.aws-library-deepen").filter({ has: page.locator(".aws-library-flow-nodes") }).evaluate((details) => { details.open = true; });
     const flow = page.locator(".aws-library-flow-nodes");
     await flow.waitFor();
     const original = await flow.elementHandle();

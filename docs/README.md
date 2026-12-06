@@ -12,6 +12,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 | [simulados-clf-c02.md](simulados-clf-c02.md) | Catálogo de simulados, modos de prática e exame e retenção do histórico |
 | [desafios-conceituais-clf-c02.md](desafios-conceituais-clf-c02.md) | Desafios de armazenamento e integração de aplicações, requisitos e participação local |
 | [biblioteca-aws-visual-v3.md](biblioteca-aws-visual-v3.md) | Linguagem visual da Biblioteca: arquiteturas AWS, fluxos didáticos, ilustrações conceituais e composição das fichas |
+| [biblioteca-aws-visual-v4.md](biblioteca-aws-visual-v4.md) | Fechamento da pesquisa visual: ícones sem placa, semântica das conexões, arranjo estreito dos diagramas, composição das fichas, dos fundamentos e do Comparador, e [matriz dos 30 achados](biblioteca-aws-visual-v4-achados.tsv) |
 | [biblioteca-aws-visual-v2.md](biblioteca-aws-visual-v2.md) | Biblioteca por certificação, serviços, fundamentos, comparador e arquiteturas didáticas |
 | [aprendizagem-integrada-clf-c02.md](aprendizagem-integrada-clf-c02.md) | Vínculos entre respostas, revisão e conteúdos |
 | [flashcards-clf-c02.md](flashcards-clf-c02.md) | Flashcards, agendamento e revisão de dificuldades |
