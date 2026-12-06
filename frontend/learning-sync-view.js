@@ -46,11 +46,7 @@ function referenceName(id) {
 function contentName({ command, optimistic }, confirmed) {
   const { kind, id, data } = command;
   if (kind === "favorite" || kind === "reading") return referenceName(id) || "Conteúdo da biblioteca";
-  if (kind === "flashcard") {
-    const card = flashcards.names?.get(id);
-    const topic = card?.refs?.map(referenceName).find(Boolean);
-    return topic ? "Flashcard sobre " + topic : card?.question || "Flashcard";
-  }
+  if (kind === "flashcard") return flashcards.names?.get(id)?.question || "Flashcard";
   if (kind === "attempt") {
     const examId = confirmed?.examId ?? data?.examId ?? optimistic?.base?.examId;
     const exam = practiceExamById(examId);
@@ -237,7 +233,7 @@ export function paintLearningSyncStatus(slot, sync, online, retryNames = false) 
   }
   if (!online) return;
   const needsCards = conflicts.some(({ command }) => command.kind === "flashcard");
-  const needsNames = needsCards || conflicts.some(({ command }) =>
+  const needsNames = conflicts.some(({ command }) =>
     ["favorite", "reading"].includes(command.kind) && !referenceName(command.id));
   const loads = [];
   if (needsNames && (!model.references || retryNames)) {
@@ -259,10 +255,10 @@ export function acceptLearningConflict(slot, sync, button, confirmChoice) {
   const entry = sync.pending().find(({ command, status }) => status === "conflict" && command.operationId === id);
   if (!entry) return;
   const { name, local, canKeepRemote } = conflictInfo(entry, sync);
-  const subject = name + (local ? " — " + local : "");
-  const question = canKeepRemote ? "Usar a versão sincronizada de " + subject + "? A alteração pendente deste dispositivo será descartada."
-    : "Retirar a alteração pendente de " + subject + "? Ela será descartada e deixará de ser enviada.";
-  if (!confirmChoice(question)) return;
+  const question = canKeepRemote ? "Usar a versão sincronizada?" : "Retirar esta alteração pendente?";
+  const detail = " “" + name + "”." + (local ? " Sua alteração “" + local + "” será descartada." : " A alteração pendente será descartada.");
+  const outcome = canKeepRemote ? "" : " Ela deixará de ser enviada.";
+  if (!confirmChoice(question + detail + outcome)) return;
   const accepted = sync.discardConflict(id);
   slot.querySelector(".learning-sync-feedback").textContent = accepted
     ? canKeepRemote ? "Alteração pendente descartada. O progresso sincronizado foi mantido." : "Alteração pendente descartada."

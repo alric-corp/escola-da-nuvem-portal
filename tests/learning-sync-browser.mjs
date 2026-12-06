@@ -318,6 +318,46 @@ test("o painel diferencia falha de armazenamento de falta de acesso à sincroniz
   assert.equal(await status(access).textContent(), "Sincronização indisponível");
 });
 
+test("avaliações do mesmo assunto mostram a pergunta de cada cartão antes do descarte", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "sync-flashcards-same-topic";
+  const dueAt = Date.now() + 86_400_000;
+  const cards = [
+    ["recall-sessao-frota-ec2.v1", "Onde deve ficar o estado que precisa acompanhar o usuário?"],
+    ["recall-ec2-sistema-convidado.v1", "Quem aplica a atualização no sistema convidado?"],
+  ];
+  const storage = {};
+  const operationIds = [];
+  for (const [id] of cards) {
+    const draft = { ...remoteCommand("flashcard", id, { rating: "hard" }, 3), action: "review" };
+    operationIds.push(draft.operationId);
+    Object.assign(storage, queuedConflict(subject, draft), {
+      ["avanca.learning-sync.v1." + subject + ".clf-c02.record.flashcard:" + id]: {
+        kind: "flashcard", id, version: 4, data: { rating: "recalled", dueAt },
+      },
+    });
+  }
+
+  const { page } = await fixture.open(subject, "?jornada=clf-c02", storage);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
+  for (const [id, prompt] of cards) {
+    const row = panel(page).locator("[data-learning-conflict]").filter({ hasText: prompt });
+    await row.waitFor();
+    const [dialog] = await Promise.all([
+      page.waitForEvent("dialog").then(async (dialog) => {
+        const message = dialog.message();
+        await dialog.dismiss();
+        return message;
+      }),
+      row.getByRole("button", { name: "Usar versão sincronizada" }).press("Enter"),
+    ]);
+    assert.ok(dialog.includes(prompt));
+    assert.ok(!dialog.includes(id));
+  }
+  assert.deepEqual(new Set((await pending(page)).map(({ command }) => command.operationId)), new Set(operationIds));
+  assert.equal((await fixture.control()).requests.filter(({ method }) => method === "POST").length, 0);
+});
+
 test("avaliações em conflito mostram o horário do aparelho em dois fusos e preservam Brasília para simulados", async (t) => {
   const fixture = await learningFixture(t);
   const subject = "sync-timezones";

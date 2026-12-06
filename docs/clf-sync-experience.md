@@ -13,7 +13,7 @@ O status aparece em Simulados, Biblioteca e Jornada quando a sincronização est
 
 ## Revisar uma pendência
 
-- O painel apresenta o nome do catálogo público e o tipo da alteração. Quando uma referência antiga não puder ser identificada, usa descrições como **Conteúdo da biblioteca**, **Flashcard** ou **Simulado**. O nome do simulado inclui a dificuldade quando ela consta no catálogo.
+- O painel apresenta o nome do catálogo público e o tipo da alteração. Quando uma referência antiga não puder ser identificada, usa descrições como **Conteúdo da biblioteca**, **Flashcard** ou **Simulado**. A identificação do simulado inclui a dificuldade quando ela consta no catálogo. Para Flashcards, o painel usa a pergunta da edição quando ela está disponível.
 - A comparação usa a última confirmação disponível à conta e a alteração registrada neste navegador. Quando faltam informações, o painel indica o que está indisponível. Uma confirmação disponível pode ter sido obtida antes de ficar sem conexão.
 - **Usar versão sincronizada** pede confirmação antes de descartar a alteração indicada. **Retirar alteração pendente** tem a mesma confirmação e descreve o descarte quando falta uma versão sincronizada que possa ser usada. As duas ações chamam o comando de descarte existente. Cancelar a confirmação ou fechar a revisão conserva a pendência.
 - A lista aberta e o foco se mantêm durante atualizações na mesma página e sessão. Quando a linha confirmada sai da lista, o foco volta ao resumo da revisão ou ao botão **Atualizar**.
