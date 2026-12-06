@@ -196,6 +196,15 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await answer(page).waitFor();
   assert.equal(await controls(page).count(), 3);
   assert.equal((await reviewRecords(page)).length, 0);
+  for (const [id, label, explanation] of [
+    ["missed", "Não lembrei", /informação principal de memória/],
+    ["hard", "Com dificuldade", /parte do conceito.*lacunas/],
+    ["recalled", "Lembrei", /critérios centrais de memória/],
+  ]) {
+    const choice = page.getByRole("button", { name: label, exact: true });
+    assert.match(await choice.innerText(), explanation);
+    assert.match(await choice.getAttribute("aria-describedby"), new RegExp(`^flashcard-guidance-${id} flashcard-delay-`));
+  }
   assert.match(await button(page, /^Não lembrei/).innerText(), /10 min/);
   assert.match(await button(page, /^Com dificuldade/).innerText(), /12 h/);
   assert.match(await button(page, /^Lembrei/).innerText(), /1 dia/);
@@ -226,6 +235,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   assert.equal((await reviewRecords(page)).length, 5);
   const summarySchedule = page.locator("[data-flashcard-next-review]");
   assert.equal(await summarySchedule.locator("time").getAttribute("datetime"), new Date(review.dueAt).toISOString());
+  assert.match(await summarySchedule.innerText(), /horário deste dispositivo/);
   await capture("08-sessao-concluida", page);
 
   const peer = await page.context().newPage();

@@ -20,6 +20,8 @@ Em filas com variedade suficiente, a seleção pode alternar domínio ou categor
 
 A sessão começa no modo foco. Use a navegação nativa dos botões por teclado ou toque. As teclas **1**, **2** e **3** correspondem às três avaliações na ordem mostrada, quando a resposta já estiver revelada e o foco estiver na área de estudo. No modo foco, as ações da sessão continuam acessíveis à navegação por teclado.
 
+Depois de revelar, compare a resposta com o que você conseguiu recuperar de memória. Use **Não lembrei** quando a informação principal escapou, **Com dificuldade** quando houve lembrança parcial ou esforço com lacunas, e **Lembrei** quando recuperou os critérios centrais. A autoavaliação orienta a próxima revisão. Para verificar sua compreensão, aplique o conceito em outro cenário.
+
 ## Agendamento
 
 Cada cartão começa sem histórico. Para essa condição e para a recuperação após um lapso, o estágio é **−1**. Lembrar pela primeira vez avança para **0** e agenda um dia.
@@ -32,13 +34,15 @@ Cada cartão começa sem histórico. Para essa condição e para a recuperação
 
 A sequência dos estágios de **0 a 6** é **1, 3, 7, 14, 30, 60 e 90 dias**. Um acerto após um lapso volta ao intervalo de um dia. O prazo parte do momento da avaliação, inclusive quando a revisão acontece depois do vencimento. Se o relógio voltar, a data da avaliação fica limitada pela última avaliação registrada para evitar regressão. Uma mudança grande no relógio pode afetar o que aparece disponível até o horário voltar à normalidade.
 
-Os prazos usam timestamps e períodos fixos de 24 horas. O contador de cartões revisados hoje usa a data local do navegador. A proposta é uma heurística inspirada no Leitner. Alunos podem adaptar o uso com sessões livres e avaliações coerentes com sua lembrança.
+Os prazos usam timestamps e períodos fixos de 24 horas. A agenda mostra o horário deste dispositivo, e o contador de cartões revisados hoje usa sua data local. A proposta é uma heurística inspirada no Leitner. Alunos podem adaptar o uso com sessões livres e avaliações coerentes com sua lembrança.
 
 ## Onde o progresso fica
 
-O progresso é local a este navegador. Limpar os dados do site pode apagar as avaliações. Em ambientes com armazenamento compatível, cada registro é separado por identificador da conta, certificação, cartão e versão editorial. O conteúdo publicado define a versão. Correções textuais mantêm a versão quando preservam o sentido pedagógico. Uma mudança de sentido recebe uma nova versão e começa com progresso novo para aquele cartão.
+Com a sincronização ativa, a agenda confirmada usa as avaliações que o serviço confirmou. A interface distingue avaliações pendentes e em conflito. A fila da sessão fica nesta aba.
 
-O progresso de revisão usa `localStorage`. A sessão em andamento usa `sessionStorage` para retomar a fila após recarregar a mesma aba. Para salvar uma avaliação, a aplicação serializa a operação por cartão com Web Locks e confere se o registro segue na revisão que a aba viu. Isso evita gravar a mesma confirmação duas vezes ou sobrescrever uma avaliação mais recente em outra aba do mesmo navegador.
+Com a sincronização desligada, o progresso fica neste navegador. Limpar os dados do site pode apagar as avaliações. Em ambientes com armazenamento compatível, cada registro é separado por identificador da conta, certificação, cartão e versão editorial. O conteúdo publicado define a versão. Correções textuais mantêm a versão quando preservam o sentido pedagógico. Uma mudança de sentido recebe uma nova versão e começa com progresso novo para aquele cartão.
+
+O progresso local de revisão usa `localStorage`. A sessão em andamento usa `sessionStorage` para retomar a fila após recarregar a mesma aba. Para salvar uma avaliação local, a aplicação serializa a operação por cartão com Web Locks e confere se o registro segue na revisão que a aba viu. Isso evita gravar a mesma confirmação duas vezes ou sobrescrever uma avaliação mais recente em outra aba do mesmo navegador.
 
 Quando faltam o identificador da conta, o armazenamento ou Web Locks, a aplicação permite continuar com progresso temporário em memória e sinaliza essa condição. Dados inválidos são descartados na leitura. Navegadores e dispositivos diferentes mantêm progressos próprios.
 

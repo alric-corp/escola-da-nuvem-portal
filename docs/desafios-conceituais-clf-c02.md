@@ -4,7 +4,7 @@ O piloto oferece **Armazenamento e custos** (tarefa 3.6) e **Integração de apl
 
 Arraste pelo ícone ou selecione uma opção e depois a posição. Uma opção da paleta pode preencher várias posições. Uma peça já posicionada pode se mover para uma posição vazia ou trocar de lugar com outra peça. Cada posição preenchida tem um botão para remoção. A lista apresenta as mesmas opções e mantém a montagem atualizada. A validação mostra o resultado por requisito, as opções válidas, leituras e fontes. Qualquer mudança na montagem retira esse resultado até a próxima validação.
 
-A validação compara as escolhas com as premissas do exercício. Execução da arquitetura, entrega de mensagens, custos e segurança exigem verificação própria. O histórico do piloto é local ao navegador e mede participação. O domínio do conteúdo é avaliado pelas questões da preparação. O histórico guarda ID, versão, data da última validação, requisitos atendidos nela e quantidade de validações, por conta e certificação. Na demonstração e em caso de falha no armazenamento local, o histórico fica na memória da aba.
+A validação editorial e conceitual compara as escolhas com as premissas do exercício. Execução da arquitetura, entrega de mensagens, custos e segurança exigem verificação própria. O histórico local registra participação por conta e certificação com ID, versão, data da última validação, requisitos atendidos nela e quantidade de validações. Para demonstrar compreensão, o aluno precisa justificar as escolhas com os requisitos e aplicar o critério em outro cenário. Na demonstração e em caso de falha no armazenamento local, o histórico fica na memória da aba.
 
 ## Armazenamento e custos · versão 1
 

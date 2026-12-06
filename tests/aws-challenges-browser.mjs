@@ -196,6 +196,7 @@ test("a lista e as peças compartilham estado e aceitam as duas alternativas edi
   await validate(page).click();
   assert.ok(await heading(page, wrongTitle).isVisible());
   assert.match(await result(page).textContent(), /A perda física dessa zona pode causar perda dos dados/);
+  assert.ok(await result(page).getByText(/ajustar a montagem e valide novamente/).isVisible());
   await list(page, "relatorios").selectOption("standard-ia");
   await validate(page).click();
   assert.ok(await heading(page, doneTitle).isVisible());
@@ -415,6 +416,9 @@ test("validação grava participação local e separada por conta e versão", as
   await clickChoices(page, correct[integration.id]);
   await validate(page).click();
   await heading(page, doneTitle).waitFor();
+  assert.ok(await result(page).getByText(/validação editorial e conceitual/).isVisible());
+  assert.ok(await result(page).getByText(/histórico de participação fica neste navegador/).isVisible());
+  assert.ok(await result(page).getByText(/aplicar o mesmo critério em outro cenário/).isVisible());
   const key = challengeProgressKey(learner.userId, "clf-c02", integration);
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 1, key);
   const record = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
@@ -456,6 +460,29 @@ test("320 px com texto a 200%, temas e movimento reduzido preservam conteúdo, c
   for (const definition of [storage, integration]) {
     await openChallenge(page, prefix, definition);
     if (definition === storage) await page.getByText("Consultar características das classes", { exact: true }).click();
+    if (definition === integration) {
+      const requirements = page.locator(".aws-challenge-requirements");
+      const fragments = await requirements.evaluate(async (section) => {
+        await document.fonts.ready;
+        const texts = [...section.querySelectorAll("li span")].map(({ firstChild }) => firstChild);
+        return ["consumidores", "confirmação"].map((word) => {
+          const node = texts.find(({ textContent }) => textContent.includes(word));
+          if (!node) return [word, 0];
+          const start = node.textContent.indexOf(word);
+          const range = new Range();
+          range.setStart(node, start);
+          range.setEnd(node, start + word.length);
+          return [word, range.getClientRects().length];
+        });
+      });
+      if (evidence) {
+        await mkdir(evidence, { recursive: true });
+        await requirements.screenshot({
+          path: path.join(evidence, "integracao-requisitos-320-texto200.jpg"), quality: 85, animations: "disabled",
+        });
+      }
+      assert.deepEqual(fragments, [["consumidores", 1], ["confirmação", 1]]);
+    }
     await setWithList(page, correct[definition.id]);
     await validate(page).click();
     await heading(page, doneTitle).waitFor();

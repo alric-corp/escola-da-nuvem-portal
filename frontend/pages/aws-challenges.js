@@ -12,8 +12,8 @@ import { libraryBreadcrumbs, libraryRouteLink, officialLink } from "./aws-librar
 const definitions = new Map([storageCosts, applicationIntegration].map((item) => [item.id, item]));
 const mounted = new WeakMap();
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" });
-const notice = "A validação é editorial e conceitual. Ela compara as escolhas com os requisitos do exercício. A execução, a entrega de mensagens, os custos e a segurança de uma arquitetura real precisam ser verificados separadamente.";
-const participation = "O histórico do piloto registra sua participação neste navegador. O domínio do conteúdo é avaliado pelas questões da preparação.";
+const notice = "A validação editorial e conceitual compara sua montagem com os requisitos deste cenário. Uma arquitetura real exige testes próprios de operação, entrega de mensagens, custo e segurança.";
+const participation = "Seu histórico de participação fica neste navegador. Ele registra as validações e os requisitos atendidos.";
 
 function progressStore(me) {
   let storage;
@@ -148,7 +148,10 @@ function workspace(definition) {
         <p data-challenge-count></p><progress aria-label="Posições preenchidas" max="${slots.length}" value="0"></progress>
       </div>
     </header>
-    <p id="aws-challenge-instructions">Arraste pelo ícone ou selecione uma opção e depois a posição. No teclado, use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar. Para mover ou trocar, selecione uma peça já posicionada e depois o destino.</p>
+    <div>
+      <p>Arraste um ícone da paleta até uma posição ou selecione a opção e depois a posição. Para mover ou trocar, selecione uma peça já posicionada e depois o destino.</p>
+      <p>No teclado, use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar. A lista abaixo da montagem oferece as mesmas opções.</p>
+    </div>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
       <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette">
@@ -211,6 +214,7 @@ function resultContent(definition, { complete, metRequirements, slots }) {
     <p class="aws-challenge-notice">${e(notice)}</p>
     <p data-challenge-save-state>${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
     <div class="aws-challenge-result-grid">${slots.map(resultCard).join("")}</div>
+    <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>
     ${notes(definition.explanations)}
     ${definition.advanced ? `<details class="aws-challenge-disclosure">
       <summary>${e(definition.advanced.title)}</summary>${notes(definition.advanced.items)}
