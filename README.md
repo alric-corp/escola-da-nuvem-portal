@@ -38,7 +38,7 @@ cd infra/terraform && terraform init -backend=false && terraform validate && ter
 
 A CI roda em pull requests para a `main` na abertura, atualização ou reabertura. Os quatro checks cobrem Backend, Frontend, Terraform e Bootstrap do deploy do frontend. Os testes usam dados sintéticos e mocks para a AWS. O índice das suítes, com contratos, mutações e verificações manuais, está em [tests/README.md](tests/README.md).
 
-Os testes de backend, integração/Moto e suas mutações usam Python 3.13, alinhado ao runtime declarado das Lambdas. O ambiente isolado das ferramentas de deploy continua em Python 3.12; passar nos testes do runner não certifica o ambiente AWS/ARM64.
+Os testes de backend, integração/Moto e as mutações do claim e da autorização manual (job Backend) usam Python 3.13, alinhado ao runtime declarado das Lambdas; as mutações da pipeline de release, no job Frontend, usam Python 3.12. O ambiente isolado das ferramentas de deploy continua em Python 3.12; passar nos testes do runner não certifica o ambiente AWS/ARM64.
 
 ## Implantação e operação
 

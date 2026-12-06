@@ -1,11 +1,39 @@
+locals {
+  backend_dir = "${path.module}/../../backend"
+  # Allowlist explícita do runtime compartilhado pelas Lambdas de identidade/portal (mesmo ZIP). Um módulo novo
+  # só entra aqui de propósito; tests/integration/test_lambda_package.py falha se o fecho de imports divergir.
+  identity_package_files = toset([
+    "auth_trigger.py",
+    "automatic_reminders.py",
+    "canvas.py",
+    "canvas_activity.py",
+    "canvas_submissions.py",
+    "canvas_sync.py",
+    "changes.py",
+    "delivery.py",
+    "derived_access.py",
+    "feedback.py",
+    "grades.py",
+    "identity.py",
+    "integrity.py",
+    "portal.py",
+    "reminders.py",
+    "repository.py",
+    "sync_runs.py",
+  ])
+}
+
 data "archive_file" "api" {
-  type       = "zip"
-  source_dir = "${path.module}/../../backend"
-  excludes = [
-    "test_identity.py", "test_portal.py", "test_grades.py", "test_reminders.py", "test_journey.py", "test_canvas.py",
-    "test_learning*.py", "__pycache__", ".pytest_cache", "learning*.py", "learning*.json",
-  ]
+  type        = "zip"
   output_path = "${path.module}/.build/identity.zip"
+
+  dynamic "source" {
+    for_each = local.identity_package_files
+    content {
+      filename = source.value
+      content  = file("${local.backend_dir}/${source.value}")
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "api" {

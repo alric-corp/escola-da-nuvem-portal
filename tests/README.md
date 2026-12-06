@@ -37,7 +37,7 @@ As suítes de navegador medem layout com as fontes do sistema. A evidência verd
 
 - `tests/` é plano. Todo `tests/*.mjs` do nível de cima precisa estar registrado em `package.json`: os unitários em `test` e as suítes de navegador (`browser.mjs` ou `*-browser.mjs`) em `test:browser`. `tests/architecture.mjs` falha quando um arquivo falta ou sobra. As exceções são `live_browser.mjs` e `live_readiness.mjs`.
 - As suítes de navegador servem `frontend/dist`, resolvido a partir do diretório atual: rode da raiz. `PLAYWRIGHT_MODULE` pode apontar para outra instalação do Playwright. Algumas suítes gravam capturas em `avanca-preview/`, dentro do diretório temporário do sistema (`os.tmpdir()`).
-- Os testes Python do backend ficam em `backend/test_*.py` e são excluídos do pacote das Lambdas pela lista `excludes` de [`infra/terraform/api.tf`](../infra/terraform/api.tf). Teste novo que não pode entrar no pacote fica em `tests/integration/`, como `test_hygiene.py`.
+- Os testes Python do backend ficam em `backend/test_*.py` e não entram no pacote das Lambdas: o `identity.zip` usa a allowlist explícita `identity_package_files` de [`infra/terraform/api.tf`](../infra/terraform/api.tf), e o pacote de aprendizagem tem allowlist própria. Teste novo que não pode entrar no pacote fica em `tests/integration/`, como `test_hygiene.py`; `test_lambda_package.py` verifica o ZIP real do provider archive e a CI rejeita artefatos proibidos nos dois pacotes.
 - Responsabilidades dos testes do frontend: [docs/arquitetura.md](../docs/arquitetura.md#testes-do-frontend).
 
 ## Unitários Node (`npm test`)

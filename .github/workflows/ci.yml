@@ -152,11 +152,16 @@ jobs:
           for file in learning.py learning_attempts.py learning_exam_catalog.json learning_records.py learning_store.py learning_validation.py; do
             grep -Fxq "$file" <<< "$learning"
           done
-          if grep -Eq '(^|/)(\.pytest_cache|__pycache__)(/|$)' <<< "$identity"$'\n'"$learning" ||
-            grep -Eq '^(test_)?learning' <<< "$identity" || grep -Eq '^(test_|portal\.py$)' <<< "$learning"; then
+          if grep -Eq '^(test_)?learning' <<< "$identity" || grep -Eq '^(test_|portal\.py$)' <<< "$learning"; then
             echo "Um pacote inclui arquivos de testes ou do outro domínio." >&2
             exit 1
           fi
+          # Varredura geral de artefatos proibidos (testes, caches, temporários, credenciais, config local).
+          python3 ../../tests/contracts/package_guard.py .build/identity.zip ../terraform-learning/.build/learning.zip
+      - name: Regressão do empacotamento com o provider archive real
+        env:
+          EQ_REQUIRE_TERRAFORM: "1"
+        run: python3 -m unittest discover -s ../../tests/integration -p test_lambda_package.py
 
   cicd-bootstrap:
     name: Bootstrap do deploy do frontend (fmt, validate, test)
