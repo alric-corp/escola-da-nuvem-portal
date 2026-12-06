@@ -1,6 +1,9 @@
 import { callback, login, logout, parseSession, rememberAppearanceOwner, sameSession, session, sessionKey, sessionSubject } from "./auth.js";
 import * as api from "./api.js";
 import { createLearningSync, learningSession, setLearningSession } from "./learning-sync.js";
+import {
+  acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
+} from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
@@ -73,14 +76,6 @@ let resendTimer = 0;
 const STUDENT_VIEW_KEY = "avanca.student-view";
 const STUDENT_VIEW_MARK = "visualizar-aluno";
 const learningViews = ["practice", "aws-library", "study-journey"];
-const learningLabels = {
-  synced: "Sincronizado", syncing: "Sincronizando…", pending: "Alterações pendentes",
-  offline: "Sem conexão", unavailable: "Sincronização indisponível", conflict: "Conflito que precisa de atenção",
-};
-const learningKinds = {
-  favorite: "Favorito", reading: "Leitura", journey: "Metas e preferências", flashcard: "Avaliação de Flashcard",
-  attempt: "Tentativa de simulado",
-};
 const studentViews = ["overview", "activities", "history", "course-guide"];
 const guideTabs = ["rules", "support", "requests"];
 const independentViews = ["course-guide", "practice", "aws-library", "study-journey"];
@@ -112,22 +107,11 @@ function learningLocal() {
   try { return window.localStorage; } catch { return null; }
 }
 
-function paintLearningStatus() {
+function paintLearningStatus(previous, retryNames = false) {
   const sync = learningSession(state.me?.userId);
-  const slot = $("#learning-sync-status");
-  if (!slot || !sync) return;
-  const label = learningLabels[sync.status()];
-  const message = slot.querySelector('[role="status"]');
-  if (message.textContent !== label) message.textContent = label;
-  const list = slot.querySelector(".learning-sync-conflicts");
-  const conflicts = sync.pending().filter(({ status }) => status === "conflict");
-  const signature = conflicts.map(({ command }) => command.operationId).join(",");
-  if (signature === list.dataset.operations) return;
-  list.dataset.operations = signature;
-  list.hidden = !conflicts.length;
-  list.querySelector("ul").innerHTML = conflicts.map(({ command }) =>
-    `<li>${e(learningKinds[command.kind])} · ${e(command.id)}
-      <button type="button" class="text-link" data-action="accept-learning-remote" data-operation-id="${e(command.operationId)}">Usar versão sincronizada</button></li>`).join("");
+  if (!sync) return;
+  const slot = keepLearningSyncPanel($("#learning-sync-status"), previous, sync);
+  paintLearningSyncStatus(slot, sync, navigator.onLine, retryNames);
 }
 
 function startLearningSync() {
@@ -437,9 +421,12 @@ function render(options) {
   const navigation = portalNavigation(compactStudentNav, flashRoute);
   const selection = focused?.selectionStart;
   const changedView = renderedView !== state.view;
+  const previousLearningStatus = !changedView ? $("#learning-sync-status") : null;
+  const learningFocus = previousLearningStatus?.contains(focused) ? focused : null;
   // O título focado ao entrar na view é recriado pelo render (ex.: quando a carga termina): o foco passa ao novo título.
   const titleFocused = !changedView && !!focused?.matches("main h1");
   if (changedView) lastFocusSelector = "";
+  else if (learningFocus) lastFocusSelector = "";
   else if (focusId) lastFocusSelector = `#${CSS.escape(focusId)}`;
   else if (focused?.matches("button")) {
     const attr = ["data-action", "data-view", "data-filter", "data-student-pending", "data-practice-action"].find((name) => focused.hasAttribute(name));
@@ -461,13 +448,10 @@ function render(options) {
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   ${compactStudentNav ? studentClassSheet() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
-  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view)
-    ? `<section id="learning-sync-status" class="learning-sync-status" aria-label="Sincronização do progresso"><span role="status"></span>
-      <button type="button" class="text-link" data-action="refresh-learning-sync">Atualizar</button>
-      <details hidden class="learning-sync-conflicts"><summary>Revisar alterações em conflito</summary><ul></ul></details></section>` : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
   challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
-  paintLearningStatus();
+  paintLearningStatus(previousLearningStatus);
   fitFeedbackMessages();
   mountPracticeNavigation();
   mountStudentClassSheet();
@@ -478,6 +462,8 @@ function render(options) {
     const title = $("main h1") || $("main");
     title?.setAttribute("tabindex", "-1");
     title?.focus({ preventScroll: true });
+  } else if (learningFocus) {
+    if (previousLearningStatus.isConnected) restoreLearningSyncFocus(previousLearningStatus, learningFocus);
   } else if (focusId && document.getElementById(focusId)) {
     const next = document.getElementById(focusId);
     next.focus({ preventScroll: true });
@@ -1382,11 +1368,14 @@ const actions = {
     showResult('[data-fb-pick="form"]');
   },
   "switch-account": () => signOut(),
-  "refresh-learning-sync": () => learningSession()?.wake({ force: true }),
+  "refresh-learning-sync": () => {
+    if (!navigator.onLine) return;
+    paintLearningStatus(null, true);
+    learningSession(state.me?.userId)?.wake({ force: true });
+  },
   "accept-learning-remote": (button) => {
-    if (confirm("Usar o estado sincronizado e retirar esta alteração pendente da fila?")) {
-      learningSession()?.discardConflict(button.dataset.operationId);
-    }
+    const sync = learningSession(state.me?.userId);
+    if (sync) acceptLearningConflict($("#learning-sync-status"), sync, button, (message) => confirm(message));
   },
   "demo-role": async () => {
     demoRole = demoRole === "student" ? "instructor" : "student";
@@ -1550,7 +1539,10 @@ window.addEventListener("focus", () => {
   studyJourney.refresh();
   if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
-window.addEventListener("online", () => learningSession()?.wake({ force: true }));
+window.addEventListener("online", () => {
+  paintLearningStatus(null, true);
+  learningSession()?.wake({ force: true });
+});
 window.addEventListener("offline", () => { practiceHandlers.historyStatusChanged(); paintLearningStatus(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) learningSession()?.wake({ refresh: true });
