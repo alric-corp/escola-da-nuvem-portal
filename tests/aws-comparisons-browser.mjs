@@ -286,7 +286,10 @@ test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, 
   assert.equal(libraryPath(page), "clf-c02/fundamentos/elasticidade-e-resiliencia");
   await page.getByRole("region", { name: "Comparações relacionadas" }).getByRole("link", { name: "Scale up × Scale out" }).waitFor();
   assert.ok(await fits(page));
-  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).click();
+  const areas = studyNav(page).getByText("Áreas", { exact: true });
+  assert.equal(await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).count(), 0);
+  await areas.press("Enter");
+  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).press("Enter");
   await waitForCatalog(page);
   assert.ok(await fits(page));
 });
