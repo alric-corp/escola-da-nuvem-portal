@@ -1,5 +1,7 @@
 # Biblioteca AWS Visual V2
 
+> A linguagem visual atual está em [Visual Learning Experience V3](biblioteca-aws-visual-v3.md). Este registro preserva as decisões e evidências da V2 e da V2.1.
+
 A Biblioteca abre por certificação em `?biblioteca=certificacoes`. O recorte CLF-C02 apresenta as 111 fichas, 19 categorias, 34 fundamentos, 28 comparações e 226 Flashcards do catálogo revisado. Os alunos podem navegar por cartões de categoria ou consultar serviços em lista agrupada. A busca cruza serviços e fundamentos, e as fichas usam índice de leitura e vínculos para revisão e simulados.
 
 | Nível | Certificação | Guia consultado | Biblioteca |
@@ -21,7 +23,7 @@ O registro em [catalog.js](../frontend/assets/aws-icons/catalog.js) fixa o pacot
 | Arquivos originais | A autorização descrita é de uso em materiais. Os originais são adquiridos diretamente da AWS durante o build e os SVGs selecionados são empacotados na release do portal. O Git contém o registro de aquisição e os desenhos autorais da VPC. [Diretrizes de marcas AWS, §§ 3–6, 9 e 15](https://aws.amazon.com/trademark-guidelines/) |
 | Imagens de certificações | A AWS reserva as marcas de certificação para titulares apresentarem a própria credencial. A Biblioteca usa pictogramas do portal e os nomes e códigos dos exames em texto. [Política de badges e marcas](https://aws.amazon.com/certification/policies/general-policies/#brand-usage-and-guidelines) |
 
-O build seleciona **163 SVGs oficiais únicos**. São 105 de serviços, 19 de categorias, 34 de recursos ou símbolos genéricos e 5 de grupos. Seis fichas usam o ícone oficial da categoria, conforme a [matriz de cobertura](matriz-biblioteca-aws-visual-v2.tsv). Participantes conceituais do Comparador podem usar o pictograma neutro do portal. Nos Flashcards, a ficha associada empresta seu ícone somente na resposta revelada.
+O build seleciona **171 SVGs oficiais únicos**. São 105 de serviços, 19 de categorias, 34 de recursos ou símbolos genéricos, 8 variantes Dark desses símbolos gerais e 5 de grupos. As variantes Dark entraram na [V3](biblioteca-aws-visual-v3.md) para o tema escuro. Seis fichas usam o ícone oficial da categoria, conforme a [matriz de cobertura](matriz-biblioteca-aws-visual-v2.tsv). Participantes conceituais do Comparador podem usar o pictograma neutro do portal. Nos Flashcards, a ficha associada empresta seu ícone somente na resposta revelada.
 
 O empacotador verifica origem, SHA-256, entradas ZIP, paths da release, duplicatas e SVGs passivos. Em um ambiente sem rede, forneça o ZIP oficial verificado pela variável `AWS_ARCHITECTURE_ICON_PACKAGE`. O navegador usa os SVGs e o código do mesmo prefixo versionado da aplicação. Cartões e listas usam carregamento preguiçoso de imagens, e as arquiteturas próprias das fichas carregam ao entrar em uma ficha. A adição ao `dist` bruto é de cerca de **0,66 MB** sobre a main `fd783a7`, dos quais cerca de **0,56 MB** correspondem ao registro e aos ícones oficiais. [Empacotador](../scripts/package_aws_library_assets.py) · [Matriz de cobertura](matriz-biblioteca-aws-visual-v2.tsv)
 
