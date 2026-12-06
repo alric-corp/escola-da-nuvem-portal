@@ -17,14 +17,18 @@ npx playwright install chromium
 
 O check **Backend (Python + Moto)** executa backend, integração e suas duas mutações em Python 3.13, como o runtime declarado das Lambdas. As dependências de teste continuam fixadas em `requirements-dev.txt`. As ferramentas de deploy usam o ambiente isolado Python 3.12 da composite `setup-deploy-python`, com lock e hashes próprios; as mutações de release no job Frontend também preservam seu Python 3.12. Esses contextos não foram migrados. Testar no runner não certifica todo o ambiente AWS/ARM64.
 
-No job **Frontend (Node + Playwright)**, o limite total é de 30 minutos. Depois de `npm ci`, a instalação das dependências do sistema (`npx playwright install-deps chromium`) e o download do navegador (`npx playwright install chromium`) têm etapas e limites de cinco minutos separados. Uma falha ou timeout impede as suítes seguintes; não há redução de cobertura ou dispensa de falhas.
+O check **Frontend (Node + Playwright)** é um agregador. Ele depende de sete jobs paralelos (nomes em `.github/scripts/ci_frontend_contract.py`): unitários e mutações de interface, três shards de navegador e três shards das mutações da release. Cada job instala `npm ci`, as dependências do sistema (`npx playwright install-deps chromium`) e o Chromium (`npx playwright install chromium`) em etapas de cinco minutos separadas. O agregador só passa se todos terminarem com `success`; falha, cancelamento, timeout e job ignorado recusam. Os timeouts são limites de segurança, não o meio de ganhar tempo. Veja [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md).
 
 ## Comandos
 
 | Suíte | Comando | Job da CI |
 | --- | --- | --- |
-| Unitários Node, sem navegador | `npm test` | Frontend (Node + Playwright) |
-| Navegador (Playwright; gera o build antes) | `npm run test:browser` | Frontend (Node + Playwright) |
+| Unitários Node, sem navegador | `npm test` | Frontend: unitários e mutações de interface |
+| Navegador, lista completa (gera o build antes) | `npm run test:browser` | os três shards juntos |
+| Navegador, um shard (gera o build antes; `N` de 1 a 3) | `npm run test:browser:shard -- N` | Frontend: navegador N/3 |
+| Distribuição dos shards (cada arquivo exatamente uma vez) | `npm run test:browser:check` | Frontend: unitários e mutações de interface |
+| Mutações da release, completas | `python tests/contracts/release_mutations.py` | os três shards juntos |
+| Mutações da release, um shard (`--list` só lista os nomes) | `python tests/contracts/release_mutations.py --shard N/3` | Frontend: mutações da release N/3 |
 | Backend Python | `python -m unittest discover -s backend` | Backend (Python + Moto) |
 | Integração com Moto | `python -m unittest discover -s tests/integration` | Backend (Python + Moto) |
 | Terraform | `cd infra/terraform && terraform init -backend=false && terraform validate && terraform test` | Terraform (fmt, validate, test) |
