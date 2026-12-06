@@ -163,6 +163,31 @@ test("o primeiro acesso cabe em 320 px com texto a 200% e deixa começar por tec
   await page.getByRole("heading", { name: "Minha jornada de estudos", exact: true }).waitFor();
 });
 
+test("UX-10: a data da prova é uma referência pessoal e o plano permanece igual", async (t) => {
+  const { page } = await open(t, { width: 390 });
+  await page.goto(journey());
+  await plan(page).getByRole("link", { name: "Ler conteúdo", exact: true }).waitFor();
+  const originalPlan = await plan(page).innerText();
+  const goals = page.getByRole("region", { name: "Minhas metas", exact: true });
+  await goals.getByText("Editar metas", { exact: true }).press("Enter");
+
+  const date = goals.getByLabel("Data pretendida da prova", { exact: true });
+  const helpId = await date.getAttribute("aria-describedby");
+  assert.equal(helpId, "study-goal-date-help");
+  const help = goals.locator("#" + helpId);
+  assert.ok(await help.isVisible());
+  assert.match(await help.innerText(), /referência pessoal.*atividades, revisões e leituras.*quantidade de estudo não muda automaticamente/);
+
+  for (const examDate of ["2026-12-07", "2027-03-06"]) {
+    await date.fill(examDate);
+    await goals.getByRole("button", { name: "Salvar metas", exact: true }).click();
+    const saved = goals.locator(`time[datetime="${examDate}"]`);
+    await saved.waitFor();
+    assert.match(await saved.locator("..").innerText(), /referência pessoal$/);
+    assert.equal(await plan(page).innerText(), originalPlan);
+  }
+});
+
 test("B7: a Jornada filtra treinos e usa simulados completos distintos na meta e no melhor resultado", async (t) => {
   const exam = practiceExamsFor("clf-c02", "intermediate")[0];
   const model = freshPractice(exam.id);

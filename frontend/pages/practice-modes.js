@@ -1,5 +1,5 @@
 import { practiceLevels } from "../practice-content.js";
-import { practiceLink, reviewStatus } from "../practice-catalog.js";
+import { practiceLink, practicePreparationNote, reviewStatus } from "../practice-catalog.js";
 import { practiceModePath } from "../practice-navigation.js";
 import { e, formatOperationalDate, heading, plural } from "../ui.js";
 
@@ -86,6 +86,7 @@ function quickPage(certification, model) {
     <section class="practice-mode-panel" aria-labelledby="practice-quick-preview">
       <h2 id="practice-quick-preview">Sua tentativa</h2>
       <div id="practice-quick-summary" role="status" aria-atomic="true">${quickSummary(certification, model)}</div>
+      <div id="practice-quick-preparation">${practicePreparationNote(certification, history)}</div>
       ${launch(model, "Iniciar treino", !model.bank, "practice-quick-summary")}
       <div id="practice-quick-alternative"${model.bank ? " hidden" : ""}>${practiceLink(certification.id, "Ver bancos e tentativas em andamento")}</div>
     </section>`;
@@ -104,6 +105,9 @@ export function updateQuickPractice(page, certification, model) {
   const summary = page.querySelector("#practice-quick-summary");
   const nextSummary = quickSummary(certification, model);
   if (summary.innerHTML !== nextSummary) summary.innerHTML = nextSummary;
+  const preparation = page.querySelector("#practice-quick-preparation");
+  const nextPreparation = practicePreparationNote(certification, model.history);
+  if (preparation.innerHTML !== nextPreparation) preparation.innerHTML = nextPreparation;
   const status = page.querySelector("#practice-quick-history");
   const nextStatus = historyStatus(model.history);
   if (status.innerHTML !== nextStatus) status.innerHTML = nextStatus;
@@ -117,6 +121,7 @@ export function updateQuickPractice(page, certification, model) {
 function reviewPage(certification, model) {
   const { history, groups, resolved } = model;
   return `${heading(e(certification.code), "Revisar meus erros", "Faça uma prática sem limite de tempo com as questões pendentes de cada banco.")}
+    ${practicePreparationNote(certification, history)}
     <section class="practice-mode-panel" aria-labelledby="practice-review-groups">
       <h2 id="practice-review-groups">Questões para revisar</h2><div class="practice-mode-status" role="status">${historyStatus(history, true)}</div>
       ${resolved ? '<p>' + e(plural(resolved, "questão saiu", "questões saíram")) + " da lista porque você acertou depois.</p>" : ""}
