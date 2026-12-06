@@ -16,6 +16,12 @@ const { cards, categories, domains } = await response.json();
 const byKey = new Map(cards.map((card) => [flashCardKey(card), card]));
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const shortDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" });
+const recallGuidance = {
+  missed: "Não consegui lembrar a informação principal de memória.",
+  hard: "Lembrei parte do conceito ou precisei de bastante esforço e ainda tenho lacunas.",
+  recalled: "Recuperei os critérios centrais de memória, antes de revelar.",
+};
+const localTimeNote = "(horário deste dispositivo)";
 let current;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
@@ -96,7 +102,7 @@ function metrics(available, stats) {
     <dl>${[["Cartões disponíveis", available.length], ["Novos", stats.newCards], ["Revisões pendentes", stats.due], ["Revisados hoje", stats.today]]
       .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
     <div class="flashcards-next"><h2>Próximas revisões</h2>
-      <p>${dueTimes.length ? `A partir de ${time(dueTimes[0])}.` : "Os horários aparecem depois das avaliações."}</p>
+      <p>${dueTimes.length ? `A partir de ${time(dueTimes[0])} ${localTimeNote}.` : "Os horários aparecem depois das avaliações."}</p>
       ${dueTimes.length > 1 ? `<ul>${dueTimes.slice(1).map((value) => `<li>${time(value)}</li>`).join("")}</ul>` : ""}
     </div>
   </div>`;
@@ -178,9 +184,9 @@ function recordMessage(ui) {
     const { status, record } = ui.store.confirmation(card, token);
     if (status === "conflict") return '<p role="status" class="flashcards-notice">O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.</p>';
     if (status === "pending") return '<p role="status" class="flashcards-notice">Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.</p>';
-    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)}.</p>`;
+    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.</p>`;
   }
-  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)}.</p>` : "";
+  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.</p>` : "";
 }
 
 function duration(ms) {
@@ -225,11 +231,13 @@ function study(certification, ui) {
         </details>
       </div>
       <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>Como foi lembrar?</legend>
+        <p>Pense no que você lembrou antes de revelar. Sua autoavaliação orienta a próxima revisão.</p>
         <div>${Object.entries(recallLabels).map(([id, label], index) => {
           const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
           return `<button type="button" id="flashcard-rate-${id}" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
-            aria-label="${e(label)}" aria-describedby="flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
-            <span>${e(label)}</span><small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
+            aria-label="${e(label)}" aria-describedby="flashcard-guidance-${id} flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
+            <span>${e(label)}</span><span id="flashcard-guidance-${id}" class="flashcard-rating-guidance">${e(recallGuidance[id])}</span>
+            <small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
         }).join("")}</div>
       </fieldset>` : `<div class="flashcard-reveal">
         ${button("reveal", "Revelar resposta", "primary", 'id="flashcard-reveal" aria-keyshortcuts="Space"')}
@@ -277,7 +285,7 @@ function summarySchedule(ui) {
   if (!ui.session.outcomes.length) return "";
   const label = ui.sync ? "Agenda confirmada" : "Agenda neste navegador";
   const schedule = available ? `${e(plural(available, "cartão disponível", "cartões disponíveis"))} agora.`
-    : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)}.`
+    : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)} ${localTimeNote}.`
       : pending ? "Aguardando a confirmação de um horário." : "Nenhum horário disponível para estes cartões.";
   return `<section class="flashcards-agenda" aria-labelledby="flashcard-agenda-title">
     <h2 id="flashcard-agenda-title">${label}</h2>
@@ -295,6 +303,7 @@ function summary(certification, ui) {
     <section class="flashcards-panel flash-session" aria-labelledby="flashcard-session-summary">
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
       <p>${e(plural(reviewed, "cartão revisado", "cartões revisados"))} · ${e(plural(remaining, "restante", "restantes"))}.</p>
+      ${reviewed ? "<p>As autoavaliações registram como você lembrou nesta sessão. Para verificar sua compreensão, aplique o conceito em um cenário novo.</p>" : ""}
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
         `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating) => rating === id).length}</dd></div>`).join("")}</dl>
       ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
