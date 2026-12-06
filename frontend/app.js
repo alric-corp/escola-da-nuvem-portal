@@ -85,6 +85,7 @@ const libraryDefaults = {
 };
 let libraryFilters = { ...libraryDefaults };
 const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
+const libraryAnimations = { load: () => import("./pages/aws-animations.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
 const libraryComparator = { load: () => import("./pages/aws-comparisons.js") };
 const libraryDiscovery = { load: () => import("./pages/aws-library-discovery.js") };
@@ -453,6 +454,7 @@ function render(options) {
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
   challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
+  libraryAnimations.module?.unmountDisconnectedAnimations();
   paintLearningStatus(previousLearningStatus);
   fitFeedbackMessages();
   mountPracticeNavigation();
@@ -496,6 +498,7 @@ function render(options) {
 function publicPage() {
   syncReadContext();
   guideTabsObserver?.disconnect();
+  libraryAnimations.module?.closeAllAnimations();
   const s = state.signupConfirmation;
   const focused = document.activeElement, focusId = focused?.id;
   const oldCodeField = $("#signup-code"), typed = oldCodeField?.value, caret = oldCodeField?.selectionStart;
@@ -1918,6 +1921,26 @@ document.addEventListener("click", (event) => {
         button.focus();
       }, { once: true });
       dialog.showModal();
+      return;
+    }
+    if (button.hasAttribute("data-aws-anim-open")) {
+      libraryAnimations.loading ||= libraryAnimations.load().then((mod) => {
+        libraryAnimations.module = mod;
+        return mod;
+      }).catch((error) => {
+        libraryAnimations.loading = null;
+        throw error;
+      });
+      void libraryAnimations.loading.then((mod) => mod.openInteractiveAnimation(button)).catch(() => {
+        const slot = button.isConnected && button.closest("[data-aws-anim-slot]");
+        if (!slot || slot.querySelector('[role="alert"]')) return;
+        const alert = document.createElement("p");
+        alert.className = "aws-anim-alert";
+        alert.dataset.tone = "danger";
+        alert.setAttribute("role", "alert");
+        alert.textContent = "Não foi possível carregar a demonstração. Recarregue a página para tentar novamente.";
+        slot.append(alert);
+      });
       return;
     }
     if (button.hasAttribute("data-aws-library-view")) {

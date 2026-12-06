@@ -274,12 +274,12 @@ test("a ficha preserva o conteúdo editorial integral e organiza o índice pelos
     const index = [...html.matchAll(/data-aws-library-section="aws-library-([\w-]+)"/g)].map(([, id]) => id);
     const levels = [...html.matchAll(/class="aws-library-index-level"[^>]*>([^<]+)</g)].map(([, label]) => label);
     assert.deepEqual(levels, ["Essencial", "Contexto", "Aprofundamento", "Continuidade"], service.slug);
-    const order = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"];
+    const hasDemos = ["ec2", "auto-scaling", "cloudwatch", "route-53", "vpc"].includes(service.slug);
+    const order = ["what-is", "use-cases", "example", "architecture", ...(hasDemos ? ["interactive"] : []), "analogy", "pitfalls", "related", "sources"];
     // O índice completo (telas largas) e o índice recolhido (celular) seguem a mesma ordem da página.
     assert.deepEqual(index, [...order, ...order], service.slug);
     const sections = [...html.matchAll(/<h2 id="aws-library-([\w-]+)"/g)].map(([, id]) => id);
-    const positions = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"].map((id) => sections.indexOf(id));
-    assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${service.slug}: ordem das seções`);
+    assert.deepEqual(sections.filter((id) => order.includes(id) || id === "interactive"), order, `${service.slug}: ordem das seções`);
   }
 });
 

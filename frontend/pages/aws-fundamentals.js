@@ -3,6 +3,7 @@ import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
 import { conceptVisual } from "../aws-visual-concepts.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
+import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { e, plural } from "../ui.js";
 import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-library/index.js";
@@ -221,6 +222,7 @@ function detail(certification, topic, comparator, startPathReading) {
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
+  if (hasInteractiveAnimations(ref)) index.splice(topic.visual ? 2 : 1, 0, ["interactive", "Explore como funciona"]);
   // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
   // Os três ficam sob um título e mantêm os endereços diretos de antes.
   const exam = `<section class="aws-library-detail-section aws-library-foundation-exam" aria-labelledby="aws-library-foundation-exam">
@@ -246,6 +248,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
       ${section("foundation-example", "Exemplo concreto", paragraph(topic.example))}

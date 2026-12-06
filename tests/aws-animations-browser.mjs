@@ -1,0 +1,356 @@
+// Testes de navegador (Playwright/Chromium) das animações interativas AWS na Biblioteca.
+// Verifica carregamento sob demanda, ausência de autoplay, foco e retorno de foco, teclado,
+// movimento reduzido, encerramento de timers, temas Claro/Escuro/Sistema, zero persistência
+// e responsividade (Desktop, 768, 430, 390, 360, 320, texto a 200% e zoom a 400%).
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+
+const root = fileURLToPath(new URL("../frontend/dist", import.meta.url));
+const prefix = "/releases/interactive-v1/";
+const mime = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".css": "text/css",
+  ".woff2": "font/woff2",
+};
+
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(prefix)) return response.writeHead(404).end();
+  const file = path.resolve(root, pathname.slice(prefix.length) || "index.html");
+  if (!file.startsWith(root + path.sep)) return response.writeHead(403).end();
+  try {
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" }).end(await readFile(file));
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+
+let browser;
+let origin;
+
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ headless: true });
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+async function openPage(t, { width = 1440, height = 900, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false } = {}) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    colorScheme,
+    reducedMotion,
+    hasTouch,
+    locale: "pt-BR",
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const requestedPaths = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (req) => requestedPaths.push(new URL(req.url()).pathname));
+  await context.route("**/*", (route) => (new URL(route.request().url()).origin === origin ? route.fallback() : route.abort()));
+
+  if (fontScale !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * fontScale), fixed: Math.round(13 * fontScale) } });
+  }
+
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+  });
+  return { page, requestedPaths };
+}
+
+const libraryUrl = (route) => `${origin}${prefix}?${new URLSearchParams({ demo: "1", biblioteca: route })}`;
+const fitsViewport = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+
+test("carregamento sob demanda: abrir Biblioteca e ficha exibe prévia compacta sem baixar motor nem iniciar animação, preservando diagrama estático", async (t) => {
+  const { page, requestedPaths } = await openPage(t);
+  await page.goto(libraryUrl("clf-c02"));
+  await page.locator("h1").first().waitFor();
+  assert.equal(requestedPaths.some((p) => p.includes("aws-animations-machine.js") || p.includes("/animations/")), false);
+
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  await page.locator("h1", { hasText: "Amazon EC2" }).waitFor();
+  await page.locator("[data-aws-diagram-service='ec2'] .aws-diagram").waitFor();
+
+  // Menu principal não ganha opção permanente nova; seção compacta existe junto ao diagrama estático.
+  assert.equal(await page.locator(".sidebar nav").getByText(/Animações/i).count(), 0);
+  const section = page.getByRole("region", { name: "Explore como funciona" });
+  await section.waitFor();
+  assert.equal(await page.locator("[data-aws-anim-workbench]").count(), 0);
+  assert.equal(requestedPaths.some((p) => p.includes("/animations/")), false);
+
+  // Clicar carrega apenas a experiência solicitada, pausada por padrão, e move o foco ao título da bancada.
+  const openElb = section.locator('[data-aws-anim-open="elastic-load-balancing"]');
+  await openElb.click();
+  const workbench = page.locator('[data-aws-anim-workbench="elastic-load-balancing"]');
+  await workbench.waitFor();
+  assert.equal(requestedPaths.some((p) => p.endsWith("/animations/elastic-load-balancing.js")), true);
+  assert.equal(requestedPaths.some((p) => p.endsWith("/animations/vpc-nat-gateway.js")), false);
+  assert.equal(await workbench.getByRole("button", { name: "Reproduzir" }).getAttribute("aria-pressed"), "false");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "aws-anim-heading-elastic-load-balancing");
+
+  // Fechar encerra e devolve o foco ao botão que abriu a demonstração.
+  await workbench.getByRole("button", { name: /Fechar demonstração/ }).click();
+  await section.locator('[data-aws-anim-open="elastic-load-balancing"]').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-aws-anim-open")), "elastic-load-balancing");
+});
+
+test("interação por teclado, controles de cenário, visualização estática, zero persistência e limpeza de timers ao navegar", async (t) => {
+  const { page } = await openPage(t);
+  await page.goto(libraryUrl("clf-c02/auto-scaling"));
+  await page.locator('[data-aws-anim-open="ec2-auto-scaling"]').click();
+  const wb = page.locator('[data-aws-anim-workbench="ec2-auto-scaling"]');
+  await wb.waitFor();
+
+  // Teclado ArrowRight / ArrowLeft navega entre etapas e atualiza anúncio assistivo
+  await page.keyboard.press("ArrowRight");
+  await wb.locator(".aws-anim-step-counter", { hasText: /Etapa 2 de 8/ }).waitFor();
+  assert.match(await wb.locator("[data-anim-live]").textContent(), /Etapa 2 de 8/);
+  await page.keyboard.press("ArrowLeft");
+  await wb.locator(".aws-anim-step-counter", { hasText: /Etapa 1 de 8/ }).waitFor();
+
+  // Validação interativa de capacidade inválida no navegador
+  await wb.getByRole("button", { name: "Diminuir Desejada" }).click();
+  await wb.getByRole("alert").waitFor();
+  assert.match(await wb.getByRole("alert").textContent(), /abaixo da capacidade mínima/);
+
+  // Visualização estática equivalente
+  await wb.getByRole("button", { name: "Visualização estática" }).click();
+  await wb.locator("[data-anim-static-equivalent]").waitFor();
+  assert.equal(await wb.getByRole("button", { name: "Reproduzir" }).count(), 0);
+  await wb.getByRole("button", { name: "Voltar à simulação" }).press("ArrowRight");
+  assert.equal(await wb.locator("[data-anim-static-equivalent]").count(), 1);
+  await wb.getByRole("button", { name: "Voltar à simulação" }).click();
+
+  // Iniciar reprodução e mudar de página encerra todos os timers e não grava telemetria nem storage
+  await wb.getByRole("button", { name: "Reproduzir" }).click();
+  assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 1);
+
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Minha jornada de estudos" }).click();
+  await wb.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, "a navegação deve preservar o documento da aplicação");
+  assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 0);
+  assert.equal(
+    await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].some((k) => /anim/i.test(k))),
+    false,
+  );
+
+  // Route 53 alterna entre Resolução DNS e Failover e fecha com Escape devolvendo foco
+  await page.goto(libraryUrl("clf-c02/route-53"));
+  await page.locator('[data-aws-anim-open="route-53-dns-failover"]').click();
+  const r53 = page.locator('[data-aws-anim-workbench="route-53-dns-failover"]');
+  await r53.waitFor();
+  await r53.getByRole("button", { name: "2. Failover baseado em DNS" }).click();
+  await r53.getByRole("button", { name: "Simular falha do primário" }).click();
+  await r53.getByText(/Failover DNS ativado/).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-aws-anim-open")), "route-53-dns-failover");
+});
+
+test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a largura disponível", async (t) => {
+  const { page } = await openPage(t, { width: 390, height: 844, hasTouch: true });
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await page.locator('[data-aws-anim-open="vpc-internet-gateway"]').tap();
+  const vpc = page.locator('[data-aws-anim-workbench="vpc-internet-gateway"]');
+  const check = vpc.getByRole("button", { name: "Testar conectividade" });
+  await check.tap();
+  const result = vpc.locator('[data-anim-event="test-connectivity"] + .aws-anim-outcome strong');
+  await result.waitFor();
+  assert.match(await result.innerText(), /Conectividade bloqueada/);
+  const feedback = await result.evaluate((element) => {
+    const nav = document.querySelector(".sidebar nav");
+    const clippingBottom = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    const title = element.getBoundingClientRect();
+    const trigger = element.closest(".aws-anim-outcome").previousElementSibling.getBoundingClientRect();
+    return { fullFeedbackVisible: title.top >= 0 && title.bottom <= clippingBottom, fullTriggerVisible: trigger.top >= 0 && trigger.bottom <= clippingBottom };
+  });
+  assert.deepEqual(feedback, { fullFeedbackVisible: true, fullTriggerVisible: true });
+
+  const enlarged = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await enlarged.page.goto(libraryUrl("clf-c02/vpc"));
+  await enlarged.page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
+  const nat = enlarged.page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  const staticToggle = nat.getByRole("button", { name: "Visualização estática" });
+  await staticToggle.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await staticToggle.press("Enter");
+  const staticView = nat.locator("[data-anim-static-equivalent]");
+  const list = staticView.getByRole("list", { name: /Resumo de estados/ });
+  assert.equal(await list.getByRole("listitem").count(), 7);
+  const firstRow = list.getByRole("listitem").first();
+  const words = [
+    [staticView.locator(".aws-anim-static-intro"), "Demonstração"],
+    [firstRow.locator("dd").filter({ hasText: "Conectividade" }), "Conectividade"],
+  ];
+  for (const [locator, word] of words) {
+    assert.equal(await locator.evaluate((element, term) => {
+      const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (textNodes.nextNode()) {
+        const start = textNodes.currentNode.textContent.indexOf(term);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(textNodes.currentNode, start);
+        range.setEnd(textNodes.currentNode, start + term.length);
+        return range.getClientRects().length;
+      }
+      return 0;
+    }, word), 1, `A palavra ${word} cabe inteira`);
+  }
+  assert.equal(await fitsViewport(enlarged.page), true);
+});
+
+test("alternar leitura estática por teclado mantém o controle focado na área visível a 320 px e 200%", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await page.goto(libraryUrl("clf-c02/auto-scaling"));
+  await page.locator('[data-aws-anim-open="ec2-auto-scaling"]').click();
+  const toggle = page.locator('[data-anim-cmd="toggle-static"]');
+  await toggle.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  for (const showStatic of [true, false]) {
+    await toggle.press("Enter");
+    assert.equal(await toggle.getAttribute("aria-pressed"), String(showStatic));
+    assert.equal(await toggle.evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+      return element === document.activeElement && top >= 0 && bottom <= innerHeight - navHeight;
+    }), true, `Controle focado visível na leitura estática: ${showStatic}`);
+  }
+});
+
+test("topologia focada mantém a posição e o foco ao avançar e ao reduzir movimento", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  await page.locator('[data-aws-anim-open="elastic-load-balancing"]').click();
+  const wb = page.locator('[data-aws-anim-workbench="elastic-load-balancing"]');
+  await wb.getByRole("button", { name: "Reproduzir" }).press("Enter");
+  const diagram = wb.getByRole("region", { name: /Topologia interativa/ });
+  await diagram.focus();
+  const position = await diagram.evaluate((node) => {
+    node.scrollLeft = 100;
+    return node.scrollLeft;
+  });
+  assert.ok(position > 0);
+  await wb.locator(".aws-anim-step-counter").filter({ hasText: /Etapa 2 de 4/ }).waitFor();
+  assert.equal(await diagram.evaluate((node, scroll) => node === document.activeElement && node.scrollLeft === scroll, position), true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await wb.getByText(/Movimento reduzido ativo/).waitFor();
+  assert.equal(await diagram.evaluate((node, scroll) => node === document.activeElement && node.scrollLeft === scroll, position), true);
+});
+
+test("abrir por teclado mostra o título focado em 320 px com texto a 200%", async (t) => {
+  const { page } = await openPage(t, { width: 320, height: 640, fontScale: 2 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const opener = page.locator('[data-aws-anim-open="ec2-auto-scaling"]');
+  await opener.press("Enter");
+  const heading = page.locator("#aws-anim-heading-ec2-auto-scaling");
+  await heading.waitFor();
+  assert.equal(await heading.evaluate((node) => {
+    const bounds = node.getBoundingClientRect();
+    return document.activeElement === node && bounds.top >= 0 && bounds.bottom < innerHeight;
+  }), true);
+});
+
+test("falha ao baixar o módulo preserva a leitura e informa como recuperar a demonstração", async (t) => {
+  const { page } = await openPage(t);
+  await page.route("**/pages/aws-animations.js", (route) => route.abort());
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const opener = page.locator('[data-aws-anim-open="elastic-load-balancing"]');
+  await opener.press("Enter");
+  await page.getByRole("alert").getByText(/Recarregue a página para tentar novamente/).waitFor();
+  assert.equal(await opener.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await page.getByRole("heading", { name: "O que é", exact: true }).count(), 1);
+  assert.equal(await page.locator("[data-aws-anim-workbench]").count(), 0);
+});
+
+test("movimento reduzido, temas Claro/Escuro/Sistema e variantes oficiais Dark nos ícones", async (t) => {
+  const { page } = await openPage(t, { colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
+  const wb = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await wb.waitFor();
+  await wb.getByText(/Movimento reduzido ativo/).waitFor();
+  assert.ok(await wb.getByRole("button", { name: "Reproduzir" }).isDisabled());
+  await wb.getByRole("button", { name: "Próxima etapa" }).press("Enter");
+  assert.match(await wb.locator(".aws-anim-step-counter").innerText(), /Etapa 2 de 7/);
+
+  // No tema escuro, o nó com ícone geral (internet / client) exibe a variante resources-dark oficial
+  const visibleIcon = () => wb.locator('.aws-anim-node[data-node-id="ext-service"]').evaluate((node) => {
+    const imgs = [...node.querySelectorAll("image")];
+    const light = imgs.find((el) => el.getAttribute("href")?.includes("/resources/internet.svg"));
+    const dark = imgs.find((el) => el.getAttribute("href")?.includes("/resources-dark/internet.svg"));
+    if (!light || !dark) return "missing";
+    return [light, dark].filter((el) => getComputedStyle(el).display !== "none").map((el) => el === dark ? "dark" : "light").join(",");
+  });
+  assert.equal(await visibleIcon(), "dark");
+
+  // Alternar aparência pelo rodapé (Claro, Escuro, Sistema) mantém integridade visual
+  for (const [label, theme] of [["Claro", "light"], ["Sistema", "dark"], ["Escuro", "dark"]]) {
+    await page.getByRole("combobox", { name: "Aparência" }).selectOption({ label });
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+    assert.equal(await visibleIcon(), theme);
+    assert.ok(await fitsViewport(page));
+  }
+});
+
+test("responsividade sem rolagem horizontal da página em Desktop, Tablet, 430, 390, 360, 320, texto a 200% e zoom a 400%", async (t) => {
+  const viewports = [
+    { width: 1440, height: 900, fontScale: 1, label: "desktop-1440" },
+    { width: 768, height: 1024, fontScale: 1, label: "tablet-768" },
+    { width: 430, height: 932, fontScale: 1, label: "mobile-430" },
+    { width: 390, height: 844, fontScale: 1, label: "mobile-390" },
+    { width: 360, height: 800, fontScale: 1, label: "mobile-360" },
+    { width: 320, height: 800, fontScale: 1, label: "mobile-320" },
+    { width: 320, height: 800, fontScale: 2, label: "320-texto-200" },
+  ];
+
+  const routesAndDemos = [
+    ["clf-c02/ec2", "elastic-load-balancing"],
+    ["clf-c02/auto-scaling", "ec2-auto-scaling"],
+    ["clf-c02/route-53", "route-53-dns-failover"],
+    ["clf-c02/vpc", "vpc-internet-gateway"],
+    ["clf-c02/vpc", "vpc-nat-gateway"],
+    ["clf-c02/fundamentos/vpc-e-rotas", "vpc-internet-gateway"],
+    ["clf-c02/comparador/nat-internet-gateway", "vpc-nat-gateway"],
+  ];
+
+  for (const vp of viewports) {
+    const { page } = await openPage(t, { width: vp.width, height: vp.height, colorScheme: vp.fontScale === 2 ? "dark" : "light", fontScale: vp.fontScale });
+    for (const [route, animId] of routesAndDemos) {
+      await page.goto(libraryUrl(route));
+      const trigger = page.locator(`[data-aws-anim-open="${animId}"]`);
+      await trigger.waitFor();
+      await trigger.click();
+      await page.locator(`[data-aws-anim-workbench="${animId}"]`).waitFor();
+      assert.equal(await fitsViewport(page), true, `${vp.label} em ${route} (${animId})`);
+    }
+  }
+
+  // Zoom real de navegador a 400% conforme WCAG 1.4.10 Reflow (monitor 1280×1024 a 400% = 320×256 CSS px, DPR 4)
+  const zoomContext = await browser.newContext({ viewport: { width: 320, height: 256 }, deviceScaleFactor: 4, locale: "pt-BR" });
+  const zoomPage = await zoomContext.newPage();
+  await zoomContext.route("**/*", (route) => (new URL(route.request().url()).origin === origin ? route.fallback() : route.abort()));
+  await zoomPage.goto(libraryUrl("clf-c02/vpc"));
+  await zoomPage.locator('[data-aws-anim-open="vpc-internet-gateway"]').click();
+  await zoomPage.locator('[data-aws-anim-workbench="vpc-internet-gateway"]').waitFor();
+  assert.equal(await fitsViewport(zoomPage), true, "zoom a 400% (WCAG 1.4.10)");
+  await zoomContext.close();
+});
