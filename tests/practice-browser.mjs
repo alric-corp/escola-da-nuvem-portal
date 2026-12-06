@@ -1807,8 +1807,9 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     const library = page.locator(".aws-library-page");
     await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
     await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
+    const catalogNav = library.getByRole("navigation", { name: "Outras formas de estudar" });
     const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
-    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await catalogNav.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await library.locator(".aws-library-domain-card").first().waitFor();
     assert.deepEqual(await library.locator(".aws-library-domain-meta > span:last-child").allTextContents(), ["24%", "30%", "34%", "12%"]);
     assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos");
@@ -1836,7 +1837,7 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     await areas.getByRole("link", { name: "Serviços AWS", exact: true }).click();
     await library.getByRole("searchbox", { name: "Buscar na Biblioteca" }).fill("shared responsibility");
     assert.ok(await library.getByRole("region", { name: "Fundamentos", exact: true }).getByRole("link", { name: "Responsabilidade compartilhada", exact: true }).isVisible());
-    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await catalogNav.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await search.fill("EC2");
     assert.ok(await library.getByRole("region", { name: "Serviços AWS encontrados" }).getByRole("link", { name: /Amazon EC2/ }).isVisible());
     assert.deepEqual(c.errors, []);
