@@ -1,19 +1,21 @@
 {
-  "generatedAt": "2026-12-06T19:04:37.318Z",
-  "baselineSha": "b16e8ab07b1c9d4e8e20f57987af26e4d5e0b5e0",
+  "generatedAt": "2026-12-06T19:45:39.778Z",
+  "baseSha": "8ed50fa99190de25a8a4bf7d77b02ace0465ee2b",
   "distTotalFiles": 357,
-  "distTotalBytes": 8811457,
+  "distTotalBytes": 8868962,
   "animationAssetFiles": 13,
-  "animationAssetBytes": 234269,
+  "animationAssetBytes": 241141,
   "eagerBytesLoadedOnCatalogOrFichaOpen": {
-    "catalogAndCssOnly": true,
     "engineLoadedBeforeUserInteraction": false
   },
   "ec2FichaMeasurement": {
-    "fichaInitialRequests": 132,
-    "fichaInitialBytes": 6652948,
+    "fichaInitialRequests": 173,
+    "fichaInitialBytes": 7340465,
     "animationEngineLoadedBeforeClick": false,
-    "onDemandRequestsAdded": 49,
-    "onDemandBytesAdded": 726849
+    "onDemandRequestsAdded": 7,
+    "onDemandBytesAdded": 81133,
+    "onDemandModels": [
+      "data/aws-library/animations/elastic-load-balancing.js"
+    ]
   }
 }

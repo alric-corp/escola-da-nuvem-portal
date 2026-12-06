@@ -1,12 +1,29 @@
-# AWS Visual Learning · Interactive Animations V1 (ARGON OP 1)
+# Animações interativas de serviços AWS · CLF-C02
 
-As animações interativas da Biblioteca AWS foram implementadas para permitir ao aluno do **AWS re/Start** e candidato ao **AWS Certified Cloud Practitioner (CLF-C02)** observar, controlar e experimentar o comportamento dinâmico de serviços AWS ao longo do tempo — sem transformar o portal em simulador de infraestrutura nem comprometer o minimalismo da leitura.
+Em **Explore como funciona**, o aluno pode abrir uma demonstração, percorrer suas etapas e manipular as condições do cenário. As fichas, os diagramas e a leitura guiada continuam disponíveis no mesmo endereço. A bancada abre pausada e cada experiência oferece uma pergunta e uma explicação revelada pelo aluno.
 
-- **Baseline de origem (`main` e release ativa):** `b16e8ab07b1c9d4e8e20f57987af26e4d5e0b5e0` (`b16e8ab07b1c-6019aa9e6eb2`)
-- **Branch independente:** `feat/aws-interactive-learning-animations-v1`
-- **Matriz de estados e transições:** [matriz-estados-animacoes-v1.tsv](matriz-estados-animacoes-v1.tsv)
-- **Matriz de cobertura pedagógica:** [matriz-cobertura-pedagogica-animacoes-v1.tsv](matriz-cobertura-pedagogica-animacoes-v1.tsv)
-- **Evidências visuais, gravações e medições:** [evidence/aws-interactive-animations-v1/](evidence/aws-interactive-animations-v1/README.md)
+- Branch `feat/aws-interactive-learning-animations-v1`.
+- [Matriz de estados e transições](matriz-estados-animacoes-v1.tsv)
+- [Matriz de cobertura pedagógica](matriz-cobertura-pedagogica-animacoes-v1.tsv)
+- [Capturas, gravações e medições](evidence/aws-interactive-animations-v1/README.md)
+
+## Recuperação do Argon OP 1
+
+A worktree `/private/tmp/edn-argon-op1-animations` estava na branch local de animações em `b16e8ab07b1c9d4e8e20f57987af26e4d5e0b5e0`. O checkpoint `cf0fcab462adae084106a770606df659ffb99956` (árvore `fd8576fce32fddc266000f970a859d30830453cc`) preserva os sete arquivos modificados e 41 arquivos novos pertinentes. A worktree original foi preservada. O checkpoint exclui o link de dependências, artefatos de build e caches ignorados. O conjunto selecionado foi inspecionado em busca de credenciais e artefatos privados. As capturas exibem dados sintéticos.
+
+O checkpoint foi conciliado com a main `8ed50fa99190de25a8a4bf7d77b02ace0465ee2b`, publicada no deploy #60. Os conflitos estavam nas fichas de serviços, em Fundamentos e na lista de testes. A composição conserva os índices compactos, o percurso, as rotas canônicas, a leitura e os diagramas da V4. A evidência disponível do checkpoint inclui uma nova execução de 14 casos concluídos. As sondas subsequentes reproduziram os defeitos abaixo.
+
+| Componente | Estado recuperado | Continuidade e evidência |
+| --- | --- | --- |
+| Motor declarativo | Concluído | Esquema e catálogos do Argon preservados. Os validadores rejeitam modelos incompletos, referências inválidas e coordenadas fora da área. |
+| Máquina de estados e experiências | Parcial | As cinco experiências já existiam. As regressões cobrem limiares de saúde, capacidade, TTL, conectividade e sessão NAT. |
+| Controle temporal | Com falha | O checkpoint acumulava callbacks distintos e deixava trabalho agendado após pausa. A regressão mede a fila de quadros e o contador de controladores ativos. |
+| Renderizador SVG e assets | Parcial | SVGs oficiais do portal e contrato de tema da V4. As topologias IGW e NAT mostram os saltos reais nos dois sentidos. |
+| Acessibilidade | Com falha | Sondas reproduziram perda de foco, título fora do viewport e ações incompatíveis com movimento reduzido. As regressões também cobrem retorno do foco, pausa, leitura estática e alertas. |
+| Responsividade | Com falha | A tabela estática fragmentava palavras a 320 px e 200%. A lista preserva etapas, responsáveis e resultados em largura legível. |
+| Integração com a Biblioteca | Parcial | Entradas nas fichas, Fundamentos e Comparador. O teste de rede verifica importação apenas após a abertura. |
+| Testes | Parcial | Suítes Node e Chromium recuperadas, com asserções para os defeitos identificados pelas sondas. |
+| Documentação | Parcial | Mapas de estados e objetivos recuperados, revisados e acompanhados de novas capturas do build conciliado. |
 
 ---
 
@@ -52,34 +69,34 @@ Um único motor declarativo sustenta as cinco experiências interativas (e futur
    - Evidencia a diferença entre **capacidade desejada** e **instâncias efetivamente disponíveis (`InService`)** durante o provisionamento (`Pending` → `Inicializando` → `Verificando` → `InService`, sem chamar instâncias em criação de `OFFLINE` e sem enviar tráfego antes da aptidão).
    - No scale in, respeita o comportamento conceitual de `deregistration delay` (sem novas requisições para destinos em retirada) e impede combinações inconsistentes (`mínimo ≤ desejado ≤ máximo`).
    - Diferencia substituição de instância não saudável (autorrecuperação mantendo o desejado) de aumento de capacidade, além de resumir scaling dinâmico, programado e manual.
-   - Referências: [Target tracking scaling policies](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html) · [Ciclo de vida no EC2 Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html)
+   - A normalização da demanda preserva o provisionamento em curso. Os health checks do Elastic Load Balancing são opcionais para a substituição de instâncias pelo grupo. O warmup afeta a consideração das métricas do grupo depois de entrar em `InService`. [Política target tracking](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html), [ciclo de vida](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html), [health checks](https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html), [warmup](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html), [deregistration delay](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html).
 3. **Amazon Route 53 (`route-53-dns-failover.js`):**
    - Separa visual e topologicamente o plano DNS (consulta pontilhada e resposta tracejada) do tráfego HTTP/HTTPS da aplicação (linha contínua direta entre navegador/cliente e ALB), deixando explícito que o **Route 53 não é proxy HTTP**.
    - Permite comparar consulta sem cache, consulta atendida por cache válido no resolvedor e expiração do TTL didático.
-   - Na sequência de failover ativo-passivo, demonstra por que a mudança não é instantânea para todos os clientes (intervalo dos Health Checks + registros retidos em cache até expirar o TTL).
+   - No failover ativo-passivo, os health checks antecedem a troca de resposta autoritativa. Uma nova consulta recebe o destino vigente e preserva os caches dos demais clientes até que seus TTLs expirem. A recuperação também preserva caches válidos.
    - Referências: [Tipos de failover DNS](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html) · [Práticas recomendadas de DNS](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-dns.html)
 4. **Amazon VPC e Internet Gateway (`vpc-internet-gateway.js`):**
    - Utiliza blocos IP reservados para documentação (RFC 5737: `198.51.100.25`, `203.0.113.8`) e CIDR privado (`10.0.0.0/16`, `10.0.1.15`), declarando premissas para NACL e aplicação.
    - Exige a combinação completa de IGW anexado, rota `0.0.0.0/0 → IGW` (que define a sub-rede como pública), IPv4 público/Elastic IP e regra de entrada HTTPS no Security Group.
-   - Destaca que o IGW não é firewall e que anexar um IGW à VPC não torna públicas todas as suas instâncias.
+   - Mostra a ida e a volta pelo Internet Gateway, que mapeia os endereços IPv4. A tabela de rotas e o grupo de segurança aparecem como configurações de encaminhamento e filtragem.
    - Referência: [Internet Gateways na Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)
 5. **NAT Gateway (`vpc-nat-gateway.js`):**
    - Declara explicitamente o recorte didático zonal (1 AZ) com **Public NAT Gateway** na sub-rede pública (sem apresentá-lo como arquitetura Multi-AZ de produção).
    - Exibe simultaneamente as tabelas de rotas das sub-redes pública e privada com destaque dinâmico da rota utilizada (`▶ Usada nesta etapa`).
-   - Mostra a tradução progressiva de `10.0.2.25` → `10.0.1.10` → Elastic IP `198.51.100.42`, o retorno legítimo da sessão iniciada internamente e o bloqueio de uma nova conexão externa não solicitada (`203.0.113.99`), diferenciando Public NAT de Private NAT e lembrando que NAT não substitui firewalls.
+   - Mostra a tradução progressiva de `10.0.2.25` → `10.0.1.10` → Elastic IP `198.51.100.42`, e as traduções de destino no retorno. A demonstração só entrega a resposta após o aluno enviar uma requisição ou chegar à etapa guiada que a envia. Uma tentativa externa é descartada no NAT quando a rede de entrada está configurada.
    - Referência: [NAT Gateways na Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html)
 
 ---
 
-## 3. Acessibilidade, Responsividade, Performance e Persistência Zero
+## 3. Operação, acessibilidade e carregamento
 
-- **Acessibilidade:** operação completa por teclado, mouse e toque; alvos mínimos de `44 px`; retorno determinístico do foco ao fechar (`Fechar demonstração` ou `Escape`); estados nunca dependentes só de cor (sempre acompanhados de símbolo `● / ◐ / ↘ / ✕ / ○` e rótulo textual); suporte a `prefers-reduced-motion: reduce` com transições estáticas sem perda de conteúdo; região `aria-live="polite"` anunciando apenas mudanças discretas de etapa/estado (nunca quadros ou partículas); visualização estática tabular equivalente em todas as demonstrações.
-- **Responsividade validada sem rolagem horizontal da página (`scrollWidth <= innerWidth + 1`):** Desktop (`1440 px`), Tablet (`768 px`), `430 px`, `390 px`, `360 px`, `320 px`, `320 px` com texto ampliado a `200%` e zoom de navegador a `400%` (WCAG 1.4.10 Reflow), nos temas **Claro**, **Escuro** e **Sistema**.
-- **Performance e carregamento sob demanda (`medicoes.json`):**
-  - Ao abrir o catálogo da Biblioteca ou uma ficha de serviço, **nenhum** módulo do motor (`aws-animations-machine.js`, `aws-animations-renderer.js`, etc.) nem dos modelos (`data/aws-library/animations/*.js`) é requisitado ou inicializado (`engineLoadedBeforeUserInteraction: false`).
-  - Os 13 arquivos novos da funcionalidade somam `233,3 KB` brutos no pacote estático (`+2,7%` sobre o `dist`), carregados sob demanda por experiência aberta.
-  - Fechar a demonstração, ocultar a aba ou navegar para outra rota encerra imediatamente `100%` dos timers (`activeTimelineCount() === 0`).
-- **Persistência zero nesta V1:** nenhuma nova rota de API, nenhum registro em DynamoDB, nenhuma telemetria de aluno, nenhuma escrita em `localStorage`/`sessionStorage` e nenhuma alteração em metas, leituras concluídas, indicadores de domínio, bancos de questões ou agendamento de Flashcards.
+- O aluno inicia a reprodução explicitamente. Pausar congela o quadro e retomar continua dali. A última etapa encerra a reprodução. Ao retomar do fim, a sequência começa do início. Setas avançam ou voltam quando o foco está nos controles de etapas. Na região da topologia, preservam a rolagem.
+- Em movimento reduzido, a reprodução contínua fica indisponível e as etapas manuais continuam acessíveis. A leitura estática traz uma lista equivalente e uma ação explícita para voltar à simulação. Os estados possuem símbolo e texto além da cor. O leitor de tela recebe a etapa e a resposta dos controles. Os marcadores em movimento ficam ocultos da árvore de acessibilidade.
+- A abertura focaliza o título. Ao fechar ou usar Escape, o foco volta ao acionador. As mudanças de etapa mantêm o foco e a posição da topologia. As respostas do cenário aparecem junto ao controle acionado. Os testes de reflow cobrem desktop, tablet, 430, 390, 360 e 320 px, inclusive fonte a 200% e viewport equivalente ao zoom de 400%. Os temas e as variantes Dark são exercitados à parte.
+- A Biblioteca carrega a prévia leve. Ao abrir uma experiência, o navegador busca o motor reutilizável e somente o modelo solicitado. O agendador mantém no máximo um quadro pendente e cancela o trabalho ao pausar, ocultar a aba, desmontar ou navegar. [Medições locais](evidence/aws-interactive-animations-v1/medicoes.json).
+- O laboratório mantém seu estado em memória. O conteúdo e os ícones são servidos pelo mesmo pacote estático. Os serviços são representados por modelos didáticos, com duração, carga e endereços ilustrativos.
+
+Em telas estreitas, a topologia SVG usa uma região de rolagem horizontal focável. Os estados textuais e a leitura estática permanecem na largura da página. As demonstrações são simulações locais, com testes em dados sintéticos e sem avaliação de aprendizagem com alunos.
 
 ---
 
@@ -92,7 +109,7 @@ Para integração harmoniosa após a certificação da **Visual Learning Experie
 1. **`frontend/aws-animations-catalog.js`**
    - `hasInteractiveAnimations(ref: string): boolean` — recebe referência canônica (`"s:ec2"`, `"f:vpc-e-rotas"`, `"c:nat-internet-gateway"`).
    - `animationsForReference(ref: string): Array<CatalogEntry>` — retorna os resumos relacionados sem duplicar implementações.
-   - `renderInteractiveSection(ref: string): string` — renderiza `<section id="aws-library-interactive">` com os cartões compactos e botões `data-aws-anim-open="<id>"`.
+   - `renderInteractiveSection(ref: string): string` — renderiza a seção identificada pelo título `#aws-library-interactive` com os cartões compactos e botões `data-aws-anim-open="<id>"`.
 2. **`frontend/pages/aws-animations.js`** (carregado sob demanda via `import("./pages/aws-animations.js")`)
    - `openInteractiveAnimation(triggerButton: HTMLButtonElement): Promise<MountedInstance | null>`
    - `unmountDisconnectedAnimations(): void` — chamado em `render()` no `app.js`.
@@ -107,7 +124,7 @@ Para integração harmoniosa após a certificação da **Visual Learning Experie
 - `frontend/app.js`: loader preguiçoso `libraryAnimations`, limpeza em `render()`/`publicPage()` e delegação do clique em `[data-aws-anim-open]`.
 - `frontend/styles.css` e `scripts/build_frontend.py`: `@import url("./aws-animations.css");` e listagem explícita dos 13 novos arquivos em `FILES`.
 
-### Roteiro de revisão independente (OP 1 / OP 3 / OP 4)
+### Roteiro de revisão independente (OP 1 / OP 3 / OP 5)
 
 ```sh
 npm run openapi:check

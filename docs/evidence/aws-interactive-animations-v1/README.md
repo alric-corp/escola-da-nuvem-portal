@@ -23,6 +23,9 @@ Capturas determinísticas, gravações em vídeo (`.webm`) e medições de carre
 | [`14-elb-mobile-390-dark.jpg`](14-elb-mobile-390-dark.jpg) | Cabeçalho e controles em tela estreita (Mobile 390 px, tema Escuro, ícone sem placa branca) | Escuro · 390 px |
 | [`14b-elb-palco-mobile-390-dark.jpg`](14b-elb-palco-mobile-390-dark.jpg) | Palco SVG, variante Dark oficial (`users.svg`) e resumo textual no celular | Escuro · 390 px |
 | [`15-vpc-320-texto200-light.jpg`](15-vpc-320-texto200-light.jpg) | Reflow em `320 px` com texto ampliado a `200%` sem rolagem horizontal da página | Claro · 320 px · 200% |
+| [`16-nat-estatico-320-texto200-light.jpg`](16-nat-estatico-320-texto200-light.jpg) | Etapa do NAT na lista estática, com responsável, ação e resultado | Claro · 320 px · 200% |
+| [`17-vpc-resultado-mobile-390-dark.jpg`](17-vpc-resultado-mobile-390-dark.jpg) | Diagnóstico de conectividade junto ao controle acionado por toque | Escuro · 390 px |
+| [`18-nat-retorno-enderecos-desktop-light.jpg`](18-nat-retorno-enderecos-desktop-light.jpg) | Retorno com destinos distintos no Internet Gateway, no NAT e na EC2 privada | Claro · 1280 px |
 
 ## Gravações das demonstrações
 

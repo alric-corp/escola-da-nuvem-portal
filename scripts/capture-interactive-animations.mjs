@@ -60,11 +60,12 @@ const libraryUrl = (route) => `${origin}${prefix}?${new URLSearchParams({ demo: 
 
 const browser = await chromium.launch({ headless: true });
 
-async function withSession({ width = 1440, height = 920, colorScheme = "light", fontScale = 1, recordVideoName = null }, fn) {
+async function withSession({ width = 1440, height = 920, colorScheme = "light", fontScale = 1, hasTouch = false, recordVideoName = null }, fn) {
   const tmpVideoDir = recordVideoName ? path.join(videoDir, `_tmp_${recordVideoName}`) : undefined;
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme,
+    hasTouch,
     locale: "pt-BR",
     ...(tmpVideoDir ? { recordVideo: { dir: tmpVideoDir, size: { width: 1280, height: 720 } } } : {}),
   });
@@ -95,39 +96,37 @@ async function shot(locatorOrPage, filename) {
 
 // 1. Medição de carregamento inicial (sem abrir animação vs. abrindo animação sob demanda)
 const loadMetrics = await withSession({ width: 1440, height: 920, colorScheme: "light" }, async (page) => {
-  const catalogRequests = [];
-  page.on("response", async (res) => {
-    try {
-      const body = await res.body();
-      catalogRequests.push({ path: new URL(res.url()).pathname.replace(prefix, ""), bytes: body.length });
-    } catch { /* ignore */ }
+  const responses = [];
+  page.on("response", (res) => {
+    const url = new URL(res.url());
+    if (url.origin !== origin || !res.ok()) return;
+    const asset = url.pathname.slice(prefix.length) || "index.html";
+    responses.push({ asset, bytes: res.body().then((body) => body.length, () => 0) });
   });
+  const size = async (entries) => (await Promise.all(entries.map(({ bytes }) => bytes))).reduce((sum, bytes) => sum + bytes, 0);
   await page.goto(libraryUrl("clf-c02/ec2"));
   await page.locator('[data-aws-anim-open="elastic-load-balancing"]').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  const initialCount = catalogRequests.length;
-  const initialBytes = catalogRequests.reduce((acc, item) => acc + item.bytes, 0);
-  const eagerAnimLoaded = catalogRequests.some((r) => r.path.includes("aws-animations-machine.js") || r.path.includes("animations/"));
-
   await shot(page.getByRole("region", { name: "Explore como funciona" }), "00-previa-compacta-ec2-light.jpg");
+  const initial = [...responses];
+  const eagerAnimLoaded = initial.some(({ asset }) => asset === "aws-animations-machine.js" || asset.includes("/animations/"));
 
   await page.locator('[data-aws-anim-open="elastic-load-balancing"]').click();
   const wb = page.locator('[data-aws-anim-workbench="elastic-load-balancing"]');
   await wb.waitFor();
-  const afterOpenCount = catalogRequests.length;
-  const afterOpenBytes = catalogRequests.reduce((acc, item) => acc + item.bytes, 0);
-
   // Estados da Experiência 01 (ELB)
   await shot(wb, "01-elb-demanda-normal-desktop-light.jpg");
+  const onDemand = responses.slice(initial.length);
   await wb.getByRole("button", { name: "Simular falha de EC2 B" }).click();
   await shot(wb, "02-elb-falha-destino-desktop-light.jpg");
 
   return {
-    fichaInitialRequests: initialCount,
-    fichaInitialBytes: initialBytes,
+    fichaInitialRequests: initial.length,
+    fichaInitialBytes: await size(initial),
     animationEngineLoadedBeforeClick: eagerAnimLoaded,
-    onDemandRequestsAdded: afterOpenCount - initialCount,
-    onDemandBytesAdded: afterOpenBytes - initialBytes,
+    onDemandRequestsAdded: onDemand.length,
+    onDemandBytesAdded: await size(onDemand),
+    onDemandModels: onDemand.map(({ asset }) => asset).filter((asset) => asset.includes("/animations/")),
   };
 });
 
@@ -190,6 +189,9 @@ await withSession({ width: 1280, height: 880, colorScheme: "light", recordVideoN
   await page.waitForTimeout(350);
   await shot(nat, "11-nat-traducao-elastic-ip-desktop-light.jpg");
 
+  await nat.getByRole("button", { name: "Observar resposta" }).click();
+  await shot(nat.locator(".aws-anim-stage-wrap"), "18-nat-retorno-enderecos-desktop-light.jpg");
+
   await nat.getByRole("button", { name: "Simular entrada não solicitada" }).click();
   await page.waitForTimeout(350);
   await shot(nat, "12-nat-entrada-nao-solicitada-bloqueada-desktop-light.jpg");
@@ -217,6 +219,21 @@ await withSession({ width: 320, height: 800, colorScheme: "light", fontScale: 2 
   await wb.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await shot(page, "15-vpc-320-texto200-light.jpg");
+
+  await page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
+  const nat = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await nat.getByRole("button", { name: "Visualização estática" }).click();
+  const firstState = nat.locator(".aws-anim-static-states > li").first();
+  await firstState.scrollIntoViewIfNeeded();
+  await shot(page, "16-nat-estatico-320-texto200-light.jpg");
+});
+
+await withSession({ width: 390, height: 844, colorScheme: "dark", hasTouch: true }, async (page) => {
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await page.locator('[data-aws-anim-open="vpc-internet-gateway"]').tap();
+  const igw = page.locator('[data-aws-anim-workbench="vpc-internet-gateway"]');
+  await igw.getByRole("button", { name: "Testar conectividade" }).tap();
+  await shot(page, "17-vpc-resultado-mobile-390-dark.jpg");
 });
 
 const distFiles = await collectFiles(distRoot);
@@ -226,13 +243,12 @@ const newAnimBytes = newAnimFiles.reduce((sum, f) => sum + f.bytes, 0);
 
 const summary = {
   generatedAt: new Date().toISOString(),
-  baselineSha: "b16e8ab07b1c9d4e8e20f57987af26e4d5e0b5e0",
+  baseSha: "8ed50fa99190de25a8a4bf7d77b02ace0465ee2b",
   distTotalFiles: distFiles.length,
   distTotalBytes: totalDistBytes,
   animationAssetFiles: newAnimFiles.length,
   animationAssetBytes: newAnimBytes,
   eagerBytesLoadedOnCatalogOrFichaOpen: {
-    catalogAndCssOnly: true,
     engineLoadedBeforeUserInteraction: loadMetrics.animationEngineLoadedBeforeClick,
   },
   ec2FichaMeasurement: loadMetrics,
