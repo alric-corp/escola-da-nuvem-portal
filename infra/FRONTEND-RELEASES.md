@@ -171,11 +171,11 @@ Configuração mínima:
 | Status check obrigatório (nome exato) | Job em `ci.yml` |
 |---|---|
 | `Backend (Python + Moto)` | `python` |
-| `Frontend (Node + Playwright)` | `node` |
+| `Frontend (Node + Playwright)` | `node` (agregador das partes `frontend-unit`, `frontend-browser` e `frontend-release-mutations`) |
 | `Terraform (fmt, validate, test)` | `terraform` |
 | `Bootstrap do deploy do frontend (fmt, validate, test)` | `cicd-bootstrap` |
 
-Todos são jobs do workflow **CI**, executados em `pull_request` (inclusive Draft e fork), sem filtros de paths/branches, `if`, matriz ou `continue-on-error`. Os quatro foram confirmados com `success` no [CI de um PR anterior](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/39193238318). Use o nome do job da tabela, sem prefixar `CI /`. Não cadastrar `CI`, nomes de steps, mutações individuais ou jobs de **Deploy do frontend**: estes não rodam no evento de PR e não satisfazem esse gate.
+Todos são jobs do workflow **CI**, executados em `pull_request` (inclusive Draft e fork), sem filtros de paths/branches nem `continue-on-error`. O `Frontend (Node + Playwright)` é o agregador (`needs` e `if: always()`, para que falha ou cancelamento de uma parte nunca vire "skipped"), e as partes de navegador e de mutações da release usam matriz de shards; o gate de deploy exige todas as partes na mesma tentativa (ver [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md)). Os quatro foram confirmados com `success` no [CI de um PR anterior](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/39193238318). Use o nome do job da tabela, sem prefixar `CI /`. Não cadastrar `CI`, nomes de steps, mutações individuais ou jobs de **Deploy do frontend**: estes não rodam no evento de PR e não satisfazem esse gate.
 
 Não usar `[skip ci]` nem adicionar filtros de caminhos ao CI obrigatório: um workflow ignorado pode deixar checks permanentemente pendentes, como explica a [documentação do GitHub](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). Se os jobs forem renomeados, atualizar o ruleset junto e confirmar os novos contextos num PR antes de exigi-los. As [regras de status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging) permitem fixar a origem no app GitHub Actions.
 

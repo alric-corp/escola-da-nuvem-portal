@@ -217,11 +217,11 @@ for (const [name, mutate] of changes) test(`equivalence: detects ${name} changes
 
 test("CI: bundle check precedes consumers inside existing required checks", () => {
   const ci = parseContract(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
-  assert.deepEqual(Object.values(ci.jobs).map((job) => job.name).sort(), [
-    "Backend (Python + Moto)", "Frontend (Node + Playwright)",
-    "Terraform (fmt, validate, test)", "Bootstrap do deploy do frontend (fmt, validate, test)",
-  ].sort());
-  for (const [name, consumer] of [["python", "python -m unittest discover -s backend"], ["node", "npm test"], ["terraform", "terraform validate"]]) {
+  // Os quatro checks obrigatórios continuam produzidos pelos mesmos jobs; o Frontend é o agregador das partes paralelas.
+  for (const check of ["Backend (Python + Moto)", "Frontend (Node + Playwright)",
+    "Terraform (fmt, validate, test)", "Bootstrap do deploy do frontend (fmt, validate, test)"])
+    assert.equal(Object.values(ci.jobs).filter((job) => job.name === check).length, 1, check);
+  for (const [name, consumer] of [["python", "python -m unittest discover -s backend"], ["frontend-unit", "npm test"], ["terraform", "terraform validate"]]) {
     const steps = ci.jobs[name].steps;
     const check = steps.findIndex((step) => step.run === "npm run openapi:check");
     const install = steps.findIndex((step) => step.run === "npm ci");

@@ -4,6 +4,7 @@
 // tests/release-cache-browser.mjs.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import bundle from "playwright-core/lib/utilsBundle";
 
@@ -13,6 +14,17 @@ const yaml = (file) => {
   assert.equal(document.errors.length, 0, `${file}: ${document.errors.map((e) => e.message).join("; ")}`);
   return document.toJS({ maxAliasCount: 0 });
 };
+// Contrato único dos nomes dos jobs do CI (o gate de deploy e o ruleset usam os mesmos nomes).
+const CONTRACT = JSON.parse(execFileSync("python3", ["-B", "-c",
+  "import json, sys; sys.path.insert(0, '.github/scripts'); import ci_frontend_contract as c; "
+  + "print(json.dumps({'checks': list(c.CHECKS), 'frontend': c.FRONTEND, 'browser': c.BROWSER_SHARDS, "
+  + "'release': c.RELEASE_MUTATION_SHARDS, 'parts': list(c.FRONTEND_PARTS), 'keys': {k: list(v) for k, v in c.FRONTEND_PART_KEYS.items()}}))"],
+  { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
+const MATRIX_KEYS = { "frontend-browser": CONTRACT.browser, "frontend-release-mutations": CONTRACT.release };
+// Nomes que um job produz: a matriz gera um job por shard (`${{ matrix.shard }}` substituído).
+const jobNamesOf = (job, key) => (MATRIX_KEYS[key]
+  ? job.strategy.matrix.shard.map((shard) => job.name.replace("${{ matrix.shard }}", String(shard)))
+  : [job.name]);
 const WORKFLOW = ".github/workflows/deploy-frontend.yml";
 const ACTIONS = ["build-frontend", "validate-release", "setup-deploy-python", "publish-release", "activate-release"];
 const workflow = yaml(WORKFLOW);
@@ -56,13 +68,33 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   assert.equal(checks.strict_required_status_checks_policy, false);
   assert.equal(checks.do_not_enforce_on_create, false);
   assert.equal(checks.required_status_checks.length, 4);
-  assert.deepEqual(checks.required_status_checks.map((c) => c.context).sort(), Object.values(ci.jobs).map((j) => j.name).sort());
+  const contexts = checks.required_status_checks.map((c) => c.context).sort();
+  assert.deepEqual(contexts, [...CONTRACT.checks].sort(), "o ruleset continua exigindo exatamente os quatro checks");
   for (const check of checks.required_status_checks) assert.equal(check.integration_id, 15368);
-  for (const job of Object.values(ci.jobs)) {
-    for (const key of ["if", "needs", "strategy", "continue-on-error", "environment", "permissions"])
-      assert.equal(job[key], undefined, `${job.name}: ${key} pode omitir um check ou elevar privilégios no PR`);
+  // Cada check obrigatório é produzido por um job; as demais partes são exatamente as do contrato (ausente ou extra falha).
+  const produced = Object.entries(ci.jobs).flatMap(([key, job]) => jobNamesOf(job, key));
+  assert.deepEqual([...produced].sort(), [...CONTRACT.checks, ...CONTRACT.parts].sort());
+  assert.equal(new Set(produced).size, produced.length, "nomes de jobs duplicados");
+  for (const [key, names] of Object.entries(CONTRACT.keys)) assert.deepEqual(jobNamesOf(ci.jobs[key], key), names, key);
+  // Apenas o agregador tem needs/if e só as duas matrizes têm strategy; nenhum job ignora falha ou eleva privilégios no PR.
+  for (const [key, job] of Object.entries(ci.jobs)) {
+    for (const field of ["continue-on-error", "environment", "permissions"])
+      assert.equal(job[field], undefined, `${job.name}: ${field} pode omitir um check ou elevar privilégios no PR`);
+    if (key !== "node") for (const field of ["if", "needs"]) assert.equal(job[field], undefined, `${job.name}: ${field} pode omitir um check`);
+    if (!(key in MATRIX_KEYS)) assert.equal(job.strategy, undefined, `${job.name}: strategy só nas matrizes de shards`);
     for (const step of job.steps) assert.equal(step["continue-on-error"], undefined, job.name);
   }
+  for (const [key, count] of Object.entries(MATRIX_KEYS)) {
+    assert.deepEqual(ci.jobs[key].strategy, { "fail-fast": false, matrix: { shard: Array.from({ length: count }, (_, i) => i + 1) } }, key);
+    assert.match(ci.jobs[key].name, new RegExp(`^Frontend: .* \\$\\{\\{ matrix\\.shard \\}\\}/${count}$`), "o total do nome acompanha a matriz");
+  }
+  // Agregador: depende de todas as partes e roda sempre, para que falha, cancelamento ou skip nunca virem "skipped".
+  const aggregator = ci.jobs.node;
+  assert.equal(aggregator.name, CONTRACT.frontend);
+  assert.deepEqual([...aggregator.needs].sort(), Object.keys(CONTRACT.keys).sort());
+  assert.equal(aggregator.if, "${{ always() }}");
+  assert.deepEqual(aggregator.steps.at(-1), { name: "Todas as partes obrigatórias do Frontend com success", env: { NEEDS: "${{ toJSON(needs) }}" },
+    run: "python3 -B scripts/ci/aggregate_frontend.py" });
   assert.doesNotMatch(read(".github/workflows/ci.yml"), /secrets\.|id-token|configure-aws-credentials|pull_request_target/);
 });
 
@@ -70,35 +102,46 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
   const ci = yaml(".github/workflows/ci.yml");
   assert.deepEqual(Object.fromEntries(Object.entries(ci.jobs).map(([id, job]) => [id, job.name])), {
     python: "Backend (Python + Moto)",
+    "frontend-unit": "Frontend: unitários e mutações de interface",
+    "frontend-browser": "Frontend: navegador ${{ matrix.shard }}/3",
+    "frontend-release-mutations": "Frontend: mutações da release ${{ matrix.shard }}/3",
     node: "Frontend (Node + Playwright)",
     terraform: "Terraform (fmt, validate, test)",
     "cicd-bootstrap": "Bootstrap do deploy do frontend (fmt, validate, test)",
   });
-  const frontend = ci.jobs.node;
-  assert.equal(frontend["runs-on"], "ubuntu-24.04");
-  assert.equal(frontend["timeout-minutes"], 30);
-  assert.equal(frontend.steps.find((step) => usesOf(step) === "actions/setup-node").with["node-version"], "22");
-  const installs = frontend.steps.filter((step) => /npx playwright install/.test(step.run || ""));
-  assert.deepEqual(installs, [
+  const installs = [
     { name: "Instala dependências do sistema para Chromium", "timeout-minutes": 5, run: "npx playwright install-deps chromium" },
     { name: "Baixa o Chromium do Playwright", "timeout-minutes": 5, run: "npx playwright install chromium" },
-  ]);
-  const index = (step) => frontend.steps.indexOf(step);
-  const npm = frontend.steps.findIndex((step) => step.run === "npm ci");
-  const browser = frontend.steps.findIndex((step) => step.run === "npm run test:browser");
-  assert.ok(npm >= 0 && npm < index(installs[0]));
-  assert.ok(index(installs[0]) + 1 === index(installs[1]) && index(installs[1]) < browser);
-  // Os comandos exatos acima não têm || true; sem condições/dispensa, o GitHub só avança após sucesso.
-  for (const step of frontend.steps.slice(index(installs[0]))) {
-    assert.equal(step.if, undefined, step.name || step.run || step.uses);
-    assert.equal(step["continue-on-error"], undefined, step.name || step.run || step.uses);
+  ];
+  for (const key of ["frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
+    const job = ci.jobs[key];
+    assert.equal(job["runs-on"], "ubuntu-24.04", `${key}: as suítes visuais usam o Ubuntu 24.04`);
+    assert.ok(job["timeout-minutes"] <= 25, `${key}: o tempo vem da paralelização, não de um timeout maior`);
+    assert.equal(job.steps.find((step) => usesOf(step) === "actions/setup-node").with["node-version"], "22");
+    const found = job.steps.filter((step) => /npx playwright install/.test(step.run || ""));
+    assert.deepEqual(found, installs, key);
+    const index = (step) => job.steps.indexOf(step);
+    const npm = job.steps.findIndex((step) => step.run === "npm ci");
+    assert.ok(npm >= 0 && npm < index(found[0]) && index(found[0]) + 1 === index(found[1]), key);
+    // Sem condições nem dispensa nas etapas depois da instalação: o GitHub só avança após sucesso.
+    for (const step of job.steps.slice(index(found[0]))) {
+      assert.equal(step.if, undefined, `${key}: ${step.name || step.run || step.uses}`);
+      assert.equal(step["continue-on-error"], undefined, `${key}: ${step.name || step.run || step.uses}`);
+    }
   }
-  assert.equal(frontend["continue-on-error"], undefined);
-  assert.equal(frontend.strategy, undefined, "a entrega não introduz sharding ou matriz");
-  assert.equal(frontend.steps.filter((step) => step.run === "npm test").length, 1);
-  assert.equal(frontend.steps.filter((step) => step.run === "npm run test:browser").length, 1);
-  for (const script of ["stale_mutations.py", "lifecycle_mutations.py", "release_mutations.py"])
-    assert.ok(frontend.steps.some((step) => (step.run || "").endsWith(`tests/contracts/${script}`)), script);
+  const unit = ci.jobs["frontend-unit"].steps;
+  const runs = (steps) => steps.map((step) => step.run);
+  for (const command of ["npm test", "python3 scripts/ci/browser_shards.py check", "python3 tests/contracts/stale_mutations.py",
+    "python3 tests/contracts/lifecycle_mutations.py", "npm run openapi:check"])
+    assert.equal(runs(unit).filter((run) => run === command).length, 1, command);
+  assert.ok(unit.findIndex((step) => step.run === "npm test") < unit.findIndex((step) => step.run === "npx playwright install-deps chromium"));
+  const browser = ci.jobs["frontend-browser"].steps;
+  const build = browser.findIndex((step) => step.run === "npm run build --silent");
+  const shard = browser.findIndex((step) => step.run === "python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}");
+  assert.ok(build >= 0 && shard === build + 1, "o build antecede o shard e cada shard roda o seu");
+  assert.equal(browser.filter((step) => /test:browser|node --test/.test(step.run || "")).length, 0, "a suíte vem só do manifesto de shards");
+  const release = ci.jobs["frontend-release-mutations"].steps;
+  assert.equal(release.filter((step) => step.run === "python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3").length, 1);
 });
 
 test("CI: backend e Moto usam Python 3.13; o runtime isolado de deploy continua separado", () => {
@@ -123,8 +166,9 @@ test("CI: backend e Moto usam Python 3.13; o runtime isolado de deploy continua 
   assert.equal(backend[install]["continue-on-error"], undefined);
   assert.equal(ci.jobs.python.strategy, undefined);
   assert.equal(actions["setup-deploy-python"].runs.steps[0].with["python-version"], "3.12");
-  assert.equal(ci.jobs.node.steps.find((step) => usesOf(step) === "actions/setup-python").with["python-version"], "3.12",
-    "o intérprete das mutações de release pertence a outro contexto");
+  for (const key of ["frontend-browser", "frontend-release-mutations"])
+    assert.equal(ci.jobs[key].steps.find((step) => usesOf(step) === "actions/setup-python").with["python-version"], "3.12",
+      "o intérprete do Moto e das mutações de release pertence a outro contexto");
   // As garantias de venv, lock com hashes e instalação anterior ao OIDC são conferidas por P-SC1 abaixo.
 });
 
@@ -417,15 +461,14 @@ test("baseline fixada: C7.3 (1daab31), 30 arquivos, config da raiz e piso de rol
 
 test("CI roda as suítes da pipeline: histórico completo, mutações da release e bootstrap", () => {
   const ci = yaml(".github/workflows/ci.yml");
-  for (const job of ["python", "node"]) {
+  for (const job of ["python", "frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
     const checkout = ci.jobs[job].steps.find((s) => usesOf(s) === "actions/checkout");
     assert.equal(checkout.with?.["fetch-depth"], 0, `${job}: a baseline 1daab31 precisa do histórico`);
   }
-  // As mutações da release precisam de Moto e Chromium: job node (Ubuntu 24.04), depois do setup-python.
-  const node = ci.jobs.node.steps;
-  const mutations = node.findIndex((s) => s.run === "python tests/contracts/release_mutations.py");
+  // As mutações da release precisam de Moto e Chromium: depois do setup-python e da instalação do Chromium.
+  const node = ci.jobs["frontend-release-mutations"].steps;
+  const mutations = node.findIndex((s) => s.run === "python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3");
   assert.ok(mutations > node.findIndex((s) => usesOf(s) === "actions/setup-python"));
-  assert.ok(node.findIndex((s) => usesOf(s) === "actions/setup-python") > node.findIndex((s) => /lifecycle_mutations/.test(s.run || "")));
   assert.ok(mutations > node.findIndex((s) => /playwright install/.test(s.run || "")));
   const bootstrap = ci.jobs["cicd-bootstrap"];
   assert.equal(bootstrap.defaults.run["working-directory"], "infra/cicd-bootstrap");

@@ -30,6 +30,7 @@ S3, PACKAGE, GATES = "test_frontend_release_s3", "test_frontend_release_package"
 HEAD = "test_frontend_release_head"
 DEPENDENCIES = "test_frontend_release_dependencies"
 PIPELINE, BROWSER = "tests/release-pipeline.mjs", "tests/release-cache-browser.mjs"
+CI_PARALLEL = "test_ci_parallel_contract"
 
 # (nome, arquivo, trecho original, substituto, ocorrências, suíte, teste que precisa matar o mutante)
 CASES = [
@@ -222,7 +223,7 @@ CASES = [
      "test_ci_pr_approval", "test_tree_and_base_change_are_independently_refused"),
     ("ci_base_nova_conteudo_diferente_aceito", CI_APPROVAL, '        if final_tree != tested_tree:', '        if final_tree != tested_tree and not base_changed:', 1,
      "test_ci_pr_approval", "test_base_changed_identical_tree_passes_and_changed_content_refuses"),
-    ("ci_sem_quatro_checks", CI_APPROVAL, '    if len(jobs) != len(CHECKS) or {job.get("name") for job in jobs} != set(CHECKS):', '    if False:', 1,
+    ("ci_sem_quatro_checks", CI_APPROVAL, '    if not any(len(names) == len(expected) and set(names) == expected for expected in (LEGACY_JOBS, PARALLEL_JOBS)):', '    if False:', 1,
      "test_ci_pr_approval", "test_four_jobs_must_be_successful_same_attempt_and_same_checkout"),
     ("ci_checkout_divergente_aceito", CI_APPROVAL, '    if not legacy and len(tested) != 1:', '    if False:', 1,
      "test_ci_pr_approval", "test_four_jobs_must_be_successful_same_attempt_and_same_checkout"),
@@ -262,6 +263,36 @@ CASES = [
      "if false; then", 1, DEPENDENCIES, "test_existing_aws_credentials_refuse_installation_without_exposing_the_value"),
     ("d1_revertida", APP, 'fetch(new URL("./config.json", import.meta.url), { cache: "no-store" })',
      'fetch("./config.json", { cache: "no-store" })', 1, BROWSER, ""),
+    # Paralelização do Frontend: gate de deploy (conjunto exato de jobs), agregador e partição dos shards.
+    ("ci_jobs_sem_tamanho_exato", CI_APPROVAL, "len(names) == len(expected) and set(names) == expected", "set(names) == expected", 1,
+     CI_PARALLEL, "test_extra_unknown_job_and_mixed_legacy_parallel_sets_are_refused"),
+    ("ci_jobs_paralelos_recusados", CI_APPROVAL, "for expected in (LEGACY_JOBS, PARALLEL_JOBS)", "for expected in (LEGACY_JOBS,)", 1,
+     CI_PARALLEL, "test_complete_parallel_run_with_the_same_checkout_and_tree_is_approved"),
+    ("ci_jobs_legados_recusados", CI_APPROVAL, "for expected in (LEGACY_JOBS, PARALLEL_JOBS)", "for expected in (PARALLEL_JOBS,)", 1,
+     CI_PARALLEL, "test_legacy_four_job_run_is_still_accepted_with_the_same_guarantees"),
+    ("ci_jobs_checkout_unico_removido", CI_APPROVAL, 'if len(steps) != 1 or steps[0].get("conclusion") != "success":', "if not steps:", 1,
+     CI_PARALLEL, "test_part_without_a_successful_verified_checkout_is_refused"),
+    ("ci_jobs_mesmo_checkout_removido", CI_APPROVAL, "if not legacy and len(tested) != 1:", "if False:", 1,
+     CI_PARALLEL, "test_result_of_another_sha_or_pr_in_any_part_is_refused"),
+    ("agregador_aceita_nao_success", "scripts/ci/aggregate_frontend.py", 'if result != "success":', 'if result == "failure":', 1,
+     CI_PARALLEL, "test_missing_extra_or_non_success_parts_fail"),
+    ("agregador_ignora_job_extra", "scripts/ci/aggregate_frontend.py", "for key in sorted(set(needs) - expected):", "for key in []:", 1,
+     CI_PARALLEL, "test_missing_extra_or_non_success_parts_fail"),
+    ("agregador_ignora_job_ausente", "scripts/ci/aggregate_frontend.py", "for key in sorted(expected - set(needs)):", "for key in []:", 1,
+     CI_PARALLEL, "test_missing_extra_or_non_success_parts_fail"),
+    ("shards_arquivo_omitido_aceito", "scripts/ci/browser_shards.py", "    if missing:\n", "    if False:\n", 1,
+     CI_PARALLEL, "test_test_omitted_from_the_distribution_is_refused"),
+    ("shards_arquivo_repetido_aceito", "scripts/ci/browser_shards.py", "    if duplicated:\n", "    if False:\n", 1,
+     CI_PARALLEL, "test_duplicate_shard_membership_unknown_file_and_wrong_counts_are_refused"),
+    ("ci_agregador_sem_always", ".github/workflows/ci.yml", "    if: ${{ always() }}\n", "", 1, PIPELINE, "governança"),
+    ("ci_agregador_sem_mutacoes_da_release", ".github/workflows/ci.yml",
+     "needs: [frontend-unit, frontend-browser, frontend-release-mutations]", "needs: [frontend-unit, frontend-browser]", 1, PIPELINE, "governança"),
+    ("ci_matriz_com_shard_a_menos", ".github/workflows/ci.yml", "        shard: [1, 2, 3]\n", "        shard: [1, 2]\n", 2, PIPELINE, "governança"),
+    ("ci_etapa_obrigatoria_dispensada", ".github/workflows/ci.yml",
+     "        run: python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}\n",
+     "        run: python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}\n        continue-on-error: true\n", 1, PIPELINE, "governança"),
+    ("shards_mutantes_sem_particao", "tests/contracts/release_mutations.py", "        owner[position] = target\n", "        owner[position] = 0\n", 1,
+     CI_PARALLEL, "test_every_mutant_runs_in_exactly_one_shard_for_every_shard_count"),
 ]
 
 
@@ -311,21 +342,60 @@ def run_suite(clone: Path, suite: str, target: str):
     return result.returncode, asserted and not broken and ran, ran, output
 
 
-def run():
+def select(cases, index=1, count=1):
+    """Partição determinística em `count` shards: cada mutante em exatamente um shard, na ordem original de CASES.
+
+    O mutante do navegador roda a suíte inteira duas vezes (controle e mutação) e pesa mais; o restante pesa 1.
+    Maior peso primeiro no shard mais leve (desempate pelo índice), sem depender do número de CPUs nem de tempo.
+    """
+    if not 1 <= index <= count:
+        raise ValueError(f"shard {index}/{count} inválido")
+    owner, loads = {}, [0] * count
+    for position, case in sorted(enumerate(cases), key=lambda item: (item[1][5] != BROWSER, item[0])):
+        target = min(range(count), key=lambda i: (loads[i], i))
+        owner[position] = target
+        loads[target] += 30 if case[5] == BROWSER else 1
+    return [case for position, case in enumerate(cases) if owner[position] == index - 1]
+
+
+def parse_args(argv):
+    """Sem argumentos: todos os mutantes (comportamento histórico). --list só imprime os nomes, sem clone nem execução."""
+    listing, index, count = False, 1, 1
+    rest = list(argv)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--list":
+            listing = True
+        elif arg == "--shard" and rest and rest[0].count("/") == 1:
+            left, right = rest.pop(0).split("/")
+            if not (left.isdigit() and right.isdigit()):
+                raise SystemExit("uso: --shard I/N com inteiros")
+            index, count = int(left), int(right)
+        else:
+            raise SystemExit("uso: release_mutations.py [--list] [--shard I/N]")
+    if not 1 <= index <= count:
+        raise SystemExit("uso: --shard I/N com 1 <= I <= N")
+    return listing, index, count
+
+
+def run(index=1, count=1):
+    chosen = select(CASES, index, count)
+    if not chosen:
+        raise RuntimeError(f"O shard {index}/{count} não tem mutantes.")
     with tempfile.TemporaryDirectory(prefix="release-mutations-") as directory:
         clone = make_clone(Path(directory))
-        originals = {file: (clone / file).read_text(encoding="utf-8") for file in {case[1] for case in CASES}}
-        controls = sorted({(suite, target) for *_, suite, target in CASES})
+        originals = {file: (clone / file).read_text(encoding="utf-8") for file in {case[1] for case in chosen}}
+        controls = sorted({(suite, target) for *_, suite, target in chosen})
         for suite, target in controls:
             code, _, ran, output = run_suite(clone, suite, target)
             if code or not ran:
                 raise RuntimeError(f"Controle falhou ({suite} {target}):\n{output[-3000:]}")
         results = []
-        for name, file, old, new, count, suite, target in CASES:
+        for name, file, old, new, occurrences, suite, target in chosen:
             for original, content in originals.items():
                 (clone / original).write_text(content, encoding="utf-8")
             source = originals[file]
-            if source.count(old) != count:
+            if source.count(old) != occurrences:
                 raise RuntimeError(f"Mutação ambígua ou ausente: {name} ({source.count(old)} ocorrências)")
             (clone / file).write_text(source.replace(old, new), encoding="utf-8")
             code, killed, _, output = run_suite(clone, suite, target)
@@ -335,14 +405,23 @@ def run():
                 raise RuntimeError(f"Mutação sobrevivente ou falha inesperada: {name}\n{output[-3000:]}")
         for original, content in originals.items():
             (clone / original).write_text(content, encoding="utf-8")
-        status = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
-        print(json.dumps({"controls": "PASS", "control_runs": len(controls), "killed": len(results), "survived": 0,
+        status = checkout_status()
+        print(json.dumps({"controls": "PASS", "control_runs": len(controls), "shard": f"{index}/{count}", "killed": len(results), "survived": 0,
                           "checkout_modified": status != STATUS_BEFORE}, ensure_ascii=False))
         if status != STATUS_BEFORE:
             raise RuntimeError("O checkout foi alterado durante as mutações.")
 
 
-STATUS_BEFORE = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
+def checkout_status() -> str:
+    return subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all"],
+                          capture_output=True, text=True, check=True).stdout
+
+
+STATUS_BEFORE = checkout_status()
 
 if __name__ == "__main__":
-    run()
+    listing, shard_index, shard_count = parse_args(sys.argv[1:])
+    if listing:
+        print("\n".join(case[0] for case in select(CASES, shard_index, shard_count)))
+    else:
+        run(shard_index, shard_count)

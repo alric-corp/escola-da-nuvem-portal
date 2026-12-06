@@ -6,12 +6,9 @@ A API Git confirma pais/árvore; a API de PR confirma a integração. Nenhum art
 import base64
 import re
 
+from ci_frontend_contract import CHECKS, LEGACY_JOBS, PARALLEL_JOBS
 from frontend_release import SHA_RE
 
-CHECKS = (
-    "Backend (Python + Moto)", "Frontend (Node + Playwright)",
-    "Terraform (fmt, validate, test)", "Bootstrap do deploy do frontend (fmt, validate, test)",
-)
 CHECKOUT_PREFIX = "Verifica checkout testado "
 CHECKOUT_RE = re.compile(r"Verifica checkout testado ([0-9a-f]{40}) do PR ([1-9][0-9]*)")
 CI_PATH = ".github/workflows/ci.yml"
@@ -93,12 +90,15 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
     if not isinstance(run_id, int) or not isinstance(attempt, int) or run_id <= 0 or attempt <= 0:
         raise ApprovalError("Identidade/tentativa do CI inválida.")
     jobs = _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
-    if len(jobs) != len(CHECKS) or {job.get("name") for job in jobs} != set(CHECKS):
-        raise ApprovalError("O CI não contém os quatro checks obrigatórios da mesma tentativa.")
+    # Dois contratos exatos: os quatro jobs históricos ou os quatro checks mais as partes paralelas do Frontend. A
+    # igualdade de conjunto com o mesmo tamanho recusa job ausente, duplicado (shard repetido) e job desconhecido.
+    names = [job.get("name") for job in jobs]
+    if not any(len(names) == len(expected) and set(names) == expected for expected in (LEGACY_JOBS, PARALLEL_JOBS)):
+        raise ApprovalError("O CI não contém exatamente os checks obrigatórios e as partes do Frontend da mesma tentativa.")
     tested = set()
     for job in jobs:
         if job.get("status") != "completed" or job.get("conclusion") != "success":
-            raise ApprovalError(f"Check obrigatório sem success: {job.get('name')}.")
+            raise ApprovalError(f"Check ou parte obrigatória sem success: {job.get('name')}.")
         if legacy:
             continue
         steps = [s for s in job.get("steps", []) if s.get("name", "").startswith(CHECKOUT_PREFIX)]
@@ -109,7 +109,7 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
             raise ApprovalError("O checkout pertence a outro PR ou não identifica o PR testado.")
         tested.add(match[1])
     if not legacy and len(tested) != 1:
-        raise ApprovalError("Os quatro checks não testaram o mesmo checkout.")
+        raise ApprovalError("Os jobs obrigatórios não testaram o mesmo checkout.")
     return next(iter(tested)) if tested else None
 
 
