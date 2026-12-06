@@ -71,7 +71,7 @@ function confirmedChange(kind, data) {
   if (!data) return "";
   if (kind === "favorite") return typeof data.active === "boolean" ? (data.active ? "Nos favoritos" : "Fora dos favoritos") : "";
   if (kind === "reading") {
-    const marker = typeof data.studied === "boolean" && (data.studied ? "Marcado como estudado" : "Não marcado como estudado");
+    const marker = typeof data.studied === "boolean" && (data.studied ? "Leitura concluída" : "Leitura em aberto");
     return [
       marker,
       localTimeLabel("Conclusão em ", data.studiedAt),
@@ -111,7 +111,7 @@ function localChange({ kind, action, data }) {
   if (kind === "favorite" && typeof data.active === "boolean")
     return data.active ? "Adicionar aos favoritos" : "Remover dos favoritos";
   if (kind === "reading") {
-    const marker = typeof data.studied === "boolean" && (data.studied ? "Marcar como estudado" : "Desmarcar como estudado");
+    const marker = typeof data.studied === "boolean" && (data.studied ? "Marcar leitura como concluída" : "Remover marcação de conclusão");
     return [marker, localTimeLabel("Registrar consulta em ", data.lastReadAt)].filter(Boolean).join(" · ");
   }
   if (kind === "journey") return [goals(data.value), examDateSetting(data.value)].filter(Boolean).join(" · ");
