@@ -1,7 +1,10 @@
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
+import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
+import { conceptVisual } from "../aws-visual-concepts.js";
+import { layeredParagraphs } from "../aws-reading-layers.js";
 import { awsIconTile } from "../aws-library-icons.js";
-import { e, icon, plural } from "../ui.js";
+import { e, plural } from "../ui.js";
 import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-library/index.js";
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
@@ -155,47 +158,6 @@ function breadcrumbs(certification, title) {
   return libraryBreadcrumbs(certification, [["Fundamentos", foundationPath(certification)], [title]]);
 }
 
-function responsibilityExhibit() {
-  return `<div class="aws-foundation-exhibit aws-foundation-responsibility" aria-label="A responsabilidade de cada parte">
-    <div>
-      ${awsIconTile("resources", "users", { size: 30 })}
-      <h3>Cliente</h3><p>Segurança na nuvem</p>
-      <p>Dados, identidades, permissões e configurações sob seu controle.</p>
-    </div>
-    <div>
-      ${awsIconTile("resources", "data-center", { size: 30 })}
-      <h3>AWS</h3><p>Segurança da nuvem</p>
-      <p>Infraestrutura física, rede e virtualização que sustentam os serviços.</p>
-    </div>
-  </div>`;
-}
-
-function infrastructureExhibit() {
-  return `<div class="aws-foundation-exhibit aws-foundation-infrastructure">
-    <div><h3>${awsIconTile("groups", "region", { size: 24 })} Região AWS</h3>
-      <div class="aws-foundation-zones">
-        <p>Zona de Disponibilidade A <span>Data centers</span></p>
-        <p>Zona de Disponibilidade B <span>Data centers</span></p>
-      </div>
-    </div>
-    <div><h3>${awsIconTile("services", "cloudfront", { size: 24 })} Rede de borda</h3>
-      <p>Pontos de presença próximos a quem acessa o conteúdo.</p>
-    </div>
-  </div>`;
-}
-
-function scalabilityExhibit() {
-  const instance = () => awsIconTile("resources", "instance", { size: 24 });
-  return `<div class="aws-foundation-exhibit aws-foundation-scaling">
-    <div><h3>Escala vertical</h3><div class="aws-foundation-scale-symbols" aria-hidden="true">
-      ${instance()}${icon("arrow")}${awsIconTile("resources", "instance", { size: 39 })}
-    </div><p>Mais capacidade por instância.</p></div>
-    <div><h3>Escala horizontal</h3><div class="aws-foundation-scale-symbols" aria-hidden="true">
-      ${instance()}${icon("arrow")}${instance()}${instance()}${instance()}
-    </div><p>Mais instâncias para dividir a carga.</p></div>
-  </div>`;
-}
-
 const iconTableRows = {
   "responsabilidade-compartilhada": [["services", "ec2"], ["services", "rds"], ["services", "lambda"], ["services", "s3"]],
   "modelos-de-nuvem": [["services", "ec2"], ["services", "elastic-beanstalk"], ["resources", "app"]],
@@ -207,17 +169,10 @@ const iconTableRows = {
     ["resources", "data-center"], ["resources", "instance"]],
 };
 
-const exhibits = {
-  "responsabilidade-compartilhada": responsibilityExhibit,
-  "infraestrutura-global": infrastructureExhibit,
-  "elasticidade-e-resiliencia": scalabilityExhibit,
-};
-
 function visualExample(topic) {
   const visual = topic.visual;
   const graph = foundationGraph(topic.id);
-  const exhibit = graph ? diagramFigure(graph, `foundation-${topic.id}`) :
-    (Object.hasOwn(exhibits, topic.id) ? exhibits[topic.id]() : "");
+  const exhibit = graph ? diagramFigure(graph, `foundation-${topic.id}`) : conceptVisual(topic.id);
   if (visual.type === "table") {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
@@ -225,7 +180,7 @@ function visualExample(topic) {
   }
   return exhibit + `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
-    <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes)}</div>
+    <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes, { nodes: foundationFlowVisuals[topic.id] })}</div>
   </figure>`;
 }
 
@@ -279,7 +234,7 @@ function detail(certification, topic, comparator, startPathReading) {
         <div data-study-content="f:${e(topic.id)}"${topic.studyVersion ? ` data-study-version="${e(topic.studyVersion)}"` : ""}></div>
       </header>
       ${readingIndex(index)}
-      ${section("foundation-explanation", "Entenda o conceito", topic.explanation.map(paragraph).join(""))}
+      ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
       ${section("foundation-example", "Exemplo concreto", paragraph(topic.example))}

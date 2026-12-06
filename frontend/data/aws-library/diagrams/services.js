@@ -298,15 +298,15 @@ const cdn = diagram({
   title: "CloudFront com bucket S3 privado",
   summary: "O usuário solicita o arquivo ao ponto de presença. Se o objeto estiver em cache, o CloudFront responde no edge. Em uma falta de cache, acessa o bucket privado por Origin Access Control.",
   groups: [
-    group("edge", "Ponto de presença", "edge", ["cloudfront"]),
+    group("edge-location", "Ponto de presença", "edge", ["edge"]),
     group("region", "Região AWS da origem", "region", ["origin"]),
   ],
   nodes: [
     resource("client", "client", "Navegador", [96, 128], "Leitor", 136),
-    service("cloudfront", "cloudfront", "Amazon CloudFront", [352, 128], "Cache no edge", 168),
+    service("edge", "cloudfront", "Amazon CloudFront", [352, 128], "Cache no edge", 168),
     resource("origin", "s3-bucket", "Bucket Amazon S3", [656, 128], "Origem privada", 168),
   ],
-  edges: [link("client", "cloudfront", "HTTPS"), link("cloudfront", "origin", "Falta de cache · OAC")],
+  edges: [link("client", "edge", "HTTPS"), link("edge", "origin", "Falta de cache · OAC")],
 });
 
 const audit = diagram({
@@ -358,7 +358,7 @@ const hybrid = diagram({
   ],
   edges: [
     link("local", "direct", "Link dedicado", { route: "vh" }),
-    link("direct", "gateway", "BGP", { route: "hv" }),
+    link("direct", "gateway", "BGP", { route: "vh" }),
     link("local", "vpn", "Internet", { kind: "replication", route: "vh" }),
     link("vpn", "gateway", "IPsec", { kind: "replication", route: "hv" }),
     link("gateway", "app", "", { both: true }),

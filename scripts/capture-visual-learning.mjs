@@ -101,6 +101,69 @@ function measure() {
   };
 }
 
+// Capturas altas passam do limite de superfície do Chromium e saem uniformes (achado EVI-01 da auditoria).
+// Cada região é capturada em blocos do tamanho da janela, sem elementos fixos, e costurada numa imagem.
+async function captureElement(page, element, file, browser) {
+  await element.scrollIntoViewIfNeeded();
+  const box = await element.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left + scrollX, y: rect.top + scrollY, width: rect.width, height: rect.height };
+  });
+  const viewport = page.viewportSize();
+  if (box.height <= viewport.height) {
+    await element.screenshot({ path: file });
+    return;
+  }
+  const hidden = await page.evaluate(() => [...document.querySelectorAll("body *")]
+    .filter((node) => ["fixed", "sticky"].includes(getComputedStyle(node).position))
+    .map((node, index) => { node.dataset.captureHidden = String(index); node.style.visibility = "hidden"; return index; }));
+  const tiles = [];
+  // No fim da página a rolagem para antes do alvo: o bloco seguinte começa onde o anterior terminou.
+  const bottom = box.y + box.height;
+  for (let top = box.y; top < bottom - 0.5;) {
+    await page.evaluate((y) => window.scrollTo(0, y), top);
+    const offset = await page.evaluate(() => scrollY);
+    const y = top - offset;
+    const height = Math.min(bottom - top, viewport.height - y);
+    if (height < 1) break;
+    tiles.push((await page.screenshot({ clip: { x: box.x, y, width: box.width, height } })).toString("base64"));
+    top += height;
+  }
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll("[data-capture-hidden]")) { node.style.visibility = ""; delete node.dataset.captureHidden; }
+  });
+  const sheet = await browser.newPage({ viewport: { width: Math.ceil(box.width), height: 600 } });
+  await sheet.setContent(`<body style="margin:0">${tiles.map((tile) => `<img style="display:block" src="data:image/png;base64,${tile}">`).join("")}</body>`);
+  await sheet.evaluate(() => Promise.all([...document.images].map((image) => image.decode())));
+  await sheet.screenshot({ path: file, fullPage: true });
+  await sheet.close();
+  return hidden.length;
+}
+
+// Desvio padrão da luminância amostrada; abaixo de 2 a imagem não mostra a interface.
+async function pixelSpread(browser, file) {
+  const page = await browser.newPage();
+  const data = (await readFile(file)).toString("base64");
+  const spread = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let sum = 0, squares = 0, count = 0;
+    for (let index = 0; index < pixels.length; index += 4 * 7) {
+      const value = (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+      sum += value; squares += value * value; count++;
+    }
+    const mean = sum / count;
+    return Math.sqrt(Math.max(0, squares / count - mean * mean));
+  }, `data:image/png;base64,${data}`);
+  await page.close();
+  return spread;
+}
+
 async function capture(browser, origin, prefix, target, variantName, out) {
   const variant = variants[variantName];
   const context = await browser.newContext({
@@ -133,7 +196,9 @@ async function capture(browser, origin, prefix, target, variantName, out) {
     const element = page.locator(selector).first();
     if (!await element.count() || !await element.isVisible()) continue;
     const file = path.join(folder, `${variantName}-${region}.png`);
-    await element.screenshot({ path: file });
+    await captureElement(page, element, file, browser);
+    const spread = await pixelSpread(browser, file);
+    if (spread < 2) errors.push(`Captura uniforme: ${file} (desvio ${spread.toFixed(3)})`);
     shots.push(file);
   }
   const metrics = await page.evaluate(measure);

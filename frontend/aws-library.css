@@ -380,17 +380,14 @@
   }
 }
 
+/* Links de continuidade em lista de colunas, sem moldura em cada item. */
 .aws-library-related-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0 var(--space-4);
 }
 .aws-library-related-links li + li { margin-block-start: 0; }
-.aws-library-related-links a {
-  padding-inline: var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
+.aws-library-related-links a { min-block-size: 44px; padding-inline: 0; border-radius: var(--radius-sm); }
 .aws-library-related-links a:hover { background: var(--color-surface-hover); }
 
 .aws-library-detail-nav {
@@ -952,9 +949,12 @@
 .aws-library-service-detail > .aws-library-detail-heading {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  row-gap: var(--space-2);
   background: linear-gradient(115deg, var(--color-surface) 67%, color-mix(in srgb, var(--library-accent) 9%, var(--color-surface)));
 }
 .aws-library-service-heading-copy { display: grid; justify-items: start; gap: var(--space-2); }
+/* As ações de estudo acompanham o texto do cabeçalho; a coluna do ícone fica com a largura do ícone. */
+.aws-library-service-detail > .aws-library-detail-heading > [data-study-content] { grid-column: 2; }
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
 .aws-library-hero-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
@@ -969,6 +969,16 @@
   text-decoration: none;
 }
 .aws-library-editorial-index .text-link:hover { border-color: var(--library-accent); color: var(--color-text); }
+.aws-library-editorial-index .aws-library-index-level {
+  margin-block: var(--space-3) var(--space-1);
+  padding-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.aws-library-editorial-index .aws-library-index-level:first-child { margin-block-start: 0; }
 .aws-library-editorial-body { min-inline-size: 0; }
 .aws-library-editorial-body .aws-library-detail-section {
   grid-template-columns: minmax(0, 1fr);
@@ -993,10 +1003,13 @@
 .aws-library-page [data-aws-fundamentals-ref]:empty { display: none; }
 .aws-library-page h2[id], .aws-library-page h3[id] { scroll-margin-block-start: var(--space-5); }
 
+/* O exemplo é leitura corrida dentro da seção: um filete separa o exemplo do diagrama, sem cartão aninhado. */
 .aws-library-architecture {
-  padding: var(--space-3);
-  border: 1px solid var(--color-line);
-  background: var(--color-surface);
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
 }
 .aws-library-architecture-fields > div {
   padding: var(--space-2) var(--space-3);
@@ -1051,6 +1064,7 @@
   .aws-library-editorial { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .aws-library-editorial-index { position: static; }
   .aws-library-editorial-index ul { display: flex; }
+  .aws-library-editorial-index .aws-library-index-level { display: none; }
 }
 @media (max-width: 41em) {
   .aws-library-home-heading > .aws-library-pictogram { display: none; }

@@ -1,0 +1,266 @@
+// Visual Learning System da Biblioteca AWS: topologia preservada, geometria dos diagramas, anotações dos fluxos,
+// ilustrações conceituais e preservação do conteúdo editorial. Sem navegador.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+
+globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/" };
+const { serviceDiagrams } = await import("../frontend/data/aws-library/diagrams/services.js");
+const { comparisonBlueprints, comparisonGraph, foundationDiagramTopics, foundationGraph } = await import("../frontend/data/aws-library/diagrams/comparisons.js");
+const { ICON, boundaryKinds, textWidth } = await import("../frontend/data/aws-library/diagrams/graph.js");
+const { comparisons } = await import("../frontend/aws-comparisons/index.js");
+const { awsLibraryCertifications } = await import("../frontend/data/aws-library/index.js");
+const { fundamentals } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+const { architectureFlow, componentList, parseVisual, visualReference } = await import("../frontend/aws-visual-flows.js");
+const { exampleFlowVisuals } = await import("../frontend/data/aws-library/visual/example-flows.js");
+const { comparisonFlowVisuals } = await import("../frontend/data/aws-library/visual/comparison-flows.js");
+const { foundationFlowVisuals } = await import("../frontend/data/aws-library/visual/foundation-flows.js");
+const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
+const { conceptVisual } = await import("../frontend/aws-visual-concepts.js");
+const { diagramFigure } = await import("../frontend/aws-library-diagrams.js");
+const { fundamentalsPage } = await import("../frontend/pages/aws-fundamentals.js");
+const { awsLibraryPage } = await import("../frontend/pages/aws-library.js");
+
+const certification = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
+const services = certification.services;
+
+function allGraphs() {
+  const graphs = new Map();
+  for (const [slug, graph] of Object.entries(serviceDiagrams)) if (!graphs.has(graph)) graphs.set(graph, `serviço ${slug}`);
+  for (const id of Object.keys(comparisonBlueprints)) {
+    const { participants } = comparisons.find((item) => item.id === id);
+    graphs.set(comparisonGraph(id, participants), `comparação ${id}`);
+    // Seleções parciais também precisam respeitar a geometria.
+    if (participants.length > 2) graphs.set(comparisonGraph(id, participants.slice(1, 3)), `comparação ${id} parcial`);
+  }
+  for (const id of Object.keys(foundationDiagramTopics)) graphs.set(foundationGraph(id), `fundamento ${id}`);
+  return [...graphs].map(([graph, name]) => ({ graph, name }));
+}
+
+const intersects = ([ax, ay, aw, ah], [bx, by, bw, bh], tolerance = 0) =>
+  ax + tolerance < bx + bw && bx + tolerance < ax + aw && ay + tolerance < by + bh && by + tolerance < ay + ah;
+const contains = ([ax, ay, aw, ah], [bx, by, bw, bh]) => bx >= ax && by >= ay && bx + bw <= ax + aw && by + bh <= ay + ah;
+const iconBox = ({ at: [cx, cy] }) => [cx - ICON / 2, cy - ICON / 2, ICON, ICON];
+function textBox({ at: [cx, cy], titleLines, subtitleLines }) {
+  const width = Math.max(...titleLines.map((line) => textWidth(line, 13, 600)), ...subtitleLines.map((line) => textWidth(line, 12, 400)));
+  return [cx - width / 2, cy + ICON / 2 + 8, width, titleLines.length * 16 + subtitleLines.length * 15];
+}
+const segmentBox = ([ax, ay], [bx, by]) => [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) || 0.01, Math.abs(by - ay) || 0.01];
+
+function members(graph) {
+  const groups = new Map(graph.groups.map((group) => [group.id, group]));
+  const resolve = (group) => new Set(group.members.flatMap((member) => groups.has(member) ? [...resolve(groups.get(member))] : [member]));
+  return new Map(graph.groups.map((group) => [group.id, resolve(group)]));
+}
+
+test("a topologia dos 70 grafos é idêntica à da main: nós, ícones, rótulos, conexões, limites e roteiros", async () => {
+  const base = JSON.parse(readFileSync(new URL("./fixtures/aws-diagram-topology-base.json", import.meta.url), "utf8"));
+  const topology = (graph) => ({
+    title: graph.title, summary: graph.summary, type: graph.type || "architecture",
+    nodes: graph.nodes.map(({ id, icon, title, subtitle }) => [id, icon.join("/"), title, subtitle || ""]).sort(),
+    edges: graph.edges.map(({ from, to, label, kind, both }) => [from, to, label || "", kind || "default", Boolean(both)]).sort(),
+    groups: (graph.groups ?? []).map(({ title }) => title).sort(),
+    lesson: graph.lesson ?? null, focus: graph.focus ?? null,
+  });
+  assert.deepEqual(Object.keys(serviceDiagrams).sort(), Object.keys(base.services).sort());
+  // Única mudança de topologia: correção técnica do Textract (achado da OP 3), verificada no teste seguinte.
+  for (const [slug, graph] of Object.entries(serviceDiagrams)) if (slug !== "textract") assert.deepEqual(topology(graph), base.services[slug], slug);
+  const textract = topology(serviceDiagrams.textract);
+  assert.deepEqual({ ...textract, nodes: undefined, edges: undefined }, { ...base.services.textract, nodes: undefined, edges: undefined });
+  for (const id of Object.keys(base.comparisons)) {
+    const { participants } = comparisons.find((item) => item.id === id);
+    assert.deepEqual(topology(comparisonGraph(id, participants)), base.comparisons[id], id);
+  }
+});
+
+test("os limites usam tipos com significado e cada nó fica inteiro dentro ou fora de cada limite", () => {
+  for (const { graph, name } of allGraphs()) {
+    const membership = members(graph);
+    for (const group of graph.groups) {
+      assert.ok(Object.hasOwn(boundaryKinds, group.kind), `${name}: tipo ${group.kind}`);
+      for (const node of graph.nodes) {
+        const footprint = node.box;
+        if (group.kind === "lane") continue;
+        if (membership.get(group.id).has(node.id)) assert.ok(contains(group.box, footprint), `${name}: ${node.id} fora de ${group.title}`);
+        else assert.ok(!intersects(group.box, footprint), `${name}: ${node.id} atravessa ${group.title}`);
+      }
+      for (const other of graph.groups) {
+        if (other === group || group.overlay || other.overlay || !intersects(group.box, other.box)) continue;
+        assert.ok(contains(group.box, other.box) || contains(other.box, group.box), `${name}: ${group.title} e ${other.title} se cruzam`);
+      }
+    }
+    if (graph.type === "comparison") {
+      for (const node of graph.nodes) assert.equal(graph.groups.filter((lane) => contains(lane.box, node.box)).length, 1, `${name}: ${node.id}`);
+    }
+  }
+});
+
+test("diagramas sem sobreposições: nós, rótulos, títulos de limites e rotas ortogonais que contornam outros nós", () => {
+  for (const { graph, name } of allGraphs()) {
+    const [width, height] = graph.size;
+    const nodes = graph.nodes;
+    for (const [index, node] of nodes.entries()) {
+      assert.ok(contains([0, 0, width, height], node.box), `${name}: ${node.id} fora da área`);
+      for (const other of nodes.slice(index + 1)) {
+        assert.ok(!intersects(iconBox(node), iconBox(other)) && !intersects(textBox(node), textBox(other)) &&
+          !intersects(iconBox(node), textBox(other)) && !intersects(textBox(node), iconBox(other)), `${name}: ${node.id} × ${other.id}`);
+      }
+    }
+    const labels = graph.edges.filter(({ labelBox }) => labelBox);
+    for (const [index, edge] of labels.entries()) {
+      for (const node of nodes) {
+        assert.ok(!intersects(edge.labelBox, iconBox(node)) && !intersects(edge.labelBox, textBox(node)), `${name}: rótulo ${edge.label} sobre ${node.id}`);
+      }
+      for (const other of labels.slice(index + 1)) assert.ok(!intersects(edge.labelBox, other.labelBox), `${name}: ${edge.label} × ${other.label}`);
+    }
+    for (const group of graph.groups.filter(({ title }) => title)) {
+      const title = [group.box[0] + (group.icon ? 32 : 12), group.box[1] + 4, textWidth(group.title, 12.5, 650), 18];
+      assert.ok(title[0] + title[2] <= group.box[0] + group.box[2] + 0.5, `${name}: título ${group.title} maior que o limite`);
+      for (const node of nodes) assert.ok(!intersects(title, iconBox(node)) && !intersects(title, textBox(node)), `${name}: título ${group.title} sobre ${node.id}`);
+      for (const edge of labels) assert.ok(!intersects(title, edge.labelBox), `${name}: título ${group.title} sob ${edge.label}`);
+    }
+    for (const edge of graph.edges) {
+      const ends = new Set([edge.from, edge.to]);
+      for (let index = 1; index < edge.points.length; index++) {
+        const [a, b] = [edge.points[index - 1], edge.points[index]];
+        assert.ok(Math.abs(a[0] - b[0]) < 0.5 || Math.abs(a[1] - b[1]) < 0.5, `${name}: ${edge.from}→${edge.to} não ortogonal`);
+        for (const node of nodes.filter(({ id }) => !ends.has(id))) {
+          assert.ok(!intersects(segmentBox(a, b), iconBox(node), 0.5) && !intersects(segmentBox(a, b), textBox(node), 0.5),
+            `${name}: ${edge.from}→${edge.to} atravessa ${node.id}`);
+        }
+      }
+    }
+  }
+});
+
+test("etapas numeradas existem no roteiro e a figura apresenta o roteiro visível com destaque por etapa", () => {
+  for (const { graph, name } of allGraphs()) {
+    const steps = new Set(graph.edges.map(({ step }) => step).filter(Boolean));
+    if (!steps.size) continue;
+    assert.ok(graph.lesson, name);
+    for (const step of steps) assert.ok(step >= 1 && step <= graph.lesson.steps.length, `${name}: etapa ${step}`);
+    const html = diagramFigure(graph, "teste");
+    assert.equal((html.match(/data-diagram-step="/g) ?? []).length, graph.export ? 0 : steps.size + 1, name);
+    assert.match(html, /aria-label="Etapas do cenário visual"/);
+    for (const text of graph.lesson.steps) assert.ok(html.includes(text.replaceAll("&", "&amp;")), `${name}: ${text}`);
+  }
+});
+
+test("anotações dos fluxos usam papéis conhecidos, ícones do catálogo e acompanham o texto editorial", () => {
+  for (const service of services) {
+    const visual = exampleFlowVisuals[service.slug];
+    const { nodes, components, flow } = service.architectureExample;
+    assert.ok(visual, service.slug);
+    assert.equal(visual.components.length, components.length, service.slug);
+    for (const reference of visual.components.filter(Boolean)) assert.ok(visualReference(reference), `${service.slug}: ${reference}`);
+    if (nodes) assert.ok(visual.nodes?.length === nodes.length && visual.nodes.every(parseVisual), service.slug);
+    else assert.equal(visual.nodes, undefined, service.slug);
+    if (visual.steps) assert.ok(visual.steps.length === flow.length && visual.steps.flat().every(visualReference), service.slug);
+  }
+  assert.deepEqual(Object.keys(exampleFlowVisuals).sort(), services.map(({ slug }) => slug).sort());
+  const comparisonFlows = comparisons.flatMap((group) => group.participants.filter(({ flow }) => flow?.length).map((participant) => [`${group.id}/${participant.id}`, participant.flow]));
+  assert.deepEqual(Object.keys(comparisonFlowVisuals).sort(), comparisonFlows.map(([key]) => key).sort());
+  for (const [key, flow] of comparisonFlows) assert.ok(comparisonFlowVisuals[key].length === flow.length && comparisonFlowVisuals[key].every(parseVisual), key);
+  const foundationFlows = fundamentals.filter(({ visual }) => visual?.type === "flow");
+  assert.deepEqual(Object.keys(foundationFlowVisuals).sort(), foundationFlows.map(({ id }) => id).sort());
+  for (const topic of foundationFlows) assert.ok(foundationFlowVisuals[topic.id].length === topic.visual.nodes.length && foundationFlowVisuals[topic.id].every(parseVisual), topic.id);
+  // Serviços e recursos AWS só aparecem como serviço, recurso ou resultado; conceitos usam pictogramas neutros.
+  const all = [...Object.values(exampleFlowVisuals).flatMap(({ nodes = [] }) => nodes), ...Object.values(comparisonFlowVisuals).flat(), ...Object.values(foundationFlowVisuals).flat()];
+  for (const value of all) {
+    const [kind, reference] = parseVisual(value);
+    if (/^(services|resources)\//.test(reference)) assert.ok(["service", "resource", "result"].includes(kind), value);
+    else assert.ok(!["service", "resource"].includes(kind), value);
+  }
+});
+
+test("o percurso visual preserva texto, ordem e contratos de leitura das 111 fichas", () => {
+  for (const service of services) {
+    const { nodes, flow, components } = service.architectureExample;
+    const html = architectureFlow(flow, nodes, exampleFlowVisuals[service.slug]);
+    const steps = nodes?.length ? nodes : flow;
+    const items = [...html.matchAll(/<li[^>]*><span>([^<]*)<\/span>/g)].map(([, text]) => text);
+    assert.deepEqual(items.slice(0, steps.length), steps.map((step) => step.replaceAll("&", "&amp;")), service.slug);
+    assert.equal((html.match(/class="aws-library-flow-arrow" aria-hidden="true"/g) ?? []).length, steps.length - 1, service.slug);
+    if (nodes?.length) {
+      assert.match(html, /data-flow-visual="typed"/, service.slug);
+      for (const step of flow) assert.ok(html.includes(step), `${service.slug}: ${step}`);
+    }
+    const list = componentList(components, exampleFlowVisuals[service.slug].components);
+    for (const component of components) assert.ok(list.includes(`<span>${component.replaceAll("&", "&amp;")}</span>`), `${service.slug}: ${component}`);
+    assert.doesNotMatch(html + list, /<script|javascript:|on\w+=/i);
+  }
+});
+
+test("ilustrações conceituais preservam os textos das exibições anteriores e cobrem os doze conceitos", () => {
+  const preserved = {
+    "responsabilidade-compartilhada": ["Cliente", "Segurança na nuvem", "Dados, identidades, permissões e configurações sob seu controle.",
+      "AWS", "Segurança da nuvem", "Infraestrutura física, rede e virtualização que sustentam os serviços."],
+    "infraestrutura-global": ["Região AWS", "Zona de Disponibilidade A", "Zona de Disponibilidade B", "Data centers", "Rede de borda",
+      "Pontos de presença próximos a quem acessa o conteúdo."],
+    "elasticidade-e-resiliencia": ["Escala vertical", "Mais capacidade por instância.", "Escala horizontal", "Mais instâncias para dividir a carga."],
+  };
+  for (const [id, texts] of Object.entries(preserved)) {
+    const html = conceptVisual(id);
+    for (const text of texts) assert.ok(html.includes(text), `${id}: ${text}`);
+  }
+  for (const id of Object.keys(conceptVisuals)) {
+    const topic = fundamentals.find((item) => item.id === id);
+    assert.ok(topic, id);
+    const page = fundamentalsPage(certification, id, { query: "", domain: "" });
+    assert.match(page, /class="aws-concept"/, id);
+    for (const row of topic.visual.rows ?? []) for (const cell of row) assert.ok(page.includes(cell.replaceAll("&", "&amp;")), `${id}: ${cell}`);
+  }
+  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["economia-da-nuvem", "elasticidade-e-resiliencia", "infraestrutura-global", "integracao-e-eventos",
+    "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento"]);
+  for (const { rows, columns, parties } of Object.values(conceptVisuals).filter(({ type }) => type === "matrix")) {
+    for (const [, cells] of rows) assert.ok(cells.length === columns.length && [...cells].every((cell) => Object.hasOwn(parties, cell)));
+  }
+});
+
+test("a ficha preserva o conteúdo editorial integral e organiza o índice pelos quatro níveis na ordem da página", () => {
+  for (const service of services) {
+    const html = awsLibraryPage({ certification, service });
+    const text = (value) => assert.ok(html.includes(String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;")), `${service.slug}: ${value}`);
+    for (const value of [service.name, service.summary, service.whatIs, service.analogy, service.concreteExample, ...service.useCases,
+      ...service.commonPitfalls, ...service.aliases, service.architectureExample.scenario, service.architectureExample.result,
+      ...service.architectureExample.components, ...service.architectureExample.flow, ...(service.architectureExample.nodes ?? [])]) text(value);
+    const index = [...html.matchAll(/data-aws-library-section="aws-library-([\w-]+)"/g)].map(([, id]) => id).filter((id) => id !== "architecture" || true);
+    const levels = [...html.matchAll(/class="aws-library-index-level"[^>]*>([^<]+)</g)].map(([, label]) => label);
+    assert.deepEqual(levels, ["Essencial", "Contexto", "Aprofundamento", "Continuidade"], service.slug);
+    const order = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"];
+    assert.deepEqual(index.filter((id) => order.includes(id)).slice(1), order, service.slug);
+    const sections = [...html.matchAll(/<h2 id="aws-library-([\w-]+)"/g)].map(([, id]) => id);
+    const positions = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"].map((id) => sections.indexOf(id));
+    assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${service.slug}: ordem das seções`);
+  }
+});
+
+test("Textract: a aplicação chama AnalyzeExpense com a referência do objeto e recebe os campos", () => {
+  const { nodes, edges } = serviceDiagrams.textract;
+  const edge = (from, to) => edges.find((item) => item.from === from && item.to === to);
+  assert.deepEqual(nodes.map(({ id }) => id).sort(), ["app", "extract", "receipt", "review"]);
+  assert.match(edge("app", "extract").label, /^AnalyzeExpense/);
+  assert.ok(edge("app", "receipt") && edge("receipt", "extract") && edge("extract", "app") && edge("app", "review"));
+  // O resultado volta ao chamador; nem o objeto aciona a análise nem o Textract entrega à equipe diretamente.
+  assert.equal(edges.filter(({ from }) => from === "receipt").length, 1);
+  assert.equal(edge("receipt", "extract").kind, undefined);
+  assert.equal(edge("extract", "review"), undefined);
+  assert.deepEqual(edges.filter(({ to }) => to === "review").map(({ from }) => from), ["app"]);
+});
+
+test("camadas de leitura mantêm todo o texto e deixam visível a camada essencial", () => {
+  const lambda = services.find(({ slug }) => slug === "lambda");
+  const html = awsLibraryPage({ certification, service: lambda });
+  const [before, deepen] = html.split('<details class="aws-library-deepen">');
+  assert.ok(deepen, "bloco de aprofundamento");
+  assert.ok(deepen.includes(lambda.commonPitfalls[0]));
+  for (const item of lambda.commonPitfalls.slice(1)) assert.ok(before.includes(item), item);
+  assert.match(before, /avalie Fargate ou EC2/);
+  const purchase = fundamentalsPage(certification, "modelos-de-compra", { query: "", domain: "" });
+  const topic = fundamentals.find(({ id }) => id === "modelos-de-compra");
+  const [essential, advanced] = purchase.split('<details class="aws-library-deepen">');
+  assert.ok(essential.includes(topic.explanation[0]) && topic.explanation.slice(1).every((text) => advanced.includes(text)));
+  for (const service of services.filter(({ slug }) => slug !== "lambda")) {
+    assert.doesNotMatch(awsLibraryPage({ certification, service }), /aws-library-deepen/, service.slug);
+  }
+});

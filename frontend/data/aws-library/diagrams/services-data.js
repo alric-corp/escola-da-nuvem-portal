@@ -207,12 +207,21 @@ const textract = diagram({
   type: "process",
   title: "Extração e conferência de dados de recibos",
   summary: "O Textract devolve campos estruturados a partir do recibo digitalizado. O financeiro confere resultados de baixa confiança antes de registrar a despesa.",
+  // Correção V3: a aplicação é quem chama AnalyzeExpense com a referência do objeto e recebe os campos.
+  // Gravar o recibo no S3 não aciona a análise por si só; não há mecanismo de evento neste cenário.
   nodes: [
-    resource("receipt", "s3-object", "Recibo digitalizado", [104, 96], "Objeto no Amazon S3", 168),
-    service("extract", "textract", "Amazon Textract", [352, 96], "AnalyzeExpense", 168),
-    resource("review", "users", "Conferência", [600, 96], "Equipe financeira", 168),
+    resource("app", "app", "Sistema financeiro", [120, 248], "Chama AnalyzeExpense", 168),
+    resource("receipt", "s3-object", "Recibo digitalizado", [416, 80], "Objeto no Amazon S3", 168),
+    service("extract", "textract", "Amazon Textract", [712, 248], "AnalyzeExpense", 168),
+    resource("review", "users", "Conferência", [120, 472], "Equipe financeira", 168),
   ],
-  edges: [link("receipt", "extract", "Lê documento", { step: 1 }), link("extract", "review", "Campos extraídos", { step: 2 })],
+  edges: [
+    link("app", "receipt", "Grava a imagem", { route: "vh", step: 1 }),
+    link("app", "extract", "AnalyzeExpense com a referência", { fromOffset: -16, toOffset: -16, labelWidth: 120, step: 1 }),
+    link("receipt", "extract", "Lê documento", { route: "hv", step: 1 }),
+    link("extract", "app", "Campos extraídos", { fromOffset: 16, toOffset: 16, step: 2 }),
+    link("app", "review", "Tela de conferência", { step: 3 }),
+  ],
   lesson: {
     scenario: "O financeiro recebe recibos digitalizados e precisa registrar fornecedor, data e valor com menos digitação manual.",
     steps: [

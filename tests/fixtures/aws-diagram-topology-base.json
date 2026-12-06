@@ -1,0 +1,6304 @@
+{
+ "services": {
+  "ec2": {
+   "title": "Aplicação web com EC2 em duas zonas",
+   "summary": "Um único Application Load Balancer público recebe HTTPS em duas zonas. O balanceador encerra TLS e encaminha requisições HTTP às instâncias EC2 privadas neste exemplo.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "alb-a",
+     "resources/alb",
+     "Nó do ALB",
+     "Sub-rede A · termina TLS"
+    ],
+    [
+     "alb-b",
+     "resources/alb",
+     "Nó do mesmo ALB",
+     "Sub-rede B · termina TLS"
+    ],
+    [
+     "igw",
+     "resources/internet-gateway",
+     "Internet gateway",
+     "Anexado à VPC"
+    ],
+    [
+     "primary",
+     "services/rds",
+     "RDS primário",
+     "Leitura e gravação"
+    ],
+    [
+     "standby",
+     "services/rds",
+     "RDS standby",
+     "Reserva · sem leitura"
+    ],
+    [
+     "users",
+     "resources/users",
+     "Clientes web",
+     "Navegadores"
+    ],
+    [
+     "web-a",
+     "resources/instance",
+     "Instância EC2 A",
+     "Backend do catálogo"
+    ],
+    [
+     "web-b",
+     "resources/instance",
+     "Instância EC2 B",
+     "Backend do catálogo"
+    ]
+   ],
+   "edges": [
+    [
+     "alb-a",
+     "web-a",
+     "HTTP",
+     "default",
+     false
+    ],
+    [
+     "alb-b",
+     "web-b",
+     "HTTP",
+     "default",
+     false
+    ],
+    [
+     "igw",
+     "alb-a",
+     "",
+     "default",
+     false
+    ],
+    [
+     "igw",
+     "alb-b",
+     "",
+     "default",
+     false
+    ],
+    [
+     "primary",
+     "standby",
+     "Replicação síncrona",
+     "replication",
+     false
+    ],
+    [
+     "users",
+     "igw",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "web-a",
+     "primary",
+     "SQL",
+     "default",
+     false
+    ],
+    [
+     "web-b",
+     "primary",
+     "SQL · mesmo endpoint",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Auto Scaling",
+    "Availability Zone A",
+    "Availability Zone B",
+    "Região AWS",
+    "Sub-rede privada A",
+    "Sub-rede privada B",
+    "Sub-rede pública A",
+    "Sub-rede pública B",
+    "VPC da aplicação"
+   ],
+   "lesson": {
+    "scenario": "Uma loja hospeda o backend do catálogo em duas zonas e mantém os dados em uma implantação RDS Multi-AZ com uma instância standby.",
+    "steps": [
+     "O navegador abre HTTPS com o ALB público. As sub-redes públicas têm rota ao internet gateway, e cada uma abriga um nó do mesmo balanceador.",
+     "O listener termina TLS e encaminha HTTP aos alvos saudáveis nas sub-redes privadas. As setas mostram caminhos possíveis. O ALB também pode distribuir tráfego entre zonas.",
+     "As instâncias consultam o endpoint primário do RDS. O Auto Scaling repõe capacidade e o RDS mantém uma réplica síncrona para failover."
+    ],
+    "result": "O backend pode continuar operando em outra zona, e o RDS pode promover a standby após uma falha.",
+    "limits": [
+     "O failover pode interromper conexões temporariamente. A standby desta modalidade fica reservada para failover.",
+     "O exemplo termina TLS no ALB. Se o cenário exigir criptografia até o backend, configure HTTPS também no grupo de destinos.",
+     "O desenho resume a topologia. Separe os controles de segurança, as rotas e as sub-redes do banco conforme os requisitos da aplicação."
+    ],
+    "sources": [
+     {
+      "label": "Sub-redes do Application Load Balancer",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html"
+     },
+     {
+      "label": "Listeners HTTPS",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html"
+     },
+     {
+      "label": "RDS Multi-AZ com standby",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+     }
+    ]
+   },
+   "focus": {
+    "ec2": "As instâncias executam o backend e recebem conexões do balanceador por endereços privados.",
+    "auto-scaling": "O grupo mantém a capacidade desejada e substitui instâncias não saudáveis nas zonas configuradas."
+   }
+  },
+  "auto-scaling": {
+   "title": "Aplicação web com EC2 em duas zonas",
+   "summary": "Um único Application Load Balancer público recebe HTTPS em duas zonas. O balanceador encerra TLS e encaminha requisições HTTP às instâncias EC2 privadas neste exemplo.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "alb-a",
+     "resources/alb",
+     "Nó do ALB",
+     "Sub-rede A · termina TLS"
+    ],
+    [
+     "alb-b",
+     "resources/alb",
+     "Nó do mesmo ALB",
+     "Sub-rede B · termina TLS"
+    ],
+    [
+     "igw",
+     "resources/internet-gateway",
+     "Internet gateway",
+     "Anexado à VPC"
+    ],
+    [
+     "primary",
+     "services/rds",
+     "RDS primário",
+     "Leitura e gravação"
+    ],
+    [
+     "standby",
+     "services/rds",
+     "RDS standby",
+     "Reserva · sem leitura"
+    ],
+    [
+     "users",
+     "resources/users",
+     "Clientes web",
+     "Navegadores"
+    ],
+    [
+     "web-a",
+     "resources/instance",
+     "Instância EC2 A",
+     "Backend do catálogo"
+    ],
+    [
+     "web-b",
+     "resources/instance",
+     "Instância EC2 B",
+     "Backend do catálogo"
+    ]
+   ],
+   "edges": [
+    [
+     "alb-a",
+     "web-a",
+     "HTTP",
+     "default",
+     false
+    ],
+    [
+     "alb-b",
+     "web-b",
+     "HTTP",
+     "default",
+     false
+    ],
+    [
+     "igw",
+     "alb-a",
+     "",
+     "default",
+     false
+    ],
+    [
+     "igw",
+     "alb-b",
+     "",
+     "default",
+     false
+    ],
+    [
+     "primary",
+     "standby",
+     "Replicação síncrona",
+     "replication",
+     false
+    ],
+    [
+     "users",
+     "igw",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "web-a",
+     "primary",
+     "SQL",
+     "default",
+     false
+    ],
+    [
+     "web-b",
+     "primary",
+     "SQL · mesmo endpoint",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Auto Scaling",
+    "Availability Zone A",
+    "Availability Zone B",
+    "Região AWS",
+    "Sub-rede privada A",
+    "Sub-rede privada B",
+    "Sub-rede pública A",
+    "Sub-rede pública B",
+    "VPC da aplicação"
+   ],
+   "lesson": {
+    "scenario": "Uma loja hospeda o backend do catálogo em duas zonas e mantém os dados em uma implantação RDS Multi-AZ com uma instância standby.",
+    "steps": [
+     "O navegador abre HTTPS com o ALB público. As sub-redes públicas têm rota ao internet gateway, e cada uma abriga um nó do mesmo balanceador.",
+     "O listener termina TLS e encaminha HTTP aos alvos saudáveis nas sub-redes privadas. As setas mostram caminhos possíveis. O ALB também pode distribuir tráfego entre zonas.",
+     "As instâncias consultam o endpoint primário do RDS. O Auto Scaling repõe capacidade e o RDS mantém uma réplica síncrona para failover."
+    ],
+    "result": "O backend pode continuar operando em outra zona, e o RDS pode promover a standby após uma falha.",
+    "limits": [
+     "O failover pode interromper conexões temporariamente. A standby desta modalidade fica reservada para failover.",
+     "O exemplo termina TLS no ALB. Se o cenário exigir criptografia até o backend, configure HTTPS também no grupo de destinos.",
+     "O desenho resume a topologia. Separe os controles de segurança, as rotas e as sub-redes do banco conforme os requisitos da aplicação."
+    ],
+    "sources": [
+     {
+      "label": "Sub-redes do Application Load Balancer",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html"
+     },
+     {
+      "label": "Listeners HTTPS",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html"
+     },
+     {
+      "label": "RDS Multi-AZ com standby",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+     }
+    ]
+   },
+   "focus": {
+    "ec2": "As instâncias executam o backend e recebem conexões do balanceador por endereços privados.",
+    "auto-scaling": "O grupo mantém a capacidade desejada e substitui instâncias não saudáveis nas zonas configuradas."
+   }
+  },
+  "vpc": {
+   "title": "VPC com saída à internet por zona",
+   "summary": "Os gateways NAT ficam em sub-redes públicas. Cada instância privada usa o NAT da própria zona para iniciar conexões IPv4 de saída. As instâncias privadas ficam sem entrada direta da internet.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "ec2-a",
+     "resources/instance",
+     "Instância EC2 A",
+     "Sem IP público"
+    ],
+    [
+     "ec2-b",
+     "resources/instance",
+     "Instância EC2 B",
+     "Sem IP público"
+    ],
+    [
+     "igw",
+     "resources/internet-gateway",
+     "Internet gateway",
+     "Anexado à VPC"
+    ],
+    [
+     "internet",
+     "resources/internet",
+     "Internet",
+     "IPv4"
+    ],
+    [
+     "nat-a",
+     "resources/nat-gateway",
+     "NAT gateway A",
+     "IP elástico"
+    ],
+    [
+     "nat-b",
+     "resources/nat-gateway",
+     "NAT gateway B",
+     "IP elástico"
+    ]
+   ],
+   "edges": [
+    [
+     "ec2-a",
+     "nat-a",
+     "Rota ao NAT A",
+     "default",
+     false
+    ],
+    [
+     "ec2-b",
+     "nat-b",
+     "Rota ao NAT B",
+     "default",
+     false
+    ],
+    [
+     "igw",
+     "internet",
+     "Saída IPv4",
+     "default",
+     false
+    ],
+    [
+     "nat-a",
+     "igw",
+     "Rota ao IGW",
+     "default",
+     false
+    ],
+    [
+     "nat-b",
+     "igw",
+     "Rota ao IGW",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Availability Zone A",
+    "Availability Zone B",
+    "Privada · 10.0.11.0/24",
+    "Privada · 10.0.12.0/24",
+    "Pública · 10.0.1.0/24",
+    "Pública · 10.0.2.0/24",
+    "Região AWS",
+    "VPC · 10.0.0.0/16"
+   ],
+   "lesson": {
+    "scenario": "As instâncias privadas precisam iniciar conexões IPv4 com a internet, por exemplo para baixar atualizações.",
+    "steps": [
+     "A tabela de rotas da sub-rede privada encaminha o tráfego de saída ao NAT gateway da mesma zona.",
+     "O NAT público usa um IP elástico e encaminha o tráfego ao internet gateway pela rota da sub-rede pública.",
+     "As respostas voltam pelo NAT à instância que iniciou a conexão."
+    ],
+    "result": "A aplicação tem saída para a internet. O exemplo da ficha mostra outro caminho, de entrada por um balanceador.",
+    "limits": [
+     "O NAT público atende conexões IPv4 iniciadas dentro da VPC. Uma conexão iniciada na internet requer uma entrada própria, como a do ALB no exemplo da ficha."
+    ],
+    "sources": [
+     {
+      "label": "VPC com servidores em sub-redes privadas e NAT",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "s3": {
+   "title": "Objetos em um bucket regional",
+   "summary": "A aplicação identifica objetos pela chave no bucket. O S3 recebe operações pela API e aplica as permissões de acesso configuradas.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "Aplicação",
+     "Cliente da API"
+    ],
+    [
+     "bucket",
+     "resources/s3-bucket",
+     "Bucket de mídia",
+     "Metadados"
+    ],
+    [
+     "object",
+     "resources/s3-object",
+     "capa.jpg",
+     "Objeto"
+    ],
+    [
+     "s3",
+     "services/s3",
+     "Amazon S3",
+     "API de objetos"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "s3",
+     "PUT / GET",
+     "default",
+     false
+    ],
+    [
+     "bucket",
+     "object",
+     "Contém",
+     "default",
+     false
+    ],
+    [
+     "s3",
+     "bucket",
+     "Acesso autorizado",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "ebs": {
+   "title": "Volume de blocos anexado à EC2",
+   "summary": "A instância e o volume EBS deste exemplo ficam na mesma AZ. O sistema operacional vê o volume como dispositivo em bloco. Snapshots permitem restaurar outros volumes.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "instance",
+     "resources/instance",
+     "Instância EC2",
+     "Sistema operacional"
+    ],
+    [
+     "snapshot",
+     "resources/document",
+     "Snapshot EBS",
+     "Backup regional"
+    ],
+    [
+     "volume",
+     "services/ebs",
+     "Volume EBS",
+     "Dispositivo em bloco"
+    ]
+   ],
+   "edges": [
+    [
+     "instance",
+     "volume",
+     "Leitura e gravação",
+     "default",
+     false
+    ],
+    [
+     "volume",
+     "snapshot",
+     "Cria snapshot",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Availability Zone A",
+    "Região AWS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "efs": {
+   "title": "Arquivos compartilhados por NFS",
+   "summary": "As aplicações montam o mesmo EFS Regional por alvos de montagem da VPC. Cada cliente do exemplo usa o alvo da sua AZ.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app-a",
+     "resources/instance",
+     "Instância EC2 A",
+     "Cliente NFS"
+    ],
+    [
+     "app-b",
+     "resources/instance",
+     "Instância EC2 B",
+     "Cliente NFS"
+    ],
+    [
+     "efs",
+     "resources/efs-file-system",
+     "Amazon EFS",
+     "Sistema regional"
+    ],
+    [
+     "target-a",
+     "services/efs",
+     "Alvo de montagem A",
+     "Endereço na AZ A"
+    ],
+    [
+     "target-b",
+     "services/efs",
+     "Alvo de montagem B",
+     "Endereço na AZ B"
+    ]
+   ],
+   "edges": [
+    [
+     "app-a",
+     "target-a",
+     "NFS",
+     "default",
+     false
+    ],
+    [
+     "app-b",
+     "target-b",
+     "NFS",
+     "default",
+     false
+    ],
+    [
+     "target-a",
+     "efs",
+     "",
+     "default",
+     false
+    ],
+    [
+     "target-b",
+     "efs",
+     "",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Availability Zone A",
+    "Availability Zone B",
+    "Região AWS",
+    "VPC da aplicação"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "lambda": {
+   "title": "API serverless com Lambda e DynamoDB",
+   "summary": "O API Gateway recebe a chamada HTTPS e invoca a função. O Lambda executa o código e acessa a tabela conforme sua função de execução.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "api",
+     "services/api-gateway",
+     "API Gateway",
+     "Endpoint HTTPS"
+    ],
+    [
+     "client",
+     "resources/client",
+     "Cliente",
+     "App web"
+    ],
+    [
+     "ddb",
+     "resources/dynamodb-table",
+     "Tabela DynamoDB",
+     "Itens persistidos"
+    ],
+    [
+     "lambda",
+     "services/lambda",
+     "AWS Lambda",
+     "Executa código"
+    ]
+   ],
+   "edges": [
+    [
+     "api",
+     "lambda",
+     "Invoca",
+     "default",
+     false
+    ],
+    [
+     "client",
+     "api",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "lambda",
+     "ddb",
+     "Consulta",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Um aplicativo consulta os itens de um catálogo por uma API HTTPS.",
+    "steps": [
+     "O cliente solicita os produtos pela rota da API. O API Gateway encaminha a invocação à função.",
+     "A função aplica a lógica da consulta e lê a tabela DynamoDB usando as permissões da sua função de execução.",
+     "O resultado retorna ao cliente como resposta da API."
+    ],
+    "result": "O aplicativo recebe os itens solicitados sem manter um servidor de aplicação dedicado.",
+    "limits": [
+     "O diagrama resume a chamada e a leitura de dados. Autorização do cliente, tratamento de falhas e observabilidade precisam ser definidos no ambiente real."
+    ],
+    "sources": [
+     {
+      "label": "API HTTP com Lambda e DynamoDB",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-dynamo-db.html"
+     },
+     {
+      "label": "Função de execução do Lambda",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html"
+     }
+    ]
+   },
+   "focus": {
+    "lambda": "Neste cenário a função responde à API. O exemplo da ficha usa a chegada de uma imagem ao S3 para invocar a função.",
+    "api-gateway": "O API Gateway oferece o endpoint HTTPS e encaminha a chamada pela rota configurada."
+   }
+  },
+  "api-gateway": {
+   "title": "API serverless com Lambda e DynamoDB",
+   "summary": "O API Gateway recebe a chamada HTTPS e invoca a função. O Lambda executa o código e acessa a tabela conforme sua função de execução.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "api",
+     "services/api-gateway",
+     "API Gateway",
+     "Endpoint HTTPS"
+    ],
+    [
+     "client",
+     "resources/client",
+     "Cliente",
+     "App web"
+    ],
+    [
+     "ddb",
+     "resources/dynamodb-table",
+     "Tabela DynamoDB",
+     "Itens persistidos"
+    ],
+    [
+     "lambda",
+     "services/lambda",
+     "AWS Lambda",
+     "Executa código"
+    ]
+   ],
+   "edges": [
+    [
+     "api",
+     "lambda",
+     "Invoca",
+     "default",
+     false
+    ],
+    [
+     "client",
+     "api",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "lambda",
+     "ddb",
+     "Consulta",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Um aplicativo consulta os itens de um catálogo por uma API HTTPS.",
+    "steps": [
+     "O cliente solicita os produtos pela rota da API. O API Gateway encaminha a invocação à função.",
+     "A função aplica a lógica da consulta e lê a tabela DynamoDB usando as permissões da sua função de execução.",
+     "O resultado retorna ao cliente como resposta da API."
+    ],
+    "result": "O aplicativo recebe os itens solicitados sem manter um servidor de aplicação dedicado.",
+    "limits": [
+     "O diagrama resume a chamada e a leitura de dados. Autorização do cliente, tratamento de falhas e observabilidade precisam ser definidos no ambiente real."
+    ],
+    "sources": [
+     {
+      "label": "API HTTP com Lambda e DynamoDB",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-dynamo-db.html"
+     },
+     {
+      "label": "Função de execução do Lambda",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html"
+     }
+    ]
+   },
+   "focus": {
+    "lambda": "Neste cenário a função responde à API. O exemplo da ficha usa a chegada de uma imagem ao S3 para invocar a função.",
+    "api-gateway": "O API Gateway oferece o endpoint HTTPS e encaminha a chamada pela rota configurada."
+   }
+  },
+  "sqs": {
+   "title": "Distribuição de pedidos com SNS, SQS e Lambda",
+   "summary": "O tópico SNS entrega uma cópia a cada fila inscrita. O mapeamento de origem de eventos do Lambda consulta a fila de processamento e entrega lotes à função. A política de redrive do SQS move mensagens com falhas repetidas para a DLQ.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "audit",
+     "resources/queue",
+     "Fila de auditoria",
+     "Amazon SQS"
+    ],
+    [
+     "dlq",
+     "resources/queue",
+     "Fila de falhas",
+     "DLQ do SQS"
+    ],
+    [
+     "orders",
+     "resources/queue",
+     "Fila de pedidos",
+     "Amazon SQS"
+    ],
+    [
+     "producer",
+     "resources/app",
+     "API de pedidos",
+     "Produtora"
+    ],
+    [
+     "topic",
+     "services/sns",
+     "Tópico SNS",
+     "Distribui cópias"
+    ],
+    [
+     "worker",
+     "services/lambda",
+     "AWS Lambda",
+     "Processa lotes"
+    ]
+   ],
+   "edges": [
+    [
+     "orders",
+     "dlq",
+     "Redrive",
+     "event",
+     false
+    ],
+    [
+     "orders",
+     "worker",
+     "Lote",
+     "default",
+     false
+    ],
+    [
+     "producer",
+     "topic",
+     "Publica",
+     "default",
+     false
+    ],
+    [
+     "topic",
+     "audit",
+     "Cópia",
+     "default",
+     false
+    ],
+    [
+     "topic",
+     "orders",
+     "Cópia",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja distribui cada pedido a um consumidor de processamento e a outro de auditoria.",
+    "steps": [
+     "A API publica a compra no tópico SNS. Cada fila inscrita recebe sua cópia.",
+     "Um mapeamento de origem de eventos consulta a fila de pedidos e invoca o Lambda em lotes. A fila de auditoria pode ser consumida independentemente.",
+     "Se uma mensagem ultrapassar o limite de recebimentos configurado na política de redrive, o SQS a encaminha à fila de falhas."
+    ],
+    "result": "Processamento e auditoria avançam em ritmos separados, e as mensagens com falhas repetidas ficam disponíveis para análise.",
+    "limits": [
+     "Em entregas repetidas, o consumidor precisa reconhecer pedidos que já processou. O desenho omite o consumidor da fila de auditoria."
+    ],
+    "sources": [
+     {
+      "label": "Distribuição de SNS para filas SQS",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+     },
+     {
+      "label": "Origem de eventos SQS no Lambda",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html"
+     }
+    ]
+   },
+   "focus": {
+    "sqs": "Nesta arquitetura, as filas guardam pedidos e eventos de auditoria. O exemplo da ficha abaixo usa a mesma ideia de fila para gerar relatórios e gravá-los no S3.",
+    "sns": "O tópico distribui cópias do evento às filas inscritas. Cada fila pode ter seu próprio consumidor."
+   }
+  },
+  "sns": {
+   "title": "Distribuição de pedidos com SNS, SQS e Lambda",
+   "summary": "O tópico SNS entrega uma cópia a cada fila inscrita. O mapeamento de origem de eventos do Lambda consulta a fila de processamento e entrega lotes à função. A política de redrive do SQS move mensagens com falhas repetidas para a DLQ.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "audit",
+     "resources/queue",
+     "Fila de auditoria",
+     "Amazon SQS"
+    ],
+    [
+     "dlq",
+     "resources/queue",
+     "Fila de falhas",
+     "DLQ do SQS"
+    ],
+    [
+     "orders",
+     "resources/queue",
+     "Fila de pedidos",
+     "Amazon SQS"
+    ],
+    [
+     "producer",
+     "resources/app",
+     "API de pedidos",
+     "Produtora"
+    ],
+    [
+     "topic",
+     "services/sns",
+     "Tópico SNS",
+     "Distribui cópias"
+    ],
+    [
+     "worker",
+     "services/lambda",
+     "AWS Lambda",
+     "Processa lotes"
+    ]
+   ],
+   "edges": [
+    [
+     "orders",
+     "dlq",
+     "Redrive",
+     "event",
+     false
+    ],
+    [
+     "orders",
+     "worker",
+     "Lote",
+     "default",
+     false
+    ],
+    [
+     "producer",
+     "topic",
+     "Publica",
+     "default",
+     false
+    ],
+    [
+     "topic",
+     "audit",
+     "Cópia",
+     "default",
+     false
+    ],
+    [
+     "topic",
+     "orders",
+     "Cópia",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja distribui cada pedido a um consumidor de processamento e a outro de auditoria.",
+    "steps": [
+     "A API publica a compra no tópico SNS. Cada fila inscrita recebe sua cópia.",
+     "Um mapeamento de origem de eventos consulta a fila de pedidos e invoca o Lambda em lotes. A fila de auditoria pode ser consumida independentemente.",
+     "Se uma mensagem ultrapassar o limite de recebimentos configurado na política de redrive, o SQS a encaminha à fila de falhas."
+    ],
+    "result": "Processamento e auditoria avançam em ritmos separados, e as mensagens com falhas repetidas ficam disponíveis para análise.",
+    "limits": [
+     "Em entregas repetidas, o consumidor precisa reconhecer pedidos que já processou. O desenho omite o consumidor da fila de auditoria."
+    ],
+    "sources": [
+     {
+      "label": "Distribuição de SNS para filas SQS",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+     },
+     {
+      "label": "Origem de eventos SQS no Lambda",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html"
+     }
+    ]
+   },
+   "focus": {
+    "sqs": "Nesta arquitetura, as filas guardam pedidos e eventos de auditoria. O exemplo da ficha abaixo usa a mesma ideia de fila para gerar relatórios e gravá-los no S3.",
+    "sns": "O tópico distribui cópias do evento às filas inscritas. Cada fila pode ter seu próprio consumidor."
+   }
+  },
+  "eventbridge": {
+   "title": "Roteamento de eventos por regras",
+   "summary": "O EventBridge avalia o conteúdo do evento e encaminha eventos correspondentes aos destinos das regras. Uma entrega pode acionar um workflow ou colocar trabalho em uma fila.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "bus",
+     "services/eventbridge",
+     "Amazon EventBridge",
+     "Barramento e regras"
+    ],
+    [
+     "queue",
+     "resources/queue",
+     "Fila Amazon SQS",
+     "Evento PedidoCriado"
+    ],
+    [
+     "source",
+     "resources/app",
+     "App de vendas",
+     "Emite eventos"
+    ],
+    [
+     "workflow",
+     "services/step-functions",
+     "Step Functions",
+     "Pedido cancelado"
+    ]
+   ],
+   "edges": [
+    [
+     "bus",
+     "queue",
+     "Regra de criação",
+     "default",
+     false
+    ],
+    [
+     "bus",
+     "workflow",
+     "Regra de cancelamento",
+     "default",
+     false
+    ],
+    [
+     "source",
+     "bus",
+     "PutEvents",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "rds": {
+   "title": "RDS Multi-AZ com uma instância standby",
+   "summary": "A aplicação usa o endpoint do RDS para acessar a instância primária. O RDS replica de forma síncrona para outra AZ e troca o destino do endpoint no failover.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "Aplicação",
+     "Cliente SQL"
+    ],
+    [
+     "primary",
+     "services/rds",
+     "RDS primário",
+     "Atende consultas"
+    ],
+    [
+     "standby",
+     "resources/rds-multi-az",
+     "Standby Multi-AZ",
+     "Sem tráfego de leitura"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "primary",
+     "Endpoint do RDS",
+     "default",
+     false
+    ],
+    [
+     "primary",
+     "standby",
+     "Replicação síncrona",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Availability Zone A",
+    "Availability Zone B",
+    "Região AWS",
+    "VPC · grupo de sub-redes do banco"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "dynamodb": {
+   "title": "DynamoDB Global Tables com réplica ativa",
+   "summary": "Nesta tabela global com consistência eventual multirregional, cada aplicação lê e grava na réplica local. As alterações são replicadas de forma assíncrona entre as regiões.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app-a",
+     "resources/app",
+     "Aplicação A",
+     "Região A"
+    ],
+    [
+     "app-b",
+     "resources/app",
+     "Aplicação B",
+     "Região B"
+    ],
+    [
+     "table-a",
+     "resources/dynamodb-table",
+     "Réplica DynamoDB A",
+     "Leitura e gravação local"
+    ],
+    [
+     "table-b",
+     "resources/dynamodb-table",
+     "Réplica DynamoDB B",
+     "Leitura e gravação local"
+    ]
+   ],
+   "edges": [
+    [
+     "app-a",
+     "table-a",
+     "API local",
+     "default",
+     false
+    ],
+    [
+     "app-b",
+     "table-b",
+     "API local",
+     "default",
+     false
+    ],
+    [
+     "table-a",
+     "table-b",
+     "Replicação assíncrona",
+     "replication",
+     true
+    ]
+   ],
+   "groups": [
+    "Região AWS A",
+    "Região AWS B"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "cloudfront": {
+   "title": "CloudFront com bucket S3 privado",
+   "summary": "O usuário solicita o arquivo ao ponto de presença. Se o objeto estiver em cache, o CloudFront responde no edge. Em uma falta de cache, acessa o bucket privado por Origin Access Control.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "client",
+     "resources/client",
+     "Navegador",
+     "Leitor"
+    ],
+    [
+     "edge",
+     "services/cloudfront",
+     "Amazon CloudFront",
+     "Cache no edge"
+    ],
+    [
+     "origin",
+     "resources/s3-bucket",
+     "Bucket Amazon S3",
+     "Origem privada"
+    ]
+   ],
+   "edges": [
+    [
+     "client",
+     "edge",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "edge",
+     "origin",
+     "Falta de cache · OAC",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Ponto de presença",
+    "Região AWS da origem"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "cloudtrail": {
+   "title": "Trilha de auditoria de chamadas de API",
+   "summary": "O CloudTrail registra eventos de gerenciamento configurados na trilha e entrega arquivos de log ao bucket. A equipe consulta esses registros para investigar alterações na conta.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "analyst",
+     "resources/users",
+     "Auditoria",
+     "Analisa os logs"
+    ],
+    [
+     "api",
+     "resources/app",
+     "Chamadas de API",
+     "Identidades AWS"
+    ],
+    [
+     "logs",
+     "resources/s3-bucket",
+     "Bucket de logs",
+     "Arquivos de log"
+    ],
+    [
+     "trail",
+     "services/cloudtrail",
+     "AWS CloudTrail",
+     "Trilha de auditoria"
+    ]
+   ],
+   "edges": [
+    [
+     "analyst",
+     "logs",
+     "Consulta",
+     "event",
+     false
+    ],
+    [
+     "api",
+     "trail",
+     "Eventos",
+     "default",
+     false
+    ],
+    [
+     "trail",
+     "logs",
+     "Entrega",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Conta AWS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "iam": {
+   "title": "Acesso a um bucket com função IAM",
+   "summary": "A aplicação na EC2 usa credenciais temporárias da função IAM para chamar o S3. A política de confiança permite o uso da função e a política de permissões limita as operações.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "ec2",
+     "resources/instance",
+     "Aplicação na EC2",
+     "Perfil de instância"
+    ],
+    [
+     "role",
+     "resources/iam-role",
+     "Função IAM",
+     "Permissões de leitura"
+    ],
+    [
+     "s3",
+     "resources/s3-bucket",
+     "Bucket S3",
+     "Objetos autorizados"
+    ]
+   ],
+   "edges": [
+    [
+     "ec2",
+     "role",
+     "Obtém credenciais",
+     "event",
+     false
+    ],
+    [
+     "ec2",
+     "s3",
+     "GetObject com credenciais temporárias",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Conta AWS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "direct-connect": {
+   "title": "Conectividade privada com alternativa por VPN",
+   "summary": "O Direct Connect usa conectividade dedicada e uma interface virtual privada. Uma Site-to-Site VPN sobre a internet pode servir de caminho alternativo, conforme as rotas BGP e os gateways configurados.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/instance",
+     "Aplicação",
+     "Sub-rede privada"
+    ],
+    [
+     "direct",
+     "services/direct-connect",
+     "AWS Direct Connect",
+     "VIF privada"
+    ],
+    [
+     "gateway",
+     "resources/vpn-gateway",
+     "Gateway virtual",
+     "Acesso à VPC"
+    ],
+    [
+     "local",
+     "resources/data-center",
+     "Rede corporativa",
+     "Roteador local"
+    ],
+    [
+     "vpn",
+     "resources/vpn-connection",
+     "Site-to-Site VPN",
+     "Túneis IPsec"
+    ]
+   ],
+   "edges": [
+    [
+     "direct",
+     "gateway",
+     "BGP",
+     "default",
+     false
+    ],
+    [
+     "gateway",
+     "app",
+     "",
+     "default",
+     true
+    ],
+    [
+     "local",
+     "direct",
+     "Link dedicado",
+     "default",
+     false
+    ],
+    [
+     "local",
+     "vpn",
+     "Internet",
+     "replication",
+     false
+    ],
+    [
+     "vpn",
+     "gateway",
+     "IPsec",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Rede local",
+    "Região AWS",
+    "VPC de destino"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "vpn": {
+   "title": "Conectividade privada com alternativa por VPN",
+   "summary": "O Direct Connect usa conectividade dedicada e uma interface virtual privada. Uma Site-to-Site VPN sobre a internet pode servir de caminho alternativo, conforme as rotas BGP e os gateways configurados.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/instance",
+     "Aplicação",
+     "Sub-rede privada"
+    ],
+    [
+     "direct",
+     "services/direct-connect",
+     "AWS Direct Connect",
+     "VIF privada"
+    ],
+    [
+     "gateway",
+     "resources/vpn-gateway",
+     "Gateway virtual",
+     "Acesso à VPC"
+    ],
+    [
+     "local",
+     "resources/data-center",
+     "Rede corporativa",
+     "Roteador local"
+    ],
+    [
+     "vpn",
+     "resources/vpn-connection",
+     "Site-to-Site VPN",
+     "Túneis IPsec"
+    ]
+   ],
+   "edges": [
+    [
+     "direct",
+     "gateway",
+     "BGP",
+     "default",
+     false
+    ],
+    [
+     "gateway",
+     "app",
+     "",
+     "default",
+     true
+    ],
+    [
+     "local",
+     "direct",
+     "Link dedicado",
+     "default",
+     false
+    ],
+    [
+     "local",
+     "vpn",
+     "Internet",
+     "replication",
+     false
+    ],
+    [
+     "vpn",
+     "gateway",
+     "IPsec",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Rede local",
+    "Região AWS",
+    "VPC de destino"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "site-to-site-vpn": {
+   "title": "Conectividade privada com alternativa por VPN",
+   "summary": "O Direct Connect usa conectividade dedicada e uma interface virtual privada. Uma Site-to-Site VPN sobre a internet pode servir de caminho alternativo, conforme as rotas BGP e os gateways configurados.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/instance",
+     "Aplicação",
+     "Sub-rede privada"
+    ],
+    [
+     "direct",
+     "services/direct-connect",
+     "AWS Direct Connect",
+     "VIF privada"
+    ],
+    [
+     "gateway",
+     "resources/vpn-gateway",
+     "Gateway virtual",
+     "Acesso à VPC"
+    ],
+    [
+     "local",
+     "resources/data-center",
+     "Rede corporativa",
+     "Roteador local"
+    ],
+    [
+     "vpn",
+     "resources/vpn-connection",
+     "Site-to-Site VPN",
+     "Túneis IPsec"
+    ]
+   ],
+   "edges": [
+    [
+     "direct",
+     "gateway",
+     "BGP",
+     "default",
+     false
+    ],
+    [
+     "gateway",
+     "app",
+     "",
+     "default",
+     true
+    ],
+    [
+     "local",
+     "direct",
+     "Link dedicado",
+     "default",
+     false
+    ],
+    [
+     "local",
+     "vpn",
+     "Internet",
+     "replication",
+     false
+    ],
+    [
+     "vpn",
+     "gateway",
+     "IPsec",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Rede local",
+    "Região AWS",
+    "VPC de destino"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "budgets": {
+   "title": "Do limite de orçamento ao aviso",
+   "summary": "Com base nos dados de custo, o AWS Budgets compara o gasto real ou previsto com o limite configurado. A equipe recebe o aviso e decide como agir.",
+   "type": "process",
+   "nodes": [
+    [
+     "bill",
+     "resources/document",
+     "Dados de cobrança",
+     "Custo real ou previsto"
+    ],
+    [
+     "budget",
+     "services/budgets",
+     "AWS Budgets",
+     "Limite configurado"
+    ],
+    [
+     "team",
+     "resources/users",
+     "Equipe",
+     "Recebe o aviso"
+    ]
+   ],
+   "edges": [
+    [
+     "bill",
+     "budget",
+     "Avalia",
+     "default",
+     false
+    ],
+    [
+     "budget",
+     "team",
+     "Notifica",
+     "default",
+     false
+    ]
+   ],
+   "groups": [],
+   "lesson": null,
+   "focus": null
+  },
+  "artifact": {
+   "title": "Consulta de evidências de conformidade",
+   "summary": "Uma pessoa autorizada consulta o AWS Artifact e baixa um relatório aplicável para a auditoria. O relatório documenta controles da AWS. A equipe avalia seus próprios controles separadamente.",
+   "type": "process",
+   "nodes": [
+    [
+     "artifact",
+     "services/artifact",
+     "AWS Artifact",
+     "Relatórios AWS"
+    ],
+    [
+     "owner",
+     "resources/users",
+     "Conformidade",
+     "Acesso autorizado"
+    ],
+    [
+     "report",
+     "resources/document",
+     "Relatório da AWS",
+     "Evidência para auditoria"
+    ]
+   ],
+   "edges": [
+    [
+     "artifact",
+     "report",
+     "Disponibiliza",
+     "default",
+     false
+    ],
+    [
+     "owner",
+     "artifact",
+     "Consulta",
+     "default",
+     false
+    ]
+   ],
+   "groups": [],
+   "lesson": null,
+   "focus": null
+  },
+  "athena": {
+   "title": "Preparação e consulta de vendas no data lake",
+   "summary": "O Glue padroniza os arquivos e registra sua estrutura no Data Catalog. O Athena usa esse esquema para consultar os arquivos tratados no S3.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "analyst",
+     "resources/users",
+     "Equipe de estoque",
+     "Consulta por período"
+    ],
+    [
+     "athena",
+     "services/athena",
+     "Amazon Athena",
+     "SQL sobre arquivos"
+    ],
+    [
+     "catalog",
+     "services/glue",
+     "Glue Data Catalog",
+     "Metadados"
+    ],
+    [
+     "curated",
+     "resources/s3-bucket",
+     "Dados tratados",
+     "Amazon S3 · Parquet"
+    ],
+    [
+     "etl",
+     "services/glue",
+     "Job do AWS Glue",
+     "Padroniza vendas"
+    ],
+    [
+     "raw",
+     "resources/s3-bucket",
+     "Dados brutos",
+     "Amazon S3 · CSV"
+    ]
+   ],
+   "edges": [
+    [
+     "analyst",
+     "athena",
+     "Envia SQL",
+     "event",
+     false
+    ],
+    [
+     "athena",
+     "catalog",
+     "Esquema",
+     "event",
+     false
+    ],
+    [
+     "curated",
+     "athena",
+     "Lê arquivos",
+     "default",
+     false
+    ],
+    [
+     "etl",
+     "catalog",
+     "Registra esquema",
+     "event",
+     false
+    ],
+    [
+     "etl",
+     "curated",
+     "Grava Parquet",
+     "default",
+     false
+    ],
+    [
+     "raw",
+     "etl",
+     "Lê CSV",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Consulta dos dados",
+    "Preparação dos dados"
+   ],
+   "lesson": {
+    "scenario": "As filiais enviam vendas em arquivos CSV com formatos de data diferentes. A equipe de estoque precisa consultar totais diários com uma estrutura comum.",
+    "steps": [
+     "As filiais exportam os CSV para uma área de entrada no S3.",
+     "O job do Glue padroniza as datas, grava o resultado em Parquet no S3 e atualiza os metadados da tabela no Data Catalog.",
+     "A equipe envia SQL ao Athena, que consulta o catálogo e lê os arquivos tratados para calcular o total por loja."
+    ],
+    "result": "A equipe consulta os totais diretamente no data lake e reutiliza a estrutura preparada a cada nova carga.",
+    "limits": [
+     "Ao adicionar arquivos, a equipe precisa manter a tabela do catálogo compatível com dados e partições.",
+     "Nas consultas cobradas pelo volume lido, filtros de partição e seleção de colunas ajudam a reduzir a quantidade de dados examinada."
+    ],
+    "sources": [
+     {
+      "label": "Integração e catálogo de dados no AWS Glue",
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
+     },
+     {
+      "label": "Consultas com o Amazon Athena",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
+     }
+    ]
+   },
+   "focus": {
+    "athena": "O Athena usa os metadados do Glue Data Catalog para ler as colunas dos arquivos tratados no S3 e calcular os totais pedidos pela equipe.",
+    "glue": "O job do AWS Glue transforma os CSV em Parquet e atualiza a definição da tabela no Data Catalog. O armazenamento dos arquivos continua no S3."
+   }
+  },
+  "glue": {
+   "title": "Preparação e consulta de vendas no data lake",
+   "summary": "O Glue padroniza os arquivos e registra sua estrutura no Data Catalog. O Athena usa esse esquema para consultar os arquivos tratados no S3.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "analyst",
+     "resources/users",
+     "Equipe de estoque",
+     "Consulta por período"
+    ],
+    [
+     "athena",
+     "services/athena",
+     "Amazon Athena",
+     "SQL sobre arquivos"
+    ],
+    [
+     "catalog",
+     "services/glue",
+     "Glue Data Catalog",
+     "Metadados"
+    ],
+    [
+     "curated",
+     "resources/s3-bucket",
+     "Dados tratados",
+     "Amazon S3 · Parquet"
+    ],
+    [
+     "etl",
+     "services/glue",
+     "Job do AWS Glue",
+     "Padroniza vendas"
+    ],
+    [
+     "raw",
+     "resources/s3-bucket",
+     "Dados brutos",
+     "Amazon S3 · CSV"
+    ]
+   ],
+   "edges": [
+    [
+     "analyst",
+     "athena",
+     "Envia SQL",
+     "event",
+     false
+    ],
+    [
+     "athena",
+     "catalog",
+     "Esquema",
+     "event",
+     false
+    ],
+    [
+     "curated",
+     "athena",
+     "Lê arquivos",
+     "default",
+     false
+    ],
+    [
+     "etl",
+     "catalog",
+     "Registra esquema",
+     "event",
+     false
+    ],
+    [
+     "etl",
+     "curated",
+     "Grava Parquet",
+     "default",
+     false
+    ],
+    [
+     "raw",
+     "etl",
+     "Lê CSV",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Consulta dos dados",
+    "Preparação dos dados"
+   ],
+   "lesson": {
+    "scenario": "As filiais enviam vendas em arquivos CSV com formatos de data diferentes. A equipe de estoque precisa consultar totais diários com uma estrutura comum.",
+    "steps": [
+     "As filiais exportam os CSV para uma área de entrada no S3.",
+     "O job do Glue padroniza as datas, grava o resultado em Parquet no S3 e atualiza os metadados da tabela no Data Catalog.",
+     "A equipe envia SQL ao Athena, que consulta o catálogo e lê os arquivos tratados para calcular o total por loja."
+    ],
+    "result": "A equipe consulta os totais diretamente no data lake e reutiliza a estrutura preparada a cada nova carga.",
+    "limits": [
+     "Ao adicionar arquivos, a equipe precisa manter a tabela do catálogo compatível com dados e partições.",
+     "Nas consultas cobradas pelo volume lido, filtros de partição e seleção de colunas ajudam a reduzir a quantidade de dados examinada."
+    ],
+    "sources": [
+     {
+      "label": "Integração e catálogo de dados no AWS Glue",
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
+     },
+     {
+      "label": "Consultas com o Amazon Athena",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
+     }
+    ]
+   },
+   "focus": {
+    "athena": "O Athena usa os metadados do Glue Data Catalog para ler as colunas dos arquivos tratados no S3 e calcular os totais pedidos pela equipe.",
+    "glue": "O job do AWS Glue transforma os CSV em Parquet e atualiza a definição da tabela no Data Catalog. O armazenamento dos arquivos continua no S3."
+   }
+  },
+  "redshift": {
+   "title": "Histórico de vendas no data warehouse",
+   "summary": "O Redshift carrega dados preparados em tabelas analíticas. Os painéis consultam essas tabelas para acompanhar indicadores históricos.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "dashboard",
+     "services/quick",
+     "Quick Sight",
+     "Painel de margens"
+    ],
+    [
+     "source",
+     "resources/s3-bucket",
+     "Lotes preparados",
+     "Vendas e produtos"
+    ],
+    [
+     "warehouse",
+     "services/redshift",
+     "Amazon Redshift",
+     "Tabelas analíticas"
+    ]
+   ],
+   "edges": [
+    [
+     "source",
+     "warehouse",
+     "Carga COPY",
+     "default",
+     false
+    ],
+    [
+     "warehouse",
+     "dashboard",
+     "Indicadores",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "O comercial cruza vendas de vários anos com preços e categorias de produtos para calcular margem por mês.",
+    "steps": [
+     "O processo consolida lotes de vendas e produtos no S3.",
+     "O Redshift lê os lotes com COPY e carrega os registros nas tabelas de destino.",
+     "O painel consulta os indicadores calculados no data warehouse."
+    ],
+    "result": "As consultas analíticas usam o histórico consolidado e deixam os bancos transacionais disponíveis para registrar pedidos.",
+    "limits": [
+     "A carga requer tabelas de destino e permissões para ler o S3.",
+     "Defina a frequência de atualização do painel de acordo com a cadência das cargas."
+    ],
+    "sources": [
+     {
+      "label": "Carregar arquivos do S3 com COPY",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/t_loading-tables-from-s3.html"
+     },
+     {
+      "label": "Guia do Amazon Redshift",
+      "url": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "emr": {
+   "title": "Agregação de vendas com Apache Spark",
+   "summary": "Um job Spark no EMR Serverless divide o processamento entre workers e grava os totais semanais no S3.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "input",
+     "resources/s3-bucket",
+     "Vendas por loja",
+     "Arquivos de origem"
+    ],
+    [
+     "output",
+     "resources/s3-bucket",
+     "Vendas agregadas",
+     "Totais semanais"
+    ],
+    [
+     "spark",
+     "services/emr",
+     "EMR Serverless",
+     "Job Apache Spark"
+    ]
+   ],
+   "edges": [
+    [
+     "input",
+     "spark",
+     "Lê em paralelo",
+     "default",
+     false
+    ],
+    [
+     "spark",
+     "output",
+     "Grava totais",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma rede varejista já tem código Spark e precisa consolidar milhões de transações de várias lojas durante a madrugada.",
+    "steps": [
+     "A equipe envia o job Spark com uma função IAM que permite ler a entrada e gravar a saída.",
+     "O EMR Serverless fornece capacidade ao job, que divide a leitura e agrupa as vendas por semana e loja.",
+     "O código grava os arquivos agregados no S3, prontos para o relatório da manhã."
+    ],
+    "result": "A rede reaproveita seu processamento distribuído sem administrar um cluster nesse modo de execução.",
+    "limits": [
+     "O job ainda precisa de código, permissões e configurações de execução adequadas.",
+     "EMR também oferece outros modos, incluindo clusters em EC2, com escolhas operacionais diferentes."
+    ],
+    "sources": [
+     {
+      "label": "Execução de jobs no EMR Serverless",
+      "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html"
+     },
+     {
+      "label": "Visão geral do Amazon EMR",
+      "url": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "kinesis": {
+   "title": "Posições de veículos em processamento contínuo",
+   "summary": "A aplicação publica posições no Kinesis Data Streams. O Lambda lê lotes do fluxo e calcula alertas de desvio.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "alerts",
+     "resources/app",
+     "Painel da operação",
+     "Recebe alertas"
+    ],
+    [
+     "consumer",
+     "services/lambda",
+     "AWS Lambda",
+     "Calcula desvios"
+    ],
+    [
+     "producer",
+     "resources/app",
+     "Sistema de frota",
+     "Publica posições"
+    ],
+    [
+     "stream",
+     "services/kinesis",
+     "Kinesis Data Streams",
+     "Registros em shards"
+    ]
+   ],
+   "edges": [
+    [
+     "consumer",
+     "alerts",
+     "Desvios",
+     "default",
+     false
+    ],
+    [
+     "producer",
+     "stream",
+     "Registros",
+     "default",
+     false
+    ],
+    [
+     "stream",
+     "consumer",
+     "Lotes",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "A expedição precisa agir quando um caminhão deixa a rota. Um arquivo consolidado no fim do dia chegaria tarde demais.",
+    "steps": [
+     "O sistema publica cada posição no fluxo com uma chave de partição baseada no identificador do veículo.",
+     "O mapeamento de origem do Lambda lê registros do stream em lotes e invoca a função.",
+     "A função avalia cada trajeto e envia os desvios detectados ao painel da operação."
+    ],
+    "result": "A expedição acompanha os eventos com baixa latência, enquanto consumidores autorizados podem reler os registros dentro da retenção.",
+    "limits": [
+     "O fluxo retém registros pelo período configurado. Para arquivo de longo prazo, use um destino persistente.",
+     "A ordenação é por shard. O consumidor deve lidar com reprocessamento conforme sua política de falhas."
+    ],
+    "sources": [
+     {
+      "label": "Amazon Kinesis Data Streams",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+     },
+     {
+      "label": "Ler registros do Kinesis com o Lambda",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "transcribe": {
+   "title": "De uma aula gravada a uma narração em outro idioma",
+   "summary": "Transcribe passa de áudio para texto. Translate muda o idioma do texto. Polly sintetiza a narração a partir do texto traduzido.",
+   "type": "process",
+   "nodes": [
+    [
+     "audio",
+     "resources/s3-object",
+     "Narração traduzida",
+     "Áudio no Amazon S3"
+    ],
+    [
+     "original",
+     "resources/s3-object",
+     "Áudio original",
+     "Aula no Amazon S3"
+    ],
+    [
+     "polly",
+     "services/polly",
+     "Amazon Polly",
+     "Texto → fala"
+    ],
+    [
+     "transcribe",
+     "services/transcribe",
+     "Amazon Transcribe",
+     "Fala → texto"
+    ],
+    [
+     "translate",
+     "services/translate",
+     "Amazon Translate",
+     "Texto → outro idioma"
+    ]
+   ],
+   "edges": [
+    [
+     "original",
+     "transcribe",
+     "Áudio em PT",
+     "default",
+     false
+    ],
+    [
+     "polly",
+     "audio",
+     "Áudio sintetizado",
+     "default",
+     false
+    ],
+    [
+     "transcribe",
+     "translate",
+     "Texto revisado",
+     "default",
+     false
+    ],
+    [
+     "translate",
+     "polly",
+     "Texto em inglês",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma escola quer oferecer a transcrição em português e uma versão narrada em inglês de uma aula gravada.",
+    "steps": [
+     "Um trabalho do Amazon Transcribe lê a gravação no S3. A equipe revisa a transcrição no idioma original.",
+     "A aplicação envia o texto revisado ao Amazon Translate e obtém a tradução escrita em inglês.",
+     "Depois de conferir a tradução, a aplicação chama o Amazon Polly com uma voz compatível. O áudio sintetizado é armazenado no S3."
+    ],
+    "result": "Os alunos podem ler a transcrição original e ouvir a narração traduzida.",
+    "limits": [
+     "As setas representam dados entregues pelo fluxo da aplicação. Cada etapa é acionada separadamente.",
+     "A escola deve revisar transcrição, tradução e pronúncia antes de publicar."
+    ],
+    "sources": [
+     {
+      "label": "Reconhecimento de fala com Amazon Transcribe",
+      "url": "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
+     },
+     {
+      "label": "Tradução de texto com Amazon Translate",
+      "url": "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+     },
+     {
+      "label": "Síntese de fala com Amazon Polly",
+      "url": "https://docs.aws.amazon.com/polly/latest/dg/what-is.html"
+     }
+    ]
+   },
+   "focus": {
+    "transcribe": "O Transcribe reconhece a fala na gravação e devolve texto em português. A equipe revisa termos técnicos antes de traduzir.",
+    "translate": "O Translate recebe a transcrição revisada como texto e devolve uma versão escrita em inglês.",
+    "polly": "O Polly lê a versão escrita em inglês com uma voz compatível selecionada pela aplicação."
+   }
+  },
+  "translate": {
+   "title": "De uma aula gravada a uma narração em outro idioma",
+   "summary": "Transcribe passa de áudio para texto. Translate muda o idioma do texto. Polly sintetiza a narração a partir do texto traduzido.",
+   "type": "process",
+   "nodes": [
+    [
+     "audio",
+     "resources/s3-object",
+     "Narração traduzida",
+     "Áudio no Amazon S3"
+    ],
+    [
+     "original",
+     "resources/s3-object",
+     "Áudio original",
+     "Aula no Amazon S3"
+    ],
+    [
+     "polly",
+     "services/polly",
+     "Amazon Polly",
+     "Texto → fala"
+    ],
+    [
+     "transcribe",
+     "services/transcribe",
+     "Amazon Transcribe",
+     "Fala → texto"
+    ],
+    [
+     "translate",
+     "services/translate",
+     "Amazon Translate",
+     "Texto → outro idioma"
+    ]
+   ],
+   "edges": [
+    [
+     "original",
+     "transcribe",
+     "Áudio em PT",
+     "default",
+     false
+    ],
+    [
+     "polly",
+     "audio",
+     "Áudio sintetizado",
+     "default",
+     false
+    ],
+    [
+     "transcribe",
+     "translate",
+     "Texto revisado",
+     "default",
+     false
+    ],
+    [
+     "translate",
+     "polly",
+     "Texto em inglês",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma escola quer oferecer a transcrição em português e uma versão narrada em inglês de uma aula gravada.",
+    "steps": [
+     "Um trabalho do Amazon Transcribe lê a gravação no S3. A equipe revisa a transcrição no idioma original.",
+     "A aplicação envia o texto revisado ao Amazon Translate e obtém a tradução escrita em inglês.",
+     "Depois de conferir a tradução, a aplicação chama o Amazon Polly com uma voz compatível. O áudio sintetizado é armazenado no S3."
+    ],
+    "result": "Os alunos podem ler a transcrição original e ouvir a narração traduzida.",
+    "limits": [
+     "As setas representam dados entregues pelo fluxo da aplicação. Cada etapa é acionada separadamente.",
+     "A escola deve revisar transcrição, tradução e pronúncia antes de publicar."
+    ],
+    "sources": [
+     {
+      "label": "Reconhecimento de fala com Amazon Transcribe",
+      "url": "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
+     },
+     {
+      "label": "Tradução de texto com Amazon Translate",
+      "url": "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+     },
+     {
+      "label": "Síntese de fala com Amazon Polly",
+      "url": "https://docs.aws.amazon.com/polly/latest/dg/what-is.html"
+     }
+    ]
+   },
+   "focus": {
+    "transcribe": "O Transcribe reconhece a fala na gravação e devolve texto em português. A equipe revisa termos técnicos antes de traduzir.",
+    "translate": "O Translate recebe a transcrição revisada como texto e devolve uma versão escrita em inglês.",
+    "polly": "O Polly lê a versão escrita em inglês com uma voz compatível selecionada pela aplicação."
+   }
+  },
+  "polly": {
+   "title": "De uma aula gravada a uma narração em outro idioma",
+   "summary": "Transcribe passa de áudio para texto. Translate muda o idioma do texto. Polly sintetiza a narração a partir do texto traduzido.",
+   "type": "process",
+   "nodes": [
+    [
+     "audio",
+     "resources/s3-object",
+     "Narração traduzida",
+     "Áudio no Amazon S3"
+    ],
+    [
+     "original",
+     "resources/s3-object",
+     "Áudio original",
+     "Aula no Amazon S3"
+    ],
+    [
+     "polly",
+     "services/polly",
+     "Amazon Polly",
+     "Texto → fala"
+    ],
+    [
+     "transcribe",
+     "services/transcribe",
+     "Amazon Transcribe",
+     "Fala → texto"
+    ],
+    [
+     "translate",
+     "services/translate",
+     "Amazon Translate",
+     "Texto → outro idioma"
+    ]
+   ],
+   "edges": [
+    [
+     "original",
+     "transcribe",
+     "Áudio em PT",
+     "default",
+     false
+    ],
+    [
+     "polly",
+     "audio",
+     "Áudio sintetizado",
+     "default",
+     false
+    ],
+    [
+     "transcribe",
+     "translate",
+     "Texto revisado",
+     "default",
+     false
+    ],
+    [
+     "translate",
+     "polly",
+     "Texto em inglês",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma escola quer oferecer a transcrição em português e uma versão narrada em inglês de uma aula gravada.",
+    "steps": [
+     "Um trabalho do Amazon Transcribe lê a gravação no S3. A equipe revisa a transcrição no idioma original.",
+     "A aplicação envia o texto revisado ao Amazon Translate e obtém a tradução escrita em inglês.",
+     "Depois de conferir a tradução, a aplicação chama o Amazon Polly com uma voz compatível. O áudio sintetizado é armazenado no S3."
+    ],
+    "result": "Os alunos podem ler a transcrição original e ouvir a narração traduzida.",
+    "limits": [
+     "As setas representam dados entregues pelo fluxo da aplicação. Cada etapa é acionada separadamente.",
+     "A escola deve revisar transcrição, tradução e pronúncia antes de publicar."
+    ],
+    "sources": [
+     {
+      "label": "Reconhecimento de fala com Amazon Transcribe",
+      "url": "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
+     },
+     {
+      "label": "Tradução de texto com Amazon Translate",
+      "url": "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+     },
+     {
+      "label": "Síntese de fala com Amazon Polly",
+      "url": "https://docs.aws.amazon.com/polly/latest/dg/what-is.html"
+     }
+    ]
+   },
+   "focus": {
+    "transcribe": "O Transcribe reconhece a fala na gravação e devolve texto em português. A equipe revisa termos técnicos antes de traduzir.",
+    "translate": "O Translate recebe a transcrição revisada como texto e devolve uma versão escrita em inglês.",
+    "polly": "O Polly lê a versão escrita em inglês com uma voz compatível selecionada pela aplicação."
+   }
+  },
+  "rekognition": {
+   "title": "Triagem de fotos enviadas a um site",
+   "summary": "O envio ao S3 aciona uma função Lambda. O Rekognition classifica a imagem e a função encaminha casos sinalizados à equipe de moderação.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "services/lambda",
+     "AWS Lambda",
+     "Coordena a triagem"
+    ],
+    [
+     "photos",
+     "resources/s3-bucket",
+     "Fotos enviadas",
+     "Bucket Amazon S3"
+    ],
+    [
+     "review",
+     "resources/users",
+     "Revisão humana",
+     "Fotos sinalizadas"
+    ],
+    [
+     "vision",
+     "services/rekognition",
+     "Amazon Rekognition",
+     "Rótulos de moderação"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "review",
+     "Encaminha",
+     "default",
+     false
+    ],
+    [
+     "app",
+     "vision",
+     "API e resultado",
+     "default",
+     true
+    ],
+    [
+     "photos",
+     "app",
+     "Novo objeto",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS",
+    "Serviços de processamento"
+   ],
+   "lesson": {
+    "scenario": "Um site recebe fotos dos usuários e precisa encaminhar imagens potencialmente impróprias à equipe de moderação.",
+    "steps": [
+     "Uma notificação de novo objeto no S3 aciona a função Lambda.",
+     "A função chama a API de moderação do Rekognition com a referência da foto. O serviço devolve os rótulos detectados e seus níveis de confiança.",
+     "A função aplica os critérios do site e envia os casos sinalizados à revisão humana."
+    ],
+    "result": "A equipe concentra a atenção nas fotos que exigem avaliação.",
+    "limits": [
+     "O nível de confiança orienta a triagem. A aplicação define os critérios e a equipe valida casos de impacto.",
+     "Esse fluxo classifica conteúdo visual. Para extrair os campos de um recibo, use uma API de análise de documentos, como a do Textract."
+    ],
+    "sources": [
+     {
+      "label": "Moderação de conteúdo com o Amazon Rekognition",
+      "url": "https://docs.aws.amazon.com/rekognition/latest/dg/moderation.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "textract": {
+   "title": "Extração e conferência de dados de recibos",
+   "summary": "O Textract devolve campos estruturados a partir do recibo digitalizado. O financeiro confere resultados de baixa confiança antes de registrar a despesa.",
+   "type": "process",
+   "nodes": [
+    [
+     "extract",
+     "services/textract",
+     "Amazon Textract",
+     "AnalyzeExpense"
+    ],
+    [
+     "receipt",
+     "resources/s3-object",
+     "Recibo digitalizado",
+     "Objeto no Amazon S3"
+    ],
+    [
+     "review",
+     "resources/users",
+     "Conferência",
+     "Equipe financeira"
+    ]
+   ],
+   "edges": [
+    [
+     "extract",
+     "review",
+     "Campos extraídos",
+     "default",
+     false
+    ],
+    [
+     "receipt",
+     "extract",
+     "Lê documento",
+     "default",
+     false
+    ]
+   ],
+   "groups": [],
+   "lesson": {
+    "scenario": "O financeiro recebe recibos digitalizados e precisa registrar fornecedor, data e valor com menos digitação manual.",
+    "steps": [
+     "O sistema guarda a imagem do recibo no S3 e chama AnalyzeExpense com a referência do objeto.",
+     "O Textract retorna os campos extraídos e os níveis de confiança.",
+     "A aplicação organiza os campos na tela de conferência para a equipe corrigir resultados incertos."
+    ],
+    "result": "O sistema financeiro recebe dados estruturados a partir de documentos digitalizados.",
+    "limits": [
+     "A qualidade da imagem e o formato do documento afetam o reconhecimento.",
+     "Documentos maiores ou de várias páginas podem exigir operações assíncronas compatíveis."
+    ],
+    "sources": [
+     {
+      "label": "Análise de recibos com o Amazon Textract",
+      "url": "https://docs.aws.amazon.com/textract/latest/dg/analyzing-document-expense.html"
+     },
+     {
+      "label": "Operações síncronas e assíncronas do Amazon Textract",
+      "url": "https://docs.aws.amazon.com/textract/latest/dg/how-it-works.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "cloudformation": {
+   "title": "Um modelo para provisionar a fila e a função",
+   "summary": "O CloudFormation lê o modelo declarativo e cria os recursos descritos na pilha de cada ambiente.",
+   "type": "process",
+   "nodes": [
+    [
+     "function",
+     "services/lambda",
+     "Função Lambda",
+     "Processa pedidos"
+    ],
+    [
+     "queue",
+     "services/sqs",
+     "Fila Amazon SQS",
+     "Pedidos do ambiente"
+    ],
+    [
+     "stack",
+     "services/cloudformation",
+     "AWS CloudFormation",
+     "Pilha do ambiente"
+    ],
+    [
+     "template",
+     "resources/document",
+     "Modelo declarativo",
+     "YAML ou JSON"
+    ]
+   ],
+   "edges": [
+    [
+     "stack",
+     "function",
+     "Cria função",
+     "event",
+     false
+    ],
+    [
+     "stack",
+     "queue",
+     "Cria fila",
+     "event",
+     false
+    ],
+    [
+     "template",
+     "stack",
+     "Declaração",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Recursos da pilha do ambiente"
+   ],
+   "lesson": {
+    "scenario": "Uma equipe precisa reproduzir a infraestrutura de processamento de pedidos nos ambientes de desenvolvimento e produção.",
+    "steps": [
+     "O modelo descreve a fila, a função, as permissões da função e o vínculo para consumir mensagens.",
+     "A equipe fornece parâmetros próprios de desenvolvimento ao criar a primeira pilha.",
+     "O CloudFormation provisiona os recursos do modelo. Para produção, a equipe cria outra pilha a partir do mesmo modelo."
+    ],
+    "result": "Os ambientes seguem a mesma definição e podem ser atualizados de forma repetível.",
+    "limits": [
+     "Revise o conjunto de alterações antes de atualizar a pilha. Algumas alterações podem substituir recursos.",
+     "O modelo precisa declarar as permissões e integrações que o cenário requer. O diagrama mostra os recursos principais da pilha."
+    ],
+    "sources": [
+     {
+      "label": "Modelos, pilhas e conjuntos de alterações do CloudFormation",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-overview.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "systems-manager": {
+   "title": "Atualização de instâncias gerenciadas",
+   "summary": "O Patch Manager usa uma política com horários e critérios de atualização para verificar e instalar patches em instâncias compatíveis.",
+   "type": "process",
+   "nodes": [
+    [
+     "fleet",
+     "resources/instance",
+     "Instâncias EC2",
+     "Nós gerenciados"
+    ],
+    [
+     "patch",
+     "services/systems-manager",
+     "Patch Manager",
+     "Systems Manager"
+    ],
+    [
+     "policy",
+     "resources/document",
+     "Política de patches",
+     "Horário e critérios"
+    ]
+   ],
+   "edges": [
+    [
+     "patch",
+     "fleet",
+     "Verifica e instala",
+     "event",
+     false
+    ],
+    [
+     "policy",
+     "patch",
+     "Configura",
+     "event",
+     false
+    ]
+   ],
+   "groups": [],
+   "lesson": {
+    "scenario": "A equipe de operações precisa aplicar patches de segurança às instâncias Linux em horários de menor uso.",
+    "steps": [
+     "A equipe seleciona os nós gerenciados e configura a política de patches com o horário e os critérios de aprovação.",
+     "O Patch Manager verifica os nós e instala atualizações elegíveis conforme a política.",
+     "Operações consulta a conformidade de patches e investiga os nós com falhas ou pendências."
+    ],
+    "result": "A equipe aplica e acompanha as atualizações da frota de maneira coordenada.",
+    "limits": [
+     "Os nós precisam atender aos pré-requisitos do Systems Manager e do Patch Manager.",
+     "Alguns patches podem exigir reinicialização. Considere o impacto na aplicação ao definir o horário."
+    ],
+    "sources": [
+     {
+      "label": "AWS Systems Manager Patch Manager",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "config": {
+   "title": "Avaliação de acesso público aos buckets",
+   "summary": "O AWS Config registra a configuração do bucket. A regra avalia se a configuração analisada permite leitura pública.",
+   "type": "process",
+   "nodes": [
+    [
+     "bucket",
+     "resources/s3-bucket",
+     "Bucket Amazon S3",
+     "Configuração"
+    ],
+    [
+     "recorder",
+     "services/config",
+     "Gravador do Config",
+     "Histórico de alterações"
+    ],
+    [
+     "rule",
+     "services/config",
+     "Regra do Config",
+     "Avalia leitura pública"
+    ]
+   ],
+   "edges": [
+    [
+     "bucket",
+     "recorder",
+     "Registra alterações",
+     "event",
+     false
+    ],
+    [
+     "recorder",
+     "rule",
+     "Avalia configuração",
+     "event",
+     false
+    ]
+   ],
+   "groups": [],
+   "lesson": {
+    "scenario": "O time de conformidade quer identificar buckets de produção com leitura pública e consultar como estavam configurados.",
+    "steps": [
+     "O gravador do AWS Config registra a configuração dos buckets monitorados e alterações posteriores.",
+     "A regra gerenciada S3_BUCKET_PUBLIC_READ_PROHIBITED avalia as configurações de Block Public Access, a política do bucket e a ACL.",
+     "A equipe consulta os resultados e o histórico para investigar e tratar recursos sinalizados."
+    ],
+    "result": "A equipe identifica quais configurações exigem atenção e tem evidência para acompanhar mudanças.",
+    "limits": [
+     "A regra avalia conformidade. Remediação automática é uma configuração separada.",
+     "O histórico observado começa com a ativação do gravador para o tipo de recurso."
+    ],
+    "sources": [
+     {
+      "label": "Como o AWS Config monitora configurações",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/how-does-config-work.html"
+     },
+     {
+      "label": "Regra para leitura pública em buckets",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-public-read-prohibited.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "dms": {
+   "title": "Migração de pedidos de MySQL para Amazon RDS",
+   "summary": "Uma tarefa do AWS DMS copia os dados existentes e replica alterações até a equipe validar a virada para o RDS.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "source",
+     "resources/data-center",
+     "MySQL de origem",
+     "Pedidos da loja"
+    ],
+    [
+     "target",
+     "services/rds",
+     "RDS para MySQL",
+     "Banco de destino"
+    ],
+    [
+     "task",
+     "services/dms",
+     "AWS DMS",
+     "Tarefa de migração"
+    ]
+   ],
+   "edges": [
+    [
+     "source",
+     "task",
+     "Linhas e alterações",
+     "replication",
+     false
+    ],
+    [
+     "task",
+     "target",
+     "Carga e CDC",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Datacenter local",
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja quer migrar seu banco MySQL para o RDS enquanto continua registrando pedidos no banco de origem.",
+    "steps": [
+     "A equipe configura a tarefa do DMS com acesso aos dois bancos e prepara a origem para captura de alterações (CDC).",
+     "A tarefa faz a carga inicial e aplica as alterações capturadas após o início da carga das tabelas.",
+     "Após validar o destino, a equipe pausa gravações na origem, aguarda as últimas transações e muda a conexão da aplicação para o RDS."
+    ],
+    "result": "A aplicação passa a registrar pedidos no banco gerenciado depois de uma janela de virada planejada.",
+    "limits": [
+     "A captura de alterações exige configurações e permissões compatíveis na origem.",
+     "A replicação pode ter atraso. A equipe valida os dados e determina a janela de interrupção antes da virada."
+    ],
+    "sources": [
+     {
+      "label": "Carga inicial e CDC no AWS DMS",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.HighLevelView.html"
+     },
+     {
+      "label": "Requisitos de uma origem MySQL no AWS DMS",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MySQL.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "transform-mgn": {
+   "title": "Migração de um servidor com teste e virada",
+   "summary": "O AWS Transform MGN replica os discos para uma área de preparação. A equipe lança instâncias distintas para validar e para assumir o tráfego.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "cutover",
+     "resources/instance",
+     "EC2 de destino",
+     "Virada de produção"
+    ],
+    [
+     "source",
+     "resources/data-center",
+     "Servidor do ERP",
+     "Origem ainda ativa"
+    ],
+    [
+     "staging",
+     "services/transform-mgn",
+     "AWS Transform MGN",
+     "Prepara cópia do disco"
+    ],
+    [
+     "test",
+     "resources/instance",
+     "EC2 de teste",
+     "Validação da equipe"
+    ]
+   ],
+   "edges": [
+    [
+     "source",
+     "staging",
+     "Blocos dos discos",
+     "replication",
+     false
+    ],
+    [
+     "staging",
+     "cutover",
+     "Lança na virada",
+     "event",
+     false
+    ],
+    [
+     "staging",
+     "test",
+     "Lança teste",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Datacenter local",
+    "Instâncias de destino",
+    "Região AWS",
+    "Replicação gerenciada"
+   ],
+   "lesson": {
+    "scenario": "Uma empresa precisa mover o servidor do ERP para o EC2 e quer validar a aplicação no destino antes da janela de migração.",
+    "steps": [
+     "O MGN replica continuamente os discos do servidor de origem para a área de preparação na AWS.",
+     "A equipe lança uma instância de teste a partir da cópia e verifica aplicação, dependências e conectividade.",
+     "Na janela planejada, a equipe lança uma instância de virada atualizada a partir da replicação, valida o destino e muda o acesso do ERP."
+    ],
+    "result": "O ERP passa a executar na AWS após validação em uma instância separada.",
+    "limits": [
+     "As alterações da origem continuam a ser replicadas para a área de preparação. A instância de teste é uma cópia para validação.",
+     "A equipe precisa planejar dependências, tempo de indisponibilidade e a troca do acesso à aplicação."
+    ],
+    "sources": [
+     {
+      "label": "Replicação e migração com AWS Transform MGN",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html"
+     },
+     {
+      "label": "Instâncias de teste e de virada",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/launching-target-servers.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "route-53": {
+   "title": "Route 53 altera o destino em uma falha regional",
+   "summary": "O DNS responde com o destino secundário saudável. Depois de resolver o nome, o navegador abre a conexão HTTPS diretamente com esse destino.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "browser",
+     "resources/client",
+     "Navegador",
+     "loja.example"
+    ],
+    [
+     "dns",
+     "services/route-53",
+     "Amazon Route 53",
+     "Zona pública · failover"
+    ],
+    [
+     "primary",
+     "resources/alb",
+     "ALB primário",
+     "Sem saúde"
+    ],
+    [
+     "resolver",
+     "resources/internet",
+     "Resolvedor DNS",
+     "Consulta e cache"
+    ],
+    [
+     "secondary",
+     "resources/alb",
+     "ALB secundário",
+     "Saudável"
+    ]
+   ],
+   "edges": [
+    [
+     "browser",
+     "resolver",
+     "Consulta DNS",
+     "event",
+     false
+    ],
+    [
+     "browser",
+     "secondary",
+     "HTTPS após resolução DNS",
+     "default",
+     false
+    ],
+    [
+     "dns",
+     "resolver",
+     "Resposta: destino secundário",
+     "event",
+     false
+    ],
+    [
+     "primary",
+     "dns",
+     "Saúde do alvo",
+     "event",
+     false
+    ],
+    [
+     "resolver",
+     "dns",
+     "Consulta à zona",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Região primária",
+    "Região secundária"
+   ],
+   "lesson": {
+    "scenario": "Uma loja mantém o mesmo domínio para o site primário e para a aplicação de recuperação em outra Região.",
+    "steps": [
+     "A zona pública tem dois registros alias com política de failover. Para esses ALBs, o Route 53 avalia a saúde dos alvos conforme a configuração dos registros.",
+     "Quando o primário fica sem saúde e o secundário está saudável, o Route 53 retorna o secundário nas novas consultas à zona. O resolvedor repassa a resposta ao navegador.",
+     "O navegador inicia uma conexão HTTPS direta com o destino retornado pelo DNS."
+    ],
+    "result": "O mesmo nome pode levar novos clientes ao ambiente de recuperação sem mudar a URL da loja.",
+    "limits": [
+     "Respostas em cache podem continuar válidas até o TTL expirar. Conexões já abertas precisam de recuperação própria.",
+     "O failover de DNS não replica dados nem prepara o ambiente secundário."
+    ],
+    "sources": [
+     {
+      "label": "Failover ativo-passivo no Route 53",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html"
+     },
+     {
+      "label": "Saúde dos alvos de registros alias",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "global-accelerator": {
+   "title": "Entrada anycast para um jogo global",
+   "summary": "O acelerador padrão recebe UDP em IPs estáticos anycast e usa a rede global da AWS para alcançar endpoints regionais.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "edge",
+     "services/global-accelerator",
+     "Global Accelerator",
+     "IPs estáticos anycast"
+    ],
+    [
+     "nlb-a",
+     "resources/app",
+     "Endpoint NLB A",
+     "Servidor de jogo A"
+    ],
+    [
+     "nlb-b",
+     "resources/app",
+     "Endpoint NLB B",
+     "Servidor de jogo B"
+    ],
+    [
+     "player",
+     "resources/users",
+     "Jogadores",
+     "Cliente do jogo"
+    ]
+   ],
+   "edges": [
+    [
+     "edge",
+     "nlb-a",
+     "Rede global AWS",
+     "default",
+     false
+    ],
+    [
+     "edge",
+     "nlb-b",
+     "Outro destino elegível",
+     "default",
+     false
+    ],
+    [
+     "player",
+     "edge",
+     "UDP ao IP fixo",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Borda da rede AWS",
+    "Região A",
+    "Região B"
+   ],
+   "lesson": {
+    "scenario": "Um jogo recebe conexões UDP em duas Regiões e precisa manter estáveis os endereços conhecidos pelos jogadores.",
+    "steps": [
+     "O cliente envia pacotes UDP a um dos IPs anycast do acelerador. O tráfego entra pela borda da rede AWS.",
+     "O acelerador padrão escolhe um endpoint regional considerando saúde, localização do cliente e a configuração de tráfego.",
+     "O Network Load Balancer selecionado distribui os pacotes aos servidores do jogo da sua Região."
+    ],
+    "result": "Os jogadores usam os mesmos IPs de entrada, enquanto os destinos regionais podem mudar.",
+    "limits": [
+     "As duas setas regionais indicam destinos possíveis para conexões, sem duplicar pacotes.",
+     "O acelerador não armazena respostas em cache nem preserva o estado de uma partida se o servidor falhar."
+    ],
+    "sources": [
+     {
+      "label": "Endpoints e IPs estáticos do Global Accelerator",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "privatelink": {
+   "title": "Uma aplicação lê um segredo por um endpoint privado",
+   "summary": "A instância acessa a API do Secrets Manager pela interface de rede do endpoint na VPC. O caminho dispensa um internet gateway ou NAT para essa chamada.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/instance",
+     "Aplicação em EC2",
+     "Sem IP público"
+    ],
+    [
+     "endpoint",
+     "services/privatelink",
+     "Endpoint de interface",
+     "ENI com IP privado"
+    ],
+    [
+     "secrets",
+     "services/secrets-manager",
+     "AWS Secrets Manager",
+     "API regional"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "endpoint",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "endpoint",
+     "secrets",
+     "AWS PrivateLink",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS",
+    "Sub-rede privada",
+    "VPC da aplicação"
+   ],
+   "lesson": {
+    "scenario": "A aplicação em uma sub-rede privada precisa recuperar a senha do banco no Secrets Manager sem passar pela internet pública.",
+    "steps": [
+     "Com DNS privado habilitado, o nome regional da API do Secrets Manager resolve para o IP privado do endpoint de interface.",
+     "A instância se conecta por HTTPS à interface do endpoint. O tráfego chega ao Secrets Manager pelo AWS PrivateLink.",
+     "O Secrets Manager verifica as permissões aplicáveis e devolve o segredo à aplicação autorizada."
+    ],
+    "result": "A aplicação usa a API gerenciada pela rede privada e mantém a senha fora do código.",
+    "limits": [
+     "O endpoint oferece conectividade a um serviço específico. O security group precisa permitir a conexão, e o papel IAM da aplicação ainda deve autorizar a chamada."
+    ],
+    "sources": [
+     {
+      "label": "Usar um endpoint de VPC para o Secrets Manager",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/vpc-endpoint-overview.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "transit-gateway": {
+   "title": "VPCs de equipes usam uma saída compartilhada ao escritório",
+   "summary": "Os anexos ligam cada VPC e a VPN a um roteador regional. As tabelas do Transit Gateway permitem o caminho de ida e volta ao escritório sem abrir comunicação entre as equipes.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "hub",
+     "services/transit-gateway",
+     "AWS Transit Gateway",
+     "Tabelas de rotas"
+    ],
+    [
+     "office",
+     "resources/data-center",
+     "Escritório",
+     "172.16.0.0/16"
+    ],
+    [
+     "team-a",
+     "services/vpc",
+     "VPC de vendas",
+     "10.10.0.0/16"
+    ],
+    [
+     "team-b",
+     "services/vpc",
+     "VPC de operações",
+     "10.20.0.0/16"
+    ],
+    [
+     "team-c",
+     "services/vpc",
+     "VPC de suporte",
+     "10.30.0.0/16"
+    ],
+    [
+     "vpn",
+     "services/site-to-site-vpn",
+     "Site-to-Site VPN",
+     "Túneis IPsec"
+    ]
+   ],
+   "edges": [
+    [
+     "hub",
+     "vpn",
+     "Anexo VPN",
+     "default",
+     true
+    ],
+    [
+     "team-a",
+     "hub",
+     "Anexo da VPC A",
+     "default",
+     true
+    ],
+    [
+     "team-b",
+     "hub",
+     "Anexo da VPC B",
+     "default",
+     true
+    ],
+    [
+     "team-c",
+     "hub",
+     "Anexo da VPC C",
+     "default",
+     true
+    ],
+    [
+     "vpn",
+     "office",
+     "IPsec",
+     "default",
+     true
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Três equipes precisam consultar um sistema na rede do escritório. Cada equipe usa sua própria VPC e deve ficar isolada das demais.",
+    "steps": [
+     "As tabelas das sub-redes enviam o prefixo do escritório ao Transit Gateway pelo anexo da VPC de origem.",
+     "A tabela associada aos anexos das equipes tem rota ao escritório pelo anexo VPN. A VPN atravessa a internet em túneis IPsec.",
+     "A tabela associada ao anexo VPN contém rotas de retorno aos prefixos das VPCs. A rede do escritório também precisa conhecer os caminhos de volta."
+    ],
+    "result": "As equipes acessam o sistema local pelo mesmo hub regional, sem rotas entre as VPCs das equipes.",
+    "limits": [
+     "Esse desenho omite as sub-redes usadas pelos anexos e os detalhes da configuração dos túneis. Regras de segurança ainda precisam permitir o tráfego desejado.",
+     "Os prefixos do exemplo não se sobrepõem. As tabelas de ida e retorno devem ser configuradas conforme a segmentação desejada."
+    ],
+    "sources": [
+     {
+      "label": "Anexos e roteamento no Transit Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "guardduty": {
+   "title": "Da detecção à triagem de exposições",
+   "summary": "A equipe recebe sinais de ameaças, vulnerabilidades, dados sensíveis e postura. O Security Hub correlaciona os sinais disponíveis para indicar exposições que merecem atenção.",
+   "type": "process",
+   "nodes": [
+    [
+     "activity",
+     "resources/logs",
+     "Atividade da conta",
+     "Ex.: consultas DNS"
+    ],
+    [
+     "configuration",
+     "resources/app",
+     "Recursos AWS",
+     "Configurações"
+    ],
+    [
+     "cspm",
+     "services/security-hub",
+     "Security Hub CSPM",
+     "Controles de postura"
+    ],
+    [
+     "guardduty",
+     "services/guardduty",
+     "Amazon GuardDuty",
+     "Ameaças"
+    ],
+    [
+     "hub",
+     "services/security-hub",
+     "AWS Security Hub",
+     "Correlação e triagem"
+    ],
+    [
+     "inspector",
+     "services/inspector",
+     "Amazon Inspector",
+     "Vulnerabilidades"
+    ],
+    [
+     "macie",
+     "services/macie",
+     "Amazon Macie",
+     "Dados sensíveis"
+    ],
+    [
+     "objects",
+     "resources/s3-bucket",
+     "Bucket S3",
+     "Documentos"
+    ],
+    [
+     "packages",
+     "resources/instance",
+     "Aplicação em EC2",
+     "Pacotes instalados"
+    ]
+   ],
+   "edges": [
+    [
+     "activity",
+     "guardduty",
+     "Sinais",
+     "default",
+     false
+    ],
+    [
+     "configuration",
+     "cspm",
+     "Avaliação",
+     "default",
+     false
+    ],
+    [
+     "cspm",
+     "hub",
+     "Achado de postura",
+     "event",
+     false
+    ],
+    [
+     "guardduty",
+     "hub",
+     "Achado de ameaça",
+     "event",
+     false
+    ],
+    [
+     "inspector",
+     "hub",
+     "Achado de pacote",
+     "event",
+     false
+    ],
+    [
+     "macie",
+     "hub",
+     "Achado de dados",
+     "event",
+     false
+    ],
+    [
+     "objects",
+     "macie",
+     "Classificação",
+     "default",
+     false
+    ],
+    [
+     "packages",
+     "inspector",
+     "Varredura",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Recursos monitorados",
+    "Serviços que geram achados"
+   ],
+   "lesson": {
+    "scenario": "Um portal de atendimento armazena documentos no S3 e roda em EC2. A equipe precisa distinguir indícios de ameaças, pacotes vulneráveis e dados sensíveis para priorizar a investigação.",
+    "steps": [
+     "GuardDuty analisa a atividade monitorada. Em paralelo, Inspector avalia pacotes instalados em EC2 e Macie classifica objetos S3.",
+     "Security Hub CSPM avalia os controles de postura habilitados. O Security Hub usa esse contexto e os sinais compatíveis dos serviços integrados para identificar exposições.",
+     "A equipe analisa os achados e prioriza ações, por exemplo, corrigir um pacote vulnerável em um recurso com exposição de rede."
+    ],
+    "result": "A triagem combina informações de fontes especializadas, mantendo a origem de cada tipo de achado.",
+    "limits": [
+     "A cobertura depende das contas, Regiões, recursos e tipos de análise habilitados. Um achado isolado pode não ser suficiente para gerar uma exposição correlacionada.",
+     "A investigação e a resposta ficam a cargo da equipe ou de automações configuradas à parte."
+    ],
+    "sources": [
+     {
+      "label": "Correlação de exposições no AWS Security Hub",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html"
+     },
+     {
+      "label": "Fontes de dados do Amazon GuardDuty",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+     },
+     {
+      "label": "Análise de instâncias EC2 no Amazon Inspector",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html"
+     },
+     {
+      "label": "Descoberta de dados sensíveis com Amazon Macie",
+      "url": "https://docs.aws.amazon.com/macie/latest/user/data-classification.html"
+     }
+    ]
+   },
+   "focus": {
+    "guardduty": "O GuardDuty analisa sinais de atividade, como consultas DNS do Route 53 Resolver, e gera achados de possíveis ameaças.",
+    "inspector": "O Inspector avalia os pacotes de instâncias EC2 compatíveis e sinaliza vulnerabilidades conhecidas para triagem.",
+    "macie": "O Macie classifica objetos S3 compatíveis e indica onde encontrou dados sensíveis, como identificadores pessoais.",
+    "security-hub": "O Security Hub correlaciona sinais de outras ferramentas. O Security Hub CSPM, mostrado como uma fonte separada, avalia controles de postura."
+   }
+  },
+  "inspector": {
+   "title": "Da detecção à triagem de exposições",
+   "summary": "A equipe recebe sinais de ameaças, vulnerabilidades, dados sensíveis e postura. O Security Hub correlaciona os sinais disponíveis para indicar exposições que merecem atenção.",
+   "type": "process",
+   "nodes": [
+    [
+     "activity",
+     "resources/logs",
+     "Atividade da conta",
+     "Ex.: consultas DNS"
+    ],
+    [
+     "configuration",
+     "resources/app",
+     "Recursos AWS",
+     "Configurações"
+    ],
+    [
+     "cspm",
+     "services/security-hub",
+     "Security Hub CSPM",
+     "Controles de postura"
+    ],
+    [
+     "guardduty",
+     "services/guardduty",
+     "Amazon GuardDuty",
+     "Ameaças"
+    ],
+    [
+     "hub",
+     "services/security-hub",
+     "AWS Security Hub",
+     "Correlação e triagem"
+    ],
+    [
+     "inspector",
+     "services/inspector",
+     "Amazon Inspector",
+     "Vulnerabilidades"
+    ],
+    [
+     "macie",
+     "services/macie",
+     "Amazon Macie",
+     "Dados sensíveis"
+    ],
+    [
+     "objects",
+     "resources/s3-bucket",
+     "Bucket S3",
+     "Documentos"
+    ],
+    [
+     "packages",
+     "resources/instance",
+     "Aplicação em EC2",
+     "Pacotes instalados"
+    ]
+   ],
+   "edges": [
+    [
+     "activity",
+     "guardduty",
+     "Sinais",
+     "default",
+     false
+    ],
+    [
+     "configuration",
+     "cspm",
+     "Avaliação",
+     "default",
+     false
+    ],
+    [
+     "cspm",
+     "hub",
+     "Achado de postura",
+     "event",
+     false
+    ],
+    [
+     "guardduty",
+     "hub",
+     "Achado de ameaça",
+     "event",
+     false
+    ],
+    [
+     "inspector",
+     "hub",
+     "Achado de pacote",
+     "event",
+     false
+    ],
+    [
+     "macie",
+     "hub",
+     "Achado de dados",
+     "event",
+     false
+    ],
+    [
+     "objects",
+     "macie",
+     "Classificação",
+     "default",
+     false
+    ],
+    [
+     "packages",
+     "inspector",
+     "Varredura",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Recursos monitorados",
+    "Serviços que geram achados"
+   ],
+   "lesson": {
+    "scenario": "Um portal de atendimento armazena documentos no S3 e roda em EC2. A equipe precisa distinguir indícios de ameaças, pacotes vulneráveis e dados sensíveis para priorizar a investigação.",
+    "steps": [
+     "GuardDuty analisa a atividade monitorada. Em paralelo, Inspector avalia pacotes instalados em EC2 e Macie classifica objetos S3.",
+     "Security Hub CSPM avalia os controles de postura habilitados. O Security Hub usa esse contexto e os sinais compatíveis dos serviços integrados para identificar exposições.",
+     "A equipe analisa os achados e prioriza ações, por exemplo, corrigir um pacote vulnerável em um recurso com exposição de rede."
+    ],
+    "result": "A triagem combina informações de fontes especializadas, mantendo a origem de cada tipo de achado.",
+    "limits": [
+     "A cobertura depende das contas, Regiões, recursos e tipos de análise habilitados. Um achado isolado pode não ser suficiente para gerar uma exposição correlacionada.",
+     "A investigação e a resposta ficam a cargo da equipe ou de automações configuradas à parte."
+    ],
+    "sources": [
+     {
+      "label": "Correlação de exposições no AWS Security Hub",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html"
+     },
+     {
+      "label": "Fontes de dados do Amazon GuardDuty",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+     },
+     {
+      "label": "Análise de instâncias EC2 no Amazon Inspector",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html"
+     },
+     {
+      "label": "Descoberta de dados sensíveis com Amazon Macie",
+      "url": "https://docs.aws.amazon.com/macie/latest/user/data-classification.html"
+     }
+    ]
+   },
+   "focus": {
+    "guardduty": "O GuardDuty analisa sinais de atividade, como consultas DNS do Route 53 Resolver, e gera achados de possíveis ameaças.",
+    "inspector": "O Inspector avalia os pacotes de instâncias EC2 compatíveis e sinaliza vulnerabilidades conhecidas para triagem.",
+    "macie": "O Macie classifica objetos S3 compatíveis e indica onde encontrou dados sensíveis, como identificadores pessoais.",
+    "security-hub": "O Security Hub correlaciona sinais de outras ferramentas. O Security Hub CSPM, mostrado como uma fonte separada, avalia controles de postura."
+   }
+  },
+  "macie": {
+   "title": "Da detecção à triagem de exposições",
+   "summary": "A equipe recebe sinais de ameaças, vulnerabilidades, dados sensíveis e postura. O Security Hub correlaciona os sinais disponíveis para indicar exposições que merecem atenção.",
+   "type": "process",
+   "nodes": [
+    [
+     "activity",
+     "resources/logs",
+     "Atividade da conta",
+     "Ex.: consultas DNS"
+    ],
+    [
+     "configuration",
+     "resources/app",
+     "Recursos AWS",
+     "Configurações"
+    ],
+    [
+     "cspm",
+     "services/security-hub",
+     "Security Hub CSPM",
+     "Controles de postura"
+    ],
+    [
+     "guardduty",
+     "services/guardduty",
+     "Amazon GuardDuty",
+     "Ameaças"
+    ],
+    [
+     "hub",
+     "services/security-hub",
+     "AWS Security Hub",
+     "Correlação e triagem"
+    ],
+    [
+     "inspector",
+     "services/inspector",
+     "Amazon Inspector",
+     "Vulnerabilidades"
+    ],
+    [
+     "macie",
+     "services/macie",
+     "Amazon Macie",
+     "Dados sensíveis"
+    ],
+    [
+     "objects",
+     "resources/s3-bucket",
+     "Bucket S3",
+     "Documentos"
+    ],
+    [
+     "packages",
+     "resources/instance",
+     "Aplicação em EC2",
+     "Pacotes instalados"
+    ]
+   ],
+   "edges": [
+    [
+     "activity",
+     "guardduty",
+     "Sinais",
+     "default",
+     false
+    ],
+    [
+     "configuration",
+     "cspm",
+     "Avaliação",
+     "default",
+     false
+    ],
+    [
+     "cspm",
+     "hub",
+     "Achado de postura",
+     "event",
+     false
+    ],
+    [
+     "guardduty",
+     "hub",
+     "Achado de ameaça",
+     "event",
+     false
+    ],
+    [
+     "inspector",
+     "hub",
+     "Achado de pacote",
+     "event",
+     false
+    ],
+    [
+     "macie",
+     "hub",
+     "Achado de dados",
+     "event",
+     false
+    ],
+    [
+     "objects",
+     "macie",
+     "Classificação",
+     "default",
+     false
+    ],
+    [
+     "packages",
+     "inspector",
+     "Varredura",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Recursos monitorados",
+    "Serviços que geram achados"
+   ],
+   "lesson": {
+    "scenario": "Um portal de atendimento armazena documentos no S3 e roda em EC2. A equipe precisa distinguir indícios de ameaças, pacotes vulneráveis e dados sensíveis para priorizar a investigação.",
+    "steps": [
+     "GuardDuty analisa a atividade monitorada. Em paralelo, Inspector avalia pacotes instalados em EC2 e Macie classifica objetos S3.",
+     "Security Hub CSPM avalia os controles de postura habilitados. O Security Hub usa esse contexto e os sinais compatíveis dos serviços integrados para identificar exposições.",
+     "A equipe analisa os achados e prioriza ações, por exemplo, corrigir um pacote vulnerável em um recurso com exposição de rede."
+    ],
+    "result": "A triagem combina informações de fontes especializadas, mantendo a origem de cada tipo de achado.",
+    "limits": [
+     "A cobertura depende das contas, Regiões, recursos e tipos de análise habilitados. Um achado isolado pode não ser suficiente para gerar uma exposição correlacionada.",
+     "A investigação e a resposta ficam a cargo da equipe ou de automações configuradas à parte."
+    ],
+    "sources": [
+     {
+      "label": "Correlação de exposições no AWS Security Hub",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html"
+     },
+     {
+      "label": "Fontes de dados do Amazon GuardDuty",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+     },
+     {
+      "label": "Análise de instâncias EC2 no Amazon Inspector",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html"
+     },
+     {
+      "label": "Descoberta de dados sensíveis com Amazon Macie",
+      "url": "https://docs.aws.amazon.com/macie/latest/user/data-classification.html"
+     }
+    ]
+   },
+   "focus": {
+    "guardduty": "O GuardDuty analisa sinais de atividade, como consultas DNS do Route 53 Resolver, e gera achados de possíveis ameaças.",
+    "inspector": "O Inspector avalia os pacotes de instâncias EC2 compatíveis e sinaliza vulnerabilidades conhecidas para triagem.",
+    "macie": "O Macie classifica objetos S3 compatíveis e indica onde encontrou dados sensíveis, como identificadores pessoais.",
+    "security-hub": "O Security Hub correlaciona sinais de outras ferramentas. O Security Hub CSPM, mostrado como uma fonte separada, avalia controles de postura."
+   }
+  },
+  "security-hub": {
+   "title": "Da detecção à triagem de exposições",
+   "summary": "A equipe recebe sinais de ameaças, vulnerabilidades, dados sensíveis e postura. O Security Hub correlaciona os sinais disponíveis para indicar exposições que merecem atenção.",
+   "type": "process",
+   "nodes": [
+    [
+     "activity",
+     "resources/logs",
+     "Atividade da conta",
+     "Ex.: consultas DNS"
+    ],
+    [
+     "configuration",
+     "resources/app",
+     "Recursos AWS",
+     "Configurações"
+    ],
+    [
+     "cspm",
+     "services/security-hub",
+     "Security Hub CSPM",
+     "Controles de postura"
+    ],
+    [
+     "guardduty",
+     "services/guardduty",
+     "Amazon GuardDuty",
+     "Ameaças"
+    ],
+    [
+     "hub",
+     "services/security-hub",
+     "AWS Security Hub",
+     "Correlação e triagem"
+    ],
+    [
+     "inspector",
+     "services/inspector",
+     "Amazon Inspector",
+     "Vulnerabilidades"
+    ],
+    [
+     "macie",
+     "services/macie",
+     "Amazon Macie",
+     "Dados sensíveis"
+    ],
+    [
+     "objects",
+     "resources/s3-bucket",
+     "Bucket S3",
+     "Documentos"
+    ],
+    [
+     "packages",
+     "resources/instance",
+     "Aplicação em EC2",
+     "Pacotes instalados"
+    ]
+   ],
+   "edges": [
+    [
+     "activity",
+     "guardduty",
+     "Sinais",
+     "default",
+     false
+    ],
+    [
+     "configuration",
+     "cspm",
+     "Avaliação",
+     "default",
+     false
+    ],
+    [
+     "cspm",
+     "hub",
+     "Achado de postura",
+     "event",
+     false
+    ],
+    [
+     "guardduty",
+     "hub",
+     "Achado de ameaça",
+     "event",
+     false
+    ],
+    [
+     "inspector",
+     "hub",
+     "Achado de pacote",
+     "event",
+     false
+    ],
+    [
+     "macie",
+     "hub",
+     "Achado de dados",
+     "event",
+     false
+    ],
+    [
+     "objects",
+     "macie",
+     "Classificação",
+     "default",
+     false
+    ],
+    [
+     "packages",
+     "inspector",
+     "Varredura",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Recursos monitorados",
+    "Serviços que geram achados"
+   ],
+   "lesson": {
+    "scenario": "Um portal de atendimento armazena documentos no S3 e roda em EC2. A equipe precisa distinguir indícios de ameaças, pacotes vulneráveis e dados sensíveis para priorizar a investigação.",
+    "steps": [
+     "GuardDuty analisa a atividade monitorada. Em paralelo, Inspector avalia pacotes instalados em EC2 e Macie classifica objetos S3.",
+     "Security Hub CSPM avalia os controles de postura habilitados. O Security Hub usa esse contexto e os sinais compatíveis dos serviços integrados para identificar exposições.",
+     "A equipe analisa os achados e prioriza ações, por exemplo, corrigir um pacote vulnerável em um recurso com exposição de rede."
+    ],
+    "result": "A triagem combina informações de fontes especializadas, mantendo a origem de cada tipo de achado.",
+    "limits": [
+     "A cobertura depende das contas, Regiões, recursos e tipos de análise habilitados. Um achado isolado pode não ser suficiente para gerar uma exposição correlacionada.",
+     "A investigação e a resposta ficam a cargo da equipe ou de automações configuradas à parte."
+    ],
+    "sources": [
+     {
+      "label": "Correlação de exposições no AWS Security Hub",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html"
+     },
+     {
+      "label": "Fontes de dados do Amazon GuardDuty",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+     },
+     {
+      "label": "Análise de instâncias EC2 no Amazon Inspector",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html"
+     },
+     {
+      "label": "Descoberta de dados sensíveis com Amazon Macie",
+      "url": "https://docs.aws.amazon.com/macie/latest/user/data-classification.html"
+     }
+    ]
+   },
+   "focus": {
+    "guardduty": "O GuardDuty analisa sinais de atividade, como consultas DNS do Route 53 Resolver, e gera achados de possíveis ameaças.",
+    "inspector": "O Inspector avalia os pacotes de instâncias EC2 compatíveis e sinaliza vulnerabilidades conhecidas para triagem.",
+    "macie": "O Macie classifica objetos S3 compatíveis e indica onde encontrou dados sensíveis, como identificadores pessoais.",
+    "security-hub": "O Security Hub correlaciona sinais de outras ferramentas. O Security Hub CSPM, mostrado como uma fonte separada, avalia controles de postura."
+   }
+  },
+  "shield": {
+   "title": "Proteção de borda para a página de login",
+   "summary": "O Shield Standard atua contra DDoS de rede e transporte. Na mesma distribuição, o AWS WAF avalia requisições web com regras configuradas pela loja.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "browser",
+     "resources/client",
+     "Clientes web",
+     "Navegadores"
+    ],
+    [
+     "distribution",
+     "services/cloudfront",
+     "Amazon CloudFront",
+     "Distribuição"
+    ],
+    [
+     "origin",
+     "resources/alb",
+     "ALB da loja",
+     "Origem HTTPS"
+    ],
+    [
+     "shield",
+     "services/shield",
+     "AWS Shield Standard",
+     "Proteção automática"
+    ],
+    [
+     "waf",
+     "services/waf",
+     "AWS WAF",
+     "ACL web · /login"
+    ]
+   ],
+   "edges": [
+    [
+     "browser",
+     "distribution",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "distribution",
+     "origin",
+     "HTTPS permitido",
+     "default",
+     false
+    ],
+    [
+     "shield",
+     "distribution",
+     "Mitigação de DDoS",
+     "event",
+     false
+    ],
+    [
+     "waf",
+     "distribution",
+     "ACL web associada",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Borda da rede AWS",
+    "Região da aplicação"
+   ],
+   "lesson": {
+    "scenario": "Durante uma promoção, a loja quer manter a disponibilidade do site e reduzir o abuso da rota de login.",
+    "steps": [
+     "O navegador abre uma conexão HTTPS com a distribuição CloudFront. Na borda, o Shield Standard ajuda a mitigar DDoS de rede e transporte.",
+     "A ACL web do AWS WAF avalia a requisição. A equipe configura uma regra baseada em taxa com filtro de escopo para a rota /login.",
+     "As requisições de login permitidas seguem até a origem. Requisições bloqueadas pela regra não chegam ao balanceador por essa distribuição."
+    ],
+    "result": "A distribuição combina mitigação de DDoS na rede com controle de requisições na camada de aplicação.",
+    "limits": [
+     "A arquitetura omite o controle de acesso à origem. Acesso direto à origem pode contornar a ACL web associada à distribuição.",
+     "Regras baseadas em taxa devem ser ajustadas ao tráfego legítimo. A proteção pode variar conforme os recursos e as configurações utilizadas."
+    ],
+    "sources": [
+     {
+      "label": "Proteções do AWS Shield Standard",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
+     },
+     {
+      "label": "Regras baseadas em taxa do AWS WAF",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html"
+     },
+     {
+      "label": "Usar AWS WAF com CloudFront",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/cloudfront-features.html"
+     }
+    ]
+   },
+   "focus": {
+    "shield": "O Shield Standard protege automaticamente a distribuição contra ataques DDoS comuns de rede e transporte. O Shield Advanced acrescenta proteções para recursos elegíveis e requer assinatura.",
+    "waf": "A ACL web do WAF avalia as requisições HTTP e HTTPS. No exemplo, uma regra baseada em taxa pode bloquear excesso de requisições a /login."
+   }
+  },
+  "waf": {
+   "title": "Proteção de borda para a página de login",
+   "summary": "O Shield Standard atua contra DDoS de rede e transporte. Na mesma distribuição, o AWS WAF avalia requisições web com regras configuradas pela loja.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "browser",
+     "resources/client",
+     "Clientes web",
+     "Navegadores"
+    ],
+    [
+     "distribution",
+     "services/cloudfront",
+     "Amazon CloudFront",
+     "Distribuição"
+    ],
+    [
+     "origin",
+     "resources/alb",
+     "ALB da loja",
+     "Origem HTTPS"
+    ],
+    [
+     "shield",
+     "services/shield",
+     "AWS Shield Standard",
+     "Proteção automática"
+    ],
+    [
+     "waf",
+     "services/waf",
+     "AWS WAF",
+     "ACL web · /login"
+    ]
+   ],
+   "edges": [
+    [
+     "browser",
+     "distribution",
+     "HTTPS",
+     "default",
+     false
+    ],
+    [
+     "distribution",
+     "origin",
+     "HTTPS permitido",
+     "default",
+     false
+    ],
+    [
+     "shield",
+     "distribution",
+     "Mitigação de DDoS",
+     "event",
+     false
+    ],
+    [
+     "waf",
+     "distribution",
+     "ACL web associada",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Borda da rede AWS",
+    "Região da aplicação"
+   ],
+   "lesson": {
+    "scenario": "Durante uma promoção, a loja quer manter a disponibilidade do site e reduzir o abuso da rota de login.",
+    "steps": [
+     "O navegador abre uma conexão HTTPS com a distribuição CloudFront. Na borda, o Shield Standard ajuda a mitigar DDoS de rede e transporte.",
+     "A ACL web do AWS WAF avalia a requisição. A equipe configura uma regra baseada em taxa com filtro de escopo para a rota /login.",
+     "As requisições de login permitidas seguem até a origem. Requisições bloqueadas pela regra não chegam ao balanceador por essa distribuição."
+    ],
+    "result": "A distribuição combina mitigação de DDoS na rede com controle de requisições na camada de aplicação.",
+    "limits": [
+     "A arquitetura omite o controle de acesso à origem. Acesso direto à origem pode contornar a ACL web associada à distribuição.",
+     "Regras baseadas em taxa devem ser ajustadas ao tráfego legítimo. A proteção pode variar conforme os recursos e as configurações utilizadas."
+    ],
+    "sources": [
+     {
+      "label": "Proteções do AWS Shield Standard",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
+     },
+     {
+      "label": "Regras baseadas em taxa do AWS WAF",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html"
+     },
+     {
+      "label": "Usar AWS WAF com CloudFront",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/cloudfront-features.html"
+     }
+    ]
+   },
+   "focus": {
+    "shield": "O Shield Standard protege automaticamente a distribuição contra ataques DDoS comuns de rede e transporte. O Shield Advanced acrescenta proteções para recursos elegíveis e requer assinatura.",
+    "waf": "A ACL web do WAF avalia as requisições HTTP e HTTPS. No exemplo, uma regra baseada em taxa pode bloquear excesso de requisições a /login."
+   }
+  },
+  "ecr": {
+   "title": "Da imagem à execução de uma API em contêiner",
+   "summary": "O ECR guarda a imagem da API. O ECS controla o número de tarefas, e o Fargate fornece a capacidade para executá-las.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "build",
+     "resources/app",
+     "Pipeline de build",
+     "Imagem da API"
+    ],
+    [
+     "ecs",
+     "services/ecs",
+     "Amazon ECS",
+     "Serviço com duas tarefas"
+    ],
+    [
+     "registry",
+     "services/ecr",
+     "Amazon ECR",
+     "Repositório privado"
+    ],
+    [
+     "task",
+     "services/fargate",
+     "AWS Fargate",
+     "Tarefa ECS em execução"
+    ]
+   ],
+   "edges": [
+    [
+     "build",
+     "registry",
+     "Publica imagem",
+     "default",
+     false
+    ],
+    [
+     "ecs",
+     "task",
+     "Inicia tarefas",
+     "event",
+     false
+    ],
+    [
+     "task",
+     "registry",
+     "Baixa imagem",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja quer publicar versões de sua API de estoque e manter duas cópias em execução sem administrar um conjunto de máquinas virtuais.",
+    "steps": [
+     "O pipeline constrói a imagem e publica uma versão identificável no repositório privado do ECR.",
+     "A definição de tarefa ECS aponta para a imagem e descreve CPU, memória e permissões. O serviço ECS mantém a quantidade de tarefas desejada.",
+     "Cada tarefa executada no Fargate baixa a imagem do ECR usando as permissões e a conectividade configuradas."
+    ],
+    "result": "A equipe publica a API a partir de uma imagem reutilizável e o ECS mantém as tarefas em execução sobre a capacidade do Fargate.",
+    "limits": [
+     "O ECR armazena imagens. A equipe ainda precisa configurar acesso à imagem, rede e permissões para executar as tarefas.",
+     "O fluxo omite o balanceador e o caminho das requisições para destacar a implantação."
+    ],
+    "sources": [
+     {
+      "label": "Repositórios do Amazon ECR",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html"
+     },
+     {
+      "label": "Tarefas e serviços do Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html"
+     },
+     {
+      "label": "AWS Fargate para Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html"
+     }
+    ]
+   },
+   "focus": {
+    "ecr": "O repositório armazena a imagem versionada que as tarefas baixam ao iniciar.",
+    "ecs": "O serviço ECS mantém duas tarefas da API e inicia uma substituta se uma delas falhar.",
+    "fargate": "O Fargate executa as tarefas solicitadas pelo ECS com CPU e memória definidas pela equipe."
+   }
+  },
+  "ecs": {
+   "title": "Da imagem à execução de uma API em contêiner",
+   "summary": "O ECR guarda a imagem da API. O ECS controla o número de tarefas, e o Fargate fornece a capacidade para executá-las.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "build",
+     "resources/app",
+     "Pipeline de build",
+     "Imagem da API"
+    ],
+    [
+     "ecs",
+     "services/ecs",
+     "Amazon ECS",
+     "Serviço com duas tarefas"
+    ],
+    [
+     "registry",
+     "services/ecr",
+     "Amazon ECR",
+     "Repositório privado"
+    ],
+    [
+     "task",
+     "services/fargate",
+     "AWS Fargate",
+     "Tarefa ECS em execução"
+    ]
+   ],
+   "edges": [
+    [
+     "build",
+     "registry",
+     "Publica imagem",
+     "default",
+     false
+    ],
+    [
+     "ecs",
+     "task",
+     "Inicia tarefas",
+     "event",
+     false
+    ],
+    [
+     "task",
+     "registry",
+     "Baixa imagem",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja quer publicar versões de sua API de estoque e manter duas cópias em execução sem administrar um conjunto de máquinas virtuais.",
+    "steps": [
+     "O pipeline constrói a imagem e publica uma versão identificável no repositório privado do ECR.",
+     "A definição de tarefa ECS aponta para a imagem e descreve CPU, memória e permissões. O serviço ECS mantém a quantidade de tarefas desejada.",
+     "Cada tarefa executada no Fargate baixa a imagem do ECR usando as permissões e a conectividade configuradas."
+    ],
+    "result": "A equipe publica a API a partir de uma imagem reutilizável e o ECS mantém as tarefas em execução sobre a capacidade do Fargate.",
+    "limits": [
+     "O ECR armazena imagens. A equipe ainda precisa configurar acesso à imagem, rede e permissões para executar as tarefas.",
+     "O fluxo omite o balanceador e o caminho das requisições para destacar a implantação."
+    ],
+    "sources": [
+     {
+      "label": "Repositórios do Amazon ECR",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html"
+     },
+     {
+      "label": "Tarefas e serviços do Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html"
+     },
+     {
+      "label": "AWS Fargate para Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html"
+     }
+    ]
+   },
+   "focus": {
+    "ecr": "O repositório armazena a imagem versionada que as tarefas baixam ao iniciar.",
+    "ecs": "O serviço ECS mantém duas tarefas da API e inicia uma substituta se uma delas falhar.",
+    "fargate": "O Fargate executa as tarefas solicitadas pelo ECS com CPU e memória definidas pela equipe."
+   }
+  },
+  "eks": {
+   "title": "Implantação de uma aplicação em Kubernetes",
+   "summary": "A equipe declara quantos Pods quer executar. O plano de controle Kubernetes no EKS agenda os Pods em nós de trabalho.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "eks",
+     "services/eks",
+     "Amazon EKS",
+     "Plano de controle"
+    ],
+    [
+     "team",
+     "resources/document",
+     "Equipe Kubernetes",
+     "Manifesto Deployment"
+    ],
+    [
+     "workers",
+     "resources/instance",
+     "Nós de trabalho",
+     "Pods em EC2"
+    ]
+   ],
+   "edges": [
+    [
+     "eks",
+     "workers",
+     "Agenda Pods",
+     "event",
+     false
+    ],
+    [
+     "team",
+     "eks",
+     "Aplica manifesto",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma equipe já usa manifests Kubernetes e quer manter duas cópias da API de agendamento em um cluster gerenciado.",
+    "steps": [
+     "A equipe aplica um manifesto Deployment que indica a imagem e o número desejado de réplicas.",
+     "O Amazon EKS gerencia o plano de controle Kubernetes. Os controladores criam os Pods e o agendador escolhe um nó para cada um.",
+     "Os nós de trabalho executam os contêineres dos Pods. Neste cenário, a equipe disponibiliza os nós por meio de um grupo de nós gerenciado em EC2."
+    ],
+    "result": "A aplicação roda em Kubernetes na AWS e a equipe reutiliza seus manifests.",
+    "limits": [
+     "A modalidade de computação define o que a AWS gerencia nos nós. O desenho mostra um grupo gerenciado em EC2.",
+     "Duas réplicas podem ser agendadas no mesmo nó se nenhuma regra de distribuição for definida."
+    ],
+    "sources": [
+     {
+      "label": "Primeiros passos do Amazon EKS com grupo de nós gerenciado",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/getting-started-console.html"
+     },
+     {
+      "label": "Grupos de nós gerenciados do Amazon EKS",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "fargate": {
+   "title": "Da imagem à execução de uma API em contêiner",
+   "summary": "O ECR guarda a imagem da API. O ECS controla o número de tarefas, e o Fargate fornece a capacidade para executá-las.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "build",
+     "resources/app",
+     "Pipeline de build",
+     "Imagem da API"
+    ],
+    [
+     "ecs",
+     "services/ecs",
+     "Amazon ECS",
+     "Serviço com duas tarefas"
+    ],
+    [
+     "registry",
+     "services/ecr",
+     "Amazon ECR",
+     "Repositório privado"
+    ],
+    [
+     "task",
+     "services/fargate",
+     "AWS Fargate",
+     "Tarefa ECS em execução"
+    ]
+   ],
+   "edges": [
+    [
+     "build",
+     "registry",
+     "Publica imagem",
+     "default",
+     false
+    ],
+    [
+     "ecs",
+     "task",
+     "Inicia tarefas",
+     "event",
+     false
+    ],
+    [
+     "task",
+     "registry",
+     "Baixa imagem",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma loja quer publicar versões de sua API de estoque e manter duas cópias em execução sem administrar um conjunto de máquinas virtuais.",
+    "steps": [
+     "O pipeline constrói a imagem e publica uma versão identificável no repositório privado do ECR.",
+     "A definição de tarefa ECS aponta para a imagem e descreve CPU, memória e permissões. O serviço ECS mantém a quantidade de tarefas desejada.",
+     "Cada tarefa executada no Fargate baixa a imagem do ECR usando as permissões e a conectividade configuradas."
+    ],
+    "result": "A equipe publica a API a partir de uma imagem reutilizável e o ECS mantém as tarefas em execução sobre a capacidade do Fargate.",
+    "limits": [
+     "O ECR armazena imagens. A equipe ainda precisa configurar acesso à imagem, rede e permissões para executar as tarefas.",
+     "O fluxo omite o balanceador e o caminho das requisições para destacar a implantação."
+    ],
+    "sources": [
+     {
+      "label": "Repositórios do Amazon ECR",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html"
+     },
+     {
+      "label": "Tarefas e serviços do Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html"
+     },
+     {
+      "label": "AWS Fargate para Amazon ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html"
+     }
+    ]
+   },
+   "focus": {
+    "ecr": "O repositório armazena a imagem versionada que as tarefas baixam ao iniciar.",
+    "ecs": "O serviço ECS mantém duas tarefas da API e inicia uma substituta se uma delas falhar.",
+    "fargate": "O Fargate executa as tarefas solicitadas pelo ECS com CPU e memória definidas pela equipe."
+   }
+  },
+  "elasticache": {
+   "title": "Cache de leitura para um catálogo de produtos",
+   "summary": "A aplicação consulta o ElastiCache antes de ir ao banco de dados. Se a chave faltar ou expirar, a aplicação lê o valor do banco e preenche o cache.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "API da loja",
+     "Consulta a ficha do item"
+    ],
+    [
+     "cache",
+     "services/elasticache",
+     "Amazon ElastiCache",
+     "Cache em memória"
+    ],
+    [
+     "db",
+     "services/rds",
+     "Banco no Amazon RDS",
+     "Fonte dos dados"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "cache",
+     "Consulta ou preenche",
+     "default",
+     true
+    ],
+    [
+     "app",
+     "db",
+     "Se a chave faltar",
+     "event",
+     true
+    ]
+   ],
+   "groups": [
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Durante uma promoção, várias pessoas consultam os mesmos produtos. A loja quer reduzir o número de leituras repetidas no banco.",
+    "steps": [
+     "A API consulta o cache usando o identificador do produto. Se achar a chave, usa o valor já carregado em memória.",
+     "Se a chave faltar ou tiver expirado, a API busca o dado no Amazon RDS, responde à consulta e preenche o cache com um tempo de expiração.",
+     "A próxima consulta à mesma chave pode ser atendida em memória enquanto a entrada estiver disponível."
+    ],
+    "result": "Consultas repetidas deixam de ocupar o banco com a mesma frequência.",
+    "limits": [
+     "Neste padrão, a aplicação faz a leitura do banco e atualiza o cache. O ElastiCache não busca os registros do RDS sozinho.",
+     "O tempo de expiração equilibra a atualidade dos dados e a taxa de acertos no cache. As entradas também podem ser removidas antes de expirar."
+    ],
+    "sources": [
+     {
+      "label": "Estratégias de cache e carregamento sob demanda",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "aurora": {
+   "title": "Escrita e leitura com o mesmo volume do Aurora",
+   "summary": "A API envia as gravações à instância primária e as consultas de relatório a uma réplica Aurora. Ambas acessam o volume do cluster.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "API da loja",
+     "Pedidos e relatórios"
+    ],
+    [
+     "reader",
+     "services/aurora",
+     "Réplica Aurora",
+     "Somente leitura"
+    ],
+    [
+     "volume",
+     "resources/instance-store",
+     "Volume do cluster",
+     "Dados em múltiplas AZs"
+    ],
+    [
+     "writer",
+     "services/aurora",
+     "Aurora primária",
+     "Leituras e gravações"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "reader",
+     "Consulta",
+     "default",
+     false
+    ],
+    [
+     "app",
+     "writer",
+     "Grava",
+     "default",
+     false
+    ],
+    [
+     "reader",
+     "volume",
+     "Lê do volume",
+     "default",
+     false
+    ],
+    [
+     "writer",
+     "volume",
+     "Grava no volume",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Região AWS",
+    "Zona de Disponibilidade A",
+    "Zona de Disponibilidade B"
+   ],
+   "lesson": {
+    "scenario": "Uma loja precisa registrar pedidos sem sobrecarregar a instância principal com os relatórios de vendas.",
+    "steps": [
+     "A aplicação usa o endpoint do cluster para gravar os pedidos na instância primária.",
+     "Os relatórios usam o endpoint de leitura para consultar a réplica Aurora em outra Zona de Disponibilidade.",
+     "O volume do cluster distribui os dados em várias zonas. A instância primária e a réplica acessam esse mesmo volume."
+    ],
+    "result": "A réplica atende às leituras do relatório e pode ser promovida em caso de falha da instância primária.",
+    "limits": [
+     "A réplica só aceita gravações depois de promovida. Trocas de instância podem interromper conexões brevemente.",
+     "O armazenamento em múltiplas zonas continua presente mesmo em clusters Aurora com uma única instância. A troca para uma réplica exige uma réplica configurada."
+    ],
+    "sources": [
+     {
+      "label": "Clusters e volume do Amazon Aurora",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html"
+     },
+     {
+      "label": "Endpoints de conexão do Aurora",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "documentdb": {
+   "title": "Catálogo com documentos de formatos diferentes",
+   "summary": "A API grava descrições em uma mesma coleção do DocumentDB. Cada tipo de produto mantém os atributos que fazem sentido para ele.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "API de catálogo",
+     "Driver MongoDB"
+    ],
+    [
+     "book",
+     "resources/document",
+     "Documento de livro",
+     "Autor e ISBN"
+    ],
+    [
+     "catalog",
+     "services/documentdb",
+     "Amazon DocumentDB",
+     "Coleção de produtos"
+    ],
+    [
+     "coat",
+     "resources/document",
+     "Documento de roupa",
+     "Tecido e tamanho"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "catalog",
+     "Grava e consulta",
+     "default",
+     true
+    ],
+    [
+     "catalog",
+     "book",
+     "",
+     "default",
+     false
+    ],
+    [
+     "catalog",
+     "coat",
+     "Campos próprios",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Coleção de produtos"
+   ],
+   "lesson": {
+    "scenario": "Um marketplace vende livros e roupas. A API do catálogo precisa registrar atributos diferentes para cada tipo de mercadoria.",
+    "steps": [
+     "A API usa um driver MongoDB compatível para enviar os produtos ao DocumentDB.",
+     "O banco guarda um documento por produto na coleção. Os livros têm autor e ISBN, enquanto as roupas têm tecido e tamanho.",
+     "A API consulta a coleção usando os campos relevantes para a página ou o filtro desejado."
+    ],
+    "result": "A mesma coleção aceita produtos com atributos diferentes, mantendo os dados de cada item juntos.",
+    "limits": [
+     "A compatibilidade com MongoDB varia conforme a versão de API e o comando. Antes de migrar, confira as operações e os índices utilizados.",
+     "A aplicação ainda precisa definir regras para os campos de que depende, mesmo com documentos de formatos diferentes."
+    ],
+    "sources": [
+     {
+      "label": "Amazon DocumentDB com compatibilidade com MongoDB",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/what-is.html"
+     },
+     {
+      "label": "Operações e tipos de dados compatíveis",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/mongo-apis.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "neptune": {
+   "title": "Relações entre contas e dispositivos em um grafo",
+   "summary": "No Neptune, contas e dispositivos são vértices, e as relações de uso são arestas. A equipe consulta o grafo para localizar contas ligadas ao mesmo dispositivo.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "a",
+     "resources/client",
+     "Conta A",
+     "Vértice"
+    ],
+    [
+     "analyst",
+     "resources/users",
+     "Equipe antifraude",
+     "Investiga novas contas"
+    ],
+    [
+     "b",
+     "resources/client",
+     "Conta B",
+     "Vértice"
+    ],
+    [
+     "db",
+     "services/neptune",
+     "Amazon Neptune",
+     "Banco de grafos"
+    ],
+    [
+     "device",
+     "resources/app",
+     "Dispositivo X",
+     "Vértice"
+    ]
+   ],
+   "edges": [
+    [
+     "a",
+     "device",
+     "Usa",
+     "default",
+     false
+    ],
+    [
+     "analyst",
+     "db",
+     "Consulta o grafo",
+     "event",
+     false
+    ],
+    [
+     "b",
+     "device",
+     "Usa",
+     "default",
+     false
+    ],
+    [
+     "db",
+     "device",
+     "Encontra o vínculo",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Trecho do grafo"
+   ],
+   "lesson": {
+    "scenario": "Uma fintech investiga contas recém-criadas que podem compartilhar o mesmo dispositivo de acesso.",
+    "steps": [
+     "A aplicação registra contas e dispositivos como vértices, ligados por arestas que indicam o uso de um dispositivo por uma conta.",
+     "Ao receber um alerta sobre uma conta, a equipe consulta o Neptune para seguir as conexões pelo dispositivo e encontrar outras contas relacionadas.",
+     "A equipe cruza os vínculos encontrados com outros sinais para decidir se o caso precisa de investigação."
+    ],
+    "result": "A equipe consegue descobrir relações indiretas a partir dos dados registrados no grafo.",
+    "limits": [
+     "Um dispositivo compartilhado é um sinal que precisa de contexto. Ele também pode pertencer a uma família ou a um local público.",
+     "O grafo reflete os vínculos que a aplicação coletou e conseguiu registrar."
+    ],
+    "sources": [
+     {
+      "label": "Banco de grafos Amazon Neptune",
+      "url": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "backup": {
+   "title": "Do plano de backup à restauração de uma cópia",
+   "summary": "O plano do AWS Backup protege recursos selecionados. Um ponto de recuperação no cofre permite restaurar uma cópia quando necessário.",
+   "type": "process",
+   "nodes": [
+    [
+     "backup",
+     "services/backup",
+     "AWS Backup",
+     "Agenda e retenção"
+    ],
+    [
+     "restore",
+     "resources/efs-file-system",
+     "Cópia restaurada",
+     "Novo sistema de arquivos"
+    ],
+    [
+     "source",
+     "resources/efs-file-system",
+     "Sistema de arquivos EFS",
+     "Recurso protegido"
+    ],
+    [
+     "vault",
+     "resources/document",
+     "Cofre de backup",
+     "Pontos de recuperação"
+    ]
+   ],
+   "edges": [
+    [
+     "backup",
+     "vault",
+     "Registra ponto",
+     "default",
+     false
+    ],
+    [
+     "source",
+     "backup",
+     "Dados do EFS",
+     "default",
+     false
+    ],
+    [
+     "vault",
+     "restore",
+     "Restaura sob demanda",
+     "event",
+     false
+    ]
+   ],
+   "groups": [
+    "Conta AWS"
+   ],
+   "lesson": {
+    "scenario": "Uma empresa quer recuperar os arquivos de uma pasta no Amazon EFS caso ela seja apagada por engano.",
+    "steps": [
+     "A equipe vincula o sistema de arquivos a um plano do AWS Backup com frequência e retenção definidas.",
+     "O plano executa os trabalhos e salva os pontos de recuperação no cofre.",
+     "Após a exclusão, a equipe seleciona um ponto anterior ao incidente e restaura para um novo sistema de arquivos EFS. Depois, confere os dados na pasta de recuperação antes de copiá-los para o ambiente de trabalho."
+    ],
+    "result": "A equipe recupera a versão dos arquivos registrada no ponto selecionado.",
+    "limits": [
+     "O ponto escolhido contém os dados protegidos na data em que foi criado. Alterações posteriores podem precisar ser refeitas.",
+     "Os recursos e as modalidades de restauração variam. Testes periódicos ajudam a confirmar tempo, permissões e dados recuperáveis."
+    ],
+    "sources": [
+     {
+      "label": "Planos, cofres e recursos do AWS Backup",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+     },
+     {
+      "label": "Restauração de sistemas de arquivos Amazon EFS",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-efs.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "storage-gateway": {
+   "title": "Arquivos de um escritório armazenados como objetos no S3",
+   "summary": "Uma aplicação local usa um compartilhamento NFS. O S3 File Gateway mantém cache local e transfere os arquivos ao bucket como objetos.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "app",
+     "resources/app",
+     "Aplicação local",
+     "Gera arquivos de projeto"
+    ],
+    [
+     "bucket",
+     "resources/s3-bucket",
+     "Bucket Amazon S3",
+     "Objetos do projeto"
+    ],
+    [
+     "gateway",
+     "services/storage-gateway",
+     "S3 File Gateway",
+     "Compartilhamento e cache"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "gateway",
+     "Arquivos via NFS",
+     "default",
+     true
+    ],
+    [
+     "gateway",
+     "bucket",
+     "Objetos",
+     "default",
+     true
+    ]
+   ],
+   "groups": [
+    "Escritório",
+    "Região AWS"
+   ],
+   "lesson": {
+    "scenario": "Um escritório de engenharia quer guardar projetos no S3 sem reescrever a aplicação que usa um compartilhamento de arquivos NFS.",
+    "steps": [
+     "A aplicação monta o compartilhamento NFS exposto pelo S3 File Gateway na rede do escritório.",
+     "O gateway usa o cache local e envia o conteúdo ao bucket como objetos.",
+     "Ao abrir um arquivo, o gateway pode atendê-lo pelo cache local ou recuperar seu conteúdo do S3."
+    ],
+    "result": "A aplicação continua trabalhando com arquivos, enquanto o bucket passa a armazenar os dados como objetos.",
+    "limits": [
+     "A gravação no S3 é assíncrona. Para um processo que dependa do objeto recém-gravado, aguarde a confirmação do envio.",
+     "Este exemplo usa S3 File Gateway com NFS. A modalidade também oferece SMB e tem características diferentes dos gateways de fita ou volume."
+    ],
+    "sources": [
+     {
+      "label": "S3 File Gateway, compartilhamentos e cache",
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "fsx": {
+   "title": "Compartilhamento de arquivos gerenciado para aplicações Windows",
+   "summary": "Dois servidores Windows usam o mesmo compartilhamento SMB no FSx for Windows File Server. O sistema de arquivos faz parte do domínio Microsoft Active Directory.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "ad",
+     "services/directory-service",
+     "Microsoft AD",
+     "Domínio gerenciado"
+    ],
+    [
+     "app",
+     "resources/instance",
+     "Servidor da folha",
+     "Aplicação Windows"
+    ],
+    [
+     "fsx",
+     "services/fsx",
+     "Amazon FSx for Windows",
+     "Compartilhamento SMB"
+    ],
+    [
+     "report",
+     "resources/instance",
+     "Servidor de relatórios",
+     "Aplicação Windows"
+    ]
+   ],
+   "edges": [
+    [
+     "app",
+     "fsx",
+     "SMB",
+     "default",
+     true
+    ],
+    [
+     "fsx",
+     "ad",
+     "Ingressa no domínio",
+     "event",
+     false
+    ],
+    [
+     "report",
+     "fsx",
+     "SMB",
+     "default",
+     true
+    ]
+   ],
+   "groups": [
+    "VPC da empresa"
+   ],
+   "lesson": {
+    "scenario": "Uma empresa migra duas aplicações Windows para a AWS e quer que ambas continuem lendo e gravando arquivos da folha de pagamento com permissões do domínio.",
+    "steps": [
+     "A empresa cria um FSx for Windows File Server e integra o sistema de arquivos ao domínio Microsoft Active Directory.",
+     "As instâncias Windows com acesso à rede montam o mesmo compartilhamento via SMB.",
+     "As permissões do compartilhamento e as ACLs dos arquivos controlam quais identidades do domínio podem ler e gravar."
+    ],
+    "result": "As aplicações compartilham os arquivos no armazenamento gerenciado com as permissões do ambiente Windows.",
+    "limits": [
+     "O cenário usa FSx for Windows File Server. O protocolo e a integração de identidade podem ser diferentes em outras opções do Amazon FSx.",
+     "As aplicações dependem de conectividade ao compartilhamento e ao domínio, além das permissões corretas."
+    ],
+    "sources": [
+     {
+      "label": "FSx for Windows File Server e acesso SMB",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html"
+     },
+     {
+      "label": "Integração do FSx com Active Directory",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/fsx-aws-managed-ad.html"
+     }
+    ]
+   },
+   "focus": null
+  },
+  "elastic-disaster-recovery": {
+   "title": "Replicação de um servidor e retomada na AWS",
+   "summary": "O Elastic Disaster Recovery mantém os discos do servidor replicados na AWS. A equipe inicia uma instância de recuperação durante um teste ou incidente.",
+   "type": "architecture",
+   "nodes": [
+    [
+     "drs",
+     "services/elastic-disaster-recovery",
+     "AWS DRS",
+     "Teste ou recuperação"
+    ],
+    [
+     "recovery",
+     "resources/instance",
+     "Instância EC2",
+     "Servidor recuperado"
+    ],
+    [
+     "source",
+     "resources/instance",
+     "Servidor de pedidos",
+     "Agente de replicação"
+    ],
+    [
+     "staging",
+     "services/ebs",
+     "Área de preparação",
+     "Discos replicados no EBS"
+    ]
+   ],
+   "edges": [
+    [
+     "drs",
+     "recovery",
+     "Lança sob demanda",
+     "event",
+     false
+    ],
+    [
+     "source",
+     "staging",
+     "Replica blocos",
+     "replication",
+     false
+    ],
+    [
+     "staging",
+     "recovery",
+     "Ponto de recuperação",
+     "replication",
+     false
+    ]
+   ],
+   "groups": [
+    "Ambiente local",
+    "Rede de recuperação",
+    "Região AWS de recuperação",
+    "Sub-rede de replicação"
+   ],
+   "lesson": {
+    "scenario": "Uma distribuidora precisa retomar seu servidor local de pedidos na AWS se o escritório ficar indisponível.",
+    "steps": [
+     "O agente no servidor de origem replica continuamente os blocos dos discos para a área de preparação na região escolhida.",
+     "A equipe monitora a replicação e testa lançamentos em uma rede separada para verificar se a aplicação consegue voltar a funcionar.",
+     "Em um incidente, a equipe usa o Elastic Disaster Recovery para lançar uma instância EC2 com o estado mais recente disponível ou com um ponto anterior. Após as verificações, direciona o tráfego para o ambiente recuperado."
+    ],
+    "result": "A aplicação pode voltar a operar na AWS usando a imagem recuperada do servidor de origem.",
+    "limits": [
+     "A replicação contínua reduz a perda potencial de dados. Conectividade, atraso de replicação e testes influenciam os tempos reais de retomada.",
+     "A equipe ainda precisa validar dependências, credenciais e rotas. O desenho omite a troca de tráfego e o retorno ao ambiente original."
+    ],
+    "sources": [
+     {
+      "label": "Replicação, simulações e recuperação com AWS DRS",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html"
+     },
+     {
+      "label": "Lançamento de instâncias de recuperação",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/failback-preparing-failover.html"
+     }
+    ]
+   },
+   "focus": null
+  }
+ },
+ "comparisons": {
+  "computacao-elastica": {
+   "title": "Quem executa a aplicação?",
+   "summary": "A máquina virtual dá controle do sistema convidado. Lambda executa uma função por invocação, Fargate fornece computação para contêineres e Beanstalk gerencia o ambiente de uma aplicação.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "ec2-client",
+     "resources/client",
+     "Usuário",
+     "Acessa a aplicação"
+    ],
+    [
+     "ec2-ec2",
+     "services/ec2",
+     "Amazon EC2",
+     "Equipe administra o SO"
+    ],
+    [
+     "elastic-beanstalk-ec2",
+     "services/ec2",
+     "Ambiente com EC2",
+     "Executa a aplicação"
+    ],
+    [
+     "elastic-beanstalk-elastic-beanstalk",
+     "services/elastic-beanstalk",
+     "Elastic Beanstalk",
+     "Publica o pacote"
+    ],
+    [
+     "fargate-ecs",
+     "services/ecs",
+     "Amazon ECS ou EKS",
+     "Orquestra os contêineres"
+    ],
+    [
+     "fargate-fargate",
+     "services/fargate",
+     "AWS Fargate",
+     "Executa tarefa ou pod"
+    ],
+    [
+     "lambda-app",
+     "resources/app",
+     "Origem do evento",
+     "Requisição ou evento"
+    ],
+    [
+     "lambda-lambda",
+     "services/lambda",
+     "AWS Lambda",
+     "Executa a função"
+    ]
+   ],
+   "edges": [
+    [
+     "ec2-client",
+     "ec2-ec2",
+     "HTTP",
+     "default",
+     false
+    ],
+    [
+     "elastic-beanstalk-elastic-beanstalk",
+     "elastic-beanstalk-ec2",
+     "Provisiona",
+     "event",
+     false
+    ],
+    [
+     "fargate-ecs",
+     "fargate-fargate",
+     "Agenda",
+     "default",
+     false
+    ],
+    [
+     "lambda-app",
+     "lambda-lambda",
+     "Invoca",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Elastic Beanstalk",
+    "AWS Fargate",
+    "AWS Lambda",
+    "Amazon EC2"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "armazenamento-aws": {
+   "title": "Objetos, blocos e arquivos no percurso do dado",
+   "summary": "O S3 recebe operações de objeto, o EBS expõe um volume para a instância e o EFS oferece arquivos compartilhados para clientes NFS. O armazenamento local pertence ao host da instância.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "ebs-ebs",
+     "services/ebs",
+     "Volume Amazon EBS",
+     "Blocos na mesma AZ"
+    ],
+    [
+     "ebs-instance",
+     "resources/instance",
+     "Instância EC2",
+     "Sistema operacional"
+    ],
+    [
+     "efs-efs",
+     "services/efs",
+     "Sistema Amazon EFS",
+     "Arquivos compartilhados"
+    ],
+    [
+     "efs-instance",
+     "resources/instance",
+     "EC2 A",
+     ""
+    ],
+    [
+     "efs-instance-b",
+     "resources/instance",
+     "EC2 B",
+     ""
+    ],
+    [
+     "instance-store-instance",
+     "resources/instance",
+     "Instância EC2",
+     "Aplicação temporária"
+    ],
+    [
+     "instance-store-instance-store",
+     "resources/instance-store",
+     "Disco do host",
+     "Dados efêmeros"
+    ],
+    [
+     "s3-app",
+     "resources/app",
+     "Aplicação",
+     "Identifica a chave"
+    ],
+    [
+     "s3-s3-bucket",
+     "resources/s3-bucket",
+     "Bucket Amazon S3",
+     "Objeto e metadados"
+    ]
+   ],
+   "edges": [
+    [
+     "ebs-instance",
+     "ebs-ebs",
+     "Volume anexado",
+     "default",
+     false
+    ],
+    [
+     "efs-instance",
+     "efs-efs",
+     "NFS",
+     "default",
+     false
+    ],
+    [
+     "efs-instance-b",
+     "efs-efs",
+     "NFS",
+     "default",
+     false
+    ],
+    [
+     "instance-store-instance",
+     "instance-store-instance-store",
+     "Acesso local",
+     "default",
+     false
+    ],
+    [
+     "s3-app",
+     "s3-s3-bucket",
+     "PUT / GET",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Amazon EBS",
+    "Amazon EFS",
+    "Amazon S3",
+    "EC2 Instance Store"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "mensageria-e-eventos": {
+   "title": "Distribuição, consumo e roteamento",
+   "summary": "O SNS envia a cada inscrição, o SQS mantém trabalho para consumo e o EventBridge usa regras sobre eventos. Step Functions coordena as etapas de um workflow.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "eventbridge-eventbridge",
+     "services/eventbridge",
+     "Amazon EventBridge",
+     "Barramento e regras"
+    ],
+    [
+     "eventbridge-lambda",
+     "services/lambda",
+     "Função",
+     ""
+    ],
+    [
+     "eventbridge-queue",
+     "resources/queue",
+     "Fila",
+     ""
+    ],
+    [
+     "sns-queue",
+     "resources/queue",
+     "Fila A",
+     ""
+    ],
+    [
+     "sns-queue-b",
+     "resources/queue",
+     "Fila B",
+     ""
+    ],
+    [
+     "sns-sns",
+     "services/sns",
+     "Tópico Amazon SNS",
+     "Recebe a publicação"
+    ],
+    [
+     "sqs-lambda",
+     "services/lambda",
+     "Consumidor Lambda",
+     "Consulta a fila"
+    ],
+    [
+     "sqs-queue",
+     "resources/queue",
+     "Fila Amazon SQS",
+     "Retém mensagens"
+    ],
+    [
+     "step-functions-lambda",
+     "services/lambda",
+     "Tarefa Lambda",
+     "Retorna o resultado"
+    ],
+    [
+     "step-functions-step-functions",
+     "services/step-functions",
+     "Step Functions",
+     "Mantém estado"
+    ]
+   ],
+   "edges": [
+    [
+     "eventbridge-eventbridge",
+     "eventbridge-lambda",
+     "Filtra",
+     "default",
+     false
+    ],
+    [
+     "eventbridge-eventbridge",
+     "eventbridge-queue",
+     "Filtra",
+     "default",
+     false
+    ],
+    [
+     "sns-sns",
+     "sns-queue",
+     "Envia",
+     "default",
+     false
+    ],
+    [
+     "sns-sns",
+     "sns-queue-b",
+     "Envia",
+     "default",
+     false
+    ],
+    [
+     "sqs-queue",
+     "sqs-lambda",
+     "Entrega do lote",
+     "default",
+     false
+    ],
+    [
+     "step-functions-step-functions",
+     "step-functions-lambda",
+     "Orquestra",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Step Functions",
+    "Amazon EventBridge",
+    "Amazon SNS",
+    "Amazon SQS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "cloudwatch-cloudtrail-config-x-ray": {
+   "title": "O que cada ferramenta observa",
+   "summary": "Métricas, chamadas de API, mudanças de configuração e rastros distribuídos respondem a perguntas diferentes sobre a mesma aplicação.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "cloudtrail-cloudtrail",
+     "services/cloudtrail",
+     "AWS CloudTrail",
+     "Registra ações"
+    ],
+    [
+     "cloudtrail-users",
+     "resources/users",
+     "Usuário ou função",
+     "Chamadas de API"
+    ],
+    [
+     "cloudwatch-app",
+     "resources/app",
+     "Aplicação e recursos",
+     "Métricas e logs"
+    ],
+    [
+     "cloudwatch-cloudwatch",
+     "services/cloudwatch",
+     "Amazon CloudWatch",
+     "Painel e alarmes"
+    ],
+    [
+     "config-config",
+     "services/config",
+     "AWS Config",
+     "Histórico e regras"
+    ],
+    [
+     "config-instance",
+     "resources/instance",
+     "Recurso AWS",
+     "Configuração"
+    ],
+    [
+     "x-ray-app",
+     "resources/app",
+     "Requisição",
+     "Passa por serviços"
+    ],
+    [
+     "x-ray-x-ray",
+     "services/x-ray",
+     "AWS X-Ray",
+     "Rastro distribuído"
+    ]
+   ],
+   "edges": [
+    [
+     "cloudtrail-users",
+     "cloudtrail-cloudtrail",
+     "Eventos",
+     "default",
+     false
+    ],
+    [
+     "cloudwatch-app",
+     "cloudwatch-cloudwatch",
+     "Coleta",
+     "default",
+     false
+    ],
+    [
+     "config-instance",
+     "config-config",
+     "Avalia",
+     "event",
+     false
+    ],
+    [
+     "x-ray-app",
+     "x-ray-x-ray",
+     "Segmentos",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS CloudTrail",
+    "AWS Config",
+    "AWS X-Ray",
+    "Amazon CloudWatch"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "guardduty-inspector-macie-security-hub": {
+   "title": "De onde vem cada descoberta de segurança?",
+   "summary": "GuardDuty procura sinais de ameaças, Inspector encontra vulnerabilidades e Macie descobre dados sensíveis no S3. Security Hub reúne e prioriza sinais de diferentes origens.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "guardduty-guardduty",
+     "services/guardduty",
+     "Amazon GuardDuty",
+     "Achados de ameaças"
+    ],
+    [
+     "guardduty-logs",
+     "resources/logs",
+     "Sinais da conta",
+     "Atividade e telemetria"
+    ],
+    [
+     "inspector-inspector",
+     "services/inspector",
+     "Amazon Inspector",
+     "Vulnerabilidades"
+    ],
+    [
+     "inspector-instance",
+     "resources/instance",
+     "Cargas de trabalho",
+     "EC2, ECR e Lambda"
+    ],
+    [
+     "macie-macie",
+     "services/macie",
+     "Amazon Macie",
+     "Dados sensíveis e risco"
+    ],
+    [
+     "macie-s3-bucket",
+     "resources/s3-bucket",
+     "Buckets e objetos S3",
+     "Dados armazenados"
+    ],
+    [
+     "security-hub-logs",
+     "resources/logs",
+     "Achados integrados",
+     "Sinais de várias fontes"
+    ],
+    [
+     "security-hub-security-hub",
+     "services/security-hub",
+     "AWS Security Hub",
+     "Correlaciona exposições"
+    ]
+   ],
+   "edges": [
+    [
+     "guardduty-logs",
+     "guardduty-guardduty",
+     "Analisa",
+     "default",
+     false
+    ],
+    [
+     "inspector-instance",
+     "inspector-inspector",
+     "Avalia",
+     "default",
+     false
+    ],
+    [
+     "macie-s3-bucket",
+     "macie-macie",
+     "Inspeciona",
+     "default",
+     false
+    ],
+    [
+     "security-hub-logs",
+     "security-hub-security-hub",
+     "Prioriza",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Security Hub",
+    "Amazon GuardDuty",
+    "Amazon Inspector",
+    "Amazon Macie"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "containers-na-aws": {
+   "title": "Orquestrar, executar e distribuir imagens",
+   "summary": "ECS organiza tarefas, EKS organiza workloads Kubernetes, Fargate é computação para executar contêineres e ECR é o repositório das imagens.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "ecr-app",
+     "resources/app",
+     "Runtime",
+     "Baixa a imagem"
+    ],
+    [
+     "ecr-ecr",
+     "services/ecr",
+     "Repositório ECR",
+     "Armazena a imagem"
+    ],
+    [
+     "ecs-app",
+     "resources/app",
+     "Tarefa ECS",
+     "Contêiner em execução"
+    ],
+    [
+     "ecs-ecs",
+     "services/ecs",
+     "Serviço Amazon ECS",
+     "Configura as tarefas"
+    ],
+    [
+     "eks-app",
+     "resources/app",
+     "Pod",
+     "Workload Kubernetes"
+    ],
+    [
+     "eks-eks",
+     "services/eks",
+     "Cluster Amazon EKS",
+     "Plano Kubernetes"
+    ],
+    [
+     "fargate-ecs",
+     "services/ecs",
+     "Amazon ECS ou EKS",
+     "Orquestra a execução"
+    ],
+    [
+     "fargate-fargate",
+     "services/fargate",
+     "AWS Fargate",
+     "Fornece computação"
+    ]
+   ],
+   "edges": [
+    [
+     "ecr-ecr",
+     "ecr-app",
+     "Entrega imagem",
+     "default",
+     false
+    ],
+    [
+     "ecs-ecs",
+     "ecs-app",
+     "Agenda",
+     "default",
+     false
+    ],
+    [
+     "eks-eks",
+     "eks-app",
+     "Agenda",
+     "default",
+     false
+    ],
+    [
+     "fargate-ecs",
+     "fargate-fargate",
+     "Executa em",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Fargate",
+    "Amazon ECR",
+    "Amazon ECS",
+    "Amazon EKS"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "iam-cognito-identity-center": {
+   "title": "Quem entra e o que recebe?",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "cognito-cognito",
+     "services/cognito",
+     "Amazon Cognito",
+     "User pool"
+    ],
+    [
+     "cognito-document",
+     "resources/document",
+     "Tokens da aplicação",
+     "Sessão do cliente"
+    ],
+    [
+     "cognito-users",
+     "resources/users",
+     "Cliente do aplicativo",
+     "Usuário final"
+    ],
+    [
+     "iam-app",
+     "resources/app",
+     "Aplicação em EC2",
+     "Identidade da carga"
+    ],
+    [
+     "iam-document",
+     "resources/document",
+     "Sessão temporária",
+     "Acesso à API autorizada"
+    ],
+    [
+     "iam-iam-role",
+     "resources/iam-role",
+     "Função do IAM",
+     "Permissões e confiança"
+    ],
+    [
+     "iam-identity-center-app",
+     "resources/app",
+     "Conta AWS",
+     "Acesso conforme a função"
+    ],
+    [
+     "iam-identity-center-iam-identity-center",
+     "services/iam-identity-center",
+     "IAM Identity Center",
+     "Acesso centralizado"
+    ],
+    [
+     "iam-identity-center-users",
+     "resources/users",
+     "Equipe da empresa",
+     "Força de trabalho"
+    ]
+   ],
+   "edges": [
+    [
+     "cognito-cognito",
+     "cognito-document",
+     "Retorna tokens",
+     "default",
+     false
+    ],
+    [
+     "cognito-users",
+     "cognito-cognito",
+     "Faz login",
+     "default",
+     false
+    ],
+    [
+     "iam-app",
+     "iam-iam-role",
+     "Usa a função",
+     "default",
+     false
+    ],
+    [
+     "iam-iam-role",
+     "iam-document",
+     "Recebe credenciais",
+     "default",
+     false
+    ],
+    [
+     "iam-identity-center-iam-identity-center",
+     "iam-identity-center-app",
+     "Usa acesso atribuído",
+     "default",
+     false
+    ],
+    [
+     "iam-identity-center-users",
+     "iam-identity-center-iam-identity-center",
+     "Entra pelo portal",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS IAM",
+    "AWS IAM Identity Center",
+    "Amazon Cognito"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "privatelink-transit-gateway-peering": {
+   "title": "Qual alcance a conexão precisa ter?",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "privatelink-app",
+     "resources/app",
+     "VPC consumidora",
+     "Aplicação cliente"
+    ],
+    [
+     "privatelink-client",
+     "resources/client",
+     "Serviço exposto",
+     "Destino específico"
+    ],
+    [
+     "privatelink-privatelink",
+     "services/privatelink",
+     "AWS PrivateLink",
+     "Endpoint de interface"
+    ],
+    [
+     "transit-gateway-app",
+     "resources/app",
+     "VPC da aplicação",
+     "Origem"
+    ],
+    [
+     "transit-gateway-client",
+     "resources/client",
+     "VPC de serviços",
+     "Conectada ao hub"
+    ],
+    [
+     "transit-gateway-transit-gateway",
+     "services/transit-gateway",
+     "AWS Transit Gateway",
+     "Hub com tabelas de rotas"
+    ],
+    [
+     "vpc-peering-app",
+     "resources/app",
+     "VPC A",
+     "Faixa de IP própria"
+    ],
+    [
+     "vpc-peering-client",
+     "resources/client",
+     "VPC B",
+     "Faixa de IP distinta"
+    ],
+    [
+     "vpc-peering-vpc-peering",
+     "resources/vpc-peering",
+     "Conexão de peering",
+     "Ligação direta"
+    ]
+   ],
+   "edges": [
+    [
+     "privatelink-app",
+     "privatelink-privatelink",
+     "Acessa IP privado",
+     "default",
+     false
+    ],
+    [
+     "privatelink-privatelink",
+     "privatelink-client",
+     "Entrega a requisição",
+     "default",
+     false
+    ],
+    [
+     "transit-gateway-app",
+     "transit-gateway-transit-gateway",
+     "Rota ao hub",
+     "default",
+     false
+    ],
+    [
+     "transit-gateway-transit-gateway",
+     "transit-gateway-client",
+     "Encaminha ao anexo",
+     "default",
+     false
+    ],
+    [
+     "vpc-peering-app",
+     "vpc-peering-vpc-peering",
+     "Rota ao par",
+     "default",
+     false
+    ],
+    [
+     "vpc-peering-vpc-peering",
+     "vpc-peering-client",
+     "Alcança a VPC B",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS PrivateLink",
+    "AWS Transit Gateway",
+    "VPC Peering"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "analytics-aws": {
+   "title": "Do dado bruto à resposta",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "athena-athena",
+     "services/athena",
+     "Amazon Athena",
+     "Executa a consulta SQL"
+    ],
+    [
+     "athena-document",
+     "resources/document",
+     "Resultado da consulta",
+     "Análise sob demanda"
+    ],
+    [
+     "athena-s3-bucket",
+     "resources/s3-bucket",
+     "Dados no Amazon S3",
+     "Tabela no catálogo"
+    ],
+    [
+     "emr-document",
+     "resources/document",
+     "Dados agregados",
+     "Resultado em lote"
+    ],
+    [
+     "emr-emr",
+     "services/emr",
+     "Amazon EMR",
+     "Executa um job Spark"
+    ],
+    [
+     "emr-s3-bucket",
+     "resources/s3-bucket",
+     "Histórico no S3",
+     "Volume para processar"
+    ],
+    [
+     "glue-curated",
+     "resources/s3-bucket",
+     "Dados tratados",
+     "Parquet no S3"
+    ],
+    [
+     "glue-glue",
+     "services/glue",
+     "AWS Glue",
+     "Job de transformação"
+    ],
+    [
+     "glue-s3-bucket",
+     "resources/s3-bucket",
+     "Dados brutos",
+     "Arquivos no S3"
+    ],
+    [
+     "redshift-app",
+     "resources/app",
+     "Painel de BI",
+     "Indicadores recorrentes"
+    ],
+    [
+     "redshift-document",
+     "resources/document",
+     "Dados de vendas",
+     "Fontes operacionais"
+    ],
+    [
+     "redshift-redshift",
+     "services/redshift",
+     "Amazon Redshift",
+     "Data warehouse"
+    ]
+   ],
+   "edges": [
+    [
+     "athena-athena",
+     "athena-document",
+     "Retorna resultado",
+     "default",
+     false
+    ],
+    [
+     "athena-s3-bucket",
+     "athena-athena",
+     "Lê arquivos",
+     "default",
+     false
+    ],
+    [
+     "emr-emr",
+     "emr-document",
+     "Grava resultado",
+     "default",
+     false
+    ],
+    [
+     "emr-s3-bucket",
+     "emr-emr",
+     "Lê entradas",
+     "default",
+     false
+    ],
+    [
+     "glue-glue",
+     "glue-curated",
+     "Grava resultado",
+     "default",
+     false
+    ],
+    [
+     "glue-s3-bucket",
+     "glue-glue",
+     "Lê dados",
+     "default",
+     false
+    ],
+    [
+     "redshift-document",
+     "redshift-redshift",
+     "Carrega tabelas",
+     "default",
+     false
+    ],
+    [
+     "redshift-redshift",
+     "redshift-app",
+     "Consulta dados",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Glue",
+    "Amazon Athena",
+    "Amazon EMR",
+    "Amazon Redshift"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "direct-connect-vpn": {
+   "title": "Do datacenter à VPC",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "direct-connect-data-center",
+     "resources/data-center",
+     "Datacenter local",
+     "Roteador corporativo"
+    ],
+    [
+     "direct-connect-direct-connect",
+     "services/direct-connect",
+     "AWS Direct Connect",
+     "Interface virtual privada"
+    ],
+    [
+     "direct-connect-vpn-gateway",
+     "resources/vpn-gateway",
+     "Gateway virtual",
+     "Entrada na VPC"
+    ],
+    [
+     "site-to-site-vpn-data-center",
+     "resources/data-center",
+     "Datacenter local",
+     "Dispositivo do cliente"
+    ],
+    [
+     "site-to-site-vpn-vpn-connection",
+     "resources/vpn-connection",
+     "Site-to-Site VPN",
+     "Dois túneis IPsec"
+    ],
+    [
+     "site-to-site-vpn-vpn-gateway",
+     "resources/vpn-gateway",
+     "Gateway virtual",
+     "Entrada na VPC"
+    ]
+   ],
+   "edges": [
+    [
+     "direct-connect-data-center",
+     "direct-connect-direct-connect",
+     "Conexão dedicada",
+     "default",
+     false
+    ],
+    [
+     "direct-connect-direct-connect",
+     "direct-connect-vpn-gateway",
+     "Roteamento BGP",
+     "default",
+     false
+    ],
+    [
+     "site-to-site-vpn-data-center",
+     "site-to-site-vpn-vpn-connection",
+     "Via internet neste caso",
+     "default",
+     false
+    ],
+    [
+     "site-to-site-vpn-vpn-connection",
+     "site-to-site-vpn-vpn-gateway",
+     "Túneis criptografados",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Direct Connect",
+    "AWS Site-to-Site VPN"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "backup-e-recuperacao": {
+   "title": "Recuperar dados ou iniciar servidores de contingência",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "backup-backup",
+     "services/backup",
+     "AWS Backup",
+     "Plano e pontos de backup"
+    ],
+    [
+     "backup-document",
+     "resources/document",
+     "Volume restaurado",
+     "A partir de um ponto"
+    ],
+    [
+     "backup-instance",
+     "resources/instance",
+     "Volume em uso",
+     "Recurso protegido"
+    ],
+    [
+     "elastic-disaster-recovery-app",
+     "resources/app",
+     "Instância recuperada",
+     "Lançada em contingência"
+    ],
+    [
+     "elastic-disaster-recovery-elastic-disaster-recovery",
+     "services/elastic-disaster-recovery",
+     "Disaster Recovery",
+     "Área de staging na AWS"
+    ],
+    [
+     "elastic-disaster-recovery-instance",
+     "resources/instance",
+     "Servidor de origem",
+     "Aplicação em execução"
+    ]
+   ],
+   "edges": [
+    [
+     "backup-backup",
+     "backup-document",
+     "Executa restauração",
+     "default",
+     false
+    ],
+    [
+     "backup-instance",
+     "backup-backup",
+     "Cria cópia agendada",
+     "default",
+     false
+    ],
+    [
+     "elastic-disaster-recovery-elastic-disaster-recovery",
+     "elastic-disaster-recovery-app",
+     "Inicia recuperação",
+     "default",
+     false
+    ],
+    [
+     "elastic-disaster-recovery-instance",
+     "elastic-disaster-recovery-elastic-disaster-recovery",
+     "Replica blocos",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "AWS Backup",
+    "AWS Elastic Disaster Recovery"
+   ],
+   "lesson": null,
+   "focus": null
+  },
+  "texto-fala-e-traducao": {
+   "title": "O que entra e o que sai?",
+   "summary": "Acompanhe o caminho de cada opção selecionada, da origem até o destino.",
+   "type": "comparison",
+   "nodes": [
+    [
+     "polly-app",
+     "resources/app",
+     "Áudio em português",
+     "Narração"
+    ],
+    [
+     "polly-document",
+     "resources/document",
+     "Texto em português",
+     "Entrada escrita"
+    ],
+    [
+     "polly-polly",
+     "services/polly",
+     "Amazon Polly",
+     "Sintetiza a voz"
+    ],
+    [
+     "transcribe-app",
+     "resources/app",
+     "Áudio em português",
+     "Gravação"
+    ],
+    [
+     "transcribe-document",
+     "resources/document",
+     "Texto em português",
+     "Transcrição"
+    ],
+    [
+     "transcribe-transcribe",
+     "services/transcribe",
+     "Amazon Transcribe",
+     "Reconhece a fala"
+    ],
+    [
+     "translate-document",
+     "resources/document",
+     "Texto em português",
+     "Idioma de origem"
+    ],
+    [
+     "translate-translate",
+     "services/translate",
+     "Amazon Translate",
+     "Traduz o conteúdo"
+    ],
+    [
+     "translate-translation",
+     "resources/document",
+     "Texto em espanhol",
+     "Idioma de destino"
+    ]
+   ],
+   "edges": [
+    [
+     "polly-document",
+     "polly-polly",
+     "Envia texto",
+     "default",
+     false
+    ],
+    [
+     "polly-polly",
+     "polly-app",
+     "Gera fala",
+     "default",
+     false
+    ],
+    [
+     "transcribe-app",
+     "transcribe-transcribe",
+     "Envia áudio",
+     "default",
+     false
+    ],
+    [
+     "transcribe-transcribe",
+     "transcribe-document",
+     "Extrai texto",
+     "default",
+     false
+    ],
+    [
+     "translate-document",
+     "translate-translate",
+     "Envia texto",
+     "default",
+     false
+    ],
+    [
+     "translate-translate",
+     "translate-translation",
+     "Retorna tradução",
+     "default",
+     false
+    ]
+   ],
+   "groups": [
+    "Amazon Polly",
+    "Amazon Transcribe",
+    "Amazon Translate"
+   ],
+   "lesson": null,
+   "focus": null
+  }
+ }
+}

@@ -4,6 +4,9 @@ import { libraryLevels } from "../data/aws-library/certifications.js";
 import { librarySectionCounts } from "../data/aws-library/summary.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { awsIconTile } from "../aws-library-icons.js";
+import { architectureFlow, componentList } from "../aws-visual-flows.js";
+import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js";
+import { layeredList } from "../aws-reading-layers.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
 
@@ -30,11 +33,6 @@ const categoryFeatures = {
   serverless: ["lambda", "fargate"], management: ["cloudwatch", "cloudtrail"], integration: ["sqs", "sns"],
 };
 
-const abbreviation = (service) => {
-  const candidate = service.name.match(/\((?:Amazon |AWS )?([A-Z][A-Z0-9-]{1,8})\)/)?.[1] ||
-    service.aliases.find((alias) => /^[A-Z][A-Z0-9-]{1,8}$/.test(alias));
-  return candidate && !service.name.includes(candidate) ? candidate : "";
-};
 const compactName = (service) => service.name.match(/\((?:Amazon |AWS )?([A-Z][A-Z0-9-]{1,8})\)/)?.[1] ||
   service.name.replace(/^(?:Amazon|AWS) /, "");
 
@@ -256,9 +254,10 @@ export function libraryBreadcrumbs(certification, trail = []) {
   </ol></nav>`;
 }
 
+// Um item com nível (terceiro valor) abre um grupo de leitura: essencial, contexto, aprofundamento ou continuidade.
 export function readingIndex(items, label = "Nesta página") {
   return `<nav class="aws-library-reading-index" aria-label="${e(label)}"><ul>
-    ${items.map(([id, title]) => `<li><a class="text-link" href="#aws-library-${id}" data-aws-library-section="aws-library-${id}">${e(title)}</a></li>`).join("")}
+    ${items.map(([id, title, level]) => `${level ? `<li class="aws-library-index-level" aria-hidden="true">${e(level)}</li>` : ""}<li><a class="text-link" href="#aws-library-${id}" data-aws-library-section="aws-library-${id}">${e(title)}</a></li>`).join("")}
   </ul></nav>`;
 }
 
@@ -267,14 +266,8 @@ export const list = (items) => `<ul>${items.map((item) => `<li>${e(item)}</li>`)
 export const section = (id, title, contents) =>
   `<section class="aws-library-detail-section" aria-labelledby="aws-library-${id}"><h2 id="aws-library-${id}">${title}</h2>${contents}</section>`;
 
-export function architectureFlow(flow, nodes) {
-  const schematic = Boolean(nodes?.length);
-  const steps = schematic ? nodes : flow;
-  return `<ol class="aws-library-flow${schematic ? " aws-library-flow-nodes" : ""}" role="list" aria-label="${schematic ? "Percurso do fluxo" : "Etapas do fluxo"}">
-    ${steps.map((step, index) => `<li><span>${e(step)}</span>${index < steps.length - 1 ? '<span class="aws-library-flow-arrow" aria-hidden="true">→</span>' : ""}</li>`).join("")}
-  </ol>
-  ${schematic && flow.length ? `<ol class="aws-library-flow-detail" aria-label="Etapas do fluxo">${flow.map((step) => `<li>${e(step)}</li>`).join("")}</ol>` : ""}`;
-}
+// O percurso visual mora em aws-visual-flows.js; a Biblioteca, os fundamentos e o Comparador o importam daqui.
+export { architectureFlow };
 
 export function comparisonTable({ caption, headers, rows, headerIcons = [], rowIcons = [] }) {
   return `<table class="aws-library-comparison-table" role="table">
@@ -288,14 +281,14 @@ export function comparisonTable({ caption, headers, rows, headerIcons = [], rowI
   </table>`;
 }
 
-function architecture({ title, scenario, components, flow, nodes, result }) {
+function architecture({ title, scenario, components, flow, nodes, result }, visual) {
   return `<div class="aws-library-architecture">
     ${title ? `<p class="aws-library-architecture-title">${e(title)}</p>` :
       '<h3 class="aws-library-architecture-context">Exemplo da ficha</h3>'}
     <dl class="aws-library-architecture-fields">
       <div><dt>Cenário</dt><dd>${e(scenario)}</dd></div>
-      <div><dt>Componentes</dt><dd>${list(components)}</dd></div>
-      <div class="aws-library-architecture-flow"><dt>Como funciona</dt><dd>${architectureFlow(flow, nodes)}</dd></div>
+      <div><dt>Componentes</dt><dd>${componentList(components, visual?.components)}</dd></div>
+      <div class="aws-library-architecture-flow"><dt>Como funciona</dt><dd>${architectureFlow(flow, nodes, visual)}</dd></div>
       <div class="aws-library-architecture-result"><dt>Resultado</dt><dd>${e(result)}</dd></div>
     </dl>
   </div>`;
@@ -355,11 +348,11 @@ function detailPage(certification, service, study, comparator, visuals, startPat
   const related = (service.relatedServices || []).map(awsLibraryService).filter(Boolean);
   const tags = new Set(service.tags || []);
   if (service.examRelevance === "essencial") tags.add("Essencial");
-  const acronym = abbreviation(service);
   const items = [
-    ["what-is", "O que é"], ["use-cases", "Casos de uso"], ["example", "Exemplo"], ["analogy", "Analogia"],
-    ["architecture", "Arquitetura e fluxo"], ["pitfalls", "Pontos de atenção"],
-    ["related", "Conteúdos relacionados"], ["sources", "Referências"],
+    ["what-is", "O que é", "Essencial"], ["use-cases", "Casos de uso"],
+    ["example", "Exemplo", "Contexto"], ["architecture", "Arquitetura e fluxo"], ["analogy", "Analogia"],
+    ["pitfalls", "Pontos de atenção", "Aprofundamento"],
+    ["related", "Conteúdos relacionados", "Continuidade"], ["sources", "Referências"],
   ];
   return `${libraryBreadcrumbs(certification, [[service.name]])}
     <article class="aws-library-detail aws-library-service-detail"${accent(category)}>
@@ -369,7 +362,6 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           <div class="aws-library-service-meta">
             <span class="aws-library-exam-code">${e(certification.code)}</span>
             <span class="aws-library-category-caption">${e(category.name)}</span>
-            ${acronym ? `<span class="aws-library-category-caption">${e(acronym)}</span>` : ""}
           </div>
           <h1 tabindex="-1">${e(service.name)}</h1>
           ${startPathContext(certification, ref, startPathReading)}
@@ -390,9 +382,9 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${section("example", "Exemplo concreto", paragraph(service.concreteExample))}
           ${section("architecture", "Arquitetura e fluxo", `
             <div data-aws-diagram-service="${e(service.slug)}">${visuals?.serviceDiagram(service.slug) || ""}</div>
-            ${architecture(service.architectureExample)}`)}
+            ${architecture(service.architectureExample, exampleFlowVisuals[service.slug])}`)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
-          ${section("pitfalls", "Pegadinhas e pontos de atenção", list(service.commonPitfalls))}
+          ${section("pitfalls", "Pegadinhas e pontos de atenção", layeredList(`s:${service.slug}`, "pitfalls", service.commonPitfalls))}
           ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
             `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${awsIconTile("services", item.slug, { size: 22 })} ${e(item.name)}</a></li>`).join("")}</ul>`)}
           <div data-aws-fundamentals-ref="${e(service.slug)}">${study?.renderRelatedFundamentals(certification, service.slug) || ""}</div>

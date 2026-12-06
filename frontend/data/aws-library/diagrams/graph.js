@@ -130,6 +130,12 @@ function resolveGroups(groups, nodes) {
     const [x, y, w, h] = union(memberBoxes);
     const titleSpace = item.title ? GROUP_TITLE : GROUP_PAD;
     const box = [x - GROUP_PAD - left, y - titleSpace - top, w + 2 * GROUP_PAD + left + right, h + titleSpace + GROUP_PAD + top + bottom];
+    // O título nunca ultrapassa o limite: a caixa cresce igualmente para os dois lados.
+    const titleWidth = item.title ? textWidth(item.title, 12.5, 650) + (item.icon ?? groupIcons[item.kind] ? 32 : 12) + 12 : 0;
+    if (box[2] < titleWidth) {
+      box[0] -= (titleWidth - box[2]) / 2;
+      box[2] = titleWidth;
+    }
     boxes.set(item.id, box.map(round));
     return boxes.get(item.id);
   };

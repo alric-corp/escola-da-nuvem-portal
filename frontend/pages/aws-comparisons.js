@@ -7,6 +7,7 @@ import {
 import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
+import { comparisonFlowVisuals } from "../data/aws-library/visual/comparison-flows.js";
 import { e, icon, plural } from "../ui.js";
 import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, routeAttrs, section } from "./aws-library.js";
 
@@ -165,7 +166,7 @@ function selectionContent(group, active) {
     ${flows.length ? section("compare-flows", graph ? "Etapas dos fluxos" : "Fluxos comparativos", flows.map((item) =>
       `<figure class="aws-library-foundation-flow aws-compare-flow">
         <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
-        ${architectureFlow([], item.flow)}
+        ${architectureFlow([], item.flow, { nodes: comparisonFlowVisuals[`${group.id}/${item.id}`] })}
       </figure>`).join("")) : ""}
     ${section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;

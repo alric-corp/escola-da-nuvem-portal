@@ -82,7 +82,20 @@ try {
     entries = await page.evaluate(() => window.catalogEntries);
     for (const { id } of entries) {
       await page.locator(`[data-catalog="${id}"] .aws-diagram`).screenshot({ path: path.join(args.out, `${id}-${theme}.png`) });
+      await page.locator(`[data-catalog="${id}"] .aws-diagram-scroll`).screenshot({ path: path.join(args.out, `tela-${id}-${theme}.png`) });
     }
+    // Folhas de contato: quatro telas por imagem, para a conferência visual de cada diagrama.
+    const sheet = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+    for (let start = 0; start < entries.length; start += 4) {
+      const group = entries.slice(start, start + 4);
+      const images = await Promise.all(group.map(async ({ id, title }) => ({
+        title, data: (await readFile(path.join(args.out, `tela-${id}-${theme}.png`))).toString("base64"),
+      })));
+      await sheet.setContent(`<body style="margin:0;font:14px system-ui;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;background:#888">${
+        images.map(({ title, data }) => `<figure style="margin:0;background:#fff;padding:4px"><figcaption>${title}</figcaption><img style="max-width:100%" src="data:image/png;base64,${data}"></figure>`).join("")}</body>`);
+      await sheet.screenshot({ path: path.join(args.out, `folha-${String(start / 4 + 1).padStart(2, "0")}-${theme}.png`), fullPage: true });
+    }
+    await sheet.close();
     if (errors.length) throw new Error(errors.join("\n"));
     await context.close();
   }

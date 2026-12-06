@@ -3,7 +3,7 @@ import { diagram, group, link, node } from "./graph.js";
 // Cada raia tem coordenadas locais. O Comparador posiciona as raias conforme a seleção.
 const laneWidth = 248;
 const laneGap = 8;
-const rows = [104, 296, 488];
+const rows = [88, 272, 456];
 const center = laneWidth / 2;
 const resource = (id, label, subtitle, row, dx = 0, width = 208) =>
   node(id, ["resources", id], label, [center + dx, rows[row]], subtitle, width);
@@ -20,7 +20,7 @@ const sequence = (start, middle, end, actions) => ({
 const branch = (from, a, b, label) => ({
   nodes: [from, a, b],
   edges: [a, b].map((target) => link(from.id, target.id, label, {
-    middle: 216, labelAt: [target.at[0], 244],
+    middle: 200, labelAt: [target.at[0], 226],
   })),
 });
 
@@ -48,8 +48,8 @@ export const comparisonBlueprints = {
           service("efs", "Sistema Amazon EFS", "Arquivos compartilhados", 1),
         ],
         edges: [
-          link("instance", "efs", "NFS", { middle: 200, toOffset: -10, labelAt: [64, 200] }),
-          link("instance-b", "efs", "NFS", { middle: 200, toOffset: 10, labelAt: [184, 200] }),
+          link("instance", "efs", "NFS", { middle: 184, toOffset: -10, labelAt: [64, 184] }),
+          link("instance-b", "efs", "NFS", { middle: 184, toOffset: 10, labelAt: [184, 184] }),
         ],
       },
       "instance-store": vertical(resource("instance", "Instância EC2", "Aplicação temporária", 0),

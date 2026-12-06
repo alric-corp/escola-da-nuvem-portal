@@ -131,12 +131,14 @@ function lessonSteps(graph, key) {
   const linked = new Set(graph.export ? [] : graph.edges.map(({ step }) => step).filter(Boolean));
   const list = (item, index) => linked.has(index + 1)
     ? `<li><label><input type="radio" name="${key}-step" value="${index + 1}" data-diagram-step="${index + 1}">
-        <span class="aws-diagram-step-number" aria-hidden="true">${index + 1}</span><span>${e(item)}</span></label></li>`
-    : `<li>${linked.size ? '<span class="aws-diagram-step-spacer" aria-hidden="true"></span>' : ""}<span class="aws-diagram-step-number" aria-hidden="true">${index + 1}</span><span>${e(item)}</span></li>`;
+        <span class="aws-diagram-step-number"><span class="sr-only">Etapa </span>${index + 1}</span><span>${e(item)}</span></label></li>`
+    : `<li>${linked.size ? '<span class="aws-diagram-step-spacer" aria-hidden="true"></span>' : ""}<span class="aws-diagram-step-number"><span class="sr-only">Etapa </span>${index + 1}</span><span>${e(item)}</span></li>`;
   const items = `<ol class="aws-diagram-step-list" aria-label="Etapas do cenário visual">${steps.map(list).join("")}</ol>`;
-  if (!linked.size) return `<div class="aws-diagram-steps">${items}</div>`;
+  const scenario = `<p class="aws-diagram-scenario"><strong>Cenário visual</strong> ${e(graph.lesson.scenario)}</p>`;
+  if (!linked.size) return `<div class="aws-diagram-steps">${scenario}${items}</div>`;
   return `<fieldset class="aws-diagram-steps" data-linked>
     <legend>Etapas do cenário</legend>
+    ${scenario}
     <p class="aws-diagram-steps-hint">Selecione uma etapa para destacar o percurso no diagrama.</p>
     <label class="aws-diagram-step-all"><input type="radio" name="${key}-step" value="0" data-diagram-step="0" checked>
       <span>Ver o diagrama completo</span></label>
@@ -169,7 +171,6 @@ export function diagramFigure(graph, id) {
         <p class="aws-diagram-kind">${kindLabels[graph.type] || "Arquitetura didática"}</p>
         <h3 id="${key}-title">${e(graph.title)}</h3>
         <p>${e(graph.summary)}</p>
-        ${graph.lesson ? `<p><strong>Cenário visual</strong> ${e(graph.lesson.scenario)}</p>` : ""}
         ${graph.focus?.[id] ? `<p class="aws-diagram-focus"><strong>Nesta ficha</strong> ${e(graph.focus[id])}</p>` : ""}
       </div>
       <button type="button" class="button secondary aws-diagram-expand" data-aws-diagram-expand

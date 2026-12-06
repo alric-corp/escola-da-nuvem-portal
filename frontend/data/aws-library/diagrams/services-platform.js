@@ -152,7 +152,7 @@ const documentdb = diagram({
   ],
   edges: [
     link("app", "catalog", "Grava e consulta", { both: true, step: 1 }),
-    link("catalog", "coat", "Campos próprios", { middle: 520, labelAt: [576, 112], step: 2 }),
+    link("catalog", "coat", "Campos próprios", { middle: 520, labelAt: [520, 168], step: 2 }),
     link("catalog", "book", "", { middle: 520, step: 2 }),
   ],
   lesson: {
