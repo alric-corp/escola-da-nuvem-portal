@@ -3,32 +3,32 @@
   "ec2": [
    ["alb-a","web-a","HTTP","sync"],
    ["alb-b","web-b","HTTP","sync"],
-   ["igw","alb-a","","sync"],
-   ["igw","alb-b","","sync"],
+   ["igw","alb-a","","traffic"],
+   ["igw","alb-b","","traffic"],
    ["primary","standby","Replicação síncrona","replication"],
-   ["users","igw","HTTPS","sync"],
+   ["users","igw","HTTPS","traffic"],
    ["web-a","primary","SQL","sync"],
    ["web-b","primary","SQL · mesmo endpoint","sync"]
   ],
   "auto-scaling": [
    ["alb-a","web-a","HTTP","sync"],
    ["alb-b","web-b","HTTP","sync"],
-   ["igw","alb-a","","sync"],
-   ["igw","alb-b","","sync"],
+   ["igw","alb-a","","traffic"],
+   ["igw","alb-b","","traffic"],
    ["primary","standby","Replicação síncrona","replication"],
-   ["users","igw","HTTPS","sync"],
+   ["users","igw","HTTPS","traffic"],
    ["web-a","primary","SQL","sync"],
    ["web-b","primary","SQL · mesmo endpoint","sync"]
   ],
   "vpc": [
-   ["ec2-a","nat-a","Rota ao NAT A","sync"],
-   ["ec2-b","nat-b","Rota ao NAT B","sync"],
-   ["igw","internet","Saída IPv4","sync"],
+   ["ec2-a","nat-a","Rota ao NAT A","traffic"],
+   ["ec2-b","nat-b","Rota ao NAT B","traffic"],
+   ["igw","internet","Saída IPv4","traffic"],
    ["internet","ec2-a","Sem entrada direta","blocked"],
    ["nat-a","ec2-a","Respostas","return"],
-   ["nat-a","igw","Rota ao IGW","sync"],
+   ["nat-a","igw","Rota ao IGW","traffic"],
    ["nat-b","ec2-b","Respostas","return"],
-   ["nat-b","igw","Rota ao IGW","sync"]
+   ["nat-b","igw","Rota ao IGW","traffic"]
   ],
   "s3": [
    ["app","s3","PUT / GET","sync"],
@@ -103,25 +103,25 @@
    ["ec2","s3","GetObject com credenciais temporárias","sync"]
   ],
   "direct-connect": [
-   ["direct","gateway","BGP","default"],
-   ["gateway","app","","default"],
-   ["local","direct","Link dedicado","default"],
-   ["local","vpn","Internet","replication"],
-   ["vpn","gateway","IPsec","replication"]
+   ["direct","gateway","BGP","traffic"],
+   ["gateway","app","","traffic"],
+   ["local","direct","Link dedicado","traffic"],
+   ["local","vpn","Internet","traffic"],
+   ["vpn","gateway","IPsec","traffic"]
   ],
   "vpn": [
-   ["direct","gateway","BGP","default"],
-   ["gateway","app","","default"],
-   ["local","direct","Link dedicado","default"],
-   ["local","vpn","Internet","replication"],
-   ["vpn","gateway","IPsec","replication"]
+   ["direct","gateway","BGP","traffic"],
+   ["gateway","app","","traffic"],
+   ["local","direct","Link dedicado","traffic"],
+   ["local","vpn","Internet","traffic"],
+   ["vpn","gateway","IPsec","traffic"]
   ],
   "site-to-site-vpn": [
-   ["direct","gateway","BGP","default"],
-   ["gateway","app","","default"],
-   ["local","direct","Link dedicado","default"],
-   ["local","vpn","Internet","replication"],
-   ["vpn","gateway","IPsec","replication"]
+   ["direct","gateway","BGP","traffic"],
+   ["gateway","app","","traffic"],
+   ["local","direct","Link dedicado","traffic"],
+   ["local","vpn","Internet","traffic"],
+   ["vpn","gateway","IPsec","traffic"]
   ],
   "budgets": [
    ["bill","budget","Avalia","default"],
@@ -222,22 +222,22 @@
    ["resolver","dns","Consulta à zona","sync"]
   ],
   "global-accelerator": [
-   ["edge","nlb-a","Rede global AWS","default"],
-   ["edge","nlb-b","Outro destino elegível","default"],
-   ["player","edge","UDP ao IP fixo","default"]
+   ["edge","nlb-a","Rede global AWS","traffic"],
+   ["edge","nlb-b","Outro destino elegível","traffic"],
+   ["player","edge","UDP ao IP fixo","traffic"]
   ],
   "privatelink": [
-   ["app","endpoint","HTTPS","sync"],
+   ["app","endpoint","HTTPS","traffic"],
    ["endpoint","app","","return"],
-   ["endpoint","secrets","AWS PrivateLink","sync"],
+   ["endpoint","secrets","AWS PrivateLink","traffic"],
    ["secrets","endpoint","Devolve o segredo","return"]
   ],
   "transit-gateway": [
-   ["hub","vpn","Anexo VPN","default"],
-   ["team-a","hub","Anexo da VPC A","default"],
-   ["team-b","hub","Anexo da VPC B","default"],
-   ["team-c","hub","Anexo da VPC C","default"],
-   ["vpn","office","IPsec","default"]
+   ["hub","vpn","Anexo VPN","traffic"],
+   ["team-a","hub","Anexo da VPC A","traffic"],
+   ["team-b","hub","Anexo da VPC B","traffic"],
+   ["team-c","hub","Anexo da VPC C","traffic"],
+   ["vpn","office","IPsec","traffic"]
   ],
   "guardduty": [
    ["activity","guardduty","Sinais","default"],
@@ -403,12 +403,12 @@
    ["iam-identity-center-users","iam-identity-center-iam-identity-center","Entra pelo portal","default"]
   ],
   "privatelink-transit-gateway-peering": [
-   ["privatelink-app","privatelink-privatelink","Acessa IP privado","default"],
-   ["privatelink-privatelink","privatelink-client","Entrega a requisição","default"],
-   ["transit-gateway-app","transit-gateway-transit-gateway","Rota ao hub","default"],
-   ["transit-gateway-transit-gateway","transit-gateway-client","Encaminha ao anexo","default"],
-   ["vpc-peering-app","vpc-peering-vpc-peering","Rota ao par","default"],
-   ["vpc-peering-vpc-peering","vpc-peering-client","Alcança a VPC B","default"]
+   ["privatelink-app","privatelink-privatelink","Acessa IP privado","traffic"],
+   ["privatelink-privatelink","privatelink-client","Entrega a requisição","traffic"],
+   ["transit-gateway-app","transit-gateway-transit-gateway","Rota ao hub","traffic"],
+   ["transit-gateway-transit-gateway","transit-gateway-client","Encaminha ao anexo","traffic"],
+   ["vpc-peering-app","vpc-peering-vpc-peering","Rota ao par","traffic"],
+   ["vpc-peering-vpc-peering","vpc-peering-client","Alcança a VPC B","traffic"]
   ],
   "analytics-aws": [
    ["athena-athena","athena-document","Retorna resultado","default"],
@@ -421,10 +421,10 @@
    ["redshift-redshift","redshift-app","Consulta dados","default"]
   ],
   "direct-connect-vpn": [
-   ["direct-connect-data-center","direct-connect-direct-connect","Conexão dedicada","default"],
-   ["direct-connect-direct-connect","direct-connect-vpn-gateway","Roteamento BGP","default"],
-   ["site-to-site-vpn-data-center","site-to-site-vpn-vpn-connection","Via internet neste caso","default"],
-   ["site-to-site-vpn-vpn-connection","site-to-site-vpn-vpn-gateway","Túneis criptografados","default"]
+   ["direct-connect-data-center","direct-connect-direct-connect","Conexão dedicada","traffic"],
+   ["direct-connect-direct-connect","direct-connect-vpn-gateway","Roteamento BGP","traffic"],
+   ["site-to-site-vpn-data-center","site-to-site-vpn-vpn-connection","Via internet neste caso","traffic"],
+   ["site-to-site-vpn-vpn-connection","site-to-site-vpn-vpn-gateway","Túneis criptografados","traffic"]
   ],
   "backup-e-recuperacao": [
    ["backup-backup","backup-document","Executa restauração","replication"],

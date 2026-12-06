@@ -128,12 +128,14 @@
 
 
 /* Conexões: cada tipo tem traço e ponta próprios, além do item de legenda com texto (WCAG 1.4.1).
-   Contínuo: fluxo principal ou chamada síncrona. Tracejado curto e fino com ponta aberta: resposta.
+   Contínuo com ponta cheia: fluxo principal ou chamada síncrona. Contínuo mais espesso com ponta aberta:
+   encaminhamento de tráfego de rede. Tracejado curto e fino com ponta aberta: resposta.
    Tracejado longo com ponta aberta: mensagem assíncrona. Pontilhado: evento. Traço e ponto: consulta (poll).
    Linha dupla: replicação ou contingência. Tracejado com ✕ e sem ponta: caminho que não acontece.
    Contínuo fino sem ponta: associação. */
 .aws-svg-connector path { fill: none; stroke: var(--diagram-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .aws-svg-connector[data-edge="sync"] path { stroke-width: 1.75; }
+.aws-svg-connector[data-edge="traffic"] path { stroke-width: 2.25; }
 .aws-svg-connector[data-edge="return"] path { stroke-width: 1.25; stroke-dasharray: 4 3; stroke-linecap: butt; }
 .aws-svg-connector[data-edge="async"] path { stroke-dasharray: 9 4; stroke-linecap: butt; }
 .aws-svg-connector[data-edge="event"] path { stroke-width: 2; stroke-dasharray: .1 4.5; }

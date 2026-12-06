@@ -29,9 +29,9 @@ const ec2 = diagram({
     service("standby", "rds", "RDS standby", [680, 832], "Reserva · sem leitura", 184),
   ],
   edges: [
-    link("users", "igw", "HTTPS", { kind: "sync", step: 1 }),
-    link("igw", "alb-a", "", { kind: "sync", middle: 264, fromOffset: -12, step: 1 }),
-    link("igw", "alb-b", "", { kind: "sync", middle: 264, fromOffset: 12, step: 1 }),
+    link("users", "igw", "HTTPS", { kind: "traffic", step: 1 }),
+    link("igw", "alb-a", "", { kind: "traffic", middle: 264, fromOffset: -12, step: 1 }),
+    link("igw", "alb-b", "", { kind: "traffic", middle: 264, fromOffset: 12, step: 1 }),
     link("alb-a", "web-a", "HTTP", { kind: "sync", labelAt: [360, 508], step: 2 }),
     link("alb-b", "web-b", "HTTP", { kind: "sync", labelAt: [680, 508], step: 2 }),
     link("web-a", "primary", "SQL", { kind: "sync", labelAt: [360, 757], step: 3 }),
@@ -116,11 +116,11 @@ export const vpcDiagram = diagram({
     resource("ec2-b", "instance", "Instância EC2 B", [680, 624], "Sem IP público", 184),
   ],
   edges: [
-    link("ec2-a", "nat-a", "Rota ao NAT A", { kind: "sync", labelAt: [360, 500], step: 1 }),
-    link("ec2-b", "nat-b", "Rota ao NAT B", { kind: "sync", labelAt: [680, 500], step: 1 }),
-    link("nat-a", "igw", "Rota ao IGW", { kind: "sync", middle: 264, toOffset: -12, labelAt: [440, 264], step: 2 }),
-    link("nat-b", "igw", "Rota ao IGW", { kind: "sync", middle: 264, toOffset: 12, labelAt: [600, 264], step: 2 }),
-    link("igw", "internet", "Saída IPv4", { kind: "sync", step: 2 }),
+    link("ec2-a", "nat-a", "Rota ao NAT A", { kind: "traffic", labelAt: [360, 500], step: 1 }),
+    link("ec2-b", "nat-b", "Rota ao NAT B", { kind: "traffic", labelAt: [680, 500], step: 1 }),
+    link("nat-a", "igw", "Rota ao IGW", { kind: "traffic", middle: 264, toOffset: -12, labelAt: [440, 264], step: 2 }),
+    link("nat-b", "igw", "Rota ao IGW", { kind: "traffic", middle: 264, toOffset: 12, labelAt: [600, 264], step: 2 }),
+    link("igw", "internet", "Saída IPv4", { kind: "traffic", step: 2 }),
     // Etapa 3: as respostas voltam pelo NAT da zona à instância que iniciou a conexão.
     link("nat-a", "ec2-a", "Respostas", { kind: "return", fromSide: "right", toSide: "right", via: [[416, 384], [416, 624]], labelAt: [416, 540], step: 3 }),
     link("nat-b", "ec2-b", "Respostas", { kind: "return", fromSide: "right", toSide: "right", via: [[736, 384], [736, 624]], labelAt: [736, 540], step: 3 }),
@@ -450,11 +450,11 @@ const hybrid = diagram({
     resource("app", "instance", "Aplicação", [840, 248], "Sub-rede privada"),
   ],
   edges: [
-    link("local", "direct", "Link dedicado", { route: "vh" }),
-    link("direct", "gateway", "BGP", { route: "vh" }),
-    link("local", "vpn", "Internet", { kind: "replication", route: "vh" }),
-    link("vpn", "gateway", "IPsec", { kind: "replication", route: "hv" }),
-    link("gateway", "app", "", { both: true }),
+    link("local", "direct", "Link dedicado", { kind: "traffic", route: "vh" }),
+    link("direct", "gateway", "BGP", { kind: "traffic", route: "vh" }),
+    link("local", "vpn", "Internet", { kind: "traffic", route: "vh" }),
+    link("vpn", "gateway", "IPsec", { kind: "traffic", route: "hv" }),
+    link("gateway", "app", "", { kind: "traffic", both: true }),
   ],
 });
 

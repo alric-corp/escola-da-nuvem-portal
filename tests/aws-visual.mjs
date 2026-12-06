@@ -307,7 +307,8 @@ test("camadas de leitura mantêm todo o texto e deixam visível a camada essenci
   const purchase = fundamentalsPage(certification, "modelos-de-compra", { query: "", domain: "" });
   const topic = fundamentals.find(({ id }) => id === "modelos-de-compra");
   const [essential, advanced] = purchase.split('<details class="aws-library-deepen">');
-  assert.ok(essential.includes(topic.explanation[0]) && topic.explanation.slice(1).every((text) => advanced.includes(text)));
+  // LIB-01: a distinção entre os Savings Plans fica na camada essencial; as regras das RI seguem em Aprofundar.
+  assert.ok(essential.includes(topic.explanation[0]) && essential.includes(topic.explanation[2]) && advanced.includes(topic.explanation[1]));
   // EC2: o exemplo da ficha repete o cenário do diagrama e fica como versão em texto, depois do diagrama e das etapas.
   const ec2 = services.find(({ slug }) => slug === "ec2");
   const page = awsLibraryPage({ certification, service: ec2 });

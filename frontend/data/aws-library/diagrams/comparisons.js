@@ -1,6 +1,7 @@
 import { diagram, group, link, node } from "./graph.js";
 
 // Cada raia tem coordenadas locais. O Comparador posiciona as raias conforme a seleção.
+// Conectividade (PrivateLink, Transit Gateway, peering, Direct Connect e VPN) encaminha tráfego de rede: "traffic".
 const laneWidth = 248;
 const laneGap = 8;
 const rows = [88, 272, 456];
@@ -139,13 +140,13 @@ export const comparisonBlueprints = {
     lanes: {
       privatelink: sequence(resource("app", "VPC consumidora", "Aplicação cliente", 0),
         service("privatelink", "AWS PrivateLink", "Endpoint de interface", 1),
-        resource("client", "Serviço exposto", "Destino específico", 2), ["Acessa IP privado", "Entrega a requisição"]),
+        resource("client", "Serviço exposto", "Destino específico", 2), ["Acessa IP privado", "Entrega a requisição"], ["traffic", "traffic"]),
       "transit-gateway": sequence(resource("app", "VPC da aplicação", "Origem", 0),
         service("transit-gateway", "AWS Transit Gateway", "Hub com tabelas de rotas", 1),
-        resource("client", "VPC de serviços", "Conectada ao hub", 2), ["Rota ao hub", "Encaminha ao anexo"]),
+        resource("client", "VPC de serviços", "Conectada ao hub", 2), ["Rota ao hub", "Encaminha ao anexo"], ["traffic", "traffic"]),
       "vpc-peering": sequence(resource("app", "VPC A", "Faixa de IP própria", 0),
         resource("vpc-peering", "Conexão de peering", "Ligação direta", 1),
-        resource("client", "VPC B", "Faixa de IP distinta", 2), ["Rota ao par", "Alcança a VPC B"]),
+        resource("client", "VPC B", "Faixa de IP distinta", 2), ["Rota ao par", "Alcança a VPC B"], ["traffic", "traffic"]),
     },
   },
   "analytics-aws": {
@@ -170,10 +171,10 @@ export const comparisonBlueprints = {
     lanes: {
       "direct-connect": sequence(resource("data-center", "Datacenter local", "Roteador corporativo", 0),
         service("direct-connect", "AWS Direct Connect", "Interface virtual privada", 1),
-        resource("vpn-gateway", "Gateway virtual", "Entrada na VPC", 2), ["Conexão dedicada", "Roteamento BGP"]),
+        resource("vpn-gateway", "Gateway virtual", "Entrada na VPC", 2), ["Conexão dedicada", "Roteamento BGP"], ["traffic", "traffic"]),
       "site-to-site-vpn": sequence(resource("data-center", "Datacenter local", "Dispositivo do cliente", 0),
         resource("vpn-connection", "Site-to-Site VPN", "Dois túneis IPsec", 1),
-        resource("vpn-gateway", "Gateway virtual", "Entrada na VPC", 2), ["Via internet neste caso", "Túneis criptografados"]),
+        resource("vpn-gateway", "Gateway virtual", "Entrada na VPC", 2), ["Via internet neste caso", "Túneis criptografados"], ["traffic", "traffic"]),
     },
   },
   "backup-e-recuperacao": {

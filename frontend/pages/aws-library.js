@@ -348,6 +348,11 @@ export function startPathNavigation(certification, ref, getFundamental) {
   </nav>`;
 }
 
+// "Marcar leitura como concluída", "Favoritar" e o aviso de armazenamento ficam no fim da leitura, junto da
+// navegação seguinte: a definição aparece mais cedo no celular (achado A-01) e nada é ocultado.
+export const readingProgress = (ref, version) => `<div class="aws-library-reading-progress">
+  <div data-study-content="${e(ref)}"${version ? ` data-study-version="${e(version)}"` : ""}></div></div>`;
+
 export function relatedComparisonSlot(comparator, kind, id) {
   return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
 }
@@ -372,14 +377,12 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           <div class="aws-library-service-meta">
             <span class="aws-library-exam-code">${e(certification.code)}</span>
             <span class="aws-library-category-caption">${e(category.name)}</span>
+            ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
           </div>
           <h1 tabindex="-1">${e(service.name)}</h1>
           ${startPathContext(certification, ref, startPathReading)}
           ${paragraph(service.summary)}
-          ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
-          <div class="aws-library-hero-links">${officialLink(service.officialLinks[0])}</div>
         </div>
-        <div data-study-content="s:${e(service.slug)}"${service.studyVersion ? ` data-study-version="${e(service.studyVersion)}"` : ""}></div>
       </header>
       <div class="aws-library-editorial">
         <aside class="aws-library-editorial-index" aria-label="Índice da ficha">${readingIndex(items)}${compactReadingIndex(items, "Nesta ficha")}</aside>
@@ -398,6 +401,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${relatedComparisonSlot(comparator, "service", service.slug)}
           ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>
             ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}`)}
+          ${readingProgress(ref, service.studyVersion)}
           ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
         </div>
       </div>

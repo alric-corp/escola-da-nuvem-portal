@@ -9,7 +9,7 @@ import { diagramFigure } from "../aws-library-diagrams.js";
 import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { comparisonFlowVisuals } from "../data/aws-library/visual/comparison-flows.js";
 import { e, icon, plural } from "../ui.js";
-import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section } from "./aws-library.js";
 
 const comparisonCount = (count) => plural(count, "comparação", "comparações");
 const participantIcon = (participant, size = 28) => {
@@ -242,7 +242,6 @@ function detail(certification, group, ids) {
         <h1 tabindex="-1">${e(group.title)}</h1>
         ${paragraph(group.description)}
         <p><strong>Objetivo de estudo.</strong> ${e(group.objective)}</p>
-        <div data-study-content="c:${e(group.id)}"${group.studyVersion ? ` data-study-version="${e(group.studyVersion)}"` : ""}></div>
       </header>
       ${selector(group, active)}
       ${sharing(group, active)}
@@ -254,6 +253,7 @@ function detail(certification, group, ids) {
       ${section("compare-sources", "Referências oficiais", `<ul class="aws-library-source-links">${group.sources
         .map(([label, url]) => `<li>${officialLink({ label, url })}</li>`).join("")}</ul>
         <p class="aws-library-foundation-reviewed">Revisado em <time datetime="${e(group.reviewedAt)}">${e(review)}</time></p>`)}
+      ${readingProgress(`c:${group.id}`, group.studyVersion)}
       ${comparisonNav(group)}
     </article>`;
 }

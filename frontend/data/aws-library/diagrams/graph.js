@@ -88,13 +88,16 @@ export const groupIcons = {
  * para que o significado não dependa só da cor. O tipo é escolhido pelo significado técnico de cada conexão,
  * nunca pelo nome do serviço. "default" continua válido para fluxos em que a forma de comunicação não é o objeto
  * de estudo; "sync" e "default" usam o mesmo traço contínuo e por isso não aparecem no mesmo diagrama.
- * Sentido da seta: chamada e evento vão de quem inicia ao destino; a resposta volta a quem chamou; a consulta
- * (poll) vai do consumidor à origem consultada; a associação não tem sentido.
+ * Gateways, NAT, VPN, Direct Connect e endpoints encaminham tráfego de rede: essas conexões usam "traffic", não
+ * "sync", que fica para a comunicação de aplicação.
+ * Sentido da seta: chamada, tráfego e evento vão de quem inicia ao destino; a resposta volta a quem iniciou; a
+ * consulta (poll) vai do consumidor à origem consultada; a associação não tem sentido.
  */
 export const edgeKinds = {
-  default: "Fluxo principal: dados, tráfego ou ação no sentido da seta",
+  default: "Fluxo principal: dados ou ação no sentido da seta",
   sync: "Chamada síncrona: quem chama aguarda a resposta",
-  return: "Resposta: volta a quem fez a chamada",
+  traffic: "Encaminhamento de tráfego de rede: os pacotes seguem a rota",
+  return: "Resposta: volta a quem iniciou a comunicação",
   async: "Mensagem assíncrona: fica guardada até ser consumida",
   event: "Evento ou notificação: a origem não aguarda o destino",
   poll: "Consulta (poll): o consumidor busca os dados na origem",
@@ -105,7 +108,7 @@ export const edgeKinds = {
 
 // Nome curto do tipo na descrição textual do diagrama.
 export const edgeKindNames = {
-  default: "fluxo principal", sync: "chamada síncrona", return: "resposta", async: "mensagem assíncrona",
+  default: "fluxo principal", sync: "chamada síncrona", traffic: "encaminhamento de tráfego de rede", return: "resposta", async: "mensagem assíncrona",
   event: "evento ou notificação", poll: "consulta (poll)", replication: "replicação ou contingência",
   blocked: "caminho que não acontece", assoc: "associação",
 };

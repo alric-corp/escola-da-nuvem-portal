@@ -461,6 +461,11 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* No celular, as áreas da Biblioteca ficam numa linha com rolagem própria, em vez de uma grade de duas linhas. */
+@media (max-width: 40em) {
+  .aws-library-study-nav { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .aws-library-study-nav a { flex: none; }
+}
 
 .aws-library-study-nav a {
   display: inline-flex;
@@ -993,8 +998,6 @@
   background: linear-gradient(115deg, var(--color-surface) 67%, color-mix(in srgb, var(--library-accent) 9%, var(--color-surface)));
 }
 .aws-library-service-heading-copy { display: grid; justify-items: start; gap: var(--space-2); }
-/* As ações de estudo acompanham o texto do cabeçalho; a coluna do ícone fica com a largura do ícone. */
-.aws-library-service-detail > .aws-library-detail-heading > [data-study-content] { grid-column: 2; }
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
 .aws-library-hero-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
@@ -1020,6 +1023,10 @@
 }
 .aws-library-editorial-index .aws-library-index-level:first-child { margin-block-start: 0; }
 .aws-library-editorial-body { min-inline-size: 0; }
+/* Progresso da leitura no fim do conteúdo, antes da navegação seguinte. */
+.aws-library-reading-progress { min-inline-size: 0; }
+.aws-library-reading-progress:has(> [data-study-content]:empty) { display: none; }
+.aws-library-reading-progress > [data-study-content]:not(:empty) { padding-block: var(--space-4) var(--space-2); }
 /* Fundamentos com seções editoriais, como as fichas: separadas por um fio, sem cartão em cada uma. */
 .aws-library-foundation-detail > .aws-library-detail-section,
 .aws-library-foundation-detail > [data-aws-comparison-kind] > .aws-library-detail-section {
@@ -1151,9 +1158,9 @@
   .aws-library-home-heading > .aws-library-pictogram { display: none; }
   .aws-library-cert-heading { flex-direction: column; gap: var(--space-3); }
   /* Cabeçalho compacto: ícone de 40 px ao lado do nome e ações de estudo na largura toda. */
-  .aws-library-service-detail > .aws-library-detail-heading { column-gap: var(--space-3); padding: var(--space-3); }
+  .aws-library-service-detail > .aws-library-detail-heading { column-gap: var(--space-3); padding: var(--space-2) var(--space-3); }
   .aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img { inline-size: 40px; block-size: 40px; }
-  .aws-library-service-detail > .aws-library-detail-heading > [data-study-content] { grid-column: 1 / -1; }
+
   .aws-library-architecture-fields > div { padding-inline: var(--space-1); }
 }
 .aws-library-discovery {

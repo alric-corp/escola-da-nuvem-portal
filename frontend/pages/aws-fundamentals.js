@@ -9,7 +9,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { architectureFlow, comparisonTable, compactReadingIndex, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
+import { architectureFlow, comparisonTable, compactReadingIndex, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, readingProgress, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
 
 export { getFundamental };
 
@@ -242,7 +242,6 @@ function detail(certification, topic, comparator, startPathReading) {
         <p class="aws-library-foundation-english" lang="en">${e(topic.english)}</p>
         ${paragraph(topic.summary)}
         <ul class="aws-library-source-links aws-library-foundation-task-links">${taskLabels(topic).map((label) => `<li>${label}</li>`).join("")}</ul>
-        <div data-study-content="f:${e(topic.id)}"${topic.studyVersion ? ` data-study-version="${e(topic.studyVersion)}"` : ""}></div>
       </header>
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
@@ -260,6 +259,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${relatedComparisonSlot(comparator, "fundamental", topic.id)}
       ${section("foundation-sources", "Referências oficiais", `<ul class="aws-library-source-links">${topic.references.map(officialLink).map((link) => `<li>${link}</li>`).join("")}</ul>
         <p class="aws-library-foundation-reviewed">Revisado em <time datetime="${e(topic.reviewedAt)}">${e(reviewDate)}</time></p>`)}
+      ${readingProgress(ref, topic.studyVersion)}
       ${startPathReading ? startPathNavigation(certification, ref, getFundamental) : topicNavigation(certification, topic)}
     </article>`;
 }

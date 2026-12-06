@@ -79,8 +79,8 @@ export function roundedPath(points, radius = 8) {
   return `${path} L${points.at(-1).join(" ")}`;
 }
 
-// Ponta aberta (resposta e mensagem assíncrona) ou cheia (demais tipos com sentido).
-const openArrow = new Set(["return", "async"]);
+// Ponta aberta (tráfego de rede, resposta e mensagem assíncrona) ou cheia (demais tipos com sentido).
+const openArrow = new Set(["traffic", "return", "async"]);
 const markerFor = (kind, key) => undirectedKinds.has(kind) ? null : `${key}-${openArrow.has(kind) ? "open" : "arrow"}`;
 
 const blockedMark = ([x, y]) => `<path class="aws-svg-blocked-mark" d="M${x - 6} ${y - 6} L${x + 6} ${y + 6} M${x + 6} ${y - 6} L${x - 6} ${y + 6}"/>`;

@@ -98,11 +98,11 @@ test("semântica das conexões: tipos conhecidos, traço contínuo com um só si
     const description = figure.slice(figure.indexOf('class="aws-diagram-description"'));
     for (const item of graph.edges) assert.ok(description.includes(`(${edgeKindNames[item.kind || "default"]})`), `${name}: ${item.from}→${item.to}`);
     if (graph.export) continue;
-    // Associação e caminho bloqueado não têm ponta; resposta e mensagem assíncrona usam a ponta aberta.
+    // Associação e caminho bloqueado não têm ponta; tráfego de rede, resposta e mensagem assíncrona usam a ponta aberta.
     const canvas = figure.slice(figure.indexOf('<svg class="aws-diagram-canvas"'), figure.indexOf("</svg>"));
     for (const [, kind, body] of canvas.matchAll(/<g class="aws-svg-connector" data-edge="([a-z]+)"[^>]*>(.*?)<\/g>/gs)) {
       if (undirectedKinds.has(kind)) assert.doesNotMatch(body, /marker-/, `${name}: ${kind}`);
-      else assert.match(body, new RegExp(`marker-end="url\\(#[^)]+-${["return", "async"].includes(kind) ? "open" : "arrow"}\\)"`), `${name}: ${kind}`);
+      else assert.match(body, new RegExp(`marker-end="url\\(#[^)]+-${["traffic", "return", "async"].includes(kind) ? "open" : "arrow"}\\)"`), `${name}: ${kind}`);
       if (kind === "blocked") assert.match(body, /aws-svg-blocked-mark/);
       if (kind === "replication") assert.match(body, /aws-svg-connector-rail.*aws-svg-connector-core/s);
     }
@@ -138,13 +138,16 @@ test("sentido das comunicações nos cenários revisados", () => {
 
   assert.deepEqual(new Set(serviceDiagrams.eventbridge.edges.map(({ kind }) => kind)), new Set(["event"]));
 
+  // EC2: o internet gateway encaminha o tráfego; o ALB e a aplicação fazem chamadas de aplicação.
   const ec2 = serviceDiagrams.ec2;
-  for (const item of ec2.edges) assert.equal(item.kind, item.from === "primary" ? "replication" : "sync", `${item.from}→${item.to}`);
+  for (const [from, to] of [["users", "igw"], ["igw", "alb-a"], ["igw", "alb-b"]]) assert.equal(kindOf(ec2, from, to), "traffic");
+  for (const [from, to] of [["alb-a", "web-a"], ["alb-b", "web-b"], ["web-a", "primary"], ["web-b", "primary"]]) assert.equal(kindOf(ec2, from, to), "sync");
+  assert.equal(kindOf(ec2, "primary", "standby"), "replication");
   assert.equal(kindOf(serviceDiagrams.rds, "app", "primary"), "sync");
   assert.equal(kindOf(serviceDiagrams.rds, "primary", "standby"), "replication");
 
   const vpc = serviceDiagrams.vpc;
-  for (const [from, to] of [["ec2-a", "nat-a"], ["ec2-b", "nat-b"], ["nat-a", "igw"], ["nat-b", "igw"], ["igw", "internet"]]) assert.equal(kindOf(vpc, from, to), "sync");
+  for (const [from, to] of [["ec2-a", "nat-a"], ["ec2-b", "nat-b"], ["nat-a", "igw"], ["nat-b", "igw"], ["igw", "internet"]]) assert.equal(kindOf(vpc, from, to), "traffic");
   assert.equal(kindOf(vpc, "nat-a", "ec2-a"), "return");
   assert.equal(kindOf(vpc, "nat-b", "ec2-b"), "return");
   assert.equal(kindOf(vpc, "internet", "ec2-a"), "blocked");
@@ -158,6 +161,8 @@ test("sentido das comunicações nos cenários revisados", () => {
 
   // O segredo volta pelo endpoint de interface, sem atalho direto à aplicação.
   const privatelink = serviceDiagrams.privatelink;
+  assert.equal(kindOf(privatelink, "app", "endpoint"), "traffic");
+  assert.equal(kindOf(privatelink, "endpoint", "secrets"), "traffic");
   assert.equal(kindOf(privatelink, "secrets", "endpoint"), "return");
   assert.equal(kindOf(privatelink, "endpoint", "app"), "return");
   assert.equal(edge(privatelink, "secrets", "app").length, 0);
@@ -247,10 +252,63 @@ test("matriz de responsabilidade compartilhada: notas nas células que dependem 
   const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
   const matrix = conceptVisuals["responsabilidade-compartilhada"];
   assert.deepEqual(Object.keys(matrix.notes), ["2:1", "2:2"]);
+  // O cliente responde pelo código da própria aplicação, não pelo código interno de um serviço como o S3.
+  assert.equal(matrix.rows[1][0], "Código da aplicação e configurações do cliente");
+  assert.doesNotMatch(JSON.stringify(conceptVisuals), /Código e configuração do serviço/);
   assert.equal(matrix.rows[2][0], "Sistema operacional e plataforma");
   assert.deepEqual([matrix.columns[1][0], matrix.columns[2][0]], ["Amazon RDS padrão", "AWS Lambda"]);
   const html = conceptVisual("responsabilidade-compartilhada");
   assert.equal((html.match(/class="aws-concept-note-mark"/g) ?? []).length, 2);
   assert.match(html, /imagem de contêiner, o cliente mantém o sistema e o runtime/);
   assert.match(html, /O cliente escolhe a janela de manutenção/);
+});
+
+test("descrição textual gerada do modelo, única por diagrama e com o tipo de cada conexão (achado A-30)", () => {
+  const seen = new Map();
+  for (const { graph, name } of graphs()) {
+    const figure = diagramFigure(graph, name.replace(/\W+/g, "-"));
+    const description = figure.slice(figure.indexOf('<details class="aws-diagram-description">'), figure.indexOf("</details>", figure.indexOf('<details class="aws-diagram-description">')));
+    const items = [...description.matchAll(/<li>(.*?)<\/li>/gs)].map(([, item]) => item);
+    assert.ok(items.length >= graph.edges.length, name);
+    const key = items.slice(0, graph.edges.length).join("|");
+    assert.ok(!seen.has(key), `${name} repete a descrição de ${seen.get(key)}`);
+    seen.set(key, name);
+  }
+});
+
+test("redes: gateways, NAT, VPN, Direct Connect, Transit Gateway, endpoints e Global Accelerator encaminham tráfego", () => {
+  const network = new Set(["internet-gateway", "nat-gateway", "vpn-gateway", "vpn-connection", "direct-connect", "transit-gateway",
+    "site-to-site-vpn", "privatelink", "global-accelerator", "vpc-peering"]);
+  let checked = 0;
+  for (const { graph, name } of graphs()) {
+    const icons = new Map(graph.nodes.map(({ id, icon }) => [id, icon[1]]));
+    for (const item of graph.edges) {
+      if (!network.has(icons.get(item.from)) && !network.has(icons.get(item.to))) continue;
+      checked++;
+      // Pelos componentes de rede passam tráfego, respostas ou caminhos bloqueados; nunca uma chamada de aplicação.
+      assert.ok(["traffic", "return", "blocked"].includes(item.kind), `${name}: ${item.from}→${item.to} (${item.kind || "default"})`);
+    }
+  }
+  assert.ok(checked >= 30, String(checked));
+  assert.equal(edgeKinds.traffic, "Encaminhamento de tráfego de rede: os pacotes seguem a rota");
+  assert.doesNotMatch(edgeKinds.return, /chamada/);
+  assert.doesNotMatch(edgeKinds.default, /tráfego/);
+  const vpc = diagramFigure(serviceDiagrams.vpc, "vpc");
+  assert.match(vpc, /<li data-edge-kind="traffic">/);
+  assert.doesNotMatch(vpc, /<li data-edge-kind="sync">/);
+});
+
+test("LIB-01: a diferença entre Compute Savings Plans e EC2 Instance Savings Plans fica na camada essencial", async () => {
+  const { awsLibraryCertifications } = await import("../frontend/data/aws-library/index.js");
+  const { fundamentals } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  const { fundamentalsPage } = await import("../frontend/pages/aws-fundamentals.js");
+  const certification = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
+  const topic = fundamentals.find(({ id }) => id === "modelos-de-compra");
+  const html = fundamentalsPage(certification, "modelos-de-compra", { query: "", domain: "" });
+  const [essential, advanced] = html.split('<details class="aws-library-deepen">');
+  const savings = topic.explanation.find((text) => text.includes("Compute Savings Plans"));
+  assert.match(savings, /EC2 Instance Savings Plans vinculam uma família EC2 a uma Região/);
+  assert.ok(essential.includes(savings));
+  assert.ok(advanced.includes(topic.explanation.find((text) => text.startsWith("Reserved Instances"))));
+  assert.match(advanced, /^<summary>Aprofundar: regras das Reserved Instances<\/summary>/);
 });

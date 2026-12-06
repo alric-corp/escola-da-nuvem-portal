@@ -262,6 +262,23 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
     return { index: top(".aws-library-index-compact"), whatIs: top("#aws-library-what-is") };
   });
   assert.ok(order.whatIs - order.index < 120, JSON.stringify(order));
+  // A-01: a definição começa na primeira dobra (referência da pesquisa: antes de 600 px em 390 × 844), mesmo com a
+  // barra da demonstração. As ações de leitura e o aviso vão para o fim da leitura; o guia oficial segue nas referências.
+  assert.ok(order.whatIs < 600, `O que é em ${order.whatIs} px`);
+  const actions = await page.evaluate(() => {
+    const progress = document.querySelector(".aws-library-reading-progress");
+    const sources = document.querySelector("#aws-library-sources");
+    const nav = document.querySelector('[aria-label="Navegar entre serviços"], [aria-label="Navegar no percurso Comece por aqui"]');
+    return {
+      inHeader: Boolean(document.querySelector(".aws-library-detail-heading [data-study-content]")),
+      afterSources: Boolean(sources.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING),
+      beforeNav: Boolean(progress.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING),
+      guide: [...document.querySelectorAll("#aws-library-sources ~ ul a, .aws-library-source-links a")].some((link) => /Guia do Amazon EC2/.test(link.textContent)),
+      essential: document.querySelector(".aws-library-service-meta .aws-library-essential-tag")?.textContent,
+    };
+  });
+  assert.deepEqual(actions, { inHeader: false, afterSources: true, beforeNav: true, guide: true, essential: "Essencial" });
+  assert.ok(await page.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).isVisible());
   await compact.locator("summary").focus();
   await page.keyboard.press("Enter");
   const link = compact.getByRole("link", { name: "Pontos de atenção" });

@@ -33,11 +33,16 @@ export const targets = [
   { name: "comparador-mensageria", route: "clf-c02/comparador/mensageria-e-eventos" },
 ];
 
+// "Sistema" é a aparência padrão: o tema segue colorScheme. "escuro-explicito" escolhe Escuro com o sistema claro.
+// 320 px equivale ao reflow de 400% em uma janela de 1280 px.
 export const variants = {
   "desktop-light": { width: 1440, height: 1000, colorScheme: "light", zoom: 1 },
   "desktop-dark": { width: 1440, height: 1000, colorScheme: "dark", zoom: 1 },
+  "desktop-escuro-explicito": { width: 1440, height: 1000, colorScheme: "light", zoom: 1, appearance: "dark" },
   "mobile-light": { width: 390, height: 844, colorScheme: "light", zoom: 1 },
   "mobile-dark": { width: 390, height: 844, colorScheme: "dark", zoom: 1 },
+  "mobile-360-light": { width: 360, height: 800, colorScheme: "light", zoom: 1 },
+  "mobile-320-light": { width: 320, height: 700, colorScheme: "light", zoom: 1 },
   "texto-200-320": { width: 320, height: 800, colorScheme: "light", zoom: 2 },
 };
 
@@ -49,6 +54,8 @@ const regions = [
   ["exemplo", ".aws-library-architecture"],
   ["visual-fundamento", "section:has(> #aws-library-foundation-visual)"],
   ["comparacao-visual", ".aws-compare-diagram, .aws-library-page .aws-diagram"],
+  ["dobra", "body"],
+  ["tabela-comparacao", ".aws-compare-dimension-view, section:has(> #aws-library-compare-table)"],
 ];
 
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
@@ -98,6 +105,28 @@ function measure() {
     diagramTop: top(".aws-diagram"),
     exampleTop: top(".aws-library-architecture"),
     textLength: (document.querySelector("article, .aws-library-page")?.textContent || "").replace(/\s+/g, " ").trim().length,
+    rootFontSize: getComputedStyle(document.documentElement).fontSize,
+    h2: main.querySelectorAll("h2").length,
+    details: main.querySelectorAll("details").length,
+    whatIsTop: top("#aws-library-what-is") ?? top("#aws-library-foundation-explanation"),
+    // Palavras visíveis na primeira dobra, dentro da área de conteúdo (sem a barra lateral).
+    wordsInFold: (() => {
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      let words = 0;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || !node.textContent.trim() || getComputedStyle(parent).visibility === "hidden") continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const rect = range.getBoundingClientRect();
+        if (rect.width && rect.height && rect.top >= 0 && rect.bottom <= innerHeight) words += node.textContent.trim().split(/\s+/).length;
+      }
+      return words;
+    })(),
+    diagramScale: (() => {
+      const svg = [...document.querySelectorAll(".aws-diagram-canvas")].find((node) => node.getClientRects().length && node.closest(".aws-diagram"));
+      return svg ? +(svg.getBoundingClientRect().width / svg.viewBox.baseVal.width).toFixed(3) : null;
+    })(),
   };
 }
 
@@ -182,6 +211,7 @@ async function capture(browser, origin, prefix, target, variantName, out) {
   await page.goto(origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: target.route }));
   await page.locator("h1").first().waitFor();
   await page.waitForLoadState("networkidle");
+  if (variant.appearance) await page.selectOption("#appearance", variant.appearance);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(250);
   const folder = path.join(out, target.name);
@@ -193,6 +223,13 @@ async function capture(browser, origin, prefix, target, variantName, out) {
     shots.push(file);
   }
   for (const [region, selector] of regions) {
+    if (region === "dobra") {
+      const file = path.join(folder, `${variantName}-dobra.png`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: file });
+      shots.push(file);
+      continue;
+    }
     const element = page.locator(selector).first();
     if (!await element.count() || !await element.isVisible()) continue;
     const file = path.join(folder, `${variantName}-${region}.png`);

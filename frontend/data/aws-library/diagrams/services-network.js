@@ -54,9 +54,9 @@ const accelerator = diagram({
     resource("nlb-b", "app", "Endpoint NLB B", [736, 352], "Servidor de jogo B", 168),
   ],
   edges: [
-    link("player", "edge", "UDP ao IP fixo", { step: 1 }),
-    link("edge", "nlb-a", "Rede global AWS", { middle: 488, labelAt: [576, 112], step: 2 }),
-    link("edge", "nlb-b", "Outro destino elegível", { middle: 488, labelAt: [576, 352], labelWidth: 112, step: 2 }),
+    link("player", "edge", "UDP ao IP fixo", { kind: "traffic", step: 1 }),
+    link("edge", "nlb-a", "Rede global AWS", { kind: "traffic", middle: 488, labelAt: [576, 112], step: 2 }),
+    link("edge", "nlb-b", "Outro destino elegível", { kind: "traffic", middle: 488, labelAt: [576, 352], labelWidth: 112, step: 2 }),
   ],
   lesson: {
     scenario: "Um jogo recebe conexões UDP em duas Regiões e precisa manter estáveis os endereços conhecidos pelos jogadores.",
@@ -85,8 +85,8 @@ const privateLink = diagram({
     service("secrets", "secrets-manager", "AWS Secrets Manager", [688, 136], "API regional", 168),
   ],
   edges: [
-    link("app", "endpoint", "HTTPS", { kind: "sync", fromOffset: -14, toOffset: -14, step: 2 }),
-    link("endpoint", "secrets", "AWS PrivateLink", { kind: "sync", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("app", "endpoint", "HTTPS", { kind: "traffic", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("endpoint", "secrets", "AWS PrivateLink", { kind: "traffic", fromOffset: -14, toOffset: -14, step: 2 }),
     // O segredo volta à aplicação pelo mesmo endpoint de interface.
     link("secrets", "endpoint", "Devolve o segredo", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
     link("endpoint", "app", "", { kind: "return", fromOffset: 14, toOffset: 14, step: 3 }),
@@ -117,11 +117,11 @@ const transitGateway = diagram({
     resource("office", "data-center", "Escritório", [896, 304], "172.16.0.0/16"),
   ],
   edges: [
-    link("team-a", "hub", "Anexo da VPC A", { both: true, route: "hv", labelAt: [256, 112], step: 1 }),
-    link("team-b", "hub", "Anexo da VPC B", { both: true, step: 1 }),
-    link("team-c", "hub", "Anexo da VPC C", { both: true, route: "hv", labelAt: [256, 496], step: 1 }),
-    link("hub", "vpn", "Anexo VPN", { both: true, step: 2 }),
-    link("vpn", "office", "IPsec", { both: true, step: 2 }),
+    link("team-a", "hub", "Anexo da VPC A", { kind: "traffic", both: true, route: "hv", labelAt: [256, 112], step: 1 }),
+    link("team-b", "hub", "Anexo da VPC B", { kind: "traffic", both: true, step: 1 }),
+    link("team-c", "hub", "Anexo da VPC C", { kind: "traffic", both: true, route: "hv", labelAt: [256, 496], step: 1 }),
+    link("hub", "vpn", "Anexo VPN", { kind: "traffic", both: true, step: 2 }),
+    link("vpn", "office", "IPsec", { kind: "traffic", both: true, step: 2 }),
   ],
   lesson: {
     scenario: "Três equipes precisam consultar um sistema na rede do escritório. Cada equipe usa sua própria VPC e deve ficar isolada das demais.",

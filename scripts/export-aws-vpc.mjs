@@ -35,6 +35,7 @@ const dashes = { region: "7 4", zone: "5 4" };
 const edgeStyles = {
   default: { width: 1.5, arrow: "block" },
   sync: { width: 1.75, arrow: "block" },
+  traffic: { width: 2.25, arrow: "open" },
   return: { width: 1.25, arrow: "open", dash: "4 3" },
   async: { width: 1.5, arrow: "open", dash: "9 4" },
   event: { width: 2, arrow: "block", dash: "1 4" },

@@ -7,5 +7,7 @@
 export const readingLayers = {
   "s:ec2": { example: { label: "exemplo da ficha em texto, com o mesmo cenário do diagrama" } },
   "s:lambda": { pitfalls: { advanced: [0], label: "limites de duração por modalidade" } },
-  "f:modelos-de-compra": { explanation: { advanced: [1, 2], label: "regras das Reserved Instances e dos Savings Plans" } },
+  // LIB-01 (OP 3): a diferença entre Compute Savings Plans e EC2 Instance Savings Plans decide questões existentes
+  // (Difícil 6, questão 52; Muito difícil 2, questão 48) e fica na camada essencial. As regras das RI seguem em Aprofundar.
+  "f:modelos-de-compra": { explanation: { advanced: [1], label: "regras das Reserved Instances" } },
 };

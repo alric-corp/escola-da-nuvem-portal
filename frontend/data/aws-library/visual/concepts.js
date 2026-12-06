@@ -10,7 +10,8 @@ export const conceptVisuals = {
     parties: { c: "Cliente", a: "AWS" },
     rows: [
       ["Dados, identidades e permissões", "cccc"],
-      ["Código e configuração do serviço", "cccc"],
+      // Revisão V4 (OP 3): o cliente responde pelo código da própria aplicação, não pelo código interno do serviço.
+      ["Código da aplicação e configurações do cliente", "cccc"],
       ["Sistema operacional e plataforma", "caaa"],
       ["Infraestrutura física e virtualização", "aaaa"],
     ],
