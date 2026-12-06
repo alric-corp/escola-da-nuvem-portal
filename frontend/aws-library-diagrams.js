@@ -202,7 +202,22 @@ function canvas(graph, key, title, steps) {
         </svg>`;
 }
 
-export function diagramFigure(graph, id) {
+// Raias do Comparador: no celular, cada opção mostra a própria raia e, logo abaixo, as suas etapas. Nas telas
+// largas, as etapas ficam embaixo da raia correspondente do desenho comparativo, na mesma largura.
+function laneBlock(graph, key, lanes) {
+  const [width] = graph.size;
+  const content = width - 48;
+  const percent = (value, total) => `${(value / total * 100).toFixed(3)}%`;
+  const style = `grid-template-columns: repeat(${lanes.length}, ${percent(248, content)}); column-gap: ${percent(8, content)}; padding-inline: ${percent(24, width)}`;
+  return `<div class="aws-compare-lanes-frame" style="max-inline-size: ${width}px">
+    <div class="aws-compare-lanes" style="${style}">${lanes.map((lane, index) => `<div class="aws-compare-lane" role="group" aria-label="${e(lane.label)}">
+      <div class="aws-compare-lane-canvas">${canvas(lane.graph, `${key}-lane-${index}`, `${key}-title`, nodeSteps(lane.graph))}</div>
+      ${lane.steps}
+    </div>`).join("")}</div>
+  </div>`;
+}
+
+export function diagramFigure(graph, id, { lanes } = {}) {
   const key = e(`aws-diagram-${id}`);
   const narrow = graph.arrangements?.narrow;
   const titles = new Map(graph.nodes.map((item) => [item.id, item.title]));
@@ -210,7 +225,7 @@ export function diagramFigure(graph, id) {
   const kinds = [...new Set(graph.edges.map((edge) => edge.kind || "default"))];
   const boundaries = [...new Set(groups.map(({ kind }) => kind))].filter((kind) => kind !== "lane");
   const steps = nodeSteps(graph);
-  return `<figure class="aws-diagram" aria-labelledby="${key}-title" data-layout="${graph.export ? "drawio" : "native"}"${narrow ? ' data-arrangements="wide narrow"' : ""} data-diagram-type="${e(graph.type || "architecture")}">
+  return `<figure class="aws-diagram" aria-labelledby="${key}-title" data-layout="${graph.export ? "drawio" : "native"}"${narrow || lanes ? ' data-arrangements="wide narrow"' : ""} data-diagram-type="${e(graph.type || "architecture")}">
     <figcaption>
       <div class="aws-diagram-caption">
         <p class="aws-diagram-kind">${kindLabels[graph.type] || "Arquitetura didática"}</p>
@@ -227,6 +242,7 @@ export function diagramFigure(graph, id) {
         ${canvas(graph, key, `${key}-title`, steps)}
       </div>
     </div>
+    ${lanes ? laneBlock(graph, key, lanes) : ""}
     ${narrow ? `<div class="aws-diagram-narrow" data-arrangement="narrow">
       ${canvas(narrow, `${key}-narrow`, `${key}-title`, steps).replace('class="aws-diagram-canvas"', `class="aws-diagram-canvas" style="max-inline-size: ${Math.round(narrow.size[0] * 1.25)}px"`)}
     </div>` : ""}

@@ -15,6 +15,12 @@ export function layeredList(reference, field, items) {
   return list(essential) + (advanced.length ? deepen(layer, list(advanced)) : "");
 }
 
+/** Bloco inteiro como aprofundamento, quando repete em outra forma o que já está visível. */
+export function layeredBlock(reference, field, html) {
+  const layer = readingLayers[reference]?.[field];
+  return layer ? deepen(layer, html) : html;
+}
+
 /** Parágrafos com a mesma divisão em camadas. */
 export function layeredParagraphs(reference, field, items) {
   const layer = readingLayers[reference]?.[field];

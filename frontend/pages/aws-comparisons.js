@@ -150,23 +150,43 @@ function participantCard(item) {
   </li>`;
 }
 
+// Em telas estreitas, a tabela pode ser consultada uma dimensão por vez. A tabela completa continua no HTML:
+// a escolha só filtra linhas por CSS e "Todas as dimensões" mostra tudo de novo. Nas telas largas, a tabela inteira.
+function dimensionPicker(group) {
+  const name = `aws-compare-dimension-${group.id}`;
+  return `<fieldset class="aws-compare-dimensions">
+    <legend>Comparar por dimensão <span>(${group.dimensions.length})</span></legend>
+    ${group.dimensions.map((label, index) => `<label><input type="radio" name="${e(name)}" value="${index}" data-dimension-choice="${index}"${index ? "" : " checked"}>
+      <span>${e(label)}</span></label>`).join("")}
+    <label><input type="radio" name="${e(name)}" value="all" data-dimension-choice="all"><span>Todas as dimensões</span></label>
+  </fieldset>`;
+}
+
+const participantFlow = (group, item) => item.flow?.length
+  ? architectureFlow([], item.flow, { nodes: comparisonFlowVisuals[`${group.id}/${item.id}`] }) : "";
+
 function selectionContent(group, active) {
   const table = comparisonTable({
     caption: "Características dos participantes selecionados",
     headers: ["Dimensão", ...active.map(({ label }) => label)],
     rows: group.dimensions.map((label, i) => [label, ...active.map(({ values }) => values[i])]),
-    headerIcons: ["", ...active.map((item) => participantIcon(item))],
+    headerIcons: ["", ...active.map((item) => participantIcon(item))], dimensions: true,
   });
   const flows = active.filter((item) => item.flow?.length);
   const graph = comparisonGraph(group.id, active);
+  // As etapas de cada opção ficam embaixo da sua raia, em vez de uma seção que repetia as trilhas (achado A-11).
+  const lanes = graph ? active.map((item) => ({
+    label: item.label, graph: comparisonGraph(group.id, [item]),
+    steps: item.flow?.length ? `<div class="aws-compare-lane-steps"><p class="aws-compare-lane-steps-title">${participantIcon(item, 23)}<span>Etapas: ${e(item.label)}</span></p>${participantFlow(group, item)}</div>` : "",
+  })) : null;
   return `
-    ${graph ? section("compare-diagrams", "Fluxos comparativos", diagramFigure(graph, group.id)) : ""}
-    ${section("compare-table", "Diferenças lado a lado", table)}
+    ${graph ? section("compare-diagrams", "Fluxos comparativos", diagramFigure(graph, group.id, { lanes })) : ""}
+    ${section("compare-table", "Diferenças lado a lado", `<div class="aws-compare-dimension-view">${dimensionPicker(group)}${table}</div>`)}
     ${section("compare-choice", "Como escolher", `<ul class="aws-compare-participants">${active.map(participantCard).join("")}</ul>`)}
-    ${flows.length ? section("compare-flows", graph ? "Etapas dos fluxos" : "Fluxos comparativos", flows.map((item) =>
+    ${!graph && flows.length ? section("compare-flows", "Fluxos comparativos", flows.map((item) =>
       `<figure class="aws-library-foundation-flow aws-compare-flow">
         <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
-        ${architectureFlow([], item.flow, { nodes: comparisonFlowVisuals[`${group.id}/${item.id}`] })}
+        ${participantFlow(group, item)}
       </figure>`).join("")) : ""}
     ${section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;

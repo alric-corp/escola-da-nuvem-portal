@@ -239,3 +239,113 @@ test("ícones AWS sem placa no catálogo, fichas, fundamentos, comparador, Flash
     else assert.equal(darkVariants, 0);
   }
 });
+
+test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos que levam à seção", async (t) => {
+  const page = await open(t, { width: 390, height: 844 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const heading = page.getByRole("heading", { level: 1, name: "Amazon EC2" });
+  await heading.waitFor();
+  const compact = page.locator(".aws-library-index-compact");
+  assert.equal(await compact.evaluate((node) => node.open), false);
+  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(8 seções\)$/);
+  assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
+  // O ícone fica ao lado do nome, com 40 px, e o primeiro conteúdo de estudo aparece logo depois do índice.
+  const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
+    const icon = node.querySelector(".aws-icon-tile img").getBoundingClientRect();
+    const title = node.querySelector("h1").getBoundingClientRect();
+    return { icon: icon.width, sideBySide: icon.right <= title.left && icon.top < title.bottom };
+  });
+  assert.equal(header.icon, 40);
+  assert.ok(header.sideBySide);
+  const order = await page.evaluate(() => {
+    const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + scrollY;
+    return { index: top(".aws-library-index-compact"), whatIs: top("#aws-library-what-is") };
+  });
+  assert.ok(order.whatIs - order.index < 120, JSON.stringify(order));
+  await compact.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  const link = compact.getByRole("link", { name: "Pontos de atenção" });
+  assert.ok(await link.isVisible());
+  await link.click();
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-pitfalls");
+  const position = await page.locator("#aws-library-pitfalls").evaluate((node) => node.getBoundingClientRect().top);
+  assert.ok(position >= -1 && position < 200, String(position));
+  assert.ok(await fits(page));
+});
+
+test("o exemplo da EC2, que repete o diagrama, fica sob demanda depois das etapas e abre pelo teclado", async (t) => {
+  const page = await open(t, { width: 1280, height: 900 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const architecture = page.getByRole("region", { name: "Arquitetura e fluxo" });
+  await architecture.locator(".aws-diagram").waitFor();
+  const deepen = architecture.locator("details.aws-library-deepen");
+  assert.equal(await deepen.evaluate((node) => node.open), false);
+  const after = await architecture.evaluate((section) => {
+    const steps = section.querySelector(".aws-diagram-steps");
+    const details = section.querySelector("details.aws-library-deepen");
+    return Boolean(steps.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(after);
+  await deepen.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  assert.ok(await deepen.getByText("Manter um backend disponível mesmo com falha de uma zona.", { exact: true }).isVisible());
+  // Outras fichas mantêm o segundo exemplo visível, com cenário diferente do diagrama.
+  await page.goto(libraryUrl("clf-c02/sqs"));
+  await page.getByText("Exemplo da ficha — Geração de relatórios no portal", { exact: true }).waitFor();
+  assert.ok(await page.getByText("Exemplo da ficha — Geração de relatórios no portal", { exact: true }).isVisible());
+});
+
+test("fundamentos: a ilustração vem logo após a explicação e Para a prova reúne três subtítulos com os endereços de antes", async (t) => {
+  const page = await open(t, { width: 1280, height: 900 });
+  await page.goto(libraryUrl("clf-c02/fundamentos/responsabilidade-compartilhada"));
+  await page.locator("#aws-library-foundation-visual").waitFor();
+  const outline = await page.evaluate(() => [...document.querySelectorAll(".aws-library-foundation-detail h2, .aws-library-foundation-detail h3[id]")]
+    .map((node) => `${node.tagName}:${node.id.replace("aws-library-", "")}`));
+  assert.deepEqual(outline.slice(0, 2), ["H2:foundation-explanation", "H2:foundation-visual"]);
+  const exam = outline.indexOf("H2:foundation-exam");
+  assert.deepEqual(outline.slice(exam, exam + 4), ["H2:foundation-exam", "H3:foundation-comparisons", "H3:foundation-keywords", "H3:foundation-pitfalls"]);
+  await page.locator(".aws-library-reading-index").getByRole("link", { name: "Para a prova" }).click();
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-foundation-exam");
+  // A tabela detalhada continua junto da ilustração.
+  assert.ok(await page.locator("#aws-library-foundation-visual ~ .aws-library-comparison-table").isVisible());
+  assert.ok(await fits(page));
+});
+
+test("Comparar por dimensão no celular, pelo teclado; nas telas largas a tabela continua inteira", async (t) => {
+  const route = "clf-c02/comparador/armazenamento-aws";
+  const page = await open(t, { width: 360, height: 800 });
+  await page.goto(libraryUrl(route));
+  const picker = page.getByRole("group", { name: /^Comparar por dimensão/ });
+  await picker.waitFor();
+  const visibleRows = () => page.locator(".aws-compare-dimension-view tbody tr").evaluateAll((rows) =>
+    rows.filter((row) => getComputedStyle(row).display !== "none").map((row) => row.dataset.dimension));
+  assert.deepEqual(await visibleRows(), ["0"]);
+  const radios = picker.getByRole("radio");
+  const total = await radios.count();
+  await radios.first().focus();
+  await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await visibleRows(), ["1"]);
+  await radios.last().check();
+  assert.equal(await radios.last().getAttribute("value"), "all");
+  assert.equal((await visibleRows()).length, total - 1);
+  assert.ok(await fits(page));
+  const desktop = await open(t, { width: 1280, height: 900 });
+  await desktop.goto(libraryUrl(route));
+  await desktop.locator(".aws-compare-dimension-view table").waitFor();
+  assert.equal(await desktop.locator(".aws-compare-dimensions").evaluate((node) => getComputedStyle(node).display), "none");
+  assert.equal(await desktop.locator(".aws-compare-dimension-view tbody tr").evaluateAll((rows) =>
+    rows.filter((row) => getComputedStyle(row).display !== "none").length), total - 1);
+});
+
+test("fundamentos relacionados: seis visíveis e os demais em Mais N, com contagem", async (t) => {
+  const page = await open(t, { width: 1280, height: 900 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const related = page.getByRole("region", { name: "Fundamentos relacionados" });
+  await related.waitFor();
+  assert.equal(await related.locator(":scope > ul > li").count(), 6);
+  const more = related.locator("details.aws-library-more-links");
+  const hidden = await more.locator("li").count();
+  assert.match(await more.locator("summary").innerText(), new RegExp(`^Mais ${hidden} fundamentos relacionados$`));
+  await more.locator("summary").click();
+  assert.ok(await more.locator("li").first().isVisible());
+});

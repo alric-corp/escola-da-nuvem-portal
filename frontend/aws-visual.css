@@ -282,6 +282,26 @@
 .aws-diagram-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-3); }
 .aws-diagram-dialog .aws-diagram-canvas { min-inline-size: min(55rem, 980px); }
 
+/* Raias do Comparador: nas telas largas, as etapas de cada opção ficam embaixo da sua raia; no celular, cada
+   opção mostra a própria raia e as etapas logo abaixo, sem rolagem horizontal. */
+.aws-compare-lanes-frame { inline-size: 100%; min-inline-size: 0; margin-inline: auto; }
+.aws-compare-lanes { display: grid; align-items: start; row-gap: var(--space-5); min-inline-size: 0; }
+.aws-compare-lane { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.aws-compare-lane-canvas { display: none; }
+.aws-compare-lane-steps { container-type: inline-size; display: grid; gap: var(--space-2); min-inline-size: 0; }
+.aws-compare-lane-steps-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-weight: 650; }
+@container (max-width: 740px) {
+  .aws-compare-lanes-frame { max-inline-size: none !important; }
+  .aws-compare-lanes { grid-template-columns: minmax(0, 1fr) !important; padding-inline: 0 !important; }
+  .aws-compare-lane-canvas {
+    display: block;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--diagram-canvas);
+  }
+  .aws-compare-lane-canvas .aws-diagram-canvas { inline-size: 100%; min-inline-size: 0; max-inline-size: 22rem; }
+}
+
 /* Fluxos didáticos: participantes com papel semântico, trilho de etapas e componentes */
 .aws-compare-flow, .aws-library-foundation-flow { container-type: inline-size; }
 .aws-library-flow[data-flow-visual="typed"] {

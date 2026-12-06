@@ -271,11 +271,12 @@ test("a ficha preserva o conteúdo editorial integral e organiza o índice pelos
     for (const value of [service.name, service.summary, service.whatIs, service.analogy, service.concreteExample, ...service.useCases,
       ...service.commonPitfalls, ...service.aliases, service.architectureExample.scenario, service.architectureExample.result,
       ...service.architectureExample.components, ...service.architectureExample.flow, ...(service.architectureExample.nodes ?? [])]) text(value);
-    const index = [...html.matchAll(/data-aws-library-section="aws-library-([\w-]+)"/g)].map(([, id]) => id).filter((id) => id !== "architecture" || true);
+    const index = [...html.matchAll(/data-aws-library-section="aws-library-([\w-]+)"/g)].map(([, id]) => id);
     const levels = [...html.matchAll(/class="aws-library-index-level"[^>]*>([^<]+)</g)].map(([, label]) => label);
     assert.deepEqual(levels, ["Essencial", "Contexto", "Aprofundamento", "Continuidade"], service.slug);
     const order = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"];
-    assert.deepEqual(index.filter((id) => order.includes(id)).slice(1), order, service.slug);
+    // O índice completo (telas largas) e o índice recolhido (celular) seguem a mesma ordem da página.
+    assert.deepEqual(index, [...order, ...order], service.slug);
     const sections = [...html.matchAll(/<h2 id="aws-library-([\w-]+)"/g)].map(([, id]) => id);
     const positions = ["what-is", "use-cases", "example", "architecture", "analogy", "pitfalls", "related", "sources"].map((id) => sections.indexOf(id));
     assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${service.slug}: ordem das seções`);
@@ -307,7 +308,16 @@ test("camadas de leitura mantêm todo o texto e deixam visível a camada essenci
   const topic = fundamentals.find(({ id }) => id === "modelos-de-compra");
   const [essential, advanced] = purchase.split('<details class="aws-library-deepen">');
   assert.ok(essential.includes(topic.explanation[0]) && topic.explanation.slice(1).every((text) => advanced.includes(text)));
-  for (const service of services.filter(({ slug }) => slug !== "lambda")) {
+  // EC2: o exemplo da ficha repete o cenário do diagrama e fica como versão em texto, depois do diagrama e das etapas.
+  const ec2 = services.find(({ slug }) => slug === "ec2");
+  const page = awsLibraryPage({ certification, service: ec2 });
+  const [diagramPart, example] = page.split('<details class="aws-library-deepen">');
+  // O diagrama entra no espaço reservado pela ficha (carregado sob demanda), antes da versão em texto.
+  assert.match(diagramPart, /data-aws-diagram-service="ec2"/);
+  assert.match(example, /^<summary>Aprofundar: exemplo da ficha em texto, com o mesmo cenário do diagrama<\/summary>/);
+  const { scenario, components, flow, result } = ec2.architectureExample;
+  for (const text of [scenario, ...components, ...flow, result]) assert.ok(example.includes(text.replaceAll("&", "&amp;")), text);
+  for (const service of services.filter(({ slug }) => !["lambda", "ec2"].includes(slug))) {
     assert.doesNotMatch(awsLibraryPage({ certification, service }), /aws-library-deepen/, service.slug);
   }
 });

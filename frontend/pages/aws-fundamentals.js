@@ -9,7 +9,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { architectureFlow, comparisonTable, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
+import { architectureFlow, comparisonTable, compactReadingIndex, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
 
 export { getFundamental };
 
@@ -200,11 +200,14 @@ function topicNavigation(certification, topic) {
   </nav>`;
 }
 
+// Seis fundamentos ficam visíveis; os demais seguem em "Mais N", com a contagem no rótulo (achado A-23).
+const visibleFoundations = 6;
 export function renderRelatedFundamentals(certification, slug) {
-  const topics = fundamentalsForService(slug);
-  return topics.length ? section("related-foundations", "Fundamentos relacionados", sectionLinks(topics.map((topic) => ({
-    title: topic.title, path: foundationPath(certification, topic.id),
-  })))) : "";
+  const topics = fundamentalsForService(slug).map((topic) => ({ title: topic.title, path: foundationPath(certification, topic.id) }));
+  if (!topics.length) return "";
+  const rest = topics.slice(visibleFoundations);
+  return section("related-foundations", "Fundamentos relacionados", sectionLinks(topics.slice(0, visibleFoundations)) + (rest.length
+    ? `<details class="aws-library-more-links"><summary>Mais ${rest.length} ${rest.length === 1 ? "fundamento relacionado" : "fundamentos relacionados"}</summary>${sectionLinks(rest)}</details>` : ""));
 }
 
 function detail(certification, topic, comparator, startPathReading) {
@@ -214,10 +217,18 @@ function detail(certification, topic, comparator, startPathReading) {
   const related = topic.related.map(getFundamental).filter(Boolean);
   const reviewDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(topic.reviewedAt));
   const index = [
-    ["foundation-explanation", "Entenda o conceito"], ["foundation-comparisons", "Como distinguir"],
+    ["foundation-explanation", "Entenda o conceito"], ["foundation-exam", "Para a prova"],
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
+  // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
+  // Os três ficam sob um título e mantêm os endereços diretos de antes.
+  const exam = `<section class="aws-library-detail-section aws-library-foundation-exam" aria-labelledby="aws-library-foundation-exam">
+    <h2 id="aws-library-foundation-exam">Para a prova</h2>
+    <div><h3 id="aws-library-foundation-comparisons">Como distinguir</h3>${list(topic.comparisons)}</div>
+    <div><h3 id="aws-library-foundation-keywords">Palavras-chave para ler a questão</h3>${paragraph(topic.keywords.join(" · "))}</div>
+    <div><h3 id="aws-library-foundation-pitfalls">Erros comuns</h3>${list(topic.pitfalls)}</div>
+  </section>`;
   return `${breadcrumbs(certification, topic.title)}
     <article class="aws-library-detail aws-library-foundation-detail" data-accent="${e(domain.accent)}">
       <header class="aws-library-detail-heading">
@@ -233,15 +244,13 @@ function detail(certification, topic, comparator, startPathReading) {
         <ul class="aws-library-source-links aws-library-foundation-task-links">${taskLabels(topic).map((label) => `<li>${label}</li>`).join("")}</ul>
         <div data-study-content="f:${e(topic.id)}"${topic.studyVersion ? ` data-study-version="${e(topic.studyVersion)}"` : ""}></div>
       </header>
-      ${readingIndex(index)}
+      ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
+      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
       ${section("foundation-example", "Exemplo concreto", paragraph(topic.example))}
-      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
-      ${section("foundation-comparisons", "Como distinguir", list(topic.comparisons))}
-      ${section("foundation-keywords", "Palavras-chave para ler a questão", paragraph(topic.keywords.join(" · ")))}
-      ${section("foundation-pitfalls", "Erros comuns", list(topic.pitfalls))}
+      ${exam}
       ${section("foundation-services", "Serviços relacionados", sectionLinks(services.map((service) => ({
         title: service.name, path: `${certification.id}/${service.slug}`,
       }))))}

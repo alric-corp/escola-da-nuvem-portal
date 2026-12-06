@@ -101,7 +101,9 @@ export function awsLibraryVisualMatrix() {
       : graph.export ? "SVG exportado do draw.io" : uses > 1 ? `Cenário compartilhado por ${uses} fichas` : "Cenário desta ficha";
     const icons = exampleFlowVisuals[slug].components;
     const representation = !graph ? "Exemplo da ficha" : graph.type === "process" ? "Fluxo de processamento" : "Arquitetura AWS";
-    const layer = readingLayers[`s:${slug}`] ? "; camada de aprofundamento nos pontos de atenção" : "";
+    const layers = readingLayers[`s:${slug}`] ?? {};
+    const layer = [layers.pitfalls ? "; camada de aprofundamento nos pontos de atenção" : "",
+      layers.example ? "; exemplo da ficha em texto sob demanda, por repetir o cenário do diagrama" : ""].join("");
     rows.push(["Serviço", slug, name, categoryName.get(category), ...serviceIcon(slug), visual, graph?.title ?? "—",
       coverage.domains.join(" "), coverage.tasks.join(" "), note,
       representation, `${icons.filter(Boolean).length} de ${icons.length}`, flowSummary(slug, architectureExample),
