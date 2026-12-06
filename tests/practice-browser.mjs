@@ -297,12 +297,16 @@ test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação an
   const levels = page.getByRole("region", { name: "Escolha a dificuldade" });
   const guide = page.getByRole("region", { name: "Como funciona o exame CLF-C02" });
   const tips = page.locator(".practice-study-guide");
-  const scope = /além do escopo principal do CLF-C02/;
+  const preparation = page.locator("[data-practice-preparation]");
+  const purpose = /raciocínio por eliminação/;
   try {
     assert.match(await levels.locator(".is-easy").innerText(), /conceitos fundamentais/);
     assert.match(await levels.locator(".is-intermediate").innerText(), /situações concretas/);
     assert.match(await levels.locator(".is-hard").innerText(), /alternativas plausíveis/);
-    assert.match(await levels.locator(".is-very-hard").innerText(), scope);
+    assert.match(await levels.locator(".is-very-hard").innerText(), purpose);
+    const preparationText = await preparation.innerText();
+    assert.match(preparationText, /preparação para o CLF-C02.*além do escopo principal/);
+    assert.match(preparationText, /critérios editoriais do portal.*sem calibração oficial da AWS/);
     assert.equal(await page.locator(".practice-cert-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
     assert.match(await guide.innerText(), /65 questões.*50 contam[\s\S]*outras 15.*possível uso futuro/);
     assert.match(await guide.innerText(), /todas as questões da tentativa[\s\S]*100 a 1\.000.*700/);
@@ -313,22 +317,37 @@ test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação an
     await evidence(page, "sim-guia-oficial-e-eliminacao-mobile", { fullPage: false });
 
     await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
-    await page.getByRole("combobox", { name: "Dificuldade", exact: true }).selectOption("very-hard");
-    assert.match(await page.getByRole("region", { name: "Sua tentativa" }).innerText(), scope);
-    await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+    const difficulty = page.getByRole("combobox", { name: "Dificuldade", exact: true });
+    for (const level of ["easy", "hard", "very-hard"]) {
+      await difficulty.selectOption(level);
+      assert.equal(await preparation.innerText(), preparationText);
+    }
+    assert.match(await page.getByRole("region", { name: "Sua tentativa" }).innerText(), purpose);
+
+    for (const exam of [easyExam, hardExam]) {
+      await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceExamPath(exam) }));
+      await openSetup(page);
+      assert.equal(await preparation.innerText(), preparationText);
+    }
+    await page.goto(origin + prefix + "?simulados=clf-c02%2Frevisar-erros");
+    await page.getByRole("heading", { name: "Revisar meus erros", exact: true }).waitFor();
+    assert.equal(await preparation.innerText(), preparationText);
+    await page.goto(origin + prefix + "?simulados=clf-c02");
     await levels.getByRole("link", { name: "Ver simulados de dificuldade Muito difícil" }).click();
-    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    assert.match(await page.locator(".page-heading p").innerText(), purpose);
     await evidence(page, "sim-muito-dificil-antes-da-tentativa", { fullPage: false });
     await openExamCard(page, veryHardExam);
     await openSetup(page);
-    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    assert.match(await page.locator(".page-heading p").innerText(), purpose);
+    assert.equal(await preparation.innerText(), preparationText);
     await page.getByRole("button", { name: "Iniciar exame", exact: true }).click();
     await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
-    assert.equal(await page.getByText(scope).count(), 0);
+    assert.equal(await preparation.count(), 0);
     assert.equal(await page.locator(".practice-study-guide, #practice-hint, .practice-option-feedback").count(), 0);
     await page.goto(origin + prefix + "?simulados=clf-c02");
     await page.getByRole("region", { name: "Em andamento" }).waitFor();
     assert.equal(await tips.count(), 0);
+    assert.equal(await preparation.count(), 0);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -1056,6 +1075,7 @@ test("correção por alternativa exige confirmação e conserva a associação a
     assert.match(await page.locator('.practice-option:has(#practice-option-C)').innerText(), /Sua escolha · Incorreta/);
     assert.match(await page.locator('.practice-option:has(#practice-option-B)').innerText(), /Resposta correta · Não selecionada/);
     assert.match(await page.locator('.practice-option:has(#practice-option-D)').innerText(), /— Não selecionada/);
+    assert.equal(await page.getByRole("link", { name: "Entender o erro" }).getAttribute("href"), "#practice-option-reason-C");
     assert.equal(await page.evaluate(() => document.activeElement.id), "practice-explanation");
     const focus = await page.locator("#practice-explanation").boundingBox();
     assert.ok(focus.y >= -1 && focus.y < 900, "resumo da mesma questão recebe foco na área visível");
@@ -1339,10 +1359,14 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
     assert.equal(await page.locator(".practice-question").getAttribute("data-practice-item"), "1");
     assert.equal(await focused.getAttribute("id"), "practice-explanation");
     await tab();
-    assert.equal(await focused.innerText(), "Próxima questão");
+    assert.equal(await focused.innerText(), "Ler a explicação");
     await tab();
-    assert.equal(await focused.evaluate((item) => item.closest(".practice-option-references") !== null), true);
+    assert.equal(await focused.innerText(), "Próxima questão");
     await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    assert.equal(await focused.getAttribute("id"), "practice-option-reason-A");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await focused.innerText(), "Próxima questão");
     await page.keyboard.press("Enter");
     await page.getByRole("heading", { level: 1, name: "Questão 2 de 65" }).waitFor();
     assert.equal(await focused.getAttribute("id"), "practice-question-title");
@@ -1351,7 +1375,7 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
 });
 
 test("resultado histórico distingue resposta parcial de erro completo e mantém a nota sobre o total", async () => {
-  const c = await open({ requestedPath: practiceExamPath(easyExam) }), { page } = c;
+  const c = await open({ requestedPath: practiceExamPath(easyExam), width: 390, height: 844 }), { page } = c;
   const bank = easyExam.id, model = freshPractice(bank), now = Date.now();
   const ids = [59, 1, 29, 16, 28, 54, 7, 2, 58, 3];
   const card = (id) => easyExam.questions.find((question) => question.id === id);
@@ -1374,6 +1398,17 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
     const counts = page.locator(".practice-result-counts dd"), rates = page.locator(".practice-result-rates dd");
 
     await openHistory(6);
+    const reviewLink = page.getByRole("link", { name: "Abrir revisão comentada", exact: true });
+    assert.ok(await reviewLink.evaluate(async (link) => {
+      await document.fonts.ready;
+      window.scrollTo({ top: 0, behavior: "instant" });
+      const box = link.getBoundingClientRect();
+      return box.bottom <= innerHeight && link.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+    }));
+    await reviewLink.press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-review-title");
+    await page.getByText("Contagem de respostas", { exact: true }).press("Enter");
+    assert.ok(await counts.first().isVisible());
     assert.deepEqual(await counts.allTextContents(), ["10", "8", "6", "2", "2"]);
     assert.deepEqual(await rates.allTextContents(), ["60%", "75%"]);
     assert.match(await page.locator(".practice-score-note").innerText(), /nota oficial usa uma escala de 100 a 1.000/);
@@ -1657,8 +1692,11 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "storage");
     assert.equal(await cards.count(), 8);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    const essentials = library.getByLabel("Essenciais", { exact: true });
+    const filters = library.locator(".aws-discovery-filter-panel");
+    await filters.locator("summary").press("Enter");
+    const essentials = filters.getByRole("checkbox", { name: "Essenciais", exact: true });
     await essentials.check();
+    assert.ok(await filters.getByText("1 ativo", { exact: true }).isVisible());
     assert.ok(await cards.count() > 0);
     const expected = awsLibraryCertifications[0].services.filter(({ category, examRelevance }) =>
       category === "storage" && examRelevance === "essencial").map(({ slug }) => `s:${slug}`).sort();
@@ -1701,6 +1739,8 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.ok(await figure.getByRole("dialog").locator("svg").isVisible());
     await page.keyboard.press("Escape");
     assert.equal(await expand.evaluate((button) => button === document.activeElement), true);
+    // Na EC2, o exemplo da ficha repete o diagrama e fica em "Aprofundar": abre antes de medir o percurso.
+    await library.locator(".aws-library-deepen").filter({ has: page.locator(".aws-library-flow") }).evaluate((details) => { details.open = true; });
     const desktops = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>
       steps.map((step) => step.getBoundingClientRect().top));
     assert.ok(desktops.length > 1);
@@ -1718,6 +1758,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await search.inputValue(), "amazon EC2");
     assert.equal(await library.getByLabel("Categoria", { exact: true }).inputValue(), "compute");
     assert.equal(await essentials.isChecked(), true);
+    assert.ok(await filters.getByText("1 ativo", { exact: true }).isVisible());
     assert.equal(await ec2.count(), 1);
     await navigation.getByRole("button", { name: "Simulados AWS", exact: true }).click();
     assert.equal(studyRoute(), null);
@@ -1788,8 +1829,9 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     const library = page.locator(".aws-library-page");
     await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
     await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
+    const catalogNav = library.getByRole("navigation", { name: "Outras formas de estudar" });
     const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
-    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await catalogNav.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await library.locator(".aws-library-domain-card").first().waitFor();
     assert.deepEqual(await library.locator(".aws-library-domain-meta > span:last-child").allTextContents(), ["24%", "30%", "34%", "12%"]);
     assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos");
@@ -1817,7 +1859,7 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     await areas.getByRole("link", { name: "Serviços AWS", exact: true }).click();
     await library.getByRole("searchbox", { name: "Buscar na Biblioteca" }).fill("shared responsibility");
     assert.ok(await library.getByRole("region", { name: "Fundamentos", exact: true }).getByRole("link", { name: "Responsabilidade compartilhada", exact: true }).isVisible());
-    await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
+    await catalogNav.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await search.fill("EC2");
     assert.ok(await library.getByRole("region", { name: "Serviços AWS encontrados" }).getByRole("link", { name: /Amazon EC2/ }).isVisible());
     assert.deepEqual(c.errors, []);

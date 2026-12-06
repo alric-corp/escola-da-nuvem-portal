@@ -12,6 +12,8 @@ import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 
 const bank = defaultPracticeExamId;
 const route = "?" + new URLSearchParams({ simulados: "clf-c02/intermediate/" + bank });
+const attemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
+  url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
 const resume = (id) => id ? `[data-practice-action="resume"][data-practice-value="${id}"]` : '[data-practice-action="resume"]';
 const syncStatus = (page) => page.locator('#learning-sync-status [role="status"]');
 const synced = (page) => waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sincronizado");
@@ -87,7 +89,7 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   const { promise: held, resolve: release } = Promise.withResolvers();
   await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
   const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
-  const nextContent = phone.getByRole("region", { name: "Próximo conteúdo", exact: true });
+  const nextContent = phone.getByRole("region", { name: "O que estudar hoje", exact: true });
   const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
@@ -366,6 +368,10 @@ test("uma resposta divergente fica no navegador e um patch comprovadamente indep
   await desktop.page.locator('[data-practice-option="B"]').click();
   const conflict = desktop.page.locator("[data-practice-attempt-conflict]");
   await conflict.waitFor();
+  await desktop.page.locator(".practice-focus").waitFor();
+  await syncStatus(desktop.page).filter({ hasText: /Conflito/ }).waitFor();
+  assert.ok((await desktop.page.locator("#learning-sync-description").boundingBox())?.width > 20);
+  assert.ok(await desktop.page.getByText("Revisar alterações em conflito", { exact: true }).isVisible());
   await conflict.locator("summary").click();
   assert.match(await conflict.textContent(), /Neste navegador: B · Sincronizada: A/);
   assert.deepEqual((await remote(f, sub, id)).body.record.data.answers, { 2: ["A"] });
@@ -381,6 +387,9 @@ test("uma tentativa local pode ser promovida após voltar online com o mesmo pra
   await waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sem conexão");
   await action(page, "setup").click();
   await action(page, "start-local").click();
+  await page.locator(".practice-focus").waitFor();
+  await syncStatus(page).filter({ hasText: /^Sem conexão$/ }).waitFor();
+  assert.ok((await page.locator("#learning-sync-description").boundingBox())?.width > 20);
   await page.locator('[data-practice-option="A"]').check();
   const local = await page.evaluate(() => JSON.parse(
     localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("avanca.practice-owned.v1."))),
@@ -720,37 +729,71 @@ test("reconexão conserva a conclusão confirmada no outro contexto e a resposta
   assert.equal((await f.control()).requests.filter(({ method, action }) => method === "POST" && action === "expire").length, 0);
 });
 
-test("V3: o guia de eliminação aguarda a leitura e permanece oculto enquanto houver exame remoto ativo", { timeout: 40_000 }, async (t) => {
+test("V3: o guia e o aviso editorial aguardam a leitura e ficam ocultos durante o exame remoto", { timeout: 40_000 }, async (t) => {
   const f = await learningFixture(t);
   const sub = "assessment-excellence-remote-exam";
   const quickPath = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick") });
   const { page } = await f.open(sub, quickPath);
   await synced(page);
+  await page.locator("[data-practice-preparation]").waitFor();
   await page.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
   await page.getByRole("button", { name: "Iniciar treino", exact: true }).click();
   await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  assert.equal(await page.locator("[data-practice-preparation]").count(), 0);
 
   const context = await f.context(sub);
   const reader = await context.newPage();
   const guide = reader.getByRole("region", { name: "Como funciona o exame CLF-C02" });
   const tips = guide.locator(".practice-study-guide");
-  const list = (url) => url.pathname === "/learning/clf-c02/progress" &&
-    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  const preparation = reader.locator("[data-practice-preparation]");
   const { promise: held, resolve: release } = Promise.withResolvers();
-  const request = reader.waitForRequest((request) => list(new URL(request.url())));
-  await reader.route(list, async (intercepted) => { await held; await intercepted.continue(); }, { times: 1 });
+  const request = reader.waitForRequest((request) => attemptList(new URL(request.url())));
+  await reader.route(attemptList, async (intercepted) => { await held; await intercepted.continue(); }, { times: 1 });
   try {
     await reader.goto(f.origin + "/?simulados=clf-c02");
     await request;
     await guide.waitFor();
     assert.equal(await tips.count(), 0);
+    assert.equal(await preparation.count(), 0);
   } finally { release(); }
   await reader.getByRole("region", { name: "Em andamento" }).waitFor();
   assert.equal(await tips.count(), 0);
+  assert.equal(await preparation.count(), 0);
+
+  const other = practiceExamById("clf-c02-easy-01-v1");
+  await reader.goto(f.origin + "/?" + new URLSearchParams({ simulados: practiceExamPath(other) }));
+  await synced(reader);
+  await action(reader, "setup").click();
+  await reader.getByRole("heading", { name: "Escolha seu modo de teste" }).waitFor();
+  assert.equal(await preparation.count(), 0);
   await action(page, "request-finish").click();
   await action(page, "finish").click();
   await cachedResult(page).waitFor();
-  await reader.reload();
+  await reader.goto(f.origin + "/?simulados=clf-c02");
   await tips.waitFor();
+  await preparation.waitFor();
   assert.equal(await tips.locator("li").count(), 6);
+});
+
+test("SIM-01: a configuração aberta durante a carga recebe o aviso sem perder tempo ou foco", { timeout: 40_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const context = await f.context("assessment-clarity-setup-loading");
+  const page = await context.newPage();
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const request = page.waitForRequest((entry) => attemptList(new URL(entry.url())));
+  await page.route(attemptList, async (intercepted) => { await held; await intercepted.continue(); }, { times: 1 });
+  const preparation = page.locator("[data-practice-preparation]");
+  const extendedTime = page.locator("#practice-time-135");
+  try {
+    await page.goto(f.origin + "/" + route);
+    await request;
+    await action(page, "setup").click();
+    await page.getByRole("switch", { name: "Estender tempo" }).check();
+    await extendedTime.check();
+    await extendedTime.focus();
+    assert.equal(await preparation.count(), 0);
+  } finally { release(); }
+  await preparation.waitFor();
+  assert.ok(await extendedTime.isChecked());
+  assert.ok(await extendedTime.evaluate((node) => node === document.activeElement));
 });

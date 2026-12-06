@@ -338,7 +338,7 @@ export function syncChanged() {
     else if (ui.model?.current?.completedAt)
       Object.assign(ui, { screen: "result", reviewId: ui.model.current.id, confirm: "", filter: "wrong", showHint: false });
   }
-  if (state.view === "practice" && (modeScreens.includes(ui.screen) ||
+  if (state.view === "practice" && (ui.screen === "setup" || modeScreens.includes(ui.screen) ||
       before !== JSON.stringify([ui.screen, [...ui.models], ui.conflicts, ui.waitingStart, ui.canImportLegacy])))
     refreshPracticeView(ui);
 }
@@ -412,9 +412,10 @@ export function modeModel() {
   if (!allowed() || state.view !== "practice") return null;
   const ui = ensure();
   const { route, modeSettings: settings, screen } = ui;
-  if (!modeScreens.includes(screen)) return null;
-  const exams = practiceExamsFor(route.certification.id);
+  if (screen !== "setup" && !modeScreens.includes(screen)) return null;
   const history = practiceModeHistory(route.certification.id);
+  if (screen === "setup") return { history };
+  const exams = practiceExamsFor(route.certification.id);
   ui.modeHistoryStatus = ui.sync?.status();
   if (screen === "quick") {
     const banks = trainingBanks(exams, settings, history.attempts, history.busy);

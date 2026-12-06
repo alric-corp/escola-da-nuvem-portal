@@ -119,14 +119,20 @@ function levelCard(certification, level) {
   </article>`;
 }
 
+const showGuidance = (history) => history?.known && !history.active.some(({ mode }) => mode === "exam");
+
+export function practicePreparationNote(certification, history) {
+  return certification.preparationNote && showGuidance(history)
+    ? `<p data-practice-preparation>${e(certification.preparationNote)}</p>` : "";
+}
+
 function examGuide(certification, history) {
-  const showStudyGuide = history?.known && !history.active.some(({ mode }) => mode === "exam");
   return `<section class="practice-section" aria-labelledby="practice-exam-guide-title">
     <h2 id="practice-exam-guide-title">Como funciona o exame CLF-C02</h2>
     <p>Das 65 questões da prova oficial, 50 contam para a nota. A AWS usa as outras 15 para avaliar seu possível uso futuro. Elas não pontuam e o candidato não recebe indicação de quais são.</p>
     <p>No portal, todas as questões da tentativa entram no percentual de acertos. ${e(certification.scoreNote)}</p>
     <p><a class="text-link" href="${e(certification.guideUrl)}" target="_blank" rel="noopener noreferrer">Consultar o guia oficial do CLF-C02 (abre em nova aba)</a></p>
-    ${showStudyGuide ? `<details class="practice-study-guide">
+    ${showGuidance(history) ? `<details class="practice-study-guide">
       <summary>Como resolver questões por eliminação</summary>
       <ol>
         <li>Resuma o objetivo do cenário em uma frase.</li>
@@ -148,6 +154,7 @@ function certificationPage(route, modes) {
     ${message(route)}
     <p class="practice-cert-totals">${contentSummary(totals)}</p>
     <p>A contagem é por banco. Um enunciado pode aparecer em mais de um simulado.</p>
+    ${practicePreparationNote(certification, modes?.history)}
     ${activeAttempts(certification, modes)}${modeEntries(certification, modes)}
     <section class="practice-catalog-section" aria-labelledby="practice-levels-title">
       <h2 id="practice-levels-title" tabindex="-1">Escolha a dificuldade</h2>

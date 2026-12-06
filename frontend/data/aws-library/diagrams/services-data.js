@@ -18,10 +18,10 @@ const lake = diagram({
   edges: [
     link("raw", "etl", "Lê CSV", { step: 2 }),
     link("etl", "curated", "Grava Parquet", { step: 2 }),
-    link("etl", "catalog", "Registra esquema", { kind: "event", labelAt: [352, 244], step: 2 }),
-    link("athena", "catalog", "Esquema", { kind: "event", step: 3 }),
+    link("etl", "catalog", "Registra esquema", { labelAt: [352, 244], step: 2 }),
+    link("catalog", "athena", "Esquema", { step: 3 }),
     link("curated", "athena", "Lê arquivos", { labelAt: [592, 244], step: 3 }),
-    link("analyst", "athena", "Envia SQL", { kind: "event", fromSide: "bottom", toSide: "bottom", via: [[112, 480], [592, 480]], step: 3 }),
+    link("analyst", "athena", "Envia SQL", { fromSide: "bottom", toSide: "bottom", via: [[112, 480], [592, 480]], step: 3 }),
   ],
   focus: {
     athena: "O Athena usa os metadados do Glue Data Catalog para ler as colunas dos arquivos tratados no S3 e calcular os totais pedidos pela equipe.",
@@ -112,9 +112,11 @@ const kinesis = diagram({
     resource("alerts", "app", "Painel da operação", [816, 104], "Recebe alertas", 168),
   ],
   edges: [
-    link("producer", "stream", "Registros", { step: 1 }),
-    link("stream", "consumer", "Lotes", { step: 2 }),
-    link("consumer", "alerts", "Desvios", { step: 3 }),
+    link("producer", "stream", "Registros", { kind: "async", step: 1 }),
+    // Como no SQS, o mapeamento de origem de eventos consulta o fluxo e entrega os registros em lotes à função.
+    link("consumer", "stream", "Lê registros", { kind: "poll", fromOffset: -14, toOffset: -14, step: 2 }),
+    link("stream", "consumer", "Lotes", { kind: "async", fromOffset: 14, toOffset: 14, step: 2 }),
+    link("consumer", "alerts", "Desvios", { kind: "event", step: 3 }),
   ],
   lesson: {
     scenario: "A expedição precisa agir quando um caminhão deixa a rota. Um arquivo consolidado no fim do dia chegaria tarde demais.",
@@ -219,7 +221,7 @@ const textract = diagram({
     link("app", "receipt", "Grava a imagem", { route: "vh", step: 1 }),
     link("app", "extract", "AnalyzeExpense com a referência", { fromOffset: -16, toOffset: -16, labelWidth: 120, step: 1 }),
     link("receipt", "extract", "Lê documento", { route: "hv", step: 1 }),
-    link("extract", "app", "Campos extraídos", { fromOffset: 16, toOffset: 16, step: 2 }),
+    link("extract", "app", "Campos extraídos", { kind: "return", fromOffset: 16, toOffset: 16, step: 2 }),
     link("app", "review", "Tela de conferência", { step: 3 }),
   ],
   lesson: {
@@ -250,9 +252,9 @@ const cloudformation = diagram({
     service("function", "lambda", "Função Lambda", [680, 336], "Processa pedidos", 168),
   ],
   edges: [
-    link("template", "stack", "Declaração", { kind: "event", step: 1 }),
-    link("stack", "queue", "Cria fila", { kind: "event", middle: 488, labelAt: [552, 112], step: 3 }),
-    link("stack", "function", "Cria função", { kind: "event", middle: 488, labelAt: [552, 336], step: 3 }),
+    link("template", "stack", "Declaração", { step: 1 }),
+    link("stack", "queue", "Cria fila", { middle: 488, labelAt: [552, 112], step: 3 }),
+    link("stack", "function", "Cria função", { middle: 488, labelAt: [552, 336], step: 3 }),
   ],
   lesson: {
     scenario: "Uma equipe precisa reproduzir a infraestrutura de processamento de pedidos nos ambientes de desenvolvimento e produção.",
@@ -277,8 +279,8 @@ const systemsManager = diagram({
     resource("fleet", "instance", "Instâncias EC2", [600, 96], "Nós gerenciados", 168),
   ],
   edges: [
-    link("policy", "patch", "Configura", { kind: "event", step: 1 }),
-    link("patch", "fleet", "Verifica e instala", { kind: "event", step: 2 }),
+    link("policy", "patch", "Configura", { step: 1 }),
+    link("patch", "fleet", "Verifica e instala", { step: 2 }),
   ],
   lesson: {
     scenario: "A equipe de operações precisa aplicar patches de segurança às instâncias Linux em horários de menor uso.",
@@ -371,8 +373,8 @@ const mgn = diagram({
   ],
   edges: [
     link("source", "staging", "Blocos dos discos", { kind: "replication", step: 1 }),
-    link("staging", "test", "Lança teste", { kind: "event", middle: 560, labelAt: [600, 120], step: 2 }),
-    link("staging", "cutover", "Lança na virada", { kind: "event", middle: 560, labelAt: [600, 344], step: 3 }),
+    link("staging", "test", "Lança teste", { middle: 560, labelAt: [600, 120], step: 2 }),
+    link("staging", "cutover", "Lança na virada", { middle: 560, labelAt: [600, 344], step: 3 }),
   ],
   lesson: {
     scenario: "Uma empresa precisa mover o servidor do ERP para o EC2 e quer validar a aplicação no destino antes da janela de migração.",

@@ -1,0 +1,122 @@
+{
+  "desktop": {
+    "jornada": {
+      "viewport": 1440,
+      "documento": 1440,
+      "fonteRaiz": "16px",
+      "acaoY": 266,
+      "titulosDaLeitura": 1,
+      "cartoesNumericosVisiveis": 0,
+      "analiseAberta": false,
+      "resumoDeDominio": true
+    },
+    "catalogo": {
+      "buscaY": 315,
+      "desafioY": 942,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 1,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 297,
+      "oQueEY": 627,
+      "topoMenuH": null,
+      "sincronizacaoH": 44,
+      "navegacaoCelular": null,
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "largura": 195,
+        "textoPx": 76
+      },
+      "documento": 1440,
+      "viewport": 1440
+    }
+  },
+  "celular": {
+    "jornada": {
+      "viewport": 390,
+      "documento": 390,
+      "fonteRaiz": "16px",
+      "acaoY": 331,
+      "titulosDaLeitura": 1,
+      "cartoesNumericosVisiveis": 0,
+      "analiseAberta": false,
+      "resumoDeDominio": true
+    },
+    "catalogo": {
+      "buscaY": 388,
+      "desafioY": 1331,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 1,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 384,
+      "oQueEY": 931,
+      "topoMenuH": 61,
+      "sincronizacaoH": 44,
+      "navegacaoCelular": "fixa",
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "largura": 120,
+        "textoPx": 73
+      },
+      "documento": 390,
+      "viewport": 390
+    }
+  },
+  "320-200": {
+    "jornada": {
+      "viewport": 320,
+      "documento": 320,
+      "fonteRaiz": "32px",
+      "acaoY": 1310,
+      "titulosDaLeitura": 1,
+      "cartoesNumericosVisiveis": 0,
+      "analiseAberta": false,
+      "resumoDeDominio": true
+    },
+    "catalogo": {
+      "buscaY": 1225,
+      "desafioY": 4014,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 1,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 1265,
+      "oQueEY": 2770,
+      "topoMenuH": 287,
+      "sincronizacaoH": 86,
+      "navegacaoCelular": "fluxo",
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "largura": 193,
+        "textoPx": 147
+      },
+      "documento": 320,
+      "viewport": 320
+    }
+  },
+  "historico": {
+    "total": 2,
+    "analiseAbre": true,
+    "resumoAntesDeAbrir": true
+  },
+  "perfis": {
+    "aluno": "organização por tarefas",
+    "instrutor": "catálogo por categorias preservado"
+  }
+}

@@ -79,18 +79,20 @@ test("o texto renderizado cabe nos nós, nas pílulas e nos limites calculados d
     const found = [];
     document.querySelectorAll(".aws-diagram").forEach((figure, index) => {
       const graph = window.graphs[index];
-      figure.querySelectorAll(".aws-svg-node").forEach((node, position) => {
+      // O desenho amplo; o arranjo estreito tem verificação própria em tests/aws-visual-v4-browser.mjs.
+      const wide = figure.querySelector(".aws-diagram-frame");
+      wide.querySelectorAll(".aws-svg-node").forEach((node, position) => {
         const width = graph.nodes[position].width;
         for (const span of node.querySelectorAll("tspan")) {
           if (span.getComputedTextLength() > width - 4) found.push(`${graph.nodes[position].id}: ${span.textContent}`);
         }
       });
-      figure.querySelectorAll(".aws-svg-edge-label").forEach((label, position) => {
+      wide.querySelectorAll(".aws-svg-edge-label").forEach((label, position) => {
         for (const span of label.querySelectorAll("tspan")) {
           if (span.getComputedTextLength() > graph.labels[position] - 6) found.push(`rótulo: ${span.textContent}`);
         }
       });
-      const titles = [...figure.querySelectorAll(".aws-svg-group-label text, .aws-svg-group[data-boundary='lane'] > text")];
+      const titles = [...wide.querySelectorAll(".aws-svg-group-label text, .aws-svg-group[data-boundary='lane'] > text")];
       for (const title of titles) {
         const group = graph.groups.find(({ title: text }) => text === title.textContent);
         const box = title.getBBox();
@@ -117,7 +119,7 @@ test("as etapas destacam o percurso pelo teclado e mantêm todos os componentes 
   const second = steps.getByRole("radio", { name: /^Etapa 2 O listener termina TLS/ });
   assert.equal(await second.isChecked(), true);
   await page.waitForTimeout(250);
-  const state = await figure.evaluate((node) => ({
+  const state = await figure.locator(".aws-diagram-frame .aws-diagram-canvas").evaluate((node) => ({
     highlighted: [...node.querySelectorAll(".aws-svg-connector[data-steps~='2']")].map((edge) => getComputedStyle(edge).opacity),
     dimmed: [...node.querySelectorAll(".aws-svg-connector:not([data-steps~='2'])")].map((edge) => getComputedStyle(edge).opacity),
     nodes: [...node.querySelectorAll(".aws-svg-node")].filter((item) => getComputedStyle(item).display !== "none").length,
@@ -135,7 +137,7 @@ test("as etapas destacam o percurso pelo teclado e mantêm todos os componentes 
 test("o tema escuro usa as variantes oficiais Dark dos ícones gerais", async (t) => {
   const page = await open(t, { colorScheme: "dark" });
   await page.goto(libraryUrl("clf-c02/ec2"));
-  const users = page.locator("[data-aws-diagram-service=ec2] .aws-svg-node[data-node='users']");
+  const users = page.locator("[data-aws-diagram-service=ec2] .aws-diagram-frame .aws-svg-node[data-node='users']");
   await users.waitFor();
   const images = await users.evaluate((node) => [...node.querySelectorAll("image")].map((image) => ({
     href: image.getAttribute("href"), display: getComputedStyle(image).display,

@@ -17,13 +17,32 @@ export function serviceIconAsset(id) {
   return { url: null, type: "neutral" };
 }
 
+/**
+ * Variantes oficiais de um ícone por tema. A AWS publica a versão para fundo escuro somente dos ícones gerais
+ * com glifo escuro (família "resources-dark"). Serviços, categorias, grupos e os demais recursos foram
+ * desenhados para os dois fundos e usam o mesmo arquivo nos dois temas.
+ * @returns {{ light: string | null, dark: string | null, type: string }}
+ */
+export function awsIconVariants(kind, id) {
+  const { url, type } = kind === "services" ? serviceIconAsset(id) : { url: awsIconAsset(kind, id), type: kind };
+  if (!url) return { light: null, dark: null, type: "neutral" };
+  return { light: url, dark: kind === "resources" ? awsIconAsset("resources-dark", id) : null, type };
+}
+
+// Classes compartilhadas por placas, fluxos e diagramas: o CSS mostra só a variante do tema resolvido
+// (Claro, Escuro ou Sistema), sem filtro, sem placa e sem alterar a geometria do arquivo oficial.
+export const iconThemeClass = { light: "aws-icon-light", dark: "aws-icon-dark" };
+
+export function awsIconImages({ light, dark }, { size = 40, eager = false } = {}) {
+  if (!light) return "";
+  const image = (url, theme) => `<img${theme ? ` class="${iconThemeClass[theme]}"` : ""} src="${e(url)}" width="${size}" height="${size}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async">`;
+  return dark ? image(light, "light") + image(dark, "dark") : image(light);
+}
+
 export function awsIconTile(kind, id, { size = 40, eager = false, fallback = "book" } = {}) {
-  const { url, type } = kind === "services"
-    ? serviceIconAsset(id)
-    : { url: awsIconAsset(kind, id), type: kind };
-  return `<span class="aws-icon-tile" data-aws-icon="${url ? type : "neutral"}" aria-hidden="true">
-    ${url ? `<img src="${e(url)}" width="${size}" height="${size}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async">` :
-      icon(fallback, size)}
+  const variants = awsIconVariants(kind, id);
+  return `<span class="aws-icon-tile" data-aws-icon="${variants.type}" aria-hidden="true">
+    ${variants.light ? awsIconImages(variants, { size, eager }) : icon(fallback, size)}
   </span>`;
 }
 

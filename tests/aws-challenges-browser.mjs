@@ -202,6 +202,10 @@ test("a lista e as peças compartilham estado e aceitam as duas alternativas edi
   assert.ok(await heading(page, doneTitle).isVisible());
 
   await openChallenge(page, prefix, integration);
+  const criteria = page.getByRole("region", { name: "Requisitos", exact: true }).locator("li");
+  assert.equal(await criteria.count(), 5);
+  for (const requirement of await criteria.all()) assert.ok(await requirement.isVisible());
+  assert.ok(await criteria.last().evaluate((requirement) => requirement.compareDocumentPosition(document.getElementById("aws-challenge-validate")) & Node.DOCUMENT_POSITION_FOLLOWING));
   await setWithList(page, { ...correct[integration.id], distribuicao: "eventbridge" });
   assert.ok(!(await page.getByText(/Como as duas soluções são configuradas/).isVisible()));
   await validate(page).click();
@@ -361,7 +365,7 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
     await link.waitFor();
   }
   await page.goto(prefix + "jornada=clf-c02");
-  await page.getByRole("region", { name: "Próximo conteúdo" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
+  await page.getByRole("region", { name: "O que estudar hoje" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
   await page.goto(prefix + "biblioteca=saa-c03/desafios");
   assert.equal(await page.locator("[data-challenge-root]").count(), 0);
   await page.goto(prefix + "biblioteca=clf-c02/desafios/ausente");

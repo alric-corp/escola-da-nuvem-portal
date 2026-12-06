@@ -41,20 +41,34 @@ function statList(entries, className = "") {
     `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>`;
 }
 
-function nextActions(certification, actions) {
+function nextActions(certification, actions, { nextReading, library, challenge, readingLoaded, readingStatus }) {
   const [first, ...other] = actions;
+  const readingListed = nextReading && actions.some(({ key }) => key === nextReading.key);
+  const pathProgress = nextReading && `${nextReading.completed} de ${nextReading.total} leituras concluídas no percurso inicial.`;
+  const additionalReading = nextReading && !readingListed && { ...nextReading, area: "library" };
   const caption = { resume: first?.entry === "resume" ? "Retomar simulado" : "Retomar Flashcards",
     review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino" };
   const kind = { resume: "Em andamento", review: "Revisão programada", difficulty: "Tema ligado a erros recentes", reading: "Leitura", quick: "Prática" };
-  return `<section class="study-journey-panel study-journey-plan" aria-labelledby="study-journey-plan-title">
+  return `<section class="study-journey-plan" aria-labelledby="study-journey-plan-title">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
       <div><h3>${e(first.title)}</h3><p>${e(first.reason)}</p></div>
       ${actionLink(first, caption[first.kind], "button primary")}
     </div>` : `<p>Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca.</p>
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
-    ${other.length ? `<ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
-      `<li><div><p class="study-journey-action-kind">${kind[item.kind]}</p>${actionLink(item, item.title)}<p>${e(item.reason)}</p></div></li>`).join("")}</ul>` : ""}
+    ${other.length || additionalReading ? `<div class="study-journey-following">
+      <h3>Em seguida</h3>
+      <ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
+        `<li data-study-recommendation><p class="study-journey-action-kind">${kind[item.kind]}</p>
+          ${actionLink(item, item.title)}<p>${e(item.reason)}</p></li>`).join("")}
+        ${additionalReading ? `<li><p class="study-journey-action-kind">Percurso inicial</p>
+          ${actionLink(additionalReading, additionalReading.title)}
+          <p>Leitura ${additionalReading.position} de ${additionalReading.total} em “Comece por aqui”.</p></li>` : ""}</ul>
+    </div>` : ""}
+    ${pathProgress ? `<p class="study-journey-note">${e(pathProgress)}</p>` : !readingLoaded ?
+      `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` :
+      library ? '<p class="study-journey-note">Percurso inicial concluído.</p>' : ""}
+    ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
     ${actions.some(({ kind }) => kind === "difficulty") ?
       `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
   </section>`;
@@ -73,7 +87,7 @@ function flashcardPanel(certification, flashcards) {
   ].filter(Boolean) : [];
   let empty = "As revisões são programadas conforme suas avaliações.";
   if (agenda) empty = flashcards.due ? "Nenhuma revisão futura confirmada." : "Nenhuma revisão confirmada ainda.";
-  return `<section class="study-journey-panel" aria-labelledby="study-journey-flashcards-title">
+  return `<section class="study-journey-section" aria-labelledby="study-journey-flashcards-title">
     <h2 id="study-journey-flashcards-title">Revisões de Flashcards</h2>
     ${agenda ? "<h3>Agenda confirmada</h3>" : ""}
     ${notices.length ? `<div role="status">${notices.map((message) => `<p>${e(message)}</p>`).join("")}</div>` : ""}
@@ -170,13 +184,32 @@ function domainScore(label, entry) {
       "Sem respostas completas."}</span></dd></div>`;
 }
 
+const evidencePeriod = (days) => days ? `Últimos ${days} dias` : "Todo o histórico disponível";
+
+function domainSummary(evidence, days, attemptHistoryReady) {
+  const hasResults = evidence.some(({ study, exam, reading }) => study.total || exam.total || reading?.completed);
+  const score = ({ correct, total }) => total ? `${correct} de ${total}` : attemptHistoryReady ? "Sem questões" : "Histórico indisponível";
+  const empty = attemptHistoryReady ? "Os resultados aparecem conforme você responde questões e conclui leituras." :
+    "O histórico de tentativas desta conta ainda está indisponível.";
+  return `<section class="study-journey-domain-summary" aria-labelledby="study-journey-domain-summary-title">
+    <h3 id="study-journey-domain-summary-title">Resultados por domínio</h3>
+    ${hasResults ? `<p>${e(evidencePeriod(days))}. Acertos sobre o total de questões no recorte.</p>
+      <ul class="study-journey-list">${evidence.map(({ title, study, exam, reading }) =>
+        `<li><strong>${e(title)}</strong><dl class="study-journey-inline-stats">
+          <div><dt>Prática</dt><dd>${score(study)}</dd></div>
+          <div><dt>Exame</dt><dd>${score(exam)}</dd></div>
+          ${reading ? `<div><dt>Leituras concluídas</dt><dd>${reading.completed} de ${reading.total}</dd></div>` : ""}
+        </dl></li>`).join("")}</ul>` :
+      `<p>${e(empty)}</p>`}
+  </section>`;
+}
+
 function domainEvidence(evidence, days) {
-  const period = days ? `Últimos ${days} dias` : "Todo o histórico disponível";
   const observed = evidence.some(({ study, exam, reading, recall }) =>
     study.total || exam.total || reading?.completed || Object.values(recall || {}).some(Boolean));
   if (!observed) return "<p>As evidências deste período aparecem após responder questões, concluir leituras ou avaliar Flashcards.</p>";
   return `<div class="study-journey-domain-evidence">
-    <p>${e(period)}. Questões incompletas fazem parte do total no exame. Poucas questões tornam a porcentagem mais sensível a cada resposta.</p>
+    <p>${e(evidencePeriod(days))}. Questões incompletas fazem parte do total no exame. Poucas questões tornam a porcentagem mais sensível a cada resposta.</p>
     <ul class="study-journey-domain-grid">${evidence.map(({ title, study, exam, reading, recall }) => {
       const rated = Object.values(recall || {}).reduce((sum, count) => sum + count, 0);
       return `<li><h4>${e(title)}</h4><dl>
@@ -192,11 +225,11 @@ function domainEvidence(evidence, days) {
 }
 
 function performancePanel(certification, levels, exams, history, filters, evidence, expanded, historyExpanded) {
-  return `<details class="study-journey-panel study-journey-secondary" id="study-journey-evidence"${expanded ? " open" : ""}>
-    <summary>Evidências por domínio</summary>
+  return `<details class="study-journey-disclosure study-journey-secondary" id="study-journey-evidence"${expanded ? " open" : ""}>
+    <summary>Histórico e análise por domínio</summary>
     <section class="study-journey-evidence-body" aria-labelledby="study-journey-performance-title">
     <div class="study-journey-section-head">
-      <h2 id="study-journey-performance-title">Desempenho nos simulados</h2>
+      <h3 id="study-journey-performance-title">Desempenho nos simulados</h3>
       <div class="study-journey-links">${actionLink({ area: "practice", path: certification.id }, "Explorar simulados")}
         ${exams.reviewAvailable ? actionLink({ area: "practice", path: practiceModePath(certification.id, "review") }, "Revisar meus erros") : ""}</div>
     </div>
@@ -245,17 +278,17 @@ function performancePanel(certification, levels, exams, history, filters, eviden
   </details>`;
 }
 
-function libraryPanel(certification, library) {
-  return `<section class="study-journey-panel" aria-labelledby="study-journey-library-title">
-    <h2 id="study-journey-library-title">Biblioteca AWS</h2>
-    ${library ? `<dl class="study-journey-stats">
+function libraryPanel(certification, library, planned) {
+  return `<section class="study-journey-section" aria-labelledby="study-journey-library-title">
+    <h3 id="study-journey-library-title">Biblioteca AWS</h3>
+    ${library ? `<dl class="study-journey-inline-stats">
       ${Object.entries(contentLabels).map(([type, label]) => `<div><dt>${e(label)}</dt>
         <dd>${e(library.studied[type])} de ${e(library.totals[type])}</dd></div>`).join("")}
     </dl>
     <p>Use “Marcar leitura como concluída” ao terminar um conteúdo. Abrir a página registra uma consulta.</p>
     ${library.lastViewed ? `<div class="study-journey-last">
-      <h3>Último conteúdo consultado</h3><p>${e(library.lastViewed.title)}</p>
-      ${library.lastViewed.completed ? `<p>Leitura concluída · ${libraryLink(library.lastViewed.path, "Reler conteúdo")}</p>` :
+      <h4>Último conteúdo consultado</h4>${planned.has(library.lastViewed.key) ? "" : `<p>${e(library.lastViewed.title)}</p>`}
+      ${library.lastViewed.completed ? `<p>Leitura concluída · ${actionLink({ area: "library", path: library.lastViewed.path }, "Reler conteúdo", "text-link", `Reler conteúdo: ${library.lastViewed.title}`)}</p>` :
         actionLink({ area: "library", path: library.lastViewed.path }, "Retomar leitura", "text-link", `Retomar leitura: ${library.lastViewed.title}`)}
     </div>` : ""}
     <details class="study-journey-disclosure">
@@ -277,15 +310,15 @@ function goalField(name, label, goals) {
 
 function goalsPanel(goals, progress, status, goalsRevision, expanded) {
   const tracked = goalFields.filter(([key]) => goals[key]);
-  return `<section class="study-journey-panel" aria-labelledby="study-journey-goals-title">
-    <h2 id="study-journey-goals-title">Minhas metas</h2>
+  return `<section class="study-journey-section" aria-labelledby="study-journey-goals-title">
+    <h3 id="study-journey-goals-title">Minhas metas</h3>
     ${tracked.length ? `<ul class="study-journey-goal-overview">${tracked.map(([key, label]) => {
       const target = goals[key], count = progress[key];
       return `<li id="study-goal-${key}-progress"><span>${e(label)}</span>${count == null ? "Dados indisponíveis." : `<strong>${count} de ${target}</strong>
         <progress aria-label="${e(label)}" value="${Math.min(count, target)}" max="${target}"></progress>`}</li>`;
     }).join("")}</ul>` : "<p>Escolha as metas que quer acompanhar.</p>"}
     ${goals.examsPerWeek ? "<p>A meta agora conta só simulados completos. Cada banco com uma conclusão na semana conta uma vez.</p>" : ""}
-    ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
+    ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time> · referência pessoal</p>` : ""}
     <details id="study-journey-edit-goals" class="study-journey-disclosure"${expanded ? " open" : ""}>
     <summary>Editar metas</summary>
     <form class="study-journey-goals" id="study-journey-goals" data-study-goals>
@@ -293,26 +326,15 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
       <div class="study-journey-controls">
         ${goalFields.map(([name, label]) => goalField(name, label, goals)).join("")}
         <label class="study-journey-field" for="study-goal-date"><span>Data pretendida da prova</span>
-          <input id="study-goal-date" name="examDate" type="date" max="9999-12-31" value="${e(goals.examDate)}">
+          <input id="study-goal-date" name="examDate" type="date" max="9999-12-31" value="${e(goals.examDate)}"
+            aria-describedby="study-goal-date-help">
         </label>
       </div>
+      <p id="study-goal-date-help" class="study-journey-note">A data serve como referência pessoal. As sugestões consideram suas atividades, revisões e leituras. A quantidade de estudo não muda automaticamente conforme os dias restantes.</p>
       <button type="submit" class="button secondary" id="study-journey-save-goals">Salvar metas</button>
     </form>
     </details>
     ${status ? `<p class="study-journey-status" role="status">${e(status)}</p>` : ""}
-  </section>`;
-}
-
-function nextReadingPanel(certification, next, library, challenge, readingLoaded, readingStatus) {
-  const description = !readingLoaded ? studyStartProgressMessage(readingStatus) : library ?
-    "Você concluiu o percurso inicial. Explore outros temas na Biblioteca." : "A Biblioteca reúne as leituras da certificação.";
-  return `<section class="study-journey-panel" aria-labelledby="study-journey-reading-title">
-    <h2 id="study-journey-reading-title">Próximo conteúdo</h2>
-    ${next ? `${libraryLink(next.path, next.title)}
-      <p>Leitura ${next.position} de ${next.total} em “Comece por aqui” · ${next.completed} concluídas.</p>` :
-      `<p${readingLoaded ? "" : ' role="status"'}>${e(description)}</p>
-      ${libraryLink(certification.id, "Explorar Biblioteca")}`}
-    ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
   </section>`;
 }
 
@@ -336,19 +358,23 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   const challenge = attemptHistoryReady && exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
+  const planned = new Set([nextReading?.key, ...recommendations.map(({ key }) => key)]);
   return `<div class="study-journey">
     <header class="study-journey-header">
       <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
       <h1 tabindex="-1">Minha jornada de estudos</h1>
     </header>
-    ${nextActions(certification, recommendations)}
-    <div class="study-journey-overview">
-      ${flashcardPanel(certification, flashcards)}
-      ${goalsPanel(goals, goalProgress, status, goalsRevision, goalsExpanded)}
-      ${nextReadingPanel(certification, nextReading, library, challenge, readingLoaded, readingStatus)}
-    </div>
-    ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded, historyExpanded)}
-    ${libraryPanel(certification, library)}
+    ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
+    ${flashcardPanel(certification, flashcards)}
+    <section class="study-journey-section" aria-labelledby="study-journey-progress-title">
+      <h2 id="study-journey-progress-title">Progresso de estudos</h2>
+      ${domainSummary(evidence, filters.days, attemptHistoryReady)}
+      ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded, historyExpanded)}
+      <div class="study-journey-tracking">
+        ${goalsPanel(goals, goalProgress, status, goalsRevision, goalsExpanded)}
+        ${libraryPanel(certification, library, planned)}
+      </div>
+    </section>
     <p class="study-journey-note"${storageWarning ? ' role="status"' : ""}>${storageWarning ?
       "O armazenamento da jornada está indisponível. As marcações e metas desta conta ficam nesta aba durante a sessão." :
       syncing ? "O progresso confirmado fica disponível na sua conta. As alterações pendentes ficam neste navegador." :

@@ -18,6 +18,7 @@
 
 .aws-challenge-hero {
   border-inline-start: 4px solid var(--color-action);
+  padding-block: clamp(var(--space-3), 2.8vw, var(--space-5));
 }
 
 .aws-challenge-hero > .aws-icon-tile {
@@ -137,6 +138,7 @@
 }
 
 .aws-challenge-local { font-size: var(--type-body-small); }
+.aws-challenge-workspace-guide { max-inline-size: 68ch; }
 
 .aws-challenge-disclosure {
   padding: var(--space-1) var(--space-3);
@@ -556,6 +558,10 @@
 
 @media (max-width: 60rem) {
   .aws-challenge-briefing-split { grid-template-columns: minmax(0, 1fr); }
+  .aws-challenge-briefing-split .aws-challenge-requirements {
+    border-block-start: 1px solid var(--color-line-soft);
+    padding-block-start: var(--space-3);
+  }
 }
 
 @media (max-width: 44rem) {

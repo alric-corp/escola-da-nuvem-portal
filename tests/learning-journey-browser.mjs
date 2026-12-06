@@ -270,7 +270,7 @@ test("trocar de conta conserva a etapa explícita no endereço e separa as concl
 
 test("Jornada e Biblioteca distinguem falha na carga do percurso e voltam a sugerir a leitura após Atualizar", async (t) => {
   const fixture = await learningFixture(t);
-  for (const [view, region] of [["jornada", "Próximo conteúdo"], ["biblioteca", "Comece por aqui"]]) {
+  for (const [view, region] of [["jornada", "O que estudar hoje"], ["biblioteca", "Comece por aqui"]]) {
     const context = await fixture.context(`journey-reading-unavailable-${view}`);
     const page = await context.newPage();
     let unavailable = true;
@@ -300,7 +300,10 @@ test("o catálogo de favoritos reflete a conta sincronizada e a remoção em out
   const owner = await fixture.open(subject, "?biblioteca=clf-c02");
   const other = await fixture.open("journey-library-other", "?biblioteca=clf-c02");
   await Promise.all([ready(owner.page), ready(other.page)]);
-  for (const { page } of [owner, other]) await page.getByRole("checkbox", { name: "Favoritos", exact: true }).check();
+  for (const { page } of [owner, other]) {
+    await page.getByText("Filtros de conteúdo", { exact: true }).click();
+    await page.getByRole("checkbox", { name: "Favoritos", exact: true }).check();
+  }
   const content = (page) => page.locator('[data-aws-discovery-ref="s:sqs"]');
   await content(owner.page).waitFor();
   await other.page.getByText("0 conteúdos", { exact: true }).waitFor();
