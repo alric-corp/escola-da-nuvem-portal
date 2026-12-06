@@ -26,18 +26,14 @@ export const practiceCategories = [
 
 export const practiceLevels = [
   { id: "easy", title: "Fácil", order: 1,
-    description: "Consolide conceitos fundamentais e aprenda a identificar os principais serviços AWS.",
-    focus: "Perguntas diretas e distinções básicas." },
+    description: "Reconheça os conceitos fundamentais de nuvem e para que servem os principais serviços da AWS." },
   { id: "intermediate", title: "Intermediário", order: 2,
-    description: "Pratique questões com estilo e complexidade representativos da preparação para a certificação.",
-    focus: "Cenários contextualizados, alternativas plausíveis, interpretação de requisitos e cobertura dos domínios do exame.",
+    description: "Identifique quais serviços e conceitos da AWS se aplicam a situações concretas.",
     recommendation: "Alinhado com a prova" },
   { id: "hard", title: "Difícil", order: 3,
-    description: "Enfrente cenários mais elaborados e aprenda a diferenciar serviços com características semelhantes.",
-    focus: "Combine conceitos e avalie alternativas próximas entre si." },
+    description: "Interprete os requisitos do cenário e diferencie alternativas plausíveis com características semelhantes." },
   { id: "very-hard", title: "Muito difícil", order: 4,
-    description: "Desafie seu conhecimento com cenários complexos e decisões que exigem domínio dos conceitos.",
-    focus: "Pondere múltiplos requisitos e alternativas aparentemente válidas." },
+    description: "Interprete vários requisitos e pratique o raciocínio por eliminação diante de alternativas e serviços menos familiares. O aprofundamento pode incluir conceitos e serviços além do escopo principal do CLF-C02." },
 ];
 
 const certifications = [

@@ -19,7 +19,7 @@ export function practiceBreadcrumbs(route, step = "") {
     `<li>${index < items.length - 1 ? practiceLink(path, label) : `<span aria-current="page">${e(label)}</span>`}</li>`).join("")}</ol></nav>`;
 }
 
-const contentSummary = ({ exams, questions }) => `${plural(exams, "simulado", "simulados")} · ${plural(questions, "questão única", "questões únicas")}`;
+const contentSummary = ({ exams, questions }) => `${plural(exams, "simulado", "simulados")} · ${plural(questions, "questão cadastrada", "questões cadastradas")}`;
 const message = (route) => route.message ? `<p class="practice-catalog-notice" role="status">${e(route.message)}</p>` : "";
 const upcoming = '<span class="practice-catalog-status">Em breve</span>';
 
@@ -91,7 +91,7 @@ function modeEntries(certification, model) {
   const entries = [
     ["quick", "Treino rápido", "Até 10 ou 20 questões de um simulado, sem limite de tempo."],
     ["review", "Revisar meus erros", reviewStatus(model)],
-    ["complete", "Simulado completo", "As 65 questões de um simulado. O modo de exame com 90 minutos reproduz as condições de prova."],
+    ["complete", "Simulado completo", "As 65 questões de um banco. No modo de exame, pratique com o tempo padrão de 90 minutos."],
   ];
   return `<section class="practice-mode-entries" aria-labelledby="practice-entries-title">
     <h2 id="practice-entries-title">Preparação CLF-C02</h2>
@@ -112,11 +112,32 @@ function levelCard(certification, level) {
   return `<article class="practice-catalog-card practice-level-card is-${e(level.id)}${recommended ? " is-recommended" : ""}">
     <div class="practice-card-top"><span class="practice-level-meter" aria-hidden="true">${indicator}</span>
       ${recommended ? `<span class="practice-catalog-status is-available">${e(level.recommendation)}</span>` : exams.length ? "" : upcoming}</div>
-    <h3>${e(level.title)}</h3><p>${e(level.description)}</p><p class="practice-level-focus">${e(level.focus)}</p>
+    <h3>${e(level.title)}</h3><p>${e(level.description)}</p>
     ${exams.length ? `<p class="practice-card-totals">${contentSummary(practiceContentCount(exams))}</p>
       ${practiceLink(`${certification.id}/${level.id}`, "Ver simulados", "text-link practice-card-link",
         ` aria-label="Ver simulados de dificuldade ${e(level.title)}"`)}` : ""}
   </article>`;
+}
+
+function examGuide(certification, history) {
+  const showStudyGuide = history?.known && !history.active.some(({ mode }) => mode === "exam");
+  return `<section class="practice-section" aria-labelledby="practice-exam-guide-title">
+    <h2 id="practice-exam-guide-title">Como funciona o exame CLF-C02</h2>
+    <p>Das 65 questões da prova oficial, 50 contam para a nota. A AWS usa as outras 15 para avaliar seu possível uso futuro. Elas não pontuam e o candidato não recebe indicação de quais são.</p>
+    <p>No portal, todas as questões da tentativa entram no percentual de acertos. ${e(certification.scoreNote)}</p>
+    <p><a class="text-link" href="${e(certification.guideUrl)}" target="_blank" rel="noopener noreferrer">Consultar o guia oficial do CLF-C02 (abre em nova aba)</a></p>
+    ${showStudyGuide ? `<details class="practice-study-guide">
+      <summary>Como resolver questões por eliminação</summary>
+      <ol>
+        <li>Resuma o objetivo do cenário em uma frase.</li>
+        <li>Identifique as condições que o enunciado pede explicitamente.</li>
+        <li>Separe os requisitos obrigatórios das preferências descritas.</li>
+        <li>Elimine cada alternativa que viole um requisito obrigatório.</li>
+        <li>Compare como as opções restantes atendem ao objetivo e às preferências.</li>
+        <li>Escolha a opção que atende ao cenário. Se a questão pedir mais de uma, confira também a quantidade solicitada.</li>
+      </ol>
+    </details>` : ""}
+  </section>`;
 }
 
 function certificationPage(route, modes) {
@@ -126,11 +147,13 @@ function certificationPage(route, modes) {
   return `${heading([category.title, certification.code].filter(Boolean).map(e).join(" · "), e(certification.title), e(certification.description))}
     ${message(route)}
     <p class="practice-cert-totals">${contentSummary(totals)}</p>
+    <p>A contagem é por banco. Um enunciado pode aparecer em mais de um simulado.</p>
     ${activeAttempts(certification, modes)}${modeEntries(certification, modes)}
     <section class="practice-catalog-section" aria-labelledby="practice-levels-title">
       <h2 id="practice-levels-title" tabindex="-1">Escolha a dificuldade</h2>
       <ul class="practice-catalog-grid">${practiceLevels.map((level) => `<li>${levelCard(certification, level)}</li>`).join("")}</ul>
-    </section>`;
+    </section>
+    ${certification.id === "clf-c02" ? examGuide(certification, modes?.history) : ""}`;
 }
 
 function examCard(exam, level, model) {

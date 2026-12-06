@@ -719,3 +719,38 @@ test("reconexão conserva a conclusão confirmada no outro contexto e a resposta
   assert.deepEqual((await remote(f, sub, id)).body.record, completed);
   assert.equal((await f.control()).requests.filter(({ method, action }) => method === "POST" && action === "expire").length, 0);
 });
+
+test("V3: o guia de eliminação aguarda a leitura e permanece oculto enquanto houver exame remoto ativo", { timeout: 40_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const sub = "assessment-excellence-remote-exam";
+  const quickPath = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick") });
+  const { page } = await f.open(sub, quickPath);
+  await synced(page);
+  await page.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
+  await page.getByRole("button", { name: "Iniciar treino", exact: true }).click();
+  await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+
+  const context = await f.context(sub);
+  const reader = await context.newPage();
+  const guide = reader.getByRole("region", { name: "Como funciona o exame CLF-C02" });
+  const tips = guide.locator(".practice-study-guide");
+  const list = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const request = reader.waitForRequest((request) => list(new URL(request.url())));
+  await reader.route(list, async (intercepted) => { await held; await intercepted.continue(); }, { times: 1 });
+  try {
+    await reader.goto(f.origin + "/?simulados=clf-c02");
+    await request;
+    await guide.waitFor();
+    assert.equal(await tips.count(), 0);
+  } finally { release(); }
+  await reader.getByRole("region", { name: "Em andamento" }).waitFor();
+  assert.equal(await tips.count(), 0);
+  await action(page, "request-finish").click();
+  await action(page, "finish").click();
+  await cachedResult(page).waitFor();
+  await reader.reload();
+  await tips.waitFor();
+  assert.equal(await tips.locator("li").count(), 6);
+});

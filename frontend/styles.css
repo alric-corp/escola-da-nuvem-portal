@@ -4494,6 +4494,49 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-mode-fields label { display: grid; align-content: start; gap: var(--space-1); min-inline-size: 0; font-weight: 600; }
 .practice-mode-fields select, .practice-review-groups select { inline-size: 100%; min-inline-size: 0; min-block-size: 44px; }
 .practice-mode-panel :is(select, button):focus { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.practice-domain-select { position: relative; }
+.practice-domain-select select {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.practice-domain-value {
+  position: relative;
+  display: block;
+  min-block-size: 44px;
+  padding: var(--space-2) var(--space-3);
+  padding-inline-end: 2rem;
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+  color: var(--color-text);
+  font-size: .875rem;
+  pointer-events: none;
+}
+.practice-domain-value::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-3);
+  inline-size: .45em;
+  block-size: .45em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg);
+}
+.practice-domain-select select:focus + .practice-domain-value { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.practice-study-guide summary {
+  display: list-item;
+  align-content: center;
+  min-block-size: 44px;
+  color: var(--color-action);
+  font-weight: 600;
+  cursor: pointer;
+}
+.practice-study-guide ol { padding-inline-start: 2em; }
+.practice-study-guide li + li { margin-block-start: var(--space-2); }
 .practice-page .practice-catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .practice-page .practice-catalog-grid > li { display: grid; min-width: 0; }
 .practice-page .practice-catalog-card { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-5); border: 1px solid var(--color-line-soft); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-decoration: none; }
@@ -4615,7 +4658,7 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-page .practice-level-meter i:nth-child(2) { height: 60%; }
 .practice-page .practice-level-meter i:nth-child(3) { height: 80%; }
 .practice-page .practice-level-meter i.is-filled { background: var(--practice-level-color); }
-.practice-page .practice-level-focus, .practice-page .practice-exam-level { color: var(--color-text-muted); font-size: .875rem; }
+.practice-page .practice-exam-level { color: var(--color-text-muted); font-size: .875rem; }
 .practice-page .practice-catalog-notice { padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
 .practice-page .practice-catalog-notice p { margin: 0; }
 .practice-page .practice-exam-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-2) 0; font-size: .875rem; }

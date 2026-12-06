@@ -111,13 +111,13 @@ function setupDetails(ui) {
 }
 
 function setupPage(ui) {
-  const { exam, certification } = ui.route;
+  const { exam, certification, level } = ui.route;
   const { setup, minutes, standard, extended, doubled, count, timerVisible, help, summary } = setupDetails(ui);
   if (setup.preset) return `${heading(examContext(exam, certification), "Iniciar tentativa", "", backToExam())}
     <p class="practice-setup-summary">${count} questões · ${modeLabel(setup)} · ${timeLabel(minutes, standard)}</p>
     <div class="practice-actions">${button("start", "Tentar iniciar novamente", "primary")}
       ${button("start-local", "Iniciar neste navegador")}</div>`;
-  return `${heading(examContext(exam, certification), "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : "Configure sua próxima tentativa antes de começar.", backToExam())}
+  return `${heading(examContext(exam, certification), "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : e(level.description), backToExam())}
     <form id="practice-setup" class="practice-setup">
       <fieldset class="practice-mode-picker"><legend>Modo de teste</legend><div class="practice-modes">${[
         ["study", "Modo de prática", "Responda às questões e consulte as explicações após confirmar cada resposta."],
@@ -387,7 +387,7 @@ function resultPage(ui, supplied, learning) {
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`, backToExam())}
     ${resultSummary(attempt, result)}
     ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
-    <p class="practice-score-note">O percentual mede os acertos nesta tentativa.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
+    <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
     <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
