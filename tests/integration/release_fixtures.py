@@ -164,6 +164,12 @@ def ci_run_event(**overrides):
 
 
 TESTED_SHA, PR_HEAD, PR_BASE, TREE_SHA = "28" * 20, "39" * 20, "f6" * 20, "17" * 20
+BASE_TREE = "4b" * 20
+
+
+def tree_document(**files):
+    """Resposta de GET /git/trees/{sha}?recursive=1 com blobs regulares {caminho: sha_do_blob}."""
+    return {"truncated": False, "tree": [{"path": path, "mode": "100644", "type": "blob", "sha": sha} for path, sha in files.items()]}
 
 
 def ci_documents(ci=("success",), runs_sha=PR_HEAD):
@@ -181,6 +187,10 @@ def ci_documents(ci=("success",), runs_sha=PR_HEAD):
                  "steps": [{"name": CHECKOUT_PREFIX + TESTED_SHA + " do PR 17", "conclusion": "success"}]} for name in CHECKS]},
         "tested": {"sha": TESTED_SHA, "tree": {"sha": TREE_SHA}, "parents": [{"sha": PR_BASE}, {"sha": PR_HEAD}]},
         "final": {"sha": SHA, "tree": {"sha": TREE_SHA}, "parents": [{"sha": PR_BASE}, {"sha": PR_HEAD}]},
+        # Base do merge testado e árvores (usadas só na reclassificação DOCS_ONLY do gate): só o README muda.
+        "base": {"sha": PR_BASE, "tree": {"sha": BASE_TREE}, "parents": []},
+        "trees": {BASE_TREE: tree_document(**{"README.md": "a1" * 20, "frontend/app.js": "b2" * 20}),
+                  TREE_SHA: tree_document(**{"README.md": "c3" * 20, "frontend/app.js": "b2" * 20})},
     }
 
 
@@ -230,6 +240,11 @@ class FakeGitHub:
             return 200, self.documents["tested"]
         if path.endswith("/git/commits/" + SHA):
             return 200, self.documents["final"]
+        if path.endswith("/git/commits/" + PR_BASE):
+            return 200, self.documents["base"]
+        if "/git/trees/" in path:
+            tree = self.documents["trees"].get(path.split("/git/trees/")[1].split("?")[0])
+            return (200, tree) if tree is not None else (404, None)
         if path.endswith("/deployment-branch-policies"):
             return 200, {"branch_policies": [{"name": n, "type": t} for n, t in self.branches]}
         if path.endswith(f"/environments/{ENVIRONMENT}"):

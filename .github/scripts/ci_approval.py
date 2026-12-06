@@ -6,7 +6,9 @@ A API Git confirma pais/árvore; a API de PR confirma a integração. Nenhum art
 import base64
 import re
 
-from ci_frontend_contract import CHECKS, LEGACY_JOBS, PARALLEL_JOBS
+import ci_classify
+from ci_frontend_contract import (ALWAYS_JOBS, CHECKS, CLASSIFY_JOB, DOCS_JOB, HEAVY_JOBS, HEAVY_KEYS, LEGACY_JOBS,
+                                  PLACEHOLDERS)
 from frontend_release import SHA_RE
 
 CHECKOUT_PREFIX = "Verifica checkout testado "
@@ -85,18 +87,66 @@ def _legacy_manual(env, get):
     return False
 
 
+def _classified_problem(jobs):
+    """Contrato classificado: devolve o modo (FULL_CI ou DOCS_ONLY) ou levanta ApprovalError.
+
+    Os quatro checks e a classificação precisam ter success. Em FULL_CI todos os jobs pesados têm success e a validação
+    documental está skipped. Em DOCS_ONLY a validação documental tem success e todos os jobs pesados estão skipped
+    (matriz ignorada inteira aparece com o nome do modelo, sem expandir). Nome desconhecido ou repetido recusa.
+    """
+    by_name = {}
+    for job in jobs:
+        name = job.get("name")
+        if name in by_name and name not in PLACEHOLDERS.values():
+            raise ApprovalError(f"Job repetido no CI: {name}.")
+        by_name.setdefault(name, []).append(job)
+    unknown = set(by_name) - ALWAYS_JOBS - {DOCS_JOB} - set(HEAVY_JOBS) - set(PLACEHOLDERS.values())
+    if unknown or not ALWAYS_JOBS <= set(by_name) or DOCS_JOB not in by_name:
+        raise ApprovalError("O CI não contém exatamente os checks obrigatórios, a classificação e as partes da mesma tentativa.")
+    receipt_job = by_name[CLASSIFY_JOB][0]
+    steps = [step for step in receipt_job.get("steps", []) if step.get("name", "").startswith("Recibo de classificação")]
+    receipts = [ci_classify.RECEIPT_RE.fullmatch(step.get("name", "")) for step in steps]
+    if len(steps) != 1 or not receipts[0] or steps[0].get("conclusion") != "success":
+        raise ApprovalError("Recibo de classificação ausente ou repetido.")
+    mode = receipts[0][1]
+    ran = {name: [j.get("conclusion") for j in group] for name, group in by_name.items()}
+    for name in ALWAYS_JOBS:
+        if ran[name] != ["success"]:
+            raise ApprovalError(f"Check ou classificação sem success: {name}.")
+    docs_state, heavy_state = ("skipped", "success") if mode == ci_classify.FULL_CI else ("success", "skipped")
+    if ran[DOCS_JOB] != [docs_state]:
+        raise ApprovalError(f"Validação documental com resultado incompatível com {mode}.")
+    for key, names in HEAVY_KEYS.items():
+        expanded = [n for n in names if n in by_name]
+        placeholder = PLACEHOLDERS.get(key)
+        if mode == ci_classify.FULL_CI:
+            # Todos os jobs pesados executados, um por nome esperado, cada um com success.
+            if len(expanded) != len(names) or placeholder in by_name or any(ran[n] != ["success"] for n in names):
+                raise ApprovalError(f"Parte obrigatória ausente, repetida ou sem success em FULL_CI: {key}.")
+        else:
+            seen = expanded + ([placeholder] if placeholder in by_name else [])
+            if not seen or (expanded and placeholder in by_name) or (expanded and len(expanded) != len(names)):
+                raise ApprovalError(f"Parte do modo DOCS_ONLY ausente ou incompleta: {key}.")
+            if any(c != "skipped" for n in seen for c in ran[n]):
+                raise ApprovalError(f"Suíte pesada executada ou sem o resultado skipped em DOCS_ONLY: {key}.")
+    return mode, receipts[0]
+
+
 def _jobs(get, repo, run, *, pr_number=None, legacy=False):
+    """Devolve (checkout testado, recibo de classificação ou None). Dois contratos exatos de jobs: o histórico e o classificado."""
     run_id, attempt = run.get("id"), run.get("run_attempt")
     if not isinstance(run_id, int) or not isinstance(attempt, int) or run_id <= 0 or attempt <= 0:
         raise ApprovalError("Identidade/tentativa do CI inválida.")
     jobs = _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
-    # Dois contratos exatos: os quatro jobs históricos ou os quatro checks mais as partes paralelas do Frontend. A
-    # igualdade de conjunto com o mesmo tamanho recusa job ausente, duplicado (shard repetido) e job desconhecido.
     names = [job.get("name") for job in jobs]
-    if not any(len(names) == len(expected) and set(names) == expected for expected in (LEGACY_JOBS, PARALLEL_JOBS)):
-        raise ApprovalError("O CI não contém exatamente os checks obrigatórios e as partes do Frontend da mesma tentativa.")
+    receipt = None
+    if len(names) == len(LEGACY_JOBS) and set(names) == LEGACY_JOBS:
+        executed = jobs
+    else:
+        _, receipt = _classified_problem(jobs)
+        executed = [job for job in jobs if job.get("conclusion") != "skipped"]
     tested = set()
-    for job in jobs:
+    for job in executed:
         if job.get("status") != "completed" or job.get("conclusion") != "success":
             raise ApprovalError(f"Check ou parte obrigatória sem success: {job.get('name')}.")
         if legacy:
@@ -110,7 +160,25 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
         tested.add(match[1])
     if not legacy and len(tested) != 1:
         raise ApprovalError("Os jobs obrigatórios não testaram o mesmo checkout.")
-    return next(iter(tested)) if tested else None
+    return (next(iter(tested)) if tested else None), receipt
+
+
+def _tree_entries(get, repo, tree_sha):
+    value = _document(get, f"/repos/{repo}/git/trees/{tree_sha}?recursive=1")
+    entries, truncated = ci_classify.entries_from_api(value)
+    if truncated:
+        raise ApprovalError("Árvore Git truncada ou ilegível; a classificação documental não pode ser provada.")
+    return entries
+
+
+def _docs_only_or_raise(get, repo, base_commit, head_tree, context):
+    """Reclassifica pela árvore, com o classificador do próprio gate (da main), sem confiar no que o CI informou."""
+    base_tree, _ = _commit(get, repo, base_commit)
+    result = ci_classify.classify_entries(_tree_entries(get, repo, base_tree), _tree_entries(get, repo, head_tree))
+    if result.mode != ci_classify.DOCS_ONLY:
+        raise ApprovalError(f"O CI classificou DOCS_ONLY, mas a árvore {context} não é só documental: "
+                            + "; ".join(result.reasons[:3]))
+    return result
 
 
 def pr_approval_problems(env, get):
@@ -156,9 +224,12 @@ def pr_approval_problems(env, get):
                 and item.get("head", {}).get("sha") == head for item in associated)):
             raise ApprovalError("O CI está associado a outro PR/head.")
         # Depois do merge a API pode esvaziar pull_requests; o número no passo usa o contexto do evento do runner.
-        tested_sha = _jobs(get, repo, run, pr_number=pr["number"])
+        tested_sha, receipt = _jobs(get, repo, run, pr_number=pr["number"])
         tested_tree, tested_parents = _commit(get, repo, tested_sha)
         final_tree, final_parents = _commit(get, repo, sha)
+        if receipt is not None and (receipt[2] != tested_sha or receipt[3] != (tested_parents[0] if tested_parents else "")
+                                    or receipt[4] != tested_tree):
+            raise ApprovalError("O recibo de classificação não corresponde ao checkout, à base e à árvore testados.")
         if len(tested_parents) != 2 or tested_parents[1] != head:
             raise ApprovalError("O checkout testado não é o merge temporário do head deste PR.")
         if len(final_parents) not in (1, 2) or (len(final_parents) == 2 and final_parents[1] != head):
@@ -170,6 +241,11 @@ def pr_approval_problems(env, get):
                 f"{reason}A árvore integrada do PR #{pr['number']} difere do checkout testado. "
                 "Abra um novo PR a partir da main atual e aguarde os quatro checks antes de integrar."
             )
+        if receipt is not None and receipt[1] == ci_classify.DOCS_ONLY:
+            # A exceção à certificação integral vale só com ausência de impacto comprovada: reclassifica o checkout
+            # testado e, de novo, a integração (commit final contra o seu primeiro pai).
+            _docs_only_or_raise(get, repo, tested_parents[0], tested_tree, "testada")
+            _docs_only_or_raise(get, repo, final_parents[0], final_tree, "integrada")
         if env.get("GITHUB_ACTIONS") == "true":
             if base_changed:
                 print("A base avançou; equivalência comprovada pela árvore Git integral idêntica, sem repetir a suíte.")

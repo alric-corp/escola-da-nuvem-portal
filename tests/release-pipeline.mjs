@@ -18,7 +18,8 @@ const yaml = (file) => {
 const CONTRACT = JSON.parse(execFileSync("python3", ["-B", "-c",
   "import json, sys; sys.path.insert(0, '.github/scripts'); import ci_frontend_contract as c; "
   + "print(json.dumps({'checks': list(c.CHECKS), 'frontend': c.FRONTEND, 'browser': c.BROWSER_SHARDS, "
-  + "'release': c.RELEASE_MUTATION_SHARDS, 'parts': list(c.FRONTEND_PARTS), 'keys': {k: list(v) for k, v in c.FRONTEND_PART_KEYS.items()}}))"],
+  + "'release': c.RELEASE_MUTATION_SHARDS, 'classify': c.CLASSIFY_JOB, 'docs': c.DOCS_JOB, "
+  + "'keys': {k: list(v) for k, v in c.HEAVY_KEYS.items()}, 'aggregators': {k: [n, list(h)] for k, (n, h) in c.AGGREGATORS.items()}}))"],
   { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
 const MATRIX_KEYS = { "frontend-browser": CONTRACT.browser, "frontend-release-mutations": CONTRACT.release };
 // Nomes que um job produz: a matriz gera um job por shard (`${{ matrix.shard }}` substituído).
@@ -71,44 +72,64 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   const contexts = checks.required_status_checks.map((c) => c.context).sort();
   assert.deepEqual(contexts, [...CONTRACT.checks].sort(), "o ruleset continua exigindo exatamente os quatro checks");
   for (const check of checks.required_status_checks) assert.equal(check.integration_id, 15368);
-  // Cada check obrigatório é produzido por um job; as demais partes são exatamente as do contrato (ausente ou extra falha).
+  // Cada check obrigatório é um agregador; os demais jobs são exatamente classificação, validação documental e suítes pesadas.
   const produced = Object.entries(ci.jobs).flatMap(([key, job]) => jobNamesOf(job, key));
-  assert.deepEqual([...produced].sort(), [...CONTRACT.checks, ...CONTRACT.parts].sort());
+  const heavy = Object.values(CONTRACT.keys).flat();
+  assert.deepEqual([...produced].sort(), [...CONTRACT.checks, CONTRACT.classify, CONTRACT.docs, ...heavy].sort());
   assert.equal(new Set(produced).size, produced.length, "nomes de jobs duplicados");
   for (const [key, names] of Object.entries(CONTRACT.keys)) assert.deepEqual(jobNamesOf(ci.jobs[key], key), names, key);
-  // Apenas o agregador tem needs/if e só as duas matrizes têm strategy; nenhum job ignora falha ou eleva privilégios no PR.
+  const FULL = "needs.classify.outputs.mode == 'FULL_CI'";
   for (const [key, job] of Object.entries(ci.jobs)) {
     for (const field of ["continue-on-error", "environment", "permissions"])
       assert.equal(job[field], undefined, `${job.name}: ${field} pode omitir um check ou elevar privilégios no PR`);
-    if (key !== "node") for (const field of ["if", "needs"]) assert.equal(job[field], undefined, `${job.name}: ${field} pode omitir um check`);
     if (!(key in MATRIX_KEYS)) assert.equal(job.strategy, undefined, `${job.name}: strategy só nas matrizes de shards`);
     for (const step of job.steps) assert.equal(step["continue-on-error"], undefined, job.name);
+    for (const step of job.steps) assert.equal(step.if, undefined, `${job.name}: etapa condicional pode omitir uma suíte`);
+    // Condições permitidas, uma por papel: nenhuma na classificação, FULL_CI nas suítes, DOCS_ONLY na validação e always() nos agregadores.
+    if (key === "classify") for (const field of ["if", "needs"]) assert.equal(job[field], undefined, field);
+    else if (key in CONTRACT.keys) assert.deepEqual([job.needs, job.if], ["classify", FULL], key);
+    else if (key === "docs") assert.deepEqual([job.needs, job.if], ["classify", "needs.classify.outputs.mode == 'DOCS_ONLY'"]);
+    else {
+      const [name, parts] = CONTRACT.aggregators[key];
+      assert.equal(job.name, name);
+      assert.deepEqual(job.needs, ["classify", "docs", ...parts], key);
+      assert.equal(job.if, "${{ always() }}", `${key}: falha ou cancelamento de uma parte não pode virar "skipped"`);
+      assert.deepEqual(job.steps.at(-1), { name: "Resultado compatível com a classificação (FULL_CI ou DOCS_ONLY)",
+        env: { NEEDS: "${{ toJSON(needs) }}", AGGREGATOR: key }, run: "python3 -B scripts/ci/aggregate_check.py" });
+    }
   }
+  assert.deepEqual(Object.keys(CONTRACT.aggregators).sort(), Object.keys(ci.jobs).filter((k) => !(k in CONTRACT.keys) && !["classify", "docs"].includes(k)).sort());
   for (const [key, count] of Object.entries(MATRIX_KEYS)) {
     assert.deepEqual(ci.jobs[key].strategy, { "fail-fast": false, matrix: { shard: Array.from({ length: count }, (_, i) => i + 1) } }, key);
     assert.match(ci.jobs[key].name, new RegExp(`^Frontend: .* \\$\\{\\{ matrix\\.shard \\}\\}/${count}$`), "o total do nome acompanha a matriz");
   }
-  // Agregador: depende de todas as partes e roda sempre, para que falha, cancelamento ou skip nunca virem "skipped".
-  const aggregator = ci.jobs.node;
-  assert.equal(aggregator.name, CONTRACT.frontend);
-  assert.deepEqual([...aggregator.needs].sort(), Object.keys(CONTRACT.keys).sort());
-  assert.equal(aggregator.if, "${{ always() }}");
-  assert.deepEqual(aggregator.steps.at(-1), { name: "Todas as partes obrigatórias do Frontend com success", env: { NEEDS: "${{ toJSON(needs) }}" },
-    run: "python3 -B scripts/ci/aggregate_frontend.py" });
+  // O classificador executado vem da base do merge (HEAD^1), nunca do PR; sem ele, FULL_CI.
+  const classify = ci.jobs.classify.steps.find((step) => step.id === "classify").run;
+  assert.match(classify, /git show HEAD\^1:\.github\/scripts\/ci_classify\.py/);
+  assert.match(classify, /mode=FULL_CI/);
+  assert.doesNotMatch(classify, /python3 -B \.github\/scripts\/ci_classify\.py/);
   assert.doesNotMatch(read(".github/workflows/ci.yml"), /secrets\.|id-token|configure-aws-credentials|pull_request_target/);
 });
 
 test("CI: Chromium tem instalação separada e limitada antes das suítes, sem ocultar falhas", () => {
   const ci = yaml(".github/workflows/ci.yml");
   assert.deepEqual(Object.fromEntries(Object.entries(ci.jobs).map(([id, job]) => [id, job.name])), {
-    python: "Backend (Python + Moto)",
+    classify: "CI: classificação da mudança",
+    docs: "CI: validação documental",
+    "backend-tests": "Backend: testes completos",
     "frontend-unit": "Frontend: unitários e mutações de interface",
     "frontend-browser": "Frontend: navegador ${{ matrix.shard }}/3",
     "frontend-release-mutations": "Frontend: mutações da release ${{ matrix.shard }}/3",
+    "terraform-tests": "Terraform: testes completos",
+    "bootstrap-tests": "Bootstrap: testes completos",
+    python: "Backend (Python + Moto)",
     node: "Frontend (Node + Playwright)",
     terraform: "Terraform (fmt, validate, test)",
     "cicd-bootstrap": "Bootstrap do deploy do frontend (fmt, validate, test)",
   });
+  // A validação documental não instala nem executa Chromium, Playwright, Moto, Terraform ou npm.
+  const docsRuns = ci.jobs.docs.steps.map((step) => `${step.uses || ""} ${step.run || ""}`).join("\n");
+  assert.doesNotMatch(docsRuns, /playwright|npm |pip install|setup-python|setup-node|setup-terraform|unittest|mutations/);
   const installs = [
     { name: "Instala dependências do sistema para Chromium", "timeout-minutes": 5, run: "npx playwright install-deps chromium" },
     { name: "Baixa o Chromium do Playwright", "timeout-minutes": 5, run: "npx playwright install chromium" },
@@ -146,7 +167,7 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
 
 test("CI: backend e Moto usam Python 3.13; o runtime isolado de deploy continua separado", () => {
   const ci = yaml(".github/workflows/ci.yml");
-  const backend = ci.jobs.python.steps;
+  const backend = ci.jobs["backend-tests"].steps;
   const interpreter = backend.findIndex((step) => usesOf(step) === "actions/setup-python");
   assert.equal(backend[interpreter].with["python-version"], "3.13");
   const version = backend.findIndex((step) => step.run === "python --version");
@@ -164,7 +185,7 @@ test("CI: backend e Moto usam Python 3.13; o runtime isolado de deploy continua 
   }
   assert.equal(backend[install].if, undefined);
   assert.equal(backend[install]["continue-on-error"], undefined);
-  assert.equal(ci.jobs.python.strategy, undefined);
+  assert.equal(ci.jobs["backend-tests"].strategy, undefined);
   assert.equal(actions["setup-deploy-python"].runs.steps[0].with["python-version"], "3.12");
   for (const key of ["frontend-browser", "frontend-release-mutations"])
     assert.equal(ci.jobs[key].steps.find((step) => usesOf(step) === "actions/setup-python").with["python-version"], "3.12",
@@ -187,6 +208,7 @@ test("workflow: gatilhos automático (CI aprovado no PR) e manual, padrão prepa
   assert.equal(ci.name, "CI");
   assert.equal(ci.on.push, undefined, "a suíte completa não se repete no merge");
   for (const job of Object.values(ci.jobs)) {
+    // Todo job, inclusive classificação, validação documental e agregadores, prova o checkout do SHA testado.
     assert.equal(job.steps[0].uses.split("@")[0], "actions/checkout");
     assert.equal(job.steps[0].with.ref, "${{ github.sha }}");
     assert.deepEqual(job.steps[1], { name: "Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}", run: 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' });
@@ -239,9 +261,15 @@ test("workflow: permissões mínimas, id-token só nos jobs com OIDC e concorrê
 test("workflow: cada operação roda só os seus jobs, sempre depois do gate e no environment production", () => {
   const ops = { prepare: ["build"], verify: ["verify"], publish: ["build", "publish"], activate: ["activate"], rollback: ["activate"],
     deploy: ["build", "publish"] };
+  // Selective CD: só o publish acrescenta o NO_DEPLOY comprovado pelo build ("false" exato); o resto da condição é a operação.
+  const NEED = " && needs.build.outputs.publish != 'false'";
+  assert.ok(jobs.publish.if.endsWith(NEED) && jobs.publish.if.startsWith("("), jobs.publish.if);
+  for (const [name, job] of Object.entries(jobs)) if (name !== "publish") assert.ok(!String(job.if || "").includes("needs.build"), name);
+  assert.equal(jobs.build.outputs.publish, "${{ steps.need.outputs.publish }}");
   const runs = (job, operation) => {
-    const condition = jobs[job].if;
+    let condition = jobs[job].if;
     if (!condition) return true;
+    if (job === "publish") condition = condition.slice(1, -NEED.length - 1);
     const alternatives = condition.split("||").map((part) => part.trim().match(/^needs\.gate\.outputs\.operation == '(\w+)'$/));
     assert.ok(alternatives.every(Boolean), `${job}: condição fora do padrão: ${condition}`);
     return alternatives.some((m) => m[1] === operation);
@@ -334,7 +362,7 @@ test("P-SC1: dependências com hashes e venv novo antes do OIDC, sem instalaçã
   const boto = lock.find((line) => line.startsWith("boto3==")).split(" ")[0];
   assert.ok(read("requirements-dev.txt").split("\n").includes(boto));
   const ci = yaml(".github/workflows/ci.yml");
-  const backend = ci.jobs.python.steps;
+  const backend = ci.jobs["backend-tests"].steps;
   assert.equal(backend.at(-2).uses, setup, "CI instala o mesmo lock real, sem credenciais, após as suítes Moto");
   assert.match(backend.at(-1).run, /import boto3, botocore, s3transfer/);
   assert.deepEqual(ci.permissions, { contents: "read" });
@@ -401,7 +429,11 @@ test("publicação e ativação: build sem credencial, pacote revalidado, deploy
   assert.ok(!steps("build").some((s) => usesOf(s) === AWS_ACTION));
   assert.deepEqual(steps("build").map((s) => s.uses || s.run).slice(2), ["./.github/actions/build-frontend", "./.github/actions/validate-release",
     'python3 -B .github/scripts/check-publication-approval.py --release-dir "$RELEASE_DIR"',
+    'python3 -B .github/scripts/check-publication-need.py --release-dir "$RELEASE_DIR"',
     "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"]);
+  const need = steps("build").find((s) => s.id === "need");
+  assert.equal(need.if, undefined, "a decisão sempre roda e, fora do deploy automático, publica");
+  assert.deepEqual(Object.keys(need.env).sort(), ["GH_TOKEN", "OPERATION", "PUBLIC_ORIGIN", "RELEASE_DIR"]);
   const publish = steps("publish");
   const order = (predicate) => publish.findIndex(predicate);
   const download = order((s) => usesOf(s) === "actions/download-artifact");
@@ -461,7 +493,7 @@ test("baseline fixada: C7.3 (1daab31), 30 arquivos, config da raiz e piso de rol
 
 test("CI roda as suítes da pipeline: histórico completo, mutações da release e bootstrap", () => {
   const ci = yaml(".github/workflows/ci.yml");
-  for (const job of ["python", "frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
+  for (const job of ["backend-tests", "frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
     const checkout = ci.jobs[job].steps.find((s) => usesOf(s) === "actions/checkout");
     assert.equal(checkout.with?.["fetch-depth"], 0, `${job}: a baseline 1daab31 precisa do histórico`);
   }
@@ -470,7 +502,7 @@ test("CI roda as suítes da pipeline: histórico completo, mutações da release
   const mutations = node.findIndex((s) => s.run === "python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3");
   assert.ok(mutations > node.findIndex((s) => usesOf(s) === "actions/setup-python"));
   assert.ok(mutations > node.findIndex((s) => /playwright install/.test(s.run || "")));
-  const bootstrap = ci.jobs["cicd-bootstrap"];
+  const bootstrap = ci.jobs["bootstrap-tests"];
   assert.equal(bootstrap.defaults.run["working-directory"], "infra/cicd-bootstrap");
   assert.deepEqual(bootstrap.steps.filter((s) => s.run).map((s) => s.run),
     ['test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', "terraform fmt -check -recursive", "terraform init -backend=false", "terraform validate", "terraform test",

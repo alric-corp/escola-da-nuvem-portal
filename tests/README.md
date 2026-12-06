@@ -17,20 +17,21 @@ npx playwright install chromium
 
 O check **Backend (Python + Moto)** executa backend, integração e suas duas mutações em Python 3.13, como o runtime declarado das Lambdas. As dependências de teste continuam fixadas em `requirements-dev.txt`. As ferramentas de deploy usam o ambiente isolado Python 3.12 da composite `setup-deploy-python`, com lock e hashes próprios; as mutações de release no job Frontend também preservam seu Python 3.12. Esses contextos não foram migrados. Testar no runner não certifica todo o ambiente AWS/ARM64.
 
-O check **Frontend (Node + Playwright)** é um agregador. Ele depende de sete jobs paralelos (nomes em `.github/scripts/ci_frontend_contract.py`): unitários e mutações de interface, três shards de navegador e três shards das mutações da release. Cada job instala `npm ci`, as dependências do sistema (`npx playwright install-deps chromium`) e o Chromium (`npx playwright install chromium`) em etapas de cinco minutos separadas. O agregador só passa se todos terminarem com `success`; falha, cancelamento, timeout e job ignorado recusam. Os timeouts são limites de segurança, não o meio de ganhar tempo. Veja [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md).
+Os quatro checks obrigatórios são agregadores. Um job de classificação decide `FULL_CI` ou `DOCS_ONLY` pela diferença real das árvores Git. Em `FULL_CI` rodam as suítes completas, com o Frontend dividido em unitários e mutações de interface, três shards de navegador e três shards das mutações da release. Em `DOCS_ONLY` (somente `README.md`, `AGENTS.md` e `docs/**/*.md`) roda só a validação documental, e o resumo de cada check lista as suítes não executadas. Cada job de Frontend instala `npm ci`, as dependências do sistema (`npx playwright install-deps chromium`) e o Chromium (`npx playwright install chromium`) em etapas de cinco minutos separadas. Os timeouts são limites de segurança, não o meio de ganhar tempo. Veja [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md).
 
 ## Comandos
 
 | Suíte | Comando | Job da CI |
 | --- | --- | --- |
+| Classificação da mudança | `python3 .github/scripts/ci_classify.py <sha>` | CI: classificação da mudança |
 | Unitários Node, sem navegador | `npm test` | Frontend: unitários e mutações de interface |
 | Navegador, lista completa (gera o build antes) | `npm run test:browser` | os três shards juntos |
 | Navegador, um shard (gera o build antes; `N` de 1 a 3) | `npm run test:browser:shard -- N` | Frontend: navegador N/3 |
 | Distribuição dos shards (cada arquivo exatamente uma vez) | `npm run test:browser:check` | Frontend: unitários e mutações de interface |
 | Mutações da release, completas | `python tests/contracts/release_mutations.py` | os três shards juntos |
 | Mutações da release, um shard (`--list` só lista os nomes) | `python tests/contracts/release_mutations.py --shard N/3` | Frontend: mutações da release N/3 |
-| Backend Python | `python -m unittest discover -s backend` | Backend (Python + Moto) |
-| Integração com Moto | `python -m unittest discover -s tests/integration` | Backend (Python + Moto) |
+| Backend Python | `python -m unittest discover -s backend` | Backend: testes completos |
+| Integração com Moto | `python -m unittest discover -s tests/integration` | Backend: testes completos |
 | Terraform | `cd infra/terraform && terraform init -backend=false && terraform validate && terraform test` | Terraform (fmt, validate, test) |
 | Bootstrap do deploy do frontend | `cd infra/cicd-bootstrap && terraform init -backend=false && terraform validate && terraform test` | Bootstrap do deploy do frontend |
 | Contratos, mutações e transições | ver [Mutações e transições](#mutações-e-transições) | conforme a tabela |

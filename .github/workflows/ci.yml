@@ -14,8 +14,73 @@ permissions:
   contents: read
 
 jobs:
-  python:
-    name: Backend (Python + Moto)
+  # Classifica a mudança pela diferença real entre a árvore base e a candidata. O script vem da BASE (HEAD^1), não do PR:
+  # um PR que altere o classificador não consegue se autoclassificar como DOCS_ONLY. Sem script na base, ou em qualquer
+  # erro, o modo é FULL_CI. O recibo vai no nome do passo para o gate de deploy conferir de novo pela árvore.
+  classify:
+    name: "CI: classificação da mudança"
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+      base: ${{ steps.classify.outputs.base }}
+      tree: ${{ steps.classify.outputs.tree }}
+      sha: ${{ steps.classify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - id: classify
+        name: Classifica pela diferença de árvores, com o classificador da base
+        run: |
+          base_script="$RUNNER_TEMP/ci_classify_base.py"
+          mode=FULL_CI
+          if git show HEAD^1:.github/scripts/ci_classify.py > "$base_script" 2> /dev/null && [ -s "$base_script" ]; then
+            if result=$(python3 -B "$base_script" "$GITHUB_SHA") && grep -qxE 'mode=(DOCS_ONLY|FULL_CI)' <<< "$result"; then
+              {
+                echo "$result"
+                echo "sha=$GITHUB_SHA"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          {
+            echo "mode=$mode"
+            echo "base=$(git rev-parse HEAD^1 2> /dev/null || true)"
+            echo "tree=$(git rev-parse 'HEAD^{tree}')"
+            echo "sha=$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
+      - name: "Recibo de classificação: modo=${{ steps.classify.outputs.mode }} candidato=${{ steps.classify.outputs.sha }} base=${{ steps.classify.outputs.base }} arvore=${{ steps.classify.outputs.tree }}"
+        run: echo "Modo ${{ steps.classify.outputs.mode }} para o commit ${{ steps.classify.outputs.sha }}." >> "$GITHUB_STEP_SUMMARY"
+
+  # DOCS_ONLY: única verificação executada. FULL_CI: este job fica "skipped" e o agregador exige exatamente isso.
+  docs:
+    name: "CI: validação documental"
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    needs: classify
+    if: needs.classify.outputs.mode == 'DOCS_ONLY'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Validação documental sem executar as suítes de aplicação
+        env:
+          CLASSIFIED_MODE: ${{ needs.classify.outputs.mode }}
+          CLASSIFIED_BASE: ${{ needs.classify.outputs.base }}
+          CLASSIFIED_TREE: ${{ needs.classify.outputs.tree }}
+        run: python3 -B scripts/ci/validate_docs.py
+
+  backend-tests:
+    name: "Backend: testes completos"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     runs-on: ubuntu-latest
     steps:
       # Histórico completo: a baseline da pipeline de release (1daab31) é extraída do Git nos testes.
@@ -66,6 +131,8 @@ jobs:
   # validar e recalibrar estas suítes no Ubuntu 26.04 numa execução própria. Os outros jobs não medem layout.
   frontend-unit:
     name: "Frontend: unitários e mutações de interface"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
@@ -100,6 +167,8 @@ jobs:
 
   frontend-browser:
     name: "Frontend: navegador ${{ matrix.shard }}/3"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 25
     runs-on: ubuntu-24.04
     strategy:
@@ -139,6 +208,8 @@ jobs:
 
   frontend-release-mutations:
     name: "Frontend: mutações da release ${{ matrix.shard }}/3"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 25
     runs-on: ubuntu-24.04
     strategy:
@@ -174,27 +245,10 @@ jobs:
       - name: Mutações da pipeline de release do frontend, shard ${{ matrix.shard }}/3
         run: python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3
 
-  node:
-    name: Frontend (Node + Playwright)
-    timeout-minutes: 5
-    runs-on: ubuntu-24.04
-    needs: [frontend-unit, frontend-browser, frontend-release-mutations]
-    # always(): sem isto um job obrigatório falho ou cancelado deixaria o agregador "skipped" (o GitHub aceita skipped
-    # como check satisfeito). Aqui a decisão é explícita: qualquer resultado diferente de success recusa.
-    if: ${{ always() }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Todas as partes obrigatórias do Frontend com success
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: python3 -B scripts/ci/aggregate_frontend.py
-
-  terraform:
-    name: Terraform (fmt, validate, test)
+  terraform-tests:
+    name: "Terraform: testes completos"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -258,8 +312,10 @@ jobs:
           EQ_REQUIRE_TERRAFORM: "1"
         run: python3 -m unittest discover -s ../../tests/integration -p test_lambda_package.py
 
-  cicd-bootstrap:
-    name: Bootstrap do deploy do frontend (fmt, validate, test)
+  bootstrap-tests:
+    name: "Bootstrap: testes completos"
+    needs: classify
+    if: needs.classify.outputs.mode == 'FULL_CI'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -280,3 +336,83 @@ jobs:
       - run: terraform test
       - name: Mutações da trust e da policy (mocks, sem AWS real)
         run: python3 ../../tests/contracts/bootstrap_mutations.py
+
+  python:
+    name: Backend (Python + Moto)
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    needs: [classify, docs, backend-tests]
+    # always(): sem isto, um job obrigatório falho ou cancelado deixaria o agregador "skipped", e o GitHub trata
+    # "skipped" como check satisfeito. A decisão é explícita: o resultado precisa ser o do modo classificado.
+    if: ${{ always() }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Resultado compatível com a classificação (FULL_CI ou DOCS_ONLY)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          AGGREGATOR: python
+        run: python3 -B scripts/ci/aggregate_check.py
+
+  node:
+    name: Frontend (Node + Playwright)
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    needs: [classify, docs, frontend-unit, frontend-browser, frontend-release-mutations]
+    # always(): sem isto, um job obrigatório falho ou cancelado deixaria o agregador "skipped", e o GitHub trata
+    # "skipped" como check satisfeito. A decisão é explícita: o resultado precisa ser o do modo classificado.
+    if: ${{ always() }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Resultado compatível com a classificação (FULL_CI ou DOCS_ONLY)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          AGGREGATOR: node
+        run: python3 -B scripts/ci/aggregate_check.py
+
+  terraform:
+    name: Terraform (fmt, validate, test)
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    needs: [classify, docs, terraform-tests]
+    # always(): sem isto, um job obrigatório falho ou cancelado deixaria o agregador "skipped", e o GitHub trata
+    # "skipped" como check satisfeito. A decisão é explícita: o resultado precisa ser o do modo classificado.
+    if: ${{ always() }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Resultado compatível com a classificação (FULL_CI ou DOCS_ONLY)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          AGGREGATOR: terraform
+        run: python3 -B scripts/ci/aggregate_check.py
+
+  cicd-bootstrap:
+    name: Bootstrap do deploy do frontend (fmt, validate, test)
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    needs: [classify, docs, bootstrap-tests]
+    # always(): sem isto, um job obrigatório falho ou cancelado deixaria o agregador "skipped", e o GitHub trata
+    # "skipped" como check satisfeito. A decisão é explícita: o resultado precisa ser o do modo classificado.
+    if: ${{ always() }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} do PR ${{ github.event.pull_request.number }}
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Resultado compatível com a classificação (FULL_CI ou DOCS_ONLY)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          AGGREGATOR: cicd-bootstrap
+        run: python3 -B scripts/ci/aggregate_check.py

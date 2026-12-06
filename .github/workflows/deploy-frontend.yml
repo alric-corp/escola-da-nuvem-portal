@@ -125,6 +125,7 @@ jobs:
       contents: read
     outputs:
       release-id: ${{ steps.build.outputs.release-id }}
+      publish: ${{ steps.need.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,6 +165,16 @@ jobs:
           BUILT_RELEASE_ID: ${{ steps.build.outputs.release-id }}
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
         run: python3 -B .github/scripts/check-publication-approval.py --release-dir "$RELEASE_DIR"
+      # Selective CD: no deploy automático, compara o conteúdo construído com a release ATIVA no domínio público.
+      # Idêntico: NO_DEPLOY (sem envio, ativação, invalidação ou credencial). Diferente, ilegível ou manual: publica.
+      - id: need
+        name: Decide se a release precisa ser publicada (Selective CD, sem AWS)
+        env:
+          RELEASE_DIR: ${{ steps.build.outputs.release-dir }}
+          OPERATION: ${{ needs.gate.outputs.operation }}
+          PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/check-publication-need.py --release-dir "$RELEASE_DIR"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ steps.build.outputs.release-id }}
@@ -176,7 +187,8 @@ jobs:
   publish:
     name: Publicar releases/<id>/ (e ativar, no deploy)
     needs: [gate, build]
-    if: needs.gate.outputs.operation == 'publish' || needs.gate.outputs.operation == 'deploy'
+    # needs.build.outputs.publish é "false" só no NO_DEPLOY comprovado; ausente ou qualquer outro valor não pula.
+    if: (needs.gate.outputs.operation == 'publish' || needs.gate.outputs.operation == 'deploy') && needs.build.outputs.publish != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
