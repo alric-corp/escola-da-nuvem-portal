@@ -173,14 +173,19 @@ async function choosePracticeAnswer(page, answers) {
 }
 
 test("Revisão diária é finita e avaliações explícitas programam os intervalos exibidos", async (t) => {
-  const { page, requests } = await open(t);
+  const { page, requests } = await open(t, { height: 900 });
   await page.goto(libraryUrl("clf-c02"));
   const flashcards = page.getByRole("link", { name: "Flashcards", exact: true });
   await flashcards.waitFor();
   assert.equal(requests.includes(release + "data/aws-flashcards/deck.json"), false);
   await flashcards.click();
   await heading(page, "Flashcards AWS").waitFor();
-  await button(page, "Iniciar sessão").waitFor();
+  const startButton = button(page, "Iniciar sessão");
+  await startButton.waitFor();
+  const modes = page.getByRole("region", { name: "Outros modos de estudo" });
+  assert.equal(await modes.getByRole("button").count(), 4);
+  const startBox = await startButton.boundingBox(), modesBox = await modes.boundingBox();
+  assert.ok(startBox.y + startBox.height <= 900 && startBox.y < modesBox.y);
   assert.equal(requests.includes(release + "data/aws-flashcards/deck.json"), true);
   assert.match(await page.locator("main").innerText(), /navegador/i);
   await capture("01-painel", page);
@@ -222,6 +227,8 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await button(page, "Pausar sessão").click();
   await heading(page, "Flashcards AWS").waitFor();
   await button(page, "Retomar sessão").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-resume-heading");
+  assert.equal(await page.locator("[data-flashcard-action].primary").innerText(), "Retomar sessão");
   assert.equal(await page.locator(".flashcards-metrics dl div").filter({ hasText: "Revisados hoje" }).locator("dd").innerText(), "1");
   assert.equal(await page.locator(".flashcards-next time").getAttribute("datetime"), new Date(review.dueAt).toISOString());
   await capture("05-proxima-revisao", page, page.getByText("Próximas revisões", { exact: true }));
@@ -478,6 +485,11 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
   assert.ok(await summaryHome.evaluate((element) => element.getBoundingClientRect().right <= innerWidth));
   const mobile = await open(t, { width: 390, height: 960, colorScheme: "dark" });
   await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
+  const mobileStart = button(mobile.page, "Iniciar sessão");
+  await mobileStart.waitFor();
+  const mobileBox = await mobileStart.boundingBox();
+  assert.ok(mobileBox.y + mobileBox.height <= 960);
+  await capture("13-revisao-mobile", mobile.page);
   await start(mobile.page);
   await reveal(mobile.page).click();
   await answer(mobile.page).waitFor();

@@ -64,6 +64,11 @@ test("Jornada exclui da agenda uma avaliação nova pendente até a reconexão",
   await page.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
   assert.equal((await review(fixture, subject, id)).status, 404);
   assert.equal((await reviewCalls(fixture, subject)).length, 0);
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  const flashAgenda = page.locator(".flashcards-next");
+  await flashAgenda.getByRole("heading", { name: "Agenda confirmada" }).waitFor();
+  assert.equal(await flashAgenda.locator("time").count(), 0);
+  assert.match(await flashAgenda.innerText(), /1 avaliação pendente/);
   await openJourney(page);
   assert.deepEqual(await agendaValues(page), { counters: [0, 0, 0], next: null },
     "Uma avaliação sem registro remoto fica fora da data e dos três contadores da Jornada.");
@@ -89,6 +94,10 @@ test("Jornada exclui da agenda uma avaliação nova pendente até a reconexão",
   });
   assert.equal(await journeyAgenda(page).getByText(/cartão com avaliação pendente/).count(), 0);
   assert.equal((await reviewCalls(fixture, subject)).length, 1);
+  await openFlashcards(page);
+  await flashAgenda.locator("time").waitFor();
+  assert.equal(await flashAgenda.locator("time").getAttribute("datetime"), new Date(confirmed.body.record.data.dueAt).toISOString());
+  assert.equal(await flashAgenda.getByText(/avaliação pendente/).count(), 0);
 });
 
 test("Jornada mantém a última agenda durante outra avaliação e mostra o resultado concorrente confirmado", async (t) => {

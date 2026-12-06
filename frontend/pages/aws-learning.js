@@ -59,9 +59,8 @@ export function renderQuestionLearning(attempt, id) {
 
 function planRows(items) {
   return `<ul class="learning-list learning-plan-list">${items.map((item) => `<li>
-    <div class="learning-meta">${typeLabel(item)}</div>
     ${studyLink(item)}
-    <p>${e(plural(item.count, "erro relacionado", "erros relacionados"))} · Prioridade ${e(item.priority.toLowerCase())}</p>
+    <p>${e(item.label)} · ${e(plural(item.count, "erro relacionado", "erros relacionados"))}</p>
   </li>`).join("")}</ul>`;
 }
 
@@ -71,12 +70,12 @@ export function renderReviewPlan(attempt) {
   const overview = incorrect ? plural(incorrect, "resposta incorreta", "respostas incorretas") :
     incomplete ? "Nenhuma resposta completa incorreta" : "Você acertou todas as questões";
   return `<section class="learning-panel learning-plan" aria-labelledby="learning-plan-title">
-    <h2 id="learning-plan-title">Seu plano de revisão</h2>
+    <h3 id="learning-plan-title">Seu plano de revisão</h3>
     <p>${e(overview)}${incomplete ? ` · ${e(plural(incomplete, "questão sem resposta completa", "questões sem resposta completa"))}` : ""}.</p>
     ${unmatched ? `<p>${e(plural(unmatched, "erro de uma versão sem vínculo disponível", "erros de versões sem vínculos disponíveis"))}. Consulte a revisão comentada.</p>` : ""}
-    ${items.length ? `<p>A ordem indica por onde começar a revisão desta tentativa. Abra um conteúdo em outra aba para estudar.</p>
-      ${planRows(items.slice(0, 5))}
-      ${items.length > 5 ? `<details><summary>Mais conteúdos de revisão (${items.length - 5})</summary>${planRows(items.slice(5))}</details>` : ""}`
+    ${items.length ? `<p>Comece pelos temas relacionados aos erros desta tentativa.</p>
+      ${planRows(items.slice(0, 3))}
+      ${items.length > 3 ? `<details><summary>Mais conteúdos de revisão (${items.length - 3})</summary>${planRows(items.slice(3))}</details>` : ""}`
       : incomplete && !incorrect ? "<p>Consulte as questões sem resposta completa na revisão comentada.</p>" : ""}
     ${renderPracticeFlashcards(practiceCertificationForExam(attempt.examId)?.id || "clf-c02",
       [...new Set([...learning.missedQuestions([attempt]).values()].flat())], "Revisar com Flashcards")}

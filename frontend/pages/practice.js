@@ -198,7 +198,7 @@ export function alternativeCard(question, option, selected, { graded = false, in
   const status = !graded ? "" : correct ? chosen ? "✓ Sua escolha · Correta" : "✓ Resposta correta · Não selecionada" : chosen ? "× Sua escolha · Incorreta" : "— Não selecionada";
   const words = optionContent(option, content);
   const text = `<span lang="${content.lang}" data-practice-option-label><strong>${e(option.id)}.</strong> <span data-practice-option-text>${e(words.text)}</span></span>`;
-  return `<article class="practice-option${chosen ? " is-selected" : ""}${stateClass}" data-option-key="${e(option.key || option.id)}" data-practice-option-id="${e(option.id)}">${interactive ? `<label class="practice-option-label" for="practice-option-${e(option.id)}"><input id="practice-option-${e(option.id)}" type="${question.correct.length > 1 ? "checkbox" : "radio"}" name="practice-answer" value="${e(option.id)}" data-practice-option="${e(option.id)}"${chosen ? " checked" : ""}${disabled ? " disabled" : ""}>${text}</label>` : `<div class="practice-option-label">${text}</div>`}
+  return `<article class="practice-option${chosen ? " is-selected" : ""}${stateClass}" data-option-key="${e(option.key || option.id)}" data-practice-option-id="${e(option.id)}"${graded && interactive ? ` id="practice-option-reason-${e(option.id)}" aria-label="Explicação da alternativa ${e(option.id)}"` : ""}>${interactive ? `<label class="practice-option-label" for="practice-option-${e(option.id)}"><input id="practice-option-${e(option.id)}" type="${question.correct.length > 1 ? "checkbox" : "radio"}" name="practice-answer" value="${e(option.id)}" data-practice-option="${e(option.id)}"${chosen ? " checked" : ""}${disabled ? " disabled" : ""}>${text}</label>` : `<div class="practice-option-label">${text}</div>`}
     ${graded ? `<div class="practice-option-feedback"><p class="practice-option-status">${status}</p><p data-practice-option-explanation lang="${content.lang}">${e(words.explanation)}</p>${optionReferences(option, content.lang)}</div>` : ""}</article>`;
 }
 function explanations(attempt, question, content) {
@@ -305,6 +305,7 @@ function attemptPage(ui, learning) {
   const showHint = canHint && ui.showHint;
   const result = practiceResult(attempt), index = attempt.index;
   const correct = checked && sameAnswers(question, selected);
+  const explanationOption = selected.find((id) => !question.correct.includes(id)) ?? question.correct[0];
   const navigation = questionActions(index, result.total, attempt.mode === "study" && !checked, selected.length === question.correct.length);
   return `${attemptHeader(ui, attempt, result)}
     ${attempt.localOnly ? `<div class="practice-content-note"><p>Tentativa neste navegador.</p>
@@ -322,16 +323,19 @@ function attemptPage(ui, learning) {
       ${unavailableTranslation(question)}
       ${checked ? `<section id="practice-explanation" class="practice-feedback ${correct ? "is-correct" : "is-incorrect"}" tabindex="-1" aria-labelledby="practice-feedback-title">
         <h3 id="practice-feedback-title"><span aria-hidden="true">${correct ? "✓" : "×"}</span> ${correct ? "Resposta correta" : "Resposta incorreta"}</h3>
-        ${answerSummary(attempt, question)}${navigation}</section>` : ""}
+        ${answerSummary(attempt, question)}
+        <a class="text-link practice-feedback-link" href="#practice-option-reason-${e(explanationOption)}" data-practice-review-section>${correct ? "Ler a explicação" : "Entender o erro"}</a>
+        ${navigation}</section>` : ""}
       <fieldset class="practice-options"${checked ? "" : ' aria-describedby="practice-selection-hint"'}>
         <legend class="sr-only" data-practice-option-legend lang="${content.lang}">${optionLegend(question.id, content.lang)}</legend>
         ${checked ? "" : `<p id="practice-selection-hint" lang="${content.lang}">${selectionInstruction(question.correct.length, content.lang)}</p>`}
         ${practiceOptions(attempt, question).map((option) => alternativeCard(question, option, selected, { content, graded: checked, interactive: true,
           disabled: checked || (question.correct.length > 1 && selected.length === question.correct.length && !selected.includes(option.id)) })).join("")}
       </fieldset>
-      ${checked ? questionNote(content) + sourceLink(question) + questionLearning(attempt, question.id, learning) : navigation}
+      ${checked ? questionNote(content) + sourceLink(question) : navigation}
       ${checked ? `<div class="practice-after-explanation">${index + 1 < result.total ?
-        button("jump", "Ir para a próxima questão", "secondary", index + 1) : button("request-finish", "Ir para a conclusão")}</div>` : ""}
+        button("jump", "Ir para a próxima questão", "secondary", index + 1) : button("request-finish", "Ir para a conclusão")}</div>
+        ${questionLearning(attempt, question.id, learning)}` : ""}
     </section>
     <section class="practice-section" aria-labelledby="practice-map-title"><h2 id="practice-map-title">Navegar pelas questões</h2><p>Respondida · Marcada para revisar · Sem resposta completa</p><div class="practice-map">${attempt.questionIds.map((id, itemIndex) => { const item = questionById(id, attempt.examId), answered = (attempt.answers[id] || []).length === item.correct.length, marked = attempt.flagged.includes(id); return `<button type="button" class="practice-map-item${answered ? " is-answered" : ""}${marked ? " is-flagged" : ""}" data-practice-action="jump" data-practice-value="${itemIndex}"${itemIndex === index ? ' aria-current="step"' : ""} aria-label="Questão ${itemIndex + 1}, ${answered ? "respondida" : "sem resposta completa"}${marked ? ", marcada para revisar" : ""}">${itemIndex + 1}<span aria-hidden="true">${marked ? "★" : answered ? "✓" : "·"}</span></button>`; }).join("")}</div></section>
     <div class="practice-attempt-path">${breadcrumbs}</div>`;
@@ -355,7 +359,9 @@ function resultSummary(attempt, result) {
       <div><dt>Aproveitamento entre as respondidas</dt><dd${answeredPercent === null ? "" : ' class="practice-score"'}>${answeredPercent === null ?
         "Sem respostas completas para calcular." : `${answeredPercent}%`}</dd></div>
     </dl>
-    <dl class="practice-result-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    <details class="practice-result-details"><summary>Contagem de respostas</summary>
+      <dl class="practice-result-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    </details>
   </section>`;
 }
 
@@ -385,13 +391,17 @@ function resultPage(ui, supplied, learning) {
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
-  return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`, backToExam())}
+  return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
     ${resultSummary(attempt, result)}
-    ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
-    <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
+    <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
+      <h2 id="practice-result-next-title">O que fazer agora</h2>
+      <div class="practice-actions"><a class="button primary" href="#practice-review-title" data-practice-review-section>Abrir revisão comentada</a>${backToExam()}</div>
+      ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
+      <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
+      <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
+    </section>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
-    <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
-    <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "primary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
+    <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
     ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning)).join("")}</div>` :

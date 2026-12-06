@@ -148,10 +148,7 @@ function workspace(definition) {
         <p data-challenge-count></p><progress aria-label="Posições preenchidas" max="${slots.length}" value="0"></progress>
       </div>
     </header>
-    <div>
-      <p>Arraste um ícone da paleta até uma posição ou selecione a opção e depois a posição. Para mover ou trocar, selecione uma peça já posicionada e depois o destino.</p>
-      <p>No teclado, use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar. A lista abaixo da montagem oferece as mesmas opções.</p>
-    </div>
+    <p class="aws-challenge-workspace-guide">Arraste uma peça até a posição ou selecione primeiro a peça, depois a posição. Para mover ou trocar, selecione a peça já posicionada e o destino. Use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
       <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette">
@@ -179,6 +176,7 @@ function workspace(definition) {
       <button type="button" class="button primary" data-challenge-action="validate" id="aws-challenge-validate">Validar solução</button>
       <button type="button" class="button secondary" data-challenge-action="reset" id="aws-challenge-reset">Reiniciar</button>
     </div>
+    <p class="aws-challenge-local">${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
   </section>`;
 }
 
@@ -211,10 +209,10 @@ function resultContent(definition, { complete, metRequirements, slots }) {
   const count = slots.reduce((total, { rows }) => total + rows.length, 0);
   return `<h2 id="aws-challenge-result-title" tabindex="-1">${complete ? "A solução atende a todos os requisitos" : "Revise os requisitos da solução"}</h2>
     <p>${metRequirements.length} de ${count} requisitos atendidos nesta validação.</p>
+    <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>
+    <div class="aws-challenge-result-grid">${slots.map(resultCard).join("")}</div>
     <p class="aws-challenge-notice">${e(notice)}</p>
     <p data-challenge-save-state>${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
-    <div class="aws-challenge-result-grid">${slots.map(resultCard).join("")}</div>
-    <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>
     ${notes(definition.explanations)}
     ${definition.advanced ? `<details class="aws-challenge-disclosure">
       <summary>${e(definition.advanced.title)}</summary>${notes(definition.advanced.items)}
@@ -252,7 +250,6 @@ export function challengesPage(certification, id, me) {
       ${tile(definition, 64)}
     </header>
     ${briefing(definition)}
-    <p class="aws-challenge-local">${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
     ${workspace(definition)}
     <section class="aws-challenge-result" data-challenge-result aria-labelledby="aws-challenge-result-title" hidden></section>
     <p class="sr-only" data-challenge-live role="status" aria-live="polite" aria-atomic="true"></p>

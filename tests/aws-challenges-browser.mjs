@@ -202,6 +202,10 @@ test("a lista e as peças compartilham estado e aceitam as duas alternativas edi
   assert.ok(await heading(page, doneTitle).isVisible());
 
   await openChallenge(page, prefix, integration);
+  const criteria = page.getByRole("region", { name: "Requisitos", exact: true }).locator("li");
+  assert.equal(await criteria.count(), 5);
+  for (const requirement of await criteria.all()) assert.ok(await requirement.isVisible());
+  assert.ok(await criteria.last().evaluate((requirement) => requirement.compareDocumentPosition(document.getElementById("aws-challenge-validate")) & Node.DOCUMENT_POSITION_FOLLOWING));
   await setWithList(page, { ...correct[integration.id], distribuicao: "eventbridge" });
   assert.ok(!(await page.getByText(/Como as duas soluções são configuradas/).isVisible()));
   await validate(page).click();

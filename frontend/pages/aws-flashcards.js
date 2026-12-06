@@ -75,10 +75,12 @@ function modeSettings(ui, getMissedQuestions) {
     ? [] : matchingFlashcards(available, ui, misses);
   const selected = selectFlashcards(pool, ui.mode, progress, ui.clock, ui.size, misses);
   const stats = flashStats(available, progress, ui.clock);
+  const agenda = ui.store.confirmedAgenda(available);
+  const schedule = agenda ? flashStats(available, agenda.progress, ui.clock) : stats;
   const midnight = new Date(ui.clock);
   midnight.setHours(24, 0, 0, 0);
-  ui.refreshAt = Math.min(stats.upcoming[0] ?? Infinity, midnight.getTime());
-  return { available, pool, selected, stats };
+  ui.refreshAt = Math.min(stats.upcoming[0] ?? Infinity, schedule.upcoming[0] ?? Infinity, midnight.getTime());
+  return { available, pool, selected, stats, agenda, schedule };
 }
 
 function storageNotice(ui) {
@@ -96,16 +98,26 @@ function flashBreadcrumbs(certification, tail) {
   return libraryBreadcrumbs(certification, tail ? [["Flashcards", `${certification.id}/flashcards`], [tail]] : [["Flashcards"]]);
 }
 
-function metrics(available, stats) {
-  const dueTimes = [...new Set(stats.upcoming)].slice(0, 3);
-  return `<div class="flashcards-metrics">
+function metrics(available, stats, agenda, schedule) {
+  const dueTimes = [...new Set(schedule.upcoming)].slice(0, 3);
+  const notices = [
+    agenda?.loading && "Carregando a agenda confirmada…",
+    agenda?.pending && `${plural(agenda.pending, "avaliação pendente", "avaliações pendentes")} de sincronização.`,
+    agenda?.conflicts && `${plural(agenda.conflicts, "avaliação em conflito", "avaliações em conflito")}. Confira o painel de sincronização.`,
+    agenda?.localOnly && `${plural(agenda.localOnly, "avaliação salva", "avaliações salvas")} neste navegador, sem sincronização.`,
+  ].filter(Boolean);
+  return `<section class="flashcards-metrics" aria-labelledby="flashcards-progress-heading">
+    <h2 id="flashcards-progress-heading">Progresso</h2>
     <dl>${[["Cartões disponíveis", available.length], ["Novos", stats.newCards], ["Revisões pendentes", stats.due], ["Revisados hoje", stats.today]]
       .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
-    <div class="flashcards-next"><h2>Próximas revisões</h2>
-      <p>${dueTimes.length ? `A partir de ${time(dueTimes[0])} ${localTimeNote}.` : "Os horários aparecem depois das avaliações."}</p>
+    <div class="flashcards-next"><h3>${agenda ? "Agenda confirmada" : "Próximas revisões"}</h3>
+      ${schedule.due ? `<p>${e(plural(schedule.due, "cartão disponível agora", "cartões disponíveis agora"))}.</p>` : ""}
+      ${dueTimes.length ? `<p>A partir de ${time(dueTimes[0])} ${localTimeNote}.</p>` : agenda?.loading ? "" :
+        `<p>${agenda ? "Nenhuma revisão futura confirmada." : "Os horários aparecem depois das avaliações."}</p>`}
       ${dueTimes.length > 1 ? `<ul>${dueTimes.slice(1).map((value) => `<li>${time(value)}</li>`).join("")}</ul>` : ""}
+      ${notices.length ? `<div role="status">${notices.map((message) => `<p>${e(message)}</p>`).join("")}</div>` : ""}
     </div>
-  </div>`;
+  </section>`;
 }
 
 function selectField(id, label, values, selected, option) {
@@ -117,6 +129,7 @@ function selectField(id, label, values, selected, option) {
 }
 
 function setup(ui, pool, selected) {
+  const paused = ui.session && !ui.session.finished;
   let status = plural(selected.length, "cartão nesta sessão", "cartões nesta sessão") + ".";
   if (!selected.length) status = {
     daily: "Você está em dia com as revisões programadas.",
@@ -137,35 +150,26 @@ function setup(ui, pool, selected) {
     ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore"><summary>Ver perguntas (${pool.length})</summary>
       <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
     ${reference ? `<a class="text-link" ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>` : ""}
-    ${ui.session && !ui.session.finished ? '<p>Encerre a sessão anterior para iniciar outra.</p>' : ""}
-    ${button("start", "Iniciar sessão", "primary", selected.length && (!ui.session || ui.session.finished) ? "" : "disabled")}`;
+    ${paused ? '<p>Encerre a sessão anterior para iniciar outra.</p>' : ""}
+    ${button("start", "Iniciar sessão", paused ? "secondary" : "primary", selected.length && !paused ? "" : "disabled")}`;
 }
 
 function home(certification, ui, getMissedQuestions) {
-  const { available, pool, selected, stats } = modeSettings(ui, getMissedQuestions);
+  const { available, pool, selected, stats, agenda, schedule } = modeSettings(ui, getMissedQuestions);
   return `${flashBreadcrumbs(certification)}
     <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
       <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
       <p>Tente responder de memória, revele a resposta e avalie o quanto você lembrou.</p>
     </div></header>
-    ${metrics(available, stats)}
-    ${storageNotice(ui)}
     ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
     ${ui.session && !ui.session.finished ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
-      <h2 id="flashcard-resume-heading">Sessão pausada</h2>
+      <h2 id="flashcard-resume-heading" tabindex="-1">Sessão pausada</h2>
       <p>${e(plural(ui.session.queue.length - ui.session.outcomes.length, "cartão restante", "cartões restantes"))}.</p>
       <div class="flashcards-actions">${button("resume", "Retomar sessão", "primary")}${button("end", "Encerrar sessão")}</div></section>` : ""}
-    <section class="flashcards-panel" aria-labelledby="flashcard-mode-heading">
-      <h2 id="flashcard-mode-heading">Escolha como estudar</h2>
-      <div class="flashcards-modes">${Object.entries(flashcardModes).filter(([mode]) => mode !== "related" || ui.refs.length).map(([mode, [name, description]]) =>
-        `<button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup" aria-pressed="${mode === ui.mode}">
-          <strong>${e(name)}</strong><span>${e(description)}</span></button>`).join("")}
-      </div>
-    </section>
-    <section class="flashcards-panel" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
+    <section class="flashcards-panel flashcards-study" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
       <h2 id="flashcard-setup-heading" tabindex="-1">${e(flashcardModes[ui.mode][0])}</h2>
-      <p>${ui.mode === "daily" ? "Cartões vencidos vêm antes dos novos. Cada sessão tem até cinco cartões novos." :
-        "Estudo livre. Você pode rever cartões antes da data programada. Só a avaliação altera o agendamento."}</p>
+      <p>${ui.mode === "daily" ? "Revise primeiro os cartões disponíveis. A sessão inclui até cinco cartões novos." :
+        "Você pode rever cartões antes da data programada. A avaliação é que atualiza o agendamento."}</p>
       <div class="flashcards-fields">
         ${ui.mode === "free" ? `<div class="aws-library-field"><label for="flashcard-query">Buscar cartões</label>
           <input id="flashcard-query" type="search" data-flashcard-setting="query" value="${e(ui.query)}" placeholder="Serviço, sigla ou conceito"></div>` : ""}
@@ -174,7 +178,14 @@ function home(certification, ui, getMissedQuestions) {
         ${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}
       </div>
       <div id="flashcard-selection" class="flashcards-selection">${setup(ui, pool, selected)}</div>
-    </section>`;
+    </section>
+    <section class="flashcards-modes" aria-labelledby="flashcard-mode-heading">
+      <h2 id="flashcard-mode-heading">Outros modos de estudo</h2>
+      <ul role="list">${Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length)).map(([mode, [name]]) =>
+        `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("")}</ul>
+    </section>
+    ${metrics(available, stats, agenda, schedule)}
+    ${storageNotice(ui)}`;
 }
 
 function recordMessage(ui) {
