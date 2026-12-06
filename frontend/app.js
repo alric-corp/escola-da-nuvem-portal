@@ -655,11 +655,11 @@ function onboarding(name) {
   const description = prepares ?
     "Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner." :
     "Sua conta está confirmada. Vamos localizar sua turma.";
-  const actions = prepares ? `<div class="study-onboarding-actions">
+  const preparationLinks = prepares ? `<div class="study-onboarding-actions">
     <button type="button" class="button primary" data-view="study-journey">Começar minha preparação</button>
     <a class="button secondary" href="${e(awsLibraryHref(awsLibraryLegacyHome))}" data-aws-library-path="${e(awsLibraryLegacyHome)}">Explorar a Biblioteca AWS</a>
   </div>` : "";
-  return `${heading(prepares ? "PREPARAÇÃO CLF-C02" : "PRIMEIRO ACESSO", `Olá, ${e(name)}.`, description, actions)}
+  return `${heading(prepares ? "PREPARAÇÃO CLF-C02" : "PRIMEIRO ACESSO", `Olá, ${e(name)}.`, description, preparationLinks)}
     <section class="panel onboarding">
       <h2>Ainda não encontramos notas para esta conta</h2>
       <p>Você entrou com <strong>${e(state.me.email)}</strong>.</p>
