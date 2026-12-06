@@ -419,6 +419,7 @@ function render(options) {
   const focusId = focused?.id;
   const restoreSheet = $("#student-class-sheet")?.open;
   const compactStudentNav = studentOnly() && !state.studentView && !focusMode;
+  const studentLearning = studentOnly() && !state.studentView && learningViews.includes(state.view);
   const navigation = portalNavigation(compactStudentNav, flashRoute);
   const selection = focused?.selectionStart;
   const changedView = renderedView !== state.view;
@@ -442,7 +443,7 @@ function render(options) {
   const previousChallenge = $("[data-challenge-root]");
   $("#app").innerHTML =
     `${demo ? `<div class="demo-bar">Demonstração · dados fictícios <button data-action="demo-role">Ver como ${demoRole === "student" ? "instrutor" : "aluno"} ${icon("arrow", 14)}</button><a href="./">Sair da demonstração</a></div>` : ""}
-  <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
+  <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}${studentLearning ? " student-learning-shell" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
   <label class="cohort-label" for="cohort">${teacher() || admin() ? "Turma selecionada" : "Minha turma"}</label><select id="cohort">${state.cohorts.length ? state.cohorts.map((c) => `<option value="${e(c.code)}" ${c.code === state.code ? "selected" : ""}>${e(c.code)}</option>`).join("") : studentOnly() ? "<option>Sem turma</option>" : "<option>Nenhuma turma vinculada</option>"}</select>
   ${navigation}
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
@@ -2229,9 +2230,10 @@ document.addEventListener("keyup", (event) => {
   if (event.key === "Tab" && field.id === "fb-description" && field.closest(".student-feedback")) field.scrollIntoView({ block: "nearest" });
 });
 document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (form.matches('dialog form[method="dialog"]')) return;
   event.preventDefault();
   if (state.studentView) return;
-  const form = event.target;
   if (form.hasAttribute("data-study-goals")) return studyJourney.saveGoals(form);
   busy(
     form.querySelector('button[type="submit"], button:not([type])'),

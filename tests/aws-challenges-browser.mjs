@@ -361,7 +361,7 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
     await link.waitFor();
   }
   await page.goto(prefix + "jornada=clf-c02");
-  await page.getByRole("region", { name: "Próximo conteúdo" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
+  await page.getByRole("region", { name: "O que estudar hoje" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
   await page.goto(prefix + "biblioteca=saa-c03/desafios");
   assert.equal(await page.locator("[data-challenge-root]").count(), 0);
   await page.goto(prefix + "biblioteca=clf-c02/desafios/ausente");

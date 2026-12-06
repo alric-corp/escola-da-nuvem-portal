@@ -5012,6 +5012,7 @@ details ul, .onboarding ol { padding-left: 24px; }
     padding-inline: 2px;
     padding-top: 4px;
   }
+  .sidebar:has(> .student-primary-nav) #cohort { font-family: inherit; letter-spacing: normal; }
   .student-preparation-nav { display: contents; }
   .student-primary-nav :is(.student-nav-label, .student-academic-nav) { display: none; }
   .student-primary-nav .student-class-trigger { display: flex; }
@@ -5025,10 +5026,19 @@ details ul, .onboarding ol { padding-left: 24px; }
     overflow-wrap: anywhere;
   }
   .student-primary-nav .nav-item svg { flex: none; }
-  .student-primary-nav .nav-short { inline-size: 100%; overflow-wrap: anywhere; }
+  .student-primary-nav .nav-short { inline-size: 100%; overflow-wrap: normal; hyphens: none; }
+  .student-learning-shell > .main > .topline .location-context {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 @media (max-width: 760px) and (max-width: 15em) {
-  #student-primary-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(4.7em, 33.33%)), 1fr)); }
+  #student-primary-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25em), 1fr)); }
+  #student-primary-nav .nav-item svg { display: none; }
 }
 
 /* =========================================================

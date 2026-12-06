@@ -10,6 +10,9 @@ import { libraryRouteLink, routeAttrs, studyStartProgressMessage } from "./aws-l
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 const views = { tasks: "Por tarefa do guia", categories: "Por categoria", alphabet: "A–Z" };
+const filters = [["unstudied", "Não estudados"], ["favorites", "Favoritos"], ["essentials", "Essenciais"]];
+const activeFilters = (options) => filters.filter(([id]) => options[id]).length;
+const filterCount = (count) => count ? plural(count, "ativo", "ativos") : "";
 const stopWords = new Set(["a", "as", "o", "os", "de", "da", "das", "do", "dos", "e", "em", "para"]);
 const normalizedWords = (query) => awsLibrarySearchTerms(query).filter((word) => !stopWords.has(word))
   .map((word) => word.endsWith("gens") ? word.slice(0, -2) + "m" :
@@ -97,9 +100,11 @@ function starter(entries, progress, open) {
 
 function taskBrowser(entries, options, expanded) {
   return `<div class="aws-discovery-tasks">${fundamentalDomains.map((domain) => {
+    const references = new Set();
     const details = domain.tasks.flatMap(({ id, title }) => {
       const contents = entries.filter((entry) => entry.tasks.includes(id));
       if (!contents.length) return [];
+      for (const { key } of contents) references.add(key);
       const totalRead = contents.filter(({ key }) => studied(options.progress?.contents[key])).length;
       const count = options.progress?.readingKnown ? `${totalRead}/${contents.length} estudados` : plural(contents.length, "conteúdo", "conteúdos");
       const taskId = `aws-task-${id}`;
@@ -113,7 +118,7 @@ function taskBrowser(entries, options, expanded) {
     if (!details.length) return "";
     const id = `aws-domain-${domain.id}`;
     return `<details class="aws-discovery-domain" id="${id}"${expanded.has(id) ? " open" : ""}>
-      <summary><span>${e(domain.title)}</span><small>${domain.weight}% do exame</small></summary>
+      <summary><span>${e(domain.title)}</span><small>${domain.weight}% do exame · ${e(plural(references.size, "conteúdo", "conteúdos"))}</small></summary>
       ${details.join("")}</details>`;
   }).join("")}</div>`;
 }
@@ -164,6 +169,7 @@ function results(certification, entries, options, expanded = new Set()) {
 }
 
 function controls(certification, options) {
+  const count = activeFilters(options);
   return `<div class="aws-discovery-controls">
     <div class="aws-library-field" role="search" aria-label="Catálogo CLF-C02">
       <label for="aws-library-search">Buscar na Biblioteca</label>
@@ -173,10 +179,13 @@ function controls(certification, options) {
       ${Object.entries(views).map(([id, label]) => `<button type="button" class="button secondary" data-aws-discovery-view="${id}"
         aria-controls="aws-library-results" aria-pressed="${options.browse === id}">${label}</button>`).join("")}
     </div>
-    <div class="aws-discovery-filters" role="group" aria-label="Filtros de conteúdo">
-      ${[["unstudied", "Não estudados"], ["favorites", "Favoritos"], ["essentials", "Essenciais"]].map(([id, label]) =>
-        `<label for="aws-library-${id}"><input id="aws-library-${id}" type="checkbox" data-aws-discovery-filter="${id}"${options[id] ? " checked" : ""}> ${label}</label>`).join("")}
-    </div>
+    <details class="aws-discovery-filter-panel"${count ? " open" : ""}>
+      <summary>Filtros de conteúdo <small id="aws-discovery-active-filters">${e(filterCount(count))}</small></summary>
+      <div class="aws-discovery-filters" role="group" aria-label="Filtros de conteúdo">
+        ${filters.map(([id, label]) =>
+          `<label for="aws-library-${id}"><input id="aws-library-${id}" type="checkbox" data-aws-discovery-filter="${id}"${options[id] ? " checked" : ""}> ${label}</label>`).join("")}
+      </div>
+    </details>
     <div class="aws-library-field" id="aws-discovery-category-field"${options.browse !== "categories" ? " hidden" : ""}>
       <label for="aws-library-category">Categoria</label>
       <select id="aws-library-category" aria-controls="aws-library-results"><option value="">Todas as categorias</option>
@@ -214,6 +223,7 @@ export function updateDiscoveryCatalog(root, certification, options) {
     button.setAttribute("aria-pressed", String(button.dataset.awsDiscoveryView === options.browse));
   for (const box of layout.querySelectorAll("[data-aws-discovery-filter]"))
     box.checked = options[box.dataset.awsDiscoveryFilter];
+  layout.querySelector("#aws-discovery-active-filters").textContent = filterCount(activeFilters(options));
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const ref = focused?.dataset.awsDiscoveryRef;
   const path = focused?.dataset.awsLibraryPath;

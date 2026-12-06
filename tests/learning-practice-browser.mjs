@@ -89,7 +89,7 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   const { promise: held, resolve: release } = Promise.withResolvers();
   await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
   const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
-  const nextContent = phone.getByRole("region", { name: "Próximo conteúdo", exact: true });
+  const nextContent = phone.getByRole("region", { name: "O que estudar hoje", exact: true });
   const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
@@ -368,6 +368,10 @@ test("uma resposta divergente fica no navegador e um patch comprovadamente indep
   await desktop.page.locator('[data-practice-option="B"]').click();
   const conflict = desktop.page.locator("[data-practice-attempt-conflict]");
   await conflict.waitFor();
+  await desktop.page.locator(".practice-focus").waitFor();
+  await syncStatus(desktop.page).filter({ hasText: /Conflito/ }).waitFor();
+  assert.ok((await desktop.page.locator("#learning-sync-description").boundingBox())?.width > 20);
+  assert.ok(await desktop.page.getByText("Revisar alterações em conflito", { exact: true }).isVisible());
   await conflict.locator("summary").click();
   assert.match(await conflict.textContent(), /Neste navegador: B · Sincronizada: A/);
   assert.deepEqual((await remote(f, sub, id)).body.record.data.answers, { 2: ["A"] });
@@ -383,6 +387,9 @@ test("uma tentativa local pode ser promovida após voltar online com o mesmo pra
   await waitFor(async () => (await syncStatus(page).textContent())?.trim() === "Sem conexão");
   await action(page, "setup").click();
   await action(page, "start-local").click();
+  await page.locator(".practice-focus").waitFor();
+  await syncStatus(page).filter({ hasText: /^Sem conexão$/ }).waitFor();
+  assert.ok((await page.locator("#learning-sync-description").boundingBox())?.width > 20);
   await page.locator('[data-practice-option="A"]').check();
   const local = await page.evaluate(() => JSON.parse(
     localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("avanca.practice-owned.v1."))),
