@@ -390,13 +390,13 @@ function resultPage(ui, supplied, learning) {
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
-  return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`, backToExam())}
+  return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
     ${resultSummary(attempt, result)}
-    ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
-    <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
       <h2 id="practice-result-next-title">O que fazer agora</h2>
-      <a class="button primary" href="#practice-review-title" data-practice-review-section>Abrir revisão comentada</a>
+      <div class="practice-actions"><a class="button primary" href="#practice-review-title" data-practice-review-section>Abrir revisão comentada</a>${backToExam()}</div>
+      ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
+      <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
       <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     </section>
     <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>

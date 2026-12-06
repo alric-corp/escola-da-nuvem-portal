@@ -1356,7 +1356,7 @@ test("a sequência de Tab alcança seleção, confirmação, avanço e explicaç
 });
 
 test("resultado histórico distingue resposta parcial de erro completo e mantém a nota sobre o total", async () => {
-  const c = await open({ requestedPath: practiceExamPath(easyExam) }), { page } = c;
+  const c = await open({ requestedPath: practiceExamPath(easyExam), width: 390, height: 844 }), { page } = c;
   const bank = easyExam.id, model = freshPractice(bank), now = Date.now();
   const ids = [59, 1, 29, 16, 28, 54, 7, 2, 58, 3];
   const card = (id) => easyExam.questions.find((question) => question.id === id);
@@ -1380,8 +1380,12 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
 
     await openHistory(6);
     const reviewLink = page.getByRole("link", { name: "Abrir revisão comentada", exact: true });
-    const reviewBox = await reviewLink.boundingBox();
-    assert.ok(reviewBox.y + reviewBox.height <= 900);
+    assert.ok(await reviewLink.evaluate(async (link) => {
+      await document.fonts.ready;
+      window.scrollTo({ top: 0, behavior: "instant" });
+      const box = link.getBoundingClientRect();
+      return box.bottom <= innerHeight && link.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+    }));
     await reviewLink.press("Enter");
     assert.equal(await page.locator(":focus").getAttribute("id"), "practice-review-title");
     await page.getByText("Contagem de respostas", { exact: true }).press("Enter");

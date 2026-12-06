@@ -4860,7 +4860,7 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-page .practice-result-counts dt { font-size: var(--type-small); }
 .practice-page .practice-result-counts dd { font-size: 1.375rem; font-weight: 650; }
 .practice-page .practice-score-note { font-size: .875rem; margin-top: var(--space-2); max-width: 80ch; }
-.practice-page .practice-result-next > .button { justify-self: start; white-space: normal; }
+.practice-page .practice-result-next .practice-actions .button { white-space: normal; }
 .practice-page .practice-breakdown li { padding-block: var(--space-3); }
 .practice-page .practice-breakdown li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .practice-page .practice-review-actions { margin-bottom: var(--space-5); }
