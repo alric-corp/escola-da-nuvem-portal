@@ -44,7 +44,7 @@ const practiceUrl = () => origin + release + "?" + new URLSearchParams({ simulad
 const libraryUrl = (biblioteca) => origin + release + "?" + new URLSearchParams({ biblioteca });
 const recommendations = (scope) => scope.getByRole("region", { name: "Reforce seu conhecimento" });
 const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
-const relatedPractice = (page) => page.getByRole("region", { name: "Pratique este conhecimento" });
+const relatedPractice = (page) => page.getByRole("region", { name: "Simulados que incluem este tema" });
 const evidence = process.env.AWS_LEARNING_EVIDENCE;
 const questionSection = (page, id) => page.locator(`section.practice-question[data-practice-item="${id}"]`);
 const serialized = (page) => page.evaluate((key) => localStorage.getItem(key), modelKey);
@@ -320,6 +320,7 @@ test("As três áreas da Biblioteca listam simulados por nível sem iniciar tent
   for (const [reference, image] of references) {
     await page.goto(libraryUrl(reference));
     const reverse = relatedPractice(page);
+    await reverse.getByText("Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.", { exact: true }).waitFor();
     await reverse.waitFor();
     assert.match(await reverse.innerText(), /CLF-C02 · (Fácil|Intermediário|Difícil|Muito difícil)/);
     assert.match(await reverse.innerText(), /\d+ (questão relacionada|questões relacionadas)/);

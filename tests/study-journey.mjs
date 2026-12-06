@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLearningIndex } from "../frontend/aws-learning.js";
 import { nextFlashReview } from "../frontend/aws-flashcards.js";
+import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, startPractice } from "../frontend/practice.js";
 import { buildStudyJourney } from "../frontend/study-journey.js";
@@ -44,9 +45,16 @@ test("primeira visita recomenda a primeira leitura e preserva o estado sem métr
   assert.equal(journey.flashcards, null);
   assert.deepEqual(journey.library.studied, { s: 0, f: 0, c: 0 });
   assert.deepEqual(journey.library.totals, { s: 1, f: 1, c: 1 });
+  const firstReadingPath = "clf-c02/percurso-inicial/fundamentos/beneficios-da-nuvem";
   assert.deepEqual(journey.recommendations.map(({ key, path, entry }) => [key, path, entry]), [
-    ["f:beneficios-da-nuvem", cloud.path, undefined],
+    ["f:beneficios-da-nuvem", firstReadingPath, undefined],
   ]);
+  const guided = resolveAwsLibraryRoute(firstReadingPath);
+  const canonical = resolveAwsLibraryRoute(cloud.path);
+  assert.equal(guided.startPathReading, true);
+  assert.equal(canonical.startPathReading, undefined);
+  assert.equal(guided.foundation, "beneficios-da-nuvem");
+  assert.equal(canonical.foundation, guided.foundation);
 });
 
 test("prática e exame preservam gabarito e domínios com denominador por questão e incompletas separadas", () => {

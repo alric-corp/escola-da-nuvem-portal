@@ -81,14 +81,21 @@ function readContentProgress(current) {
   return current.store.read();
 }
 
+function readingAvailability(current) {
+  const readingLoaded = !current.sync || current.sync.hasLoaded("reading");
+  const readingStatus = readingLoaded ? "" : current.sync.status();
+  current.readingStatus = readingStatus;
+  return { readingLoaded, readingStatus };
+}
+
 export function libraryProgress() {
   const current = context();
   if (!current || !panel.module) return null;
   const { contents } = readContentProgress(current);
+  const { readingLoaded, readingStatus } = readingAvailability(current);
   return {
-    contents,
-    readingKnown: !current.sync || current.sync.hasLoaded("reading") ||
-      Object.values(contents).some((item) => item.studied || item.studiedAt),
+    contents, readingLoaded, readingStatus,
+    readingKnown: readingLoaded || Object.values(contents).some((item) => item.studied || item.studiedAt),
     favoritesKnown: !current.sync || current.sync.hasLoaded("favorite") ||
       Object.values(contents).some((item) => item.favorite),
   };
@@ -121,20 +128,22 @@ export function content() {
   const attemptHistoryReady = !current.sync || current.sync.hasLoaded("attempt");
   const attemptsKnown = attemptHistoryReady ||
     [...models.values()].some(({ current, activeAttempts, history }) => current || activeAttempts?.length || history.length);
+  const { readingLoaded, readingStatus } = readingAvailability(current);
   const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
-    (current.sync.hasLoaded("reading") && current.sync.hasLoaded("favorite"));
+    (readingLoaded && current.sync.hasLoaded("favorite"));
   const model = panel.module.buildStudyJourney({
     certification: practiceCertificationById(certificationId),
     exams: practiceExamsFor(certificationId), levels: practiceLevels, models,
     content: panel.module.journeyContent, learning: hasHistory ? learningForJourney() : null,
-    flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown,
+    flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown, readingLoaded,
     practiceModes: true, synced: !!current.sync,
   });
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
-    goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady,
+    goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
     goalsExpanded: $("#study-journey-edit-goals")?.open,
     evidenceExpanded: $("#study-journey-evidence")?.open,
+    historyExpanded: $("#study-journey-attempt-history")?.open,
   });
 }
 
@@ -201,7 +210,7 @@ export async function markReading(button) {
   else if (status === "saved") {
     if (current.sync) message = "Alteração registrada neste dispositivo.";
     else if (favorite) message = value ? "Adicionado aos favoritos." : "Removido dos favoritos.";
-    else message = value ? "Conteúdo marcado como estudado." : "Marcação de estudo removida.";
+    else message = value ? "Leitura concluída." : "Marcação de conclusão removida.";
   }
   current.readingFeedback = { ref, message };
   paintReading(visible, current);
@@ -257,6 +266,15 @@ export function syncChanged() {
   const current = context();
   if (slot && current) paintReading(slot, current);
   refreshLibrary?.();
+}
+
+export function readingStatusChanged() {
+  if (!active() && state.view !== "aws-library") return;
+  const current = context();
+  if (!current?.sync || current.sync.hasLoaded("reading") || current.readingStatus === current.sync.status()) return;
+  readingAvailability(current);
+  if (active()) refresh();
+  else refreshLibrary?.();
 }
 
 export function onStorage(key) {

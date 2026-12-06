@@ -550,6 +550,10 @@
   .aws-challenge-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
+@container (max-width: 19rem) {
+  .aws-challenge-requirements .aws-challenge-criteria li { display: block; }
+}
+
 @media (max-width: 60rem) {
   .aws-challenge-briefing-split { grid-template-columns: minmax(0, 1fr); }
 }

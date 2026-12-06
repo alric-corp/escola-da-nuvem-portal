@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { day, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
-import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
+import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const certification = "clf-c02";
 const flashRoute = "?biblioteca=clf-c02%2Fflashcards";
@@ -173,7 +173,9 @@ test("Jornada distingue leitura inicial de agenda remota vazia", async (t) => {
 test("Jornada preserva a agenda salva no navegador com a sincronização desligada", async (t) => {
   const fixture = await learningFixture(t, { enabled: false });
   const subject = "journey-local-card";
-  const context = await fixture.context(subject, {}, { timezoneId: "UTC" });
+  // O script da fixture pode rodar antes de o relógio fixo do Playwright vigorar.
+  const syntheticSession = { accessToken: token(subject), expires: midday + 3_600_000 };
+  const context = await fixture.context(subject, { "avanca.session": syntheticSession }, { timezoneId: "UTC" });
   const page = await context.newPage();
   await page.clock.setFixedTime(midday);
   await page.goto(fixture.origin + "/" + flashRoute);

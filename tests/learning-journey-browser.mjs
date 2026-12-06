@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
-import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
+import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
+import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const synchronization = (page) => page.locator("#learning-sync-status [role=status]");
 const readingButton = (page, kind, pressed) =>
@@ -210,6 +211,83 @@ test("duas abas do mesmo navegador não gravam duas versões para a mesma revis�
   await Promise.all([ready(first), ready(second)]);
   const { requests } = await fixture.control();
   assert.equal(requests.filter(({ method, kind }) => method === "POST" && kind === "journey").length, 1);
+});
+
+test("o percurso da Biblioteca aguarda a leitura confirmada antes de sugerir por onde continuar", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "journey-library-reading-load";
+  const id = "f:beneficios-da-nuvem";
+  const first = await fixture.open(subject, "?biblioteca=clf-c02/fundamentos/beneficios-da-nuvem");
+  await ready(first.page);
+  await readingButton(first.page, "studied", false).click();
+  await waitFor(async () => (await record(fixture, subject, "reading", id))?.data.studied);
+
+  const context = await fixture.context(subject);
+  const page = await context.newPage();
+  const starter = page.getByRole("region", { name: "Comece por aqui", exact: true });
+  const readingList = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "reading" && !url.searchParams.has("id");
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  await page.route(readingList, async (route) => { await held; await route.continue(); }, { times: 1 });
+  try {
+    await Promise.all([
+      page.waitForRequest((request) => request.method() === "GET" && readingList(new URL(request.url()))),
+      page.goto(fixture.origin + "/?biblioteca=clf-c02"),
+    ]);
+    await starter.waitFor();
+    assert.equal(await starter.locator(".aws-discovery-next").count(), 0,
+      "Uma leitura remota retida não deve produzir um atalho presumindo o início do percurso.");
+    await starter.getByRole("status").filter({ hasText: /^Carregando o progresso do percurso…$/ }).waitFor();
+    assert.ok(await starter.getByText("Ver percurso completo", { exact: true }).isVisible());
+  } finally { release(); }
+
+  await starter.getByText("1 de 8 leituras concluídas", { exact: true }).waitFor();
+  assert.match(await starter.locator(".aws-discovery-next").getAttribute("href"), /fundamentos(?:%2F|\/)infraestrutura-global/);
+});
+
+test("trocar de conta conserva a etapa explícita no endereço e separa as conclusões de leitura", async (t) => {
+  const fixture = await learningFixture(t);
+  const owner = "journey-path-owner";
+  const reading = studyStartPath[0];
+  const destination = "?" + new URLSearchParams({ biblioteca: studyStartRoute(reading) });
+  const { page, context } = await fixture.open(owner, destination);
+  await ready(page);
+  await readingButton(page, "studied", false).click();
+  await waitFor(async () => (await record(fixture, owner, "reading", reading))?.data.studied);
+  await readingButton(page, "studied", true).waitFor();
+  const otherTab = await context.newPage();
+  await otherTab.goto(fixture.origin + "/" + destination);
+  await otherTab.evaluate((accessToken) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 }));
+  }, token("journey-path-other"));
+  await readingButton(page, "studied", false).waitFor();
+  await ready(page);
+  assert.equal(new URL(page.url()).search, destination);
+  await page.getByText("Etapa 1 de 8", { exact: false }).waitFor();
+  assert.ok((await record(fixture, owner, "reading", reading))?.data.studied);
+  assert.ok(!(await record(fixture, "journey-path-other", "reading", reading))?.data.studied);
+});
+
+test("Jornada e Biblioteca distinguem falha na carga do percurso e voltam a sugerir a leitura após Atualizar", async (t) => {
+  const fixture = await learningFixture(t);
+  for (const [view, region] of [["jornada", "Próximo conteúdo"], ["biblioteca", "Comece por aqui"]]) {
+    const context = await fixture.context(`journey-reading-unavailable-${view}`);
+    const page = await context.newPage();
+    let unavailable = true;
+    await page.route((url) => url.pathname === "/learning/clf-c02/progress" &&
+      url.searchParams.get("kind") === "reading" && !url.searchParams.has("id"),
+    (route) => unavailable ? route.fulfill({ status: 503, json: { error: "fixture indisponível" } }) : route.continue());
+    await page.goto(fixture.origin + "/?" + new URLSearchParams({ [view]: "clf-c02" }));
+    const panel = page.getByRole("region", { name: region, exact: true });
+    const pathLink = view === "biblioteca" ? panel.locator(".aws-discovery-next") :
+      panel.locator(`[data-aws-library-path="${studyStartRoute(studyStartPath[0])}"]`);
+    await panel.getByRole("status").filter({ hasText: /Não foi possível consultar o progresso do percurso agora/ }).waitFor();
+    assert.equal(await pathLink.count(), 0);
+    unavailable = false;
+    await update(page);
+    await pathLink.waitFor();
+    assert.equal(await pathLink.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[0]));
+  }
 });
 
 test("o catálogo de favoritos reflete a conta sincronizada e a remoção em outro contexto", async (t) => {

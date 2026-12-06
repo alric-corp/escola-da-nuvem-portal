@@ -10,6 +10,7 @@ import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { studyStartOverview, studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -93,8 +94,8 @@ function fixtures(now) {
   return { records, resume, expired, expiredKey: practiceKey(learner.email, expired.bank), resultId: model.current.id };
 }
 
-async function open(t, { records = {}, width = 1440, height = 1000, zoom = 1, scheme = "light" } = {}) {
-  const context = await browser.newContext({ locale: "pt-BR", colorScheme: scheme, viewport: { width, height } });
+async function open(t, { records = {}, width = 1440, height = 1000, zoom = 1, scheme = "light", timezoneId } = {}) {
+  const context = await browser.newContext({ locale: "pt-BR", colorScheme: scheme, viewport: { width, height }, timezoneId });
   const page = await context.newPage();
   const errors = [], outside = [], requested = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -130,9 +131,15 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   await page.goto(origin + prefix);
   await page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" }).waitFor();
   assert.ok(!requested.some((url) => url.includes("study-journey-resources.js") || url.endsWith("schedule.json")));
+  await page.getByText("Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner.", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Explorar a Biblioteca AWS", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Verificar novamente", exact: true }).waitFor();
+  assert.equal(await page.locator("main .button.primary").count(), 1);
+  await capture(page, "onboarding-desktop-claro");
   const menu = page.getByRole("navigation", { name: "Menu principal" });
-  await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Começar minha preparação", exact: true }).press("Enter");
   await plan(page).getByRole("link", { name: "Ler conteúdo" }).waitFor();
+  assert.equal(await plan(page).getByRole("link", { name: "Ler conteúdo" }).getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[0]));
   assert.match(page.url(), /\?jornada=clf-c02/);
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
@@ -142,6 +149,18 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.ok(requested.some((url) => url.endsWith("schedule.json")));
   assert.ok(!requested.some((url) => url.endsWith("deck.json") || url.endsWith("learning-index.json")));
   assert.ok(await fits(page));
+});
+
+test("o primeiro acesso cabe em 320 px com texto a 200% e deixa começar por teclado", async (t) => {
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2, scheme: "dark" });
+  await page.goto(origin + prefix);
+  const start = page.getByRole("button", { name: "Começar minha preparação", exact: true });
+  await start.waitFor();
+  assert.ok(await fits(page));
+  await start.focus();
+  assert.equal(await start.evaluate((node) => node === document.activeElement && node.matches(":focus-visible")), true);
+  await start.press("Enter");
+  await page.getByRole("heading", { name: "Minha jornada de estudos", exact: true }).waitFor();
 });
 
 test("B7: a Jornada filtra treinos e usa simulados completos distintos na meta e no melhor resultado", async (t) => {
@@ -184,6 +203,8 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   await plan(page).getByText("Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
   await plan(page).getByText("1 cartão chegou ao horário de revisão.").waitFor();
   await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
+  await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
   assert.equal(await plan(page).locator(".button.primary").count(), 1);
   assert.equal(await plan(page).locator(".study-journey-plan-list li").count(), 2);
   await capture(page, "jornada-desktop-claro");
@@ -213,6 +234,70 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   assert.equal(new URL(page.url()).searchParams.get("simulados"), `${certId}/${levelId}/${examId}`);
   const actual = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).current, practiceKey(learner.email, example.resume.bank));
   assert.deepEqual(actual, example.resume.current);
+});
+
+test("a recomendação explica erros recentes mesmo após a questão sair da revisão", async (t) => {
+  const now = Date.now();
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const question = exam.questions.filter(({ correct }) => correct.length === 1)[1];
+  const model = freshPractice(exam.id);
+  const answer = (choice, startedAt) => {
+    startPractice(model, { mode: "study", questionIds: [question.id], shuffle: false }, startedAt);
+    model.current.answers[question.id] = [choice];
+    finishPractice(model, startedAt + 1000);
+  };
+  answer(question.options.find(({ id }) => !question.correct.includes(id)).id, now - 120_000);
+  answer(question.correct[0], now - 60_000);
+  const { page } = await open(t, { records: { [practiceKey(learner.email, exam.id)]: model } });
+  await page.goto(journey());
+  await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
+  await openEvidence(page);
+  assert.equal(await page.getByRole("link", { name: "Revisar meus erros", exact: true }).count(), 0);
+  await page.getByRole("heading", { name: "Assuntos associados aos erros", exact: true }).waitFor();
+  await page.getByText("2 tentativas no recorte", { exact: true }).click();
+  const rows = page.locator(".study-journey-history > details > ol > li");
+  await rows.first().getByText(/1 de 1 questão com acerto/).waitFor();
+  await rows.last().getByText(/1 erro/).waitFor();
+});
+
+test("uma atualização em outra aba mantém as tentativas do recorte abertas", async (t) => {
+  const { page } = await open(t, { records: fixtures(Date.now()).records });
+  await page.goto(journey());
+  await openEvidence(page);
+  const attempts = page.locator(".study-journey-history > details:has(> ol)");
+  await attempts.getByText("2 tentativas no recorte", { exact: true }).click();
+  assert.equal(await attempts.evaluate((details) => details.open), true);
+  const peer = await page.context().newPage();
+  await peer.goto(origin + prefix + "?biblioteca=clf-c02/fundamentos/beneficios-da-nuvem");
+  await peer.locator('[data-study-reading="studied"]').click();
+  await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
+  assert.equal(await attempts.evaluate((details) => details.open), true);
+  assert.equal(await attempts.locator("ol > li").first().isVisible(), true);
+});
+
+test("a agenda exibe o fuso do dispositivo e o histórico continua no horário de Brasília", async (t) => {
+  const now = Date.now();
+  const timezoneId = "Asia/Tokyo";
+  const { records } = fixtures(now);
+  const scheduled = nextFlashReview(null, "hard", now);
+  const key = `${flashStoragePrefix(learner.userId, "clf-c02")}.${flashCardKey(cards[0])}`;
+  records[key] = { schema: 1, token: "synthetic-time-zone", version: cards[0].version, ...scheduled };
+  const { page } = await open(t, { records, timezoneId });
+  await page.goto(journey());
+  const agenda = page.getByRole("region", { name: "Revisões de Flashcards", exact: true });
+  await agenda.getByText("A agenda usa o horário local deste dispositivo.", { exact: true }).waitFor();
+  const date = (timeZone, timestamp) => new Intl.DateTimeFormat("pt-BR", { timeZone, dateStyle: "short", timeStyle: "short" }).format(timestamp);
+  assert.equal(await agenda.locator("time").getAttribute("datetime"), new Date(scheduled.dueAt).toISOString());
+  assert.equal(await agenda.locator("time").textContent(), date(timezoneId, scheduled.dueAt));
+  await openEvidence(page);
+  await page.getByText("2 tentativas no recorte", { exact: true }).click();
+  await page.getByText("Datas e horários de Brasília.", { exact: true }).waitFor();
+  const first = page.locator(".study-journey-history > details > ol > li").first();
+  await first.getByText(date("America/Sao_Paulo", now - 100_000), { exact: false }).waitFor();
+  const mostRecent = await first.innerText();
+  assert.ok(mostRecent.includes(date("America/Sao_Paulo", now - 100_000)));
+  assert.ok(!mostRecent.includes(date(timezoneId, now - 100_000)));
 });
 
 test("Jornada no celular com teclado, tema do sistema e fonte ampliada", async (t) => {
@@ -336,7 +421,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   assert.ok(await fits(page));
   await sqs.click();
   await page.getByRole("button", { name: "Favoritar", exact: true }).click();
-  await page.getByRole("button", { name: "Marcar como estudado", exact: true }).click();
+  await page.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).click();
   await page.goBack();
   await search.fill("");
   const favorites = library.getByRole("checkbox", { name: "Favoritos", exact: true });
@@ -352,6 +437,115 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   await library.getByRole("button", { name: /Mostrar mais serviços/ }).press("Enter");
   assert.equal(await entries.count(), 48);
   assert.equal(await entries.nth(24).evaluate((entry) => entry === document.activeElement && entry.matches(":focus-visible")), true);
+  assert.ok(await fits(page));
+});
+
+test("o percurso liga as oito leituras em sete transições e preserva navegação livre e histórico do navegador", async (t) => {
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2, scheme: "dark" });
+  const pathOf = () => new URL(page.url()).searchParams.get("biblioteca");
+  const trail = page.getByRole("navigation", { name: "Navegar no percurso Comece por aqui", exact: true });
+  const reading = page.locator("[data-study-content]");
+  const readButton = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
+  const starter = page.getByRole("region", { name: "Comece por aqui", exact: true });
+  const step = (index) => page.getByText(`Etapa ${index + 1} de 8`, { exact: false });
+  await page.goto(origin + prefix + "?biblioteca=clf-c02");
+  await starter.getByText("0 de 8 leituras concluídas", { exact: true }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await starter.locator(".aws-discovery-next").press("Enter");
+  assert.equal(studyStartPath.length, 8);
+
+  for (const [index, expected] of studyStartPath.entries()) {
+    await step(index).waitFor();
+    assert.equal(pathOf(), studyStartRoute(expected));
+    assert.equal(await reading.getAttribute("data-study-content"), expected);
+    await readButton.waitFor();
+    assert.equal(await readButton.getAttribute("aria-pressed"), "false");
+    assert.ok(await fits(page), `A etapa ${index + 1} cabe em 320 px com texto a 200%.`);
+    const previous = trail.getByRole("link", { name: /^Leitura anterior/ });
+    assert.equal(await previous.count(), index ? 1 : 0);
+    if (index) assert.equal(await previous.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[index - 1]));
+    if (index === 0) {
+      const lines = await page.getByRole("heading", { level: 1 }).evaluate(async (heading) => {
+        await document.fonts.ready;
+        const text = heading.firstChild;
+        const start = text.textContent.indexOf("computação");
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + "computação".length);
+        return range.getClientRects().length;
+      });
+      assert.equal(lines, 1, "A palavra ‘computação’ cabe em uma linha no título da primeira leitura.");
+      await capture(page, "percurso-etapa-1-mobile-escuro");
+      await readButton.press("Enter");
+      await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+    }
+    const next = trail.getByRole("link", { name: /^Próxima leitura/ });
+    if (index === 7) {
+      assert.equal(await next.count(), 0);
+      continue;
+    }
+    const title = next.locator("strong");
+    await title.filter({ hasText: /\S/ }).waitFor();
+    const nextTitle = await title.textContent();
+    if (index === 5) {
+      await next.scrollIntoViewIfNeeded();
+      await capture(page, "percurso-etapa-6-continuar-mobile");
+    }
+    await next.press("Enter");
+    await page.getByRole("heading", { name: nextTitle, exact: true, level: 1 }).waitFor();
+  }
+
+  await page.reload();
+  await step(7).waitFor();
+  await trail.getByRole("link", { name: /^Leitura anterior/ }).press("Enter");
+  await step(6).waitFor();
+  await page.goBack();
+  await step(7).waitFor();
+  await page.goForward();
+  await step(6).waitFor();
+  await page.getByRole("link", { name: "Ver todas as etapas", exact: true }).click();
+  await starter.getByText("1 de 8 leituras concluídas", { exact: true }).waitFor();
+  assert.equal(pathOf(), studyStartOverview);
+  assert.equal(await starter.locator("details").evaluate((element) => element.open), true);
+  await starter.locator("ol a").last().press("Enter");
+  await step(7).waitFor();
+
+  await page.goto(origin + prefix + "?biblioteca=clf-c02/ec2");
+  await page.getByRole("navigation", { name: "Navegar entre serviços", exact: true }).waitFor();
+  assert.equal(await trail.count(), 0);
+  assert.equal(await readButton.getAttribute("aria-pressed"), "false");
+  await capture(page, "catalogo-ec2-mobile-escuro");
+  await page.getByRole("link", { name: "Ler no percurso Comece por aqui", exact: true }).press("Enter");
+  await step(5).waitFor();
+  const breadcrumbs = page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
+  await breadcrumbs.getByRole("link", { name: "CLF-C02", exact: true }).click();
+  await starter.waitFor();
+  assert.equal(pathOf(), "clf-c02");
+  await page.locator("#aws-library-search").fill("benefícios da nuvem");
+  await page.locator('[data-aws-discovery-ref="f:beneficios-da-nuvem"]').first().click();
+  await page.getByRole("navigation", { name: "Navegar entre fundamentos", exact: true }).waitFor();
+  assert.equal(await trail.count(), 0);
+  await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+});
+
+test("a atualização de leitura mantém o foco na etapa do percurso mesmo quando o atalho tem o mesmo destino", async (t) => {
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
+  await page.goto(origin + prefix + "?biblioteca=clf-c02");
+  const starter = page.getByRole("region", { name: "Comece por aqui", exact: true });
+  await starter.getByText("0 de 8 leituras concluídas", { exact: true }).waitFor();
+  await starter.getByText("Ver percurso completo", { exact: true }).press("Enter");
+  const firstStep = starter.locator("ol a").first();
+  await page.keyboard.press("Tab");
+  assert.equal(await firstStep.evaluate((link) => link === document.activeElement), true);
+  assert.equal(await firstStep.getAttribute("href"), await starter.locator(".aws-discovery-next").getAttribute("href"));
+
+  const second = await page.context().newPage();
+  await second.goto(origin + prefix + "?biblioteca=clf-c02/fundamentos/responsabilidade-compartilhada");
+  await second.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).click();
+  await starter.getByText("1 de 8 leituras concluídas", { exact: true }).waitFor();
+
+  assert.equal(await firstStep.evaluate((link) => link === document.activeElement), true,
+    "O foco deve continuar na entrada do percurso que a pessoa acessou por Tab.");
   assert.ok(await fits(page));
 });
 

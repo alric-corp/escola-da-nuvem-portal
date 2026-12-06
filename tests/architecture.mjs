@@ -531,10 +531,10 @@ test("package.json registra todo arquivo de teste: unitários em npm test, suít
 });
 
 // Toda action precisa de um gatilho real, para não repetir o class-grades: um data-action="…" no markup (app.js,
-// ui.js, páginas, index.html) ou o botão "Tentar novamente" do errorPanel(mensagem, "action"). O único data-action
+// ui.js, painel de sincronização, páginas, index.html) ou o botão "Tentar novamente" do errorPanel(mensagem, "action"). O único data-action
 // montado dinamicamente é o do errorPanel; um novo data-action dinâmico exige rever este teste.
 test("toda action do app.js tem gatilho: data-action no markup ou errorPanel", () => {
-  const markup = ["app.js", "ui.js", ...PAGES].map((file) => read(`frontend/${file}`)).concat(read("frontend/index.html")).join("\n");
+  const markup = ["app.js", "ui.js", "learning-sync-view.js", ...PAGES].map((file) => read(`frontend/${file}`)).concat(read("frontend/index.html")).join("\n");
   const dynamic = [...markup.matchAll(/data-action=["']\$\{\s*([\w.]+)\s*\}["']/g)].map(([, expression]) => expression);
   assert.deepEqual(dynamic, ["action"], "data-action dinâmico fora do errorPanel");
   assert.match(read("frontend/ui.js"), /export\s+function\s+errorPanel\s*\(\s*\w+\s*,\s*action\s*\)/);

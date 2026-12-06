@@ -241,6 +241,98 @@ test("B1–B3: modalidades por teclado, seleção fixa por banco, quantidade efe
   } finally { await c.close(); }
 });
 
+test("V3 UX-07: o domínio do treino fica legível a 320 px e 200% e mantém o select nativo", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const c = await open({ requestedPath: "clf-c02/treino-rapido", width: 320, height: 840, colorScheme }), { page } = c;
+    const domain = page.getByRole("combobox", { name: "Domínio", exact: true });
+    const limit = page.getByRole("combobox", { name: "Limite de questões", exact: true });
+    const choice = page.locator(".practice-domain-value");
+    const preview = page.getByRole("region", { name: "Sua tentativa" });
+    const fits = async (label, wraps = false) => {
+      assert.equal(await choice.innerText(), label);
+      const { lines, overflows, horizontalScroll, height } = await choice.evaluate((node) => {
+        const bounds = node.getBoundingClientRect(), style = getComputedStyle(node);
+        const range = new Range();
+        range.selectNodeContents(node);
+        const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
+        return { lines: rects.length, height: bounds.height, horizontalScroll: document.documentElement.scrollWidth > innerWidth,
+          overflows: rects.some(({ left, right, top, bottom }) => left < bounds.left || top < bounds.top ||
+            right > bounds.right - parseFloat(style.paddingRight) || bottom > bounds.bottom) };
+      });
+      assert.ok(lines >= (wraps ? 2 : 1) && height >= 44 && !overflows && !horizontalScroll, label);
+    };
+    try {
+      await page.addStyleTag({ content: ":root { font-size: 32px; }" });
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await domain.evaluate((node) => node.tagName), "SELECT");
+      assert.equal(await domain.inputValue(), "all");
+      await fits("Todos os domínios", true);
+      await domain.click({ trial: true });
+      await page.getByRole("combobox", { name: "Dificuldade", exact: true }).focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await domain.evaluate((node) => node === document.activeElement));
+      assert.equal(await choice.evaluate((node) => getComputedStyle(node).outlineStyle), "solid");
+      await evidence(page, "ux07-dominio-320-200-" + colorScheme, { fullPage: false });
+      await page.keyboard.press("KeyC");
+      assert.equal(await domain.inputValue(), "1");
+      await fits("Conceitos de nuvem");
+      await domain.selectOption("3");
+      await fits("Tecnologia e serviços da nuvem", true);
+      await domain.selectOption("4");
+      await page.getByRole("combobox", { name: "Dificuldade", exact: true }).selectOption("hard");
+      await limit.selectOption("20");
+      assert.equal(await limit.locator("option:checked").innerText(), "Até 20");
+      assert.equal(await domain.inputValue(), "4");
+      assert.match(await preview.innerText(), /17 questões · Cobrança, preços e suporte/);
+      await fits("Cobrança, preços e suporte", true);
+      await domain.focus();
+      await evidence(page, "ux07-dominio-filtrado-320-200-" + colorScheme, { fullPage: false });
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
+});
+
+test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação antes do exame", async () => {
+  const c = await open({ requestedPath: "clf-c02", width: 390, height: 1000 }), { page } = c;
+  const levels = page.getByRole("region", { name: "Escolha a dificuldade" });
+  const guide = page.getByRole("region", { name: "Como funciona o exame CLF-C02" });
+  const tips = page.locator(".practice-study-guide");
+  const scope = /além do escopo principal do CLF-C02/;
+  try {
+    assert.match(await levels.locator(".is-easy").innerText(), /conceitos fundamentais/);
+    assert.match(await levels.locator(".is-intermediate").innerText(), /situações concretas/);
+    assert.match(await levels.locator(".is-hard").innerText(), /alternativas plausíveis/);
+    assert.match(await levels.locator(".is-very-hard").innerText(), scope);
+    assert.equal(await page.locator(".practice-cert-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
+    assert.match(await guide.innerText(), /65 questões.*50 contam[\s\S]*outras 15.*possível uso futuro/);
+    assert.match(await guide.innerText(), /todas as questões da tentativa[\s\S]*100 a 1\.000.*700/);
+    assert.match(await guide.getByRole("link", { name: /guia oficial/ }).getAttribute("href"), /aws-certification\/latest\/cloud-practitioner-02/);
+    await tips.locator("summary").press("Enter");
+    assert.equal(await tips.locator("li:visible").count(), 6);
+    await guide.scrollIntoViewIfNeeded();
+    await evidence(page, "sim-guia-oficial-e-eliminacao-mobile", { fullPage: false });
+
+    await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
+    await page.getByRole("combobox", { name: "Dificuldade", exact: true }).selectOption("very-hard");
+    assert.match(await page.getByRole("region", { name: "Sua tentativa" }).innerText(), scope);
+    await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+    await levels.getByRole("link", { name: "Ver simulados de dificuldade Muito difícil" }).click();
+    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    await evidence(page, "sim-muito-dificil-antes-da-tentativa", { fullPage: false });
+    await openExamCard(page, veryHardExam);
+    await openSetup(page);
+    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    await page.getByRole("button", { name: "Iniciar exame", exact: true }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
+    assert.equal(await page.getByText(scope).count(), 0);
+    assert.equal(await page.locator(".practice-study-guide, #practice-hint, .practice-option-feedback").count(), 0);
+    await page.goto(origin + prefix + "?simulados=clf-c02");
+    await page.getByRole("region", { name: "Em andamento" }).waitFor();
+    assert.equal(await tips.count(), 0);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
 test("B4–B5 e B12: exame completo distingue limite e cronômetro em desktop e mobile", async () => {
   for (const viewport of [{ width: 1440, colorScheme: "dark" }, { width: 390, height: 844, colorScheme: "dark" },
     { width: 390, height: 844, colorScheme: "light" },
@@ -627,7 +719,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "20 simulados · 1.300 questões únicas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -682,10 +774,10 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.deepEqual(await page.locator(".practice-level-card h3").allTextContents(), ["Fácil", "Intermediário", "Difícil", "Muito difícil"]);
       assert.equal(await page.locator(".practice-level-card .practice-catalog-status").count(), 0);
       assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 4);
-      assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
-      assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões únicas");
-      assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
-      assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "6 simulados · 390 questões únicas");
+      assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
+      assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões cadastradas");
+      assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
+      assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Alinhado com a prova", { exact: true }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));

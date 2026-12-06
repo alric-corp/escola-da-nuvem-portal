@@ -6,6 +6,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 
 | Documento | Conteúdo |
 | --- | --- |
+| [learning-excellence-v3.md](learning-excellence-v3.md) | Experiência CLF-C02, evidências de cada operação e critérios da integração |
 | [minha-jornada-estudos-clf-c02.md](minha-jornada-estudos-clf-c02.md) | Preparação individual, indicadores, recomendações, metas e persistência local |
 | [simulados-clf-c02.md](simulados-clf-c02.md) | Catálogo de simulados, modos de prática e exame e retenção do histórico |
 | [desafios-conceituais-clf-c02.md](desafios-conceituais-clf-c02.md) | Desafios de armazenamento e integração de aplicações, requisitos e participação local |

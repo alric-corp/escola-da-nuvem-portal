@@ -98,8 +98,8 @@ export function renderRelatedPractice(ref) {
   const rows = learning.relatedExams(ref);
   if (!rows.length) return "";
   return `<section class="learning-panel learning-reverse" aria-labelledby="learning-reverse-title">
-    <h2 id="learning-reverse-title">Pratique este conhecimento</h2>
-    <p>Veja quais simulados têm questões sobre este conteúdo.</p>
+    <h2 id="learning-reverse-title">Simulados que incluem este tema</h2>
+    <p>Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.</p>
     ${practiceRows(rows.slice(0, 3))}
     ${rows.length > 3 ? `<details><summary>Mais simulados (${rows.length - 3})</summary>${practiceRows(rows.slice(3))}</details>` : ""}
   </section>`;

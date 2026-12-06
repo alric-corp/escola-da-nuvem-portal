@@ -1,5 +1,6 @@
 import { awsLibraryCertifications } from "./data/aws-library/index.js";
 import { challengeCertification } from "./data/aws-challenges/catalog.js";
+import { catalogReadingFromStart, studyStartOverview } from "./data/aws-library/clf-c02/start-path.js";
 
 const queryKey = "biblioteca";
 export const awsLibraryPath = (search) => new URLSearchParams(search).get(queryKey);
@@ -20,6 +21,11 @@ export function awsLibraryHref(path, current = location.href) {
 
 export function resolveAwsLibraryRoute(path) {
   if (path === awsLibraryHome) return { home: true };
+  if (path === studyStartOverview) return { ...resolveAwsLibraryRoute(awsLibraryLegacyHome), startPathOverview: true };
+  if (path?.startsWith(`${studyStartOverview}/`)) {
+    const reading = catalogReadingFromStart(path);
+    if (reading) return { ...resolveAwsLibraryRoute(reading), startPathReading: true };
+  }
   const [id, slug, ...rest] = (path || awsLibraryLegacyHome).split("/");
   const certification = awsLibraryCertifications.find((entry) => entry.id === id);
   if (id === challengeCertification && slug === "desafios" && rest.length <= 1 && rest[0] !== "") {

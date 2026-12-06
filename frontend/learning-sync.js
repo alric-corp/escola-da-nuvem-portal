@@ -57,6 +57,7 @@ export function createLearningSync({
   const loaded = new Set();
   const changed = new Set();
   let storageError = !local, missedAdmission = false;
+  let failureStatus;
   let active = false, started = false, ready = false, queuedNotice = false, needsRefresh = true, unavailable = false;
   let lastRefresh = -Infinity, retries = 0, timer = 0, anchor = null;
 
@@ -448,9 +449,11 @@ export function createLearningSync({
       if (!lockBusy) {
         retries = 0;
         unavailable = false;
+        failureStatus = undefined;
       }
-    } catch {
+    } catch (error) {
       unavailable = true;
+      failureStatus = error?.status;
       retries++;
     } finally {
       active = false;
@@ -486,6 +489,8 @@ export function createLearningSync({
     subject, ownerId: subject, certification,
     now: () => anchor ? Math.round(anchor.time + monotonic() - anchor.midpoint) : clock(),
     records, record, pending, nextVersion, enqueue, importRecord, discardConflict, replaceConflict,
-    status, hasLoaded: (kind) => loaded.has(kind), wake, start, stop, onStorage, notify,
+    status, hasLoaded: (kind) => loaded.has(kind),
+    issues: () => ({ storage: storageError || missedAdmission, access: failureStatus === 401 || failureStatus === 403 }),
+    wake, start, stop, onStorage, notify,
   };
 }
