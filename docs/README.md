@@ -31,6 +31,7 @@ Descrição do funcionamento atual do portal Escola da Nuvem · AWS re/Start (`f
 | [arquitetura.md](arquitetura.md) | Componentes AWS, rotas da API, modelo de dados, autorização e módulos do frontend |
 | [design-visual.md](design-visual.md) | Design System V2 Hybrid, temas, tipografia, tokens e registros históricos de design |
 | [recuperacao-publicacao-clf-c02.md](recuperacao-publicacao-clf-c02.md) | Evidências da integração dos Simulados e Desafios e conferência da publicação automática |
+| [Recuperação da publicação da navegação CLF-C02](recuperacao-publicacao-navegacao-clf-c02.md) | Certificação conjunta de categorias, Desafios, animações e empacotamento Lambda |
 
 ## Guias dos componentes
 
