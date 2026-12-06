@@ -1,5 +1,5 @@
 import { flashStats } from "./aws-flashcards.js";
-import { studyStartPath } from "./data/aws-library/clf-c02/start-path.js";
+import { studyStartPath, studyStartRoute } from "./data/aws-library/clf-c02/start-path.js";
 import { practiceExamPath, practiceModePath } from "./practice-navigation.js";
 import { pendingMistakes, practiceAttemptKind } from "./practice-shortcuts.js";
 import { practiceResult, sameAnswers } from "./practice.js";
@@ -162,7 +162,7 @@ function libraryStatus(content, progress) {
   const entry = visit && content.get(visit.key);
   return {
     totals, studied, favorites: favorites.sort((a, b) => a.title.localeCompare(b.title, "pt-BR") || compareId(a.key, b.key)),
-    lastViewed: entry ? { ...entry, ...visit } : null,
+    lastViewed: entry ? { ...entry, ...visit, completed: markedStudied(progress.contents?.[visit.key]) } : null,
   };
 }
 
@@ -202,7 +202,7 @@ function nextStudyReading(content, progress) {
   const completed = path.filter((key) => markedStudied(progress.contents?.[key])).length;
   const position = path.findIndex((key) => !markedStudied(progress.contents?.[key]));
   const key = path[position];
-  return key ? { ...content.get(key), key, position: position + 1, total: path.length, completed } : null;
+  return key ? { ...content.get(key), key, path: studyStartRoute(key), position: position + 1, total: path.length, completed } : null;
 }
 
 function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading, quickAvailable }) {
@@ -271,7 +271,7 @@ function progressForGoals(library, views, now, content, progress, flashcards, at
 
 export function buildStudyJourney({
   certification, levels, exams, models, content = null, learning, flashcards = null, progress = {}, filters = {},
-  attemptsKnown = true, readingKnown = true, practiceModes = false, synced = false, now = Date.now(),
+  attemptsKnown = true, readingKnown = true, readingLoaded = readingKnown, practiceModes = false, synced = false, now = Date.now(),
 }) {
   const activeExams = exams.filter((exam) => exam.available && exam.certificationId === certification.id);
   const selected = {
@@ -294,7 +294,7 @@ export function buildStudyJourney({
     info.wrong && planFor(attempt).items.some(({ key }) => content?.has(key) ?? true)));
   const status = flashcardStatus(flashcards, now, canReviewMistakes);
   const library = libraryStatus(readingKnown ? content : null, progress);
-  const nextReading = nextStudyReading(readingKnown ? content : null, progress);
+  const nextReading = nextStudyReading(readingLoaded ? content : null, progress);
   const byMode = Object.fromEntries(modes.map((mode) => [mode,
     historyForMode(history.filter(({ info }) => info.mode === mode), levels, certification.domains)]));
   const complete = views.complete.filter(({ info }) => info.type === "complete");
@@ -316,7 +316,7 @@ export function buildStudyJourney({
       byMode,
       mistakes,
     },
-    library, flashcards: status, nextReading,
+    library, flashcards: status, nextReading, readingLoaded,
     evidence: domainEvidence(certification.domains, byMode, readingKnown ? content : null, progress, flashcards, selected.days, now),
     recommendations: recommendationPlan({
       certification, views, progress, flashcards: status, topics: recentTopics, nextReading,

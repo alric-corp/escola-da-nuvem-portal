@@ -84,6 +84,7 @@ try {
   failReport = false;
   await page.getByRole("button", { name: "Tentar novamente", exact: true }).click();
   await page.getByRole("heading", { name: "Por onde começar", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Começar minha preparação", exact: true }).count(), 0);
   assert.equal(await page.locator(".activity-link").count(), 1, "Link do Canvas aparece para a atividade anotada com o item de módulo");
   assert.match(await page.locator(".update-line").innerText(), /24\/09\/2026/);
   assert.match(await page.locator(".update-line").innerText(), /02\/09\/2026/);

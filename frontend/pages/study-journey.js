@@ -4,6 +4,7 @@ import { practiceHref, practiceModePath } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
+import { studyStartProgressMessage } from "./aws-library.js";
 
 const modeLabels = { study: "Modo prática", exam: "Modo exame" };
 const modes = Object.entries(modeLabels);
@@ -44,7 +45,7 @@ function nextActions(certification, actions) {
   const [first, ...other] = actions;
   const caption = { resume: first?.entry === "resume" ? "Retomar simulado" : "Retomar Flashcards",
     review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino" };
-  const kind = { resume: "Em andamento", review: "Revisão", difficulty: "Dificuldade recente", reading: "Leitura", quick: "Prática" };
+  const kind = { resume: "Em andamento", review: "Revisão programada", difficulty: "Tema ligado a erros recentes", reading: "Leitura", quick: "Prática" };
   return `<section class="study-journey-panel study-journey-plan" aria-labelledby="study-journey-plan-title">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
@@ -54,6 +55,8 @@ function nextActions(certification, actions) {
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
     ${other.length ? `<ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
       `<li><div><p class="study-journey-action-kind">${kind[item.kind]}</p>${actionLink(item, item.title)}<p>${e(item.reason)}</p></div></li>`).join("")}</ul>` : ""}
+    ${actions.some(({ kind }) => kind === "difficulty") ?
+      `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
   </section>`;
 }
 
@@ -78,6 +81,7 @@ function flashcardPanel(certification, flashcards) {
       ["A revisar", flashcards.due], ["Amanhã", flashcards.tomorrow], ["Próximos 7 dias", flashcards.nextSeven],
     ], "study-journey-flash-stats") : ""}
     ${next ? `<p>Próxima revisão em <time datetime="${e(next.toISOString())}">${e(nextReviewFormat.format(next))}</time>.</p>` : ""}
+    ${showCounts ? '<p class="study-journey-note">A agenda usa o horário local deste dispositivo.</p>' : ""}
     ${showCounts && !next && !agenda?.loading ? `<p>${e(empty)}</p>` : ""}
     ${!flashcards ? "<p>Os dados dos Flashcards estão indisponíveis agora.</p>" : ""}
     <div class="study-journey-links">${libraryLink(route, "Abrir Flashcards")}
@@ -187,7 +191,7 @@ function domainEvidence(evidence, days) {
   </div>`;
 }
 
-function performancePanel(certification, levels, exams, history, filters, evidence, expanded) {
+function performancePanel(certification, levels, exams, history, filters, evidence, expanded, historyExpanded) {
   return `<details class="study-journey-panel study-journey-secondary" id="study-journey-evidence"${expanded ? " open" : ""}>
     <summary>Evidências por domínio</summary>
     <section class="study-journey-evidence-body" aria-labelledby="study-journey-performance-title">
@@ -225,13 +229,14 @@ function performancePanel(certification, levels, exams, history, filters, eviden
       ${domainEvidence(evidence, filters.days)}
       ${history.count ? `
         ${modes.map(([mode]) => modeHistory(history.byMode[mode], mode)).join("")}
-        <details class="study-journey-disclosure"><summary>${e(plural(history.count, "tentativa no recorte", "tentativas no recorte"))}</summary>
+        <details id="study-journey-attempt-history" class="study-journey-disclosure"${historyExpanded ? " open" : ""}><summary>${e(plural(history.count, "tentativa no recorte", "tentativas no recorte"))}</summary>
           <p>Datas e horários de Brasília.</p>
           <ol class="study-journey-list study-journey-history-list">${history.rows.map(attemptRow).join("")}</ol>
         </details>` : `<p class="study-journey-empty">${exams.completed ?
         "Nenhuma tentativa concluída nos filtros atuais." :
         "Suas tentativas concluídas aparecem aqui com acertos, erros e questões sem resposta completa."}</p>`}
       ${history.mistakes.length ? `<div class="study-journey-mistakes"><h3>Assuntos associados aos erros</h3>
+        <p>Os erros pertencem às tentativas do período. Acertos posteriores aparecem nos resultados das novas tentativas.</p>
         <ul class="study-journey-list">${history.mistakes.map((item) =>
           `<li>${libraryLink(item.path, item.title)}<span>${e(plural(item.refCount, "erro relacionado", "erros relacionados"))}</span></li>`).join("")}</ul>
       </div>` : ""}
@@ -247,9 +252,11 @@ function libraryPanel(certification, library) {
       ${Object.entries(contentLabels).map(([type, label]) => `<div><dt>${e(label)}</dt>
         <dd>${e(library.studied[type])} de ${e(library.totals[type])}</dd></div>`).join("")}
     </dl>
-    <p>Use «Marcar como estudado» para registrar uma leitura concluída.</p>
+    <p>Use “Marcar leitura como concluída” ao terminar um conteúdo. Abrir a página registra uma consulta.</p>
     ${library.lastViewed ? `<div class="study-journey-last">
-      <h3>Último conteúdo consultado</h3>${libraryLink(library.lastViewed.path, library.lastViewed.title)}
+      <h3>Último conteúdo consultado</h3><p>${e(library.lastViewed.title)}</p>
+      ${library.lastViewed.completed ? `<p>Leitura concluída · ${libraryLink(library.lastViewed.path, "Reler conteúdo")}</p>` :
+        actionLink({ area: "library", path: library.lastViewed.path }, "Retomar leitura", "text-link", `Retomar leitura: ${library.lastViewed.title}`)}
     </div>` : ""}
     <details class="study-journey-disclosure">
       <summary>Favoritos (${library.favorites.length})</summary>
@@ -296,12 +303,14 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
   </section>`;
 }
 
-function nextReadingPanel(certification, next, library, challenge) {
+function nextReadingPanel(certification, next, library, challenge, readingLoaded, readingStatus) {
+  const description = !readingLoaded ? studyStartProgressMessage(readingStatus) : library ?
+    "Você concluiu o percurso inicial. Explore outros temas na Biblioteca." : "A Biblioteca reúne as leituras da certificação.";
   return `<section class="study-journey-panel" aria-labelledby="study-journey-reading-title">
     <h2 id="study-journey-reading-title">Próximo conteúdo</h2>
     ${next ? `${libraryLink(next.path, next.title)}
       <p>Leitura ${next.position} de ${next.total} em “Comece por aqui” · ${next.completed} concluídas.</p>` :
-      `<p>${library ? "Você concluiu o percurso inicial. Explore outros temas na Biblioteca." : "A Biblioteca reúne as leituras da certificação."}</p>
+      `<p${readingLoaded ? "" : ' role="status"'}>${e(description)}</p>
       ${libraryLink(certification.id, "Explorar Biblioteca")}`}
     ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
   </section>`;
@@ -312,7 +321,7 @@ export function readingActions({ ref, studied, favorite, available = true, statu
   return `<div class="study-reading">
     <div class="study-reading-controls" role="group" aria-label="Seu progresso neste conteúdo">
       <button id="study-reading-studied" type="button" class="button secondary" data-study-ref="${e(ref)}"
-        data-study-reading="studied" aria-pressed="${Boolean(studied)}">${icon("check", 16)} Marcar como estudado</button>
+        data-study-reading="studied" aria-pressed="${Boolean(studied)}">${icon("check", 16)} Marcar leitura como concluída</button>
       <button id="study-reading-favorite" type="button" class="button secondary" data-study-ref="${e(ref)}"
         data-study-reading="favorite" aria-pressed="${Boolean(favorite)}">${icon("flag", 16)} Favoritar</button>
     </div>
@@ -322,8 +331,8 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 }
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
-  attemptHistoryReady = !syncing, goalsExpanded = false, evidenceExpanded = false } = {}) {
-  const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence } = model;
+  attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false } = {}) {
+  const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded } = model;
   const challenge = attemptHistoryReady && exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
@@ -336,9 +345,9 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <div class="study-journey-overview">
       ${flashcardPanel(certification, flashcards)}
       ${goalsPanel(goals, goalProgress, status, goalsRevision, goalsExpanded)}
-      ${nextReadingPanel(certification, nextReading, library, challenge)}
+      ${nextReadingPanel(certification, nextReading, library, challenge, readingLoaded, readingStatus)}
     </div>
-    ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded)}
+    ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded, historyExpanded)}
     ${libraryPanel(certification, library)}
     <p class="study-journey-note"${storageWarning ? ' role="status"' : ""}>${storageWarning ?
       "O armazenamento da jornada está indisponível. As marcações e metas desta conta ficam nesta aba durante a sessão." :
