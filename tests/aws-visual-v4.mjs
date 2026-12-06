@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/" };
+globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/", pathname: "/", origin: "https://portal.test" };
 const { awsIconCatalog } = await import("../frontend/assets/aws-icons/catalog.js");
 const { awsIconTile, awsIconVariants, iconThemeClass } = await import("../frontend/aws-library-icons.js");
 const { flowIcon } = await import("../frontend/aws-visual-flows.js");
@@ -205,4 +205,52 @@ test("arranjos estreitos dos cinco diagramas prioritários: mesma topologia, só
   // Os demais diagramas continuam com o arranjo amplo, a ampliação e a rolagem local.
   const others = Object.entries(serviceDiagrams).filter(([slug, graph]) => !priority.includes(slug) && graph.arrangements);
   assert.deepEqual(others.map(([slug]) => slug).filter((slug) => !["auto-scaling", "api-gateway", "sns"].includes(slug)), []);
+});
+
+test("preservação do conteúdo: fundamentos e comparações reorganizados mantêm todo o texto editorial", async () => {
+  const { awsLibraryCertifications } = await import("../frontend/data/aws-library/index.js");
+  const { fundamentals } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  const { fundamentalsPage } = await import("../frontend/pages/aws-fundamentals.js");
+  const { comparisonsPage } = await import("../frontend/pages/aws-comparisons.js");
+  const certification = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
+  const escape = (value) => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  for (const topic of fundamentals) {
+    const html = fundamentalsPage(certification, topic.id, { query: "", domain: "" });
+    const texts = [topic.title, topic.summary, ...topic.explanation, ...topic.how, topic.example, ...topic.comparisons, ...topic.pitfalls,
+      topic.keywords.join(" · "), ...(topic.analogy ? [topic.analogy] : []), ...topic.references.map(({ label }) => label)];
+    if (topic.visual.type === "table") texts.push(...topic.visual.rows.flat());
+    else texts.push(...topic.visual.steps);
+    for (const text of texts) assert.ok(html.includes(escape(text)), `${topic.id}: ${text}`);
+    // Para a prova reúne os três blocos sem mudar os endereços diretos.
+    for (const id of ["foundation-comparisons", "foundation-keywords", "foundation-pitfalls"]) assert.match(html, new RegExp(`<h3 id="aws-library-${id}"`));
+    assert.ok(html.indexOf('id="aws-library-foundation-explanation"') < html.indexOf('id="aws-library-foundation-how"'));
+    if (topic.visual) assert.ok(html.indexOf('id="aws-library-foundation-visual"') < html.indexOf('id="aws-library-foundation-how"'), topic.id);
+  }
+  for (const group of comparisons) {
+    const html = comparisonsPage(certification, group.id, group.participants.slice(0, 4).map(({ id }) => id), {});
+    for (const item of group.participants.slice(0, 4)) {
+      for (const text of [item.label, item.when, item.limits, ...item.values, item.scenario.situation, item.scenario.reason, ...(item.flow ?? [])]) {
+        assert.ok(html.includes(escape(text)), `${group.id}/${item.id}: ${text}`);
+      }
+    }
+    for (const dimension of group.dimensions) assert.ok(html.includes(escape(dimension)), `${group.id}: ${dimension}`);
+    // A seção que repetia as trilhas deixa de existir quando há raias; as etapas ficam em cada raia.
+    if (comparisonBlueprints[group.id]) {
+      assert.doesNotMatch(html, /Etapas dos fluxos/);
+      assert.equal((html.match(/class="aws-compare-lane"/g) ?? []).length, Math.min(4, group.participants.length));
+    }
+  }
+});
+
+test("matriz de responsabilidade compartilhada: notas nas células que dependem da modalidade e tabela detalhada intacta", async () => {
+  const { conceptVisual } = await import("../frontend/aws-visual-concepts.js");
+  const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
+  const matrix = conceptVisuals["responsabilidade-compartilhada"];
+  assert.deepEqual(Object.keys(matrix.notes), ["2:1", "2:2"]);
+  assert.equal(matrix.rows[2][0], "Sistema operacional e plataforma");
+  assert.deepEqual([matrix.columns[1][0], matrix.columns[2][0]], ["Amazon RDS padrão", "AWS Lambda"]);
+  const html = conceptVisual("responsabilidade-compartilhada");
+  assert.equal((html.match(/class="aws-concept-note-mark"/g) ?? []).length, 2);
+  assert.match(html, /imagem de contêiner, o cliente mantém o sistema e o runtime/);
+  assert.match(html, /O cliente escolhe a janela de manutenção/);
 });

@@ -302,6 +302,9 @@
   .aws-compare-lane-canvas .aws-diagram-canvas { inline-size: 100%; min-inline-size: 0; max-inline-size: 22rem; }
 }
 
+.aws-concept-note-mark { margin-inline-start: .15em; font-size: .75em; font-weight: 750; }
+.aws-concept-notes { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding-inline-start: 1.25em; color: var(--color-text-muted); font-size: var(--type-compact); }
+
 /* Fluxos didáticos: participantes com papel semântico, trilho de etapas e componentes */
 .aws-compare-flow, .aws-library-foundation-flow { container-type: inline-size; }
 .aws-library-flow[data-flow-visual="typed"] {
