@@ -92,8 +92,11 @@ e hash do manifesto. O publicador reconfere o evento original do runner e a apro
 em memória que serão enviados, imediatamente antes do primeiro `PutObject`, preservando a guarda de HEAD.
 Não existe input para dispensar essa validação. Uma recusa produz zero chamadas de `PutObject`.
 
-O automático (`push/main`) continua sem inputs de aprovação humana: aceita a evidência do CI
-`pull_request` do PR efetivamente integrado e exige os quatro jobs bem-sucedidos da mesma tentativa.
+O automático (`push/main`) usa a evidência do CI `pull_request` do PR efetivamente integrado. O workflow
+do checkout testado define se o gate espera quatro jobs do CI serial histórico ou os quatro checks
+e as sete partes do Frontend. Cada job precisa ter sido executado na tentativa certificada.
+Após uma falha, use **Re-run all jobs** para nova certificação. O GitHub pode apresentar jobs
+de tentativas anteriores ao usar **Re-run failed jobs**.
 Cada checkout é explicitamente `github.sha` (merge temporário), verificado por `git rev-parse HEAD`;
 a API de jobs registra SHA e número do PR no nome desse passo. O gate cruza isso com o commit Git (pais base/head)
 e a árvore inteira do merge final. SHA da branch, merge temporário e merge final podem diferir.
@@ -175,7 +178,7 @@ Configuração mínima:
 | `Terraform (fmt, validate, test)` | `terraform` |
 | `Bootstrap do deploy do frontend (fmt, validate, test)` | `cicd-bootstrap` |
 
-Todos são jobs do workflow **CI**, executados em `pull_request` (inclusive Draft e fork), sem filtros de paths/branches nem `continue-on-error`. O `Frontend (Node + Playwright)` é o agregador (`needs` e `if: always()`, para que falha ou cancelamento de uma parte nunca vire "skipped"), e as partes de navegador e de mutações da release usam matriz de shards; o gate de deploy exige todas as partes na mesma tentativa (ver [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md)). Os quatro foram confirmados com `success` no [CI de um PR anterior](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/39193238318). Use o nome do job da tabela, sem prefixar `CI /`. Não cadastrar `CI`, nomes de steps, mutações individuais ou jobs de **Deploy do frontend**: estes não rodam no evento de PR e não satisfazem esse gate.
+Todos são jobs do workflow **CI**, executados em `pull_request` (inclusive Draft e fork), sem filtros de paths/branches nem `continue-on-error`. O `Frontend (Node + Playwright)` é o agregador (`needs` e `if: always()`, para que falha ou cancelamento de uma parte nunca vire "skipped"), e as partes de navegador e de mutações da release usam matriz de shards; o [gate de deploy](../.github/scripts/ci_approval.py) exige todas as partes na mesma tentativa. Os quatro foram confirmados com `success` no [CI de um PR anterior](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/39193238318). Use o nome do job da tabela, sem prefixar `CI /`. Não cadastrar `CI`, nomes de steps, mutações individuais ou jobs de **Deploy do frontend**: estes não rodam no evento de PR e não satisfazem esse gate.
 
 Não usar `[skip ci]` nem adicionar filtros de caminhos ao CI obrigatório: um workflow ignorado pode deixar checks permanentemente pendentes, como explica a [documentação do GitHub](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). Se os jobs forem renomeados, atualizar o ruleset junto e confirmar os novos contextos num PR antes de exigi-los. As [regras de status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging) permitem fixar a origem no app GitHub Actions.
 

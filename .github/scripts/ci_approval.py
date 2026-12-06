@@ -5,13 +5,15 @@ A API Git confirma pais/árvore; a API de PR confirma a integração. Nenhum art
 """
 import base64
 import re
+from datetime import datetime
 
-from ci_frontend_contract import CHECKS, LEGACY_JOBS, PARALLEL_JOBS
+from ci_frontend_contract import FRONTEND_PART_KEYS, LEGACY_JOBS, PARALLEL_JOBS
 from frontend_release import SHA_RE
 
 CHECKOUT_PREFIX = "Verifica checkout testado "
 CHECKOUT_RE = re.compile(r"Verifica checkout testado ([0-9a-f]{40}) do PR ([1-9][0-9]*)")
 CI_PATH = ".github/workflows/ci.yml"
+SERIAL_KEYS = frozenset(("python", "node", "terraform", "cicd-bootstrap"))
 
 
 class ApprovalError(ValueError):
@@ -57,20 +59,57 @@ def _commit(get, repo, sha):
     return tree, parents
 
 
+def _workflow(get, repo, sha):
+    content = _document(get, f"/repos/{repo}/contents/{CI_PATH}?ref={sha}")
+    if content.get("type") != "file" or content.get("encoding") != "base64":
+        raise ApprovalError("Workflow de CI do checkout ilegível.")
+    try:
+        return base64.b64decode(content["content"]).decode("utf-8")
+    except (KeyError, TypeError, ValueError) as err:
+        raise ApprovalError("Workflow de CI do checkout inválido.") from err
+
+
+def _expected_jobs(workflow):
+    # O workflow usa IDs de job simples a dois espaços dentro da chave YAML jobs.
+    sections = re.split(r"(?m)^jobs:[ \t]*$", workflow)
+    if len(sections) != 2:
+        raise ApprovalError("Seção de jobs do workflow de CI inválida.")
+    block = re.split(r"(?m)^[^\s#]", sections[1], maxsplit=1)[0]
+    entries = re.findall(r"(?m)^  ([^\s#][^\n]*)$", block)
+    keys = [re.fullmatch(r"([a-z][a-z0-9_-]*):[ \t]*(?:#.*)?", entry) for entry in entries]
+    if any(key is None for key in keys):
+        raise ApprovalError("Identificador de job do workflow de CI inválido.")
+    ids = {key[1] for key in keys}
+    if len(ids) == len(keys):
+        if ids == SERIAL_KEYS:
+            return LEGACY_JOBS
+        if ids == SERIAL_KEYS | FRONTEND_PART_KEYS.keys():
+            return PARALLEL_JOBS
+    raise ApprovalError("Contrato de jobs do workflow de CI desconhecido.")
+
+
+def _timestamp(value):
+    if not isinstance(value, str):
+        raise ApprovalError("Horário da tentativa ou do job de CI ausente.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as err:
+        raise ApprovalError("Horário da tentativa ou do job de CI inválido.") from err
+    if parsed.tzinfo is None:
+        raise ApprovalError("Horário da tentativa ou do job de CI sem fuso.")
+    return parsed
+
+
 def _legacy_manual(env, get):
     """Compatibilidade de recuperação: somente uma revisão cujo CI ainda era push/main.
 
     Nunca usa CI de outro SHA nem supõe que uma evidência PR ausente equivale ao modelo antigo.
     """
     repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
-    status, content = get(f"/repos/{repo}/contents/{CI_PATH}?ref={sha}")
-    if status != 200 or not isinstance(content, dict) or content.get("encoding") != "base64":
-        return False
-    try:
-        workflow = base64.b64decode(content["content"], validate=False).decode("utf-8")
-    except (KeyError, ValueError, UnicodeError):
-        return False
+    workflow = _workflow(get, repo, sha)
     if not re.search(r"(?m)^  push:\n    branches: \[main\]\n", workflow):
+        return False
+    if _expected_jobs(workflow) != LEGACY_JOBS:
         return False
     runs = _pages(get, f"/repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&status=success", "workflow_runs")
     for run in runs:
@@ -89,16 +128,15 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
     run_id, attempt = run.get("id"), run.get("run_attempt")
     if not isinstance(run_id, int) or not isinstance(attempt, int) or run_id <= 0 or attempt <= 0:
         raise ApprovalError("Identidade/tentativa do CI inválida.")
+    attempt_started = _timestamp(run.get("run_started_at"))
     jobs = _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
-    # Dois contratos exatos: os quatro jobs históricos ou os quatro checks mais as partes paralelas do Frontend. A
-    # igualdade de conjunto com o mesmo tamanho recusa job ausente, duplicado (shard repetido) e job desconhecido.
-    names = [job.get("name") for job in jobs]
-    if not any(len(names) == len(expected) and set(names) == expected for expected in (LEGACY_JOBS, PARALLEL_JOBS)):
-        raise ApprovalError("O CI não contém exatamente os checks obrigatórios e as partes do Frontend da mesma tentativa.")
     tested = set()
     for job in jobs:
         if job.get("status") != "completed" or job.get("conclusion") != "success":
             raise ApprovalError(f"Check ou parte obrigatória sem success: {job.get('name')}.")
+        if (job.get("run_id") != run_id or job.get("run_attempt") != attempt
+                or not attempt_started <= _timestamp(job.get("started_at")) <= _timestamp(job.get("completed_at"))):
+            raise ApprovalError(f"Job não executado nesta tentativa de CI: {job.get('name')}.")
         if legacy:
             continue
         steps = [s for s in job.get("steps", []) if s.get("name", "").startswith(CHECKOUT_PREFIX)]
@@ -110,7 +148,12 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
         tested.add(match[1])
     if not legacy and len(tested) != 1:
         raise ApprovalError("Os jobs obrigatórios não testaram o mesmo checkout.")
-    return next(iter(tested)) if tested else None
+    tested_sha = next(iter(tested)) if tested else None
+    expected = LEGACY_JOBS if legacy else _expected_jobs(_workflow(get, repo, tested_sha))
+    names = [job.get("name") for job in jobs]
+    if len(names) != len(expected) or set(names) != expected:
+        raise ApprovalError("O CI não contém exatamente os jobs exigidos pelo workflow do checkout.")
+    return tested_sha
 
 
 def pr_approval_problems(env, get):

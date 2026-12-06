@@ -1,11 +1,10 @@
 """APIs GitHub controladas: integração, quatro checks e conteúdo realmente testado."""
-import base64
 import contextlib
 import io
 import tempfile
 import unittest
 
-from release_fixtures import FakeGitHub, PR_BASE, PR_HEAD, REPO, SHA, TESTED_SHA, auto_env
+from release_fixtures import FakeGitHub, PR_BASE, PR_HEAD, REPO, SERIAL_CI_WORKFLOW, SHA, TESTED_SHA, auto_env, workflow_content
 from ci_approval import CHECKOUT_PREFIX, ApprovalError, _jobs, _pages, pr_approval_problems
 from test_frontend_release_head import AUTOMATIC, Run, load_workflow
 
@@ -19,6 +18,8 @@ class CiPrApprovalTests(unittest.TestCase):
         self.assertTrue(any("event=pull_request" in p for p in github.paths))
         self.assertFalse(any("event=push" in p for p in github.paths))
         self.assertTrue(any("/attempts/1/jobs" in p for p in github.paths))
+        workflow_paths = [path for path in github.paths if "/contents/" in path]
+        self.assertEqual(workflow_paths, [f"/repos/{REPO}/contents/.github/workflows/ci.yml?ref={TESTED_SHA}"])
 
     def assert_refused(self, github, message):
         errors = pr_approval_problems(auto_env(), github)
@@ -135,11 +136,11 @@ class CiPrApprovalTests(unittest.TestCase):
 
     def test_legacy_manual_recovery_uses_only_old_workflow_and_exact_push_ci(self):
         github = FakeGitHub()
-        legacy = base64.b64encode(b"on:\n  push:\n    branches: [main]\n  pull_request:\n").decode()
+        legacy = workflow_content("on:\n  push:\n    branches: [main]\n  pull_request:\n" + SERIAL_CI_WORKFLOW)
         run = dict(github.documents["run"], head_sha=SHA, event="push", head_branch="main")
         def get(path):
             if "/contents/" in path:
-                return 200, {"encoding": "base64", "content": legacy}
+                return 200, legacy
             if "event=push" in path:
                 return 200, {"total_count": 1, "workflow_runs": [run]}
             if "/commits/" in path and "/pulls?" in path:

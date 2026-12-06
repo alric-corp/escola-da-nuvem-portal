@@ -13,7 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from release_fixtures import FakeGitHub, PR_HEAD, REPO, TESTED_SHA, auto_env
+from release_fixtures import CI_JOB_CLOCK, FakeGitHub, PR_HEAD, REPO, TESTED_SHA, auto_env, workflow_content
 from ci_approval import CHECKOUT_PREFIX, ApprovalError, _jobs, pr_approval_problems
 import ci_frontend_contract as contract
 
@@ -33,7 +33,7 @@ aggregate = load("scripts/ci/aggregate_frontend.py", "aggregate_frontend")
 
 
 def parallel_jobs(sha=TESTED_SHA, pr=17):
-    return [{"name": name, "status": "completed", "conclusion": "success",
+    return [{**CI_JOB_CLOCK, "name": name, "status": "completed", "conclusion": "success",
              "steps": [{"name": f"{CHECKOUT_PREFIX}{sha} do PR {pr}", "conclusion": "success"}]}
             for name in sorted(contract.PARALLEL_JOBS)]
 
@@ -42,6 +42,7 @@ def parallel_github():
     github = FakeGitHub()
     jobs = parallel_jobs()
     github.documents["jobs"] = {"total_count": len(jobs), "jobs": jobs}
+    github.documents["tested_workflow"] = workflow_content((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     return github
 
 
@@ -58,6 +59,33 @@ class ParallelGateTests(unittest.TestCase):
 
     def test_legacy_four_job_run_is_still_accepted_with_the_same_guarantees(self):
         self.assertEqual(pr_approval_problems(auto_env(), FakeGitHub()), [])
+
+    def test_serial_results_cannot_certify_a_parallel_checkout(self):
+        github = parallel_github()
+        github.documents["jobs"] = FakeGitHub().documents["jobs"]
+        self.refused(github)
+
+    def test_reused_job_reported_as_current_attempt_is_refused(self):
+        github = parallel_github()
+        github.documents["run"]["run_attempt"] = 2
+        for job in github.documents["jobs"]["jobs"]:
+            job["run_attempt"] = 2
+        self.assertEqual(pr_approval_problems(auto_env(), github), [])
+        # Re-run failed jobs reapresenta jobs já aprovados com run_attempt=2.
+        github.documents["jobs"]["jobs"][0].update(
+            started_at="2026-12-06T22:14:56Z", completed_at="2026-12-06T22:19:26Z")
+        self.assertIn("Job não executado nesta tentativa", " | ".join(pr_approval_problems(auto_env(), github)))
+
+    def test_unknown_workflow_or_missing_execution_time_is_refused(self):
+        for job_fields in ({"started_at": None}, {"started_at": "2026-12-06T22:24:00"},
+                           {"completed_at": "2026-12-06T22:23:22Z"}, {"run_attempt": 2}, {"run_id": 999}):
+            with self.subTest(job_fields=job_fields):
+                github = parallel_github()
+                github.documents["jobs"]["jobs"][0].update(job_fields)
+                self.refused(github)
+        github = parallel_github()
+        github.documents["tested_workflow"] = workflow_content("jobs:\n  unknown:\n")
+        self.refused(github)
 
     def refused(self, github):
         with self.assertRaises(ApprovalError):
@@ -235,7 +263,7 @@ class BrowserShardTests(unittest.TestCase):
         self.assertLess(max(loads) - min(loads), max(weights.values()) + 1e-9)
 
     def test_a_file_with_failure_no_tests_or_nonzero_exit_is_refused(self):
-        ok = {"code": 0, "tests": 3, "failed": 0}
+        ok = {"code": 0, "tests": 3, "passed": 3, "failed": 0}
         self.assertIsNone(shards.verdict(ok))
         self.assertTrue(shards.verdict({**ok, "code": 1}))
         self.assertTrue(shards.verdict({**ok, "failed": 1}))
