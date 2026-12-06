@@ -414,6 +414,34 @@
 .aws-library-detail-nav a:hover strong { text-decoration: underline; }
 .aws-library-detail-nav span { color: var(--color-text-muted); font-size: var(--type-compact); }
 
+.aws-start-path-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-block: var(--space-2);
+  color: var(--color-text-muted);
+}
+.aws-start-path-context p { margin: 0; }
+.aws-start-path-context .text-link { min-block-size: 44px; align-content: center; }
+.aws-start-path-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+.aws-start-path-nav .button {
+  flex: 1 1 13rem;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  flex-direction: column;
+  align-items: start;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+.aws-start-path-nav span { font-weight: 500; }
+
 @media (max-width: 58em) {
   .aws-library-filters { grid-template-columns: minmax(0, 1fr) auto; }
   .aws-library-filters .aws-library-field:first-child { grid-column: 1 / -1; }
@@ -427,6 +455,8 @@
 
 @media (max-width: 26em) {
   .aws-library-filters, .aws-library-detail-nav { grid-template-columns: minmax(0, 1fr); }
+  .aws-library-detail-heading { padding-inline: var(--space-3); }
+  .aws-library-detail-heading h1 { font-size: var(--type-h3); }
 }
 
 .aws-library-study-nav {

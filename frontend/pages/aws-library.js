@@ -2,6 +2,7 @@ import { awsLibraryHome, awsLibraryHref } from "../aws-library-navigation.js";
 import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../data/aws-library/index.js";
 import { libraryLevels } from "../data/aws-library/certifications.js";
 import { librarySectionCounts } from "../data/aws-library/summary.js";
+import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
@@ -310,12 +311,47 @@ function serviceNavigation(certification, service) {
   </nav>`;
 }
 
+export function startPathContext(certification, ref, active) {
+  const position = studyStartPath.indexOf(ref);
+  if (certification.id !== "clf-c02" || position < 0) return "";
+  if (!active) return `<p class="aws-start-path-context">${libraryRouteLink(studyStartRoute(ref), "Ler no percurso Comece por aqui")}</p>`;
+  return `<div class="aws-start-path-context">
+    <p><strong>Comece por aqui</strong> · Etapa ${position + 1} de ${studyStartPath.length}</p>
+    ${libraryRouteLink(studyStartOverview, "Ver todas as etapas")}
+  </div>`;
+}
+
+export function studyStartProgressMessage(status) {
+  if (status === "offline") return "Sem conexão para consultar o progresso do percurso.";
+  if (status === "unavailable") return "Não foi possível consultar o progresso do percurso agora.";
+  return "Carregando o progresso do percurso…";
+}
+
+function startPathLink(certification, ref, label, variant, getFundamental) {
+  const [kind, id] = ref.split(":");
+  const title = kind === "f" ? getFundamental?.(id)?.title : certification.services.find(({ slug }) => slug === id)?.name;
+  return `<a class="button ${variant}" ${routeAttrs(studyStartRoute(ref))}><span>${e(label)}</span>
+    <strong${kind === "f" && !title ? ` data-aws-start-fundamental="${e(id)}"` : ""}>${e(title || "")}</strong></a>`;
+}
+
+export function startPathNavigation(certification, ref, getFundamental) {
+  const position = studyStartPath.indexOf(ref);
+  const before = studyStartPath[position - 1];
+  const after = studyStartPath[position + 1];
+  return `<nav class="aws-start-path-nav" aria-label="Navegar no percurso Comece por aqui">
+    ${before ? startPathLink(certification, before, "Leitura anterior", "secondary", getFundamental) : ""}
+    ${after ? startPathLink(certification, after, "Próxima leitura", "primary", getFundamental) :
+      libraryRouteLink(studyStartOverview, "Voltar às etapas do percurso", "button primary")}
+  </nav>`;
+}
+
 export function relatedComparisonSlot(comparator, kind, id) {
   return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
 }
 
-function detailPage(certification, service, study, comparator, visuals) {
+function detailPage(certification, service, study, comparator, visuals, startPathReading) {
   const category = certification.categories.find(({ id }) => id === service.category);
+  const ref = `s:${service.slug}`;
   const related = (service.relatedServices || []).map(awsLibraryService).filter(Boolean);
   const tags = new Set(service.tags || []);
   if (service.examRelevance === "essencial") tags.add("Essencial");
@@ -336,6 +372,7 @@ function detailPage(certification, service, study, comparator, visuals) {
             ${acronym ? `<span class="aws-library-category-caption">${e(acronym)}</span>` : ""}
           </div>
           <h1 tabindex="-1">${e(service.name)}</h1>
+          ${startPathContext(certification, ref, startPathReading)}
           ${paragraph(service.summary)}
           ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
           <div class="aws-library-hero-links">
@@ -362,7 +399,7 @@ function detailPage(certification, service, study, comparator, visuals) {
           ${relatedComparisonSlot(comparator, "service", service.slug)}
           ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>
             ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}`)}
-          ${serviceNavigation(certification, service)}
+          ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
         </div>
       </div>
     </article>`;
@@ -391,6 +428,7 @@ export function awsLibraryPage({
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
   discovery, browse, limit, favorites, unstudied, progress,
+  startPathOverview, startPathReading,
   challenge, challengeModule, challengeError, challengeAccount, showChallengeLinks,
 }) {
   if (home) return libraryHomePage();
@@ -423,17 +461,17 @@ export function awsLibraryPage({
         '<p role="status">Carregando comparações…</p>'}
     </div>`;
   } else if (foundation !== undefined) {
-    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator) :
+    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator, startPathReading) :
       `<div class="aws-library-empty">
         <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
         ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :
           '<p role="status">Carregando fundamentos…</p>'}
       </div>`;
   } else {
-    if (service) content = detailPage(certification, service, study, comparator, visuals);
+    if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading);
     else if (discovery) {
       content = libraryBreadcrumbs(certification) + discoveryHeading(certification, showChallengeLinks) + (discovery.module ?
-        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning, showChallengeLinks }) :
+        discovery.module.discoveryCatalog(certification, { query, category, essentials, browse, limit, favorites, unstudied, progress, learning, showChallengeLinks, startPathOverview }) :
         discovery.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
           '<p role="status">Carregando catálogo…</p>');
     } else content = libraryBreadcrumbs(certification) + catalogPage(certification, { query, category, essentials, view, showChallengeLinks }, study);

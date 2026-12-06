@@ -1,0 +1,130 @@
+{
+  "desktop": {
+    "measures": {
+      "onboarding": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "baseFont": "16px",
+        "outliers": []
+      },
+      "etapa1": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "baseFont": "16px",
+        "computacaoRetangulos": 1
+      },
+      "etapa6": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "baseFont": "16px"
+      }
+    },
+    "firstSevenDivergent": 0,
+    "audit": [
+      {
+        "reading": "clf-c02/fundamentos/beneficios-da-nuvem",
+        "expectedNext": "clf-c02/fundamentos/infraestrutura-global",
+        "next": "clf-c02/fundamentos/infraestrutura-global"
+      },
+      {
+        "reading": "clf-c02/fundamentos/infraestrutura-global",
+        "expectedNext": "clf-c02/fundamentos/modelos-de-nuvem",
+        "next": "clf-c02/fundamentos/modelos-de-nuvem"
+      },
+      {
+        "reading": "clf-c02/fundamentos/modelos-de-nuvem",
+        "expectedNext": "clf-c02/fundamentos/responsabilidade-compartilhada",
+        "next": "clf-c02/fundamentos/responsabilidade-compartilhada"
+      },
+      {
+        "reading": "clf-c02/fundamentos/responsabilidade-compartilhada",
+        "expectedNext": "clf-c02/fundamentos/identidades-e-permissoes",
+        "next": "clf-c02/fundamentos/identidades-e-permissoes"
+      },
+      {
+        "reading": "clf-c02/fundamentos/identidades-e-permissoes",
+        "expectedNext": "clf-c02/ec2",
+        "next": "clf-c02/ec2"
+      },
+      {
+        "reading": "clf-c02/ec2",
+        "expectedNext": "clf-c02/s3",
+        "next": "clf-c02/s3"
+      },
+      {
+        "reading": "clf-c02/s3",
+        "expectedNext": "clf-c02/fundamentos/economia-da-nuvem",
+        "next": "clf-c02/fundamentos/economia-da-nuvem"
+      },
+      {
+        "reading": "clf-c02/fundamentos/economia-da-nuvem",
+        "expectedNext": null,
+        "next": null
+      }
+    ]
+  },
+  "mobile": {
+    "measures": {
+      "onboarding": {
+        "width": 320,
+        "scrollWidth": 320,
+        "baseFont": "32px",
+        "outliers": []
+      },
+      "etapa1": {
+        "width": 320,
+        "scrollWidth": 320,
+        "baseFont": "32px",
+        "computacaoRetangulos": 1
+      },
+      "etapa6": {
+        "width": 320,
+        "scrollWidth": 320,
+        "baseFont": "32px"
+      }
+    },
+    "firstSevenDivergent": 0,
+    "audit": [
+      {
+        "reading": "clf-c02/fundamentos/beneficios-da-nuvem",
+        "expectedNext": "clf-c02/fundamentos/infraestrutura-global",
+        "next": "clf-c02/fundamentos/infraestrutura-global"
+      },
+      {
+        "reading": "clf-c02/fundamentos/infraestrutura-global",
+        "expectedNext": "clf-c02/fundamentos/modelos-de-nuvem",
+        "next": "clf-c02/fundamentos/modelos-de-nuvem"
+      },
+      {
+        "reading": "clf-c02/fundamentos/modelos-de-nuvem",
+        "expectedNext": "clf-c02/fundamentos/responsabilidade-compartilhada",
+        "next": "clf-c02/fundamentos/responsabilidade-compartilhada"
+      },
+      {
+        "reading": "clf-c02/fundamentos/responsabilidade-compartilhada",
+        "expectedNext": "clf-c02/fundamentos/identidades-e-permissoes",
+        "next": "clf-c02/fundamentos/identidades-e-permissoes"
+      },
+      {
+        "reading": "clf-c02/fundamentos/identidades-e-permissoes",
+        "expectedNext": "clf-c02/ec2",
+        "next": "clf-c02/ec2"
+      },
+      {
+        "reading": "clf-c02/ec2",
+        "expectedNext": "clf-c02/s3",
+        "next": "clf-c02/s3"
+      },
+      {
+        "reading": "clf-c02/s3",
+        "expectedNext": "clf-c02/fundamentos/economia-da-nuvem",
+        "next": "clf-c02/fundamentos/economia-da-nuvem"
+      },
+      {
+        "reading": "clf-c02/fundamentos/economia-da-nuvem",
+        "expectedNext": null,
+        "next": null
+      }
+    ]
+  }
+}

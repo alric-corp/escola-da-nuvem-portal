@@ -3,9 +3,9 @@ import { challengeForTask, challengePath } from "../aws-challenges-navigation.js
 import { awsIconTile } from "../aws-library-icons.js";
 import { awsLibrarySearchTerms } from "../data/aws-library/index.js";
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
-import { studyStartPath } from "../data/aws-library/clf-c02/start-path.js";
+import { studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { e, plural } from "../ui.js";
-import { libraryRouteLink, routeAttrs } from "./aws-library.js";
+import { libraryRouteLink, routeAttrs, studyStartProgressMessage } from "./aws-library.js";
 
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -85,12 +85,12 @@ function starter(entries, progress, open) {
   const next = path.find((entry) => !studied(progress?.contents[entry.key]));
   return `<section class="aws-discovery-start" aria-labelledby="aws-discovery-start-title">
     <h2 id="aws-discovery-start-title">Comece por aqui</h2>
-    <p>${progress?.readingKnown ? `${completed} de ${path.length} leituras concluídas` : `${path.length} leituras na ordem sugerida`}</p>
-    ${next ? `<a class="text-link aws-discovery-next" ${routeAttrs(next.path)}>${e(next.title)} ${e(completed ? "· Continuar" : "· Começar")}</a>` :
-      "<p>Percurso inicial concluído.</p>"}
+    ${progress?.readingLoaded ? `<p>${completed} de ${path.length} leituras concluídas</p>
+      ${next ? `<a class="text-link aws-discovery-next" ${routeAttrs(studyStartRoute(next.key))}>${e(next.title)} ${e(completed ? "· Continuar" : "· Começar")}</a>` :
+        "<p>Percurso inicial concluído.</p>"}` : `<p role="status">${e(studyStartProgressMessage(progress?.readingStatus))}</p>`}
     <details id="aws-discovery-start-path"${open ? " open" : ""}><summary>Ver percurso completo</summary><ol>
-      ${path.map((entry) => `<li><a class="text-link" ${routeAttrs(entry.path)}>${e(entry.title)}</a>
-        ${studied(progress?.contents[entry.key]) ? "<small>Estudado</small>" : ""}</li>`).join("")}
+      ${path.map((entry) => `<li><a class="text-link" ${routeAttrs(studyStartRoute(entry.key))}>${e(entry.title)}</a>
+        ${studied(progress?.contents[entry.key]) ? "<small>Leitura concluída</small>" : ""}</li>`).join("")}
     </ol></details>
   </section>`;
 }
@@ -189,7 +189,7 @@ export function discoveryCatalog(certification, options) {
   const entries = catalog(certification), section = results(certification, entries, options);
   return `<div id="aws-library-discovery" class="aws-library-discovery">
     ${controls(certification, options)}
-    <div id="aws-discovery-start">${starter(entries, options.progress, false)}</div>
+    <div id="aws-discovery-start">${starter(entries, options.progress, options.startPathOverview)}</div>
     <section class="aws-discovery-browser" aria-labelledby="aws-library-results-title">
       <div class="aws-discovery-results-heading"><h2 id="aws-library-results-title" tabindex="-1">Explore a Biblioteca</h2>
         <p id="aws-library-result-status" role="status">${e(section.message)}</p></div>
@@ -235,9 +235,10 @@ export function updateDiscoveryProgress(root, certification, options) {
   if (!path) return;
   const focused = path.contains(document.activeElement) ? document.activeElement : null;
   const currentPath = focused?.dataset.awsLibraryPath;
+  const selector = focused?.closest("details") ? "details [data-aws-library-path]" : ".aws-discovery-next";
   path.innerHTML = starter(catalog(certification), options.progress, path.querySelector("details")?.open);
   if (focused) {
-    const replacement = currentPath && [...path.querySelectorAll("[data-aws-library-path]")]
+    const replacement = currentPath && [...path.querySelectorAll(selector)]
       .find((link) => link.dataset.awsLibraryPath === currentPath);
     (replacement || path.querySelector("summary")).focus({ preventScroll: true });
   }
