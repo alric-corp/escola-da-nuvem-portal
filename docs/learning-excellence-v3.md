@@ -4,10 +4,10 @@ A integração parte de `a9fe6d6faca6cda23a0f56fa138e60e96ac4c0a4`, referência 
 
 | Operação | Commit integrado | Entrega e evidências |
 | --- | --- | --- |
-| OP 1 | `231438995a6ad86c0a72feafc51c80b64be25622` | A fixture da agenda cria a sessão sintética usando o relógio fixado pelo teste. |
+| OP 1 | `231438995a6ad86c0a72feafc51c80b64be25622`, `a79d14da3cd05f79918c64cf23773e1cc4dcd202` | A fixture da agenda cria a sessão sintética usando o relógio fixado pelo teste. A asserção da Jornada verifica a rota guiada e a ficha canônica. |
 | OP 2 | `67f2bb4444869975d83d64bcc82b167879d1067e` | A apresentação de sincronização separa estados e identifica tentativas homônimas pela dificuldade e Flashcards pela pergunta da versão. [Roteiro e evidências](clf-sync-experience.md) |
 | OP 3 | `bc6f77704178752e8e4a1a6612cba4a609aa5694` | Os Simulados explicam dificuldade, condições de prova e destino do treino. O seletor de domínio mostra o valor inteiro em 320 px com texto ampliado. [Roteiro e evidências](evidence/clf-c02-assessment-excellence/README.md) |
-| OP 4 | `db564eea292332209a56abb0f50d6192d6c6b16f` | O primeiro acesso oferece a preparação antes do vínculo acadêmico. O percurso usa oito leituras em ordem editorial, preserva a navegação dos links diretos e deixa o aluno escolher qualquer etapa. A Jornada explica os sinais de progresso. [Roteiro e evidências](evidence/student-experience-v3/README.md) |
+| OP 4 | `375c7a74bdfc0e474a0643b3042b13e6151314e0` | O primeiro acesso oferece a preparação antes do vínculo acadêmico. O percurso usa oito leituras em ordem editorial, preserva a navegação dos links diretos e deixa o aluno escolher qualquer etapa. A Jornada explica os sinais de progresso. [Roteiro e evidências](evidence/student-experience-v3/README.md) |
 | OP 5 | `2838c3a00ec5fb10256a3c8aebca31437731017e` | Flashcards explicam a avaliação e a agenda. Desafios ajustam a leitura e o uso em telas estreitas. [Flashcards](flashcards-clf-c02.md) · [Desafios](desafios-conceituais-clf-c02.md) |
 
 O pacote experimental da OP 5 permanece disponível como protótipo separado. A comparação com a amostra editorial da auditoria e a avaliação dos cenários LIB-01, LIB-04 e UX-10 dependem do ZIP de referência. As regressões do produto têm reproduções próprias com dados sintéticos.
