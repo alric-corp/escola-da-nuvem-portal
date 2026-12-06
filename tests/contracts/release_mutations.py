@@ -223,7 +223,7 @@ CASES = [
      "test_ci_pr_approval", "test_tree_and_base_change_are_independently_refused"),
     ("ci_base_nova_conteudo_diferente_aceito", CI_APPROVAL, '        if final_tree != tested_tree:', '        if final_tree != tested_tree and not base_changed:', 1,
      "test_ci_pr_approval", "test_base_changed_identical_tree_passes_and_changed_content_refuses"),
-    ("ci_sem_quatro_checks", CI_APPROVAL, '    if len(jobs) != len(CHECKS) or {job.get("name") for job in jobs} != set(CHECKS):', '    if False:', 1,
+    ("ci_sem_quatro_checks", CI_APPROVAL, '    if not any(len(names) == len(expected) and set(names) == expected for expected in (LEGACY_JOBS, PARALLEL_JOBS)):', '    if False:', 1,
      "test_ci_pr_approval", "test_four_jobs_must_be_successful_same_attempt_and_same_checkout"),
     ("ci_checkout_divergente_aceito", CI_APPROVAL, '    if not legacy and len(tested) != 1:', '    if False:', 1,
      "test_ci_pr_approval", "test_four_jobs_must_be_successful_same_attempt_and_same_checkout"),
