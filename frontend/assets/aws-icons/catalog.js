@@ -167,6 +167,16 @@ export const awsIconCatalog = {
     "vpn-connection": "Resource-Icons_07312026/Res_Networking-Content-Delivery/Res_Amazon-VPC_VPN-Connection_48.svg",
     "vpn-gateway": "Resource-Icons_07312026/Res_Networking-Content-Delivery/Res_Amazon-VPC_VPN-Gateway_48.svg"
   },
+  "resources-dark": {
+    "app": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Generic-Application_48_Dark.svg",
+    "client": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Client_48_Dark.svg",
+    "data-center": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Office-building_48_Dark.svg",
+    "document": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Document_48_Dark.svg",
+    "instance-store": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Disk_48_Dark.svg",
+    "internet": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Internet_48_Dark.svg",
+    "logs": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Logs_48_Dark.svg",
+    "users": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Users_48_Dark.svg"
+  },
   "groups": {
     "auto-scaling": "Architecture-Group-Icons_07312026/Auto-Scaling-group_32.svg",
     "private-subnet": "Architecture-Group-Icons_07312026/Private-subnet_32.svg",

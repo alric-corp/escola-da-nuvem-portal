@@ -380,17 +380,14 @@
   }
 }
 
+/* Links de continuidade em lista de colunas, sem moldura em cada item. */
 .aws-library-related-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0 var(--space-4);
 }
 .aws-library-related-links li + li { margin-block-start: 0; }
-.aws-library-related-links a {
-  padding-inline: var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
+.aws-library-related-links a { min-block-size: 44px; padding-inline: 0; border-radius: var(--radius-sm); }
 .aws-library-related-links a:hover { background: var(--color-surface-hover); }
 
 .aws-library-detail-nav {
@@ -952,9 +949,12 @@
 .aws-library-service-detail > .aws-library-detail-heading {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  row-gap: var(--space-2);
   background: linear-gradient(115deg, var(--color-surface) 67%, color-mix(in srgb, var(--library-accent) 9%, var(--color-surface)));
 }
 .aws-library-service-heading-copy { display: grid; justify-items: start; gap: var(--space-2); }
+/* As ações de estudo acompanham o texto do cabeçalho; a coluna do ícone fica com a largura do ícone. */
+.aws-library-service-detail > .aws-library-detail-heading > [data-study-content] { grid-column: 2; }
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
 .aws-library-hero-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
@@ -969,6 +969,16 @@
   text-decoration: none;
 }
 .aws-library-editorial-index .text-link:hover { border-color: var(--library-accent); color: var(--color-text); }
+.aws-library-editorial-index .aws-library-index-level {
+  margin-block: var(--space-3) var(--space-1);
+  padding-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.aws-library-editorial-index .aws-library-index-level:first-child { margin-block-start: 0; }
 .aws-library-editorial-body { min-inline-size: 0; }
 .aws-library-editorial-body .aws-library-detail-section {
   grid-template-columns: minmax(0, 1fr);
@@ -993,10 +1003,13 @@
 .aws-library-page [data-aws-fundamentals-ref]:empty { display: none; }
 .aws-library-page h2[id], .aws-library-page h3[id] { scroll-margin-block-start: var(--space-5); }
 
+/* O exemplo é leitura corrida dentro da seção: um filete separa o exemplo do diagrama, sem cartão aninhado. */
 .aws-library-architecture {
-  padding: var(--space-3);
-  border: 1px solid var(--color-line);
-  background: var(--color-surface);
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
 }
 .aws-library-architecture-fields > div {
   padding: var(--space-2) var(--space-3);
@@ -1004,123 +1017,6 @@
   background: transparent;
 }
 .aws-library-architecture-fields > .aws-library-architecture-result { border-block-start: 1px solid var(--color-line); }
-
-/* Diagramas e alternativa textual */
-.aws-diagram {
-  container-type: inline-size;
-  --diagram-paper: light-dark(#f7f9fd, #152334);
-  --diagram-node: light-dark(#fff, #1e3146);
-  --diagram-ink: light-dark(#142c46, #eaf3ff);
-  --diagram-secondary: light-dark(#405873, #c2d6ee);
-  --diagram-stroke: light-dark(#879cb7, #7891b0);
-  --diagram-line: light-dark(#385f87, #abd0f4);
-  --diagram-region: light-dark(#edf2f8, #192637);
-  --diagram-vpc: light-dark(#fafdff, #18283b);
-  --diagram-zone: light-dark(#f4f7fe, #1a2e45);
-  --diagram-private: light-dark(#eff0fa, #232d48);
-  --diagram-control: light-dark(#eaf5fb, #1d3a4c);
-  display: grid;
-  gap: var(--space-3);
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-.aws-diagram figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: start;
-  gap: var(--space-2) var(--space-4);
-}
-.aws-diagram-caption { flex: 1 1 23rem; display: grid; gap: var(--space-1); min-inline-size: 0; }
-.aws-diagram-caption h3 { font-size: var(--type-h3); }
-.aws-diagram-caption .aws-diagram-kind { color: var(--library-accent); font-size: var(--type-compact); font-weight: 700; }
-.aws-diagram-expand { flex: none; }
-.aws-diagram .aws-diagram-pan { display: none; font-size: var(--type-compact); }
-@container (max-width: 740px) {
-  .aws-diagram .aws-diagram-pan { display: block; }
-}
-.aws-diagram-frame { min-inline-size: 0; min-block-size: .25rem; }
-.aws-diagram-scroll {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  overflow: auto;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--diagram-paper);
-}
-.aws-diagram-canvas {
-  display: block;
-  max-inline-size: 100%;
-  min-inline-size: min(42rem, 740px);
-  block-size: auto;
-  margin-inline: auto;
-  color: var(--diagram-ink);
-  font-family: var(--font-ui);
-}
-.aws-diagram-canvas text { fill: var(--diagram-ink); font-size: 13px; font-weight: 650; }
-.aws-svg-group > rect { fill: var(--diagram-region); stroke: var(--diagram-stroke); stroke-width: 1.25; }
-.aws-svg-group[data-boundary="vpc"] > rect { fill: var(--diagram-vpc); stroke: var(--diagram-line); }
-.aws-svg-group[data-boundary="zone"] > rect { fill: var(--diagram-zone); stroke-dasharray: 5 3; }
-.aws-svg-group[data-boundary="lane"] > rect { fill: var(--diagram-zone); }
-.aws-svg-group[data-boundary="private"] > rect { fill: var(--diagram-private); }
-.aws-svg-group[data-boundary="control"] > rect { fill: var(--diagram-control); fill-opacity: .75; stroke-dasharray: 6 4; }
-.aws-svg-node-box { fill: var(--diagram-node); stroke: var(--diagram-stroke); stroke-width: 1.25; }
-.aws-svg-icon-paper { fill: #fff; stroke: none; }
-.aws-diagram-canvas .aws-svg-node-subtitle { fill: var(--diagram-secondary); font-size: 11.5px; font-weight: 500; }
-.aws-svg-connector path { fill: none; stroke: var(--diagram-line); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.aws-svg-connector[data-edge="event"] path { stroke-dasharray: 3 3; }
-.aws-svg-connector[data-edge="replication"] path { stroke-dasharray: 8 4; }
-.aws-svg-arrow { fill: var(--diagram-line); }
-.aws-diagram-canvas .aws-svg-connector text {
-  fill: var(--diagram-secondary);
-  font-weight: 650;
-  font-size: 12px;
-  stroke: var(--diagram-paper);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-.aws-svg-export-dark, :root[data-theme="dark"] .aws-svg-export-light { display: none; }
-:root[data-theme="dark"] .aws-svg-export-dark { display: block; }
-.aws-library-page .aws-diagram-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-.aws-library-page .aws-diagram-legend li { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text-muted); font-size: var(--type-compact); }
-.aws-diagram-legend span { flex: none; width: 1.25rem; border-block-start: 2px solid var(--diagram-line); }
-.aws-diagram-legend [data-edge="event"] { border-block-start-style: dotted; }
-.aws-diagram-legend [data-edge="replication"] { border-block-start-style: dashed; }
-.aws-diagram-description summary {
-  display: list-item;
-  width: fit-content;
-  min-block-size: 44px;
-  align-content: center;
-  color: var(--color-action);
-  font-weight: 650;
-  cursor: pointer;
-}
-.aws-diagram-description ul { padding-inline-start: 1.25em; }
-.aws-diagram-description p { margin-block-end: var(--space-2); }
-.aws-diagram-dialog {
-  inline-size: min(calc(100vw - 1rem), 80rem);
-  max-inline-size: none;
-  max-block-size: calc(100dvh - 1rem);
-  padding: var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-.aws-diagram-dialog::backdrop { background: rgb(13 24 43 / 65%); }
-.aws-diagram-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-3); }
-.aws-diagram-dialog .aws-diagram-canvas { min-inline-size: min(55rem, 980px); }
 
 /* Comparador, fundamentos e resposta revelada */
 .aws-compare-card-icons, .aws-compare-fixed-options {
@@ -1168,6 +1064,7 @@
   .aws-library-editorial { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .aws-library-editorial-index { position: static; }
   .aws-library-editorial-index ul { display: flex; }
+  .aws-library-editorial-index .aws-library-index-level { display: none; }
 }
 @media (max-width: 41em) {
   .aws-library-home-heading > .aws-library-pictogram { display: none; }

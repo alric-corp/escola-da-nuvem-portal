@@ -1,0 +1,155 @@
+import { conceptVisuals } from "./data/aws-library/visual/concepts.js";
+import { flowIcon } from "./aws-visual-flows.js";
+import { pictogram } from "./aws-visual-pictograms.js";
+import { e } from "./ui.js";
+
+// Ilustrações conceituais: composições em HTML e CSS, para que o texto acompanhe a ampliação e o reflow.
+// Os gráficos usam SVG decorativo; a legenda e a descrição ficam em texto.
+const official = (reference, size = 32) => `<span class="aws-concept-icon" aria-hidden="true">${flowIcon(reference, size)}</span>`;
+const picto = (name, size = 22) => `<span class="aws-concept-picto" aria-hidden="true">${pictogram(name, size)}</span>`;
+
+// Papéis ARIA explícitos preservam a tabela quando o reflow em telas estreitas muda a exibição das linhas.
+function matrix({ title, columns, parties, rows, legend }) {
+  return `<table class="aws-concept-matrix" role="table" data-columns="${columns.length}">
+    <caption class="sr-only">${e(title)}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><span class="aws-concept-visually-muted">Camada</span></th>${columns.map(([label, reference]) =>
+      `<th scope="col" role="columnheader">${official(reference, 28)}<span>${e(label)}</span></th>`).join("")}</tr></thead>
+    <tbody role="rowgroup">${rows.map(([layer, cells]) => `<tr role="row"><th scope="row" role="rowheader">${e(layer)}</th>${[...cells].map((cell, index) =>
+      `<td role="cell" data-party="${e(cell)}" data-column="${e(columns[index][0])}"><span>${e(parties[cell])}</span></td>`).join("")}</tr>`).join("")}</tbody>
+  </table>
+  <ul class="aws-concept-legend">${legend.map(([party, name, role, detail]) => `<li data-party="${e(party)}">
+    <span class="aws-concept-swatch" aria-hidden="true"></span><span><strong>${e(name)}</strong> · ${e(role)}<br>${e(detail)}</span></li>`).join("")}</ul>`;
+}
+
+function regions() {
+  const zone = (letter) => `<div class="aws-concept-zone"><p>Zona de Disponibilidade ${letter} <span>Data centers</span></p>
+    <div class="aws-concept-datacenters" aria-hidden="true">${picto("building")}${picto("building")}</div></div>`;
+  return `<div class="aws-concept-regions">
+    <div class="aws-concept-region"><p class="aws-concept-boundary-title">${official("groups/region", 20)}Região AWS</p>
+      <div class="aws-concept-zones">${zone("A")}${zone("B")}</div></div>
+    <div class="aws-concept-edge"><p class="aws-concept-boundary-title">${official("services/cloudfront", 20)}Rede de borda</p>
+      <div class="aws-concept-pops" aria-hidden="true">${picto("globe")}${picto("globe")}${picto("globe")}</div>
+      <p>Pontos de presença próximos a quem acessa o conteúdo.</p></div>
+  </div>`;
+}
+
+// Série de demanda em forma de pico e capacidade em degraus que nunca fica abaixo da demanda.
+function series(samples = 48) {
+  const demand = Array.from({ length: samples + 1 }, (_, index) => {
+    const t = index / samples;
+    return 0.22 + 0.56 * Math.exp(-(((t - 0.52) / 0.2) ** 2));
+  });
+  const capacity = demand.map((value) => Math.max(0.2, Math.ceil(value / 0.2) * 0.2));
+  return { demand, capacity };
+}
+
+function chart(kind, shaded = kind === "fixed") {
+  const [w, h, left, top, bottom] = [320, 150, 20, 12, 128];
+  const { demand, capacity } = series();
+  const x = (index) => left + (index / (demand.length - 1)) * (w - left - 8);
+  const y = (value) => bottom - value * (bottom - top);
+  const line = demand.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(" ");
+  const steps = kind === "fixed"
+    ? `M${x(0)} ${y(1)} H${x(demand.length - 1)}`
+    : capacity.map((value, index) => index ? `H${x(index).toFixed(1)} V${y(value).toFixed(1)}` : `M${x(0)} ${y(value).toFixed(1)}`).join(" ");
+  const idle = kind === "fixed"
+    ? `${line} L${x(demand.length - 1)} ${y(1)} L${x(0)} ${y(1)} Z`
+    : `${line} ${capacity.map((value, index) => `L${x(demand.length - 1 - index).toFixed(1)} ${y(capacity[demand.length - 1 - index]).toFixed(1)}`).join(" ")} Z`;
+  return `<svg class="aws-concept-chart" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">
+    ${shaded ? `<path class="aws-concept-chart-idle" d="${idle}"/>` : ""}
+    <path class="aws-concept-chart-axis" d="M${left} ${top - 4} V${bottom} H${w - 4}"/>
+    <path class="aws-concept-chart-capacity" d="${steps}"/>
+    <path class="aws-concept-chart-demand" d="${line}"/>
+    <text x="${w - 6}" y="${bottom + 16}" text-anchor="end">Tempo</text>
+  </svg>`;
+}
+
+const chartLegend = (idle) => `<ul class="aws-concept-chart-legend">
+  <li><span data-series="demand" aria-hidden="true"></span>Demanda</li>
+  <li><span data-series="capacity" aria-hidden="true"></span>Capacidade</li>
+  ${idle ? '<li><span data-series="idle" aria-hidden="true"></span>Capacidade ociosa</li>' : ""}</ul>`;
+
+function scaling() {
+  const instance = (size) => official("resources/instance", size);
+  return `<div class="aws-concept-columns" data-columns="2">
+    <div class="aws-concept-panel"><h4>Escala vertical</h4>
+      <div class="aws-concept-scale" aria-hidden="true">${instance(28)}<span class="aws-concept-arrow">${pictogram("arrow-right")}</span>${instance(48)}</div>
+      <p>Mais capacidade por instância.</p></div>
+    <div class="aws-concept-panel"><h4>Escala horizontal</h4>
+      <div class="aws-concept-scale" aria-hidden="true">${instance(28)}<span class="aws-concept-arrow">${pictogram("arrow-right")}</span>${instance(28)}${instance(28)}${instance(28)}</div>
+      <p>Mais instâncias para dividir a carga.</p></div>
+  </div>
+  <div class="aws-concept-panel aws-concept-chart-panel"><h4>Elasticidade</h4>${chart("elastic")}${chartLegend(false)}</div>`;
+}
+
+function availability() {
+  const zone = (letter, failed) => `<div class="aws-concept-zone"${failed ? ' data-state="failed"' : ""}>
+    <p>Zona de Disponibilidade ${letter} <span>${failed ? "Falha de zona" : "Capacidade saudável"}</span></p>
+    <div class="aws-concept-zone-body" aria-hidden="true">${official("resources/instance", 32)}${failed ? picto("failure") : picto("result")}</div></div>`;
+  return `<div class="aws-concept-availability">
+    <div class="aws-concept-entry">${picto("users")}<span>Usuários</span><span class="aws-concept-arrow" aria-hidden="true">${pictogram("arrow-right")}</span>${picto("balancer")}<span>Balanceador</span></div>
+    <div class="aws-concept-region"><p class="aws-concept-boundary-title">${official("groups/region", 20)}Região AWS · Multi-AZ</p>
+      <div class="aws-concept-zones">${zone("A", true)}${zone("B", false)}</div></div>
+    <dl class="aws-concept-facts"><div><dt>Problema tratado</dt><dd>Falha de zona dentro de uma Região</dd></div>
+      <div><dt>O que verificar</dt><dd>Capacidade saudável e failover de componentes</dd></div></dl>
+  </div>`;
+}
+
+function storage() {
+  const column = (title, hint, example, body) => `<div class="aws-concept-panel aws-concept-storage">
+    <h4>${e(title)}</h4><div class="aws-concept-storage-body" aria-hidden="true">${body}</div>
+    <p>${e(hint)}</p><p class="aws-concept-example">${e(example)}</p></div>`;
+  const arrow = `<span class="aws-concept-arrow">${pictogram("arrow-right")}</span>`;
+  return `<div class="aws-concept-columns" data-columns="4">
+    ${column("Bloco persistente", "Disco do sistema ou volume para banco autogerenciado", "EBS", `${official("resources/instance")}${arrow}${official("services/ebs")}`)}
+    ${column("Bloco temporário local", "Área de trabalho rápida para dados recriáveis", "Instance Store do EC2",
+      `<span class="aws-concept-host">${official("resources/instance")}${official("resources/instance-store", 24)}</span>`)}
+    ${column("Arquivos", "Diretório compartilhado por NFS ou SMB", "EFS ou FSx compatível com o protocolo",
+      `<span class="aws-concept-stack">${official("resources/instance", 24)}${official("resources/instance", 24)}</span>${arrow}${official("services/efs")}`)}
+    ${column("Objetos", "Uploads, mídia e arquivos de backup por chave e API", "S3", `${picto("app")}${arrow}${official("resources/s3-bucket")}`)}
+  </div>`;
+}
+
+function purchase() {
+  const family = (title, items) => `<div class="aws-concept-panel"><h4>${e(title)}</h4>
+    <ul class="aws-concept-chips">${items.map(([label, tag]) => `<li>${e(label)}${tag ? ` <span class="aws-concept-tag">${e(tag)}</span>` : ""}</li>`).join("")}</ul></div>`;
+  return `<div class="aws-concept-columns" data-columns="3">
+    ${family("Pagamento pelo uso", [["On-Demand"], ["Spot", "pode ser interrompida"]])}
+    ${family("Desconto por compromisso", [["Savings Plans"], ["RI regional"], ["RI zonal"]])}
+    ${family("Capacidade e hardware dedicado", [["On-Demand Capacity Reservation"], ["Dedicated Host"], ["Dedicated Instances"]])}
+  </div>`;
+}
+
+function consumption() {
+  return `<div class="aws-concept-columns" data-columns="2">
+    <div class="aws-concept-panel aws-concept-chart-panel"><h4>Capacidade fixa</h4>${chart("fixed")}</div>
+    <div class="aws-concept-panel aws-concept-chart-panel"><h4>Capacidade ajustada ao uso</h4>${chart("elastic", true)}</div>
+  </div>${chartLegend(true)}`;
+}
+
+function coupling() {
+  const step = (icon, label) => `<li>${icon}<span>${e(label)}</span></li>`;
+  return `<div class="aws-concept-columns" data-columns="2">
+    <div class="aws-concept-panel"><h4>Chamada síncrona</h4><ol class="aws-concept-sequence">
+      ${step(picto("app"), "Quem chama envia a solicitação")}
+      ${step(picto("clock"), "Espera enquanto o serviço processa")}
+      ${step(picto("result"), "Continua depois da resposta")}</ol></div>
+    <div class="aws-concept-panel"><h4>Mensagem assíncrona com fila</h4><ol class="aws-concept-sequence">
+      ${step(picto("message"), "O produtor entrega a mensagem e segue")}
+      ${step(official("resources/queue", 24), "A fila amortece picos")}
+      ${step(picto("process"), "O consumidor processa no próprio ritmo")}</ol></div>
+  </div>`;
+}
+
+const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling };
+
+export function conceptVisual(id) {
+  const spec = Object.hasOwn(conceptVisuals, id) && conceptVisuals[id];
+  if (!spec) return "";
+  const key = e(`aws-concept-${id}`);
+  return `<figure class="aws-concept" data-concept="${e(spec.type)}" aria-labelledby="${key}-title" aria-describedby="${key}-description">
+    <figcaption><p class="aws-diagram-kind">Ilustração conceitual</p><h3 id="${key}-title">${e(spec.title)}</h3>
+      <p id="${key}-description">${e(spec.description)}</p></figcaption>
+    ${renderers[spec.type](spec, key)}
+  </figure>`;
+}

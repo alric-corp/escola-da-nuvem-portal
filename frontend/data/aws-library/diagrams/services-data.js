@@ -1,30 +1,27 @@
-import { boundary, link, resourceNode as resource, serviceNode as service } from "./graph.js";
+import { diagram, group, link, resource, service } from "./graph.js";
 
-const region = (box) => boundary("Região AWS", "region", box, "region");
-
-const lake = {
+const lake = diagram({
   title: "Preparação e consulta de vendas no data lake",
   summary: "O Glue padroniza os arquivos e registra sua estrutura no Data Catalog. O Athena usa esse esquema para consultar os arquivos tratados no S3.",
-  size: [772, 335],
   groups: [
-    boundary("Preparação dos dados", "control", [12, 12, 747, 126]),
-    boundary("Consulta dos dados", "control", [12, 157, 747, 166]),
+    group("prepare", "Preparação dos dados", "logical", ["raw", "etl", "curated"]),
+    group("query", "Consulta dos dados", "logical", ["analyst", "catalog", "athena"], { pad: [0, 0, 64, 0] }),
   ],
   nodes: [
-    resource("raw", "s3-bucket", "Dados brutos", 28, 53, "Amazon S3 · CSV", 158),
-    service("etl", "glue", "Job do AWS Glue", 296, 53, "Padroniza vendas", 174),
-    resource("curated", "s3-bucket", "Dados tratados", 562, 53, "Amazon S3 · Parquet", 181),
-    resource("analyst", "users", "Equipe de estoque", 28, 194, "Consulta por período", 174),
-    service("catalog", "glue", "Glue Data Catalog", 296, 194, "Metadados", 174),
-    service("athena", "athena", "Amazon Athena", 562, 194, "SQL sobre arquivos", 181),
+    resource("raw", "s3-bucket", "Dados brutos", [112, 104], "Amazon S3 · CSV"),
+    service("etl", "glue", "Job do AWS Glue", [352, 104], "Padroniza vendas"),
+    resource("curated", "s3-bucket", "Dados tratados", [592, 104], "Amazon S3 · Parquet", 168),
+    resource("analyst", "users", "Equipe de estoque", [112, 352], "Consulta por período", 168),
+    service("catalog", "glue", "Glue Data Catalog", [352, 352], "Metadados"),
+    service("athena", "athena", "Amazon Athena", [592, 352], "SQL sobre arquivos", 168),
   ],
   edges: [
-    link("raw", "etl", "Lê CSV"),
-    link("etl", "curated", "Grava Parquet"),
-    link("etl", "catalog", "Registra esquema", { fromSide: "bottom", toSide: "top", kind: "event", labelAt: [446, 151] }),
-    link("athena", "catalog", "Esquema", { fromSide: "left", toSide: "right", kind: "event" }),
-    link("curated", "athena", "Lê arquivos", { fromSide: "bottom", toSide: "top", labelAt: [702, 151] }),
-    link("analyst", "athena", "Envia SQL", { fromSide: "bottom", toSide: "bottom", via: [[115, 297], [652.5, 297]], kind: "event" }),
+    link("raw", "etl", "Lê CSV", { step: 2 }),
+    link("etl", "curated", "Grava Parquet", { step: 2 }),
+    link("etl", "catalog", "Registra esquema", { kind: "event", labelAt: [352, 244], step: 2 }),
+    link("athena", "catalog", "Esquema", { kind: "event", step: 3 }),
+    link("curated", "athena", "Lê arquivos", { labelAt: [592, 244], step: 3 }),
+    link("analyst", "athena", "Envia SQL", { kind: "event", fromSide: "bottom", toSide: "bottom", via: [[112, 480], [592, 480]], step: 3 }),
   ],
   focus: {
     athena: "O Athena usa os metadados do Glue Data Catalog para ler as colunas dos arquivos tratados no S3 e calcular os totais pedidos pela equipe.",
@@ -47,21 +44,20 @@ const lake = {
       { label: "Consultas com o Amazon Athena", url: "https://docs.aws.amazon.com/athena/latest/ug/what-is.html" },
     ],
   },
-};
+});
 
-const redshift = {
+const redshift = diagram({
   title: "Histórico de vendas no data warehouse",
   summary: "O Redshift carrega dados preparados em tabelas analíticas. Os painéis consultam essas tabelas para acompanhar indicadores históricos.",
-  size: [834, 183],
-  groups: [region([12, 12, 810, 159])],
+  groups: [group("region", "Região AWS", "region", ["source", "warehouse", "dashboard"])],
   nodes: [
-    resource("source", "s3-bucket", "Lotes preparados", 28, 63, "Vendas e produtos", 176),
-    service("warehouse", "redshift", "Amazon Redshift", 317, 63, "Tabelas analíticas", 187),
-    service("dashboard", "quick", "Quick Sight", 631, 63, "Painel de margens", 174),
+    resource("source", "s3-bucket", "Lotes preparados", [112, 104], "Vendas e produtos", 168),
+    service("warehouse", "redshift", "Amazon Redshift", [352, 104], "Tabelas analíticas", 168),
+    service("dashboard", "quick", "Quick Sight", [592, 104], "Painel de margens", 168),
   ],
   edges: [
-    link("source", "warehouse", "Carga COPY"),
-    link("warehouse", "dashboard", "Indicadores"),
+    link("source", "warehouse", "Carga COPY", { step: 2 }),
+    link("warehouse", "dashboard", "Indicadores", { step: 3 }),
   ],
   lesson: {
     scenario: "O comercial cruza vendas de vários anos com preços e categorias de produtos para calcular margem por mês.",
@@ -77,19 +73,18 @@ const redshift = {
       { label: "Guia do Amazon Redshift", url: "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html" },
     ],
   },
-};
+});
 
-const emr = {
+const emr = diagram({
   title: "Agregação de vendas com Apache Spark",
   summary: "Um job Spark no EMR Serverless divide o processamento entre workers e grava os totais semanais no S3.",
-  size: [818, 184],
-  groups: [region([12, 12, 794, 160])],
+  groups: [group("region", "Região AWS", "region", ["input", "spark", "output"])],
   nodes: [
-    resource("input", "s3-bucket", "Vendas por loja", 28, 63, "Arquivos de origem", 173),
-    service("spark", "emr", "EMR Serverless", 316, 63, "Job Apache Spark", 183),
-    resource("output", "s3-bucket", "Vendas agregadas", 610, 63, "Totais semanais", 173),
+    resource("input", "s3-bucket", "Vendas por loja", [112, 104], "Arquivos de origem", 168),
+    service("spark", "emr", "EMR Serverless", [352, 104], "Job Apache Spark", 168),
+    resource("output", "s3-bucket", "Vendas agregadas", [592, 104], "Totais semanais", 168),
   ],
-  edges: [link("input", "spark", "Lê em paralelo"), link("spark", "output", "Grava totais")],
+  edges: [link("input", "spark", "Lê em paralelo", { step: 2 }), link("spark", "output", "Grava totais", { step: 3 })],
   lesson: {
     scenario: "Uma rede varejista já tem código Spark e precisa consolidar milhões de transações de várias lojas durante a madrugada.",
     steps: [
@@ -104,23 +99,22 @@ const emr = {
       { label: "Visão geral do Amazon EMR", url: "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html" },
     ],
   },
-};
+});
 
-const kinesis = {
+const kinesis = diagram({
   title: "Posições de veículos em processamento contínuo",
   summary: "A aplicação publica posições no Kinesis Data Streams. O Lambda lê lotes do fluxo e calcula alertas de desvio.",
-  size: [1027, 183],
-  groups: [region([225, 12, 790, 159])],
+  groups: [group("region", "Região AWS", "region", ["stream", "consumer", "alerts"])],
   nodes: [
-    resource("producer", "app", "Sistema de frota", 15, 63, "Publica posições", 168),
-    service("stream", "kinesis", "Kinesis Data Streams", 248, 63, "Registros em shards", 207),
-    service("consumer", "lambda", "AWS Lambda", 537, 63, "Calcula desvios", 167),
-    resource("alerts", "app", "Painel da operação", 775, 63, "Recebe alertas", 209),
+    resource("producer", "app", "Sistema de frota", [96, 104], "Publica posições", 152),
+    service("stream", "kinesis", "Kinesis Data Streams", [344, 104], "Registros em shards", 168),
+    service("consumer", "lambda", "AWS Lambda", [584, 104], "Calcula desvios"),
+    resource("alerts", "app", "Painel da operação", [816, 104], "Recebe alertas", 168),
   ],
   edges: [
-    link("producer", "stream", "Registros"),
-    link("stream", "consumer", "Lotes"),
-    link("consumer", "alerts", "Desvios"),
+    link("producer", "stream", "Registros", { step: 1 }),
+    link("stream", "consumer", "Lotes", { step: 2 }),
+    link("consumer", "alerts", "Desvios", { step: 3 }),
   ],
   lesson: {
     scenario: "A expedição precisa agir quando um caminhão deixa a rota. Um arquivo consolidado no fim do dia chegaria tarde demais.",
@@ -136,26 +130,25 @@ const kinesis = {
       { label: "Ler registros do Kinesis com o Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html" },
     ],
   },
-};
+});
 
-const speech = {
+const speech = diagram({
   type: "process",
   title: "De uma aula gravada a uma narração em outro idioma",
   summary: "Transcribe passa de áudio para texto. Translate muda o idioma do texto. Polly sintetiza a narração a partir do texto traduzido.",
-  size: [814, 286],
-  groups: [region([12, 12, 790, 262])],
+  groups: [group("region", "Região AWS", "region", ["original", "transcribe", "translate", "polly", "audio"])],
   nodes: [
-    resource("original", "s3-object", "Áudio original", 28, 60, "Aula no Amazon S3", 167),
-    service("transcribe", "transcribe", "Amazon Transcribe", 307, 60, "Fala → texto", 183),
-    service("translate", "translate", "Amazon Translate", 604, 60, "Texto → outro idioma", 179),
-    service("polly", "polly", "Amazon Polly", 604, 190, "Texto → fala", 179),
-    resource("audio", "s3-object", "Narração traduzida", 307, 190, "Áudio no Amazon S3", 183),
+    resource("original", "s3-object", "Áudio original", [112, 104], "Aula no Amazon S3", 168),
+    service("transcribe", "transcribe", "Amazon Transcribe", [360, 104], "Fala → texto", 168),
+    service("translate", "translate", "Amazon Translate", [608, 104], "Texto → outro idioma", 168),
+    service("polly", "polly", "Amazon Polly", [608, 336], "Texto → fala", 168),
+    resource("audio", "s3-object", "Narração traduzida", [360, 336], "Áudio no Amazon S3", 168),
   ],
   edges: [
-    link("original", "transcribe", "Áudio em PT"),
-    link("transcribe", "translate", "Texto revisado"),
-    link("translate", "polly", "Texto em inglês", { fromSide: "bottom", toSide: "top", labelAt: [726, 154] }),
-    link("polly", "audio", "Áudio sintetizado", { fromSide: "left", toSide: "right" }),
+    link("original", "transcribe", "Áudio em PT", { step: 1 }),
+    link("transcribe", "translate", "Texto revisado", { step: 2 }),
+    link("translate", "polly", "Texto em inglês", { step: 3 }),
+    link("polly", "audio", "Áudio sintetizado", { step: 3 }),
   ],
   focus: {
     transcribe: "O Transcribe reconhece a fala na gravação e devolve texto em português. A equipe revisa termos técnicos antes de traduzir.",
@@ -177,26 +170,25 @@ const speech = {
       { label: "Síntese de fala com Amazon Polly", url: "https://docs.aws.amazon.com/polly/latest/dg/what-is.html" },
     ],
   },
-};
+});
 
-const rekognition = {
+const rekognition = diagram({
   title: "Triagem de fotos enviadas a um site",
   summary: "O envio ao S3 aciona uma função Lambda. O Rekognition classifica a imagem e a função encaminha casos sinalizados à equipe de moderação.",
-  size: [835, 295],
   groups: [
-    region([12, 12, 811, 271]),
-    boundary("Serviços de processamento", "control", [294, 52, 515, 109]),
+    group("region", "Região AWS", "region", ["photos", "processing", "review"]),
+    group("processing", "Serviços de processamento", "logical", ["app", "vision"]),
   ],
   nodes: [
-    resource("photos", "s3-bucket", "Fotos enviadas", 28, 91, "Bucket Amazon S3", 172),
-    service("app", "lambda", "AWS Lambda", 316, 91, "Coordena a triagem", 168),
-    service("vision", "rekognition", "Amazon Rekognition", 599, 91, "Rótulos de moderação", 192),
-    resource("review", "users", "Revisão humana", 316, 198, "Fotos sinalizadas", 168),
+    resource("photos", "s3-bucket", "Fotos enviadas", [112, 144], "Bucket Amazon S3", 168),
+    service("app", "lambda", "AWS Lambda", [384, 144], "Coordena a triagem", 168),
+    service("vision", "rekognition", "Amazon Rekognition", [640, 144], "Rótulos de moderação", 168),
+    resource("review", "users", "Revisão humana", [384, 384], "Fotos sinalizadas", 168),
   ],
   edges: [
-    link("photos", "app", "Novo objeto", { kind: "event" }),
-    link("app", "vision", "API e resultado", { both: true }),
-    link("app", "review", "Encaminha", { fromSide: "bottom", toSide: "top", labelAt: [449, 180] }),
+    link("photos", "app", "Novo objeto", { kind: "event", step: 1 }),
+    link("app", "vision", "API e resultado", { both: true, step: 2 }),
+    link("app", "review", "Encaminha", { labelAt: [384, 300], step: 3 }),
   ],
   lesson: {
     scenario: "Um site recebe fotos dos usuários e precisa encaminhar imagens potencialmente impróprias à equipe de moderação.",
@@ -209,19 +201,27 @@ const rekognition = {
     limits: ["O nível de confiança orienta a triagem. A aplicação define os critérios e a equipe valida casos de impacto.", "Esse fluxo classifica conteúdo visual. Para extrair os campos de um recibo, use uma API de análise de documentos, como a do Textract."],
     sources: [{ label: "Moderação de conteúdo com o Amazon Rekognition", url: "https://docs.aws.amazon.com/rekognition/latest/dg/moderation.html" }],
   },
-};
+});
 
-const textract = {
+const textract = diagram({
   type: "process",
   title: "Extração e conferência de dados de recibos",
   summary: "O Textract devolve campos estruturados a partir do recibo digitalizado. O financeiro confere resultados de baixa confiança antes de registrar a despesa.",
-  size: [825, 176],
+  // Correção V3: a aplicação é quem chama AnalyzeExpense com a referência do objeto e recebe os campos.
+  // Gravar o recibo no S3 não aciona a análise por si só; não há mecanismo de evento neste cenário.
   nodes: [
-    resource("receipt", "s3-object", "Recibo digitalizado", 18, 55, "Objeto no Amazon S3", 181),
-    service("extract", "textract", "Amazon Textract", 319, 55, "AnalyzeExpense", 174),
-    resource("review", "users", "Conferência", 622, 55, "Equipe financeira", 183),
+    resource("app", "app", "Sistema financeiro", [120, 248], "Chama AnalyzeExpense", 168),
+    resource("receipt", "s3-object", "Recibo digitalizado", [416, 80], "Objeto no Amazon S3", 168),
+    service("extract", "textract", "Amazon Textract", [712, 248], "AnalyzeExpense", 168),
+    resource("review", "users", "Conferência", [120, 472], "Equipe financeira", 168),
   ],
-  edges: [link("receipt", "extract", "Lê documento"), link("extract", "review", "Campos extraídos")],
+  edges: [
+    link("app", "receipt", "Grava a imagem", { route: "vh", step: 1 }),
+    link("app", "extract", "AnalyzeExpense com a referência", { fromOffset: -16, toOffset: -16, labelWidth: 120, step: 1 }),
+    link("receipt", "extract", "Lê documento", { route: "hv", step: 1 }),
+    link("extract", "app", "Campos extraídos", { fromOffset: 16, toOffset: 16, step: 2 }),
+    link("app", "review", "Tela de conferência", { step: 3 }),
+  ],
   lesson: {
     scenario: "O financeiro recebe recibos digitalizados e precisa registrar fornecedor, data e valor com menos digitação manual.",
     steps: [
@@ -236,24 +236,23 @@ const textract = {
       { label: "Operações síncronas e assíncronas do Amazon Textract", url: "https://docs.aws.amazon.com/textract/latest/dg/how-it-works.html" },
     ],
   },
-};
+});
 
-const cloudformation = {
+const cloudformation = diagram({
   type: "process",
   title: "Um modelo para provisionar a fila e a função",
   summary: "O CloudFormation lê o modelo declarativo e cria os recursos descritos na pilha de cada ambiente.",
-  size: [833, 294],
-  groups: [boundary("Recursos da pilha do ambiente", "control", [582, 12, 238, 270])],
+  groups: [group("stack-resources", "Recursos da pilha do ambiente", "logical", ["queue", "function"])],
   nodes: [
-    resource("template", "document", "Modelo declarativo", 17, 117, "YAML ou JSON", 182),
-    service("stack", "cloudformation", "AWS CloudFormation", 311, 117, "Pilha do ambiente", 202),
-    service("queue", "sqs", "Fila Amazon SQS", 605, 55, "Pedidos do ambiente", 193),
-    service("function", "lambda", "Função Lambda", 605, 179, "Processa pedidos", 193),
+    resource("template", "document", "Modelo declarativo", [104, 224], "YAML ou JSON", 168),
+    service("stack", "cloudformation", "AWS CloudFormation", [352, 224], "Pilha do ambiente", 168),
+    service("queue", "sqs", "Fila Amazon SQS", [680, 112], "Pedidos do ambiente", 168),
+    service("function", "lambda", "Função Lambda", [680, 336], "Processa pedidos", 168),
   ],
   edges: [
-    link("template", "stack", "Declaração", { kind: "event" }),
-    link("stack", "queue", "Cria fila", { kind: "event", via: [[557, 149.5], [557, 87.5]], labelAt: [556, 77] }),
-    link("stack", "function", "Cria função", { kind: "event", via: [[557, 149.5], [557, 211.5]], labelAt: [550, 230] }),
+    link("template", "stack", "Declaração", { kind: "event", step: 1 }),
+    link("stack", "queue", "Cria fila", { kind: "event", middle: 488, labelAt: [552, 112], step: 3 }),
+    link("stack", "function", "Cria função", { kind: "event", middle: 488, labelAt: [552, 336], step: 3 }),
   ],
   lesson: {
     scenario: "Uma equipe precisa reproduzir a infraestrutura de processamento de pedidos nos ambientes de desenvolvimento e produção.",
@@ -266,21 +265,20 @@ const cloudformation = {
     limits: ["Revise o conjunto de alterações antes de atualizar a pilha. Algumas alterações podem substituir recursos.", "O modelo precisa declarar as permissões e integrações que o cenário requer. O diagrama mostra os recursos principais da pilha."],
     sources: [{ label: "Modelos, pilhas e conjuntos de alterações do CloudFormation", url: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-overview.html" }],
   },
-};
+});
 
-const systemsManager = {
+const systemsManager = diagram({
   type: "process",
   title: "Atualização de instâncias gerenciadas",
   summary: "O Patch Manager usa uma política com horários e critérios de atualização para verificar e instalar patches em instâncias compatíveis.",
-  size: [846, 177],
   nodes: [
-    resource("policy", "document", "Política de patches", 18, 55, "Horário e critérios", 185),
-    service("patch", "systems-manager", "Patch Manager", 338, 55, "Systems Manager", 182),
-    resource("fleet", "instance", "Instâncias EC2", 638, 55, "Nós gerenciados", 187),
+    resource("policy", "document", "Política de patches", [104, 96], "Horário e critérios", 168),
+    service("patch", "systems-manager", "Patch Manager", [352, 96], "Systems Manager", 168),
+    resource("fleet", "instance", "Instâncias EC2", [600, 96], "Nós gerenciados", 168),
   ],
   edges: [
-    link("policy", "patch", "Configura", { kind: "event" }),
-    link("patch", "fleet", "Verifica e instala", { kind: "event" }),
+    link("policy", "patch", "Configura", { kind: "event", step: 1 }),
+    link("patch", "fleet", "Verifica e instala", { kind: "event", step: 2 }),
   ],
   lesson: {
     scenario: "A equipe de operações precisa aplicar patches de segurança às instâncias Linux em horários de menor uso.",
@@ -293,21 +291,20 @@ const systemsManager = {
     limits: ["Os nós precisam atender aos pré-requisitos do Systems Manager e do Patch Manager.", "Alguns patches podem exigir reinicialização. Considere o impacto na aplicação ao definir o horário."],
     sources: [{ label: "AWS Systems Manager Patch Manager", url: "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html" }],
   },
-};
+});
 
-const config = {
+const config = diagram({
   type: "process",
   title: "Avaliação de acesso público aos buckets",
   summary: "O AWS Config registra a configuração do bucket. A regra avalia se a configuração analisada permite leitura pública.",
-  size: [850, 178],
   nodes: [
-    resource("bucket", "s3-bucket", "Bucket Amazon S3", 17, 55, "Configuração", 190),
-    service("recorder", "config", "Gravador do Config", 332, 55, "Histórico de alterações", 190),
-    service("rule", "config", "Regra do Config", 655, 55, "Avalia leitura pública", 177),
+    resource("bucket", "s3-bucket", "Bucket Amazon S3", [104, 96], "Configuração", 168),
+    service("recorder", "config", "Gravador do Config", [352, 96], "Histórico de alterações", 168),
+    service("rule", "config", "Regra do Config", [600, 96], "Avalia leitura pública", 168),
   ],
   edges: [
-    link("bucket", "recorder", "Registra alterações", { kind: "event" }),
-    link("recorder", "rule", "Avalia configuração", { kind: "event" }),
+    link("bucket", "recorder", "Registra alterações", { kind: "event", step: 1 }),
+    link("recorder", "rule", "Avalia configuração", { kind: "event", step: 2 }),
   ],
   lesson: {
     scenario: "O time de conformidade quer identificar buckets de produção com leitura pública e consultar como estavam configurados.",
@@ -323,24 +320,23 @@ const config = {
       { label: "Regra para leitura pública em buckets", url: "https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-public-read-prohibited.html" },
     ],
   },
-};
+});
 
-const dms = {
+const dms = diagram({
   title: "Migração de pedidos de MySQL para Amazon RDS",
   summary: "Uma tarefa do AWS DMS copia os dados existentes e replica alterações até a equipe validar a virada para o RDS.",
-  size: [907, 212],
   groups: [
-    boundary("Datacenter local", "zone", [12, 12, 231, 188]),
-    region([302, 12, 593, 188]),
+    group("on-premises", "Datacenter local", "onprem", ["source"]),
+    group("region", "Região AWS", "region", ["task", "target"]),
   ],
   nodes: [
-    resource("source", "data-center", "MySQL de origem", 30, 73, "Pedidos da loja", 192),
-    service("task", "dms", "AWS DMS", 367, 73, "Tarefa de migração", 175),
-    service("target", "rds", "RDS para MySQL", 694, 73, "Banco de destino", 178),
+    resource("source", "data-center", "MySQL de origem", [112, 104], "Pedidos da loja", 168),
+    service("task", "dms", "AWS DMS", [400, 104], "Tarefa de migração", 168),
+    service("target", "rds", "RDS para MySQL", [648, 104], "Banco de destino", 168),
   ],
   edges: [
-    link("source", "task", "Linhas e alterações", { kind: "replication" }),
-    link("task", "target", "Carga e CDC", { kind: "replication" }),
+    link("source", "task", "Linhas e alterações", { kind: "replication", step: 2 }),
+    link("task", "target", "Carga e CDC", { kind: "replication", step: 2 }),
   ],
   lesson: {
     scenario: "Uma loja quer migrar seu banco MySQL para o RDS enquanto continua registrando pedidos no banco de origem.",
@@ -356,28 +352,27 @@ const dms = {
       { label: "Requisitos de uma origem MySQL no AWS DMS", url: "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MySQL.html" },
     ],
   },
-};
+});
 
-const mgn = {
+const mgn = diagram({
   title: "Migração de um servidor com teste e virada",
   summary: "O AWS Transform MGN replica os discos para uma área de preparação. A equipe lança instâncias distintas para validar e para assumir o tráfego.",
-  size: [949, 331],
   groups: [
-    boundary("Datacenter local", "zone", [12, 12, 226, 305]),
-    region([294, 12, 643, 305]),
-    boundary("Replicação gerenciada", "control", [317, 73, 240, 195]),
-    boundary("Instâncias de destino", "control", [692, 55, 225, 247]),
+    group("on-premises", "Datacenter local", "onprem", ["source"]),
+    group("region", "Região AWS", "region", ["replication", "targets"]),
+    group("replication", "Replicação gerenciada", "logical", ["staging"]),
+    group("targets", "Instâncias de destino", "logical", ["test", "cutover"]),
   ],
   nodes: [
-    resource("source", "data-center", "Servidor do ERP", 30, 137, "Origem ainda ativa", 179),
-    service("staging", "transform-mgn", "AWS Transform MGN", 335, 137, "Prepara cópia do disco", 204),
-    resource("test", "instance", "EC2 de teste", 711, 95, "Validação da equipe", 181),
-    resource("cutover", "instance", "EC2 de destino", 711, 211, "Virada de produção", 181),
+    resource("source", "data-center", "Servidor do ERP", [112, 232], "Origem ainda ativa", 168),
+    service("staging", "transform-mgn", "AWS Transform MGN", [408, 232], "Prepara cópia do disco", 168),
+    resource("test", "instance", "EC2 de teste", [720, 120], "Validação da equipe", 168),
+    resource("cutover", "instance", "EC2 de destino", [720, 344], "Virada de produção", 168),
   ],
   edges: [
-    link("source", "staging", "Blocos dos discos", { kind: "replication" }),
-    link("staging", "test", "Lança teste", { kind: "event", via: [[629, 169.5], [629, 127.5]], labelAt: [632, 117] }),
-    link("staging", "cutover", "Lança na virada", { kind: "event", via: [[629, 169.5], [629, 243.5]], labelAt: [626, 232] }),
+    link("source", "staging", "Blocos dos discos", { kind: "replication", step: 1 }),
+    link("staging", "test", "Lança teste", { kind: "event", middle: 560, labelAt: [600, 120], step: 2 }),
+    link("staging", "cutover", "Lança na virada", { kind: "event", middle: 560, labelAt: [600, 344], step: 3 }),
   ],
   lesson: {
     scenario: "Uma empresa precisa mover o servidor do ERP para o EC2 e quer validar a aplicação no destino antes da janela de migração.",
@@ -393,7 +388,7 @@ const mgn = {
       { label: "Instâncias de teste e de virada", url: "https://docs.aws.amazon.com/mgn/latest/ug/launching-target-servers.html" },
     ],
   },
-};
+});
 
 export const dataDiagrams = {
   athena: lake,
