@@ -374,6 +374,152 @@ test("as 19 categorias levam apenas aos serviços do catálogo canônico", async
   assert.equal(currentPath(), `clf-c02/categorias/${categories.at(-1).id}`);
 });
 
+test("catálogo usa a largura disponível e Segurança ocupa a última linha, inclusive a 320 px e texto a 200%", async (t) => {
+  const { page, prefix } = await open(t, { width: 2560, scheme: "dark" });
+  await page.goto(prefix + "biblioteca=clf-c02");
+  const grid = page.locator(".aws-discovery-categories");
+  const cards = grid.getByRole("link");
+  const starter = page.getByRole("region", { name: "Comece por aqui" });
+  const shortcut = page.getByRole("navigation", { name: "Explorar Biblioteca" }).getByRole("link", { name: "Comece por aqui" });
+  await grid.waitFor();
+  assert.equal(await cards.count(), 19);
+  assert.equal(await cards.last().getAttribute("data-aws-library-path"), "clf-c02/categorias/security");
+  assert.equal(await starter.count(), 1);
+  assert.equal(await starter.locator("ol li").count(), 8);
+  assert.equal(await shortcut.isVisible(), false);
+
+  const layout = () => grid.evaluate((list) => {
+    const elements = [...list.querySelectorAll(".aws-library-category-card")];
+    const cards = elements.map((item) => item.getBoundingClientRect());
+    const security = cards.at(-1);
+    const words = new Range();
+    const broken = elements.flatMap((card) => {
+      const node = card.querySelector("strong").firstChild;
+      return [...node.textContent.matchAll(/\p{L}[\p{L}\p{M}]+/gu)].flatMap((token) => {
+        words.setStart(node, token.index);
+        words.setEnd(node, token.index + token[0].length);
+        return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size > 1 ? [token[0]] : [];
+      });
+    });
+    return {
+      available: list.closest("#aws-library-discovery").clientWidth,
+      grid: list.clientWidth,
+      columns: getComputedStyle(list).gridTemplateColumns.split(/\s+/u).length,
+      uniform: Math.max(...cards.slice(0, -1).map((card) => card.width)) - Math.min(...cards.slice(0, -1).map((card) => card.width)) <= 1,
+      securityFull: Math.abs(security.width - list.clientWidth) <= 1 && cards.slice(0, -1).every((card) => card.bottom <= security.top),
+      starterAbove: document.querySelector(".aws-discovery-start").getBoundingClientRect().bottom <= list.getBoundingClientRect().top,
+      broken,
+      documentFits: document.documentElement.scrollWidth === innerWidth,
+    };
+  });
+  for (const [width, columns] of [[2560, 6], [1920, 3], [1440, 3], [1280, 3], [1024, 2], [768, 2], [430, 1], [390, 1], [360, 1], [320, 1]]) {
+    await page.setViewportSize({ width, height: 960 });
+    const result = await layout();
+    assert.deepEqual(result, {
+      available: result.available, grid: result.available, columns, uniform: true, securityFull: true,
+      starterAbove: true, broken: [], documentFits: true,
+    }, `Grade a ${width} px`);
+  }
+  await page.setViewportSize({ width: 1024, height: 960 });
+  const rail = await page.addStyleTag({ content: ".layout .sidebar { display: none } .layout .main { width: 100% }" });
+  assert.equal((await layout()).columns, 3, "O mesmo viewport ganha uma coluna quando o catálogo recebe a largura da barra");
+  await rail.evaluate((style) => style.remove());
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  assert.deepEqual(await page.locator("html").evaluate((root) => [
+    innerWidth, getComputedStyle(root).fontSize, root.dataset.theme,
+  ]), [320, "32px", "dark"]);
+  const enlarged = await layout();
+  assert.deepEqual(enlarged, {
+    available: enlarged.available, grid: enlarged.available, columns: 1, uniform: true, securityFull: true,
+    starterAbove: true, broken: [], documentFits: true,
+  });
+  assert.deepEqual(await grid.locator("img").evaluateAll((images) => images.map((img) => {
+    const { width, height } = img.getBoundingClientRect();
+    return [width, height];
+  })), [...Array.from({ length: 18 }, () => [48, 48]), [56, 56]]);
+  const first = grid.getByRole("link", { name: "Computação", exact: true });
+  await tabTo(page, first);
+  assert.ok(await first.evaluate((anchor) => {
+    const { top, bottom } = anchor.getBoundingClientRect();
+    const nav = document.querySelector(".sidebar nav");
+    const visibleBottom = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    return anchor.matches(":focus-visible") && getComputedStyle(anchor).outlineStyle === "solid"
+      && Math.min(visibleBottom, bottom) > Math.max(0, top);
+  }));
+  await page.keyboard.press("Enter");
+  await heading(page, "Computação").waitFor();
+  await page.goBack();
+  await grid.waitFor();
+  const search = page.getByRole("searchbox", { name: "Buscar na Biblioteca" });
+  await search.fill("Route 53");
+  await page.getByRole("link", { name: "Amazon Route 53", exact: true }).waitFor();
+  assert.equal(await starter.isVisible(), false);
+  assert.equal(await shortcut.isVisible(), true);
+  await search.fill("");
+  await grid.waitFor();
+  assert.equal(await starter.isVisible(), true);
+  assert.equal(await shortcut.isVisible(), false);
+});
+
+test("ícones de catálogo têm tamanho por contexto e as linhas de serviço preservam navegação e metadados", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, scheme: "dark", me: learner, records: {
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: {
+      schema: 1, contents: { "s:ec2": { favorite: true } },
+    },
+  } });
+  const from = (route) => prefix + new URLSearchParams({ biblioteca: route });
+  const rows = page.locator("#aws-library-results .aws-discovery-service-row");
+  const cdp = await page.context().newCDPSession(page);
+  const assertIcons = async (list, size) => {
+    assert.ok(await list.count() > 0);
+    const observed = await list.evaluateAll((links) => links.map((row) => {
+      const img = row.querySelector(".aws-icon-tile img");
+      const { width, height } = img.getBoundingClientRect();
+      return [width, height, row.getAttribute("aria-label") === row.querySelector("strong").textContent,
+        new URL(img.src).pathname.includes("/assets/aws-icons/")];
+    }));
+    assert.ok(observed.every(([width, height, named, official]) => width === size && height === size && named && official),
+      JSON.stringify(observed));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  };
+  await page.goto(from("clf-c02/categorias/compute"));
+  await rows.first().waitFor();
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  assert.equal(await page.locator("html").evaluate((root) => getComputedStyle(root).fontSize), "32px");
+  for (const category of ["compute", "storage", "networking", "security"]) {
+    await page.goto(from(`clf-c02/categorias/${category}`));
+    await rows.first().waitFor();
+    await assertIcons(rows, 48);
+  }
+  await page.goto(from("clf-c02/servicos-a-z"));
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 24);
+  await assertIcons(rows, 48);
+  await page.goto(from("clf-c02"));
+  const search = page.getByRole("searchbox", { name: "Buscar na Biblioteca" });
+  await search.fill("Route 53");
+  const dns = rows.filter({ hasText: "Amazon Route 53" });
+  await dns.waitFor();
+  await assertIcons(rows, 44);
+  await search.fill("");
+  await page.getByText("Filtros de conteúdo", { exact: true }).press("Enter");
+  await page.getByRole("checkbox", { name: "Favoritos", exact: true }).check();
+  const ec2 = rows.filter({ hasText: "Amazon EC2" });
+  await ec2.waitFor();
+  await assertIcons(ec2, 48);
+  assert.ok(await ec2.getByText("Favorito", { exact: true }).isVisible());
+  await ec2.getByText(/\d+ questões? relacionadas?/).waitFor();
+  await ec2.locator("p").click();
+  await heading(page, "Amazon EC2").waitFor();
+  const headerIcon = page.locator(".aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img");
+  assert.equal(await headerIcon.evaluate((img) => img.getBoundingClientRect().width), 56);
+});
+
 test("aluno, instrutor e administrador encontram Desafios na navegação da Biblioteca", async (t) => {
   for (const [role, options] of [
     ["student", {}],
