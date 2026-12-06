@@ -137,7 +137,9 @@ certificação do PR integrado (`certification`: `FULL_CI` ou `DOCS_ONLY`). Depo
 `.github/scripts/check-publication-need.py` compara o núcleo do manifesto construído com o da release **ativa**, lida no
 domínio público (ponteiro na raiz e `releases/<id>/manifest.json`, validado pela integridade do próprio manifesto). O
 núcleo inclui arquivos, `config.json` gerado das variables do environment, builder, dependências da raiz e contrato da
-API, sem o SHA de origem. A origem da release ativa precisa ser ancestral do commit (API `compare`). Com núcleo idêntico,
+API, sem o SHA de origem. O HTML raiz (`pointer.html`, fora de `files`) também é comparado, sem a identidade versionada
+da release. Antes disso, confere-se que a raiz e `/index.html` servem exatamente o ponteiro atestado pelo manifesto
+ativo. A origem da release ativa precisa ser ancestral do commit (API `compare`). Com núcleo idêntico,
 os bytes servidos também são conferidos: o ponteiro é relido e cada arquivo é baixado.
 
 | Certificação | Núcleo idêntico e bytes íntegros | Núcleo idêntico, bytes danificados | Conteúdo diferente ou sem prova |
