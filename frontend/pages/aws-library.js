@@ -7,6 +7,7 @@ import { awsIconTile } from "../aws-library-icons.js";
 import { architectureFlow, componentList } from "../aws-visual-flows.js";
 import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js";
 import { layeredBlock, layeredList } from "../aws-reading-layers.js";
+import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
 
@@ -363,7 +364,9 @@ function detailPage(certification, service, study, comparator, visuals, startPat
   if (service.examRelevance === "essencial") tags.add("Essencial");
   const items = [
     ["what-is", "O que é", "Essencial"], ["use-cases", "Casos de uso"],
-    ["example", "Exemplo", "Contexto"], ["architecture", "Arquitetura e fluxo"], ["analogy", "Analogia"],
+    ["example", "Exemplo", "Contexto"], ["architecture", "Arquitetura e fluxo"],
+    ...(hasInteractiveAnimations(ref) ? [["interactive", "Explore como funciona"]] : []),
+    ["analogy", "Analogia"],
     ["pitfalls", "Pontos de atenção", "Aprofundamento"],
     ["related", "Conteúdos relacionados", "Continuidade"], ["sources", "Referências"],
   ];
@@ -391,6 +394,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${section("architecture", "Arquitetura e fluxo", `
             <div data-aws-diagram-service="${e(service.slug)}">${visuals?.serviceDiagram(service.slug) || ""}</div>
             ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}`)}
+          ${renderInteractiveSection(ref)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
           ${section("pitfalls", "Pegadinhas e pontos de atenção", layeredList(`s:${service.slug}`, "pitfalls", service.commonPitfalls))}
           ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>

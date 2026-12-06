@@ -1,0 +1,411 @@
+// Testes determinísticos do motor declarativo de animações interativas AWS e das cinco experiências CLF-C02.
+// Valida modelo pedagógico, máquina de estados, controle temporal, SVG, limites técnicos e acessibilidade estática.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/" };
+
+const { awsIconCatalog } = await import("../frontend/assets/aws-icons/catalog.js");
+const { awsLibraryCertifications } = await import("../frontend/data/aws-library/index.js");
+const { fundamentalDomains, getFundamental } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+const { getComparison } = await import("../frontend/aws-comparisons/index.js");
+const {
+  ALLOWED_SPEEDS,
+  isOfficialAwsDocUrl,
+  validateExperienceModel,
+} = await import("../frontend/aws-animations-schema.js");
+const { createAnimationMachine } = await import("../frontend/aws-animations-machine.js");
+const { activeTimelineCount, createTimelineController, disposeAllTimelines } = await import("../frontend/aws-animations-timeline.js");
+const { pointAlongPolyline, renderWorkbenchShell } = await import("../frontend/aws-animations-renderer.js");
+const {
+  animationsForReference,
+  hasInteractiveAnimations,
+  interactiveAnimationCatalog,
+  renderInteractiveSection,
+} = await import("../frontend/aws-animations-catalog.js");
+
+const { elasticLoadBalancingAnimation } = await import("../frontend/data/aws-library/animations/elastic-load-balancing.js");
+const { ec2AutoScalingAnimation } = await import("../frontend/data/aws-library/animations/ec2-auto-scaling.js");
+const { route53DnsFailoverAnimation } = await import("../frontend/data/aws-library/animations/route-53-dns-failover.js");
+const { vpcInternetGatewayAnimation } = await import("../frontend/data/aws-library/animations/vpc-internet-gateway.js");
+const { vpcNatGatewayAnimation } = await import("../frontend/data/aws-library/animations/vpc-nat-gateway.js");
+
+const ALL_MODELS = [
+  elasticLoadBalancingAnimation,
+  ec2AutoScalingAnimation,
+  route53DnsFailoverAnimation,
+  vpcInternetGatewayAnimation,
+  vpcNatGatewayAnimation,
+];
+
+const [clf] = awsLibraryCertifications;
+const validTasks = new Set(fundamentalDomains.flatMap((d) => d.tasks.map((t) => t.id)));
+const validServices = new Set(clf.services.map((s) => s.slug));
+
+test("catálogo e os cinco modelos declarativos cumprem o contrato pedagógico, referências AWS e vínculos canônicos", () => {
+  assert.equal(ALL_MODELS.length, 5);
+  assert.deepEqual(
+    interactiveAnimationCatalog.map((item) => item.id),
+    ALL_MODELS.map((model) => model.id),
+  );
+
+  for (const model of ALL_MODELS) {
+    assert.equal(validateExperienceModel(model), model);
+    const catalogEntry = interactiveAnimationCatalog.find((entry) => entry.id === model.id);
+    assert.ok(catalogEntry, model.id);
+    assert.equal(catalogEntry.version, model.version);
+    assert.equal(catalogEntry.teaser, model.teaser);
+    assert.deepEqual(catalogEntry.tasks, model.tasks);
+    assert.deepEqual(catalogEntry.relatedRefs, model.relatedRefs);
+
+    assert.ok(validServices.has(model.service.slug), `${model.id}: serviço canônico ${model.service.slug}`);
+    for (const task of model.tasks) {
+      assert.ok(validTasks.has(task), `${model.id}: tarefa ${task}`);
+    }
+    for (const ref of model.relatedRefs) {
+      const [kind, slug] = ref.split(":");
+      if (kind === "s") assert.ok(validServices.has(slug), `${model.id} -> ${ref}`);
+      else if (kind === "f") assert.ok(getFundamental(slug), `${model.id} -> ${ref}`);
+      else if (kind === "c") assert.ok(getComparison(slug), `${model.id} -> ${ref}`);
+      assert.ok(hasInteractiveAnimations(ref));
+      assert.ok(animationsForReference(ref).some((entry) => entry.id === model.id));
+    }
+
+    for (const participant of model.participants) {
+      const [family, iconSlug] = participant.icon;
+      assert.ok(awsIconCatalog[family]?.[iconSlug], `${model.id}: ícone ${family}/${iconSlug}`);
+    }
+    for (const { url } of model.references) {
+      assert.equal(isOfficialAwsDocUrl(url), true, `${model.id}: URL ${url}`);
+    }
+  }
+
+  assert.equal(hasInteractiveAnimations("s:s3"), false);
+  assert.equal(renderInteractiveSection("s:s3"), "");
+  assert.match(renderInteractiveSection("s:vpc"), /Explore como funciona/);
+});
+
+test("validador rejeita modelos incompletos, referências não oficiais e topologias fora do viewBox", () => {
+  assert.throws(() => validateExperienceModel(null), /inválido/);
+  assert.throws(
+    () => validateExperienceModel({ ...elasticLoadBalancingAnimation, references: [{ label: "Blog externo", url: "https://example.com/doc" }] }),
+    /referência não oficial/,
+  );
+  assert.throws(
+    () => validateExperienceModel({
+      ...elasticLoadBalancingAnimation,
+      topology: {
+        ...elasticLoadBalancingAnimation.topology,
+        nodes: [{ id: "fora", title: "Fora", icon: ["resources", "users"], at: [9999, 9999] }, ...elasticLoadBalancingAnimation.topology.nodes],
+      },
+    }),
+    /fora da área segura/,
+  );
+});
+
+test("renderização SVG emite ícones oficiais com variantes Dark, sem placas artificiais, sem scripts e com equivalente estático", () => {
+  for (const model of ALL_MODELS) {
+    const sequences = model.sequences?.length ? model.sequences.map((s) => s.id) : ["main"];
+    for (const seqId of sequences) {
+      const machine = createAnimationMachine(model, { sequenceId: seqId });
+      const count = machine.getSnapshot().stepCount;
+      for (let step = 0; step < count; step++) {
+        const snap = machine.goToStep(step);
+        const html = renderWorkbenchShell(snap);
+        assert.doesNotMatch(html, /<script|javascript:|\bon\w+\s*=/i, `${model.id}/${seqId}#${step}`);
+        assert.match(html, /class="aws-anim-svg"/);
+        assert.match(html, /aria-live="polite"/);
+        assert.match(html, /Resumo textual dos componentes nesta etapa/);
+        // Ícones gerais (users, client, internet) devem emitir par light + resources-dark.
+        if (snap.sequence.topology.nodes.some((n) => n.icon[0] === "resources" && awsIconCatalog["resources-dark"][n.icon[1]])) {
+          assert.match(html, /aws-svg-icon-dark/, `${model.id}/${seqId}: variante Dark oficial`);
+        }
+      }
+      const staticSnap = machine.setViewMode("static");
+      const staticHtml = renderWorkbenchShell(staticSnap);
+      assert.match(staticHtml, /data-anim-static-equivalent/);
+      for (const [stage] of model.staticAlternative.rows) {
+        assert.ok(staticHtml.includes(stage), `${model.id}: linha estática ${stage}`);
+      }
+    }
+  }
+});
+
+test("controles de transporte: inicia pausada, play/pause, avanço/retrocesso, reinício, velocidade e movimento reduzido", () => {
+  const machine = createAnimationMachine(elasticLoadBalancingAnimation);
+  assert.equal(machine.getSnapshot().playing, false, "nunca inicia automaticamente");
+  assert.equal(machine.getSnapshot().stepIndex, 0);
+
+  machine.play();
+  assert.equal(machine.getSnapshot().playing, true);
+
+  // Avanço temporal determinístico em 1x (duração 4200 ms na etapa 0)
+  machine.tick(2100);
+  assert.ok(Math.abs(machine.getSnapshot().stepProgress - 0.5) < 0.01);
+
+  // Mudança de velocidade para 1.5x acelera proporcionalmente
+  for (const valid of ALLOWED_SPEEDS) {
+    assert.equal(machine.setSpeed(valid).validationError, null);
+  }
+  const invalidSpeed = machine.setSpeed(10);
+  assert.match(invalidSpeed.validationError, /Velocidade inválida/);
+  machine.setSpeed(1);
+
+  // Concluir todas as etapas encerra playing automaticamente no fim
+  for (let i = 0; i < 15; i++) machine.tick(2000);
+  assert.equal(machine.getSnapshot().stepIndex, 3);
+  assert.equal(machine.getSnapshot().playing, false);
+
+  // Play no fim reinicia do passo 0
+  machine.play();
+  assert.equal(machine.getSnapshot().stepIndex, 0);
+  assert.equal(machine.getSnapshot().playing, true);
+
+  machine.pause();
+  assert.equal(machine.getSnapshot().playing, false);
+
+  machine.nextStep();
+  assert.equal(machine.getSnapshot().stepIndex, 1);
+  machine.prevStep();
+  assert.equal(machine.getSnapshot().stepIndex, 0);
+  machine.prevStep();
+  assert.equal(machine.getSnapshot().stepIndex, 0);
+
+  // Movimento reduzido pausa animação contínua e fixa transição estática
+  machine.play();
+  const reduced = machine.setReducedMotion(true);
+  assert.equal(reduced.playing, false);
+  assert.equal(reduced.reducedMotion, true);
+  assert.equal(reduced.stepProgress, 1);
+
+  machine.restart();
+  assert.equal(machine.getSnapshot().stepIndex, 0);
+  assert.equal(machine.getSnapshot().reducedMotion, true);
+});
+
+test("controle temporal encerra todos os timers ao pausar, ocultar aba, desconectar do DOM ou destruir", () => {
+  disposeAllTimelines();
+  assert.equal(activeTimelineCount(), 0);
+
+  let now = 1000;
+  let pendingCallback = null;
+  let connected = true;
+  const mockScheduler = {
+    now: () => now,
+    request(cb) {
+      pendingCallback = cb;
+      return 1;
+    },
+    cancel() {
+      pendingCallback = null;
+    },
+  };
+
+  const machine = createAnimationMachine(elasticLoadBalancingAnimation);
+  const timeline = createTimelineController(machine, {
+    scheduler: mockScheduler,
+    isConnected: () => connected,
+    frameIntervalMs: 50,
+  });
+
+  assert.equal(activeTimelineCount(), 0);
+  machine.play();
+  assert.equal(activeTimelineCount(), 1);
+  assert.equal(timeline.isRunning(), true);
+
+  now += 210;
+  pendingCallback?.(now);
+  assert.ok(machine.getSnapshot().stepProgress > 0);
+
+  // Visibilidade oculta pausa imediatamente
+  timeline.pauseForVisibility();
+  assert.equal(machine.getSnapshot().playing, false);
+  assert.equal(activeTimelineCount(), 0);
+  assert.equal(pendingCallback, null);
+
+  // Desconexão do componente encerra automaticamente no próximo quadro
+  machine.play();
+  assert.equal(activeTimelineCount(), 1);
+  connected = false;
+  now += 100;
+  pendingCallback?.(now);
+  assert.equal(activeTimelineCount(), 0);
+  assert.equal(timeline.isRunning(), false);
+
+  timeline.destroy();
+  assert.equal(activeTimelineCount(), 0);
+});
+
+test("Experiência 01 (ELB): aumento de carga não provisiona instâncias, falha retira EC2 B e mantém saudáveis, recuperação reintegra", () => {
+  const machine = createAnimationMachine(elasticLoadBalancingAnimation);
+
+  const high = machine.dispatch("increase-demand");
+  assert.equal(high.params.demand, "high");
+  assert.ok(high.visual.nodes.ec2a.load > 70);
+  assert.equal(Object.keys(high.visual.nodes).filter((k) => k.startsWith("ec2")).length, 3, "ALB não cria novas instâncias");
+
+  const failed = machine.dispatch("fail-target");
+  assert.equal(failed.params.targetB, "unhealthy");
+  assert.equal(failed.visual.nodes.ec2b.status, "unhealthy");
+  assert.equal(failed.visual.edges["alb-ec2b"].active, false);
+  assert.equal(failed.visual.edges["alb-ec2a"].active, true);
+  assert.equal(failed.visual.edges["alb-ec2c"].active, true);
+  assert.equal(failed.visual.packets.some((p) => p.edgeId === "alb-ec2b" && p.kind === "traffic"), false);
+
+  const recovered = machine.dispatch("recover-target");
+  assert.equal(recovered.params.targetB, "healthy");
+  assert.equal(recovered.visual.edges["alb-ec2b"].active, true);
+  assert.match(elasticLoadBalancingAnimation.exceptionalBehavior.text, /fail-open/i);
+});
+
+test("Experiência 02 (EC2 Auto Scaling): valida limites mínimo ≤ desejado ≤ máximo, estados de provisionamento e retirada", () => {
+  const machine = createAnimationMachine(ec2AutoScalingAnimation);
+  const initial = machine.getSnapshot();
+  assert.deepEqual(
+    [initial.params.min, initial.params.desired, initial.params.max, initial.params.available],
+    [3, 3, 5, 3],
+  );
+
+  // Tentar reduzir desejado abaixo do mínimo (3) deve falhar mantendo invariantes
+  const belowMin = machine.dispatch("desired-dec");
+  assert.match(belowMin.validationError, /abaixo da capacidade mínima/);
+  assert.equal(belowMin.params.desired, 3);
+
+  // Tentar aumentar mínimo acima do desejado (3) deve falhar
+  const minAboveDesired = machine.dispatch("min-inc");
+  assert.match(minAboveDesired.validationError, /maior que a capacidade desejada/);
+  assert.equal(minAboveDesired.params.min, 3);
+
+  // Pico de tráfego eleva desejada para 5 enquanto disponíveis permanecem 3 em provisionamento
+  const spike = machine.dispatch("simulate-spike");
+  assert.equal(spike.params.desired, 5);
+  assert.equal(spike.params.available, 3);
+  assert.notEqual(spike.visual.nodes["ec2-4"].statusLabel, "OFFLINE");
+  assert.equal(spike.visual.edges["alb-ec2-4"].active, false, "sem tráfego antes de InService");
+  assert.equal(spike.visual.packets.some((p) => p.edgeId === "alb-ec2-4"), false);
+
+  // Tentar aumentar desejada além do máximo (5) falha
+  assert.match(machine.dispatch("desired-inc").validationError, /capacidade máxima/);
+  // Tentar reduzir máxima abaixo da desejada (5) falha
+  assert.match(machine.dispatch("max-dec").validationError, /menor que a capacidade desejada/);
+
+  // Concluir provisionamento leva todas as 5 a InService
+  const active5 = machine.dispatch("complete-provisioning");
+  assert.equal(active5.params.available, 5);
+  assert.equal(active5.visual.nodes["ec2-5"].status, "inService");
+  assert.equal(active5.visual.edges["alb-ec2-5"].active, true);
+
+  // Redução da demanda inicia scale in com retirada gradual (deregistration)
+  const scaleIn = machine.dispatch("reduce-demand");
+  assert.equal(scaleIn.params.desired, 3);
+  assert.equal(scaleIn.visual.nodes["ec2-4"].status, "draining");
+  assert.equal(scaleIn.visual.edges["alb-ec2-4"].active, false);
+});
+
+test("Experiência 03 (Route 53): tráfego HTTP nunca passa pelo Route 53, cache válido evita consulta autoritativa e failover respeita TTL", () => {
+  const machine = createAnimationMachine(route53DnsFailoverAnimation);
+
+  // Nenhuma aresta de tráfego HTTP conecta o nó do Route 53 nas duas sequências
+  for (const seq of route53DnsFailoverAnimation.sequences) {
+    for (const edge of seq.topology.edges) {
+      if (edge.kind === "traffic") {
+        assert.ok(!edge.from.includes("route53") && !edge.to.includes("route53"), `${seq.id}: ${edge.id}`);
+      }
+    }
+  }
+
+  const warm = machine.dispatch("query-warm-cache");
+  assert.equal(warm.params.cacheState, "valid");
+  assert.equal(warm.visual.edges["resolver-r53"].active, false);
+  assert.equal(warm.visual.edges["browser-app"].active, true);
+
+  const expired = machine.dispatch("expire-ttl");
+  assert.equal(expired.params.cacheState, "expired");
+  assert.equal(expired.params.ttlSeconds, 0);
+
+  const refreshed = machine.dispatch("new-query");
+  assert.equal(refreshed.params.cacheState, "valid");
+
+  // Sequência 2: Failover DNS
+  machine.setSequence("dns-failover");
+  assert.equal(machine.getSnapshot().sequenceId, "dns-failover");
+  assert.equal(machine.getSnapshot().params.primaryHealthy, true);
+
+  const failedPrimary = machine.dispatch("fail-primary");
+  assert.equal(failedPrimary.params.primaryHealthy, false);
+  assert.equal(failedPrimary.params.cacheExpired, false);
+  assert.match(failedPrimary.visual.dnsInspector.returnedIp, /203\.0\.113\.20/);
+  assert.equal(failedPrimary.visual.edges["cached-primary-stale"].hidden, false, "mostra clientes ainda com cache antigo");
+
+  const cacheCleared = machine.dispatch("expire-failover-ttl");
+  assert.equal(cacheCleared.params.cacheExpired, true);
+  assert.equal(cacheCleared.visual.edges["cached-primary-stale"].hidden, true);
+  assert.equal(cacheCleared.visual.edges["fresh-secondary"].active, true);
+
+  const recovered = machine.dispatch("recover-primary");
+  assert.equal(recovered.params.primaryHealthy, true);
+  assert.match(recovered.visual.dnsInspector.returnedIp, /198\.51\.100\.10/);
+});
+
+test("Experiência 04 (VPC e Internet Gateway): valida cadeia causal IGW → rota 0.0.0.0/0 → IP público → Security Group", () => {
+  const machine = createAnimationMachine(vpcInternetGatewayAnimation);
+  assert.match(machine.dispatch("test-connectivity").outcome.detail, /Internet Gateway/);
+
+  const withIgw = machine.dispatch("toggle-igw");
+  assert.equal(withIgw.params.igwAttached, true);
+  assert.notEqual(withIgw.visual.boundaries.subnet.kind, "public", "anexar IGW sozinho não torna a sub-rede pública");
+  assert.match(withIgw.outcome.detail, /0\.0\.0\.0\/0/);
+
+  const withRoute = machine.dispatch("toggle-route");
+  assert.equal(withRoute.visual.boundaries.subnet.kind, "public", "rota 0.0.0.0/0 -> IGW define sub-rede pública");
+  assert.match(withRoute.outcome.detail, /IP privado/);
+
+  const withIp = machine.dispatch("toggle-public-ip");
+  assert.match(withIp.outcome.detail, /Security Group/);
+
+  const connected = machine.dispatch("toggle-https");
+  assert.equal(connected.outcome.tone, "success");
+  assert.equal(connected.visual.edges["ec2-inet-return"].active, true);
+
+  // Remover a rota pública interrompe novamente a conectividade
+  const brokenRoute = machine.dispatch("toggle-route");
+  assert.equal(brokenRoute.outcome.tone, "warning");
+  assert.equal(brokenRoute.visual.edges["ec2-inet-return"].active, false);
+});
+
+test("Experiência 05 (NAT Gateway): destaca rotas, traduz IP privado para Elastic IP, entrega resposta e barra entrada não solicitada", () => {
+  const machine = createAnimationMachine(vpcNatGatewayAnimation);
+  assert.equal(machine.getSnapshot().visual.routeTables.length, 2);
+
+  // Sem NAT configurado, saída falha
+  const blocked = machine.dispatch("send-outbound");
+  assert.equal(blocked.outcome.tone, "warning");
+
+  machine.dispatch("toggle-nat");
+  machine.dispatch("toggle-private-route");
+  const outbound = machine.dispatch("send-outbound");
+  assert.equal(outbound.outcome.tone, "success");
+  assert.match(outbound.visual.packetInspector.translatedIp, /198\.51\.100\.42/);
+  assert.equal(outbound.visual.routeTables[0].routes[1].active, true, "destaca 0.0.0.0/0 -> IGW na pública");
+  assert.equal(outbound.visual.routeTables[1].routes[1].active, true, "destaca 0.0.0.0/0 -> NAT na privada");
+
+  // Resposta legítima de conexão iniciada internamente chega à instância
+  const response = machine.dispatch("observe-response");
+  assert.equal(response.outcome.tone, "success");
+  assert.equal(response.visual.edges["nat-ec2-return"].active, true);
+
+  // Tentativa externa não solicitada é bloqueada no NAT Gateway
+  const unsolicited = machine.dispatch("simulate-unsolicited");
+  assert.equal(unsolicited.outcome.tone, "danger");
+  assert.equal(unsolicited.visual.nodes.nat.status, "blocked");
+  assert.equal(unsolicited.visual.edges["nat-ec2-return"].active, false);
+
+  // Remover rota pública impede o NAT de alcançar a internet
+  const brokenPublic = machine.dispatch("toggle-public-route");
+  assert.equal(brokenPublic.outcome.tone, "warning");
+  assert.match(brokenPublic.outcome.detail, /tabela de rotas pública/);
+
+  // Interpolação geométrica de polilinhas ortogonais
+  assert.deepEqual(pointAlongPolyline([[0, 0], [100, 0], [100, 100]], 0.5), { x: 100, y: 0 });
+});
