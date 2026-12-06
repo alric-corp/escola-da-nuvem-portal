@@ -1,12 +1,12 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, abra **AWS Certified Cloud Practitioner** para retomar uma tentativa ou escolher **Treino rápido**, **Revisar meus erros** e **Simulado completo**. O catálogo por dificuldade e banco continua acessível. **AWS Certified Cloud Practitioner** tem vinte simulados e 1.300 questões únicas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, abra **AWS Certified Cloud Practitioner** para retomar uma tentativa ou escolher **Treino rápido**, **Revisar meus erros** e **Simulado completo**. O catálogo por dificuldade e banco continua acessível. **AWS Certified Cloud Practitioner** tem vinte simulados e 1.300 questões cadastradas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
 ## Inventário do Cloud Practitioner
 
-| Simulado | ID persistido | Questões únicas | Conceitos de nuvem | Segurança e conformidade | Tecnologia e serviços da nuvem | Cobrança, preços e suporte | Dificuldade |
+| Simulado | ID persistido | Questões | Conceitos de nuvem | Segurança e conformidade | Tecnologia e serviços da nuvem | Cobrança, preços e suporte | Dificuldade |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Simulado 1 | `clf-c02-easy-01-v1` | 65 | 11 | 17 | 26 | 11 | Fácil |
 | Simulado 2 | `clf-c02-easy-02-v1` | 65 | 13 | 17 | 22 | 13 | Fácil |
@@ -61,7 +61,9 @@ Os filtros de domínio e quantidade ficam no **Treino rápido**. O simulado comp
 
 Cada questão vale um ponto. Nas questões com duas respostas, o conjunto deve coincidir integralmente com o gabarito; respostas incompletas contam como erro. O resultado apresenta contagens e percentuais por domínio, revisão comentada e a opção de estudar novamente os erros. Domínios ausentes numa tentativa filtrada aparecem como sem questões.
 
-Os percentuais deste treino não equivalem à nota oficial. O [guia CLF-C02](https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) informa pontuação escalonada de 100 a 1.000, mínimo de 700, 50 questões pontuadas e 15 não pontuadas. Neste banco, todas as questões entram no resultado. A classificação por domínio serve ao estudo; os pesos oficiais de 24%, 30%, 34% e 12% não são usados para fabricar uma nota oficial nem para redistribuir o banco fornecido.
+O percentual do portal considera todas as questões da tentativa. No exame oficial, 50 das 65 questões pontuam. A AWS usa as outras 15 para avaliar seu possível uso futuro e mantém sua identidade reservada durante a prova. A nota oficial é escalonada de 100 a 1.000, com aprovação a partir de 700. A classificação por domínio no portal serve ao estudo. [Guia oficial CLF-C02](https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html)
+
+O nível **Muito difícil** exercita a comparação de requisitos e o raciocínio por eliminação. O aprofundamento pode incluir conceitos e serviços além do escopo principal do CLF-C02. Na página da certificação, o estudante encontra a orientação por eliminação quando o histórico está disponível e não há exame em andamento. [Rubrica editorial e evidências da avaliação](evidence/clf-c02-assessment-excellence/README.md)
 
 ## Revisão do conteúdo
 

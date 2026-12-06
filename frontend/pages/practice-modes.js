@@ -4,15 +4,19 @@ import { practiceModePath } from "../practice-navigation.js";
 import { e, formatOperationalDate, heading, plural } from "../ui.js";
 
 const levels = practiceLevels.map(({ id, title }) => [id, title]);
-const limits = [[10, "Até 10 questões"], [20, "Até 20 questões"]];
+const limits = [[10, "Até 10"], [20, "Até 20"]];
 const bankName = (exam) => levels.find(([id]) => id === exam.difficultyId)[1] + " · " + exam.title;
 const domains = (certification) => [["all", "Todos os domínios"], ...certification.domains.map(({ id, title }) => [id, title])];
 
 function field(name, label, options, selected) {
   const id = "practice-shortcut-" + name;
-  return '<label for="' + e(id) + '">' + e(label) + '<select id="' + e(id) + '" data-practice-setting="' + e(name) + '">' +
-    options.map(([value, title]) => '<option value="' + e(value) + '"' + (String(value) === String(selected) ? " selected" : "") + ">" + e(title) + "</option>").join("") +
-    "</select></label>";
+  const control = `<select id="${e(id)}" data-practice-setting="${e(name)}">${options.map(([value, title]) =>
+    `<option value="${e(value)}"${String(value) === String(selected) ? " selected" : ""}>${e(title)}</option>`).join("")}</select>`;
+  if (name !== "domain") return `<label for="${e(id)}">${e(label)}${control}</label>`;
+  const value = options.find(([id]) => id === selected)?.[1] ?? options[0][1];
+  // O select continua sendo o único controle. O texto visível pode quebrar linha.
+  return `<label for="${e(id)}">${e(label)}<span class="practice-domain-select">${control}
+    <span class="practice-domain-value" aria-hidden="true">${e(value)}</span></span></label>`;
 }
 
 function historyStatus(history, review = false) {
@@ -51,9 +55,10 @@ function quickSummary(certification, { history, settings, banks, bank }) {
   const count = Math.min(settings.limit, bank.total), newCount = Math.min(count, bank.unseen.length);
   const mode = settings.mode === "exam" ? "Modo de exame" : "Modo de prática";
   const facts = [bankName(bank.exam), plural(count, "questão", "questões") + " · " + topic, mode, "Sem limite de tempo"];
+  const { description } = practiceLevels.find(({ id }) => id === settings.difficulty);
   const novelty = !history.known ? "" : newCount === count ? "Todas inéditas no histórico disponível."
     : plural(newCount, "inédita", "inéditas") + " e " + plural(count - newCount, "respondida anteriormente", "respondidas anteriormente") + ".";
-  return '<p>' + e(facts.join(" · ")) + '</p>' + (novelty ? '<p>' + e(novelty) + '</p>' : "") +
+  return '<p>' + e(facts.join(" · ")) + '</p><p>' + e(description) + '</p>' + (novelty ? '<p>' + e(novelty) + '</p>' : "") +
     (count < settings.limit ? "<p>Este banco tem " + e(plural(count, "questão elegível", "questões elegíveis")) + " para este domínio.</p>" : "");
 }
 
@@ -92,6 +97,10 @@ export function updateQuickPractice(page, certification, model) {
   const choices = bankChoices(model);
   if (bank.innerHTML !== choices) bank.innerHTML = choices;
   bank.value = model.settings.bank;
+  const domain = page.querySelector("#practice-shortcut-domain");
+  const domainValue = domain.nextElementSibling;
+  const selectedDomain = domain.selectedOptions[0].textContent;
+  if (domainValue.textContent !== selectedDomain) domainValue.textContent = selectedDomain;
   const summary = page.querySelector("#practice-quick-summary");
   const nextSummary = quickSummary(certification, model);
   if (summary.innerHTML !== nextSummary) summary.innerHTML = nextSummary;
