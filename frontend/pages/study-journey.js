@@ -285,7 +285,7 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
         <progress aria-label="${e(label)}" value="${Math.min(count, target)}" max="${target}"></progress>`}</li>`;
     }).join("")}</ul>` : "<p>Escolha as metas que quer acompanhar.</p>"}
     ${goals.examsPerWeek ? "<p>A meta agora conta só simulados completos. Cada banco com uma conclusão na semana conta uma vez.</p>" : ""}
-    ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time></p>` : ""}
+    ${goals.examDate ? `<p>Data pretendida da prova <time datetime="${e(goals.examDate)}">${e(goals.examDate.split("-").reverse().join("/"))}</time> · referência pessoal</p>` : ""}
     <details id="study-journey-edit-goals" class="study-journey-disclosure"${expanded ? " open" : ""}>
     <summary>Editar metas</summary>
     <form class="study-journey-goals" id="study-journey-goals" data-study-goals>
@@ -293,9 +293,11 @@ function goalsPanel(goals, progress, status, goalsRevision, expanded) {
       <div class="study-journey-controls">
         ${goalFields.map(([name, label]) => goalField(name, label, goals)).join("")}
         <label class="study-journey-field" for="study-goal-date"><span>Data pretendida da prova</span>
-          <input id="study-goal-date" name="examDate" type="date" max="9999-12-31" value="${e(goals.examDate)}">
+          <input id="study-goal-date" name="examDate" type="date" max="9999-12-31" value="${e(goals.examDate)}"
+            aria-describedby="study-goal-date-help">
         </label>
       </div>
+      <p id="study-goal-date-help" class="study-journey-note">A data serve como referência pessoal. As sugestões consideram suas atividades, revisões e leituras. A quantidade de estudo não muda automaticamente conforme os dias restantes.</p>
       <button type="submit" class="button secondary" id="study-journey-save-goals">Salvar metas</button>
     </form>
     </details>

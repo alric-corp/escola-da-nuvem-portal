@@ -1,7 +1,7 @@
 import { state } from "../state.js";
 import { demo, e, heading, icon } from "../ui.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
-import { practiceBreadcrumbs, practiceCatalogPage, practiceLink } from "../practice-catalog.js";
+import { practiceBreadcrumbs, practiceCatalogPage, practiceLink, practicePreparationNote } from "../practice-catalog.js";
 import { practiceModePath } from "../practice-navigation.js";
 import { practiceModesPage } from "./practice-modes.js";
 import { practiceAttemptKind } from "../practice-shortcuts.js";
@@ -110,7 +110,7 @@ function setupDetails(ui) {
   return { setup, minutes, standard, extended, doubled, count, timerVisible, help, summary };
 }
 
-function setupPage(ui) {
+function setupPage(ui, history) {
   const { exam, certification, level } = ui.route;
   const { setup, minutes, standard, extended, doubled, count, timerVisible, help, summary } = setupDetails(ui);
   if (setup.preset) return `${heading(examContext(exam, certification), "Iniciar tentativa", "", backToExam())}
@@ -119,6 +119,7 @@ function setupPage(ui) {
       ${button("start-local", "Iniciar neste navegador")}</div>`;
   return `${heading(examContext(exam, certification), "Escolha seu modo de teste", setup.questionIds ? `Repita as ${setup.questionIds.length} questões que precisam de revisão.` : e(level.description), backToExam())}
     <form id="practice-setup" class="practice-setup">
+      ${practicePreparationNote(certification, history)}
       <fieldset class="practice-mode-picker"><legend>Modo de teste</legend><div class="practice-modes">${[
         ["study", "Modo de prática", "Responda às questões e consulte as explicações após confirmar cada resposta."],
         ["exam", "Modo de exame", "Responda às questões e consulte o resultado e as explicações ao finalizar."],
@@ -446,7 +447,7 @@ export function practicePage(ui, learning, modes) {
   const content = ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
     practiceModesPage(ui.route, modes) : !ui.route.exam ? practiceCatalogPage(ui, modes) :
     ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
-    (ui.screen === "setup" ? setupPage(ui) :
+    (ui.screen === "setup" ? setupPage(ui, modes?.history) :
       ui.screen === "result" ? resultPage(ui, undefined, learning) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
   return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}
     ${ui.syncMessage ? `<p role="status">${e(ui.syncMessage)}</p>` : ""}${legacyImport(ui)}${attemptConflicts(ui)}</div>`;

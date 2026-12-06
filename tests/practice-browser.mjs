@@ -297,12 +297,16 @@ test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação an
   const levels = page.getByRole("region", { name: "Escolha a dificuldade" });
   const guide = page.getByRole("region", { name: "Como funciona o exame CLF-C02" });
   const tips = page.locator(".practice-study-guide");
-  const scope = /além do escopo principal do CLF-C02/;
+  const preparation = page.locator("[data-practice-preparation]");
+  const purpose = /raciocínio por eliminação/;
   try {
     assert.match(await levels.locator(".is-easy").innerText(), /conceitos fundamentais/);
     assert.match(await levels.locator(".is-intermediate").innerText(), /situações concretas/);
     assert.match(await levels.locator(".is-hard").innerText(), /alternativas plausíveis/);
-    assert.match(await levels.locator(".is-very-hard").innerText(), scope);
+    assert.match(await levels.locator(".is-very-hard").innerText(), purpose);
+    const preparationText = await preparation.innerText();
+    assert.match(preparationText, /preparação para o CLF-C02.*além do escopo principal/);
+    assert.match(preparationText, /critérios editoriais do portal.*sem calibração oficial da AWS/);
     assert.equal(await page.locator(".practice-cert-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
     assert.match(await guide.innerText(), /65 questões.*50 contam[\s\S]*outras 15.*possível uso futuro/);
     assert.match(await guide.innerText(), /todas as questões da tentativa[\s\S]*100 a 1\.000.*700/);
@@ -313,22 +317,37 @@ test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação an
     await evidence(page, "sim-guia-oficial-e-eliminacao-mobile", { fullPage: false });
 
     await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
-    await page.getByRole("combobox", { name: "Dificuldade", exact: true }).selectOption("very-hard");
-    assert.match(await page.getByRole("region", { name: "Sua tentativa" }).innerText(), scope);
-    await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
+    const difficulty = page.getByRole("combobox", { name: "Dificuldade", exact: true });
+    for (const level of ["easy", "hard", "very-hard"]) {
+      await difficulty.selectOption(level);
+      assert.equal(await preparation.innerText(), preparationText);
+    }
+    assert.match(await page.getByRole("region", { name: "Sua tentativa" }).innerText(), purpose);
+
+    for (const exam of [easyExam, hardExam]) {
+      await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceExamPath(exam) }));
+      await openSetup(page);
+      assert.equal(await preparation.innerText(), preparationText);
+    }
+    await page.goto(origin + prefix + "?simulados=clf-c02%2Frevisar-erros");
+    await page.getByRole("heading", { name: "Revisar meus erros", exact: true }).waitFor();
+    assert.equal(await preparation.innerText(), preparationText);
+    await page.goto(origin + prefix + "?simulados=clf-c02");
     await levels.getByRole("link", { name: "Ver simulados de dificuldade Muito difícil" }).click();
-    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    assert.match(await page.locator(".page-heading p").innerText(), purpose);
     await evidence(page, "sim-muito-dificil-antes-da-tentativa", { fullPage: false });
     await openExamCard(page, veryHardExam);
     await openSetup(page);
-    assert.match(await page.locator(".page-heading p").innerText(), scope);
+    assert.match(await page.locator(".page-heading p").innerText(), purpose);
+    assert.equal(await preparation.innerText(), preparationText);
     await page.getByRole("button", { name: "Iniciar exame", exact: true }).click();
     await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
-    assert.equal(await page.getByText(scope).count(), 0);
+    assert.equal(await preparation.count(), 0);
     assert.equal(await page.locator(".practice-study-guide, #practice-hint, .practice-option-feedback").count(), 0);
     await page.goto(origin + prefix + "?simulados=clf-c02");
     await page.getByRole("region", { name: "Em andamento" }).waitFor();
     assert.equal(await tips.count(), 0);
+    assert.equal(await preparation.count(), 0);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });

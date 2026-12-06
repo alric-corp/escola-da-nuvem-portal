@@ -33,13 +33,14 @@ export const practiceLevels = [
   { id: "hard", title: "Difícil", order: 3,
     description: "Interprete os requisitos do cenário e diferencie alternativas plausíveis com características semelhantes." },
   { id: "very-hard", title: "Muito difícil", order: 4,
-    description: "Interprete vários requisitos e pratique o raciocínio por eliminação diante de alternativas e serviços menos familiares. O aprofundamento pode incluir conceitos e serviços além do escopo principal do CLF-C02." },
+    description: "Interprete vários requisitos e pratique o raciocínio por eliminação diante de alternativas e serviços menos familiares." },
 ];
 
 const certifications = [
   { id: "clf-c02", title: "AWS Certified Cloud Practitioner", shortTitle: "Cloud Practitioner", code: "CLF-C02",
     categoryId: "foundational", symbol: "CP", badge: "./assets/practitioner.png", available: true, minutes: 90,
     description: "Pratique fundamentos da nuvem AWS, segurança, serviços e cobrança com resoluções comentadas em português.",
+    preparationNote: "Simulados e treinos apoiam a preparação para o CLF-C02 e podem incluir temas além do escopo principal. Os níveis seguem critérios editoriais do portal, sem calibração oficial da AWS.",
     guideUrl: "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html",
     scoreNote: "A nota oficial usa uma escala de 100 a 1.000, com aprovação a partir de 700.",
     domains: [
