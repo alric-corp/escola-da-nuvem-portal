@@ -1,0 +1,122 @@
+{
+  "desktop": {
+    "jornada": {
+      "viewport": 1440,
+      "documento": 1440,
+      "fonteRaiz": "16px",
+      "acaoY": 295,
+      "titulosDaLeitura": 2,
+      "cartoesNumericosVisiveis": 6,
+      "analiseAberta": false,
+      "resumoDeDominio": false
+    },
+    "catalogo": {
+      "buscaY": 476,
+      "desafioY": 376,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 7,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 297,
+      "oQueEY": 627,
+      "topoMenuH": null,
+      "sincronizacaoH": 44,
+      "navegacaoCelular": null,
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "largura": 195,
+        "textoPx": 76
+      },
+      "documento": 1440,
+      "viewport": 1440
+    }
+  },
+  "celular": {
+    "jornada": {
+      "viewport": 390,
+      "documento": 390,
+      "fonteRaiz": "16px",
+      "acaoY": 443,
+      "titulosDaLeitura": 2,
+      "cartoesNumericosVisiveis": 6,
+      "analiseAberta": false,
+      "resumoDeDominio": false
+    },
+    "catalogo": {
+      "buscaY": 663,
+      "desafioY": 558,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 7,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 441,
+      "oQueEY": 988,
+      "topoMenuH": 61,
+      "sincronizacaoH": 71,
+      "navegacaoCelular": "fixa",
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "largura": 125,
+        "textoPx": 76
+      },
+      "documento": 390,
+      "viewport": 390
+    }
+  },
+  "320-200": {
+    "jornada": {
+      "viewport": 320,
+      "documento": 320,
+      "fonteRaiz": "32px",
+      "acaoY": 1615,
+      "titulosDaLeitura": 2,
+      "cartoesNumericosVisiveis": 6,
+      "analiseAberta": false,
+      "resumoDeDominio": false
+    },
+    "catalogo": {
+      "buscaY": 2129,
+      "desafioY": 1857,
+      "dominios": 4,
+      "dominiosAbertos": 0,
+      "resultadosVisiveis": 0,
+      "controlesAntesDaBusca": 7,
+      "efsBusca": true,
+      "efsPorTarefa": true
+    },
+    "ficha": {
+      "tituloY": 1548,
+      "oQueEY": 3053,
+      "topoMenuH": 322,
+      "sincronizacaoH": 334,
+      "navegacaoCelular": "fluxo",
+      "turma": {
+        "texto": "Sem turma",
+        "fonte": "SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "largura": 203,
+        "textoPx": 151
+      },
+      "documento": 320,
+      "viewport": 320
+    }
+  },
+  "historico": {
+    "total": 2,
+    "analiseAbre": true,
+    "resumoAntesDeAbrir": false
+  },
+  "perfis": {
+    "aluno": "organização por tarefas",
+    "instrutor": "catálogo por categorias preservado"
+  }
+}
