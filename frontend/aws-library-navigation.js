@@ -6,6 +6,12 @@ const queryKey = "biblioteca";
 export const awsLibraryPath = (search) => new URLSearchParams(search).get(queryKey);
 export const awsLibraryHome = "certificacoes";
 export const awsLibraryLegacyHome = awsLibraryCertifications[0].id;
+const catalogSections = { categories: "categorias", tasks: "tarefas", alphabet: "servicos-a-z" };
+
+export function awsLibraryCatalogPath(certificationId, view = "categories", categoryId) {
+  const base = `${certificationId}/${catalogSections[view]}`;
+  return categoryId ? `${base}/${categoryId}` : base;
+}
 
 export function awsLibraryHref(path, current = location.href) {
   const url = new URL(current);
@@ -28,6 +34,17 @@ export function resolveAwsLibraryRoute(path) {
   }
   const [id, slug, ...rest] = (path || awsLibraryLegacyHome).split("/");
   const certification = awsLibraryCertifications.find((entry) => entry.id === id);
+  if (certification?.areas.includes("services")) {
+    const entry = Object.entries(catalogSections).find(([, segment]) => segment === slug);
+    if (entry) {
+      const [catalogView] = entry;
+      const catalogCategory = rest.length === 1 && catalogView === "categories"
+        ? certification.categories.find(({ id }) => id === rest[0])
+        : undefined;
+      if (!rest.length || catalogCategory)
+        return { certification, service: null, unknown: false, catalogView, catalogCategory };
+    }
+  }
   if (id === challengeCertification && slug === "desafios" && rest.length <= 1 && rest[0] !== "") {
     return { certification, service: null, unknown: false, challenge: rest[0] ?? "" };
   }

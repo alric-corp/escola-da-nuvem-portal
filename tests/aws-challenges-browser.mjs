@@ -8,6 +8,7 @@ import { challengeCatalogPath, challengePath } from "../frontend/aws-challenges-
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { storageCosts as storage } from "../frontend/data/aws-challenges/storage-costs.js";
 import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
+import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
@@ -338,18 +339,92 @@ test("arrastar por toque rola o diagrama ao manter o ícone perto da borda", asy
   assert.equal(await page.locator(".aws-challenge-drag-preview").count(), 0);
 });
 
+test("as 19 categorias levam apenas aos serviços do catálogo canônico", async (t) => {
+  const { page, prefix } = await open(t, { me: learner });
+  const { categories, services } = awsLibraryCertifications[0];
+  const results = page.locator("#aws-library-results");
+  const cards = results.locator(".aws-library-category-card");
+  const serviceLinks = results.locator('a[data-aws-discovery-ref^="s:"]');
+  const currentPath = () => new URL(page.url()).searchParams.get("biblioteca");
+  await page.goto(prefix + "biblioteca=clf-c02");
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), 19);
+  assert.equal(await serviceLinks.count(), 0);
+  for (const { id, name, count } of categories) {
+    const route = `clf-c02/categorias/${id}`;
+    const link = cards.locator(`xpath=self::a[@data-aws-library-path='${route}']`);
+    const expected = services.filter(({ category }) => category === id).map(({ slug }) => `s:${slug}`).sort();
+    assert.equal(count, expected.length);
+    assert.match(await link.textContent(), new RegExp(`${count} serviço`));
+    assert.equal(await link.locator(`img[src$="/categories/${id}.svg"]`).count(), 1);
+    await link.press("Enter");
+    const title = page.getByRole("heading", { level: 1, name, exact: true });
+    await title.waitFor();
+    assert.equal(currentPath(), route);
+    assert.equal(await cards.count(), 0);
+    assert.deepEqual((await serviceLinks.evaluateAll((items) => items.map(({ dataset }) => dataset.awsDiscoveryRef))).sort(), expected, name);
+    await page.goBack();
+    await cards.first().waitFor();
+    assert.equal(currentPath(), "clf-c02");
+  }
+  await page.goForward();
+  await page.getByRole("heading", { level: 1, name: categories.at(-1).name, exact: true }).waitFor();
+  await page.reload();
+  await serviceLinks.first().waitFor();
+  assert.equal(currentPath(), `clf-c02/categorias/${categories.at(-1).id}`);
+});
+
+test("aluno, instrutor e administrador encontram Desafios na navegação da Biblioteca", async (t) => {
+  for (const [role, options] of [
+    ["student", {}],
+    ["instructor", { width: 390, height: 844, touch: true, scheme: "dark" }],
+    ["admin", { width: 320, height: 800, zoom: true }],
+  ]) {
+    const me = { userId: `fixture-${role}`, email: `${role}@example.test`, roles: [role] };
+    const { page, prefix } = await open(t, { ...options, me });
+    const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+    const challenge = nav.getByRole("link", { name: "Desafios", exact: true });
+    await page.goto(prefix + "biblioteca=clf-c02/categorias");
+    await page.locator(".aws-library-category-card").first().waitFor();
+    assert.equal(await page.locator(".aws-library-category-card").count(), 19, role);
+    assert.equal(await page.locator('#aws-library-results [data-aws-discovery-ref^="s:"]').count(), 0, role);
+    if (options.zoom) {
+      const areas = nav.getByText("Áreas", { exact: true });
+      assert.ok(await areas.isVisible());
+      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Desafios"], role);
+      await areas.press("Enter");
+      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"], role);
+      await areas.press("Enter");
+    } else {
+      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"], role);
+    }
+    assert.ok(await challenge.evaluate((element) => {
+      const link = element.getBoundingClientRect();
+      const footer = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+      return link.top >= 0 && link.bottom <= innerHeight - footer && link.right <= innerWidth;
+    }), role);
+    if (options.touch) await challenge.tap();
+    else await challenge.press("Enter");
+    await page.locator(".aws-challenge-catalog article").first().waitFor();
+    assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2, role);
+    assert.equal(await challenge.getAttribute("aria-current"), "page");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role);
+  }
+});
+
 test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm as rotas CLF-C02", async (t) => {
   const { page, prefix } = await open(t, { me: learner, records: {
     [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, contents: {}, lastViewed: { key: "f:integracao-e-eventos", at: Date.now() } },
   } });
   await page.goto(prefix + "biblioteca=clf-c02");
+  await page.getByRole("link", { name: "Por tarefa do guia", exact: true }).click();
   await page.locator("#aws-domain-3 > summary").click();
   for (const definition of [storage, integration]) {
     const task = page.locator(`[id="aws-task-${definition.task}"]`);
     await task.locator("summary").click();
     assert.ok(await task.getByRole("link", { name: /Desafio de/ }).isVisible());
   }
-  await page.getByRole("link", { name: "Explorar desafios conceituais AWS" }).click();
+  await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
   assert.equal(await page.locator(".sidebar").getByRole("link", { name: /Desafios/ }).count(), 0);
@@ -388,10 +463,17 @@ test("exame em andamento suprime recomendações de desafios nos pontos de entra
   await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
   await page.locator(".practice-focus").waitFor();
   assert.equal(await recommendations.count(), 0);
-  for (const route of ["clf-c02", "clf-c02/sqs", "clf-c02/fundamentos/integracao-e-eventos", "clf-c02/comparador/mensageria-e-eventos"]) {
+  for (const route of ["clf-c02", "clf-c02/tarefas", "clf-c02/sqs", "clf-c02/fundamentos/integracao-e-eventos", "clf-c02/comparador/mensageria-e-eventos"]) {
     await page.goto(prefix + new URLSearchParams({ biblioteca: route }));
     await page.locator(".aws-library-page h1").waitFor();
-    assert.equal(await recommendations.count(), 0);
+    if (route.endsWith("/tarefas")) {
+      await page.locator("#aws-domain-3 > summary").click();
+      await page.locator('[id="aws-task-3.8"] > summary').click();
+    }
+    assert.equal(await page.locator('[data-aws-challenge-suggestion] a:visible').count(), 0);
+    const catalogTab = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true });
+    assert.ok(await catalogTab.isVisible());
+    assert.equal(await recommendations.count(), 1, "a navegação explícita permanece como único link disponível");
   }
   await page.goto(catalogUrl(prefix));
   await heading(page, "Desafios conceituais AWS").waitFor();

@@ -513,6 +513,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   await library.getByText("Ver percurso completo", { exact: true }).click();
   assert.equal(await library.locator("#aws-discovery-start-path li").count(), 8);
+  await library.getByRole("link", { name: "Por tarefa do guia", exact: true }).press("Enter");
   await library.getByText("Tecnologia e serviços da nuvem", { exact: true }).click();
   await library.getByText(/3\.6 · Identificar serviços AWS de armazenamento/).click();
   assert.ok(await library.locator('[id="aws-task-3.6"]').getByRole("link", { name: /Classes de armazenamento do S3/ }).isVisible());
@@ -540,7 +541,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   await filterPanel.getByText("2 ativos", { exact: true }).waitFor();
   await library.getByRole("button", { name: "Limpar filtros", exact: true }).click();
   assert.equal(await filterPanel.locator("small").textContent(), "");
-  await library.getByRole("button", { name: "A–Z", exact: true }).click();
+  await library.getByRole("link", { name: "Ver todos os serviços (A–Z)", exact: true }).click();
   const entries = library.locator("#aws-discovery-page-list a[data-aws-discovery-ref]");
   assert.equal(await entries.count(), 24);
   await library.getByRole("button", { name: /Mostrar mais serviços/ }).press("Enter");
@@ -554,9 +555,10 @@ test("os atalhos da Biblioteca ficam disponíveis se o catálogo falhar ao carre
   await page.route("**/pages/aws-library-discovery.js", (route) => route.abort());
   await page.goto(origin + prefix + "?biblioteca=clf-c02");
   await page.getByRole("alert").getByText("O catálogo não carregou.", { exact: true }).waitFor();
-  const related = page.getByRole("navigation", { name: "Outras formas de estudar" });
-  for (const name of ["Fundamentos", "Flashcards", "Explorar desafios conceituais AWS", "Guia oficial do exame (abre em nova aba)"])
+  const related = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  for (const name of ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"])
     assert.ok(await related.getByRole("link", { name, exact: true }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Guia oficial do exame (abre em nova aba)", exact: true }).isVisible());
   await related.getByRole("link", { name: "Comparador", exact: true }).press("Enter");
   await page.getByRole("heading", { name: "Comparador AWS", exact: true, level: 1 }).waitFor();
 });
