@@ -2,6 +2,7 @@ import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
 import { conceptVisual } from "../aws-visual-concepts.js";
+import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -185,6 +186,45 @@ function visualExample(topic) {
   </figure>`;
 }
 
+// Cenários de decisão: rádios nativos e um botão por cenário. A resposta não está no HTML inicial; ela é escrita
+// na região de status do cenário somente depois que o aluno escolhe uma opção e pede a verificação.
+function decisionPractice(topic) {
+  const practice = decisionScenarios[topic.id];
+  const total = practice.items.length;
+  return `${paragraph(practice.intro)}<ol class="aws-decisions">${practice.items.map((item, index) => {
+    const name = `aws-decision-${topic.id}-${item.id}`;
+    return `<li class="aws-decision" data-decision="${e(item.id)}">
+      <fieldset>
+        <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}</span> ${e(item.situation)}</legend>
+        <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
+          <span lang="en">${e(practice.labels[option])}</span></label>`).join("")}</div>
+      </fieldset>
+      <button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
+      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status"></div>
+    </li>`;
+  }).join("")}</ol>`;
+}
+
+export function checkDecision(button) {
+  const [topicId, itemId] = button.dataset.awsDecisionCheck.split("/");
+  const practice = decisionScenarios[topicId];
+  const item = practice?.items.find((entry) => entry.id === itemId);
+  const container = button.closest(".aws-decision");
+  const feedback = container?.querySelector(".aws-decision-feedback");
+  if (!item || !feedback) return;
+  const chosen = container.querySelector("input[type=radio]:checked")?.value;
+  const label = (id) => `<span lang="en">${e(practice.labels[id])}</span>`;
+  if (!chosen) {
+    feedback.dataset.result = "empty";
+    feedback.innerHTML = "<p>Escolha uma estratégia antes de verificar.</p>";
+    return;
+  }
+  const correct = chosen === item.answer;
+  feedback.dataset.result = correct ? "correct" : "incorrect";
+  feedback.innerHTML = `<p><strong>${correct ? "Correto." : "Ainda não."}</strong> A resposta é ${label(item.answer)}. ${e(item.explanation)}</p>
+    <ul>${Object.entries(item.others).map(([id, text]) => `<li><strong>${id === chosen ? "Sua escolha, " : ""}${label(id)}:</strong> ${e(text)}</li>`).join("")}</ul>`;
+}
+
 function taskLabels(topic) {
   return topic.tasks.map((id) => {
     const domain = domainById(id.split(".")[0]);
@@ -222,7 +262,9 @@ function detail(certification, topic, comparator, startPathReading) {
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
-  if (hasInteractiveAnimations(ref)) index.splice(topic.visual ? 2 : 1, 0, ["interactive", "Explore como funciona"]);
+  const practice = Object.hasOwn(decisionScenarios, topic.id);
+  if (practice) index.splice(topic.visual ? 2 : 1, 0, ["foundation-practice", decisionScenarios[topic.id].title]);
+  if (hasInteractiveAnimations(ref)) index.splice((topic.visual ? 2 : 1) + (practice ? 1 : 0), 0, ["interactive", "Explore como funciona"]);
   // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
   // Os três ficam sob um título e mantêm os endereços diretos de antes.
   const exam = `<section class="aws-library-detail-section aws-library-foundation-exam" aria-labelledby="aws-library-foundation-exam">
@@ -248,6 +290,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic)) : ""}
       ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}

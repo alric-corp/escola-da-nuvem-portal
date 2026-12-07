@@ -718,6 +718,8 @@
 .aws-compare-option:has([aria-disabled="true"]) { cursor: default; }
 .aws-compare-option:has(:focus-visible) { outline: 2px solid var(--color-action); outline-offset: 2px; }
 .aws-compare-option input { flex: none; margin: 0; accent-color: var(--color-action); }
+/* Com pouco espaço (320 px e texto a 200%), o nome desce inteiro para a linha de baixo em vez de partir a palavra. */
+.aws-compare-option { flex-wrap: wrap; }
 .aws-compare-selector .aws-compare-selection-status { margin-block-start: var(--space-2); font-size: var(--type-compact); }
 .aws-compare-share summary { cursor: pointer; font-weight: 650; }
 .aws-compare-share[open] summary { margin-block-end: var(--space-3); }
