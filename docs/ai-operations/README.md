@@ -38,6 +38,7 @@ O campo **Agent** do Project indica responsabilidade operacional pela entrega. E
 - **Area:** Product, UI/UX, Biblioteca AWS, Fundamentos, Comparador, Simulados, Flashcards, Jornada, Desafios, Animações, Learning Science, Acessibilidade, Sincronização, Backend, Infraestrutura, Segurança, Engineering Quality, Release Management.
 - **Work Type** (o campo **Type** pedido): Feature, Bug, Improvement, Research, QA, Technical Debt, Operational. O nome `Type` é reservado pelo GitHub; a API recusou a criação com esse nome.
 - **Acceptance:** Pending, PASS, FAIL, BLOCKED, N/V.
+- **Record Type:** Historical, Operational. Historical marca entregas recuperadas do histórico do repositório; Operational é o trabalho corrente. Itens que não são Historical ficam sem valor até decisão do Owner.
 - **Target date** e **Iteration:** campos criados; nenhuma iteração foi configurada ainda.
 
 Visualizações: Command Center, Engineering Board, AI Operations, Product Roadmap, Quality & Security, Release Management e Learning Experience. A view padrão "View 1" foi removida, restando as sete pedidas. Filtros de Area foram configurados por API em Quality & Security, Release Management e Learning Experience; as outras quatro estão sem filtro. Agrupamento e ordenação precisam ser concluídos na interface: a API não expôs essas operações.
@@ -126,6 +127,16 @@ Uma issue está concluída quando:
 - deploy, release e aceite foram verificados, quando se aplicam;
 - o handoff final registra a próxima ação, ou a ausência dela;
 - nenhum dado sensível ficou na issue, no PR ou nos anexos.
+
+### Exceção histórica à Definition of Done
+
+Decisão do Owner de 07/12/2026, registrada na [#97](https://github.com/alric-corp/escola-da-nuvem-portal/issues/97). Vale **somente** para os 50 PRs recuperados do histórico (#1 a #43, #45 e #47 a #52).
+
+- Esses PRs têm **Record Type = Historical**, **Status = Done** e **Acceptance = N/V**. Done aqui é encerramento administrativo: não afirma revisão independente, release verificada nem aceite.
+- A distinção nativa se mantém: 49 PRs integrados e o PR #1, fechado sem merge. Status Done não torna o #1 integrado.
+- Agent e Priority ficam vazios. Não há responsável nem evidência inferidos.
+- A exceção não se estende a PRs ou issues novos, nem aos demais itens do Project, que seguem a Definition of Done. Issues relacionadas não são concluídas por ela.
+- Evidência de CI, publicação e ativação anterior à #55 não foi reconstruída por PR e continua indisponível.
 
 ## Automação
 
