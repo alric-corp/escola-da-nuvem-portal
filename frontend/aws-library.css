@@ -1430,8 +1430,11 @@
 .aws-library-page [data-aws-comparison-kind="service"]:empty { display: none; }
 
 /* "Praticar": uma linha por recurso, com a contagem real e um destino. A lista de simulados abre sob demanda.
-   Sem nenhum recurso disponível, a seção inteira some, em vez de mostrar uma caixa vazia. */
-.aws-service-practice:not(:has(.aws-practice-item:not([hidden]))) { display: none; }
+   Enquanto nenhum recurso estiver disponível (carregando ou indisponível), a seção continua como destino do índice,
+   com uma frase de retorno no lugar das linhas; a frase some quando o primeiro recurso chega. */
+.aws-service-practice:has(.aws-practice-item:not([hidden])) .aws-practice-empty { display: none; }
+.aws-service-practice:not(:has(.aws-practice-item:not([hidden]))) .aws-service-practice-items { display: none; }
+.aws-practice-empty { margin: 0; color: var(--color-text-muted); font-size: var(--type-compact); }
 .aws-service-practice-items { display: grid; border-block-start: 1px solid var(--color-line); container-type: inline-size; }
 .aws-service-practice-items > div { display: contents; }
 .aws-service-practice .aws-practice-item {

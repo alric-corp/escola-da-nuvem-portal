@@ -303,3 +303,70 @@ test("V5: Fundamentos e Comparador mantêm os painéis de prática e as seções
     assert.ok(await page.locator(".learning-panel.learning-reverse").isVisible(), route);
   }
 });
+
+// Achado da Codex OP 1 em e73b370: um fragmento no endereço (abertura direta, recarga ou troca na mesma página) deve
+// abrir o bloco recolhido e levar o foco ao destino, inclusive quando o alvo chega depois, carregado sob demanda.
+test("V5: fragmentos no endereço abrem o bloco recolhido na abertura direta, na recarga e na mesma página", async (t) => {
+  const page = await open(t, { width: 390, height: 844 });
+  const opened = (id) => page.locator(`details[data-disclosure='${id}']`).evaluate((node) => node.open);
+  const focused = (id) => page.waitForFunction((target) => document.activeElement?.id === target, id);
+  const inView = (id) => page.locator(`#${id}`).evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= -1 && top < innerHeight; });
+  await page.goto(libraryUrl("clf-c02/ec2") + "#aws-library-sources");
+  await focused("aws-library-sources");
+  assert.equal(await opened("sources"), true);
+  assert.ok(await inView("aws-library-sources"));
+  await page.reload();
+  await focused("aws-library-sources");
+  assert.equal(await opened("sources"), true);
+  for (const [fragment, disclosure] of [["aws-library-pitfalls", "pitfalls"], ["aws-library-related", "related"]]) {
+    await page.evaluate((hash) => { location.hash = hash; }, fragment);
+    await focused(fragment);
+    assert.equal(await opened(disclosure), true, fragment);
+    assert.ok(await inView(fragment), fragment);
+  }
+  // Sem os módulos carregados sob demanda, a própria montagem da ficha aplica o fragmento.
+  const isolated = await open(t, { width: 390, height: 844 });
+  for (const module of ["pages/aws-fundamentals.js", "pages/aws-comparisons.js"]) await isolated.route(origin + prefix + module, (route) => route.abort());
+  await isolated.goto(libraryUrl("clf-c02/ec2") + "#aws-library-pitfalls");
+  await isolated.waitForFunction(() => document.activeElement?.id === "aws-library-pitfalls");
+  assert.equal(await isolated.locator("details[data-disclosure='pitfalls']").evaluate((node) => node.open), true);
+  // O título dos fundamentos relacionados só existe depois que o módulo de Fundamentos carrega.
+  await page.goto(libraryUrl("clf-c02/lambda") + "#aws-library-related-foundations");
+  await focused("aws-library-related-foundations");
+  assert.equal(await opened("related"), true);
+  assert.ok(await page.locator("#aws-library-related-foundations").isVisible());
+  // O clique no índice continua igual.
+  await page.locator(".aws-library-index-compact summary").click();
+  await page.locator(".aws-library-index-compact").getByRole("link", { name: "Referências oficiais" }).click();
+  await focused("aws-library-sources");
+  assert.equal(await opened("sources"), true);
+});
+
+// Achado da Codex OP 5 em e73b370: sem recursos de prática (carregando ou indisponíveis), o índice não pode levar a
+// uma seção oculta. Praticar continua como destino, com uma frase de retorno, e as linhas aparecem quando chegam.
+test("V5: Praticar sem recursos é um destino visível com retorno, e volta a mostrar a prática quando ela carrega", async (t) => {
+  const page = await open(t, { width: 1440, height: 900 });
+  const held = Promise.withResolvers();
+  for (const file of ["data/aws-flashcards/references.json", "data/aws-learning/learning-index.json"])
+    await page.route(origin + prefix + file, async (route) => { await held.promise; await route.continue(); });
+  try {
+    await page.goto(libraryUrl("clf-c02/ec2"));
+    const practice = page.getByRole("region", { name: "Praticar" });
+    await practice.waitFor();
+    const empty = practice.getByText("Flashcards, simulados e desafios deste serviço aparecem aqui quando estiverem disponíveis.");
+    assert.ok(await empty.isVisible());
+    const entry = page.locator(".aws-library-editorial-index > .aws-library-reading-index").getByRole("link", { name: "Flashcards e simulados" });
+    await entry.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "aws-library-practice");
+    assert.ok(await page.locator("#aws-library-practice").isVisible());
+    held.resolve();
+    await practice.getByRole("region", { name: "Estude com Flashcards" }).waitFor();
+    await practice.getByRole("region", { name: "Simulados que incluem este tema" }).waitFor();
+    assert.equal(await empty.isVisible(), false);
+    await entry.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "aws-library-practice");
+  } finally {
+    held.resolve();
+  }
+});
