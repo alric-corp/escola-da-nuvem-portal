@@ -571,3 +571,32 @@
 .aws-library-deepen[open] summary { margin-block-end: var(--space-2); }
 .aws-library-deepen > :is(ul, p) { max-inline-size: 73ch; }
 .aws-library-deepen > ul { padding-inline-start: 1.25em; }
+
+/* AWS CAF: dois grupos de perspectivas. O verde marca as de negócio e o azul as técnicas; nome e grupo também
+   estão no texto, então a cor não é a única pista. */
+.aws-caf-group, .aws-caf-cards { --caf-accent: var(--color-success); --caf-surface: var(--success-bg); }
+:is(.aws-caf-group, .aws-caf-cards)[data-group="tecnica"] { --caf-accent: var(--color-info); --caf-surface: var(--info-bg); }
+.aws-caf-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); }
+.aws-caf-group { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3); border-block-start: 4px solid var(--caf-accent); border-radius: var(--radius-md); background: var(--caf-surface); }
+.aws-caf-group > p { color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-caf-group { container-type: inline-size; }
+.aws-caf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-caf-tile { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-block-size: 5.5rem; block-size: 100%; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-weight: 650; text-align: center; text-decoration: none; overflow-wrap: break-word; }
+.aws-caf-tile:hover { border-color: var(--caf-accent); }
+.aws-caf-tile:is(:hover, :focus-visible) span { text-decoration: underline; }
+/* Os itens da grade não herdam a margem entre itens de lista do texto corrido: todos começam na mesma linha. */
+.aws-library-detail-section :is(.aws-caf-tiles, .aws-caf-cards) > li { margin: 0; }
+.aws-caf-details { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); }
+.aws-caf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aws-caf-card { display: grid; align-content: start; gap: var(--space-2); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-inline-start: 4px solid var(--caf-accent); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-caf-card h4 { display: flex; align-items: center; gap: var(--space-2); scroll-margin-block-start: var(--space-4); }
+/* Com texto ampliado, nomes longos quebram dentro do bloco em vez de empurrar a página para o lado. */
+:is(.aws-caf-card h4, .aws-caf-tile) > span { min-inline-size: 0; overflow-wrap: break-word; hyphens: auto; }
+.aws-caf-english { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 500; }
+.aws-caf-examples-title { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-caf-card ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; font-size: var(--type-body-small); }
+/* Grupo estreito (celular ou texto ampliado): uma perspectiva por linha, com o ícone ao lado do nome. */
+@container (max-width: 22rem) {
+  .aws-caf-tiles { grid-template-columns: minmax(0, 1fr); }
+  .aws-caf-tile { display: flex; justify-content: flex-start; gap: var(--space-2); min-block-size: 44px; text-align: start; }
+}

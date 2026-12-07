@@ -193,7 +193,7 @@ export const domain1Topics = [
     summary: "Organize a transformação da empresa com perspectivas que conectam pessoas, tecnologia e resultados.",
     tasks: ["1.3"],
     explanation: [
-      "O AWS CAF ajuda uma organização a identificar capacidades que precisa desenvolver para aproveitar a nuvem. Uma capacidade combina pessoas, processos e recursos para produzir um resultado, como decidir onde investir ou controlar riscos de auditoria.",
+      "O AWS Cloud Adoption Framework (CAF) é um guia da AWS que ajuda organizações a planejar e executar a adoção da nuvem. Ele organiza o trabalho em seis perspectivas: três de negócio e três técnicas. O AWS CAF ajuda uma organização a identificar capacidades que precisa desenvolver para aproveitar a nuvem. Uma capacidade combina pessoas, processos e recursos para produzir um resultado, como decidir onde investir ou controlar riscos de auditoria.",
       "O framework propõe quatro fases iterativas. Envision prioriza resultados de negócio. Align revela lacunas e responsabilidades. Launch testa iniciativas em produção com alcance controlado. Scale amplia os pilotos que demonstraram valor. Entre os resultados possíveis estão menor risco, maior eficiência, crescimento de receita e avanços em objetivos ambientais, sociais e de governança.",
     ],
     how: [

@@ -162,7 +162,7 @@ function breadcrumbs(certification, title) {
 const iconTableRows = {
   "responsabilidade-compartilhada": [["services", "ec2"], ["services", "rds"], ["services", "lambda"], ["services", "s3"]],
   "modelos-de-nuvem": [["services", "ec2"], ["services", "elastic-beanstalk"], ["resources", "app"]],
-  "aws-caf": ["flag", "users", "check", "grid", "library", "clock"],
+  // AWS CAF: os pictogramas das perspectivas ficam no diagrama e nos cartões; a tabela não repete outro conjunto.
   "well-architected": ["clock", "library", "network", "grid", "flag", "globe"],
   "classes-do-s3": ["s3-standard", "s3-standard-ia", "s3-one-zone-ia", "s3-intelligent-tiering",
     "s3-glacier-instant-retrieval", "s3-glacier-flexible-retrieval", "s3-glacier-deep-archive", "s3-express-one-zone"].map((id) => ["resources", id]),

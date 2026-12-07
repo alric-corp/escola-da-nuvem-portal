@@ -2,6 +2,47 @@
 // fundamento; os poucos rótulos de leitura (eixos, colunas e legendas) não acrescentam afirmações técnicas.
 // Matrizes: c = cliente, a = AWS ou provedor, n = não se aplica.
 export const conceptVisuals = {
+  // As seis perspectivas do AWS CAF, agrupadas como no whitepaper: três de capacidades de negócio e três de
+  // capacidades técnicas. Explicações e exemplos no nível Cloud Practitioner, sem as capacidades corporativas detalhadas.
+  "aws-caf": {
+    type: "perspectives",
+    title: "As seis perspectivas do AWS CAF",
+    description: "Três perspectivas tratam de capacidades de negócio e três de capacidades técnicas. Elas avançam juntas durante a adoção da nuvem.",
+    groups: [
+      {
+        id: "negocio",
+        title: "Perspectivas de negócio",
+        focus: "Estratégia, pessoas e decisões",
+        perspectives: [
+          { id: "negocios", name: "Negócios", english: "Business", pictogram: "metric",
+            purpose: "Garante que os investimentos em nuvem acelerem os objetivos do negócio.",
+            examples: ["Definir os resultados esperados, como reduzir custos ou lançar produtos mais rápido.", "Priorizar quais iniciativas recebem investimento primeiro.", "Usar dados para apoiar decisões de negócio."] },
+          { id: "pessoas", name: "Pessoas", english: "People", pictogram: "users",
+            purpose: "Prepara a cultura, as equipes e as lideranças para a mudança.",
+            examples: ["Planejar capacitação e certificações em nuvem.", "Ajustar papéis e a organização das equipes.", "Comunicar a mudança e apoiar as lideranças."] },
+          { id: "governanca", name: "Governança", english: "Governance", pictogram: "rule",
+            purpose: "Coordena as iniciativas para ampliar os benefícios e reduzir os riscos.",
+            examples: ["Acompanhar custos e benefícios da nuvem.", "Gerenciar riscos, programas e projetos.", "Definir regras para o uso e a qualidade dos dados."] },
+        ],
+      },
+      {
+        id: "tecnica",
+        title: "Perspectivas técnicas",
+        focus: "Fundação, proteção e operação",
+        perspectives: [
+          { id: "plataforma", name: "Plataforma", english: "Platform", pictogram: "network",
+            purpose: "Constrói uma base de nuvem escalável, com padrões para as cargas de trabalho.",
+            examples: ["Padronizar a arquitetura e a organização das contas.", "Automatizar o provisionamento e as entregas (CI/CD).", "Modernizar aplicações para aproveitar a nuvem."] },
+          { id: "seguranca", name: "Segurança", english: "Security", pictogram: "lock",
+            purpose: "Protege dados e cargas de trabalho, preservando confidencialidade, integridade e disponibilidade.",
+            examples: ["Gerenciar identidades e permissões de acesso.", "Proteger dados com criptografia.", "Detectar ameaças e responder a incidentes."] },
+          { id: "operacoes", name: "Operações", english: "Operations", pictogram: "process",
+            purpose: "Garante que os serviços em nuvem funcionem no nível que o negócio precisa.",
+            examples: ["Monitorar desempenho e disponibilidade.", "Tratar incidentes, mudanças e atualizações.", "Planejar capacidade e continuidade."] },
+        ],
+      },
+    ],
+  },
   "responsabilidade-compartilhada": {
     type: "matrix",
     title: "Quem opera cada camada",

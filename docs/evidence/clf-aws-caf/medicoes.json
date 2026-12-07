@@ -1,0 +1,122 @@
+[
+  {
+    "name": "desktop-1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "theme": "light",
+    "horizontalScroll": false,
+    "groups": 2,
+    "tilesPerRow": 3,
+    "cards": 6,
+    "examples": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "desktop-1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "theme": "dark",
+    "horizontalScroll": false,
+    "groups": 2,
+    "tilesPerRow": 3,
+    "cards": 6,
+    "examples": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "theme": "light",
+    "horizontalScroll": false,
+    "groups": 2,
+    "tilesPerRow": 1,
+    "cards": 6,
+    "examples": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "theme": "dark",
+    "horizontalScroll": false,
+    "groups": 2,
+    "tilesPerRow": 1,
+    "cards": 6,
+    "examples": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "theme": "dark",
+    "horizontalScroll": false,
+    "groups": 2,
+    "tilesPerRow": 1,
+    "cards": 6,
+    "examples": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "rootFontSizeAfterCapture": "32px",
+    "errors": []
+  }
+]

@@ -481,3 +481,41 @@ test("Ampliar leva a descrição textual para dentro do modal, a 320 px com text
   await vpc.locator(":scope > .aws-diagram-description + dialog").waitFor({ state: "attached" });
   assert.equal(await vpc.getByRole("button", { name: /^Ampliar diagrama/ }).evaluate((node) => node === document.activeElement), true);
 });
+
+// #86: o AWS CAF mostra as seis perspectivas em dois grupos, com descrição e exemplos de cada uma, no desktop e no
+// celular com texto a 200%. Cada bloco do diagrama leva, pelo teclado, à descrição da perspectiva.
+test("AWS CAF: seis perspectivas em dois grupos, com descrição e exemplos, do desktop a 320 px com texto a 200%", async (t) => {
+  const expected = { "Perspectivas de negócio": ["Negócios", "Pessoas", "Governança"], "Perspectivas técnicas": ["Plataforma", "Segurança", "Operações"] };
+  for (const options of [{ width: 1440, height: 900 }, { width: 320, height: 844, colorScheme: "dark", zoom: 2 }]) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/fundamentos/aws-caf"));
+    const figure = page.locator(".aws-concept[data-concept='perspectives']");
+    await figure.waitFor();
+    if (options.zoom) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === "32px");
+    }
+    const groups = await figure.locator(".aws-caf-group").evaluateAll((items) => Object.fromEntries(items.map((group) =>
+      [group.querySelector("h4").textContent, [...group.querySelectorAll(".aws-caf-tile")].map((tile) => tile.textContent.trim())])));
+    assert.deepEqual(groups, expected);
+    const cards = await figure.locator(".aws-caf-card").evaluateAll((items) => items.map((card) => ({
+      name: card.querySelector("h4 > span:last-child").firstChild.textContent.trim(),
+      purpose: card.querySelector("h4 + p").textContent.length > 20,
+      examples: card.querySelectorAll("ul li").length,
+    })));
+    assert.deepEqual(cards.map(({ name }) => name), Object.values(expected).flat());
+    assert.ok(cards.every(({ purpose, examples }) => purpose && examples >= 2 && examples <= 3), JSON.stringify(cards));
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px`);
+    // No desktop, os três blocos de cada grupo ficam na mesma linha; em grupo estreito, um por linha.
+    const rows = await figure.locator(".aws-caf-group").first().locator(".aws-caf-tile").evaluateAll((tiles) =>
+      new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size);
+    assert.equal(rows, options.zoom ? 3 : 1);
+    const tile = figure.getByRole("link", { name: "Segurança", exact: true });
+    await tile.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest(".aws-caf-card")?.querySelector("h4 > span:last-child")?.firstChild.textContent.trim() === "Segurança");
+    // A tabela de perguntas centrais e participantes continua na página.
+    assert.ok(await page.getByRole("cell", { name: /Liderança de segurança e conformidade/ }).count() > 0);
+  }
+});

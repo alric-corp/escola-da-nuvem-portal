@@ -257,7 +257,7 @@ test("ilustrações conceituais preservam os textos das exibições anteriores e
     assert.match(page, /class="aws-concept"/, id);
     for (const row of topic.visual.rows ?? []) for (const cell of row) assert.ok(page.includes(cell.replaceAll("&", "&amp;")), `${id}: ${cell}`);
   }
-  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["economia-da-nuvem", "elasticidade-e-resiliencia", "infraestrutura-global", "integracao-e-eventos",
+  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "infraestrutura-global", "integracao-e-eventos",
     "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento"]);
   for (const { rows, columns, parties } of Object.values(conceptVisuals).filter(({ type }) => type === "matrix")) {
     for (const [, cells] of rows) assert.ok(cells.length === columns.length && [...cells].every((cell) => Object.hasOwn(parties, cell)));
