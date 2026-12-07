@@ -264,22 +264,37 @@ test("ilustrações conceituais preservam os textos das exibições anteriores e
   }
 });
 
-test("a ficha preserva o conteúdo editorial integral e organiza o índice pelos quatro níveis na ordem da página", () => {
+test("a ficha preserva o conteúdo editorial integral e organiza o índice em Aprender, Aprofundar e Praticar (V5, #99)", async () => {
+  const { filterAwsLibraryServices } = await import("../frontend/data/aws-library/index.js");
   for (const service of services) {
     const html = awsLibraryPage({ certification, service });
     const text = (value) => assert.ok(html.includes(String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;")), `${service.slug}: ${value}`);
     for (const value of [service.name, service.summary, service.whatIs, service.analogy, service.concreteExample, ...service.useCases,
-      ...service.commonPitfalls, ...service.aliases, service.architectureExample.scenario, service.architectureExample.result,
+      ...service.commonPitfalls, service.architectureExample.scenario, service.architectureExample.result,
       ...service.architectureExample.components, ...service.architectureExample.flow, ...(service.architectureExample.nodes ?? [])]) text(value);
+    // V5: os aliases saem do texto da ficha, mas a busca continua encontrando o serviço por cada um deles.
+    assert.doesNotMatch(html, /Palavras-chave e nomes de busca/, service.slug);
+    for (const alias of service.aliases)
+      assert.ok(filterAwsLibraryServices(certification, { query: alias }).includes(service), `${service.slug}: busca por ${alias}`);
     const index = [...html.matchAll(/data-aws-library-section="aws-library-([\w-]+)"/g)].map(([, id]) => id);
     const levels = [...html.matchAll(/class="aws-library-index-level"[^>]*>([^<]+)</g)].map(([, label]) => label);
-    assert.deepEqual(levels, ["Essencial", "Contexto", "Aprofundamento", "Continuidade"], service.slug);
+    assert.deepEqual(levels, ["Aprender", "Aprofundar", "Praticar"], service.slug);
     const hasDemos = ["ec2", "auto-scaling", "cloudwatch", "route-53", "vpc"].includes(service.slug);
-    const order = ["what-is", "use-cases", "example", "architecture", ...(hasDemos ? ["interactive"] : []), "analogy", "pitfalls", "related", "sources"];
+    const learn = ["what-is", "use-cases", "example", "architecture", ...(hasDemos ? ["interactive"] : []), "analogy"];
+    const order = [...learn, "pitfalls", "related", "sources", "practice"];
     // O índice completo (telas largas) e o índice recolhido (celular) seguem a mesma ordem da página.
     assert.deepEqual(index, [...order, ...order], service.slug);
     const sections = [...html.matchAll(/<h2 id="aws-library-([\w-]+)"/g)].map(([, id]) => id);
-    assert.deepEqual(sections.filter((id) => order.includes(id) || id === "interactive"), order, `${service.slug}: ordem das seções`);
+    assert.deepEqual(sections.filter((id) => [...learn, "further", "practice"].includes(id)), [...learn, "further", "practice"], `${service.slug}: ordem das seções`);
+    // Depois da Analogia, os blocos opcionais são recolhidos, no mesmo nível e com as âncoras antigas no resumo.
+    const deepen = html.slice(html.indexOf('<h2 id="aws-library-further"'), html.indexOf('<h2 id="aws-library-practice"'));
+    assert.deepEqual([...deepen.matchAll(/<summary id="aws-library-([\w-]+)"/g)].map(([, id]) => id), ["pitfalls", "related", "sources"], service.slug);
+    assert.doesNotMatch(deepen, /<details[^>]* open/, service.slug);
+    assert.doesNotMatch(deepen, /<details(?:(?!<\/details>).)*<details/s, `${service.slug}: sem bloco recolhido dentro de outro`);
+    // Conclusão e navegação ficam fora de qualquer bloco recolhido.
+    const tail = html.slice(html.indexOf('class="aws-service-continue"'));
+    assert.match(tail, /data-study-content="s:/);
+    assert.doesNotMatch(tail.slice(0, tail.indexOf("Voltar à categoria")), /<details/, service.slug);
   }
 });
 
@@ -299,11 +314,15 @@ test("Textract: a aplicação chama AnalyzeExpense com a referência do objeto e
 test("camadas de leitura mantêm todo o texto e deixam visível a camada essencial", () => {
   const lambda = services.find(({ slug }) => slug === "lambda");
   const html = awsLibraryPage({ certification, service: lambda });
-  const [before, deepen] = html.split('<details class="aws-library-deepen">');
-  assert.ok(deepen, "bloco de aprofundamento");
-  assert.ok(deepen.includes(lambda.commonPitfalls[0]));
-  for (const item of lambda.commonPitfalls.slice(1)) assert.ok(before.includes(item), item);
-  assert.match(before, /avalie Fargate ou EC2/);
+  // V5: as pegadinhas já ficam num bloco recolhido; a camada de aprofundamento vem por último, rotulada, sem um
+  // segundo bloco recolhível dentro dele.
+  const pitfalls = html.slice(html.indexOf('<summary id="aws-library-pitfalls"'), html.indexOf('<summary id="aws-library-related"'));
+  const [visibleFirst, labeled] = pitfalls.split('<p class="aws-library-layer-label">Aprofundar: limites de duração por modalidade</p>');
+  assert.ok(labeled, "camada de aprofundamento rotulada");
+  assert.ok(labeled.includes(lambda.commonPitfalls[0]));
+  for (const item of lambda.commonPitfalls.slice(1)) assert.ok(visibleFirst.includes(item), item);
+  assert.match(visibleFirst, /avalie Fargate ou EC2/);
+  assert.doesNotMatch(pitfalls, /aws-library-deepen/);
   const purchase = fundamentalsPage(certification, "modelos-de-compra", { query: "", domain: "" });
   const topic = fundamentals.find(({ id }) => id === "modelos-de-compra");
   const [essential, advanced] = purchase.split('<details class="aws-library-deepen">');

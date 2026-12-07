@@ -247,7 +247,7 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   await heading.waitFor();
   const compact = page.locator(".aws-library-index-compact");
   assert.equal(await compact.evaluate((node) => node.open), false);
-  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(9 seções\)$/);
+  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(10 seções\)$/);
   assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
   // O ícone fica ao lado do nome, com 56 px (#77), e o primeiro conteúdo de estudo aparece logo depois do índice.
   const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
@@ -290,6 +290,8 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   assert.ok(await link.isVisible());
   await link.click();
   await page.waitForFunction(() => document.activeElement?.id === "aws-library-pitfalls");
+  // V5: o link leva ao controle do bloco recolhido e o abre.
+  assert.equal(await page.locator("details[data-disclosure='pitfalls']").evaluate((node) => node.open), true);
   const position = await page.locator("#aws-library-pitfalls").evaluate((node) => node.getBoundingClientRect().top);
   assert.ok(position >= -1 && position < 200, String(position));
   assert.ok(await fits(page));
@@ -359,17 +361,21 @@ test("Comparar por dimensão no celular, pelo teclado; nas telas largas a tabela
     rows.filter((row) => getComputedStyle(row).display !== "none").length), total - 1);
 });
 
-test("fundamentos relacionados: seis visíveis e os demais em Mais N, com contagem", async (t) => {
+test("fundamentos relacionados: lista completa em Serviços e fundamentos relacionados, sem bloco recolhido aninhado (V5)", async (t) => {
   const page = await open(t, { width: 1280, height: 900 });
   await page.goto(libraryUrl("clf-c02/ec2"));
-  const related = page.getByRole("region", { name: "Fundamentos relacionados" });
+  const disclosure = page.locator("details[data-disclosure='related']");
+  const related = disclosure.getByRole("region", { name: "Fundamentos relacionados" });
+  await disclosure.locator("[data-aws-fundamentals-ref] li").first().waitFor({ state: "attached" });
+  assert.equal(await disclosure.evaluate((node) => node.open), false);
+  await page.locator("summary#aws-library-related").click();
   await related.waitFor();
-  assert.equal(await related.locator(":scope > ul > li").count(), 6);
-  const more = related.locator("details.aws-library-more-links");
-  const hidden = await more.locator("li").count();
-  assert.match(await more.locator("summary").innerText(), new RegExp(`^Mais ${hidden} fundamentos relacionados$`));
-  await more.locator("summary").click();
-  assert.ok(await more.locator("li").first().isVisible());
+  const { fundamentalsForService } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  const expected = fundamentalsForService("ec2").map(({ title }) => title);
+  assert.ok(expected.length > 6, "a EC2 tem mais fundamentos que o antigo limite visível");
+  assert.deepEqual((await related.locator("li a").allTextContents()).map((text) => text.replace("→", "").trim()), expected);
+  assert.equal(await disclosure.locator("details").count(), 0);
+  assert.ok(await disclosure.getByRole("region", { name: "Serviços relacionados" }).getByRole("link").first().isVisible());
 });
 
 // #77: o refinamento do catálogo não muda a escala dos ícones didáticos. As medidas são as da main 9ce5cc9:

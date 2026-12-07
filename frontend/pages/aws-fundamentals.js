@@ -241,14 +241,12 @@ function topicNavigation(certification, topic) {
   </nav>`;
 }
 
-// Seis fundamentos ficam visíveis; os demais seguem em "Mais N", com a contagem no rótulo (achado A-23).
-const visibleFoundations = 6;
+// Usado só pela ficha de serviço, dentro do bloco recolhido "Serviços e fundamentos relacionados": a lista vem inteira,
+// sem um segundo bloco recolhível para os excedentes.
 export function renderRelatedFundamentals(certification, slug) {
   const topics = fundamentalsForService(slug).map((topic) => ({ title: topic.title, path: foundationPath(certification, topic.id) }));
   if (!topics.length) return "";
-  const rest = topics.slice(visibleFoundations);
-  return section("related-foundations", "Fundamentos relacionados", sectionLinks(topics.slice(0, visibleFoundations)) + (rest.length
-    ? `<details class="aws-library-more-links"><summary>Mais ${rest.length} ${rest.length === 1 ? "fundamento relacionado" : "fundamentos relacionados"}</summary>${sectionLinks(rest)}</details>` : ""));
+  return `<section aria-labelledby="aws-library-related-foundations"><h3 id="aws-library-related-foundations">Fundamentos relacionados</h3>${sectionLinks(topics)}</section>`;
 }
 
 function detail(certification, topic, comparator, startPathReading) {

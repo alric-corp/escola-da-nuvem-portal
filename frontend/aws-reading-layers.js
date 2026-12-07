@@ -7,12 +7,13 @@ const split = (items, layer) => {
 };
 const deepen = (layer, body) => `<details class="aws-library-deepen"><summary>Aprofundar: ${e(layer.label)}</summary>${body}</details>`;
 
-/** Lista com a camada essencial visível e o aprofundamento em bloco nativo recolhível. */
-export function layeredList(reference, field, items) {
+/** Lista com a camada essencial primeiro e a de aprofundamento por último, com o rótulo da camada. Não usa bloco
+ * recolhível porque a lista já fica dentro de um bloco recolhido da ficha (sem acordeão dentro de acordeão). */
+export function labeledLayerList(reference, field, items) {
   const layer = readingLayers[reference]?.[field];
   const [essential, advanced] = split(items, layer);
   const list = (values) => `<ul>${values.map((value) => `<li>${e(value)}</li>`).join("")}</ul>`;
-  return list(essential) + (advanced.length ? deepen(layer, list(advanced)) : "");
+  return list(essential) + (advanced.length ? `<p class="aws-library-layer-label">Aprofundar: ${e(layer.label)}</p>${list(advanced)}` : "");
 }
 
 /** Bloco inteiro como aprofundamento, quando repete em outra forma o que já está visível. */

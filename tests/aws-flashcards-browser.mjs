@@ -534,7 +534,8 @@ test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (
     await flow.waitFor();
     const original = await flow.elementHandle();
     pending.resolve();
-    await page.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
+    // V5: os fundamentos relacionados chegam dentro do bloco recolhido de Aprofundar.
+    await page.locator("#aws-library-related-foundations").waitFor({ state: "attached" });
     await page.getByRole("heading", { name: "Estude com Flashcards", exact: true }).waitFor();
     const rows = await original.evaluate((node) => ({
       mounted: node.isConnected, positions: [...node.children].map((step) => step.getBoundingClientRect().top),

@@ -1874,8 +1874,9 @@ document.addEventListener("click", (event) => {
     const target = document.getElementById(sectionLink.dataset.awsLibrarySection || sectionLink.dataset.awsCompareSection || sectionLink.hash.slice(1));
     if (target) {
       event.preventDefault();
-      if (target.matches("summary")) target.parentElement.open = true;
-      else target.tabIndex = -1;
+      // Um alvo dentro de conteúdo recolhido abre antes o bloco (ou blocos) que o contém.
+      for (let details = target.parentElement?.closest("details"); details; details = details.parentElement?.closest("details")) details.open = true;
+      if (!target.matches("summary")) target.tabIndex = -1;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "start" });
       return;
