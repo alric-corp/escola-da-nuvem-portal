@@ -233,7 +233,9 @@ class GitHubAdapterTests(unittest.TestCase):
 
 # ---------------------------------------------------------------- simulador do deploy-frontend.yml
 
-EXPRESSION = re.compile(r"\$\{\{ (inputs|vars|secrets|github|steps\.gate\.outputs|needs\.gate\.outputs)\.([\w-]+) \}\}")
+EXPRESSION = re.compile(r"\$\{\{ (inputs|vars|secrets|github|steps\.gate\.outputs|needs\.gate\.outputs|steps\.need\.outputs)\.([\w-]+) \}\}")
+# Selective CD: o publish também exige que o build não tenha comprovado NO_DEPLOY.
+NEED_SUFFIX = " && needs.build.outputs.publish != 'false'"
 OPERATION_IS = re.compile(r"needs\.gate\.outputs\.operation == '(\w+)'")
 GATE_STEP = re.compile(r"python3 -B \.github/scripts/check-deploy-gate\.py --stage (repository|environment)")
 AUTOMATIC = "automático"            # push integrado na main: sem inputs
@@ -267,7 +269,8 @@ class Run:
                                                                                       "CLOUDFRONT_DISTRIBUTION_ID", "PUBLIC_ORIGIN",
                                                                                       "FRONTEND_CONFIG_JSON")}}
         self.context = {"inputs": self.inputs, "vars": self.vars, "secrets": {}, "github": {"token": TOKEN, "run_id": "1", "run_attempt": "1"},
-                        "steps.gate.outputs": {}, "needs.gate.outputs": {}}
+                        "steps.gate.outputs": {}, "needs.gate.outputs": {}, "steps.need.outputs": {}, "needs.build.outputs": {}}
+        self.publish = "true"  # output simulado da decisão do build (Selective CD)
         self.runner = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": SHA,
                        "GITHUB_REPOSITORY": REPO, "GITHUB_ACTOR": "operador"}
         if operation != AUTOMATIC:
@@ -293,6 +296,10 @@ class Run:
         """Condição de job ou de passo: alternativas `needs.gate.outputs.operation == 'x'`, com always() opcional."""
         if not condition or condition == "always()":
             return True
+        if condition.endswith(NEED_SUFFIX) and condition.startswith("("):
+            if self.context["needs.build.outputs"].get("publish") == "false":
+                return False
+            condition = condition[1:-len(NEED_SUFFIX) - 1]
         condition = condition[len("always() && "):] if condition.startswith("always() && ") else condition
         options = [OPERATION_IS.fullmatch(part.strip()) for part in condition.split("||")]
         assert all(options), f"condição fora do que o simulador entende: {condition}"
@@ -320,6 +327,9 @@ class Run:
             executed.append(label)
         if name == "gate":
             self.context["needs.gate.outputs"] = {k: self.resolve(v) for k, v in job.get("outputs", {}).items()}
+        if name == "build":
+            self.context["steps.need.outputs"] = {"publish": self.publish}
+            self.context["needs.build.outputs"] = {"publish": self.resolve(job["outputs"]["publish"])}
         return True, executed, ""
 
 
@@ -381,7 +391,7 @@ class WorkflowWindowTests(unittest.TestCase):
         results = self.run_operation(AUTOMATIC)
         self.assertTrue(all(ok for _, ok, _, _ in results))
         self.assertEqual(self.outputs, {"operation": "deploy", "source": "main", "expected-main-sha": SHA,
-                                       "approved-release-id": "", "approved-manifest-sha256": ""})
+                                       "approved-release-id": "", "approved-manifest-sha256": "", "certification": "FULL_CI"})
 
     def test_automatic_run_with_red_ci_reaches_no_environment_job(self):
         for label, event in (("push de exclusão", ci_run_event(deleted=True)), ("push de outra branch", ci_run_event(ref="refs/heads/feature"))):

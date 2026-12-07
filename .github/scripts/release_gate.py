@@ -44,7 +44,7 @@ def run_parameters(env: dict, event) -> tuple:
     return ("deploy", "main", expected if isinstance(expected, str) else ""), problems
 
 
-def repository_problems(env: dict, github_get, event=None) -> list:
+def repository_problems(env: dict, github_get, event=None, evidence=None) -> list:
     """github_get(path) -> (status, objeto JSON); event: payload original do push. Nenhuma decisão depende de entrada
     não validada."""
     (operation, source, expected), problems = run_parameters(env, event)
@@ -83,7 +83,7 @@ def repository_problems(env: dict, github_get, event=None) -> list:
     env = dict(env, EXPECTED_MAIN_SHA=expected)
     problems += main_head_problems(env, github_get)
     repo = env["GITHUB_REPOSITORY"]
-    problems += pr_approval_problems(env, github_get)
+    problems += pr_approval_problems(env, github_get, evidence)
     problems += environment_protection_problems(repo, github_get)
     return problems
 
