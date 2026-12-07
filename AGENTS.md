@@ -16,4 +16,4 @@ refletir o histórico real publicado na branch padrão.
 
 ## AI Operations
 
-O protocolo da central está em [docs/ai-operations/README.md](docs/ai-operations/README.md). Toda operação deve consultar a issue correspondente, registrar handoff nela e não publicar dados sensíveis (logs completos, tokens, credenciais, dados de alunos, notas, states ou segredos).
+O protocolo da central está em [docs/ai-operations/README.md](docs/ai-operations/README.md), inclusive os status válidos do Project. Toda operação deve lê-lo na `main` vigente antes de alterar campos do Project, consultar a issue correspondente, registrar handoff nela e não publicar dados sensíveis (logs completos, tokens, credenciais, dados de alunos, notas, states ou segredos).

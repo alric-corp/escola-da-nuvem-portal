@@ -30,7 +30,9 @@ O campo **Agent** do Project indica responsabilidade operacional pela entrega. E
 
 ## Campos e visualizações
 
-- **Status:** Backlog, Ready, In Progress, Review, Blocked, Ready to Merge, Deploying, Done.
+- **Status:** Backlog, Ready, In Progress, Review, Blocked, Done (decisão do Owner, 07/12/2026: Ready to Merge e Deploying foram removidos).
+  - **Review** cobre tudo entre a entrega do SHA e o aceite: revisão independente, CI, merge, publicação (deploy ou release) e aceite. A etapa em curso vai no handoff da issue, não em outro status.
+  - **Done** só com a [Definition of Done](#definition-of-done) cumprida. Merge ou deploy, sozinhos, não movem o item para Done.
 - **Priority:** P0 -- Crítico, P1 -- Alto, P2 -- Médio, P3 -- Baixo ou experimental.
 - **Agent:** Owner, ChatGPT, Codex OP 1, Codex OP 2, Codex OP 3, Codex OP 4, Codex OP 5, Claude Chat, Claude Code OP 1, Argon OP 1, Kiro.
 - **Area:** Product, UI/UX, Biblioteca AWS, Fundamentos, Comparador, Simulados, Flashcards, Jornada, Desafios, Animações, Learning Science, Acessibilidade, Sincronização, Backend, Infraestrutura, Segurança, Engineering Quality, Release Management.
