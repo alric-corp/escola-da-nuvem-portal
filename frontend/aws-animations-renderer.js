@@ -192,6 +192,10 @@ function renderLegend(sequence, visual) {
   </ul>`;
 }
 
+function addressText(text) {
+  return e(text).replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g, '<code class="aws-anim-address">$&</code>');
+}
+
 function renderTelemetryWidgets(visual) {
   const blocks = [];
 
@@ -211,15 +215,15 @@ function renderTelemetryWidgets(visual) {
 
   if (visual.packetInspector) {
     const { stage, sourceIp, translatedIp, destIp, status, note } = visual.packetInspector;
-    blocks.push(`<section class="aws-anim-widget" aria-label="Inspeção de endereços IP">
+    blocks.push(`<section class="aws-anim-widget aws-anim-ip-widget" aria-label="Inspeção de endereços IP">
       <h4 class="aws-anim-widget-title">Cabeçalho IP na etapa · ${e(stage)}</h4>
       <dl class="aws-anim-ip-grid">
-        <div><dt>IP de origem</dt><dd><code>${e(sourceIp)}</code></dd></div>
-        ${translatedIp ? `<div><dt>Após tradução / mapeamento</dt><dd><code>${e(translatedIp)}</code></dd></div>` : ""}
-        <div><dt>IP de destino</dt><dd><code>${e(destIp)}</code></dd></div>
-        <div><dt>Situação</dt><dd>${e(status)}</dd></div>
+        <div><dt>IP de origem</dt><dd>${addressText(sourceIp)}</dd></div>
+        ${translatedIp ? `<div><dt>Após tradução / mapeamento</dt><dd>${addressText(translatedIp)}</dd></div>` : ""}
+        <div><dt>IP de destino</dt><dd>${addressText(destIp)}</dd></div>
+        <div><dt>Situação</dt><dd>${addressText(status)}</dd></div>
       </dl>
-      ${note ? `<p class="aws-anim-widget-note">${e(note)}</p>` : ""}
+      ${note ? `<p class="aws-anim-widget-note">${addressText(note)}</p>` : ""}
     </section>`);
   }
 
@@ -230,7 +234,7 @@ function renderTelemetryWidgets(visual) {
       <dl class="aws-anim-ip-grid">
         <div><dt>Cache do resolvedor</dt><dd>${e(cacheState)}</dd></div>
         <div><dt>TTL ilustrativo</dt><dd>${e(ttlLabel)}</dd></div>
-        <div><dt>Resposta DNS</dt><dd><code>${e(returnedIp)}</code></dd></div>
+        <div><dt>Resposta DNS</dt><dd>${addressText(returnedIp)}</dd></div>
         <div><dt>Destino efetivo</dt><dd>${e(targetLabel)}</dd></div>
       </dl>
       ${note ? `<p class="aws-anim-widget-note">${e(note)}</p>` : ""}
@@ -335,10 +339,11 @@ function renderStaticView(model, sequence) {
   </div>`;
 }
 
-export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
+export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, confirmingRestart = false, restarted = false } = {}) {
   const { model, sequence, stepIndex, stepCount, step, playing, speed, viewMode, visual, outcome, validationError, reducedMotion } = snapshot;
   const [w, h] = sequence.topology.viewBox;
   const markerPrefix = `aws-anim-arrow-${model.id}-${sequence.id}`;
+  const restartId = e(`aws-anim-restart-${model.id}`);
 
   const sequenceSwitcher = model.sequences?.length > 1
     ? `<div class="aws-anim-sequences" role="group" aria-label="Cenários desta demonstração">
@@ -353,7 +358,7 @@ export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
       </button>
       <button type="button" class="button secondary" data-anim-cmd="prev-step"${stepIndex === 0 ? " disabled" : ""}>Etapa anterior</button>
       <button type="button" class="button secondary" data-anim-cmd="next-step"${stepIndex >= stepCount - 1 ? " disabled" : ""}>Próxima etapa</button>
-      <button type="button" class="button secondary" data-anim-cmd="restart">Reiniciar</button>
+      <button type="button" class="button secondary" data-anim-cmd="restart" aria-expanded="${confirmingRestart}"${confirmingRestart ? ` aria-controls="${restartId}"` : ""}>Reiniciar</button>
     </div>`}
     <div class="aws-anim-transport-meta">
       ${viewMode === "static" ? "" : `<label class="aws-anim-speed-label">
@@ -366,6 +371,15 @@ export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
         ${viewMode === "static" ? "Voltar à simulação" : "Visualização estática"}
       </button>
     </div>
+    ${confirmingRestart ? `<div class="aws-anim-restart-confirmation" id="${restartId}" role="group" aria-labelledby="${restartId}-title">
+      <p id="${restartId}-title"><strong>Reiniciar cenário?</strong></p>
+      <p id="${restartId}-description">As condições que você alterou voltarão aos valores iniciais.</p>
+      <div class="aws-anim-restart-actions">
+        <button type="button" class="button secondary" data-anim-cmd="cancel-restart" aria-describedby="${restartId}-description">Manter configuração</button>
+        <button type="button" class="button primary" data-anim-cmd="confirm-restart">Confirmar reinício</button>
+      </div>
+    </div>` : ""}
+    ${restarted ? '<div class="aws-anim-outcome aws-anim-restart-note"><p><strong>Reinício concluído.</strong> Etapa 1, em pausa.</p></div>' : ""}
   </div>`;
 
   const stepProgressNav = `<div class="aws-anim-progress">
@@ -384,9 +398,9 @@ export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
   </div>`;
 
   const alertsMarkup = `
-    ${validationError ? `<p class="aws-anim-alert" data-tone="danger" role="alert"><strong>Ação indisponível:</strong> ${e(validationError)}</p>` : ""}
+    ${validationError ? `<p class="aws-anim-alert" data-tone="danger" role="alert"><strong>Ação indisponível:</strong> ${addressText(validationError)}</p>` : ""}
     ${outcome ? `<div class="aws-anim-outcome" data-tone="${e(outcome.tone || "info")}">
-      <p><strong>${e(outcome.title)}:</strong> ${e(outcome.detail)}</p>
+      <p><strong>${e(outcome.title)}:</strong> ${addressText(outcome.detail)}</p>
     </div>` : ""}`;
 
   const stageMarkup = viewMode === "static"
@@ -420,15 +434,15 @@ export function renderWorkbenchBodyMarkup(snapshot, scenarioEvent = null) {
         <div class="aws-anim-step-grid">
           <div>
             <h4>O que está acontecendo</h4>
-            <p>${e(visual.happeningOverride || step.happening)}</p>
+            <p>${addressText(visual.happeningOverride || step.happening)}</p>
           </div>
           <div>
             <h4>Observação guiada</h4>
-            <p>${e(visual.observationOverride || step.guidedObservation)}</p>
+            <p>${addressText(visual.observationOverride || step.guidedObservation)}</p>
           </div>
           <div>
             <h4>Por que isso acontece</h4>
-            <p>${e(visual.resultOverride || step.resultExplanation)}</p>
+            <p>${addressText(visual.resultOverride || step.resultExplanation)}</p>
           </div>
         </div>
       </section>

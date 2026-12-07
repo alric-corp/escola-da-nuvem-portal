@@ -61,7 +61,7 @@ function deriveNatVisual({ stepIndex, params }) {
     inspector = {
       stage: "Tentativa externa não solicitada",
       sourceIp: "203.0.113.99 (cliente externo)",
-      translatedIp: "Nenhuma tradução reversa correspondente na tabela de estado do NAT",
+      translatedIp: "A tabela de estado do NAT não tem registro de tradução reversa para esse pacote",
       destIp: "198.51.100.42 (Elastic IP do NAT Gateway)",
       status: "✕ Bloqueado no NAT Gateway (conexão iniciada de fora)",
       note: "Diferença essencial: a resposta da Etapa 6 pertencia a uma conexão iniciada pela instância privada; já esta tentativa nova não possui sessão prévia e não chega a 10.0.2.25.",
@@ -140,7 +140,7 @@ function deriveNatVisual({ stepIndex, params }) {
       sourceIp: "10.0.2.25 (EC2 privada)",
       translatedIp: "Elastic IP 198.51.100.42 associado ao Public NAT Gateway",
       destIp: "203.0.113.50",
-      status: "✓ NAT Gateway e rotas pública/privada configurados",
+      status: "✓ NAT Gateway e rotas pública e privada configurados",
       note: "Observe as duas tabelas de rotas abaixo: a privada aponta para o NAT Gateway e a pública aponta para o Internet Gateway.",
     };
   }
@@ -323,6 +323,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
     ],
   },
   initialParams: stepPreset(0),
+  configurationParams: ["natConfigured", "privateRoute", "publicRoute"],
   applyStepParams(stepIndex) {
     return stepPreset(stepIndex);
   },
@@ -424,7 +425,6 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
     { id: "out", type: "button", event: "send-outbound", label: "Enviar requisição de saída", variant: "primary" },
     { id: "resp", type: "button", event: "observe-response", label: "Observar resposta" },
     { id: "unsol", type: "button", event: "simulate-unsolicited", label: "Simular entrada não solicitada" },
-    { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar" },
   ],
   animations: {
     natPrivateIp: "10.0.1.10",
@@ -437,7 +437,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       return {
         valid: true,
         stepIndex: 0,
-        stepProgress: 0.5,
+        stepProgress: 0,
         params: stepPreset(0),
         outcome: {
           tone: "info",

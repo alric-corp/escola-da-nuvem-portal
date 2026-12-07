@@ -243,6 +243,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     ],
   },
   initialParams: stepPreset(0),
+  configurationParams: ["min", "desired", "max", "demand"],
   applyStepParams(stepIndex, params) {
     if (!params.interactive) return stepPreset(stepIndex);
     // As etapas guiadas usam um exemplo fixo até a primeira interação. Depois, avançar conserva os limites escolhidos.
@@ -379,7 +380,6 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     { id: "desired", type: "stepper", param: "desired", label: "Desejada", decrementEvent: "desired-dec", incrementEvent: "desired-inc" },
     { id: "max", type: "stepper", param: "max", label: "Máxima", decrementEvent: "max-dec", incrementEvent: "max-inc" },
     { id: "finish-prov", type: "button", event: "complete-provisioning", label: "Efetivar InService" },
-    { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar" },
   ],
   animations: {
     lifecycleStates: ["Pending", "Inicializando", "Aguardando verificações", "InService · Destino saudável", "Em retirada (deregistration)"],
@@ -392,7 +392,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
       return {
         valid: true,
         stepIndex: 0,
-        stepProgress: 0.5,
+        stepProgress: 0,
         params: stepPreset(0),
         outcome: {
           tone: "info",

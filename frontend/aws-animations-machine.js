@@ -35,6 +35,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       reducedMotion: preserved.reducedMotion,
       viewMode: preserved.viewMode,
       params: syncedParams,
+      changedConfiguration: [],
       outcome: null,
       validationError: null,
       revision: 0,
@@ -56,6 +57,17 @@ export function createAnimationMachine(rawModel, options = {}) {
     const seq = currentSequence();
     const cloned = cloneParams(baseParams);
     return seq.applyStepParams ? seq.applyStepParams(stepIndex, cloned) : cloned;
+  }
+
+  function retainedConfiguration(params) {
+    return state.changedConfiguration.filter((key) => Object.is(state.params[key], params[key]));
+  }
+
+  function changedConfiguration(seq, params) {
+    const initial = syncStepParams(0, seq.initialParams);
+    // As etapas guiadas também mudam parâmetros. Só uma interação pode criar uma alteração a preservar.
+    return (seq.configurationParams ?? []).filter((key) => !Object.is(initial[key], params[key])
+      && (state.changedConfiguration.includes(key) || !Object.is(state.params[key], params[key])));
   }
 
   function getSnapshot() {
@@ -89,6 +101,7 @@ export function createAnimationMachine(rawModel, options = {}) {
       reducedMotion: state.reducedMotion,
       viewMode: state.viewMode,
       params: cloneParams(state.params),
+      hasConfigurationChanges: state.changedConfiguration.length > 0,
       outcome: state.outcome ? { ...state.outcome } : null,
       validationError: state.validationError,
       visual,
@@ -106,6 +119,7 @@ export function createAnimationMachine(rawModel, options = {}) {
         stepIndex: 0,
         stepProgress: 0,
         params: syncStepParams(0, seq.initialParams),
+        changedConfiguration: [],
         outcome: null,
         validationError: null,
       };
@@ -137,13 +151,15 @@ export function createAnimationMachine(rawModel, options = {}) {
   function goToStep(targetIndex) {
     const seq = currentSequence();
     const index = Math.max(0, Math.min(seq.steps.length - 1, Math.trunc(Number(targetIndex) || 0)));
+    const params = syncStepParams(index, state.params);
     state = {
       ...state,
       playing: false,
       stepIndex: index,
       stepProgress: 0,
       hasPlaybackFrame: false,
-      params: syncStepParams(index, state.params),
+      params,
+      changedConfiguration: retainedConfiguration(params),
       outcome: null,
       validationError: null,
     };
@@ -240,6 +256,7 @@ export function createAnimationMachine(rawModel, options = {}) {
     const nextStepIndex = typeof result.stepIndex === "number"
       ? Math.max(0, Math.min(seq.steps.length - 1, result.stepIndex))
       : state.stepIndex;
+    const params = cloneParams(result.params ?? state.params);
 
     state = {
       ...state,
@@ -247,7 +264,8 @@ export function createAnimationMachine(rawModel, options = {}) {
       stepIndex: nextStepIndex,
       stepProgress: result.stepProgress ?? 0.55,
       hasPlaybackFrame: false,
-      params: cloneParams(result.params ?? state.params),
+      params,
+      changedConfiguration: changedConfiguration(seq, params),
       outcome: result.outcome || null,
       validationError: null,
     };
@@ -272,11 +290,13 @@ export function createAnimationMachine(rawModel, options = {}) {
 
     if (state.stepIndex < seq.steps.length - 1) {
       const nextIdx = state.stepIndex + 1;
+      const params = syncStepParams(nextIdx, state.params);
       state = {
         ...state,
         stepIndex: nextIdx,
         stepProgress: 0,
-        params: syncStepParams(nextIdx, state.params),
+        params,
+        changedConfiguration: retainedConfiguration(params),
         outcome: null,
         validationError: null,
       };

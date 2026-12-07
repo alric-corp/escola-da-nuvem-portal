@@ -221,6 +221,36 @@
   min-inline-size: 0;
 }
 
+.aws-anim-restart-confirmation,
+.aws-anim-restart-note {
+  flex: 0 0 100%;
+  min-inline-size: 0;
+}
+
+.aws-anim-restart-confirmation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.aws-anim-restart-confirmation p {
+  margin: 0;
+}
+
+.aws-anim-restart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.aws-anim-transport :is(.aws-anim-restart-confirmation, .aws-anim-restart-note, .aws-anim-restart-actions .button) {
+  overflow-wrap: break-word;
+}
+
 .aws-anim-speed-label {
   display: inline-flex;
   flex-wrap: wrap;
@@ -742,6 +772,14 @@
   word-break: break-word;
 }
 
+.aws-anim-workbench .aws-anim-address {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .aws-anim-route-table :is(th, td, code) {
   overflow-wrap: normal;
   word-break: normal;
@@ -819,6 +857,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-3);
+  min-inline-size: 0;
 }
 
 .aws-anim-step-panel h4,
@@ -838,10 +877,39 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-inline-size: 0;
 }
 
 .aws-anim-scenario-controls > :is(.aws-anim-alert, .aws-anim-outcome) {
   flex: 0 0 100%;
+}
+
+[data-aws-anim-workbench="vpc-nat-gateway"] :is(.aws-anim-step-panel, .aws-anim-experiment,
+    .aws-anim-ip-widget, .aws-anim-ip-grid dd, .aws-anim-scenario-controls .button) {
+  overflow-wrap: break-word;
+}
+
+@container (max-width: 20rem) {
+  [data-aws-anim-workbench="vpc-nat-gateway"] :is(.aws-anim-step-panel, .aws-anim-experiment,
+      .aws-anim-ip-widget, .aws-anim-transport, .aws-anim-alert, .aws-anim-outcome, .aws-anim-restart-confirmation) {
+    padding-inline: var(--space-1);
+  }
+
+  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-widget {
+    padding-inline: 0;
+    border-inline-width: 0;
+  }
+
+  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-grid > div {
+    padding-inline: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: transparent;
+  }
 }
 
 .aws-anim-stepper {
@@ -972,6 +1040,7 @@
   .aws-anim-route-widget {
     padding-inline: var(--space-1);
   }
+  .aws-anim-workbench[data-aws-anim-workbench="vpc-nat-gateway"],
   .aws-anim-workbench:has([data-anim-static-equivalent]) {
     padding-inline: 4px;
   }
