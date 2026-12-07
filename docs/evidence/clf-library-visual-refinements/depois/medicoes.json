@@ -1,0 +1,884 @@
+[
+  {
+    "name": "catalogo-2560",
+    "viewport": [
+      2560,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 2560,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 1720,
+      "gridWidth": 1720,
+      "columns": 6,
+      "cardWidth": [
+        277,
+        277
+      ],
+      "cardHeight": 184,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1022,
+      "pageHeight": 1585
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1920",
+    "viewport": [
+      1920,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1920,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 1572,
+      "gridWidth": 1572,
+      "columns": 6,
+      "cardWidth": [
+        252,
+        252
+      ],
+      "cardHeight": 206,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1088,
+      "pageHeight": 1651
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1440",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1440,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 1115,
+      "gridWidth": 1115,
+      "columns": 3,
+      "cardWidth": [
+        364,
+        364
+      ],
+      "cardHeight": 181,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1589,
+      "pageHeight": 2152
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1280",
+    "viewport": [
+      1280,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1280,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 964,
+      "gridWidth": 964,
+      "columns": 3,
+      "cardWidth": [
+        313,
+        313
+      ],
+      "cardHeight": 184,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1611,
+      "pageHeight": 2174
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1024",
+    "viewport": [
+      1024,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1024,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 764,
+      "gridWidth": 764,
+      "columns": 2,
+      "cardWidth": [
+        376,
+        376
+      ],
+      "cardHeight": 179,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 2154,
+      "pageHeight": 2717
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-768",
+    "viewport": [
+      768,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 768,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 508,
+      "gridWidth": 508,
+      "columns": 2,
+      "cardWidth": [
+        248,
+        248
+      ],
+      "cardHeight": 201,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 124,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 2404,
+      "pageHeight": 3085
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-430",
+    "viewport": [
+      430,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 430,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 390,
+      "gridWidth": 390,
+      "columns": 1,
+      "cardWidth": [
+        390,
+        390
+      ],
+      "cardHeight": 122,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 2985,
+      "pageHeight": 3699
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-390",
+    "viewport": [
+      390,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 390,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 360,
+      "gridWidth": 360,
+      "columns": 1,
+      "cardWidth": [
+        360,
+        360
+      ],
+      "cardHeight": 126,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 3052,
+      "pageHeight": 3856
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-360",
+    "viewport": [
+      360,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 360,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 330,
+      "gridWidth": 330,
+      "columns": 1,
+      "cardWidth": [
+        330,
+        330
+      ],
+      "cardHeight": 134,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 3206,
+      "pageHeight": 4010
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-320",
+    "viewport": [
+      320,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 320,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 290,
+      "gridWidth": 290,
+      "columns": 1,
+      "cardWidth": [
+        290,
+        290
+      ],
+      "cardHeight": 156,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 3626,
+      "pageHeight": 4428
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1440,
+      "rootFontSize": "16px",
+      "theme": "dark",
+      "catalogWidth": 1115,
+      "gridWidth": 1115,
+      "columns": 3,
+      "cardWidth": [
+        364,
+        364
+      ],
+      "cardHeight": 181,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1589,
+      "pageHeight": 2152
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 390,
+      "rootFontSize": "16px",
+      "theme": "dark",
+      "catalogWidth": 360,
+      "gridWidth": 360,
+      "columns": 1,
+      "cardWidth": [
+        360,
+        360
+      ],
+      "cardHeight": 126,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 3052,
+      "pageHeight": 3856
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1440-escuro-explicito",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "dark",
+    "rootFontSize": "16px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1440,
+      "rootFontSize": "16px",
+      "theme": "dark",
+      "catalogWidth": 1115,
+      "gridWidth": 1115,
+      "columns": 3,
+      "cardWidth": [
+        364,
+        364
+      ],
+      "cardHeight": 181,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1589,
+      "pageHeight": 2152
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-1440-texto-200",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "32px",
+    "errors": [],
+    "catalog": {
+      "viewport": 1440,
+      "rootFontSize": "32px",
+      "theme": "light",
+      "catalogWidth": 824,
+      "gridWidth": 824,
+      "columns": 1,
+      "cardWidth": [
+        824,
+        824
+      ],
+      "cardHeight": 232,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 291,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 5528,
+      "pageHeight": 6774
+    },
+    "rootFontSizeAfterCapture": "32px"
+  },
+  {
+    "name": "catalogo-320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "32px",
+    "errors": [],
+    "catalog": {
+      "viewport": 320,
+      "rootFontSize": "32px",
+      "theme": "dark",
+      "catalogWidth": 290,
+      "gridWidth": 290,
+      "columns": 1,
+      "cardWidth": [
+        290,
+        290
+      ],
+      "cardHeight": 440,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 495,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 10077,
+      "pageHeight": 12002
+    },
+    "rootFontSizeAfterCapture": "32px"
+  },
+  {
+    "name": "catalogo-320-texto-200-areas-abertas",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "32px",
+    "errors": [],
+    "catalog": {
+      "viewport": 320,
+      "rootFontSize": "32px",
+      "theme": "dark",
+      "catalogWidth": 290,
+      "gridWidth": 290,
+      "columns": 1,
+      "cardWidth": [
+        290,
+        290
+      ],
+      "cardHeight": 440,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 495,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 10077,
+      "pageHeight": 12330
+    },
+    "rootFontSizeAfterCapture": "32px"
+  },
+  {
+    "name": "catalogo-1440-foco-teclado",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "focusReached": true,
+    "focusRing": {
+      "visible": true,
+      "width": "3px",
+      "unobscured": true
+    },
+    "catalog": {
+      "viewport": 1440,
+      "rootFontSize": "16px",
+      "theme": "light",
+      "catalogWidth": 1115,
+      "gridWidth": 1115,
+      "columns": 3,
+      "cardWidth": [
+        364,
+        364
+      ],
+      "cardHeight": 181,
+      "layout": "empilhado",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 76,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 1589,
+      "pageHeight": 2152
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "catalogo-390-foco-teclado",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "focusReached": true,
+    "focusRing": {
+      "visible": true,
+      "width": "3px",
+      "unobscured": true
+    },
+    "catalog": {
+      "viewport": 390,
+      "rootFontSize": "16px",
+      "theme": "dark",
+      "catalogWidth": 360,
+      "gridWidth": 360,
+      "columns": 1,
+      "cardWidth": [
+        360,
+        360
+      ],
+      "cardHeight": 126,
+      "layout": "horizontal",
+      "categoryIcons": "48",
+      "securityIcon": "56",
+      "securityFullWidth": true,
+      "securityLast": true,
+      "startAboveGrid": true,
+      "startHeight": 172,
+      "brokenWords": [],
+      "overlaps": 0,
+      "horizontalScroll": false,
+      "catalogHeight": 3052,
+      "pageHeight": 3856
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "busca-1440",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "rows": {
+      "services": {
+        "rows": 8,
+        "icon": "44",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "foundations": {
+        "rows": 2,
+        "icon": "",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "comparisons": {
+        "rows": 3,
+        "icon": "",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "busca-390-foco-teclado",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "focusReached": true,
+    "focusRing": {
+      "visible": true,
+      "width": "3px",
+      "unobscured": true
+    },
+    "rows": {
+      "services": {
+        "rows": 8,
+        "icon": "44",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "foundations": {
+        "rows": 2,
+        "icon": "",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "comparisons": {
+        "rows": 3,
+        "icon": "",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "categoria-armazenamento-390",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "rows": {
+      "services": {
+        "rows": 8,
+        "icon": "48",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "foundations": null,
+      "comparisons": null,
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "servicos-a-z-1440",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "rows": {
+      "services": {
+        "rows": 24,
+        "icon": "48",
+        "titleOverSummary": true,
+        "title": "16",
+        "summary": "15",
+        "summaryReadAsText": true
+      },
+      "foundations": null,
+      "comparisons": null,
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "ficha-ec2-390",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "header": {
+      "icon": 56,
+      "sideBySide": true,
+      "whatIsTop": 599
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "ficha-ec2-1440",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "header": {
+      "icon": 64,
+      "sideBySide": true,
+      "whatIsTop": 485
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "ampliado-vpc-1440",
+    "viewport": [
+      1440,
+      900
+    ],
+    "colorScheme": "light",
+    "appearance": "Sistema",
+    "rootFontSize": "16px",
+    "errors": [],
+    "dialog": {
+      "descriptionInside": true,
+      "descriptions": 1,
+      "ariaSnapshot": 30,
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "16px"
+  },
+  {
+    "name": "ampliado-ec2-320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "appearance": "Sistema",
+    "rootFontSize": "32px",
+    "errors": [],
+    "dialog": {
+      "descriptionInside": true,
+      "descriptions": 1,
+      "ariaSnapshot": 38,
+      "horizontalScroll": false
+    },
+    "rootFontSizeAfterCapture": "32px"
+  }
+]
