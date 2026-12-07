@@ -66,7 +66,7 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
     require_code_owner_review: false, require_last_push_approval: false, required_review_thread_resolution: false,
   });
   const checks = ruleset.rules.find((r) => r.type === "required_status_checks").parameters;
-  assert.equal(checks.strict_required_status_checks_policy, false);
+  assert.equal(checks.strict_required_status_checks_policy, true);
   assert.equal(checks.do_not_enforce_on_create, false);
   assert.equal(checks.required_status_checks.length, 4);
   const contexts = checks.required_status_checks.map((c) => c.context).sort();
