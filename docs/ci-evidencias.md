@@ -35,6 +35,24 @@ publicou uma release nova, embora o conteúdo publicável fosse o mesmo.
   CD decidiu publicar porque os arquivos diferiam da release ativa, e a release `a8945fedd6bb-8b6b4c69247b` foi
   ativada com smoke aprovado.
 
+## Deploys #71 e #72: um `NO_DEPLOY` e uma recusa correta
+
+- [Deploy #71](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/47746475817), merge do PR #88 (`fe12ac5`):
+  passou no gate. O Selective CD decidiu `NO_DEPLOY`, porque o conteúdo publicável era idêntico ao da release ativa. A
+  linha do log: `NO_DEPLOY: nenhuma publicação necessária - conteúdo publicável idêntico ao da release ativa
+  a8945fedd6bb-8b6b4c69247b (origem a8945fedd6bb) e bytes servidos conferidos: nada a enviar, ativar ou invalidar`.
+- [Deploy #72](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/47753516403), merge do PR #89 (`1edab20`):
+  recusado no gate com "A base mudou entre teste e integração". Nada foi publicado.
+
+Causa do #72. O CI do PR #89 ([run 47738579217](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/47738579217))
+testou o checkout `2f6a79d` (árvore `a4c92b6`), merge de `67c7c2b` sobre `a8945fe`. Depois disso o PR #88 foi integrado
+como `fe12ac5`, e o #89 entrou sobre ele em `1edab20` (pais `fe12ac5` e `67c7c2b`, árvore `6b8ad70`). A árvore integrada
+passou a conter as mudanças do #88, ausentes do checkout testado, e o gate recusou a diferença. O ruleset está com
+`strict_required_status_checks_policy=false`, então o GitHub não exigiu atualizar a branch antes do merge.
+
+Recuperação: um PR documental novo, testado sobre `1edab20`, sem merge de outro PR na janela entre o teste e a integração.
+Esperado no deploy: `NO_DEPLOY` contra a release `a8945fedd6bb-8b6b4c69247b`.
+
 ## Instabilidade conhecida
 
 O caso "tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, remover e validar", de
