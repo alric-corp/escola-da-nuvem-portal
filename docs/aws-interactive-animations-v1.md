@@ -99,6 +99,14 @@ Um único motor declarativo sustenta as cinco experiências interativas (e futur
 
 Em telas estreitas, a topologia SVG usa uma região de rolagem horizontal focável. Os estados textuais e a leitura estática permanecem na largura da página. As demonstrações são simulações locais, com testes em dados sintéticos e sem avaliação de aprendizagem com alunos.
 
+### Reinício e legibilidade do NAT Gateway
+
+**Reiniciar** retorna à primeira etapa, no primeiro quadro e em pausa, preservando a sequência, a velocidade e a preferência de movimento. A confirmação aparece quando o reinício descartaria condições alteradas no cenário. **Manter configuração** e Escape fecham a confirmação e devolvem o foco a **Reiniciar**. Fora da confirmação, Escape fecha a demonstração.
+
+No NAT Gateway, o inspetor usa a largura disponível para apresentar os endereços inteiros. As explicações que acompanham os IPs e as mensagens de resultado quebram entre palavras. Quando o resultado ocupa mais de uma tela, o controle acionado permanece visível e a região de status anuncia o feedback.
+
+Em Chromium, com 320 × 844 px, tema Escuro e fonte raiz computada de 32 px, as sete etapas passaram de 15 fragmentações nas explicações e 62 no inspetor para zero. Nas 12 ações medidas por teclado e toque, as mensagens passaram de 44 fragmentações para zero. O foco ficou integralmente visível nas 12 ações (2 de 12 na base). As tabelas de rotas e as sete etapas da leitura estática continuam cobertas pelos testes. [Antes](evidence/aws-interactive-animations-v1/nat-feedback-320-antes.png) · [Depois](evidence/aws-interactive-animations-v1/nat-feedback-320-depois.png) · [Regressões de navegador](../tests/aws-animations-browser.mjs) · [Issue #78](https://github.com/alric-corp/escola-da-nuvem-portal/issues/78)
+
 ---
 
 ## 4. Contratos de componentes e coordenação entre operações (Handoff)

@@ -162,6 +162,7 @@ export const elasticLoadBalancingAnimation = validateExperienceModel({
     demand: "normal",
     targetB: "healthy",
   },
+  configurationParams: ["demand", "targetB"],
   applyStepParams(stepIndex) {
     return stepPreset(stepIndex);
   },
@@ -226,7 +227,6 @@ export const elasticLoadBalancingAnimation = validateExperienceModel({
     { id: "dec", type: "button", event: "decrease-demand", label: "Reduzir demanda" },
     { id: "fail", type: "button", event: "fail-target", label: "Simular falha de EC2 B" },
     { id: "recover", type: "button", event: "recover-target", label: "Recuperar EC2 B" },
-    { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar cenário" },
   ],
   animations: {
     protocol: "HTTPS na entrada do ALB e HTTP para os destinos registrados no Target Group",
@@ -238,7 +238,7 @@ export const elasticLoadBalancingAnimation = validateExperienceModel({
       return {
         valid: true,
         stepIndex: 0,
-        stepProgress: 0.5,
+        stepProgress: 0,
         params: { demand: "normal", targetB: "healthy" },
         outcome: {
           tone: "info",

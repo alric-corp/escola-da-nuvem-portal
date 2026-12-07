@@ -27,6 +27,23 @@ function visualStateWithoutPackets({ packets, ...visualState }) {
   return JSON.stringify(visualState);
 }
 
+const nearest = { block: "nearest", inline: "nearest", behavior: "instant" };
+const restartSelector = '[data-anim-cmd="restart"]';
+
+function revealScenarioFeedback(control, feedback) {
+  if (!feedback) return;
+  const root = control.ownerDocument.documentElement;
+  const view = root.ownerDocument.defaultView;
+  const style = view.getComputedStyle(root);
+  const top = parseFloat(style.scrollPaddingTop) || 0;
+  const bottom = root.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0);
+  const distance = feedback.getBoundingClientRect().bottom - bottom;
+  // Quando só um dos dois cabe, o controle focado continua visível. O aviso também é anunciado.
+  if (distance > 0 && control.getBoundingClientRect().top - distance >= top) {
+    view.scrollBy({ top: distance, behavior: "instant" });
+  }
+}
+
 export function mountInteractiveAnimation(slot, model, { opener = null, onClose = null, scheduler = null } = {}) {
   const reducedMotion = prefersReducedMotionNow();
   const machine = createAnimationMachine(model, { reducedMotion });
@@ -38,6 +55,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   const liveEl = workbench.querySelector("[data-anim-live]");
   let renderedVisualState = visualStateWithoutPackets(initial.visual);
   let scenarioEvent = null;
+  let confirmingRestart = false;
 
   const timeline = createTimelineController(machine, {
     scheduler,
@@ -53,7 +71,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     mediaQuery.addEventListener?.("change", handleMotionPreference);
   }
 
-  const unsubscribe = machine.subscribe((snapshot, reason) => {
+  function render(snapshot, reason) {
     if (!workbench.isConnected) {
       destroy({ returnFocus: false });
       return;
@@ -67,21 +85,33 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       return;
     }
 
-    const focusSelector = captureFocusedControl(bodyEl);
+    let focusSelector = captureFocusedControl(bodyEl);
+    const restarted = reason === "restart";
+    const restartFocus = restarted || reason === "cancel-restart" || reason === "request-restart";
+    if (restartFocus) {
+      focusSelector = confirmingRestart ? '[data-anim-cmd="cancel-restart"]' : restartSelector;
+    }
     const diagramScroll = bodyEl.querySelector(".aws-anim-svg-scroll")?.scrollLeft ?? 0;
-    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, scenarioEvent);
+    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, { scenarioEvent, confirmingRestart, restarted });
     renderedVisualState = nextVisualState;
     const diagram = bodyEl.querySelector(".aws-anim-svg-scroll");
     if (diagram) diagram.scrollLeft = diagramScroll;
-    if (liveEl && liveEl.textContent !== snapshot.announcement) {
-      liveEl.textContent = snapshot.announcement;
+    const announcement = restarted ? "Demonstração reiniciada. " + snapshot.announcement : snapshot.announcement;
+    if (liveEl && liveEl.textContent !== announcement) {
+      liveEl.textContent = announcement;
     }
     if (focusSelector) {
       const restored = bodyEl.querySelector(focusSelector);
       if (restored && !restored.disabled) {
         restored.focus({ preventScroll: true });
-        if (reason === "view-mode") {
-          restored.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        const scenarioChange = restored.hasAttribute("data-anim-event")
+          && (reason.startsWith("event:") || reason === "validation-error");
+        if (restartFocus || reason === "view-mode" || scenarioChange) {
+          restored.scrollIntoView(nearest);
+        }
+        if (scenarioChange) {
+          const feedback = bodyEl.querySelector(".aws-anim-experiment :is(.aws-anim-outcome, .aws-anim-alert) strong");
+          revealScenarioFeedback(restored, feedback);
         }
       } else {
         const fallback = bodyEl.querySelector('[data-anim-cmd="toggle-play"]:not(:disabled)') ||
@@ -89,7 +119,20 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
         fallback?.focus({ preventScroll: true });
       }
     }
-  });
+  }
+
+  const unsubscribe = machine.subscribe(render);
+
+  function cancelRestart() {
+    confirmingRestart = false;
+    render(machine.getSnapshot(), "cancel-restart");
+  }
+
+  function restart() {
+    confirmingRestart = false;
+    scenarioEvent = null;
+    machine.restart();
+  }
 
   function handleClick(event) {
     const button = event.target.closest("button");
@@ -101,6 +144,28 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       destroy({ returnFocus: true });
       return;
     }
+    if (cmd === "cancel-restart" || cmd === "confirm-restart") {
+      event.preventDefault();
+      if (!confirmingRestart) return;
+      if (cmd === "cancel-restart") cancelRestart();
+      else restart();
+      return;
+    }
+    if (cmd === "restart") {
+      event.preventDefault();
+      if (confirmingRestart) {
+        cancelRestart();
+      } else if (machine.getSnapshot().hasConfigurationChanges) {
+        const paused = machine.pause();
+        confirmingRestart = true;
+        render(paused, "request-restart");
+      } else {
+        restart();
+      }
+      return;
+    }
+    confirmingRestart = false;
+
     if (cmd === "toggle-play") {
       event.preventDefault();
       machine.togglePlay();
@@ -114,11 +179,6 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     if (cmd === "next-step") {
       event.preventDefault();
       machine.nextStep();
-      return;
-    }
-    if (cmd === "restart") {
-      event.preventDefault();
-      machine.restart();
       return;
     }
     if (cmd === "toggle-static") {
@@ -139,20 +199,20 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     }
     if (button.hasAttribute("data-anim-event")) {
       event.preventDefault();
+      button.focus({ preventScroll: true });
       let payload = {};
       if (button.dataset.animPayload) {
         try { payload = JSON.parse(button.dataset.animPayload); } catch { payload = {}; }
       }
       scenarioEvent = button.dataset.animEvent;
       machine.dispatch(scenarioEvent, payload);
-      bodyEl.querySelector(".aws-anim-outcome strong, .aws-anim-alert strong")
-        ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }
 
   function handleChange(event) {
     const select = event.target.closest("[data-anim-speed]");
     if (!select || !workbench.contains(select)) return;
+    confirmingRestart = false;
     machine.setSpeed(Number(select.value));
   }
 
@@ -160,10 +220,11 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      destroy({ returnFocus: true });
+      if (confirmingRestart) cancelRestart();
+      else destroy({ returnFocus: true });
       return;
     }
-    if (event.target.matches?.(".aws-anim-svg-scroll") || bodyEl.querySelector("[data-anim-static-equivalent]")) return;
+    if (confirmingRestart || event.target.matches?.(".aws-anim-svg-scroll") || bodyEl.querySelector("[data-anim-static-equivalent]")) return;
     const tag = event.target.tagName;
     if (tag === "SELECT" || tag === "INPUT" || tag === "SUMMARY") return;
 

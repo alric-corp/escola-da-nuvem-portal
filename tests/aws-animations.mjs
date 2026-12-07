@@ -196,6 +196,62 @@ test("controles de transporte: inicia pausada, play/pause, avanço/retrocesso, r
   assert.equal(machine.getSnapshot().reducedMotion, true);
 });
 
+test("reinício distingue configuração alterada de passos guiados e restaura o primeiro quadro em cada cenário", () => {
+  const scenarios = [
+    { model: elasticLoadBalancingAnimation, change: "fail-target", revert: "recover-target" },
+    { model: ec2AutoScalingAnimation, change: "max-dec", revert: "max-inc" },
+    { model: route53DnsFailoverAnimation, sequenceId: "dns-resolution", change: "query-warm-cache", revert: "query-cold-cache" },
+    { model: route53DnsFailoverAnimation, sequenceId: "dns-failover", change: "fail-primary", revert: ["recover-primary", "expire-failover-ttl"] },
+    { model: vpcInternetGatewayAnimation, change: "toggle-igw", revert: "toggle-igw" },
+    { model: vpcNatGatewayAnimation, change: "toggle-nat", revert: "toggle-nat" },
+  ];
+  for (const { model, sequenceId, change, revert } of scenarios) {
+    const machine = createAnimationMachine(model, { sequenceId, speed: 0.5 });
+    const initial = machine.getSnapshot();
+    const label = initial.sequence.title;
+    for (let index = 0; index < initial.stepCount; index++) {
+      assert.equal(machine.goToStep(index).hasConfigurationChanges, false, label);
+    }
+    machine.restart();
+    assert.equal(machine.dispatch(change).hasConfigurationChanges, true, label);
+    for (const eventId of [revert].flat()) machine.dispatch(eventId);
+    assert.equal(machine.getSnapshot().hasConfigurationChanges, false, label);
+    machine.restart();
+    machine.dispatch(change);
+    const resumed = machine.play();
+    assert.equal(resumed.playing, true, label);
+    machine.tick(1000);
+    assert.equal(machine.getSnapshot().hasConfigurationChanges, true, label);
+    for (const reset of [() => machine.restart(), () => machine.dispatch("reset-scenario")]) {
+      const snapshot = reset();
+      assert.deepEqual(snapshot.params, initial.params, label);
+      assert.equal(snapshot.sequenceId, initial.sequenceId, label);
+      assert.equal(snapshot.speed, 0.5, label);
+      assert.equal(snapshot.stepIndex, 0, label);
+      assert.equal(snapshot.stepProgress, 0, label);
+      assert.equal(snapshot.playing, false, label);
+      assert.equal(snapshot.hasPlaybackFrame, false, label);
+      assert.equal(snapshot.hasConfigurationChanges, false, label);
+      assert.equal(renderPacketsMarkup(snapshot), renderPacketsMarkup(initial), label);
+      machine.dispatch(change);
+    }
+  }
+});
+
+test("mudanças que ainda existem são preservadas como tais e eventos transitórios não criam confirmação", () => {
+  const scaling = createAnimationMachine(ec2AutoScalingAnimation);
+  scaling.dispatch("max-dec");
+  assert.equal(scaling.goToStep(3).hasConfigurationChanges, true, "o limite escolhido sobrevive a uma etapa guiada");
+
+  const nat = createAnimationMachine(vpcNatGatewayAnimation);
+  assert.equal(nat.dispatch("simulate-unsolicited").hasConfigurationChanges, false, "ação inválida");
+  nat.dispatch("toggle-public-route");
+  assert.equal(nat.goToStep(0).hasConfigurationChanges, false, "o preset substituiu a condição alterada");
+  nat.goToStep(1);
+  assert.equal(nat.dispatch("send-outbound").hasConfigurationChanges, false, "a requisição abre a sessão, sem alterar as rotas");
+  assert.equal(nat.dispatch("observe-response").hasConfigurationChanges, false, "a resposta não altera a configuração");
+});
+
 test("controle temporal encerra todos os timers ao pausar, ocultar aba, desconectar do DOM ou destruir", () => {
   disposeAllTimelines();
   assert.equal(activeTimelineCount(), 0);

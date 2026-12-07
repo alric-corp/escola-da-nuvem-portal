@@ -251,6 +251,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
     ],
   },
   initialParams: stepPreset(0),
+  configurationParams: ["igwAttached", "routeConfigured", "publicIpAssigned", "httpsAllowed"],
   applyStepParams(stepIndex) {
     return stepPreset(stepIndex);
   },
@@ -339,7 +340,6 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
     { id: "ip", type: "toggle", param: "publicIpAssigned", event: "toggle-public-ip", inactiveLabel: "Associar IPv4 público", activeLabel: "IPv4 público ativo (remover)" },
     { id: "sg", type: "toggle", param: "httpsAllowed", event: "toggle-https", inactiveLabel: "Permitir HTTPS no SG", activeLabel: "HTTPS permitido no SG (bloquear)" },
     { id: "test", type: "button", event: "test-connectivity", label: "Testar conectividade", variant: "primary" },
-    { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar" },
   ],
   animations: {
     documentationIps: ["203.0.113.8", "198.51.100.25"],
@@ -351,7 +351,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
       return {
         valid: true,
         stepIndex: 0,
-        stepProgress: 0.5,
+        stepProgress: 0,
         params: stepPreset(0),
         outcome: {
           tone: "info",
