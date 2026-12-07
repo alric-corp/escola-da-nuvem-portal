@@ -414,3 +414,70 @@ test("ícones das arquiteturas, dos fluxos, das animações e dos Desafios mant�
   }
 });
 
+// #67: o ampliado leva a descrição textual canônica da ficha (o mesmo nó, sem cópia) e a devolve ao fechar.
+test("Ampliar leva a descrição textual para dentro do modal, a 320 px com texto a 200% no Escuro e no desktop pelo mouse", async (t) => {
+  const page = await open(t, { width: 320, height: 844, colorScheme: "dark", zoom: 2 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const figure = page.locator("[data-aws-diagram-service=ec2] .aws-diagram");
+  await figure.waitFor();
+  // A fonte ampliada é reaplicada depois da navegação, que pode trocar o processo da página.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === "32px");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+  const canonical = await figure.locator(".aws-diagram-description").evaluate((node) => {
+    node.dataset.canonical = "1";
+    return node.textContent;
+  });
+  const expand = figure.getByRole("button", { name: /^Ampliar diagrama/ });
+  await expand.focus();
+  await page.keyboard.press("Enter");
+  const dialog = figure.locator("dialog");
+  await dialog.waitFor();
+  assert.equal(await figure.locator(".aws-diagram-description").count(), 1);
+  assert.equal(await dialog.locator(".aws-diagram-description[data-canonical]").count(), 1);
+  assert.equal(await dialog.locator(".aws-diagram-description").textContent(), canonical);
+  // Pelo teclado: Fechar, a área do desenho e a descrição, sem sair do diálogo.
+  const summary = dialog.getByText("Descrição do diagrama", { exact: true });
+  for (let i = 0; i < 6 && !(await summary.evaluate((node) => node === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+    assert.ok(await dialog.evaluate((node) => node.contains(document.activeElement)), "O foco continua no diálogo");
+  }
+  assert.equal(await summary.evaluate((node) => node === document.activeElement), true);
+  await page.keyboard.press("Enter");
+  await dialog.locator(".aws-diagram-description li").first().waitFor();
+  assert.match(await page.getByRole("dialog").ariaSnapshot(), /Descrição do diagrama[\s\S]*listitem/);
+  // Legibilidade: texto ampliado, contraste no Escuro e linhas que quebram dentro do diálogo.
+  const reading = await dialog.locator(".aws-diagram-description").evaluate((node) => {
+    const luminance = (value) => {
+      const [r, g, b] = value.match(/[\d.]+/g).slice(0, 3).map((part) => {
+        const channel = Number(part) / 255;
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const item = node.querySelector("li");
+    const [light, dark] = [getComputedStyle(item).color, getComputedStyle(node.closest("dialog")).backgroundColor].map(luminance).sort((a, b) => b - a);
+    return { font: parseFloat(getComputedStyle(item).fontSize) >= 28, contrast: (light + 0.05) / (dark + 0.05) >= 4.5, wraps: node.scrollWidth <= node.clientWidth + 1 };
+  });
+  assert.deepEqual(reading, { font: true, contrast: true, wraps: true });
+  assert.ok(await fits(page));
+  // Ao fechar, o mesmo nó volta para antes do diálogo, aberto como ficou; o foco volta a Ampliar.
+  await page.keyboard.press("Escape");
+  await figure.locator(":scope > .aws-diagram-description[data-canonical] + dialog").waitFor({ state: "attached" });
+  assert.equal(await dialog.evaluate((node) => node.open), false);
+  assert.equal(await expand.evaluate((node) => node === document.activeElement), true);
+  assert.deepEqual(await figure.locator(".aws-diagram-description").evaluateAll((nodes) => nodes.map((node) => node.open)), [true]);
+
+  const desktop = await open(t, { width: 1440, height: 900 });
+  await desktop.goto(libraryUrl("clf-c02/vpc"));
+  const vpc = desktop.locator("[data-aws-diagram-service=vpc] .aws-diagram");
+  await vpc.getByRole("button", { name: /^Ampliar diagrama/ }).click();
+  const modal = desktop.getByRole("dialog");
+  await modal.getByText("Descrição do diagrama", { exact: true }).click();
+  await modal.locator(".aws-diagram-description li").first().waitFor();
+  assert.ok(await modal.locator(".aws-diagram-description").evaluate((node) => node.getBoundingClientRect().width <= node.closest("dialog").clientWidth));
+  await modal.getByRole("button", { name: "Fechar", exact: true }).click();
+  await vpc.locator(":scope > .aws-diagram-description + dialog").waitFor({ state: "attached" });
+  assert.equal(await vpc.getByRole("button", { name: /^Ampliar diagrama/ }).evaluate((node) => node === document.activeElement), true);
+});
