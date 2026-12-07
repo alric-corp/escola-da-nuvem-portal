@@ -109,27 +109,18 @@ export function validateExperienceModel(model) {
     }
   }
 
-  const sequences = model.sequences?.length
-    ? model.sequences
-    : [{
-        id: "main",
-        title: model.title,
-        topology: model.topology,
-        initialParams: model.initialParams,
-        states: model.states,
-        steps: model.steps,
-        transitions: model.transitions,
-        events: model.events,
-        controls: model.controls,
-        animations: model.animations,
-        deriveVisualState: model.deriveVisualState,
-        reduceEvent: model.reduceEvent,
-      }];
+  const sequences = model.sequences?.length ? model.sequences : [getSequence(model)];
 
   for (const seq of sequences) {
     const scope = `${id}/${seq.id}`;
     assertNonEmptyString(seq.id, "sequence.id", id);
     assertNonEmptyString(seq.title, "sequence.title", id);
+    if (seq.configurationParams !== undefined && (!Array.isArray(seq.configurationParams)
+        || seq.configurationParams.some((key) => typeof key !== "string"
+          || !Object.hasOwn(seq.initialParams ?? {}, key)
+          || !["boolean", "number", "string"].includes(typeof seq.initialParams[key])))) {
+      throw new Error(`Experiência ${scope}: parâmetro de configuração inválido.`);
+    }
     if (!seq.topology || !Array.isArray(seq.topology.viewBox) || seq.topology.viewBox.length !== 2) {
       throw new Error(`Experiência ${scope}: topologia SVG sem viewBox [largura, altura].`);
     }
@@ -218,6 +209,7 @@ export function getSequence(model, sequenceId) {
     title: model.title,
     topology: model.topology,
     initialParams: model.initialParams,
+    configurationParams: model.configurationParams,
     states: model.states,
     steps: model.steps,
     transitions: model.transitions,

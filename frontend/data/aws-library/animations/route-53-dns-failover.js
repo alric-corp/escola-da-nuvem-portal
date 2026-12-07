@@ -284,6 +284,7 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
         ],
       },
       initialParams: resolutionPreset(0),
+      configurationParams: ["cacheState", "ttlSeconds"],
       applyStepParams(stepIndex) {
         return resolutionPreset(stepIndex);
       },
@@ -381,7 +382,6 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
         { id: "warm", type: "button", event: "query-warm-cache", label: "Consulta com cache válido" },
         { id: "expire", type: "button", event: "expire-ttl", label: "Expirar TTL didático" },
         { id: "requery", type: "button", event: "new-query", label: "Realizar nova consulta" },
-        { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar" },
       ],
       animations: {
         packetTypes: ["dnsQuery", "dnsAnswer", "traffic"],
@@ -392,7 +392,7 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
           return {
             valid: true,
             stepIndex: 0,
-            stepProgress: 0.5,
+            stepProgress: 0,
             params: resolutionPreset(0),
             outcome: {
               tone: "info",
@@ -503,6 +503,7 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
         ],
       },
       initialParams: failoverPreset(0),
+      configurationParams: ["primaryHealthy", "cacheExpired"],
       applyStepParams(stepIndex) {
         return failoverPreset(stepIndex);
       },
@@ -578,7 +579,6 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
         { id: "exp-cache", type: "button", event: "expire-failover-ttl", label: "Expirar cache de clientes" },
         { id: "query", type: "button", event: "query-failover", label: "Nova consulta DNS" },
         { id: "recover", type: "button", event: "recover-primary", label: "Recuperar primário" },
-        { id: "reset", type: "button", event: "reset-scenario", label: "Reiniciar" },
       ],
       animations: {
         primaryIp: "198.51.100.10",
@@ -590,7 +590,7 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
           return {
             valid: true,
             stepIndex: 0,
-            stepProgress: 0.5,
+            stepProgress: 0,
             params: failoverPreset(0),
             outcome: {
               tone: "info",

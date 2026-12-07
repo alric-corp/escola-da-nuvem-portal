@@ -221,28 +221,173 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
 });
 
 async function assertWholeWords(locator, description) {
-  const { measured, fragments } = await locator.evaluate((root) => {
+  const { measured, fragments, overflow } = await locator.evaluate((root) => {
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const range = new Range();
+    const bounds = root.getBoundingClientRect();
     let measured = 0;
     const fragments = [];
+    const overflow = [];
     while (texts.nextNode()) {
       const text = texts.currentNode;
       if (!text.parentElement.getClientRects().length) continue;
-      const pattern = text.parentElement.closest("code") ? /\S+/gu : /\p{L}[\p{L}\p{M}]+/gu;
+      const pattern = text.parentElement.closest("code") ? /\S+/gu : /(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|\p{L}[\p{L}\p{M}\p{N}]+/gu;
       for (const token of text.textContent.matchAll(pattern)) {
         range.setStart(text, token.index);
         range.setEnd(text, token.index + token[0].length);
-        const lines = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size;
+        const rects = [...range.getClientRects()];
+        const lines = new Set(rects.map((rect) => Math.round(rect.top))).size;
         if (lines > 0) measured++;
         if (lines > 1) fragments.push(token[0]);
+        if (rects.some((rect) => rect.left < bounds.left - 2 || rect.right > bounds.right + 2)) overflow.push(token[0]);
       }
     }
-    return { measured, fragments };
+    return { measured, fragments, overflow };
   });
   assert.ok(measured > 0, `${description}: havia conteúdo visível para medir`);
   assert.deepEqual(fragments, [], `${description}: palavras e endereços devem caber inteiros`);
+  assert.deepEqual(overflow, [], `${description}: texto deve caber na área de leitura`);
 }
+
+async function assertVisibleFocus(locator, description) {
+  const focus = await locator.evaluate((element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const nav = document.querySelector(".sidebar nav");
+    const limit = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    const center = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return {
+      focused: document.activeElement === element,
+      visible: left >= 0 && right <= innerWidth && top >= 0 && bottom <= limit && element.contains(center),
+    };
+  });
+  assert.deepEqual(focus, { focused: true, visible: true }, description);
+}
+
+async function openEnlargedNat(t, reducedMotion = "reduce") {
+  const { page } = await openPage(t, {
+    width: 320, height: 844, fontScale: 2, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion,
+  });
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  const opener = page.locator('[data-aws-anim-open="vpc-nat-gateway"]');
+  await opener.tap();
+  const nat = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await nat.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await page.evaluate(() => [
+    innerWidth, getComputedStyle(document.documentElement).fontSize, document.documentElement.dataset.theme,
+  ]), [320, "32px", "dark"]);
+  return { page, nat, opener };
+}
+
+test("NAT a 320 px, Escuro e texto a 200% mantém texto e IPs íntegros e o foco visível ao alterar condições", async (t) => {
+  const { page, nat } = await openEnlargedNat(t);
+  const inspector = nat.getByRole("region", { name: "Inspeção de endereços IP" });
+  const explanation = nat.getByRole("region", { name: "Explicação da etapa atual" });
+  for (let index = 0; index < 7; index++) {
+    await nat.locator(`[data-anim-step="${index}"]`).press("Enter");
+    await assertWholeWords(explanation, `Explicações da etapa ${index + 1}`);
+    await assertWholeWords(inspector, `Inspetor IP da etapa ${index + 1}`);
+    assert.ok(await fitsViewport(page), `Etapa ${index + 1} não deve alargar a página`);
+  }
+  const ipLiterals = await inspector.locator(".aws-anim-address").allTextContents();
+  assert.ok(ipLiterals.includes("198.51.100.42"));
+  assert.ok(ipLiterals.every((value) => /^(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?$/.test(value)));
+
+  const feedback = nat.locator(".aws-anim-experiment :is(.aws-anim-outcome, .aws-anim-alert)");
+  const actions = [
+    ["simulate-unsolicited", /Ação indisponível/],
+    ["send-outbound", /NAT|saída/i],
+    ["toggle-nat", /rota.*privada/i],
+    ["toggle-private-route", /[Cc]onfigura|saída/],
+    ["send-outbound", /[Ss]aída|[Rr]equisição/],
+    ["observe-response", /[Rr]esposta legítima/],
+    ["simulate-unsolicited", /[Cc]onexão externa não solicitada/],
+  ];
+  for (const input of ["Enter", "toque"]) {
+    await nat.locator('[data-anim-step="0"]').press("Enter");
+    for (const [eventId, expected] of actions) {
+      const button = nat.locator(`[data-anim-event="${eventId}"]`);
+      if (input === "Enter") await button.press("Enter");
+      else await button.tap();
+      assert.match(await feedback.innerText(), expected);
+      await assertWholeWords(feedback, `${input} / ${eventId}`);
+      await assertVisibleFocus(button, `controle ${eventId} após ${input}`);
+      assert.ok(await fitsViewport(page));
+    }
+  }
+});
+
+test("Reiniciar volta ao primeiro quadro e o pedido de confirmação preserva a configuração ao cancelar", async (t) => {
+  const { page, nat, opener } = await openEnlargedNat(t, "no-preference");
+  const restart = nat.getByRole("button", { name: "Reiniciar", exact: true });
+  const confirmation = nat.getByRole("group", { name: "Reiniciar cenário?" });
+  const keep = confirmation.getByRole("button", { name: "Manter configuração" });
+  const confirm = confirmation.getByRole("button", { name: "Confirmar reinício" });
+  const natToggle = nat.locator('[data-anim-event="toggle-nat"]');
+  const playback = nat.locator('[data-anim-cmd="toggle-play"]');
+  const speed = nat.getByRole("combobox", { name: "Velocidade da animação" });
+  const displayedStep = nat.locator(".aws-anim-step-counter");
+  const position = async () => nat.locator("[data-anim-packets] > g").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("transform")));
+  const firstPlaybackFrame = () => nat.evaluate((root) => {
+    root.querySelector('[data-anim-cmd="toggle-play"]').click();
+    const transforms = [...root.querySelectorAll("[data-anim-packets] > g")].map((node) => node.getAttribute("transform"));
+    root.querySelector('[data-anim-cmd="toggle-play"]').click();
+    return transforms;
+  });
+  const timers = () => page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount());
+  const initial = await position();
+  const firstFrame = await firstPlaybackFrame();
+  assert.ok(initial.length > 0 && firstFrame.length > 0);
+  assert.equal(await nat.getByRole("button", { name: /reiniciar/i }).count(), 1);
+
+  await speed.selectOption("0.5");
+  await nat.locator('[data-anim-step="3"]').press("Enter");
+  await playback.press("Enter");
+  assert.equal(await playback.getAttribute("aria-pressed"), "true");
+  assert.equal(await timers(), 1);
+  await restart.press("Enter");
+  assert.equal(await confirmation.count(), 0, "etapa, reprodução e velocidade não são configuração de cenário");
+  assert.match(await displayedStep.innerText(), /^Etapa 1 de 7/);
+  assert.equal(await playback.getAttribute("aria-pressed"), "false");
+  assert.equal(await timers(), 0);
+  assert.deepEqual(await position(), initial);
+  assert.equal(await speed.inputValue(), "0.5");
+  await assertWholeWords(nat.locator(".aws-anim-restart-note"), "Aviso do reinício em NAT");
+  await assertVisibleFocus(restart, "reinício direto mantém foco");
+
+  await natToggle.press("Enter");
+  assert.equal(await natToggle.getAttribute("aria-pressed"), "true");
+  await restart.press("Enter");
+  await assertVisibleFocus(keep, "a opção de preservar recebe foco ao abrir");
+  await assertWholeWords(confirmation, "Confirmação de reinício em NAT");
+  await page.keyboard.press("Tab");
+  await assertVisibleFocus(confirm, "Tab chega à ação de confirmação");
+  await page.keyboard.press("Shift+Tab");
+  await assertVisibleFocus(keep, "Shift+Tab volta à ação de preservar");
+  await page.keyboard.press("Enter");
+  assert.equal(await confirmation.count(), 0);
+  assert.equal(await natToggle.getAttribute("aria-pressed"), "true");
+  await assertVisibleFocus(restart, "cancelar mantém o foco no acionador");
+
+  await restart.press("Enter");
+  await page.keyboard.press("Escape");
+  assert.equal(await confirmation.count(), 0);
+  assert.equal(await natToggle.getAttribute("aria-pressed"), "true");
+  await assertVisibleFocus(restart, "Escape cancela a confirmação antes de fechar a demonstração");
+
+  await restart.tap();
+  await confirm.tap();
+  assert.match(await displayedStep.innerText(), /^Etapa 1 de 7/);
+  assert.equal(await natToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await playback.getAttribute("aria-pressed"), "false");
+  assert.equal(await timers(), 0);
+  assert.deepEqual(await position(), initial);
+  assert.deepEqual(await firstPlaybackFrame(), firstFrame);
+  await assertVisibleFocus(restart, "reinício por toque cancela a reprodução e devolve foco");
+  await page.keyboard.press("Escape");
+  await nat.waitFor({ state: "detached" });
+  await assertVisibleFocus(opener, "Escape fecha a demonstração e volta ao acionador");
+});
 
 test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200%", async (t) => {
   const { page, context } = await openPage(t, {
