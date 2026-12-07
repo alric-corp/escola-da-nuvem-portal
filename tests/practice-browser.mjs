@@ -1730,12 +1730,15 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await ec2.focus();
     await ec2.press("Enter");
     assert.equal(studyRoute(), "clf-c02/ec2");
-    await library.getByRole("heading", { name: "Fundamentos relacionados", exact: true }).waitFor();
-    await library.getByRole("heading", { name: "Compare com outros serviços", exact: true }).waitFor();
+    // V5 (#99): depois da Analogia, Aprofundar reúne os blocos recolhidos e Praticar reúne a prática.
+    await library.locator("#aws-library-related-foundations").waitFor({ state: "attached" });
+    await library.locator("summary#aws-library-related-comparisons").waitFor();
     assert.deepEqual(await library.locator(".aws-library-detail-section > h2").allTextContents(), [
       "O que é", "Para que serve", "Exemplo concreto", "Arquitetura e fluxo", "Explore como funciona", "Analogia",
-      "Pegadinhas e pontos de atenção", "Serviços relacionados", "Fundamentos relacionados",
-      "Compare com outros serviços", "Referências oficiais",
+      "Aprofundar", "Praticar",
+    ]);
+    assert.deepEqual(await library.locator(".aws-service-disclosure-title").allTextContents(), [
+      "Pegadinhas e pontos de atenção", "Serviços e fundamentos relacionados", "Comparações", "Referências oficiais",
     ]);
     assert.deepEqual(await library.locator(".aws-library-architecture-fields dt").allTextContents(), [
       "Cenário", "Componentes", "Como funciona", "Resultado",
@@ -1759,6 +1762,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.ok(desktops.length > 1);
     assert.equal(new Set(desktops).size, 1, "percurso em uma linha quando o cartão tem largura");
     assert.match(await library.locator(".aws-library-source-links a").first().getAttribute("href"), /^https:\/\/docs\.aws\.amazon\.com\//);
+    await library.locator("summary#aws-library-related").click();
     const related = library.locator(".aws-library-related-links").getByRole("link", { name: "AWS Lambda", exact: true });
     await related.click();
     assert.equal(studyRoute(), "clf-c02/lambda");
@@ -1864,6 +1868,8 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     const linkedServices = library.getByRole("region", { name: "Serviços relacionados", exact: true });
     await linkedServices.getByRole("link", { name: "Amazon EC2", exact: false }).click();
     assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/ec2");
+    await library.locator("#aws-library-related-foundations").waitFor({ state: "attached" });
+    await library.locator("summary#aws-library-related").click();
     const linkedTopics = library.getByRole("region", { name: "Fundamentos relacionados", exact: true });
     await linkedTopics.getByRole("link", { name: "Responsabilidade compartilhada", exact: false }).click();
     await heading.waitFor();

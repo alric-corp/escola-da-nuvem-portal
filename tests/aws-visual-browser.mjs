@@ -51,8 +51,8 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR" });
+async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR", hasTouch });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -166,16 +166,140 @@ test("fichas, fundamentos e comparações cabem em 320 px com texto a 200% nos d
   }
 });
 
-test("a camada de aprofundamento abre pelo teclado e preserva o critério essencial visível", async (t) => {
+test("as pegadinhas abrem pelo teclado em Aprofundar, com a camada de aprofundamento rotulada por último (V5)", async (t) => {
   const page = await open(t, { width: 390, height: 844 });
   await page.goto(libraryUrl("clf-c02/lambda"));
-  const pitfalls = page.getByRole("region", { name: "Pegadinhas e pontos de atenção" });
-  await pitfalls.waitFor();
-  assert.ok(await pitfalls.getByText(/avalie Fargate ou EC2/).isVisible());
-  const summary = pitfalls.locator("summary", { hasText: "Aprofundar" });
-  assert.equal(await pitfalls.getByText(/Event Functions sob demanda/).isVisible(), false);
+  const summary = page.locator("summary#aws-library-pitfalls");
+  await summary.waitFor();
+  // Recolhido por padrão, com o aviso de prova no próprio controle.
+  assert.match(await summary.textContent(), /Pegadinhas e pontos de atenção\s*Importante para a prova · 3 pontos/);
+  const pitfalls = page.locator("details[data-disclosure='pitfalls']");
+  assert.equal(await pitfalls.getByText(/avalie Fargate ou EC2/).isVisible(), false);
   await summary.focus();
   await page.keyboard.press("Enter");
+  assert.ok(await pitfalls.getByText(/avalie Fargate ou EC2/).isVisible());
+  assert.ok(await pitfalls.getByText("Aprofundar: limites de duração por modalidade").isVisible());
   assert.ok(await pitfalls.getByText(/Event Functions sob demanda/).isVisible());
+  assert.equal(await pitfalls.locator("details").count(), 0, "sem bloco recolhido dentro de outro");
   assert.ok(await fits(page));
+});
+
+// V5 (#99): depois da Analogia, a ficha de serviço tem "Aprofundar" (blocos recolhidos) e "Praticar" (chamadas
+// compactas com as contagens reais), sem perder conteúdo, links nem a conclusão da leitura.
+const v5Views = [{ width: 1440, height: 900 }, { width: 390, height: 844, hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 }];
+const v5Ready = (page) => page.waitForFunction(() => ["[data-learning-ref]", "[data-flashcard-ref]", "[data-aws-fundamentals-ref]", "[data-study-content]"]
+  .every((selector) => document.querySelector(`.aws-library-page ${selector}`)?.children.length));
+// Palavras partidas entre linhas (a quebra logo depois de um hífen da própria palavra é normal) a partir de um nó.
+const splitWords = (page, selector) => page.locator(selector).evaluate((root) => {
+  const split = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement.checkVisibility()) continue;
+    for (const match of node.data.matchAll(/[^\s-]+/g)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      if (new Set(rects.map((rect) => Math.round(rect.top))).size > 1) split.push(match[0]);
+    }
+  }
+  return split;
+});
+
+test("V5: Aprender preservado, Aprofundar recolhido e Praticar compacto em EC2, VPC e Lambda, de 1440 a 320 px com texto a 200%", async (t) => {
+  const references = JSON.parse(await readFile(path.join(root, "data/aws-flashcards/references.json"), "utf8"));
+  const { awsLibraryCertifications } = await import("../frontend/data/aws-library/index.js");
+  const certification = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
+  for (const options of v5Views) {
+    const page = await open(t, options);
+    for (const slug of ["ec2", "vpc", "lambda"]) {
+      const service = certification.services.find((item) => item.slug === slug);
+      await page.goto(libraryUrl(`clf-c02/${slug}`));
+      await v5Ready(page);
+      const demos = ["ec2", "vpc"].includes(slug);
+      assert.deepEqual(await page.locator(".aws-library-editorial-body > .aws-library-detail-section > h2, .aws-library-editorial-body > section > h2")
+        .allTextContents().then((titles) => [...new Set(titles)]), ["O que é", "Para que serve", "Exemplo concreto", "Arquitetura e fluxo",
+        ...(demos ? ["Explore como funciona"] : []), "Analogia", "Aprofundar", "Praticar"], slug);
+      // Aprofundar: quatro blocos (comparações quando houver), todos recolhidos, sem os aliases como texto.
+      const disclosures = page.locator(".aws-service-disclosure");
+      assert.deepEqual(await disclosures.evaluateAll((items) => items.map((item) => [item.dataset.disclosure, item.open])),
+        [["pitfalls", false], ["related", false], ["related-comparisons", false], ["sources", false]], slug);
+      assert.match(await page.locator("summary#aws-library-pitfalls").textContent(),
+        new RegExp(`Importante para a prova · ${service.commonPitfalls.length} pontos`));
+      assert.equal(await page.getByText("Palavras-chave e nomes de busca").count(), 0);
+      // Praticar: contagens reais e destinos existentes.
+      const practice = page.getByRole("region", { name: "Praticar" });
+      const flashcards = practice.getByRole("region", { name: "Estude com Flashcards" });
+      assert.equal(await flashcards.locator("p").textContent(), `${references[`s:${slug}`].count} cartões relacionados`);
+      assert.equal(await flashcards.getByRole("link", { name: /Ver cartões relacionados/ }).count(), 1);
+      const exams = practice.getByRole("region", { name: "Simulados que incluem este tema" });
+      const [, total, count] = (await exams.locator(":scope > p").textContent()).match(/^(\d+) questões relacionadas em (\d+) simulados\. Cada simulado também trata de outros assuntos\.$/);
+      const list = exams.locator("details.aws-practice-exams");
+      assert.equal(await list.evaluate((node) => node.open), false);
+      assert.equal(await list.locator("summary").textContent(), `Ver os simulados (${count})`);
+      // Nada é obrigatório para concluir: a ação principal fica fora de qualquer bloco recolhido.
+      const studied = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
+      assert.equal(await studied.evaluate((node) => Boolean(node.closest("details"))), false);
+      assert.ok(await studied.isVisible());
+      assert.ok(await fits(page), `${slug} a ${options.width} px`);
+      assert.deepEqual(await splitWords(page, ".aws-library-editorial-body > section:has(#aws-library-further)"), [], slug);
+      assert.deepEqual(await splitWords(page, ".aws-service-practice"), [], slug);
+      // Ao abrir (teclado no desktop, toque no celular), todo o conteúdo e todos os links continuam lá.
+      for (const summary of await page.locator(".aws-service-disclosure > summary").all()) {
+        if (options.hasTouch) await summary.tap();
+        else { await summary.focus(); await page.keyboard.press("Enter"); }
+      }
+      assert.deepEqual(await disclosures.evaluateAll((items) => items.map((item) => item.open)), [true, true, true, true]);
+      for (const pitfall of service.commonPitfalls) assert.ok(await page.locator("details[data-disclosure='pitfalls']").getByText(pitfall, { exact: true }).isVisible(), pitfall);
+      assert.equal(await page.locator("details[data-disclosure='sources'] a").count(), service.officialLinks.length);
+      assert.equal(await page.locator("details[data-disclosure='related'] [aria-labelledby='aws-library-related-services'] a").count(), service.relatedServices.length);
+      if (options.hasTouch) await list.locator("summary").tap(); else await list.locator("summary").click();
+      const rows = list.locator("li");
+      assert.equal(await rows.count(), Number(count));
+      const sum = (await rows.locator("p").allTextContents()).reduce((acc, text) => acc + Number(text.match(/^\d+/)[0]), 0);
+      assert.equal(sum, Number(total));
+      assert.match(await rows.first().textContent(), /CLF-C02 · (Fácil|Intermediário|Difícil|Muito difícil)/);
+      assert.ok(await fits(page), `${slug} aberto a ${options.width} px`);
+      assert.deepEqual(await splitWords(page, ".aws-library-editorial-body > section:has(#aws-library-further)"), [], `${slug} aberto`);
+    }
+  }
+});
+
+test("V5: o índice leva ao bloco recolhido e o abre, inclusive para um alvo dentro dele, com o foco no destino", async (t) => {
+  const page = await open(t, { width: 1440, height: 900 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  await v5Ready(page);
+  const index = page.locator(".aws-library-editorial-index > .aws-library-reading-index");
+  assert.deepEqual(await index.locator(".aws-library-index-level").allTextContents(), ["Aprender", "Aprofundar", "Praticar"]);
+  await index.getByRole("link", { name: "Referências oficiais" }).press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-sources");
+  assert.equal(await page.locator("details[data-disclosure='sources']").evaluate((node) => node.open), true);
+  // Um endereço antigo que aponta para dentro de um bloco recolhido (o título dos fundamentos relacionados).
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement("a"), { href: "#aws-library-related-foundations", textContent: "Fundamentos" });
+    link.dataset.awsLibrarySection = "aws-library-related-foundations";
+    document.querySelector(".aws-library-editorial-index").append(link);
+  });
+  await page.locator('a[data-aws-library-section="aws-library-related-foundations"]').last().click();
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-related-foundations");
+  assert.equal(await page.locator("details[data-disclosure='related']").evaluate((node) => node.open), true);
+  assert.ok(await page.locator("#aws-library-related-foundations").isVisible());
+  await index.getByRole("link", { name: "Flashcards e simulados" }).press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "aws-library-practice");
+  // A conclusão funciona sem abrir nada nem praticar.
+  const studied = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
+  await studied.click();
+  await page.waitForFunction(() => document.querySelector("#study-reading-studied")?.getAttribute("aria-pressed") === "true");
+});
+
+test("V5: Fundamentos e Comparador mantêm os painéis de prática e as seções como antes", async (t) => {
+  const page = await open(t, { width: 1440, height: 900 });
+  for (const route of ["clf-c02/fundamentos/integracao-e-eventos", "clf-c02/comparador/mensageria-e-eventos"]) {
+    await page.goto(libraryUrl(route));
+    await page.getByRole("heading", { level: 2, name: "Simulados que incluem este tema" }).waitFor();
+    await page.getByRole("heading", { level: 2, name: "Estude com Flashcards" }).waitFor();
+    assert.equal(await page.locator(".aws-service-disclosure, .aws-service-practice").count(), 0, route);
+    assert.ok(await page.locator(".learning-panel.learning-reverse").isVisible(), route);
+  }
 });

@@ -93,9 +93,19 @@ function practiceRows(rows) {
   }).join("")}</ul>`;
 }
 
-export function renderRelatedPractice(ref) {
+export function renderRelatedPractice(ref, layout = "") {
   const rows = learning.relatedExams(ref);
   if (!rows.length) return "";
+  // Variante compacta de "Praticar", na ficha de serviço: o total de questões relacionadas fica visível e a lista
+  // completa de simulados, com nível e quantidade, abre sob demanda.
+  if (layout === "service") {
+    const total = rows.reduce((sum, { count }) => sum + count, 0);
+    return `<section class="aws-practice-item" aria-labelledby="learning-reverse-title">
+      <h3 id="learning-reverse-title">Simulados que incluem este tema</h3>
+      <p>${e(plural(total, "questão relacionada", "questões relacionadas"))} em ${e(plural(rows.length, "simulado", "simulados"))}. Cada simulado também trata de outros assuntos.</p>
+      <details class="aws-practice-exams"><summary>Ver os simulados (${rows.length})</summary>${practiceRows(rows)}</details>
+    </section>`;
+  }
   return `<section class="learning-panel learning-reverse" aria-labelledby="learning-reverse-title">
     <h2 id="learning-reverse-title">Simulados que incluem este tema</h2>
     <p>Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.</p>
@@ -111,5 +121,5 @@ export function hydrateLearning(root, attempt) {
   const plan = root.querySelector("[data-learning-plan]");
   if (plan) plan.innerHTML = renderReviewPlan(attempt);
   const reverse = root.querySelector("[data-learning-ref]");
-  if (reverse) reverse.innerHTML = renderRelatedPractice(reverse.dataset.learningRef);
+  if (reverse) reverse.innerHTML = renderRelatedPractice(reverse.dataset.learningRef, reverse.dataset.practiceLayout);
 }

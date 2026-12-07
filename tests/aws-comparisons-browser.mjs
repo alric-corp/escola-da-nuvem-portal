@@ -87,6 +87,8 @@ async function waitForCatalog(page) {
   await page.getByRole("searchbox", { name: "Buscar comparações" }).waitFor();
 }
 
+const relatedComparisons = (page) => page.locator("details[data-disclosure='related-comparisons']");
+
 test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, comparações e fichas", async (t) => {
   const page = await open(t);
   await page.goto(origin + prefix + "?demo=1");
@@ -125,7 +127,9 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
 
   await page.getByRole("link", { name: /Abrir ficha sobre .*\(SQS\)/ }).click();
   assert.equal(libraryPath(page), "clf-c02/sqs");
-  const backLink = page.getByRole("region", { name: "Compare com outros serviços" }).getByRole("link", { name: messaging.title, exact: true });
+  // V5: na ficha de serviço, as comparações ficam no bloco recolhido "Comparações" de Aprofundar.
+  await page.locator("summary#aws-library-related-comparisons").click();
+  const backLink = relatedComparisons(page).getByRole("link", { name: messaging.title, exact: true });
   await backLink.click();
   await comparisonHeading(page, messaging).waitFor();
   assert.ok((await selected(page)).includes("sqs"));
@@ -151,8 +155,8 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
   await comparisonHeading(page, purchaseModels).waitFor();
   await page.getByRole("region", { name: "Fichas para aprofundar" }).getByRole("link", { name: "Amazon EC2" }).click();
   assert.equal(libraryPath(page), "clf-c02/ec2");
-  await page.getByRole("region", { name: "Compare com outros serviços" })
-    .getByRole("link", { name: purchaseModels.title }).click();
+  await page.locator("summary#aws-library-related-comparisons").click();
+  await relatedComparisons(page).getByRole("link", { name: purchaseModels.title }).click();
   await comparisonHeading(page, purchaseModels).waitFor();
 });
 
@@ -353,9 +357,9 @@ test("Capturas sintéticas do Comparador em release estática", { skip: !evidenc
   await desktop.getByRole("heading", { name: "Fluxos comparativos", exact: true }).evaluate((heading) => heading.scrollIntoView({ block: "start" }));
   await screenshot(desktop, "arquiteturas-mensageria");
   await desktop.goto(libraryUrl("clf-c02/ec2"));
-  const related = desktop.getByRole("heading", { name: "Compare com outros serviços", exact: true });
-  await related.waitFor();
-  await related.evaluate((heading) => heading.scrollIntoView({ block: "center" }));
+  const related = desktop.locator("summary#aws-library-related-comparisons");
+  await related.click();
+  await related.evaluate((summary) => summary.scrollIntoView({ block: "center" }));
   await screenshot(desktop, "ficha-ec2-comparacoes");
   await show(desktop, "modelos-de-servico");
   await screenshot(desktop, "comparador-claro");

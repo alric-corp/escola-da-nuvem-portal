@@ -6,11 +6,11 @@ import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws
 import { awsIconTile } from "../aws-library-icons.js";
 import { architectureFlow, componentList } from "../aws-visual-flows.js";
 import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js";
-import { layeredBlock, layeredList } from "../aws-reading-layers.js";
+import { labeledLayerList, layeredBlock } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { challengeCertification } from "../data/aws-challenges/catalog.js";
-import { e, icon } from "../ui.js";
+import { e, icon, plural } from "../ui.js";
 
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
 export const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
@@ -209,21 +209,40 @@ export function relatedComparisonSlot(comparator, kind, id) {
   return `<div data-aws-comparison-kind="${e(kind)}" data-aws-comparison-ref="${e(id)}">${comparator?.renderRelatedComparisons(kind, id) || ""}</div>`;
 }
 
-function detailPage(certification, service, study, comparator, visuals, startPathReading) {
+// Depois da Analogia, a ficha de serviço agrupa o que é opcional em "Aprofundar" (blocos nativos recolhidos, todos no
+// mesmo nível) e a prática em "Praticar" (chamadas compactas com as contagens reais). A conclusão da leitura e a
+// navegação ficam fora de qualquer bloco recolhido. As âncoras antigas (pitfalls, related, related-foundations,
+// related-comparisons, sources) continuam existindo e apontam para o controle ou o título de cada bloco.
+export const serviceDisclosure = (id, title, meta, body) => `<details class="aws-service-disclosure" data-disclosure="${e(id)}">
+  <summary id="aws-library-${e(id)}"><span class="aws-service-disclosure-title">${e(title)}</span>${meta ? `<span class="aws-service-disclosure-meta">${meta}</span>` : ""}</summary>
+  <div class="aws-service-disclosure-body">${body}</div>
+</details>`;
+
+function detailPage(certification, service, study, comparator, visuals, startPathReading, practice = "") {
   const category = certification.categories.find(({ id }) => id === service.category);
   const ref = `s:${service.slug}`;
   const related = (service.relatedServices || []).map(awsLibraryService).filter(Boolean);
   const tags = new Set(service.tags || []);
   if (service.examRelevance === "essencial") tags.add("Essencial");
   const items = [
-    ["what-is", "O que é", "Essencial"], ["use-cases", "Casos de uso"],
-    ["example", "Exemplo", "Contexto"], ["architecture", "Arquitetura e fluxo"],
+    ["what-is", "O que é", "Aprender"], ["use-cases", "Casos de uso"], ["example", "Exemplo"], ["architecture", "Arquitetura e fluxo"],
     ...(hasInteractiveAnimations(ref) ? [["interactive", "Explore como funciona"]] : []),
     ["analogy", "Analogia"],
-    ["pitfalls", "Pontos de atenção", "Aprofundamento"],
-    ["related", "Conteúdos relacionados", "Continuidade"], ["sources", "Referências"],
+    ["pitfalls", "Pontos de atenção", "Aprofundar"], ["related", "Serviços e fundamentos"], ["sources", "Referências oficiais"],
+    ["practice", "Flashcards e simulados", "Praticar"],
   ];
   const categoryPath = awsLibraryCatalogPath(certification.id, "categories", category.id);
+  const sources = service.officialLinks.map(officialLink).filter(Boolean);
+  const pitfalls = serviceDisclosure("pitfalls", "Pegadinhas e pontos de atenção",
+    `<strong>Importante para a prova</strong> · ${e(plural(service.commonPitfalls.length, "ponto", "pontos"))}`,
+    labeledLayerList(ref, "pitfalls", service.commonPitfalls));
+  const relatedContent = serviceDisclosure("related", "Serviços e fundamentos relacionados", "", `
+    ${related.length ? `<section aria-labelledby="aws-library-related-services"><h3 id="aws-library-related-services">Serviços relacionados</h3>
+      <ul class="aws-library-related-links">${related.map((item) =>
+        `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${awsIconTile("services", item.slug, { size: 22 })} ${e(item.name)}</a></li>`).join("")}</ul></section>` : ""}
+    <div data-aws-fundamentals-ref="${e(service.slug)}">${study?.renderRelatedFundamentals(certification, service.slug) || ""}</div>`);
+  const references = serviceDisclosure("sources", "Referências oficiais", e(plural(sources.length, "link oficial", "links oficiais")),
+    `<ul class="aws-library-source-links">${sources.map((link) => `<li>${link}</li>`).join("")}</ul>`);
   return `${libraryBreadcrumbs(certification, [
     ["Categorias AWS", awsLibraryCatalogPath(certification.id)], [category.name, categoryPath], [service.name],
   ])}
@@ -252,16 +271,17 @@ function detailPage(certification, service, study, comparator, visuals, startPat
             ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}`)}
           ${renderInteractiveSection(ref)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
-          ${section("pitfalls", "Pegadinhas e pontos de atenção", layeredList(`s:${service.slug}`, "pitfalls", service.commonPitfalls))}
-          ${section("related", "Serviços relacionados", `<ul class="aws-library-related-links">${related.map((item) =>
-            `<li><a class="text-link" ${routeAttrs(detailPath(certification, item))}>${awsIconTile("services", item.slug, { size: 22 })} ${e(item.name)}</a></li>`).join("")}</ul>`)}
-          <div data-aws-fundamentals-ref="${e(service.slug)}">${study?.renderRelatedFundamentals(certification, service.slug) || ""}</div>
-          ${relatedComparisonSlot(comparator, "service", service.slug)}
-          ${section("sources", "Referências oficiais", `<ul class="aws-library-source-links">${service.officialLinks.map(officialLink).filter(Boolean).map((link) => `<li>${link}</li>`).join("")}</ul>
-            ${service.aliases.length ? `<p class="aws-library-keywords"><strong>Palavras-chave e nomes de busca</strong> ${service.aliases.map(e).join(" · ")}</p>` : ""}`)}
-          ${readingProgress(ref, service.studyVersion)}
-          ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
-          ${libraryRouteLink(categoryPath, "Voltar à categoria")}
+          ${section("further", "Aprofundar", `<div class="aws-service-disclosures">${pitfalls}${relatedContent}
+            ${relatedComparisonSlot(comparator, "service", service.slug)}${references}</div>`)}
+          <section class="aws-library-detail-section aws-service-practice" aria-labelledby="aws-library-practice">
+            <h2 id="aws-library-practice">Praticar</h2>
+            <div class="aws-service-practice-items">${practice}</div>
+          </section>
+          <div class="aws-service-continue">
+            ${readingProgress(ref, service.studyVersion)}
+            ${startPathReading ? startPathNavigation(certification, ref, study?.getFundamental) : serviceNavigation(certification, service)}
+            ${libraryRouteLink(categoryPath, "Voltar à categoria")}
+          </div>
         </div>
       </div>
     </article>`;
@@ -335,27 +355,31 @@ export function awsLibraryPage({
         ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :
           '<p role="status">Carregando fundamentos…</p>'}
       </div>`;
-  } else {
-    if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading);
-    else {
-      const categories = ["Categorias AWS", awsLibraryCatalogPath(certification.id)];
-      const trail = catalogCategory ? [categories, [catalogCategory.name]] :
-        catalogView === "alphabet" ? [["Serviços de A a Z"]] : catalogView === "tasks" ? [["Tarefas do guia"]] : [categories];
-      content = libraryBreadcrumbs(certification, trail) + discoveryHeading(certification, catalogCategory) + (discovery?.module ?
-        discovery.module.discoveryCatalog(certification, catalogOptions) :
-        discovery?.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
-          '<p role="status">Carregando catálogo…</p>') +
-        `<footer class="aws-discovery-reference">${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}</footer>`;
-    }
+  } else if (!service) {
+    // A ficha de serviço é montada no fim, porque recebe os espaços reservados de prática.
+    const categories = ["Categorias AWS", awsLibraryCatalogPath(certification.id)];
+    const trail = catalogCategory ? [categories, [catalogCategory.name]] :
+      catalogView === "alphabet" ? [["Serviços de A a Z"]] : catalogView === "tasks" ? [["Tarefas do guia"]] : [categories];
+    content = libraryBreadcrumbs(certification, trail) + discoveryHeading(certification, catalogCategory) + (discovery?.module ?
+      discovery.module.discoveryCatalog(certification, catalogOptions) :
+      discovery?.error ? '<div class="aws-library-empty"><p role="alert">O catálogo não carregou.</p><button type="button" class="button secondary" data-aws-discovery-retry>Tentar novamente</button></div>' :
+        '<p role="status">Carregando catálogo…</p>') +
+      `<footer class="aws-discovery-reference">${officialLink({ label: "Guia oficial do exame", url: certification.guideUrl })}</footer>`;
   }
   const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : comparison ? `c:${comparison}` : "";
-  const practice = ref ? `<div data-learning-ref="${e(ref)}">${learning?.renderRelatedPractice(ref) || ""}</div>` : "";
-  const recall = ref ? `<div data-flashcard-ref="${e(ref)}" data-flashcard-certification="${e(certification.id)}">${flashcardLinks?.renderFlashcardLink(ref, certification.id) || ""}</div>` : "";
+  // Na ficha de serviço, os mesmos espaços reservados entram em "Praticar" com a variante compacta; nas demais
+  // páginas (Fundamentos e Comparador) continuam como painéis no fim, sem mudança.
+  const layout = service ? "service" : "";
+  const layoutAttr = layout ? ` data-practice-layout="${layout}"` : "";
+  const practice = ref ? `<div data-learning-ref="${e(ref)}"${layoutAttr}>${learning?.renderRelatedPractice(ref, layout) || ""}</div>` : "";
+  const recall = ref ? `<div data-flashcard-ref="${e(ref)}" data-flashcard-certification="${e(certification.id)}"${layoutAttr}>${flashcardLinks?.renderFlashcardLink(ref, certification.id, layout) || ""}</div>` : "";
   const area = flashcards !== undefined ? "flashcards" : comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services";
   const relatedChallenge = showChallengeLinks !== undefined && challengeForReference(ref);
-  const contextualChallenge = relatedChallenge ? `<section class="aws-challenge-context" aria-labelledby="aws-challenge-context"
+  const heading = service ? "h3" : "h2";
+  const contextualChallenge = relatedChallenge ? `<section class="aws-challenge-context${service ? " aws-practice-item" : ""}" aria-labelledby="aws-challenge-context"
     data-aws-challenge-suggestion${showChallengeLinks ? "" : " hidden"}>
-    <h2 id="aws-challenge-context">Aplique este conteúdo</h2>
-    ${libraryRouteLink(challengePath(relatedChallenge.id), relatedChallenge.title, "button secondary")}</section>` : "";
-  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${contextualChallenge}${recall}${practice}</div>`;
+    <${heading} id="aws-challenge-context">Aplique este conteúdo</${heading}>${service ? "<p>Desafio conceitual de arquitetura</p>" : ""}
+    ${libraryRouteLink(challengePath(relatedChallenge.id), relatedChallenge.title, service ? "text-link" : "button secondary")}</section>` : "";
+  if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading, recall + practice + contextualChallenge);
+  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${service ? "" : contextualChallenge + recall + practice}</div>`;
 }

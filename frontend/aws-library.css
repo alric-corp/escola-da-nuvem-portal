@@ -284,10 +284,7 @@
 }
 
 .aws-library-detail-heading p, .aws-library-detail-section p { max-inline-size: 70ch; }
-.aws-library-detail-heading .aws-library-keywords { font-size: var(--type-compact); }
-.aws-library-keywords strong { margin-inline-end: var(--space-1); color: var(--color-text); }
 .aws-library-detail-heading h1 { font-size: clamp(var(--type-h1), 2.65vw, 2.55rem); }
-.aws-library-detail-section:has(#aws-library-pitfalls) { border-inline-start: 3px solid var(--color-warning); }
 
 .aws-library-detail-section > ul:not(.aws-library-related-links, .aws-library-source-links),
 .aws-library-architecture-fields :is(ul, ol) {
@@ -1109,13 +1106,6 @@
   background: transparent;
 }
 .aws-library-editorial-body > .aws-library-detail-section:first-child { padding-block-start: var(--space-2); }
-.aws-library-editorial-body .aws-library-detail-section:has(#aws-library-pitfalls) {
-  padding: var(--space-4);
-  border: 1px solid var(--color-line);
-  border-inline-start: 3px solid var(--color-warning);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
 .aws-library-editorial-body .aws-library-detail-nav { margin-block-start: var(--space-4); }
 .aws-library-detail-section > ul:not(.aws-library-related-links, .aws-library-source-links) { max-inline-size: 73ch; }
 .aws-library-page [data-aws-diagram-service]:empty,
@@ -1392,3 +1382,101 @@
 }
 #aws-library-discovery [data-aws-library-more] { margin-block-start: var(--space-3); }
 .aws-discovery-reference { padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-line); }
+
+/* Ficha de serviço, depois da Analogia. "Aprofundar": blocos nativos recolhidos, separados por um fio, sem cartões
+   nem sombras. O resumo de cada bloco diz o que há dentro; as pegadinhas trazem o aviso de prova em texto. */
+.aws-service-disclosures { display: grid; border-block-start: 1px solid var(--color-line); container-type: inline-size; }
+.aws-service-disclosure { min-inline-size: 0; border-block-end: 1px solid var(--color-line); }
+.aws-service-disclosure > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-block-size: 44px;
+  padding-block: var(--space-2);
+  padding-inline-start: 1.5em;
+  color: var(--color-text);
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+}
+.aws-service-disclosure > summary::-webkit-details-marker { display: none; }
+.aws-service-disclosure > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .25em;
+  inset-block-start: calc(var(--space-2) + .55em);
+  inline-size: .45em;
+  block-size: .45em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.aws-service-disclosure[open] > summary::before { transform: rotate(45deg); }
+.aws-service-disclosure > summary:hover .aws-service-disclosure-title { text-decoration: underline; }
+.aws-service-disclosure-title { font-weight: 650; }
+.aws-service-disclosure-meta { color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-service-disclosure-meta strong { color: var(--color-warning); font-weight: 650; }
+.aws-service-disclosure-body { display: grid; gap: var(--space-3); min-inline-size: 0; padding: 0 0 var(--space-4) 1.5em; }
+.aws-service-disclosure-body ul:not(.aws-library-related-links, .aws-library-source-links) { max-inline-size: 73ch; margin: 0; padding-inline-start: 1.25em; }
+.aws-service-disclosure-body section { display: grid; gap: var(--space-1); }
+.aws-service-disclosure-body h3 { font-size: var(--type-body); }
+/* Bloco estreito (celular com texto ampliado): o conteúdo usa a largura toda, sem o recuo sob o marcador. */
+@container (max-width: 30rem) {
+  .aws-service-disclosure-body { padding-inline-start: 0; }
+  .aws-service-disclosure-body ul:not(.aws-library-related-links, .aws-library-source-links) { padding-inline-start: 1em; }
+}
+.aws-library-layer-label { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-library-page [data-aws-comparison-kind="service"]:empty { display: none; }
+
+/* "Praticar": uma linha por recurso, com a contagem real e um destino. A lista de simulados abre sob demanda.
+   Sem nenhum recurso disponível, a seção inteira some, em vez de mostrar uma caixa vazia. */
+.aws-service-practice:not(:has(.aws-practice-item:not([hidden]))) { display: none; }
+.aws-service-practice-items { display: grid; border-block-start: 1px solid var(--color-line); container-type: inline-size; }
+.aws-service-practice-items > div { display: contents; }
+.aws-service-practice .aws-practice-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: stretch;
+  gap: 0 var(--space-3);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-block-end: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+}
+.aws-practice-item h3 { grid-column: 1; font-size: var(--type-body); }
+.aws-practice-item > p { grid-column: 1; margin: 0; color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-practice-item > a { display: inline-block; grid-column: 2; grid-row: 1 / span 3; justify-self: end; padding-block: var(--space-2); }
+.aws-practice-item > a svg { vertical-align: middle; }
+.aws-practice-item > details { grid-column: 1 / -1; }
+.aws-practice-exams > summary {
+  display: list-item;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  align-content: center;
+  color: var(--color-action);
+  font-weight: 650;
+  cursor: pointer;
+}
+/* Lista de simulados aberta: uma linha por simulado (nível, link e quantidade de questões do tema), sem cartões. */
+.aws-practice-exams .learning-list { gap: 0 var(--space-4); margin-block-start: var(--space-1); }
+.aws-practice-exams .learning-list li { display: grid; align-content: start; gap: 0; min-inline-size: 0; margin: 0; padding-block: var(--space-2); border-block-end: 1px solid var(--color-line-soft); }
+.aws-practice-exams .learning-list :is(p, .learning-meta) { margin: 0; color: var(--color-text-muted); font-size: var(--type-compact); }
+@container (max-width: 30rem) {
+  .aws-practice-item > a { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+
+/* Concluir e continuar: "Marcar leitura como concluída" é a ação principal da ficha de serviço; Favoritar continua
+   secundária. Só a aparência muda: o botão, o estado e a sincronização são os mesmos das outras páginas. */
+.aws-service-continue { display: grid; gap: var(--space-3); min-inline-size: 0; padding-block-start: var(--space-4); }
+.aws-service-continue .aws-library-reading-progress > [data-study-content]:not(:empty) { padding-block: 0; }
+.aws-service-continue .aws-library-detail-nav { margin-block-start: 0; }
+.aws-service-continue > .text-link { justify-self: start; min-block-size: 44px; display: inline-flex; align-items: center; }
+.aws-library-service-detail .study-reading .button[data-study-reading="studied"][aria-pressed="false"] {
+  color: var(--color-on-action);
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.aws-library-service-detail .study-reading .button[data-study-reading="studied"][aria-pressed="false"]:hover { background: var(--primary-hover); }
