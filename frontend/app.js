@@ -82,6 +82,9 @@ const independentViews = ["course-guide", "practice", "aws-library", "study-jour
 const libraryDefaults = { foundationQuery: "", domain: "", comparisonQuery: "", comparisonCategory: "" };
 let libraryFilters = { ...libraryDefaults };
 const libraryCatalogKey = () => awsLibraryPath(location.search) || awsLibraryLegacyHome;
+// Fragmento ainda não aplicado na Biblioteca (ver revealLibraryFragment).
+let pendingLibraryFragment = location.hash;
+let libraryFragmentTarget = null;
 const libraryVisuals = { load: () => import("./pages/aws-library-diagrams.js") };
 const libraryAnimations = { load: () => import("./pages/aws-animations.js") };
 const libraryStudy = { load: () => import("./pages/aws-fundamentals.js") };
@@ -488,6 +491,7 @@ function render(options) {
   const guide = $(".cg-tabs");
   if (guide) guideTabsObserver?.observe(guide);
   syncGuideTabs();
+  revealLibraryFragment();
 }
 
 // Sem sessão: a landing, e nela a confirmação de cadastro. Fechada, o botão que abre o fluxo fica logo depois de
@@ -1611,6 +1615,7 @@ async function loadLibraryModule(entry) {
   } finally {
     entry.loading = false;
     refreshLibraryModule(entry);
+    holdLibraryFragment();
   }
 }
 
@@ -1660,6 +1665,7 @@ function refreshLibraryModule(entry) {
     if (slot && entry.module) {
       const { awsComparisonKind, awsComparisonRef } = slot.dataset;
       slot.innerHTML = entry.module.renderRelatedComparisons(awsComparisonKind, awsComparisonRef);
+      revealLibraryFragment();
     }
     return;
   }
@@ -1671,6 +1677,7 @@ function refreshLibraryModule(entry) {
     }
     const related = $(".aws-library-page [data-aws-fundamentals-ref]");
     if (related) related.innerHTML = entry.module.renderRelatedFundamentals(certification, related.dataset.awsFundamentalsRef);
+    revealLibraryFragment();
     return;
   }
   const headingFocused = document.activeElement === $(".aws-library-page h1");
@@ -1754,6 +1761,30 @@ function loadAwsLibraryStudy() {
   }
 }
 
+// Fragmento no endereço (#aws-library-…): abre o bloco recolhido que contém o alvo e leva o foco até ele. Vale para
+// a abertura direta, a recarga e a troca de fragmento na mesma página (que chega por popstate e visitAwsLibrary). O
+// alvo pode chegar depois (conteúdo carregado sob demanda), então a tentativa se repete a cada atualização da
+// Biblioteca até encontrá-lo.
+function revealLibraryFragment() {
+  if (!pendingLibraryFragment || state.view !== "aws-library") return;
+  let target = null;
+  try { target = document.getElementById(decodeURIComponent(pendingLibraryFragment.slice(1))); } catch { pendingLibraryFragment = ""; }
+  if (!target?.closest(".aws-library-page")) return;
+  pendingLibraryFragment = "";
+  for (let details = target.parentElement?.closest("details"); details; details = details.parentElement?.closest("details")) details.open = true;
+  if (!target.matches("summary, a[href], button, input, select, textarea")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+  libraryFragmentTarget = target;
+}
+
+// Conteúdo carregado depois (diagrama, fundamentos, prática) pode crescer acima do destino. Enquanto o foco continuar
+// nele, o destino volta ao topo da janela a cada módulo que chega.
+function holdLibraryFragment() {
+  if (libraryFragmentTarget?.isConnected && document.activeElement === libraryFragmentTarget) libraryFragmentTarget.scrollIntoView({ block: "start" });
+  else libraryFragmentTarget = null;
+}
+
 function visitAwsLibrary(path, { push = false } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = awsLibraryPath(location.search);
@@ -1765,13 +1796,21 @@ function visitAwsLibrary(path, { push = false } = {}) {
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
+  // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
+  pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
   render();
   const library = $(".aws-library-page");
   const title = library?.querySelector("h1");
+  const fragment = location.hash;
   library?.scrollIntoView({ block: "start" });
   title?.focus({ preventScroll: true });
   title?.scrollIntoView({ block: "nearest" });
+  // Com fragmento no endereço (voltar ou avançar no histórico), o destino tem prioridade sobre o título.
+  if (fragment && !pendingLibraryFragment) {
+    pendingLibraryFragment = fragment;
+    revealLibraryFragment();
+  }
 }
 
 function updateLibraryFilters(change) {

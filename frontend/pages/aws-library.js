@@ -276,6 +276,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           <section class="aws-library-detail-section aws-service-practice" aria-labelledby="aws-library-practice">
             <h2 id="aws-library-practice">Praticar</h2>
             <div class="aws-service-practice-items">${practice}</div>
+            <p class="aws-practice-empty">Flashcards, simulados e desafios deste serviço aparecem aqui quando estiverem disponíveis.</p>
           </section>
           <div class="aws-service-continue">
             ${readingProgress(ref, service.studyVersion)}
