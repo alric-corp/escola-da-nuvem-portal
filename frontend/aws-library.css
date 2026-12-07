@@ -1280,21 +1280,16 @@
   margin: 0;
   list-style: none;
 }
-.aws-discovery-list > li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--color-line-soft);
-}
-.aws-discovery-list > li > div { min-inline-size: 0; }
+.aws-discovery-list > li { border-bottom: 1px solid var(--color-line-soft); }
 .aws-discovery-list p { color: var(--color-text-muted); font-size: var(--type-body-small); }
-.aws-discovery-list a { font-weight: 650; }
-.aws-discovery-row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin-top: var(--space-1); }
+.aws-discovery-row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
 .aws-discovery-question-count:empty { display: none; }
 
-.aws-discovery-list > .aws-discovery-service-entry { display: block; padding-block: 0; }
-.aws-discovery-service-row {
+/* Linhas de resultado (categoria, A–Z, busca, Favoritos e tarefas): título, resumo e marcações em ordem de peso.
+   O link é o título; o pseudoelemento estende a área clicável à linha inteira. O contorno de foco fica no título, o
+   elemento que o navegador rola para cima da barra inferior do celular, e a linha inteira ganha o destaque. */
+.aws-discovery-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -1302,16 +1297,24 @@
   min-block-size: 44px;
   padding: var(--space-3) var(--space-2);
   border-radius: var(--radius-sm);
-  color: var(--color-text);
-  text-decoration: none;
   overflow-wrap: break-word;
 }
-.aws-discovery-service-copy { display: grid; min-inline-size: 0; gap: var(--space-1); }
-.aws-discovery-service-copy strong { font-size: var(--type-body); font-weight: 700; line-height: var(--leading-snug); }
-.aws-discovery-service-copy p { max-inline-size: 72ch; font-weight: 400; }
-.aws-discovery-service-copy .aws-discovery-row-meta { margin-top: 0; font-weight: 400; }
-.aws-discovery-service-row:hover { background: var(--color-surface-hover); }
-.aws-discovery-service-row:is(:hover, :focus-visible) strong { color: var(--color-action); text-decoration: underline; }
+.aws-discovery-text-row { grid-template-columns: minmax(0, 1fr) auto; }
+.aws-discovery-row-copy { display: grid; min-inline-size: 0; gap: var(--space-1); }
+.aws-discovery-row-copy p { max-inline-size: 72ch; }
+.aws-discovery-row-link {
+  color: var(--color-text);
+  font-size: var(--type-body);
+  font-weight: 700;
+  line-height: var(--leading-snug);
+  text-decoration: none;
+}
+.aws-discovery-row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) { background: var(--color-surface-hover); }
+.aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) .aws-discovery-row-link {
+  color: var(--color-action);
+  text-decoration: underline;
+}
 
 .aws-discovery-categories {
   grid-template-columns: minmax(0, 1fr);
@@ -1327,6 +1330,7 @@
   overflow-wrap: break-word;
 }
 .aws-discovery-categories .aws-library-category-card:hover { border-color: var(--library-accent); }
+.aws-discovery-categories .aws-library-category-card:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .aws-discovery-category-copy {
   display: grid;
   grid-column: 1 / -1;
@@ -1336,7 +1340,7 @@
 }
 .aws-discovery-category-copy strong { font-size: var(--type-body); font-weight: 700; }
 .aws-discovery-category-description { color: var(--color-text-muted); font-size: var(--type-body-small); }
-.aws-discovery-service-row > .aws-icon-tile,
+.aws-discovery-row > .aws-icon-tile,
 .aws-discovery-categories .aws-library-category-card > .aws-icon-tile {
   justify-self: start;
   align-self: center;
@@ -1344,19 +1348,25 @@
 }
 .aws-discovery-direction { display: grid; place-items: center; color: var(--color-text-muted); }
 .aws-discovery-categories .aws-discovery-direction { grid-column: 2; grid-row: 1; }
-.aws-library-discovery :is(.aws-discovery-service-row, .aws-library-category-card):focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
 
+/* As faixas usam a largura real do catálogo em rem, que cresce com o texto: com texto ampliado, o mesmo
+   viewport cai para a faixa de menos colunas e os títulos não se partem no meio das palavras. */
 @container aws-catalog (max-width: 16rem) {
-  .aws-discovery-service-row {
+  .aws-discovery-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1);
     padding-inline: var(--space-1);
   }
-  .aws-discovery-service-row .aws-discovery-direction { grid-column: 2; grid-row: 1; }
-  .aws-discovery-service-copy { grid-column: 1 / -1; }
+  .aws-discovery-row .aws-discovery-direction { grid-column: 2; grid-row: 1; }
+  .aws-discovery-row-copy { grid-column: 1 / -1; }
+}
+
+/* Coluna única com espaço para o texto ao lado do ícone: cada categoria vira uma linha horizontal, mais baixa.
+   Abaixo de 18rem (320 px com texto a 200%, por exemplo) o ícone fica acima do nome. */
+@container aws-catalog (18rem <= width < 30rem) {
+  .aws-discovery-categories .aws-library-category-card { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .aws-discovery-categories .aws-discovery-category-copy { grid-column: 2; grid-row: 1; }
+  .aws-discovery-categories .aws-discovery-direction { grid-column: 3; }
 }
 
 @container aws-catalog (min-width: 30rem) {
@@ -1373,7 +1383,9 @@
   .aws-discovery-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@container aws-catalog (min-width: 102rem) {
+/* Seis colunas a partir de 94rem: cada cartão fica com pelo menos 15rem, o suficiente para o nome sem palavras
+   partidas e a descrição em até três linhas. */
+@container aws-catalog (min-width: 94rem) {
   .aws-discovery-categories { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 #aws-library-discovery [data-aws-library-more] { margin-block-start: var(--space-3); }

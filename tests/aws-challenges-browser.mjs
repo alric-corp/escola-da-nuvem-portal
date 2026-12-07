@@ -412,7 +412,7 @@ test("catálogo usa a largura disponível e Segurança ocupa a última linha, in
       documentFits: document.documentElement.scrollWidth === innerWidth,
     };
   });
-  for (const [width, columns] of [[2560, 6], [1920, 3], [1440, 3], [1280, 3], [1024, 2], [768, 2], [430, 1], [390, 1], [360, 1], [320, 1]]) {
+  for (const [width, columns] of [[2560, 6], [1920, 6], [1440, 3], [1280, 3], [1024, 2], [768, 2], [430, 1], [390, 1], [360, 1], [320, 1]]) {
     await page.setViewportSize({ width, height: 960 });
     const result = await layout();
     assert.deepEqual(result, {
@@ -441,7 +441,8 @@ test("catálogo usa a largura disponível e Segurança ocupa a última linha, in
     const { width, height } = img.getBoundingClientRect();
     return [width, height];
   })), [...Array.from({ length: 18 }, () => [48, 48]), [56, 56]]);
-  const first = grid.getByRole("link", { name: "Computação", exact: true });
+  // O nome do link reúne categoria, contagem e descrição, como na main: o leitor de tela não perde informação.
+  const first = grid.getByRole("link", { name: /^Computação 5 serviços Máquinas virtuais/ });
   await tabTo(page, first);
   assert.ok(await first.evaluate((anchor) => {
     const { top, bottom } = anchor.getBoundingClientRect();
@@ -472,15 +473,19 @@ test("ícones de catálogo têm tamanho por contexto e as linhas de serviço pre
     },
   } });
   const from = (route) => prefix + new URLSearchParams({ biblioteca: route });
-  const rows = page.locator("#aws-library-results .aws-discovery-service-row");
+  // Linhas com ícone de serviço; fundamentos e comparações usam a mesma linha, sem a coluna do ícone.
+  const rows = page.locator("#aws-library-results .aws-discovery-row:not(.aws-discovery-text-row)");
   const cdp = await page.context().newCDPSession(page);
+  // O link de cada linha é só o título (nome curto); resumo e marcações ficam fora dele e são lidos como texto.
   const assertIcons = async (list, size) => {
     assert.ok(await list.count() > 0);
-    const observed = await list.evaluateAll((links) => links.map((row) => {
+    const observed = await list.evaluateAll((rows) => rows.map((row) => {
       const img = row.querySelector(".aws-icon-tile img");
+      const link = row.querySelector("a[data-aws-discovery-ref]");
       const { width, height } = img.getBoundingClientRect();
-      return [width, height, row.getAttribute("aria-label") === row.querySelector("strong").textContent,
-        new URL(img.src).pathname.includes("/assets/aws-icons/")];
+      return [width, height, !link.hasAttribute("aria-label") && link.textContent.trim().length > 0
+        && !link.contains(row.querySelector("p")) && !link.contains(row.querySelector(".aws-discovery-row-meta")),
+      new URL(img.src).pathname.includes("/assets/aws-icons/")];
     }));
     assert.ok(observed.every(([width, height, named, official]) => width === size && height === size && named && official),
       JSON.stringify(observed));
@@ -514,10 +519,59 @@ test("ícones de catálogo têm tamanho por contexto e as linhas de serviço pre
   await assertIcons(ec2, 48);
   assert.ok(await ec2.getByText("Favorito", { exact: true }).isVisible());
   await ec2.getByText(/\d+ questões? relacionadas?/).waitFor();
-  await ec2.locator("p").click();
+  // A linha inteira abre a ficha: o clique no resumo, fora do título, chega ao link estendido.
+  await ec2.locator("p").scrollIntoViewIfNeeded();
+  const summary = await ec2.locator("p").boundingBox();
+  await page.mouse.click(summary.x + 4, summary.y + summary.height / 2);
   await heading(page, "Amazon EC2").waitFor();
   const headerIcon = page.locator(".aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img");
   assert.equal(await headerIcon.evaluate((img) => img.getBoundingClientRect().width), 56);
+});
+
+test("resultados de busca: serviços, fundamentos e comparações com a mesma hierarquia, link pelo título e foco visível", async (t) => {
+  const { page, prefix } = await open(t, { width: 1440, scheme: "dark" });
+  await page.goto(prefix + "biblioteca=clf-c02");
+  await page.getByRole("searchbox", { name: "Buscar na Biblioteca" }).fill("armazenamento");
+  const results = page.locator("#aws-library-results");
+  await results.getByRole("heading", { name: "Comparações", exact: true }).waitFor();
+  const rows = await results.locator(".aws-discovery-row").evaluateAll((items) => items.map((row) => {
+    const link = row.querySelector("a[data-aws-discovery-ref]");
+    const summary = row.querySelector("p");
+    const size = (node) => parseFloat(getComputedStyle(node).fontSize);
+    return {
+      kind: link.dataset.awsDiscoveryRef[0],
+      named: !link.hasAttribute("aria-label") && !link.contains(summary) && link.textContent.trim().length > 0,
+      hierarchy: size(link) > size(summary) && getComputedStyle(link).fontWeight === "700",
+    };
+  }));
+  assert.deepEqual([...new Set(rows.map(({ kind }) => kind))].sort(), ["c", "f", "s"]);
+  assert.ok(rows.every(({ named, hierarchy }) => named && hierarchy), JSON.stringify(rows));
+
+  // O contorno fica no título focado e a linha inteira ganha destaque; no celular, o título focado para acima da
+  // barra inferior fixa, e a área clicável do link estendido cobre a linha.
+  const fundamental = results.getByRole("link", { name: "Classes de armazenamento e ciclo de vida do S3", exact: true });
+  const focusState = () => fundamental.evaluate((link) => {
+    const row = link.closest(".aws-discovery-row");
+    const box = link.getBoundingClientRect();
+    const nav = document.querySelector(".sidebar nav");
+    const visibleBottom = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    const after = getComputedStyle(link, "::after");
+    return {
+      ring: link.matches(":focus-visible") && getComputedStyle(link).outlineStyle === "solid" && parseFloat(getComputedStyle(link).outlineWidth) >= 2,
+      highlighted: getComputedStyle(row).backgroundColor !== getComputedStyle(row.parentElement).backgroundColor,
+      inView: box.top >= 0 && box.bottom <= visibleBottom,
+      clickArea: Math.abs(parseFloat(after.width) - row.getBoundingClientRect().width) <= 1,
+    };
+  });
+  await tabTo(page, fundamental);
+  assert.deepEqual(await focusState(), { ring: true, highlighted: true, inView: true, clickArea: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("searchbox", { name: "Buscar na Biblioteca" }).focus();
+  await tabTo(page, fundamental);
+  assert.deepEqual(await focusState(), { ring: true, highlighted: true, inView: true, clickArea: true });
+  await page.keyboard.press("Enter");
+  await heading(page, "Classes de armazenamento e ciclo de vida do S3").waitFor();
 });
 
 test("aluno, instrutor e administrador encontram Desafios na navegação da Biblioteca", async (t) => {

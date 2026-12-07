@@ -249,13 +249,13 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   assert.equal(await compact.evaluate((node) => node.open), false);
   assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(9 seções\)$/);
   assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
-  // O ícone fica ao lado do nome, com 40 px, e o primeiro conteúdo de estudo aparece logo depois do índice.
+  // O ícone fica ao lado do nome, com 56 px (#77), e o primeiro conteúdo de estudo aparece logo depois do índice.
   const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
     const icon = node.querySelector(".aws-icon-tile img").getBoundingClientRect();
     const title = node.querySelector("h1").getBoundingClientRect();
     return { icon: icon.width, sideBySide: icon.right <= title.left && icon.top < title.bottom };
   });
-  assert.equal(header.icon, 40);
+  assert.equal(header.icon, 56);
   assert.ok(header.sideBySide);
   const order = await page.evaluate(() => {
     const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + scrollY;
@@ -371,3 +371,46 @@ test("fundamentos relacionados: seis visíveis e os demais em Mais N, com contag
   await more.locator("summary").click();
   assert.ok(await more.locator("li").first().isVisible());
 });
+
+// #77: o refinamento do catálogo não muda a escala dos ícones didáticos. As medidas são as da main 9ce5cc9:
+// arquitetura e fluxo da EC2, animação da VPC e área de montagem de um Desafio, no desktop e no celular.
+test("ícones das arquiteturas, dos fluxos, das animações e dos Desafios mantêm o tamanho depois do refinamento do catálogo", async (t) => {
+  const sizes = (page, selector) => page.locator(selector).evaluateAll((nodes) => {
+    const count = {};
+    for (const node of nodes.filter((item) => item.getClientRects().length)) {
+      const { width, height } = node.getBoundingClientRect();
+      const key = `${Math.round(width * 10) / 10}x${Math.round(height * 10) / 10}`;
+      count[key] = (count[key] ?? 0) + 1;
+    }
+    return count;
+  });
+  const expected = {
+    1440: { architecture: { "24x24": 7, "48x48": 8 }, flow: { "24x24": 3, "40x40": 3 },
+      animation: { "16.5x16.5": 2, "33x33": 5 }, challenge: { "64x64": 1, "34x34": 7 } },
+    390: { architecture: { "27.9x27.9": 7, "55.7x55.7": 8 }, flow: { "24x24": 3, "40x40": 3 },
+      animation: { "16.5x16.5": 2, "33x33": 5 }, challenge: { "34x34": 7 } },
+  };
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await open(t, { width, height });
+    const observed = {};
+    await page.goto(libraryUrl("clf-c02/ec2"));
+    await page.getByRole("heading", { level: 1, name: "Amazon EC2" }).waitFor();
+    // Espera o desenho e o fluxo terem ícones visíveis: o arranjo que não vale nesta largura fica oculto.
+    const visible = (selector) => page.waitForFunction((query) =>
+      [...document.querySelectorAll(query)].some((node) => node.getClientRects().length), selector);
+    await visible(".aws-diagram .aws-svg-icon");
+    await page.locator("details.aws-library-deepen").evaluateAll((items) => { for (const item of items) item.open = true; });
+    await visible(".aws-flow-figure img");
+    observed.architecture = await sizes(page, ".aws-diagram .aws-svg-icon");
+    observed.flow = await sizes(page, ".aws-flow-figure img, .aws-flow-participants img, .aws-component-icon img");
+    await page.goto(libraryUrl("clf-c02/vpc"));
+    await page.locator("[data-aws-anim-open]").first().click();
+    await page.locator("[data-aws-anim-workbench] .aws-svg-icon").first().waitFor();
+    observed.animation = await sizes(page, "[data-aws-anim-workbench] .aws-svg-icon");
+    await page.goto(libraryUrl("clf-c02/desafios/clf-armazenamento-custos"));
+    await page.locator(".aws-challenge-option img").first().waitFor();
+    observed.challenge = await sizes(page, ".aws-challenge-option img, .aws-challenge-target img, .aws-challenge-hero img");
+    assert.deepEqual(observed, expected[width], `Ícones didáticos a ${width} px`);
+  }
+});
+

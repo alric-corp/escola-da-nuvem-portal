@@ -65,25 +65,24 @@ function countMarkup(ref, learning) {
     e(plural(count, "questão relacionada", "questões relacionadas"))}</span>`;
 }
 
+// O link leva só o título, como antes: o leitor de tela anuncia um nome curto e lê o resumo e as marcações
+// (Favorito, Estudado, questões) como texto. A linha inteira continua clicável pelo link estendido no CSS.
+// Fundamentos e comparações usam a mesma hierarquia, sem a coluna do ícone.
 function contentRow(entry, options) {
   const progress = options.progress?.contents[entry.key];
-  const destination = `data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}`;
-  const description = `<p>${e(entry.summary)}</p>
-    <div class="aws-discovery-row-meta">
-      ${countMarkup(entry.key, options.learning)}
-      ${progress?.favorite ? '<span>Favorito</span>' : ""}
-      ${studied(progress) ? '<span>Estudado</span>' : ""}
-    </div>`;
-  if (!entry.icon) return `<li><div><a class="text-link" ${destination}>${e(entry.title)}</a>${description}</div></li>`;
-
-  return `<li class="aws-discovery-service-entry"><a class="aws-discovery-service-row" aria-label="${e(entry.title)}" ${destination}>
-    ${awsIconTile("services", entry.icon, { size: options.query.trim() ? 44 : 48 })}
-    <div class="aws-discovery-service-copy">
-      <strong>${e(entry.title)}</strong>
-      ${description}
+  return `<li><div class="aws-discovery-row${entry.icon ? "" : " aws-discovery-text-row"}">
+    ${entry.icon ? awsIconTile("services", entry.icon, { size: options.query.trim() ? 44 : 48 }) : ""}
+    <div class="aws-discovery-row-copy">
+      <a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>
+      <p>${e(entry.summary)}</p>
+      <div class="aws-discovery-row-meta">
+        ${countMarkup(entry.key, options.learning)}
+        ${progress?.favorite ? '<span>Favorito</span>' : ""}
+        ${studied(progress) ? '<span>Estudado</span>' : ""}
+      </div>
     </div>
     <span class="aws-discovery-direction">${icon("arrow", 18)}</span>
-  </a></li>`;
+  </div></li>`;
 }
 
 function entryList(entries, options, extra = "") {
@@ -141,8 +140,9 @@ function categoriesGrid(certification) {
   const security = certification.categories.find(({ id }) => id === "security");
   const displayOrder = certification.categories.filter(({ id }) => id !== "security");
   if (security) displayOrder.push(security);
+  // Sem aria-label: o nome do link continua com a categoria, a contagem e a descrição, como antes do refinamento.
   return `<ul class="aws-discovery-categories">${displayOrder.map(({ id, name, count, description }) => `<li data-aws-category="${e(id)}">
-    <a class="aws-library-category-card" aria-label="${e(name)}" ${routeAttrs(awsLibraryCatalogPath(certification.id, "categories", id))}>
+    <a class="aws-library-category-card" ${routeAttrs(awsLibraryCatalogPath(certification.id, "categories", id))}>
       ${awsIconTile("categories", id, { size: id === "security" ? 56 : 48 })}
       <span class="aws-discovery-category-copy">
         <strong class="aws-library-category-name">${e(name)}</strong>
