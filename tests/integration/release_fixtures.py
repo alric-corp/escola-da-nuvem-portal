@@ -6,6 +6,7 @@ bloqueada durante os testes (só sockets locais), e a AWS é sempre o moto.
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import os
@@ -165,6 +166,15 @@ def ci_run_event(**overrides):
 
 TESTED_SHA, PR_HEAD, PR_BASE, TREE_SHA = "28" * 20, "39" * 20, "f6" * 20, "17" * 20
 BASE_TREE = "4b" * 20
+# Relógio da tentativa: todo job listado precisa ser desta tentativa e começar depois do início dela.
+CI_STARTED_AT = "2026-12-06T22:23:22Z"
+CI_JOB_CLOCK = {"run_id": 81, "run_attempt": 1, "started_at": "2026-12-06T22:23:25Z",
+                "completed_at": "2026-12-06T22:29:27Z"}
+SERIAL_CI_WORKFLOW = "jobs:\n  python:\n  node:\n  terraform:\n  cicd-bootstrap:\n"
+
+
+def workflow_content(text):
+    return {"type": "file", "encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
 
 
 def tree_document(**files):
@@ -173,9 +183,11 @@ def tree_document(**files):
 
 
 def ci_documents(ci=("success",), runs_sha=PR_HEAD):
-    from ci_approval import CHECKS, CHECKOUT_PREFIX
+    from ci_approval import CHECKOUT_PREFIX
+    from ci_frontend_contract import CHECKS
     run = {"id": 81, "run_attempt": 1, "path": ".github/workflows/ci.yml", "head_sha": runs_sha,
            "event": "pull_request", "status": "completed", "conclusion": ci[0] if ci else None,
+           "run_started_at": CI_STARTED_AT,
            "repository": {"full_name": REPO}, "head_repository": {"full_name": REPO}}
     return {
         "pulls": [{"number": 17}],
@@ -183,8 +195,9 @@ def ci_documents(ci=("success",), runs_sha=PR_HEAD):
                "base": {"ref": "main", "repo": {"full_name": REPO}},
                "head": {"sha": PR_HEAD, "repo": {"full_name": REPO}}},
         "runs": {"total_count": len(ci), "workflow_runs": [run] if ci else []}, "run": run,
-        "jobs": {"total_count": 4, "jobs": [{"name": name, "status": "completed", "conclusion": "success",
+        "jobs": {"total_count": 4, "jobs": [{**CI_JOB_CLOCK, "name": name, "status": "completed", "conclusion": "success",
                  "steps": [{"name": CHECKOUT_PREFIX + TESTED_SHA + " do PR 17", "conclusion": "success"}]} for name in CHECKS]},
+        "tested_workflow": workflow_content(SERIAL_CI_WORKFLOW),
         "tested": {"sha": TESTED_SHA, "tree": {"sha": TREE_SHA}, "parents": [{"sha": PR_BASE}, {"sha": PR_HEAD}]},
         "final": {"sha": SHA, "tree": {"sha": TREE_SHA}, "parents": [{"sha": PR_BASE}, {"sha": PR_HEAD}]},
         # Base do merge testado e árvores (usadas só na reclassificação DOCS_ONLY do gate): só o README muda.
@@ -225,6 +238,9 @@ class FakeGitHub:
         if path.endswith("/git/ref/heads/main"):
             return self.head_status, main_ref(self.head) if self.head_payload is _MAIN_REF else self.head_payload
         if "/contents/.github/workflows/ci.yml" in path:
+            # Workflow para os dois SHAs que um checkout pode citar: uma checagem posterior não mascara outra.
+            if path.endswith(("?ref=" + TESTED_SHA, "?ref=" + PR_HEAD)):
+                return 200, self.documents["tested_workflow"]
             return 404, None  # este checkout já usa CI exclusivo do PR; sem fallback histórico
         if "/commits/" in path and "/pulls?" in path:
             return 200, self.documents["pulls"]
@@ -234,7 +250,7 @@ class FakeGitHub:
             return 200, self.documents["runs"]
         if path.endswith("/actions/runs/81"):
             return 200, self.documents["run"]
-        if "/attempts/1/jobs?" in path:
+        if f'/attempts/{self.documents["run"]["run_attempt"]}/jobs?' in path:
             return 200, self.documents["jobs"]
         if path.endswith("/git/commits/" + TESTED_SHA):
             return 200, self.documents["tested"]
