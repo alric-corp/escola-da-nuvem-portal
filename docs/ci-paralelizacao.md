@@ -77,7 +77,11 @@ Em `DOCS_ONLY`, só o job `docs` roda, sem Node, Python de teste, Chromium, Play
 ## Prova no gate de deploy
 
 `.github/scripts/ci_approval.py` (versão da `main`, no workflow de deploy) aceita dois contratos exatos de jobs na
-mesma tentativa: o histórico, com quatro jobs, e o classificado. No classificado:
+mesma tentativa: o histórico, com quatro jobs, e o classificado. O contrato exigido vem do `ci.yml` do checkout
+testado (IDs dos jobs), nunca do formato dos resultados. Todo job listado, executado ou ignorado, precisa ter o
+`run_id` e a tentativa certificados e ter começado depois do início dela. Por isso um **Re-run failed jobs**, que
+lista jobs antigos, é recusado, e a recertificação usa **Re-run all jobs**. Um job ignorado pode ter o fim
+registrado um instante antes do início, como o GitHub reporta. No classificado:
 
 - cada job executado precisa ter um único passo de checkout verificado com success, do mesmo SHA e do mesmo PR;
 - o passo `Recibo de classificação: modo=… candidato=… base=… arvore=…` precisa existir uma vez, com success, e

@@ -6,7 +6,7 @@ em N shards balanceados por duração (campo weights, segundos). A composição 
 
   browser_shards.py check            confere o manifesto contra package.json e contra os arquivos do disco
   browser_shards.py files N          imprime os arquivos do shard N (1..N)
-  browser_shards.py run N            confere e roda `node --test` por arquivo do shard, recusando arquivo sem testes ou com falha
+  browser_shards.py run N            roda `node --test` por arquivo do shard e exige pelo menos um teste aprovado, sem falhas
   browser_shards.py rebalance FILE   recalcula os shards a partir de um JSON {arquivo: segundos} (mantém a contagem)
 
 Stdlib apenas: roda no Python 3.13 do Backend e no Python 3.12 dos jobs do Frontend.
@@ -86,6 +86,7 @@ def check() -> list[str]:
 
 
 TESTS_RE = re.compile(r"^ℹ tests (\d+)$", re.M)
+PASS_RE = re.compile(r"^ℹ pass (\d+)$", re.M)
 FAIL_RE = re.compile(r"^ℹ (fail|cancelled) (\d+)$", re.M)
 
 
@@ -95,18 +96,22 @@ def run_file(file: str, root: Path = ROOT) -> dict:
     done = subprocess.run(["node", "--test", "--test-reporter=spec", file], cwd=root, capture_output=True, text=True, errors="replace")
     output = done.stdout + done.stderr
     counted = TESTS_RE.findall(output)
+    passed = PASS_RE.findall(output)
     return {"file": file, "code": done.returncode, "tests": int(counted[-1]) if counted else 0,
+            "passed": int(passed[-1]) if passed else 0,
             "failed": sum(int(n) for _, n in FAIL_RE.findall(output)), "seconds": time.monotonic() - started, "output": output}
 
 
 def verdict(result: dict) -> str | None:
-    """Motivo da recusa de um arquivo, ou None quando executou testes e todos passaram."""
+    """Motivo da recusa de um arquivo, ou None quando há aprovações e nenhuma falha."""
     if result["code"]:
         return f"saiu com código {result['code']}"
     if result["failed"]:
         return f"{result['failed']} teste(s) falharam ou foram cancelados"
     if result["tests"] < 1:
         return "não executou nenhum teste"
+    if result["passed"] < 1:
+        return "não teve nenhum teste aprovado"
     return None
 
 

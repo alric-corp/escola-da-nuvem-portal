@@ -93,7 +93,10 @@ em memória que serão enviados, imediatamente antes do primeiro `PutObject`, pr
 Não existe input para dispensar essa validação. Uma recusa produz zero chamadas de `PutObject`.
 
 O automático (`push/main`) continua sem inputs de aprovação humana: aceita a evidência do CI
-`pull_request` do PR efetivamente integrado e exige os quatro jobs bem-sucedidos da mesma tentativa.
+`pull_request` do PR efetivamente integrado. O workflow do checkout testado define se o gate espera os quatro
+jobs do CI serial histórico ou o contrato classificado (ver [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md)).
+Cada job listado precisa ter sido executado na tentativa certificada. Após uma falha, use **Re-run all jobs**
+para nova certificação: **Re-run failed jobs** lista jobs de tentativas anteriores, e o gate os recusa.
 Cada checkout é explicitamente `github.sha` (merge temporário), verificado por `git rev-parse HEAD`;
 a API de jobs registra SHA e número do PR no nome desse passo. O gate cruza isso com o commit Git (pais base/head)
 e a árvore inteira do merge final. SHA da branch, merge temporário e merge final podem diferir.
