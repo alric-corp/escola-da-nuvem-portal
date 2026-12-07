@@ -1905,6 +1905,7 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-comparison-copy")) return libraryComparator.module?.copyComparisonLink($(".aws-library-page"));
+    if (button.hasAttribute("data-aws-decision-check")) return libraryStudy.module?.checkDecision(button);
     if (button.hasAttribute("data-aws-foundation-domain")) {
       const domain = button.dataset.awsFoundationDomain;
       updateLibraryFilters({ domain: domain === libraryFilters.domain ? "" : domain });

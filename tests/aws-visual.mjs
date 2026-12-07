@@ -257,7 +257,7 @@ test("ilustrações conceituais preservam os textos das exibições anteriores e
     assert.match(page, /class="aws-concept"/, id);
     for (const row of topic.visual.rows ?? []) for (const cell of row) assert.ok(page.includes(cell.replaceAll("&", "&amp;")), `${id}: ${cell}`);
   }
-  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "infraestrutura-global", "integracao-e-eventos",
+  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "estrategias-de-migracao", "infraestrutura-global", "integracao-e-eventos",
     "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento"]);
   for (const { rows, columns, parties } of Object.values(conceptVisuals).filter(({ type }) => type === "matrix")) {
     for (const [, cells] of rows) assert.ok(cells.length === columns.length && [...cells].every((cell) => Object.hasOwn(parties, cell)));
@@ -321,4 +321,44 @@ test("camadas de leitura mantêm todo o texto e deixam visível a camada essenci
   for (const service of services.filter(({ slug }) => !["lambda", "ec2"].includes(slug))) {
     assert.doesNotMatch(awsLibraryPage({ certification, service }), /aws-library-deepen/, service.slug);
   }
+});
+
+test("7 Rs: diagrama, cenários, Comparador e Flashcards cobrem as sete estratégias sem revelar respostas no HTML", async () => {
+  const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { default: conceptCards } = await import("../frontend/data/aws-flashcards/concepts.js");
+  const { default: depthCards } = await import("../frontend/data/aws-flashcards/depth.js");
+  const ids = ["retire", "retain", "rehost", "relocate", "repurchase", "replatform", "refactor"];
+  const visual = conceptVisuals["estrategias-de-migracao"];
+  assert.deepEqual(visual.groups.map(({ id, strategies }) => [id, strategies.map((item) => item.id)]),
+    [["manter", ["retire", "retain"]], ["mover", ["rehost", "relocate"]], ["transformar", ["repurchase", "replatform", "refactor"]]]);
+  for (const item of visual.groups.flatMap(({ strategies }) => strategies))
+    for (const field of ["purpose", "example", "changes", "preserves"]) assert.ok(item[field].length > 20, `${item.id}.${field}`);
+  // Cenários: uma resposta por R, três opções distintas e explicação para cada alternativa errada.
+  const practice = decisionScenarios["estrategias-de-migracao"];
+  assert.deepEqual(practice.items.map(({ answer }) => answer).sort(), [...ids].sort());
+  for (const { id, options, answer, others, explanation } of practice.items) {
+    assert.equal(new Set(options).size, 3, id);
+    assert.ok(options.includes(answer), id);
+    assert.deepEqual(Object.keys(others).sort(), options.filter((option) => option !== answer).sort(), id);
+    assert.ok(explanation.length > 40, id);
+  }
+  assert.ok(new Set(practice.items.map(({ options, answer }) => options.indexOf(answer))).size > 1, "a resposta não fica sempre na mesma posição");
+  const page = fundamentalsPage(certification, "estrategias-de-migracao", { query: "", domain: "" });
+  assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 7);
+  for (const { explanation, others } of practice.items) for (const text of [explanation, ...Object.values(others)])
+    assert.ok(!page.includes(text), `explicação no HTML inicial: ${text}`);
+  assert.doesNotMatch(page, /A resposta é/);
+  // Comparador 7/7 com a seleção inicial de antes.
+  const group = comparisons.find(({ id }) => id === "estrategias-de-migracao");
+  assert.deepEqual(group.participants.map(({ id }) => id), ids);
+  assert.deepEqual(group.initial, ["rehost", "replatform", "refactor"]);
+  for (const participant of group.participants) assert.equal(participant.values.length, group.dimensions.length, participant.id);
+  // Flashcards: os IDs antigos continuam, e cada R tem um cartão cuja resposta o nomeia.
+  const cards = [...conceptCards, ...depthCards];
+  for (const id of ["concept-migration-retain", "recall-migracao-remover-legado", "concept-compare-migration-change-depth"])
+    assert.ok(cards.some(([cardId]) => cardId === id), id);
+  const migration = cards.filter(([, , , , , , refs]) => refs.includes("f:estrategias-de-migracao"));
+  for (const label of ["Retire", "Retain", "Rehost", "Relocate", "Repurchase", "Replatform", "Refactor"])
+    assert.ok(migration.some(([, , , , answer]) => answer.startsWith(label)), label);
 });

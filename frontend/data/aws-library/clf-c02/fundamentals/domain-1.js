@@ -239,7 +239,7 @@ export const domain1Topics = [
     summary: "Compare as opções de mover, adaptar, substituir, manter ou retirar uma carga.",
     tasks: ["1.3", "3.4"],
     explanation: [
-      "Uma estratégia de migração define o destino e o nível de mudança de cada carga. A decisão depende de valor de negócio, prazo, dependências, janela de interrupção, custos e requisitos de conformidade.",
+      "A AWS reúne as opções de migração em sete estratégias, os 7 Rs: Retire, Retain, Rehost, Relocate, Repurchase, Replatform e Refactor. Elas não são etapas de uma sequência: cada carga recebe a sua, e o mesmo portfólio costuma usar várias. Uma estratégia de migração define o destino e o nível de mudança de cada carga. A decisão depende de valor de negócio, prazo, dependências, janela de interrupção, custos e requisitos de conformidade.",
       "O mesmo portfólio pode usar vários Rs. Descoberta e avaliação ajudam a dimensionar a mudança. Uma prova de conceito permite testar dependências e recuperação. Durante uma migração de dados, uma cópia inicial e replicação contínua podem reduzir o intervalo entre a parada da origem e a entrada do destino em operação, quando a combinação de mecanismos e o serviço oferecem suporte.",
     ],
     how: [
@@ -267,7 +267,7 @@ export const domain1Topics = [
       "AWS Transform MGN replica servidores para rehost. AWS DMS move dados entre mecanismos compatíveis. Para mudar de mecanismo, avalie a conversão de esquema e os recursos suportados além da replicação.",
     ],
     keywords: ["7 Rs", "lift and shift", "virada", "cutover", "replicação", "migração de banco", "ondas"],
-    aliases: ["rehost", "relocate", "repurchase", "replatform", "refactor", "retain", "retire", "change data capture"],
+    aliases: ["rehost", "relocate", "repurchase", "replatform", "refactor", "re-architect", "retain", "retire", "drop and shop", "lift, tinker and shift", "change data capture"],
     pitfalls: [
       "Modernizar tudo na primeira onda pode aumentar a duração e o risco. O valor da mudança e as dependências devem orientar a seleção.",
       "Replicação ajuda na continuidade dos dados. A virada ainda requer teste, validação de consistência e um plano de retorno.",

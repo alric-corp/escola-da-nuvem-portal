@@ -17,7 +17,7 @@ Serviço	documentdb	Amazon DocumentDB (com compatibilidade com MongoDB)	1	svc-do
 Serviço	dynamodb	Amazon DynamoDB	3	svc-dynamodb-valor-da-chave concept-compare-database-model recall-dynamodb-padrao-acesso
 Serviço	elasticache	Amazon ElastiCache	2	svc-elasticache-cache-compartilhado concept-in-memory-cache-role
 Serviço	neptune	Amazon Neptune	1	svc-neptune-relacoes-em-grafo
-Serviço	rds	Amazon Relational Database Service (RDS)	6	svc-rds-restauracao-pontual concept-compare-database-model concept-compare-rds-read-offload recall-rds-permissoes-dados recall-rds-standby-relatorios recall-rds-atraso-replica
+Serviço	rds	Amazon Relational Database Service (RDS)	7	svc-rds-restauracao-pontual concept-migration-replatform concept-compare-database-model concept-compare-rds-read-offload recall-rds-permissoes-dados recall-rds-standby-relatorios recall-rds-atraso-replica
 Serviço	api-gateway	Amazon API Gateway	1	svc-api-gateway-publicar-api
 Serviço	cloudfront	Amazon CloudFront	3	svc-cloudfront-cache-na-borda concept-compare-edge-entry-points recall-aceleracao-sem-cache
 Serviço	route-53	Amazon Route 53	4	svc-route-53-failover-dns concept-dns-name-resolution concept-compare-edge-entry-points recall-route53-cache-failover
@@ -115,7 +115,7 @@ Fundamento	elasticidade-e-resiliencia	Escalabilidade, elasticidade e resiliênci
 Fundamento	modelos-de-nuvem	Modelos de implantação e de serviço	2	concept-hybrid-workload-boundary concept-compare-service-management-layers
 Fundamento	well-architected	Seis pilares do AWS Well-Architected	5	svc-well-architected-tool-revisao concept-resilient-rollback concept-well-architected-tradeoff recall-sessao-frota-ec2 recall-pilar-consumo-recursos
 Fundamento	aws-caf	AWS CAF e suas seis perspectivas	2	concept-caf-perspectives recall-caf-pessoas-governanca
-Fundamento	estrategias-de-migracao	Estratégias de migração e os 7 Rs	6	svc-application-discovery-service-inventario-legado svc-dms-replicacao-entre-bancos svc-migration-hub-visao-do-portfolio concept-migration-retain concept-compare-migration-change-depth recall-migracao-remover-legado
+Fundamento	estrategias-de-migracao	Estratégias de migração e os 7 Rs	11	svc-application-discovery-service-inventario-legado svc-dms-replicacao-entre-bancos svc-migration-hub-visao-do-portfolio concept-migration-retain concept-migration-rehost concept-migration-relocate concept-migration-repurchase concept-migration-replatform concept-migration-refactor concept-compare-migration-change-depth recall-migracao-remover-legado
 Fundamento	economia-da-nuvem	Economia da nuvem e dimensionamento	3	svc-license-manager-inventario-de-licencas svc-migration-evaluator-estimativa concept-rightsizing-evidence
 Fundamento	responsabilidade-compartilhada	Responsabilidade compartilhada	4	concept-s3-bucket-access-owner recall-ec2-sistema-convidado recall-s3-politica-acesso recall-rds-permissoes-dados
 Fundamento	identidades-e-permissoes	Identidades e permissões no IAM	5	svc-iam-menor-privilegio concept-iam-group-role-boundary recall-s3-politica-acesso recall-scp-permissoes recall-identidade-funcionarios-clientes
@@ -171,4 +171,4 @@ Comparação	modelos-de-servico	IaaS × PaaS × SaaS	1	concept-compare-service-m
 Comparação	disponibilidade-e-recuperacao	Alta disponibilidade × tolerância a falhas × recuperação de desastres	2	concept-compare-keep-serving-restore recall-limites-rpo-rto
 Comparação	escala-elasticidade-e-agilidade	Escalabilidade × elasticidade × agilidade	2	concept-compare-growth-demand-speed recall-escala-apos-pico
 Comparação	escala-vertical-e-horizontal	Scale up × Scale out	2	concept-compare-larger-vs-more-instances recall-sessao-frota-ec2
-Comparação	estrategias-de-migracao	Rehost × Replatform × Refactor	3	svc-transform-mgn-rehost-de-servidores concept-compare-migration-change-depth recall-migracao-remover-legado
+Comparação	estrategias-de-migracao	Os 7 Rs de migração	7	svc-transform-mgn-rehost-de-servidores concept-migration-rehost concept-migration-relocate concept-migration-repurchase concept-migration-refactor concept-compare-migration-change-depth recall-migracao-remover-legado

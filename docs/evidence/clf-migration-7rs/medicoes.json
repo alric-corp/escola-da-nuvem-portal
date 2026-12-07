@@ -1,0 +1,257 @@
+[
+  {
+    "name": "desktop-1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "groups": [
+      {
+        "group": "manter",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "mover",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "transformar",
+        "tiles": 3,
+        "rows": 3
+      }
+    ],
+    "cards": 7,
+    "overflowingText": 0,
+    "feedbackBeforeAttempt": "",
+    "diagramText": {
+      "clipped": [],
+      "split": []
+    },
+    "feedback": [
+      "correct",
+      "incorrect"
+    ],
+    "horizontalScrollAfterFeedback": false,
+    "practiceText": {
+      "clipped": [],
+      "split": []
+    },
+    "comparatorOptions": 7,
+    "comparatorHorizontalScroll": false,
+    "comparatorText": {
+      "clipped": [],
+      "split": []
+    },
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "desktop-1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "groups": [
+      {
+        "group": "manter",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "mover",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "transformar",
+        "tiles": 3,
+        "rows": 3
+      }
+    ],
+    "cards": 7,
+    "overflowingText": 0,
+    "feedbackBeforeAttempt": "",
+    "diagramText": {
+      "clipped": [],
+      "split": []
+    },
+    "feedback": [
+      "correct",
+      "incorrect"
+    ],
+    "horizontalScrollAfterFeedback": false,
+    "practiceText": {
+      "clipped": [],
+      "split": []
+    },
+    "comparatorOptions": 7,
+    "comparatorHorizontalScroll": false,
+    "comparatorText": {
+      "clipped": [],
+      "split": []
+    },
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "groups": [
+      {
+        "group": "manter",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "mover",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "transformar",
+        "tiles": 3,
+        "rows": 3
+      }
+    ],
+    "cards": 7,
+    "overflowingText": 0,
+    "feedbackBeforeAttempt": "",
+    "diagramText": {
+      "clipped": [],
+      "split": []
+    },
+    "feedback": [
+      "correct",
+      "incorrect"
+    ],
+    "horizontalScrollAfterFeedback": false,
+    "practiceText": {
+      "clipped": [],
+      "split": []
+    },
+    "comparatorOptions": 7,
+    "comparatorHorizontalScroll": false,
+    "comparatorText": {
+      "clipped": [],
+      "split": []
+    },
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "groups": [
+      {
+        "group": "manter",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "mover",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "transformar",
+        "tiles": 3,
+        "rows": 3
+      }
+    ],
+    "cards": 7,
+    "overflowingText": 0,
+    "feedbackBeforeAttempt": "",
+    "diagramText": {
+      "clipped": [],
+      "split": []
+    },
+    "feedback": [
+      "correct",
+      "incorrect"
+    ],
+    "horizontalScrollAfterFeedback": false,
+    "practiceText": {
+      "clipped": [],
+      "split": []
+    },
+    "comparatorOptions": 7,
+    "comparatorHorizontalScroll": false,
+    "comparatorText": {
+      "clipped": [],
+      "split": []
+    },
+    "rootFontSizeAfterCapture": "16px",
+    "errors": []
+  },
+  {
+    "name": "celular-320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "groups": [
+      {
+        "group": "manter",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "mover",
+        "tiles": 2,
+        "rows": 2
+      },
+      {
+        "group": "transformar",
+        "tiles": 3,
+        "rows": 3
+      }
+    ],
+    "cards": 7,
+    "overflowingText": 0,
+    "feedbackBeforeAttempt": "",
+    "diagramText": {
+      "clipped": [],
+      "split": []
+    },
+    "feedback": [
+      "correct",
+      "incorrect"
+    ],
+    "horizontalScrollAfterFeedback": false,
+    "practiceText": {
+      "clipped": [],
+      "split": []
+    },
+    "comparatorOptions": 7,
+    "comparatorHorizontalScroll": false,
+    "comparatorText": {
+      "clipped": [],
+      "split": []
+    },
+    "rootFontSizeAfterCapture": "32px",
+    "errors": []
+  }
+]
