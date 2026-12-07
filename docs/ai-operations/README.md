@@ -104,6 +104,7 @@ Nunca colar logs integrais. Citar o trecho mínimo sanitizado e o link ou hash d
 2. **Gate de árvore:** a revisão vale para o SHA e a árvore Git informados. Mudança posterior exige nova revisão.
 3. **PR integrado não significa publicado.** Publicação é release ou deploy, verificados no GitHub e no ambiente.
 4. Registrar na issue a release ou o deploy verificados, com link e data.
+5. **Rerun parcial não certifica merge publicável.** Checks verdes obtidos depois de um rerun parcial ("Re-run failed jobs") não são certificação válida para o merge de uma entrega publicável. Antes de recomendar o merge, conferir a proveniência dos jobs: todos os jobs obrigatórios devem ter sido executados na mesma tentativa do mesmo run, sobre a árvore a integrar. Se a tentativa não for integral, usar "Re-run all jobs" e esperar a conclusão. O rerun parcial serve apenas para diagnóstico.
 
 ## Definition of Ready
 
@@ -124,6 +125,7 @@ Uma issue está concluída quando:
 - há SHA, testes, resultados e limitações registrados;
 - a revisão independente foi feita sobre o SHA final;
 - o PR foi integrado com CI verde, lido no GitHub;
+- para entrega publicável, o CI verde vem de uma tentativa integral: todos os jobs obrigatórios na mesma tentativa do mesmo run, sobre a árvore integrada. Rerun parcial não conta;
 - deploy, release e aceite foram verificados, quando se aplicam;
 - o handoff final registra a próxima ação, ou a ausência dela;
 - nenhum dado sensível ficou na issue, no PR ou nos anexos.
