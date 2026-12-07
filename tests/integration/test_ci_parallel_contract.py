@@ -197,7 +197,8 @@ class ClassifiedGateTests(unittest.TestCase):
                     github = classified_github("FULL_CI")
                     job = next(j for j in github.documents["jobs"]["jobs"] if j["name"] == name)
                     job["steps"][0]["name"] = f"{CHECKOUT_PREFIX}{sha} do PR {pr}"
-                    self.refused(github)
+                    # Mensagem exata: outra checagem posterior não pode mascarar a ausência desta (ordem do set).
+                    self.refused(github, "mesmo checkout" if pr == 17 else "outro PR")
 
     def test_executed_job_without_one_successful_verified_checkout_is_refused(self):
         for mutate in (lambda j: j.update(steps=[]), lambda j: j["steps"][0].update(conclusion="failure"),
@@ -241,6 +242,10 @@ class ClassifiedGateTests(unittest.TestCase):
     def test_skipped_job_with_end_before_start_is_accepted_like_github_reports_it(self):
         self.assertEqual(pr_approval_problems(auto_env(), classified_github("DOCS_ONLY")), [])
         self.assertEqual(pr_approval_problems(auto_env(), classified_github("FULL_CI")), [])
+        github = classified_github("FULL_CI")  # fim muito anterior ao início não é a folga do GitHub
+        next(j for j in github.documents["jobs"]["jobs"] if j["name"] == contract.DOCS_JOB).update(
+            started_at="2026-12-06T22:29:27Z", completed_at="2026-12-06T22:23:24Z")
+        self.refused(github, "tentativa")
 
     def test_serial_results_cannot_certify_a_classified_checkout_nor_the_reverse(self):
         github = FakeGitHub()  # quatro jobs, mas o checkout testado declara o workflow classificado

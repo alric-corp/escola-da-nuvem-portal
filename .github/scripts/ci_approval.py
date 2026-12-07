@@ -5,7 +5,7 @@ A API Git confirma pais/árvore; a API de PR confirma a integração. Nenhum art
 """
 import base64
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import ci_classify
 from ci_frontend_contract import (ALWAYS_JOBS, CHECKS, CLASSIFY_JOB, DOCS_JOB, HEAVY_JOBS, HEAVY_KEYS, LEGACY_JOBS,
@@ -19,6 +19,8 @@ CI_PATH = ".github/workflows/ci.yml"
 SERIAL_KEYS = frozenset(("python", "node", "terraform", "cicd-bootstrap"))
 CLASSIFIED_KEYS = SERIAL_KEYS | frozenset(HEAVY_KEYS) | {"classify", "docs"}
 LEGACY, CLASSIFIED = "serial", "classificado"
+# Folga máxima entre fim e início de um job `skipped` (o GitHub registra o fim até ~1 s antes do início).
+SKIPPED_CLOCK_SKEW = timedelta(seconds=60)
 
 
 class ApprovalError(ValueError):
@@ -109,13 +111,14 @@ def _in_attempt(job, run_id, attempt, started):
     """O job pertence a esta tentativa e começou depois do início dela (reaproveitamento de rerun parcial recusa).
 
     Job executado precisa terminar depois de começar. Job `skipped` não executa: o GitHub pode registrar o fim um
-    instante antes do início (observado em run real), então só se exige que ambos sejam posteriores à tentativa.
+    instante antes do início (observado em run real): ambos precisam ser posteriores à tentativa, e o fim pode
+    anteceder o início em no máximo SKIPPED_CLOCK_SKEW.
     """
     if job.get("run_id") != run_id or job.get("run_attempt") != attempt:
         return False
     begin, end = _timestamp(job.get("started_at")), _timestamp(job.get("completed_at"))
     if job.get("conclusion") == "skipped":
-        return started <= begin and started <= end
+        return started <= begin and started <= end and begin - end <= SKIPPED_CLOCK_SKEW
     return started <= begin <= end
 
 

@@ -238,7 +238,8 @@ class FakeGitHub:
         if path.endswith("/git/ref/heads/main"):
             return self.head_status, main_ref(self.head) if self.head_payload is _MAIN_REF else self.head_payload
         if "/contents/.github/workflows/ci.yml" in path:
-            if path.endswith("?ref=" + TESTED_SHA):
+            # Workflow para os dois SHAs que um checkout pode citar: uma checagem posterior não mascara outra.
+            if path.endswith(("?ref=" + TESTED_SHA, "?ref=" + PR_HEAD)):
                 return 200, self.documents["tested_workflow"]
             return 404, None  # este checkout já usa CI exclusivo do PR; sem fallback histórico
         if "/commits/" in path and "/pulls?" in path:
