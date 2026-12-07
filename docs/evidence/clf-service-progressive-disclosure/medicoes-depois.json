@@ -1,0 +1,328 @@
+[
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 796,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "expandedHeight": 2205,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 773,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 842,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 796,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 773,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 842,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 914,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1001,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1114,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 914,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1001,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1114,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 983,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1070,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1207,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "ec2",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2723,
+    "blocks": 3,
+    "links": 3,
+    "controls": 10,
+    "split": [],
+    "expandedHeight": 12696,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "vpc",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2943,
+    "blocks": 3,
+    "links": 4,
+    "controls": 11,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "service": "lambda",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 3320,
+    "blocks": 3,
+    "links": 5,
+    "controls": 12,
+    "split": [],
+    "errors": []
+  }
+]

@@ -2,6 +2,76 @@
 // fundamento; os poucos rótulos de leitura (eixos, colunas e legendas) não acrescentam afirmações técnicas.
 // Matrizes: c = cliente, a = AWS ou provedor, n = não se aplica.
 export const conceptVisuals = {
+  // 7 Rs: três grupos de decisão, não etapas. Cada carga recebe a sua estratégia (AWS Prescriptive Guidance).
+  "estrategias-de-migracao": {
+    type: "strategies",
+    title: "Os 7 Rs de migração em três tipos de decisão",
+    description: "Cada carga recebe a sua estratégia. Os grupos não são etapas: um mesmo portfólio pode usar vários Rs ao mesmo tempo.",
+    groups: [
+      {
+        id: "manter",
+        title: "Manter ou desativar",
+        focus: "A carga não vai para a AWS agora",
+        strategies: [
+          { id: "retire", name: "Retire", gloss: "Desativar", pictogram: "folder",
+            purpose: "Desativa ou arquiva uma aplicação que deixou de ser necessária.",
+            example: "Um relatório antigo não tem mais usuários. A equipe arquiva os dados exigidos e desliga o servidor.",
+            changes: "A aplicação deixa de rodar.",
+            preserves: "Os dados que precisam ser guardados, conforme a política de retenção." },
+          { id: "retain", name: "Retain", gloss: "Manter por enquanto", pictogram: "building",
+            purpose: "Mantém a aplicação no ambiente de origem por enquanto. A decisão pode ser revista depois.",
+            example: "Um sistema da fábrica exige baixa latência com as máquinas locais e continua no data center nesta fase.",
+            changes: "Nada por enquanto. A carga é reavaliada mais tarde.",
+            preserves: "O ambiente, a arquitetura e a operação atuais." },
+        ],
+      },
+      {
+        id: "mover",
+        title: "Mover",
+        focus: "A carga vai para a AWS quase sem mudanças",
+        strategies: [
+          { id: "rehost", name: "Rehost", gloss: "Lift and shift", pictogram: "server",
+            purpose: "Move a aplicação para a nuvem sem alterar o seu desenho, com mudanças mínimas para rodar no destino.",
+            example: "Um portal em servidores locais passa a rodar em instâncias Amazon EC2, replicadas com AWS Transform MGN.",
+            changes: "Onde os servidores rodam: passam a ser instâncias na AWS.",
+            preserves: "O código, a arquitetura e a maior parte da pilha de software." },
+          { id: "relocate", name: "Relocate", gloss: "Lift and shift no nível do hipervisor", pictogram: "sync",
+            purpose: "Transfere servidores para a versão em nuvem da mesma plataforma de virtualização, sem comprar hardware nem reescrever aplicações.",
+            example: "Um conjunto de máquinas virtuais muda para a mesma plataforma de virtualização hospedada na AWS, com as mesmas ferramentas de operação.",
+            changes: "A infraestrutura física por baixo da plataforma de virtualização.",
+            preserves: "As máquinas virtuais, a plataforma de virtualização e a forma de operar." },
+        ],
+      },
+      {
+        id: "transformar",
+        title: "Transformar",
+        focus: "A carga muda de produto, de plataforma ou de desenho",
+        strategies: [
+          { id: "repurchase", name: "Repurchase", gloss: "Trocar de produto", pictogram: "package",
+            purpose: "Substitui a aplicação por outro produto, geralmente um software como serviço (SaaS).",
+            example: "Um CRM desenvolvido e mantido pela equipe é substituído por um CRM oferecido como SaaS.",
+            changes: "O produto: a equipe passa a usar e configurar outro software.",
+            preserves: "A necessidade de negócio e os dados que forem migrados." },
+          { id: "replatform", name: "Replatform", gloss: "Lift, tinker and shift", pictogram: "data",
+            purpose: "Move a aplicação e troca uma parte da plataforma, muitas vezes por um serviço gerenciado, sem redesenhar a aplicação.",
+            example: "Um banco de dados instalado em servidor próprio passa para o Amazon RDS, e a aplicação continua com o mesmo código.",
+            changes: "Uma parte da plataforma, como o banco ou o sistema operacional.",
+            preserves: "A arquitetura e a lógica de negócio da aplicação." },
+          { id: "refactor", name: "Refactor", gloss: "Re-architect", pictogram: "split",
+            purpose: "Redesenha a arquitetura e o código para usar recursos nativos da nuvem e atender a novos requisitos.",
+            example: "Um sistema monolítico é dividido em partes independentes que se comunicam por filas e escalam separadamente.",
+            changes: "O desenho da aplicação e boa parte do código.",
+            preserves: "O objetivo do produto e os requisitos que continuam válidos." },
+        ],
+      },
+    ],
+    pairs: [
+      ["Rehost × Relocate", "Rehost move servidores para instâncias na AWS. Relocate move a plataforma de virtualização inteira para a sua versão em nuvem, sem converter as máquinas."],
+      ["Rehost × Replatform", "Rehost não altera a plataforma. Replatform troca uma parte dela, como passar o banco para um serviço gerenciado."],
+      ["Repurchase × Refactor", "Repurchase troca a aplicação por outro produto pronto. Refactor mantém um produto próprio e redesenha a sua arquitetura."],
+      ["Retain × Retire", "Retain mantém a carga funcionando onde está, para decidir depois. Retire desliga a carga porque ela não é mais necessária."],
+    ],
+  },
   // As seis perspectivas do AWS CAF, agrupadas como no whitepaper: três de capacidades de negócio e três de
   // capacidades técnicas. Explicações e exemplos no nível Cloud Practitioner, sem as capacidades corporativas detalhadas.
   "aws-caf": {

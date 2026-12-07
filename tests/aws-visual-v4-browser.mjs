@@ -52,8 +52,8 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR", reducedMotion: "reduce" });
+async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR", reducedMotion: "reduce", hasTouch });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -247,7 +247,7 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   await heading.waitFor();
   const compact = page.locator(".aws-library-index-compact");
   assert.equal(await compact.evaluate((node) => node.open), false);
-  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(9 seções\)$/);
+  assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(10 seções\)$/);
   assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
   // O ícone fica ao lado do nome, com 56 px (#77), e o primeiro conteúdo de estudo aparece logo depois do índice.
   const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
@@ -290,6 +290,8 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   assert.ok(await link.isVisible());
   await link.click();
   await page.waitForFunction(() => document.activeElement?.id === "aws-library-pitfalls");
+  // V5: o link leva ao controle do bloco recolhido e o abre.
+  assert.equal(await page.locator("details[data-disclosure='pitfalls']").evaluate((node) => node.open), true);
   const position = await page.locator("#aws-library-pitfalls").evaluate((node) => node.getBoundingClientRect().top);
   assert.ok(position >= -1 && position < 200, String(position));
   assert.ok(await fits(page));
@@ -359,17 +361,21 @@ test("Comparar por dimensão no celular, pelo teclado; nas telas largas a tabela
     rows.filter((row) => getComputedStyle(row).display !== "none").length), total - 1);
 });
 
-test("fundamentos relacionados: seis visíveis e os demais em Mais N, com contagem", async (t) => {
+test("fundamentos relacionados: lista completa em Serviços e fundamentos relacionados, sem bloco recolhido aninhado (V5)", async (t) => {
   const page = await open(t, { width: 1280, height: 900 });
   await page.goto(libraryUrl("clf-c02/ec2"));
-  const related = page.getByRole("region", { name: "Fundamentos relacionados" });
+  const disclosure = page.locator("details[data-disclosure='related']");
+  const related = disclosure.getByRole("region", { name: "Fundamentos relacionados" });
+  await disclosure.locator("[data-aws-fundamentals-ref] li").first().waitFor({ state: "attached" });
+  assert.equal(await disclosure.evaluate((node) => node.open), false);
+  await page.locator("summary#aws-library-related").click();
   await related.waitFor();
-  assert.equal(await related.locator(":scope > ul > li").count(), 6);
-  const more = related.locator("details.aws-library-more-links");
-  const hidden = await more.locator("li").count();
-  assert.match(await more.locator("summary").innerText(), new RegExp(`^Mais ${hidden} fundamentos relacionados$`));
-  await more.locator("summary").click();
-  assert.ok(await more.locator("li").first().isVisible());
+  const { fundamentalsForService } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  const expected = fundamentalsForService("ec2").map(({ title }) => title);
+  assert.ok(expected.length > 6, "a EC2 tem mais fundamentos que o antigo limite visível");
+  assert.deepEqual((await related.locator("li a").allTextContents()).map((text) => text.replace("→", "").trim()), expected);
+  assert.equal(await disclosure.locator("details").count(), 0);
+  assert.ok(await disclosure.getByRole("region", { name: "Serviços relacionados" }).getByRole("link").first().isVisible());
 });
 
 // #77: o refinamento do catálogo não muda a escala dos ícones didáticos. As medidas são as da main 9ce5cc9:
@@ -518,4 +524,128 @@ test("AWS CAF: seis perspectivas em dois grupos, com descrição e exemplos, do 
     // A tabela de perguntas centrais e participantes continua na página.
     assert.ok(await page.getByRole("cell", { name: /Liderança de segurança e conformidade/ }).count() > 0);
   }
+});
+
+// 7 Rs (#93): três grupos de decisão no padrão do AWS CAF, cenários com resposta só depois da tentativa e Comparador 7/7.
+const migrationGroups = { "Manter ou desativar": ["Retire", "Retain"], "Mover": ["Rehost", "Relocate"],
+  "Transformar": ["Repurchase", "Replatform", "Refactor"] };
+const migrationViews = [{ width: 1440, height: 900 }, { width: 390, height: 844, hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 }];
+const zoomed = async (page, zoom) => {
+  if (!zoom) return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === "32px");
+};
+// Nomes das estratégias numa única linha: nem cortados nem partidos (a quebra após um hífen próprio é permitida).
+const unbrokenNames = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes.filter((node) => {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+  const box = node.closest(".aws-caf-tile, .aws-caf-card, .aws-decision, .aws-compare-option").getBoundingClientRect();
+  return !node.textContent.includes("-") && (new Set(rects.map((rect) => Math.round(rect.top))).size > 1 || rects.some((rect) => rect.right > box.right + 1));
+}).map((node) => node.textContent));
+
+test("7 Rs: três grupos de decisão, cartões com exemplo, mudança e preservação, de 1440 a 320 px com texto a 200%", async (t) => {
+  for (const options of migrationViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/fundamentos/estrategias-de-migracao"));
+    const figure = page.locator(".aws-concept[data-concept='strategies']");
+    await figure.waitFor();
+    await zoomed(page, options.zoom);
+    const groups = await figure.locator(".aws-caf-group").evaluateAll((items) => Object.fromEntries(items.map((group) =>
+      [group.querySelector("h4").textContent, [...group.querySelectorAll(".aws-caf-tile")].map((tile) => tile.textContent.trim())])));
+    assert.deepEqual(groups, migrationGroups);
+    assert.match(await figure.locator("figcaption").textContent(), /Os grupos não são etapas/);
+    const cards = await figure.locator(".aws-caf-card").evaluateAll((items) => items.map((card) => ({
+      name: card.querySelector("h4 [lang=en]").textContent,
+      facts: [...card.querySelectorAll("dt")].map((term) => term.textContent),
+      filled: [...card.querySelectorAll("dd")].every((detail) => detail.textContent.length > 15),
+    })));
+    assert.deepEqual(cards.map(({ name }) => name), Object.values(migrationGroups).flat());
+    assert.ok(cards.every(({ facts, filled }) => filled && facts.join("|") === "Exemplo|O que muda|O que se preserva"), JSON.stringify(cards));
+    assert.deepEqual(await figure.locator(".aws-migration-pairs dt").allTextContents(),
+      ["Rehost × Relocate", "Rehost × Replatform", "Repurchase × Refactor", "Retain × Retire"]);
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px`);
+    assert.deepEqual(await unbrokenNames(page, ".aws-caf-tile [lang=en], .aws-caf-card h4 [lang=en]"), []);
+    const tile = figure.getByRole("link", { name: "Relocate", exact: true });
+    await tile.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest(".aws-caf-card")?.querySelector("h4 [lang=en]")?.textContent === "Relocate");
+    // A tabela continua como alternativa textual, com as sete estratégias.
+    assert.equal(await page.locator(".aws-library-detail-section table tbody tr").count(), 7);
+  }
+});
+
+test("7 Rs: cenários de decisão só revelam a resposta depois da tentativa, por clique, toque e teclado", async (t) => {
+  for (const options of migrationViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/fundamentos/estrategias-de-migracao"));
+    const scenarios = page.locator(".aws-decision");
+    await scenarios.first().waitFor();
+    await zoomed(page, options.zoom);
+    assert.equal(await scenarios.count(), 7);
+    // Antes da tentativa, nenhuma explicação nem resposta está na página.
+    assert.deepEqual([...new Set(await page.locator(".aws-decision-feedback").allTextContents())], [""]);
+    assert.doesNotMatch(await page.locator("#aws-library-foundation-practice").locator("..").textContent(), /A resposta é|Correto\.|Ainda não\./);
+    // As opções dos sete cenários cobrem os sete Rs como resposta: cada R aparece em pelo menos um cenário.
+    const offered = new Set(await page.locator(".aws-decision input[type=radio]").evaluateAll((inputs) => inputs.map((input) => input.value)));
+    assert.equal(offered.size, 7);
+    const first = scenarios.nth(0);
+    const feedback = first.locator(".aws-decision-feedback");
+    const check = first.getByRole("button", { name: "Verificar resposta" });
+    await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "empty");
+    assert.match(await feedback.textContent(), /Escolha uma estratégia/);
+    // Resposta errada pelo toque (ou clique), depois a certa pelo teclado.
+    const retain = first.getByLabel("Retain");
+    if (options.hasTouch) await first.locator("label", { hasText: "Retain" }).tap(); else await retain.check();
+    assert.ok(await retain.isChecked());
+    if (options.hasTouch) await check.tap(); else await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "incorrect");
+    assert.match(await feedback.textContent(), /Ainda não\. A resposta é Retire\./);
+    assert.match(await feedback.textContent(), /Sua escolha, Retain:/);
+    assert.match(await feedback.textContent(), /Repurchase:/);
+    await first.getByLabel("Retire").focus();
+    await page.keyboard.press("Space");
+    await check.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await feedback.getAttribute("data-result"), "correct");
+    assert.match(await feedback.textContent(), /^Correto\. A resposta é Retire\./);
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), "Verificar resposta");
+    assert.equal(await feedback.getAttribute("role"), "status");
+    // Os outros cenários continuam sem resposta.
+    assert.equal(await scenarios.nth(1).locator(".aws-decision-feedback").textContent(), "");
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px depois do retorno`);
+    assert.deepEqual(await unbrokenNames(page, ".aws-decision-options [lang=en]"), []);
+  }
+});
+
+test("7 Rs: o Comparador oferece as sete estratégias, mantém a seleção inicial, o limite de quatro e os links antigos", async (t) => {
+  for (const options of migrationViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/comparador/estrategias-de-migracao"));
+    await page.locator(".aws-compare-selector").waitFor();
+    await zoomed(page, options.zoom);
+    const boxes = page.locator("[data-aws-compare-participant]");
+    assert.deepEqual(await boxes.evaluateAll((items) => items.map((item) => item.dataset.awsCompareParticipant)),
+      ["retire", "retain", "rehost", "relocate", "repurchase", "replatform", "refactor"]);
+    assert.deepEqual(await boxes.evaluateAll((items) => items.filter((item) => item.checked).map((item) => item.dataset.awsCompareParticipant)),
+      ["rehost", "replatform", "refactor"]);
+    assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "Os 7 Rs de migração");
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px`);
+    assert.deepEqual(await unbrokenNames(page, ".aws-compare-option > span:last-child"), []);
+  }
+  const page = await open(t);
+  // Um link compartilhado antes da expansão continua abrindo a mesma seleção.
+  await page.goto(libraryUrl("clf-c02/comparador/estrategias-de-migracao/rehost,refactor"));
+  await page.locator(".aws-compare-selector").waitFor();
+  assert.deepEqual(await page.locator("#aws-compare-selection thead th").allTextContents().then((cells) => cells.map((cell) => cell.trim())),
+    ["Dimensão", "Rehost", "Refactor"]);
+  await page.getByLabel("Relocate").check();
+  await page.getByLabel("Retain").check();
+  assert.deepEqual(await page.locator("#aws-compare-selection thead th").allTextContents().then((cells) => cells.map((cell) => cell.trim())),
+    ["Dimensão", "Retain", "Rehost", "Relocate", "Refactor"]);
+  assert.equal(await page.getByLabel("Repurchase").getAttribute("aria-disabled"), "true");
+  assert.match(await page.locator("#aws-compare-selection").textContent(), /Centenas de máquinas virtuais/);
 });

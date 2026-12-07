@@ -170,7 +170,31 @@ function perspectives({ groups }, key) {
   return overview + details;
 }
 
-const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives };
+// 7 Rs: mesma organização do AWS CAF (grupos com blocos que levam às descrições), com três grupos de decisão.
+// Cada cartão diz o que muda e o que se preserva. Os pares que costumam confundir ficam em texto, logo abaixo.
+function strategies({ groups, pairs }, key) {
+  const anchor = (id) => `${key}-${e(id)}`;
+  const overview = `<div class="aws-caf-overview aws-migration-overview">${groups.map((group) => `<section class="aws-caf-group" data-group="${e(group.id)}" aria-labelledby="${anchor(`grupo-${group.id}`)}">
+      <h4 id="${anchor(`grupo-${group.id}`)}">${e(group.title)}</h4><p>${e(group.focus)}</p>
+      <ul class="aws-caf-tiles" data-count="${group.strategies.length}">${group.strategies.map((item) => `<li><a class="aws-caf-tile" href="#${anchor(item.id)}" data-aws-library-section="${anchor(item.id)}">
+        ${picto(item.pictogram)}<span lang="en">${e(item.name)}</span></a></li>`).join("")}</ul>
+    </section>`).join("")}</div>`;
+  const details = `<div class="aws-caf-details aws-migration-details">${groups.map((group) => `<ul class="aws-caf-cards" data-group="${e(group.id)}" aria-label="${e(group.title)}">${
+    group.strategies.map((item) => `<li class="aws-caf-card">
+      <h4 id="${anchor(item.id)}">${picto(item.pictogram)}<span><span lang="en">${e(item.name)}</span> <span class="aws-caf-english">${e(item.gloss)}</span></span></h4>
+      <p>${e(item.purpose)}</p>
+      <dl class="aws-migration-facts">
+        <div><dt>Exemplo</dt><dd>${e(item.example)}</dd></div>
+        <div><dt>O que muda</dt><dd>${e(item.changes)}</dd></div>
+        <div><dt>O que se preserva</dt><dd>${e(item.preserves)}</dd></div>
+      </dl>
+    </li>`).join("")}</ul>`).join("")}</div>`;
+  const confusions = `<div class="aws-migration-pairs"><h4 id="${anchor("pares")}">Diferenças que confundem</h4>
+    <dl>${pairs.map(([pair, text]) => `<div><dt lang="en">${e(pair)}</dt><dd>${e(text)}</dd></div>`).join("")}</dl></div>`;
+  return overview + details + confusions;
+}
+
+const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives, strategies };
 
 export function conceptVisual(id) {
   const spec = Object.hasOwn(conceptVisuals, id) && conceptVisuals[id];

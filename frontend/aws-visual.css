@@ -600,3 +600,49 @@
   .aws-caf-tiles { grid-template-columns: minmax(0, 1fr); }
   .aws-caf-tile { display: flex; justify-content: flex-start; gap: var(--space-2); min-block-size: 44px; text-align: start; }
 }
+
+/* 7 Rs: o mesmo desenho do AWS CAF, com três grupos de decisão. O nome do grupo e o rótulo de cada bloco estão no
+   texto; a cor apenas reforça. Manter ou desativar usa o tom neutro, mover o azul e transformar o verde. */
+:is(.aws-caf-group, .aws-caf-cards)[data-group="manter"] { --caf-accent: var(--color-text-muted); --caf-surface: var(--surface-2); }
+:is(.aws-caf-group, .aws-caf-cards)[data-group="mover"] { --caf-accent: var(--color-info); --caf-surface: var(--info-bg); }
+:is(.aws-caf-group, .aws-caf-cards)[data-group="transformar"] { --caf-accent: var(--color-success); --caf-surface: var(--success-bg); }
+.aws-migration-overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.aws-caf-tiles[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 22rem) { .aws-caf-tiles[data-count] { grid-template-columns: minmax(0, 1fr); } }
+/* Bloco ou cartão estreito (320 px com texto a 200%): quando o nome não cabe ao lado do ícone, ele desce inteiro
+   para a linha seguinte. Os nomes das estratégias não são hifenizados. */
+.aws-migration-overview .aws-caf-tile, .aws-migration-details .aws-caf-card h4 { flex-wrap: wrap; }
+.aws-migration-details .aws-caf-card h4 > span:last-child { flex: 1 1 8rem; }
+:is(.aws-migration-overview, .aws-migration-details, .aws-decisions) [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-migration-facts { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-migration-facts dt, .aws-migration-pairs dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-migration-facts dd, .aws-migration-pairs dd { margin: 0; }
+.aws-migration-pairs { display: grid; gap: var(--space-2); margin-block-start: var(--space-4); }
+.aws-migration-pairs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--space-3); margin: 0; }
+.aws-migration-pairs dl > div { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-migration-pairs dt { color: var(--color-text); font-size: var(--type-body); }
+
+/* Cenários de decisão: rádios nativos, alvo de toque de 44 px e retorno em texto ("Correto." ou "Ainda não."), com
+   a borda apenas reforçando o resultado. */
+.aws-decisions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; container-type: inline-size; }
+.aws-library-foundation-detail .aws-library-detail-section > .aws-decisions { padding: 0; }
+.aws-library-detail-section .aws-decisions > li { margin: 0; }
+.aws-decision { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-decision fieldset { display: grid; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.aws-decision legend { padding: 0; font-weight: 600; }
+.aws-decision-count { display: block; color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-decision-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.aws-decision-options label { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); cursor: pointer; }
+.aws-decision-options label:has(:checked) { border-color: var(--color-action); background: var(--color-surface-selected); font-weight: 650; }
+.aws-decision > .button { justify-self: start; }
+.aws-decision-feedback { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding: var(--space-2) var(--space-3); border-inline-start: 4px solid var(--color-line); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--type-body-small); }
+.aws-decision-feedback:empty { display: none; }
+.aws-decision-feedback[data-result="correct"] { border-color: var(--color-success); background: var(--success-bg); }
+.aws-decision-feedback[data-result="incorrect"] { border-color: var(--color-warning); background: var(--warning-bg); }
+.aws-decision-feedback ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; }
+@container (max-width: 20rem) {
+  .aws-decision { padding: var(--space-2); }
+  .aws-decision-options label { padding-inline: var(--space-2); }
+  .aws-decision-feedback { padding-inline: var(--space-2); border-inline-start-width: 3px; }
+  .aws-decision-feedback ul { padding-inline-start: 0.9em; }
+}

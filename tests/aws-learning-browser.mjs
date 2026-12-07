@@ -320,7 +320,13 @@ test("As três áreas da Biblioteca listam simulados por nível sem iniciar tent
   for (const [reference, image] of references) {
     await page.goto(libraryUrl(reference));
     const reverse = relatedPractice(page);
-    await reverse.getByText("Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.", { exact: true }).waitFor();
+    if (reference === "clf-c02/sqs") {
+      // V5: na ficha de serviço, o total fica visível e a lista completa de simulados abre sob demanda.
+      await reverse.getByText(/\d+ questões relacionadas em \d+ simulados\. Cada simulado também trata de outros assuntos\./).waitFor();
+      const list = reverse.locator("details.aws-practice-exams");
+      assert.equal(await list.evaluate((node) => node.open), false);
+      await list.locator("summary").click();
+    } else await reverse.getByText("Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.", { exact: true }).waitFor();
     await reverse.waitFor();
     assert.match(await reverse.innerText(), /CLF-C02 · (Fácil|Intermediário|Difícil|Muito difícil)/);
     assert.match(await reverse.innerText(), /\d+ (questão relacionada|questões relacionadas)/);

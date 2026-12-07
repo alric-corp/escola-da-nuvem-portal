@@ -10,7 +10,7 @@ import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagr
 import { comparisonFlowVisuals } from "../data/aws-library/visual/comparison-flows.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { e, icon, plural } from "../ui.js";
-import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section } from "./aws-library.js";
+import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section, serviceDisclosure } from "./aws-library.js";
 
 const comparisonCount = (count) => plural(count, "comparação", "comparações");
 const participantIcon = (participant, size = 28) => {
@@ -304,7 +304,9 @@ export async function copyComparisonLink(root) {
 export function renderRelatedComparisons(kind, id) {
   const related = comparisonsForReference(kind, id);
   if (!related.length) return "";
-  const title = kind === "service" ? "Compare com outros serviços" : "Comparações relacionadas";
-  return section("related-comparisons", title, `<ul class="aws-library-related-links">${related.map(({ group, path }) =>
-    `<li><a class="text-link" ${routeAttrs(path)}>${e(group.title)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`);
+  const links = `<ul class="aws-library-related-links">${related.map(({ group, path }) =>
+    `<li><a class="text-link" ${routeAttrs(path)}>${e(group.title)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`;
+  // Na ficha de serviço, as comparações são um dos blocos recolhidos de "Aprofundar"; sem comparação, nada aparece.
+  if (kind === "service") return serviceDisclosure("related-comparisons", "Comparações", e(plural(related.length, "comparação", "comparações")), links);
+  return section("related-comparisons", "Comparações relacionadas", links);
 }

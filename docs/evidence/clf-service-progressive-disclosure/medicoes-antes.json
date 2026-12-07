@@ -1,0 +1,353 @@
+[
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1850,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1595,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1864,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1850,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1595,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 1864,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2867,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2440,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2684,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2867,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2440,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2684,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 3151,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2668,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 2963,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "ec2",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 10177,
+    "blocks": 10,
+    "links": 23,
+    "controls": 27,
+    "split": [
+      "Pegadinhas",
+      "contêineres.",
+      "compromisso",
+      "interrompida.",
+      "compromisso",
+      "capacidade.",
+      "compromisso",
+      "relacionadas",
+      "relacionadas",
+      "relacionadas"
+    ],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "vpc",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 7917,
+    "blocks": 10,
+    "links": 20,
+    "controls": 23,
+    "split": [
+      "Pegadinhas",
+      "configuração",
+      "separadamente.",
+      "relacionadas",
+      "relacionadas",
+      "relacionadas"
+    ],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "service": "lambda",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "postAnalogyHeight": 8587,
+    "blocks": 11,
+    "links": 22,
+    "controls": 26,
+    "split": [
+      "Pegadinhas",
+      "preservando",
+      "permanecer",
+      "continuamente,",
+      "desaparecer",
+      "relacionadas",
+      "relacionadas",
+      "relacionadas"
+    ],
+    "errors": []
+  }
+]
