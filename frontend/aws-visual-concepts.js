@@ -151,7 +151,26 @@ function coupling() {
   </div>`;
 }
 
-const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling };
+// AWS CAF: primeiro o diagrama compacto, com as seis perspectivas em dois grupos; cada bloco leva à descrição da
+// perspectiva logo abaixo, com a explicação curta e os exemplos. Tudo é texto, sem imagem que precise de versão textual.
+function perspectives({ groups }, key) {
+  const anchor = (id) => `${key}-${e(id)}`;
+  const overview = `<div class="aws-caf-overview">${groups.map((group) => `<section class="aws-caf-group" data-group="${e(group.id)}" aria-labelledby="${anchor(`grupo-${group.id}`)}">
+      <h4 id="${anchor(`grupo-${group.id}`)}">${e(group.title)}</h4><p>${e(group.focus)}</p>
+      <ul class="aws-caf-tiles">${group.perspectives.map((item) => `<li><a class="aws-caf-tile" href="#${anchor(item.id)}" data-aws-library-section="${anchor(item.id)}">
+        ${picto(item.pictogram)}<span>${e(item.name)}</span></a></li>`).join("")}</ul>
+    </section>`).join("")}</div>`;
+  const details = `<div class="aws-caf-details">${groups.map((group) => `<ul class="aws-caf-cards" data-group="${e(group.id)}" aria-label="${e(group.title)}">${
+    group.perspectives.map((item) => `<li class="aws-caf-card">
+      <h4 id="${anchor(item.id)}">${picto(item.pictogram)}<span>${e(item.name)} <span class="aws-caf-english" lang="en">${e(item.english)}</span></span></h4>
+      <p>${e(item.purpose)}</p>
+      <p class="aws-caf-examples-title">Exemplos</p>
+      <ul>${item.examples.map((example) => `<li>${e(example)}</li>`).join("")}</ul>
+    </li>`).join("")}</ul>`).join("")}</div>`;
+  return overview + details;
+}
+
+const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives };
 
 export function conceptVisual(id) {
   const spec = Object.hasOwn(conceptVisuals, id) && conceptVisuals[id];
