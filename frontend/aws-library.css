@@ -1014,12 +1014,21 @@
 /* Fichas e leitura */
 .aws-library-service-detail { max-inline-size: 80rem; }
 .aws-library-service-detail > .aws-library-detail-heading {
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: start;
   row-gap: var(--space-2);
   background: linear-gradient(115deg, var(--color-surface) 67%, color-mix(in srgb, var(--library-accent) 9%, var(--color-surface)));
 }
-.aws-library-service-heading-copy { display: grid; justify-items: start; gap: var(--space-2); }
+.aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile { padding: 0; }
+.aws-library-service-heading-copy {
+  display: grid;
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  justify-items: start;
+  gap: var(--space-2);
+  overflow-wrap: break-word;
+}
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
 .aws-library-editorial-index { position: sticky; top: var(--space-4); align-self: start; min-inline-size: 0; }
@@ -1178,13 +1187,16 @@
 @media (max-width: 41em) {
   .aws-library-home-heading > .aws-library-pictogram { display: none; }
   .aws-library-cert-heading { flex-direction: column; gap: var(--space-3); }
-  /* Cabeçalho compacto: ícone de 40 px ao lado do nome e ações de estudo na largura toda. */
+  /* Em telas estreitas, o texto pode ocupar a linha inteira do cabeçalho. */
   .aws-library-service-detail > .aws-library-detail-heading { column-gap: var(--space-3); padding: var(--space-2) var(--space-3); }
-  .aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img { inline-size: 40px; block-size: 40px; }
+  .aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img { inline-size: 56px; }
 
   .aws-library-architecture-fields > div { padding-inline: var(--space-1); }
 }
+.main:has(#aws-library-discovery) { max-inline-size: 114rem; }
+
 .aws-library-discovery {
+  container: aws-catalog / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -1231,9 +1243,25 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
-.aws-discovery-start { display: grid; gap: var(--space-2); padding: var(--space-4); }
+.aws-discovery-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  overflow-wrap: break-word;
+}
+.aws-discovery-start-summary { display: grid; flex: 1 1 14rem; min-inline-size: 0; gap: var(--space-1); }
 .aws-discovery-start h2 { font-size: var(--type-h3); }
-.aws-discovery-start .aws-discovery-next { min-block-size: 44px; display: inline-flex; align-items: center; font-weight: 650; }
+.aws-discovery-start-summary p { font-size: var(--type-body-small); }
+.aws-discovery-start .aws-discovery-next {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  font-weight: 650;
+}
+.aws-discovery-start > details { min-inline-size: 0; }
+.aws-discovery-start > details[open] { flex: 1 1 100%; }
 .aws-discovery-start ol { padding-inline-start: 1.5em; margin-block: 0; }
 .aws-discovery-start li { margin-block: var(--space-2); }
 .aws-discovery-tasks { display: grid; gap: var(--space-2); }
@@ -1252,39 +1280,113 @@
   margin: 0;
   list-style: none;
 }
-.aws-discovery-list > li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--color-line-soft);
-}
-.aws-discovery-list > li > div { min-inline-size: 0; }
-.aws-discovery-list .aws-icon-tile { flex: none; }
+.aws-discovery-list > li { border-bottom: 1px solid var(--color-line-soft); }
 .aws-discovery-list p { color: var(--color-text-muted); font-size: var(--type-body-small); }
-.aws-discovery-list a { font-weight: 650; }
-.aws-discovery-row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin-top: var(--space-1); }
+.aws-discovery-row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
 .aws-discovery-question-count:empty { display: none; }
-.aws-discovery-categories {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--space-2);
-}
-.aws-discovery-categories .aws-library-category-card {
+
+/* Linhas de resultado (categoria, A–Z, busca, Favoritos e tarefas): título, resumo e marcações em ordem de peso.
+   O link é o título; o pseudoelemento estende a área clicável à linha inteira. O contorno de foco fica no título, o
+   elemento que o navegador rola para cima da barra inferior do celular, e a linha inteira ganha o destaque. */
+.aws-discovery-row {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 44px;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-sm);
+  overflow-wrap: break-word;
+}
+.aws-discovery-text-row { grid-template-columns: minmax(0, 1fr) auto; }
+.aws-discovery-row-copy { display: grid; min-inline-size: 0; gap: var(--space-1); }
+.aws-discovery-row-copy p { max-inline-size: 72ch; }
+.aws-discovery-row-link {
+  color: var(--color-text);
+  font-size: var(--type-body);
+  font-weight: 700;
+  line-height: var(--leading-snug);
   text-decoration: none;
 }
-.aws-discovery-categories :is(.aws-icon-tile, svg) { flex: none; }
-.aws-discovery-categories small { display: block; color: var(--color-text-muted); font-weight: 400; }
-.aws-discovery-category-description { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-discovery-row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) { background: var(--color-surface-hover); }
+.aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) .aws-discovery-row-link {
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+.aws-discovery-categories {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.aws-discovery-categories > [data-aws-category="security"] { grid-column: 1 / -1; }
+.aws-discovery-categories .aws-library-category-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  border-inline-start: 1px solid var(--color-line);
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+.aws-discovery-categories .aws-library-category-card:hover { border-color: var(--library-accent); }
+.aws-discovery-categories .aws-library-category-card:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-discovery-category-copy {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.aws-discovery-category-copy strong { font-size: var(--type-body); font-weight: 700; }
+.aws-discovery-category-description { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-discovery-row > .aws-icon-tile,
+.aws-discovery-categories .aws-library-category-card > .aws-icon-tile {
+  justify-self: start;
+  align-self: center;
+  padding: 0;
+}
+.aws-discovery-direction { display: grid; place-items: center; color: var(--color-text-muted); }
+.aws-discovery-categories .aws-discovery-direction { grid-column: 2; grid-row: 1; }
+
+/* As faixas usam a largura real do catálogo em rem, que cresce com o texto: com texto ampliado, o mesmo
+   viewport cai para a faixa de menos colunas e os títulos não se partem no meio das palavras. */
+@container aws-catalog (max-width: 16rem) {
+  .aws-discovery-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+  .aws-discovery-row .aws-discovery-direction { grid-column: 2; grid-row: 1; }
+  .aws-discovery-row-copy { grid-column: 1 / -1; }
+}
+
+/* Coluna única com espaço para o texto ao lado do ícone: cada categoria vira uma linha horizontal, mais baixa.
+   Abaixo de 18rem (320 px com texto a 200%, por exemplo) o ícone fica acima do nome. */
+@container aws-catalog (18rem <= width < 30rem) {
+  .aws-discovery-categories .aws-library-category-card { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .aws-discovery-categories .aws-discovery-category-copy { grid-column: 2; grid-row: 1; }
+  .aws-discovery-categories .aws-discovery-direction { grid-column: 3; }
+}
+
+@container aws-catalog (min-width: 30rem) {
+  .aws-discovery-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aws-discovery-categories [data-aws-category="security"] .aws-library-category-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+  }
+  .aws-discovery-categories [data-aws-category="security"] .aws-discovery-category-copy { grid-column: 2; grid-row: 1; }
+  .aws-discovery-categories [data-aws-category="security"] .aws-discovery-direction { grid-column: 3; }
+}
+
+@container aws-catalog (min-width: 49rem) {
+  .aws-discovery-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Seis colunas a partir de 94rem: cada cartão fica com pelo menos 15rem, o suficiente para o nome sem palavras
+   partidas e a descrição em até três linhas. */
+@container aws-catalog (min-width: 94rem) {
+  .aws-discovery-categories { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 #aws-library-discovery [data-aws-library-more] { margin-block-start: var(--space-3); }
 .aws-discovery-reference { padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-line); }
-
-@media (min-width: 62em) {
-  .aws-library-discovery:not([data-aws-start-overview]):has(#aws-discovery-start:not([hidden])) { grid-template-columns: minmax(0, 2.4fr) minmax(16rem, 1fr); }
-  .aws-discovery-controls { grid-column: 1 / -1; }
-  .aws-library-discovery:not([data-aws-start-overview]) #aws-discovery-start { grid-column: 2; grid-row: 2; }
-  .aws-discovery-start-shortcut { display: none; }
-}

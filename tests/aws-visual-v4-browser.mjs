@@ -249,13 +249,13 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   assert.equal(await compact.evaluate((node) => node.open), false);
   assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(9 seções\)$/);
   assert.equal(await page.locator(".aws-library-editorial-index > .aws-library-reading-index").evaluate((node) => getComputedStyle(node).display), "none");
-  // O ícone fica ao lado do nome, com 40 px, e o primeiro conteúdo de estudo aparece logo depois do índice.
+  // O ícone fica ao lado do nome, com 56 px (#77), e o primeiro conteúdo de estudo aparece logo depois do índice.
   const header = await page.locator(".aws-library-detail-heading").evaluate((node) => {
     const icon = node.querySelector(".aws-icon-tile img").getBoundingClientRect();
     const title = node.querySelector("h1").getBoundingClientRect();
     return { icon: icon.width, sideBySide: icon.right <= title.left && icon.top < title.bottom };
   });
-  assert.equal(header.icon, 40);
+  assert.equal(header.icon, 56);
   assert.ok(header.sideBySide);
   const order = await page.evaluate(() => {
     const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + scrollY;
@@ -370,4 +370,114 @@ test("fundamentos relacionados: seis visíveis e os demais em Mais N, com contag
   assert.match(await more.locator("summary").innerText(), new RegExp(`^Mais ${hidden} fundamentos relacionados$`));
   await more.locator("summary").click();
   assert.ok(await more.locator("li").first().isVisible());
+});
+
+// #77: o refinamento do catálogo não muda a escala dos ícones didáticos. As medidas são as da main 9ce5cc9:
+// arquitetura e fluxo da EC2, animação da VPC e área de montagem de um Desafio, no desktop e no celular.
+test("ícones das arquiteturas, dos fluxos, das animações e dos Desafios mantêm o tamanho depois do refinamento do catálogo", async (t) => {
+  const sizes = (page, selector) => page.locator(selector).evaluateAll((nodes) => {
+    const count = {};
+    for (const node of nodes.filter((item) => item.getClientRects().length)) {
+      const { width, height } = node.getBoundingClientRect();
+      const key = `${Math.round(width * 10) / 10}x${Math.round(height * 10) / 10}`;
+      count[key] = (count[key] ?? 0) + 1;
+    }
+    return count;
+  });
+  const expected = {
+    1440: { architecture: { "24x24": 7, "48x48": 8 }, flow: { "24x24": 3, "40x40": 3 },
+      animation: { "16.5x16.5": 2, "33x33": 5 }, challenge: { "64x64": 1, "34x34": 7 } },
+    390: { architecture: { "27.9x27.9": 7, "55.7x55.7": 8 }, flow: { "24x24": 3, "40x40": 3 },
+      animation: { "16.5x16.5": 2, "33x33": 5 }, challenge: { "34x34": 7 } },
+  };
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await open(t, { width, height });
+    const observed = {};
+    await page.goto(libraryUrl("clf-c02/ec2"));
+    await page.getByRole("heading", { level: 1, name: "Amazon EC2" }).waitFor();
+    // Espera o desenho e o fluxo terem ícones visíveis: o arranjo que não vale nesta largura fica oculto.
+    const visible = (selector) => page.waitForFunction((query) =>
+      [...document.querySelectorAll(query)].some((node) => node.getClientRects().length), selector);
+    await visible(".aws-diagram .aws-svg-icon");
+    await page.locator("details.aws-library-deepen").evaluateAll((items) => { for (const item of items) item.open = true; });
+    await visible(".aws-flow-figure img");
+    observed.architecture = await sizes(page, ".aws-diagram .aws-svg-icon");
+    observed.flow = await sizes(page, ".aws-flow-figure img, .aws-flow-participants img, .aws-component-icon img");
+    await page.goto(libraryUrl("clf-c02/vpc"));
+    await page.locator("[data-aws-anim-open]").first().click();
+    await page.locator("[data-aws-anim-workbench] .aws-svg-icon").first().waitFor();
+    observed.animation = await sizes(page, "[data-aws-anim-workbench] .aws-svg-icon");
+    await page.goto(libraryUrl("clf-c02/desafios/clf-armazenamento-custos"));
+    await page.locator(".aws-challenge-option img").first().waitFor();
+    observed.challenge = await sizes(page, ".aws-challenge-option img, .aws-challenge-target img, .aws-challenge-hero img");
+    assert.deepEqual(observed, expected[width], `Ícones didáticos a ${width} px`);
+  }
+});
+
+// #67: o ampliado leva a descrição textual canônica da ficha (o mesmo nó, sem cópia) e a devolve ao fechar.
+test("Ampliar leva a descrição textual para dentro do modal, a 320 px com texto a 200% no Escuro e no desktop pelo mouse", async (t) => {
+  const page = await open(t, { width: 320, height: 844, colorScheme: "dark", zoom: 2 });
+  await page.goto(libraryUrl("clf-c02/ec2"));
+  const figure = page.locator("[data-aws-diagram-service=ec2] .aws-diagram");
+  await figure.waitFor();
+  // A fonte ampliada é reaplicada depois da navegação, que pode trocar o processo da página.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === "32px");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+  const canonical = await figure.locator(".aws-diagram-description").evaluate((node) => {
+    node.dataset.canonical = "1";
+    return node.textContent;
+  });
+  const expand = figure.getByRole("button", { name: /^Ampliar diagrama/ });
+  await expand.focus();
+  await page.keyboard.press("Enter");
+  const dialog = figure.locator("dialog");
+  await dialog.waitFor();
+  assert.equal(await figure.locator(".aws-diagram-description").count(), 1);
+  assert.equal(await dialog.locator(".aws-diagram-description[data-canonical]").count(), 1);
+  assert.equal(await dialog.locator(".aws-diagram-description").textContent(), canonical);
+  // Pelo teclado: Fechar, a área do desenho e a descrição, sem sair do diálogo.
+  const summary = dialog.getByText("Descrição do diagrama", { exact: true });
+  for (let i = 0; i < 6 && !(await summary.evaluate((node) => node === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+    assert.ok(await dialog.evaluate((node) => node.contains(document.activeElement)), "O foco continua no diálogo");
+  }
+  assert.equal(await summary.evaluate((node) => node === document.activeElement), true);
+  await page.keyboard.press("Enter");
+  await dialog.locator(".aws-diagram-description li").first().waitFor();
+  assert.match(await page.getByRole("dialog").ariaSnapshot(), /Descrição do diagrama[\s\S]*listitem/);
+  // Legibilidade: texto ampliado, contraste no Escuro e linhas que quebram dentro do diálogo.
+  const reading = await dialog.locator(".aws-diagram-description").evaluate((node) => {
+    const luminance = (value) => {
+      const [r, g, b] = value.match(/[\d.]+/g).slice(0, 3).map((part) => {
+        const channel = Number(part) / 255;
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const item = node.querySelector("li");
+    const [light, dark] = [getComputedStyle(item).color, getComputedStyle(node.closest("dialog")).backgroundColor].map(luminance).sort((a, b) => b - a);
+    return { font: parseFloat(getComputedStyle(item).fontSize) >= 28, contrast: (light + 0.05) / (dark + 0.05) >= 4.5, wraps: node.scrollWidth <= node.clientWidth + 1 };
+  });
+  assert.deepEqual(reading, { font: true, contrast: true, wraps: true });
+  assert.ok(await fits(page));
+  // Ao fechar, o mesmo nó volta para antes do diálogo, aberto como ficou; o foco volta a Ampliar.
+  await page.keyboard.press("Escape");
+  await figure.locator(":scope > .aws-diagram-description[data-canonical] + dialog").waitFor({ state: "attached" });
+  assert.equal(await dialog.evaluate((node) => node.open), false);
+  assert.equal(await expand.evaluate((node) => node === document.activeElement), true);
+  assert.deepEqual(await figure.locator(".aws-diagram-description").evaluateAll((nodes) => nodes.map((node) => node.open)), [true]);
+
+  const desktop = await open(t, { width: 1440, height: 900 });
+  await desktop.goto(libraryUrl("clf-c02/vpc"));
+  const vpc = desktop.locator("[data-aws-diagram-service=vpc] .aws-diagram");
+  await vpc.getByRole("button", { name: /^Ampliar diagrama/ }).click();
+  const modal = desktop.getByRole("dialog");
+  await modal.getByText("Descrição do diagrama", { exact: true }).click();
+  await modal.locator(".aws-diagram-description li").first().waitFor();
+  assert.ok(await modal.locator(".aws-diagram-description").evaluate((node) => node.getBoundingClientRect().width <= node.closest("dialog").clientWidth));
+  await modal.getByRole("button", { name: "Fechar", exact: true }).click();
+  await vpc.locator(":scope > .aws-diagram-description + dialog").waitFor({ state: "attached" });
+  assert.equal(await vpc.getByRole("button", { name: /^Ampliar diagrama/ }).evaluate((node) => node === document.activeElement), true);
 });

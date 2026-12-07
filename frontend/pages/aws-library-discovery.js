@@ -5,7 +5,7 @@ import { awsLibraryCatalogPath } from "../aws-library-navigation.js";
 import { awsLibrarySearchTerms } from "../data/aws-library/index.js";
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
-import { e, plural } from "../ui.js";
+import { e, icon, plural } from "../ui.js";
 import { libraryRouteLink, routeAttrs, studyStartProgressMessage } from "./aws-library.js";
 
 export const libraryPageSize = 24;
@@ -65,11 +65,15 @@ function countMarkup(ref, learning) {
     e(plural(count, "questão relacionada", "questões relacionadas"))}</span>`;
 }
 
+// O link leva só o título, como antes: o leitor de tela anuncia um nome curto e lê o resumo e as marcações
+// (Favorito, Estudado, questões) como texto. A linha inteira continua clicável pelo link estendido no CSS.
+// Fundamentos e comparações usam a mesma hierarquia, sem a coluna do ícone.
 function contentRow(entry, options) {
   const progress = options.progress?.contents[entry.key];
-  return `<li>
-    ${entry.icon ? awsIconTile("services", entry.icon, { size: 29 }) : ""}
-    <div><a class="text-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>
+  return `<li><div class="aws-discovery-row${entry.icon ? "" : " aws-discovery-text-row"}">
+    ${entry.icon ? awsIconTile("services", entry.icon, { size: options.query.trim() ? 44 : 48 }) : ""}
+    <div class="aws-discovery-row-copy">
+      <a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>
       <p>${e(entry.summary)}</p>
       <div class="aws-discovery-row-meta">
         ${countMarkup(entry.key, options.learning)}
@@ -77,7 +81,8 @@ function contentRow(entry, options) {
         ${studied(progress) ? '<span>Estudado</span>' : ""}
       </div>
     </div>
-  </li>`;
+    <span class="aws-discovery-direction">${icon("arrow", 18)}</span>
+  </div></li>`;
 }
 
 function entryList(entries, options, extra = "") {
@@ -90,10 +95,15 @@ function starter(entries, options, open) {
   const completed = path.filter((entry) => studied(progress?.contents[entry.key])).length;
   const next = path.find((entry) => !studied(progress?.contents[entry.key]));
   return `<section class="aws-discovery-start" aria-labelledby="aws-discovery-start-title">
-    <h2 id="aws-discovery-start-title">Comece por aqui</h2>
-    ${!personalized ? `<p>${path.length} leituras guiadas</p>` : progress?.readingLoaded ? `<p>${completed} de ${path.length} leituras concluídas</p>
-      ${next ? `<a class="text-link aws-discovery-next" ${routeAttrs(studyStartRoute(next.key))}>${e(next.title)} ${e(completed ? "· Continuar" : "· Começar")}</a>` :
-        "<p>Percurso inicial concluído.</p>"}` : `<p role="status">${e(studyStartProgressMessage(progress?.readingStatus))}</p>`}
+    <div class="aws-discovery-start-summary">
+      <h2 id="aws-discovery-start-title">Comece por aqui</h2>
+      ${!personalized ? `<p>${path.length} leituras guiadas</p>` : progress?.readingLoaded ?
+        `<p>${completed} de ${path.length} leituras concluídas</p>${next ? "" : "<p>Percurso inicial concluído.</p>"}` :
+        `<p role="status">${e(studyStartProgressMessage(progress?.readingStatus))}</p>`}
+    </div>
+    ${personalized && progress?.readingLoaded && next
+      ? `<a class="text-link aws-discovery-next" ${routeAttrs(studyStartRoute(next.key))}>${e(next.title)} ${e(completed ? "· Continuar" : "· Começar")}</a>`
+      : ""}
     <details id="aws-discovery-start-path"${open ? " open" : ""}><summary>Ver percurso completo</summary><ol>
       ${path.map((entry) => `<li><a class="text-link" ${routeAttrs(studyStartRoute(entry.key))}>${e(entry.title)}</a>
         ${studied(progress?.contents[entry.key]) ? "<small>Leitura concluída</small>" : ""}</li>`).join("")}
@@ -127,11 +137,19 @@ function taskBrowser(entries, options, expanded) {
 }
 
 function categoriesGrid(certification) {
-  return `<ul class="aws-discovery-categories">${certification.categories.map(({ id, name, count, description }) => `<li>
+  const security = certification.categories.find(({ id }) => id === "security");
+  const displayOrder = certification.categories.filter(({ id }) => id !== "security");
+  if (security) displayOrder.push(security);
+  // Sem aria-label: o nome do link continua com a categoria, a contagem e a descrição, como antes do refinamento.
+  return `<ul class="aws-discovery-categories">${displayOrder.map(({ id, name, count, description }) => `<li data-aws-category="${e(id)}">
     <a class="aws-library-category-card" ${routeAttrs(awsLibraryCatalogPath(certification.id, "categories", id))}>
-      ${awsIconTile("categories", id, { size: 34 })}
-      <span><strong>${e(name)}</strong><small>${e(plural(count, "serviço", "serviços"))}</small>
-        ${description ? `<span class="aws-discovery-category-description">${e(description)}</span>` : ""}</span>
+      ${awsIconTile("categories", id, { size: id === "security" ? 56 : 48 })}
+      <span class="aws-discovery-category-copy">
+        <strong class="aws-library-category-name">${e(name)}</strong>
+        <small class="aws-library-category-count">${e(plural(count, "serviço", "serviços"))}</small>
+        ${description ? `<span class="aws-discovery-category-description">${e(description)}</span>` : ""}
+      </span>
+      <span class="aws-discovery-direction">${icon("arrow", 18)}</span>
     </a>
   </li>`).join("")}</ul>`;
 }
@@ -190,7 +208,8 @@ function controls(certification, options) {
     <nav class="aws-discovery-switch" aria-label="Explorar Biblioteca">
       ${alternatives.filter(([id]) => id !== options.view || options.category).map(([id, label]) =>
         libraryRouteLink(awsLibraryCatalogPath(certification.id, id), label)).join("")}
-      ${options.showStart && !options.startPathOverview ? libraryRouteLink(studyStartOverview, "Comece por aqui", "text-link aws-discovery-start-shortcut") : ""}
+      ${options.showStart && !options.startPathOverview ?
+        `<a class="text-link aws-discovery-start-shortcut" ${routeAttrs(studyStartOverview)}${showStarter(options) ? " hidden" : ""}>Comece por aqui</a>` : ""}
     </nav>
     <details class="aws-discovery-filter-panel"${count ? " open" : ""}>
       <summary>Filtros de conteúdo <small id="aws-discovery-active-filters">${e(filterCount(count))}</small></summary>
@@ -205,15 +224,14 @@ function controls(certification, options) {
 export function discoveryCatalog(certification, options) {
   const entries = catalog(certification), section = results(certification, entries, options);
   const path = options.showStart ? `<div id="aws-discovery-start"${showStarter(options) ? "" : " hidden"}>${starter(entries, options, options.startPathOverview)}</div>` : "";
-  return `<div id="aws-library-discovery" class="aws-library-discovery"${options.startPathOverview ? " data-aws-start-overview" : ""}>
+  return `<div id="aws-library-discovery" class="aws-library-discovery">
     ${controls(certification, options)}
-    ${options.startPathOverview ? path : ""}
+    ${path}
     <section class="aws-discovery-browser" aria-labelledby="aws-library-results-title">
       <div class="aws-discovery-results-heading"><h2 id="aws-library-results-title" tabindex="-1">${e(section.title)}</h2>
         <p id="aws-library-result-status" role="status">${e(section.message)}</p></div>
       <div id="aws-library-results">${section.html}</div>
     </section>
-    ${options.startPathOverview ? "" : path}
   </div>`;
 }
 
@@ -230,7 +248,11 @@ export function updateDiscoveryCatalog(root, certification, options) {
   if (heading.textContent !== section.title) heading.textContent = section.title;
   if (status.textContent !== section.message) status.textContent = section.message;
   const starterSection = layout.querySelector("#aws-discovery-start");
-  if (starterSection) starterSection.hidden = !showStarter(options);
+  if (starterSection) {
+    starterSection.hidden = !showStarter(options);
+    const starterShortcut = layout.querySelector(".aws-discovery-start-shortcut");
+    if (starterShortcut) starterShortcut.hidden = !starterSection.hidden;
+  }
   for (const box of layout.querySelectorAll("[data-aws-discovery-filter]"))
     box.checked = options[box.dataset.awsDiscoveryFilter];
   layout.querySelector("#aws-discovery-active-filters").textContent = filterCount(activeFilters(options));

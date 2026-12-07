@@ -1927,9 +1927,16 @@ document.addEventListener("click", (event) => {
       const canvas = figure.querySelector(".aws-diagram-scroll");
       const dialog = figure.querySelector("dialog");
       const frame = canvas.parentElement;
+      // #67: a descrição textual da ficha (o mesmo nó, sem cópia) acompanha o desenho ampliado. Fora do modal a
+      // ficha fica inerte; ao fechar, a descrição volta ao lugar marcado, com o estado aberto ou fechado.
+      const description = figure.querySelector(".aws-diagram-description");
+      const place = description && document.createComment("descrição do diagrama");
+      description?.replaceWith(place);
       dialog.append(canvas);
+      if (description) dialog.append(description);
       dialog.addEventListener("close", () => {
         frame.append(canvas);
+        place?.replaceWith(description);
         button.focus();
       }, { once: true });
       dialog.showModal();

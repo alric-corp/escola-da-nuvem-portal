@@ -283,6 +283,8 @@
 .aws-diagram-dialog::backdrop { background: rgb(13 24 43 / 65%); }
 .aws-diagram-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-block-end: var(--space-3); }
 .aws-diagram-dialog .aws-diagram-canvas { min-inline-size: min(55rem, 980px); }
+/* #67: no ampliado, a descrição textual vem logo abaixo do desenho, com linhas de leitura confortável. */
+.aws-diagram-dialog .aws-diagram-description { max-inline-size: 72ch; margin-block-start: var(--space-3); overflow-wrap: break-word; }
 
 /* Raias do Comparador: nas telas largas, as etapas de cada opção ficam embaixo da sua raia; no celular, cada
    opção mostra a própria raia e as etapas logo abaixo, sem rolagem horizontal. */
