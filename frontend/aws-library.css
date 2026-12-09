@@ -1029,6 +1029,9 @@
   overflow-wrap: break-word;
 }
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
+/* Nome por extenso logo abaixo do título curto (Amazon EC2 → Amazon Elastic Compute Cloud), como o nome em
+   inglês dos fundamentos: visível sem interação e colado ao título. */
+.aws-library-service-heading-copy > p.aws-library-service-full-name { margin-block-start: calc(-1 * var(--space-1)); font-weight: 650; }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
 .aws-library-editorial-index { position: sticky; top: var(--space-4); align-self: start; min-inline-size: 0; }
 .aws-library-editorial-index ul { display: grid; gap: 0; }
@@ -1302,6 +1305,9 @@
   text-decoration: none;
 }
 .aws-discovery-row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+/* Título curto e nome por extenso na mesma linha; o extenso desce inteiro quando falta espaço. */
+.aws-discovery-row-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-inline-size: 0; }
+.aws-discovery-row-full-name { min-inline-size: 0; color: var(--color-text-muted); font-size: var(--type-body-small); }
 .aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) { background: var(--color-surface-hover); }
 .aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) .aws-discovery-row-link {
   color: var(--color-action);

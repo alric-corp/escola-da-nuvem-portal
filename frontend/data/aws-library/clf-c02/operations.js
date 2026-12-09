@@ -378,7 +378,7 @@ export const operationsServices = {
     },
     {
       slug: "dms",
-      name: "AWS Database Migration Service (AWS DMS)",
+      name: "AWS DMS", fullName: "AWS Database Migration Service",
       aliases: ["DMS", "migração de bancos", "Change Data Capture", "CDC"],
       examRelevance: "importante",
       summary: "Move e replica dados entre bancos compatíveis com baixa interrupção.",
@@ -441,7 +441,7 @@ export const operationsServices = {
     },
     {
       slug: "schema-conversion-tool",
-      name: "AWS Schema Conversion Tool (AWS SCT)",
+      name: "AWS SCT", fullName: "AWS Schema Conversion Tool",
       aliases: ["SCT", "conversão de esquema", "migração heterogênea"],
       examRelevance: "complementar",
       summary: "Analisa e converte estruturas de bancos para outro mecanismo.",
@@ -466,7 +466,7 @@ export const operationsServices = {
   "developer-tools": [
     {
       slug: "cli",
-      name: "AWS CLI",
+      name: "AWS CLI", fullName: "AWS Command Line Interface",
       aliases: ["AWS Command Line Interface", "linha de comando", "terminal"],
       examRelevance: "importante",
       summary: "Permite operar serviços AWS pelo terminal e em scripts.",

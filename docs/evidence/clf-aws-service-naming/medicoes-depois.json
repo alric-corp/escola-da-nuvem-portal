@@ -1,0 +1,2816 @@
+[
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 263,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 211,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 211,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 179,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 495,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 1783,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "EC2",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 298,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "RDS",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "Relational Database Service",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "Identity and Access Management",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "1440-claro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "light",
+    "query": "Lambda",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 99,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 263,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 211,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 211,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 179,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 495,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 1783,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "EC2",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 298,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "RDS",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "Relational Database Service",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "Identity and Access Management",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 100,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 100
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "1440-escuro",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "colorScheme": "dark",
+    "query": "Lambda",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 99,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 99
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 209,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 207,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 235,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 129,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 665,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 2563,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 125
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 171
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 171
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 169
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "EC2",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 416,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 146,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "RDS",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Relational Database Service",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Identity and Access Management",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 169,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 169
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "390-claro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Lambda",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 124,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 209,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 207,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 235,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 129,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 665,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 2563,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 125
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 171
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 171
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 169
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "EC2",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 416,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 146,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 146
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "RDS",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Relational Database Service",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Identity and Access Management",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 169,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 169
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "390-escuro",
+    "viewport": [
+      390,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Lambda",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 124,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 124
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 273,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 298,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 299,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 811,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 193
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 173
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": null,
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 2998,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 171
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 173
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 173
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 173
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 170
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 218
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 193
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 198
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "EC2",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 535,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 193
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 193
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "RDS",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Relational Database Service",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Identity and Access Management",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 193,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 193
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "320-claro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "light",
+    "query": "Lambda",
+    "rootFontSize": "16px",
+    "horizontalScroll": false,
+    "height": 148,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 148
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-ec2",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 782,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon EC2",
+      "fullName": "Amazon Elastic Compute Cloud",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-rds",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 786,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "Amazon RDS",
+      "fullName": "Amazon Relational Database Service",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-iam",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 806,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "IAM",
+      "fullName": "AWS Identity and Access Management",
+      "fullNameLang": "en"
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "ficha-lambda",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 530,
+    "split": [],
+    "clipped": 0,
+    "titles": null,
+    "heading": {
+      "h1": "AWS Lambda",
+      "fullName": null,
+      "fullNameLang": null
+    },
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-computacao",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 2433,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 530
+      },
+      {
+        "link": "Amazon Lightsail",
+        "linkName": "Amazon Lightsail",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 440
+      },
+      {
+        "link": "AWS Batch",
+        "linkName": "AWS Batch",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 440
+      },
+      {
+        "link": "AWS Elastic Beanstalk",
+        "linkName": "AWS Elastic Beanstalk",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 483
+      },
+      {
+        "link": "AWS Outposts",
+        "linkName": "AWS Outposts",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 539
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "categoria-seguranca",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": null,
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 9334,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "ACM",
+        "linkName": "ACM",
+        "fullName": "AWS Certificate Manager",
+        "titleLines": 1,
+        "height": 541
+      },
+      {
+        "link": "Amazon Cognito",
+        "linkName": "Amazon Cognito",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 490
+      },
+      {
+        "link": "Amazon Detective",
+        "linkName": "Amazon Detective",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 533
+      },
+      {
+        "link": "Amazon GuardDuty",
+        "linkName": "Amazon GuardDuty",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 483
+      },
+      {
+        "link": "Amazon Inspector",
+        "linkName": "Amazon Inspector",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 533
+      },
+      {
+        "link": "Amazon Macie",
+        "linkName": "Amazon Macie",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 490
+      },
+      {
+        "link": "AWS Artifact",
+        "linkName": "AWS Artifact",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 490
+      },
+      {
+        "link": "AWS CloudHSM",
+        "linkName": "AWS CloudHSM",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 539
+      },
+      {
+        "link": "AWS Directory Service",
+        "linkName": "AWS Directory Service",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 483
+      },
+      {
+        "link": "AWS Firewall Manager",
+        "linkName": "AWS Firewall Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 483
+      },
+      {
+        "link": "AWS IAM Identity Center",
+        "linkName": "AWS IAM Identity Center",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 533
+      },
+      {
+        "link": "AWS KMS",
+        "linkName": "AWS KMS",
+        "fullName": "AWS Key Management Service",
+        "titleLines": 1,
+        "height": 625
+      },
+      {
+        "link": "AWS RAM",
+        "linkName": "AWS RAM",
+        "fullName": "AWS Resource Access Manager",
+        "titleLines": 1,
+        "height": 580
+      },
+      {
+        "link": "AWS Secrets Manager",
+        "linkName": "AWS Secrets Manager",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 483
+      },
+      {
+        "link": "AWS Security Hub",
+        "linkName": "AWS Security Hub",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 494
+      },
+      {
+        "link": "AWS Shield",
+        "linkName": "AWS Shield",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 539
+      },
+      {
+        "link": "AWS WAF",
+        "linkName": "AWS WAF",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 440
+      },
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 575
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-ec2",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "EC2",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 1581,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EBS",
+        "linkName": "Amazon EBS",
+        "fullName": "Amazon Elastic Block Store",
+        "titleLines": 1,
+        "height": 526
+      },
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 526
+      },
+      {
+        "link": "AWS Auto Scaling",
+        "linkName": "AWS Auto Scaling",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 529
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-elastic-compute-cloud",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Elastic Compute Cloud",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 526,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon EC2",
+        "linkName": "Amazon EC2",
+        "fullName": "Amazon Elastic Compute Cloud",
+        "titleLines": 1,
+        "height": 526
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-rds",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "RDS",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 576,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 576
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-relational-database-service",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Relational Database Service",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 576,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "Amazon RDS",
+        "linkName": "Amazon RDS",
+        "fullName": "Amazon Relational Database Service",
+        "titleLines": 1,
+        "height": 576
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-identity-and-access-management",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Identity and Access Management",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 571,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "IAM",
+        "linkName": "IAM",
+        "fullName": "AWS Identity and Access Management",
+        "titleLines": 1,
+        "height": 571
+      }
+    ],
+    "heading": null,
+    "errors": []
+  },
+  {
+    "label": "depois",
+    "scenario": "busca-lambda",
+    "variant": "320-texto-200-escuro",
+    "viewport": [
+      320,
+      844
+    ],
+    "colorScheme": "dark",
+    "query": "Lambda",
+    "rootFontSize": "32px",
+    "horizontalScroll": false,
+    "height": 436,
+    "split": [],
+    "clipped": 0,
+    "titles": [
+      {
+        "link": "AWS Lambda",
+        "linkName": "AWS Lambda",
+        "fullName": null,
+        "titleLines": 1,
+        "height": 436
+      }
+    ],
+    "heading": null,
+    "errors": []
+  }
+]

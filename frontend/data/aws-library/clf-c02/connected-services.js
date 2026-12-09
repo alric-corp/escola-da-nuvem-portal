@@ -1,7 +1,7 @@
 export const connectedServices = {
   containers: [
     {
-      slug: "ecr", name: "Amazon Elastic Container Registry (ECR)", aliases: ["Amazon ECR", "repositório Docker", "registro de imagens"], examRelevance: "importante",
+      slug: "ecr", name: "Amazon ECR", fullName: "Amazon Elastic Container Registry", aliases: ["Amazon ECR", "repositório Docker", "registro de imagens"], examRelevance: "importante",
       summary: "Armazena e distribui imagens de containers.",
       whatIs: "Um registro gerenciado de imagens. A equipe publica versões do container em repositórios e concede acesso aos sistemas que vão implantá-las.",
       useCases: ["Guardar imagens de uma API para diferentes ambientes.", "Entregar a mesma versão empacotada a vários clusters."],
@@ -13,7 +13,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao Amazon ECR", url: "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html" }],
     },
     {
-      slug: "ecs", name: "Amazon Elastic Container Service (ECS)", aliases: ["Amazon ECS", "orquestração de containers", "tarefas"], examRelevance: "essencial",
+      slug: "ecs", name: "Amazon ECS", fullName: "Amazon Elastic Container Service", aliases: ["Amazon ECS", "orquestração de containers", "tarefas"], examRelevance: "essencial",
       summary: "Implanta, mantém e escala conjuntos de containers.",
       whatIs: "Orquestrador nativo da AWS. Uma definição descreve a tarefa, e um serviço pode manter cópias em execução e substituir tarefas com falha.",
       useCases: ["Executar uma API empacotada em containers.", "Manter workers de fila disponíveis."],
@@ -25,7 +25,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao Amazon ECS", url: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html" }],
     },
     {
-      slug: "eks", name: "Amazon Elastic Kubernetes Service (EKS)", aliases: ["Amazon EKS", "Kubernetes", "K8s"], examRelevance: "essencial",
+      slug: "eks", name: "Amazon EKS", fullName: "Amazon Elastic Kubernetes Service", aliases: ["Amazon EKS", "Kubernetes", "K8s"], examRelevance: "essencial",
       summary: "Executa aplicações em Kubernetes com o plano de controle gerenciado pela AWS.",
       whatIs: "Serviço de Kubernetes gerenciado. A AWS opera o plano de controle, que mantém o estado do cluster. Há diferentes opções para a capacidade que executa os pods.",
       useCases: ["Migrar uma aplicação Kubernetes existente.", "Implantar componentes que dependem de ferramentas do ecossistema Kubernetes."],
@@ -99,7 +99,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao Amazon Neptune", url: "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html" }],
     },
     {
-      slug: "rds", name: "Amazon Relational Database Service (RDS)", aliases: ["Amazon RDS", "banco relacional", "MySQL", "PostgreSQL", "MariaDB", "Multi-AZ", "read replica"], examRelevance: "essencial",
+      slug: "rds", name: "Amazon RDS", fullName: "Amazon Relational Database Service", aliases: ["Amazon RDS", "banco relacional", "MySQL", "PostgreSQL", "MariaDB", "Multi-AZ", "read replica"], examRelevance: "essencial",
       summary: "Opera bancos relacionais com administração de infraestrutura gerenciada.",
       whatIs: "Executa mecanismos de banco relacionais com tarefas gerenciadas como backups e manutenção. A aplicação mantém responsabilidade pelo esquema, pelas consultas e pelo acesso aos dados.",
       useCases: ["Armazenar pedidos e clientes com consistência transacional.", "Migrar um banco SQL para reduzir tarefas operacionais."],
@@ -234,7 +234,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao AWS Transit Gateway", url: "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html" }],
     },
     {
-      slug: "vpc", name: "Amazon Virtual Private Cloud (VPC)", aliases: ["Amazon VPC", "sub-rede", "security group", "NACL", "tabelas de rotas", "CIDR", "Internet Gateway", "NAT Gateway"], examRelevance: "essencial",
+      slug: "vpc", name: "Amazon VPC", fullName: "Amazon Virtual Private Cloud", aliases: ["Amazon VPC", "sub-rede", "security group", "NACL", "tabelas de rotas", "CIDR", "Internet Gateway", "NAT Gateway"], examRelevance: "essencial",
       summary: "Define uma rede virtual isolada para os recursos na AWS.",
       whatIs: "Uma rede virtual que você divide em sub-redes. Você escolhe endereços, tabelas de rotas e controles de tráfego para decidir como os recursos se comunicam.",
       useCases: ["Separar a camada pública dos bancos de dados internos.", "Estender a rede corporativa até recursos em uma Região AWS."],
@@ -303,7 +303,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao EventBridge", url: "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html" }],
     },
     {
-      slug: "sns", name: "Amazon Simple Notification Service (SNS)", aliases: ["pub/sub", "fan-out", "tópicos", "publicação e assinatura"], examRelevance: "essencial",
+      slug: "sns", name: "Amazon SNS", fullName: "Amazon Simple Notification Service", aliases: ["pub/sub", "fan-out", "tópicos", "publicação e assinatura"], examRelevance: "essencial",
       summary: "Distribui uma mensagem a vários assinantes de um tópico.",
       whatIs: "Serviço de publicação e assinatura. Um produtor publica em um tópico e o SNS encaminha a mensagem aos destinos inscritos que atendem aos filtros.",
       useCases: ["Notificar equipes sobre um alarme.", "Enviar um mesmo evento para filas de setores diferentes."],
@@ -315,7 +315,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao Amazon SNS", url: "https://docs.aws.amazon.com/sns/latest/dg/welcome.html" }],
     },
     {
-      slug: "sqs", name: "Amazon Simple Queue Service (SQS)", aliases: ["fila", "FIFO", "dead-letter queue", "DLQ"], examRelevance: "essencial",
+      slug: "sqs", name: "Amazon SQS", fullName: "Amazon Simple Queue Service", aliases: ["fila", "FIFO", "dead-letter queue", "DLQ"], examRelevance: "essencial",
       summary: "Armazena mensagens até que um consumidor possa processá-las.",
       whatIs: "Uma fila gerenciada que desacopla produtores e consumidores. O produtor pode continuar enviando trabalho mesmo quando o consumidor está ocupado.",
       useCases: ["Absorver picos de processamento em uma loja.", "Executar trabalhos demorados em segundo plano."],
@@ -353,7 +353,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Introdução ao Amazon Connect Customer", url: "https://docs.aws.amazon.com/connect/latest/adminguide/what-is-amazon-connect.html" }],
     },
     {
-      slug: "ses", name: "Amazon Simple Email Service (SES)", aliases: ["SMTP", "e-mail transacional", "Amazon SES"], examRelevance: "importante",
+      slug: "ses", name: "Amazon SES", fullName: "Amazon Simple Email Service", aliases: ["SMTP", "e-mail transacional", "Amazon SES"], examRelevance: "importante",
       summary: "Envia e recebe e-mails de aplicação por interfaces gerenciadas.",
       whatIs: "Serviço de e-mail para aplicações. Um sistema envia mensagens por API ou SMTP usando identidades verificadas e pode acompanhar eventos de entrega.",
       useCases: ["Enviar confirmações de compra.", "Enviar links de recuperação de conta e avisos transacionais."],
@@ -379,7 +379,7 @@ export const connectedServices = {
       officialLinks: [{ label: "Gerenciar custos com AWS Budgets", url: "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html" }],
     },
     {
-      slug: "cost-and-usage-reports", name: "AWS Cost and Usage Reports", aliases: ["CUR", "CUR 2.0", "AWS Data Exports", "relatório de custos e uso"], examRelevance: "importante",
+      slug: "cost-and-usage-reports", name: "AWS CUR", fullName: "AWS Cost and Usage Reports", aliases: ["CUR", "CUR 2.0", "AWS Data Exports", "relatório de custos e uso"], examRelevance: "importante",
       summary: "Exporta linhas detalhadas de custos e uso para análise.",
       whatIs: "Relatórios detalhados de cobrança, com atributos como conta, produto, tipo de uso e tags ativadas. CUR é o formato legado. CUR 2.0 no AWS Data Exports oferece outro esquema para novas exportações.",
       useCases: ["Ratear despesas entre projetos.", "Cruzar consumo com dados de negócio em consultas SQL."],

@@ -7,7 +7,7 @@ import { serviceDiagrams } from "../frontend/data/aws-library/diagrams/services.
 import { comparisons } from "../frontend/aws-comparisons/index.js";
 import flashcardServices from "../frontend/data/aws-flashcards/services.js";
 import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundamentals/domains.js";
-import { awsLibraryCertifications, awsLibraryService, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
+import { awsLibraryCertifications, awsLibraryService, awsServiceNames, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
 import { awsLibraryCatalogPath, awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceHref } from "../frontend/practice-navigation.js";
 import { awsLibraryVisualMatrix } from "../scripts/build-aws-library-matrix.mjs";
@@ -69,6 +69,54 @@ test("busca usa siglas, acentos e aliases antigos junto com os filtros", () => {
   assert.ok(filter("Seguranca identidade", { essentials: true }).length > 0);
   assert.ok(filter("Seguranca identidade", { essentials: true }).every(({ category, examRelevance }) =>
     category === "security" && examRelevance === "essencial"));
+});
+
+test("#103: nome curto e nome por extenso seguem o inventário oficial de todo o catálogo", () => {
+  const [header, ...rows] = readFileSync(new URL("../docs/matriz-nomes-servicos-clf-c02.tsv", import.meta.url), "utf8")
+    .trimEnd().split("\n").map((line) => line.split("\t"));
+  assert.deepEqual(header, ["slug", "titulo", "nome_por_extenso", "classificacao", "observacao", "fonte"]);
+  assert.deepEqual(rows.map(([slug]) => slug).sort(), services.map(({ slug }) => slug).sort());
+  for (const [slug, title, fullName, kind, note, source] of rows) {
+    const service = awsLibraryService(slug);
+    assert.equal(service.name, title, slug);
+    assert.equal(service.fullName ?? "", fullName, slug);
+    assert.equal(kind === "sigla oficial", Boolean(service.fullName), slug);
+    assert.ok(kind !== "sem sigla" || !note, slug);
+    assert.ok(kind !== "sem sigla, com nome anterior ou abreviação informal" || note.trim(), slug);
+    assert.match(source, /^https:\/\/docs\.aws\.amazon\.com\//, slug);
+  }
+  const withFullName = services.filter(({ fullName }) => fullName);
+  for (const { slug, name, fullName } of withFullName) {
+    // O título é a forma curta; o nome por extenso não repete a sigla nem o título.
+    assert.ok(name.length < fullName.length && !fullName.includes("(") && !name.includes("("), slug);
+    assert.match(name, /^(?:Amazon |AWS )?[A-Z][A-Z0-9]+$/, slug);
+    if (name.includes(" ")) assert.equal(name.split(" ")[0], fullName.split(" ")[0], slug);
+  }
+  // Exemplos da issue com sigla oficial e marcas sem expansão; WAF e EMR não têm expansão vigente.
+  for (const slug of ["ec2", "s3", "rds", "vpc", "sqs", "sns", "ses", "ebs", "efs", "ecs", "eks", "iam", "kms", "dms"])
+    assert.ok(awsLibraryService(slug).fullName, slug);
+  for (const slug of ["lambda", "dynamodb", "cloudfront", "route-53", "waf", "emr", "systems-manager"])
+    assert.equal(awsLibraryService(slug).fullName, undefined, slug);
+  assert.equal(awsLibraryService("ec2").fullName, "Amazon Elastic Compute Cloud");
+  assert.equal(awsLibraryService("iam").fullName, "AWS Identity and Access Management");
+  assert.ok(awsLibraryService("emr").aliases.includes("Elastic MapReduce"));
+  assert.ok(awsLibraryService("waf").aliases.includes("Web Application Firewall"));
+});
+
+test("#103: a busca encontra o mesmo serviço pelo título, pelo nome por extenso, pelo nome anterior da ficha e pela sigla", () => {
+  const find = (query) => filterAwsLibraryServices(certification, { query }).map(({ slug }) => slug);
+  for (const service of services) {
+    for (const name of awsServiceNames(service)) assert.ok(find(name).includes(service.slug), `${service.slug}: ${name}`);
+    if (service.fullName) {
+      const acronym = service.name.split(" ").at(-1);
+      assert.ok(find(acronym).includes(service.slug), `${service.slug}: ${acronym}`);
+      assert.ok(find(`${service.fullName} (${service.name})`).includes(service.slug), service.slug);
+    }
+  }
+  for (const query of ["Amazon Relational Database Service (RDS)", "Elastic Compute Cloud", "Identity and Access Management", "Simple Storage Service"])
+    assert.equal(find(query).length >= 1, true, query);
+  assert.deepEqual(find("Relational Database Service"), ["rds"]);
+  assert.deepEqual(find("Elastic Compute Cloud"), ["ec2"]);
 });
 
 test("rotas usam o caminho da release, preservam parâmetros e separam Biblioteca de Simulados", () => {

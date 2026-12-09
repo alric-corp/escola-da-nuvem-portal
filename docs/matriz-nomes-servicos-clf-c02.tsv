@@ -1,0 +1,112 @@
+slug	titulo	nome_por_extenso	classificacao	observacao	fonte
+acm	ACM	AWS Certificate Manager	sigla oficial		https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html
+amazon-q	Amazon Q		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+amplify	AWS Amplify		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+api-gateway	Amazon API Gateway		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+application-discovery-service	AWS Application Discovery Service		sem sigla, com nome anterior ou abreviação informal	A documentação não usa ADS; a sigla fica só nos aliases da busca.	https://docs.aws.amazon.com/application-discovery/latest/userguide/what-is-appdiscovery.html
+artifact	AWS Artifact		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+athena	Amazon Athena		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+aurora	Amazon Aurora		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+auto-scaling	AWS Auto Scaling		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+aws-support	AWS Support		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+backup	AWS Backup		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+batch	AWS Batch		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+budgets	AWS Budgets		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cli	AWS CLI	AWS Command Line Interface	sigla oficial		https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html
+client-vpn	AWS Client VPN		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cloudformation	AWS CloudFormation		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cloudfront	Amazon CloudFront		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cloudhsm	AWS CloudHSM		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cloudtrail	AWS CloudTrail		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cloudwatch	Amazon CloudWatch		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+codebuild	AWS CodeBuild		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+codepipeline	AWS CodePipeline		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cognito	Amazon Cognito		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+comprehend	Amazon Comprehend		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+compute-optimizer	AWS Compute Optimizer		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+config	AWS Config		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+connect	Amazon Connect Customer		sem sigla, com nome anterior ou abreviação informal	A lista do exame usa Amazon Connect; a documentação chama o produto de Amazon Connect Customer.	https://docs.aws.amazon.com/connect/latest/adminguide/what-is-amazon-connect.html
+control-tower	AWS Control Tower		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+cost-and-usage-reports	AWS CUR	AWS Cost and Usage Reports	sigla oficial	A lista do exame usa só o nome por extenso; a sigla AWS CUR vem da documentação do serviço.	https://docs.aws.amazon.com/cur/latest/userguide/what-is-cur.html
+cost-explorer	AWS Cost Explorer		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+detective	Amazon Detective		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+direct-connect	AWS Direct Connect		sem sigla, com nome anterior ou abreviação informal	DX é abreviação informal, sem uso na documentação; fica nos aliases.	https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html
+directory-service	AWS Directory Service		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+dms	AWS DMS	AWS Database Migration Service	sigla oficial		https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html
+documentdb	Amazon DocumentDB (com compatibilidade com MongoDB)		sem sigla, com nome anterior ou abreviação informal	O nome oficial é Amazon DocumentDB (with MongoDB compatibility); a ficha usa a tradução do complemento.	https://docs.aws.amazon.com/documentdb/latest/devguide/what-is.html
+dynamodb	Amazon DynamoDB		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+ebs	Amazon EBS	Amazon Elastic Block Store	sigla oficial		https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html
+ec2	Amazon EC2	Amazon Elastic Compute Cloud	sigla oficial		https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html
+ecr	Amazon ECR	Amazon Elastic Container Registry	sigla oficial		https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html
+ecs	Amazon ECS	Amazon Elastic Container Service	sigla oficial		https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html
+efs	Amazon EFS	Amazon Elastic File System	sigla oficial		https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html
+eks	Amazon EKS	Amazon Elastic Kubernetes Service	sigla oficial		https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html
+elastic-beanstalk	AWS Elastic Beanstalk		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+elastic-disaster-recovery	AWS Elastic Disaster Recovery		sem sigla, com nome anterior ou abreviação informal	A documentação não usa AWS DRS no texto; a sigla fica só nos aliases da busca.	https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html
+elasticache	Amazon ElastiCache		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+emr	Amazon EMR		sem sigla, com nome anterior ou abreviação informal	Elastic MapReduce é o nome anterior; fica só nos aliases da busca.	https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html
+eventbridge	Amazon EventBridge		sem sigla, com nome anterior ou abreviação informal	CloudWatch Events é o nome anterior, mantido nos aliases.	https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html
+fargate	AWS Fargate		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+firewall-manager	AWS Firewall Manager		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+fsx	Amazon FSx		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+global-accelerator	AWS Global Accelerator		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+glue	AWS Glue		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+guardduty	Amazon GuardDuty		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+health-dashboard	AWS Health Dashboard		sem sigla, com nome anterior ou abreviação informal	Personal Health Dashboard e Service Health Dashboard são nomes anteriores, mantidos nos aliases.	https://docs.aws.amazon.com/health/latest/ug/what-is-aws-health.html
+iam	IAM	AWS Identity and Access Management	sigla oficial		https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html
+iam-identity-center	AWS IAM Identity Center		sem sigla, com nome anterior ou abreviação informal	AWS Single Sign-On (AWS SSO) é o nome anterior, mantido nos aliases.	https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html
+inspector	Amazon Inspector		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+iot-core	AWS IoT Core		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+kinesis	Amazon Kinesis		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+kms	AWS KMS	AWS Key Management Service	sigla oficial		https://docs.aws.amazon.com/kms/latest/developerguide/overview.html
+lambda	AWS Lambda		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+lex	Amazon Lex		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+license-manager	AWS License Manager		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+lightsail	Amazon Lightsail		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+macie	Amazon Macie		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+management-console	AWS Management Console		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+marketplace	AWS Marketplace		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+migration-evaluator	Migration Evaluator		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+migration-hub	AWS Migration Hub		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+neptune	Amazon Neptune		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+opensearch	Amazon OpenSearch Service		sem sigla, com nome anterior ou abreviação informal	Amazon Elasticsearch Service é o nome anterior, mantido nos aliases.	https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html
+organizations	AWS Organizations		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+outposts	AWS Outposts		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+polly	Amazon Polly		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+privatelink	AWS PrivateLink		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+quick	AWS Quick		sem sigla, com nome anterior ou abreviação informal	A lista do exame usa Amazon Quick; a documentação usa AWS Quick, que evoluiu do Amazon QuickSight.	https://docs.aws.amazon.com/quicksight/latest/user/welcome.html
+ram	AWS RAM	AWS Resource Access Manager	sigla oficial		https://docs.aws.amazon.com/ram/latest/userguide/what-is.html
+rds	Amazon RDS	Amazon Relational Database Service	sigla oficial		https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html
+redshift	Amazon Redshift		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+rekognition	Amazon Rekognition		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+route-53	Amazon Route 53		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+s3	Amazon S3	Amazon Simple Storage Service	sigla oficial		https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html
+s3-glacier	Amazon S3 Glacier		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+sagemaker-ai	Amazon SageMaker AI		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+schema-conversion-tool	AWS SCT	AWS Schema Conversion Tool	sigla oficial		https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html
+secrets-manager	AWS Secrets Manager		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+security-hub	AWS Security Hub		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+service-catalog	AWS Service Catalog		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+service-quotas	Service Quotas		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+ses	Amazon SES	Amazon Simple Email Service	sigla oficial		https://docs.aws.amazon.com/ses/latest/dg/Welcome.html
+shield	AWS Shield		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+site-to-site-vpn	AWS Site-to-Site VPN		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+sns	Amazon SNS	Amazon Simple Notification Service	sigla oficial		https://docs.aws.amazon.com/sns/latest/dg/welcome.html
+sqs	Amazon SQS	Amazon Simple Queue Service	sigla oficial		https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html
+step-functions	AWS Step Functions		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+storage-gateway	AWS Storage Gateway		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+systems-manager	AWS Systems Manager		sem sigla, com nome anterior ou abreviação informal	SSM vem dos nomes anteriores (Amazon Simple Systems Manager, Amazon EC2 Systems Manager) e continua em recursos como SSM Agent; sem sigla no nome vigente.	https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html
+textract	Amazon Textract		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+transcribe	Amazon Transcribe		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+transform-mgn	AWS Transform MGN		sem sigla, com nome anterior ou abreviação informal	A lista do exame usa AWS Application Migration Service; a documentação usa AWS Transform MGN (MGN). O nome já traz a sigla, sem expansão vigente.	https://docs.aws.amazon.com/mgn/latest/ug/what-is-application-migration-service.html
+transit-gateway	AWS Transit Gateway		sem sigla, com nome anterior ou abreviação informal	TGW é abreviação informal, sem uso na documentação; fica nos aliases.	https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html
+translate	Amazon Translate		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+trusted-advisor	AWS Trusted Advisor		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+vpc	Amazon VPC	Amazon Virtual Private Cloud	sigla oficial		https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+vpn	AWS VPN		sem sigla, com nome anterior ou abreviação informal	VPN é o nome da tecnologia (Virtual Private Network), não uma sigla do serviço.	https://docs.aws.amazon.com/vpn/
+waf	AWS WAF		sem sigla, com nome anterior ou abreviação informal	A AWS descreve o AWS WAF como um web application firewall, sem usar a expressão como nome; Web Application Firewall fica nos aliases.	https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html
+well-architected-tool	AWS Well-Architected Tool		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+workspaces	Amazon WorkSpaces		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html
+workspaces-applications	Amazon WorkSpaces Applications		sem sigla, com nome anterior ou abreviação informal	A lista do exame usa Amazon AppStream 2.0, nome anterior mantido nos aliases.	https://docs.aws.amazon.com/appstream2/latest/developerguide/what-is-appstream.html
+workspaces-secure-browser	Amazon WorkSpaces Secure Browser		sem sigla, com nome anterior ou abreviação informal	Amazon WorkSpaces Web é o nome anterior, mantido nos aliases.	https://docs.aws.amazon.com/workspaces-web/latest/adminguide/
+x-ray	AWS X-Ray		sem sigla		https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html

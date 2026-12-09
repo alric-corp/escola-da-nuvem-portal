@@ -256,6 +256,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
             ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
           </div>
           <h1 tabindex="-1">${e(service.name)}</h1>
+          ${service.fullName ? `<p class="aws-library-service-full-name" lang="en">${e(service.fullName)}</p>` : ""}
           ${startPathContext(certification, ref, startPathReading)}
           ${paragraph(service.summary)}
         </div>

@@ -10,7 +10,8 @@ import { connectedServices } from "./clf-c02/connected-services.js";
 /**
  * @typedef {Object} ServiceContent
  * @property {string} slug
- * @property {string} name
+ * @property {string} name Nome curto oficial, como a AWS o usa depois da primeira menção (Amazon EC2, IAM).
+ * @property {string} [fullName] Nome oficial por extenso, só quando a AWS define uma sigla (Amazon Elastic Compute Cloud).
  * @property {string[]} aliases
  * @property {"essencial" | "importante" | "complementar"} examRelevance
  * @property {string} summary
@@ -58,6 +59,9 @@ export const awsLibraryCertifications = libraryEditions.map((edition) => {
 const searchable = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
   .replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
 
+// Nome curto e nome por extenso: os dois aparecem na ficha e nas listagens e entram na busca.
+export const awsServiceNames = (service) => service.fullName ? [service.name, service.fullName] : [service.name];
+
 export const awsLibrarySearchTerms = (query) => searchable(query).split(" ").filter(Boolean);
 
 export function matchesAwsLibrarySearch(values, terms) {
@@ -72,6 +76,6 @@ export function filterAwsLibraryServices(certification, { query = "", category =
     if (essentials && service.examRelevance !== "essencial") return false;
     if (!terms.length) return true;
     const categoryName = certification.categories.find(({ id }) => id === service.category)?.name || "";
-    return matchesAwsLibrarySearch([service.name, service.slug, ...service.aliases, service.summary, categoryName], terms);
+    return matchesAwsLibrarySearch([...awsServiceNames(service), service.slug, ...service.aliases, service.summary, categoryName], terms);
   });
 }

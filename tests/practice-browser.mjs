@@ -1718,7 +1718,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(studyRoute(), "clf-c02/categorias/compute");
     assert.equal(await cards.count(), 5);
     await search.fill("filas de mensagens");
-    const sqs = library.getByRole("link", { name: "Amazon Simple Queue Service (SQS)", exact: true });
+    const sqs = library.getByRole("link", { name: "Amazon SQS", exact: true });
     assert.ok(await sqs.isVisible(), "a busca de uma categoria é global");
     await search.fill("");
     assert.equal(await sqs.count(), 0);
