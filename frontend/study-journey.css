@@ -192,6 +192,17 @@
 .study-journey-attention-rate { color: var(--color-text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .study-journey-attention-evolution { color: var(--color-text-muted); }
 .study-journey-attention .study-journey-disclosure > .study-journey-attention-list { margin-block-start: var(--space-2); }
+/* Telas estreitas: a lista vira linhas com divisória, sem moldura lateral, para que palavras longas dos títulos
+   ("Responsabilidade") caibam inteiras também com texto a 200%, sem hifenização nem corte no meio. */
+@media (max-width: 30rem) {
+  .study-journey-attention-list { gap: 0; }
+  .study-journey-attention-list > li {
+    padding-inline: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: none;
+  }
+}
 
 
 .study-journey-list li, .study-journey-history-list li {

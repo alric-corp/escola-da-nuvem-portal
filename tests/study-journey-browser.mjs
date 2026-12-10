@@ -880,7 +880,125 @@ test("#105: a seção cabe em 390 e 320 px, nos dois temas e com texto a 200%, e
     await summary.tap();
     assert.equal(await region.locator("#study-journey-attention-more").getAttribute("open"), "");
     assert.ok(await fits(page));
+    // Nenhuma palavra dos títulos dos temas se parte no meio (OP 5: "Responsabilidade compartilhada" em 320 px a 200%).
+    const broken = await region.locator(".study-journey-attention-list h3").evaluateAll((titles) => titles.flatMap((title) => {
+      const text = title.firstChild, words = [];
+      for (const match of text.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        if (new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top))).size > 1) words.push(match[0]);
+      }
+      return words;
+    }));
+    assert.deepEqual(broken, [], `${width} px: palavras partidas nos títulos`);
+    if (zoom > 1) {
+      await region.locator(".study-journey-attention-list h3", { hasText: "Responsabilidade" }).evaluate((title) => title.scrollIntoView({ block: "start" }));
+      await capture(page, `jornada-atencao-${width}-${scheme}-200-titulo`);
+    }
     await region.getByRole("heading", { name: "Temas que precisam de atenção" }).evaluate((title) => title.scrollIntoView({ block: "start" }));
     await capture(page, `jornada-atencao-${width}-${scheme}${zoom > 1 ? "-200" : ""}`);
   }
+});
+
+// Corretivo da OP 5 (#105): outra aba do mesmo navegador grava no armazenamento sem passar pela Jornada aberta.
+async function otherTab(page, change) {
+  const tab = await page.context().newPage();
+  await tab.goto(origin + prefix + "config.json");
+  await tab.evaluate(change.fn, change.arg);
+  await tab.close();
+}
+const sectionReplaced = async (page) => {
+  await attentionRegion(page).evaluate((section) => { section.dataset.before = "1"; });
+  return () => page.waitForFunction(() => !document.querySelector("[data-study-attention]")?.dataset.before);
+};
+
+test("#105 corretivo: a evolução fala só dos temas e diz quantos erros sem tema ficaram de fora", async (t) => {
+  const now = Date.now();
+  const example = await attentionFixtures(now, { topics: 0 });
+  const key = practiceKey(learner.email, example.improved.exam.id);
+  const model = example.records[key];
+  const extra = example.improved.exam.questions.find((question) => question.correct.length === 1 &&
+    ![example.improved.first.id, example.improved.second.id].includes(question.id));
+  startPractice(model, { mode: "study", questionIds: [extra.id], shuffle: false }, now - 7_260_000);
+  model.current.answers[extra.id] = [extra.options.find(({ id }) => !extra.correct.includes(id)).id];
+  finishPractice(model, now - 7_200_000);
+  const { page } = await open(t, { records: example.records });
+  // Índice sintético: a questão extra fica sem tema principal, como as questões ainda não mapeadas.
+  await page.route("**/learning-index.json", async (route) => {
+    const response = await route.fetch();
+    const index = await response.json();
+    delete index.questions[example.improved.exam.bankId][extra.id];
+    await route.fulfill({ response, json: index });
+  });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "improvement-observed");
+  await region.getByText("Nenhum tema tem erro em aberto neste período. Nos temas de “Evolução observada”, as questões erradas foram " +
+    "acertadas depois, na mesma questão. 1 erro em questão sem tema associado continua fora desta leitura.", { exact: true }).waitFor();
+  assert.equal(await region.getByText(/^As questões erradas neste período foram acertadas depois/).count(), 0);
+  await region.getByText(/1 resposta completa sem tema associado\./).waitFor();
+  await region.getByText("Evolução observada (1 tema)", { exact: true }).waitFor();
+});
+
+test("#105 corretivo: com simulado em modo exame em andamento, a seção não oferece links de estudo até o exame terminar", async (t) => {
+  const now = Date.now();
+  const example = await attentionFixtures(now);
+  const key = practiceKey(learner.email, example.attention[0].exam.id);
+  const model = example.records[key];
+  assert.notEqual(startPractice(model, { mode: "exam" }, now - 60_000), false);
+  const { page } = await open(t, { records: example.records });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  await region.locator("[data-study-attention-topic]").first().waitFor();
+  assert.equal(await region.getByRole("link").count(), 0);
+  await region.getByText("Os links de estudo desta seção voltam quando o simulado em andamento terminar.", { exact: true }).waitFor();
+  await region.getByText("Evolução observada (1 tema)", { exact: true }).click();
+  assert.equal(await region.getByRole("link").count(), 0);
+  // A Jornada só lê: a tentativa continua em modo exame, sem resposta nova, e com o mesmo prazo.
+  const stored = await page.evaluate((name) => JSON.parse(localStorage.getItem(name)).current, key);
+  assert.equal(stored.mode, "exam");
+  assert.equal(stored.completedAt ?? null, null);
+  assert.equal(stored.deadline, model.current.deadline);
+  assert.deepEqual(stored.answers, {});
+  // Encerrado em outra aba, o exame deixa de bloquear: os links voltam sem recarregar a página.
+  finishPractice(model, now);
+  const replaced = await sectionReplaced(page);
+  await otherTab(page, { fn: ([name, value]) => localStorage.setItem(name, value), arg: [key, JSON.stringify(model)] });
+  await replaced();
+  await region.getByRole("link", { name: "Revisar meus erros", exact: true }).waitFor();
+  assert.ok(await region.getByRole("link", { name: /^Ler conteúdo: / }).count() > 0);
+  assert.equal(await region.getByText(/^Os links de estudo desta seção voltam/).count(), 0);
+});
+
+test("#105 corretivo: atualização vinda de outra aba conserva expansão e foco, ou leva o foco a um controle próximo", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  const { page } = await open(t, { records: example.records });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  await region.locator("[data-study-attention-topic]").first().waitFor();
+  await region.locator("#study-journey-attention-more-toggle").press("Enter");
+  await region.locator("#study-journey-attention-improved-toggle").press("Enter");
+  await region.locator("#study-journey-attention-method-toggle").press("Enter");
+  const improvedLink = region.getByRole("link", { name: `Ler conteúdo: ${example.improved.title}` });
+  await improvedLink.focus();
+  const id = await improvedLink.getAttribute("id");
+  assert.ok(id);
+  // Mesmo conteúdo regravado por outra aba: a Jornada redesenha a seção e mantém tudo como estava.
+  const keys = Object.keys(example.records);
+  let replaced = await sectionReplaced(page);
+  await otherTab(page, { fn: (name) => localStorage.setItem(name, JSON.stringify(JSON.parse(localStorage.getItem(name)), null, 1)), arg: keys[0] });
+  await replaced();
+  for (const details of ["more", "improved", "method"]) {
+    assert.equal(await region.locator(`#study-journey-attention-${details}`).getAttribute("open"), "", details);
+  }
+  assert.equal(await page.evaluate(() => document.activeElement.id), id);
+  // O destino some (o histórico foi apagado na outra aba): o foco vai ao seletor de período da seção, não ao body.
+  const first = region.locator("[data-study-attention-topic] a").first();
+  await first.focus();
+  replaced = await sectionReplaced(page);
+  await otherTab(page, { fn: (names) => names.forEach((name) => localStorage.removeItem(name)), arg: keys });
+  await replaced();
+  await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "no-history");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "study-journey-filter-attention-days");
 });
