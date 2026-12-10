@@ -218,7 +218,7 @@ export const serviceDisclosure = (id, title, meta, body) => `<details class="aws
   <div class="aws-service-disclosure-body">${body}</div>
 </details>`;
 
-function detailPage(certification, service, study, comparator, visuals, startPathReading, practice = "") {
+function detailPage(certification, service, study, comparator, visuals, startPathReading, practice = "", visualsPending = false) {
   const category = certification.categories.find(({ id }) => id === service.category);
   const ref = `s:${service.slug}`;
   const related = (service.relatedServices || []).map(awsLibraryService).filter(Boolean);
@@ -261,7 +261,8 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${paragraph(service.summary)}
         </div>
       </header>
-      <div class="aws-library-editorial">
+      ${visualsPending ? '<p class="aws-library-service-loading" role="status" data-aws-diagram-pending>Carregando ficha…</p>' : ""}
+      <div class="aws-library-editorial"${visualsPending ? " hidden" : ""}>
         <aside class="aws-library-editorial-index" aria-label="Índice da ficha">${readingIndex(items)}${compactReadingIndex(items, "Nesta ficha")}</aside>
         <div class="aws-library-editorial-body">
           ${section("what-is", "O que é", paragraph(service.whatIs))}
@@ -316,7 +317,7 @@ function studyNavigation(certification, area) {
 export function awsLibraryPage({
   home, certification, service, foundation, unknown = false, catalogView, catalogCategory,
   foundationQuery = "", domain = "", study, studyError = false,
-  comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals,
+  comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals, visualsPending = false,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
   discovery, catalogOptions, startPathReading,
   challenge, challengeModule, challengeError, challengeAccount, showChallengeLinks,
@@ -382,6 +383,9 @@ export function awsLibraryPage({
     data-aws-challenge-suggestion${showChallengeLinks ? "" : " hidden"}>
     <${heading} id="aws-challenge-context">Aplique este conteúdo</${heading}>${service ? "<p>Desafio conceitual de arquitetura</p>" : ""}
     ${libraryRouteLink(challengePath(relatedChallenge.id), relatedChallenge.title, service ? "text-link" : "button secondary")}</section>` : "";
-  if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading, recall + practice + contextualChallenge);
+  // #103: enquanto o diagrama não chega, o corpo da ficha é montado oculto e só o cabeçalho aparece. O diagrama tem
+  // altura variável (mais de 2000 px a 390 px); se entrasse depois, empurraria para baixo a demonstração, a prática e
+  // os demais controles já visíveis, e um toque mirado neles cairia em outro elemento.
+  if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading, recall + practice + contextualChallenge, visualsPending);
   return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${service ? "" : contextualChallenge + recall + practice}</div>`;
 }

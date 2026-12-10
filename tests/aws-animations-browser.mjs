@@ -220,6 +220,45 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
   assert.equal(await fitsViewport(enlarged.page), true);
 });
 
+// #103: a falha recorrente da VPC por toque (CI do #101 e do #104) vinha do diagrama da ficha, carregado sob demanda e
+// inserido acima da demonstração depois que o botão já estava na tela (2139 px a 390 px). O módulo do diagrama fica
+// retido aqui de propósito, para que o atraso da CI vire condição fixa do teste.
+test("a ficha espera o diagrama: o toque em Abrir demonstração acerta o botão, que não muda de lugar quando o diagrama chega", async (t) => {
+  const { page } = await openPage(t, { width: 390, height: 844, hasTouch: true });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(/\/pages\/aws-library-diagrams\.js/, async (route) => { await held; await route.continue(); });
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await page.locator(".aws-library-service-detail h1").waitFor();
+  assert.equal(await page.locator(".aws-library-editorial").isHidden(), true, "sem o diagrama, nada que viria abaixo dele aparece");
+  assert.equal(await page.locator('[data-aws-anim-open="vpc-internet-gateway"]').isVisible(), false);
+  assert.equal(await page.getByRole("status").filter({ hasText: "Carregando ficha…" }).isVisible(), true);
+
+  release();
+  const opener = page.locator('[data-aws-anim-open="vpc-internet-gateway"]');
+  await opener.waitFor();
+  assert.equal(await page.locator("[data-aws-diagram-service] figure").count(), 1, "o botão só aparece com o diagrama já no lugar");
+  await opener.scrollIntoViewIfNeeded();
+  const before = await opener.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await opener.evaluate((element) => Math.round(element.getBoundingClientRect().top)), before, "o botão fica onde estava");
+  await opener.tap();
+  await page.locator('[data-aws-anim-workbench="vpc-internet-gateway"]').getByRole("button", { name: "Testar conectividade" }).waitFor();
+
+  // Se o diagrama não carregar, a ficha aparece inteira, sem ele, em vez de ficar presa no carregamento.
+  const failed = await openPage(t, { width: 390, height: 844, hasTouch: true });
+  await failed.page.route(/\/pages\/aws-library-diagrams\.js/, (route) => route.abort());
+  await failed.page.goto(libraryUrl("clf-c02/vpc"));
+  await failed.page.locator('[data-aws-anim-open="vpc-internet-gateway"]').waitFor();
+  assert.equal(await failed.page.locator("[data-aws-diagram-pending]").count(), 0);
+  assert.equal(await failed.page.locator("[data-aws-diagram-service] figure").count(), 0);
+  // Um novo desenho da mesma ficha (aqui, a troca de fragmento) também não volta a esconder o corpo.
+  await failed.page.evaluate(() => { location.hash = "aws-library-analogy"; });
+  await failed.page.waitForFunction(() => document.activeElement?.id === "aws-library-analogy");
+  assert.equal(await failed.page.locator('[data-aws-anim-open="vpc-internet-gateway"]').isVisible(), true);
+});
+
 async function assertWholeWords(locator, description) {
   const { measured, fragments, overflow } = await locator.evaluate((root) => {
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -507,6 +546,7 @@ test("abrir por teclado mostra o título focado em 320 px com texto a 200%", asy
   const { page } = await openPage(t, { width: 320, height: 640, fontScale: 2 });
   await page.goto(libraryUrl("clf-c02/ec2"));
   const opener = page.locator('[data-aws-anim-open="ec2-auto-scaling"]');
+  await opener.waitFor(); // #103: o corpo da ficha aparece com o diagrama, depois do título.
   await opener.press("Enter");
   const heading = page.locator("#aws-anim-heading-ec2-auto-scaling");
   await heading.waitFor();
@@ -521,6 +561,7 @@ test("falha ao baixar o módulo preserva a leitura e informa como recuperar a de
   await page.route("**/pages/aws-animations.js", (route) => route.abort());
   await page.goto(libraryUrl("clf-c02/ec2"));
   const opener = page.locator('[data-aws-anim-open="elastic-load-balancing"]');
+  await opener.waitFor(); // #103: o corpo da ficha aparece com o diagrama, depois do título.
   await opener.press("Enter");
   await page.getByRole("alert").getByText(/Recarregue a página para tentar novamente/).waitFor();
   assert.equal(await opener.evaluate((node) => node === document.activeElement), true);

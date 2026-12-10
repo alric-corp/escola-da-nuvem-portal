@@ -284,6 +284,13 @@
 }
 
 .aws-library-detail-heading p, .aws-library-detail-section p { max-inline-size: 70ch; }
+/* #103: a ficha espera o diagrama antes de mostrar o corpo (ver awsLibraryPage). */
+.aws-library-editorial[hidden] { display: none; }
+.aws-library-service-loading {
+  margin: 0;
+  padding: var(--space-4) clamp(var(--space-3), 3vw, var(--space-6));
+  color: var(--color-text-muted);
+}
 .aws-library-detail-heading h1 { font-size: clamp(var(--type-h1), 2.65vw, 2.55rem); }
 
 .aws-library-detail-section > ul:not(.aws-library-related-links, .aws-library-source-links),

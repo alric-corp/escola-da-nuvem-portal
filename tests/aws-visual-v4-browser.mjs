@@ -245,6 +245,7 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   await page.goto(libraryUrl("clf-c02/ec2"));
   const heading = page.getByRole("heading", { level: 1, name: "Amazon EC2" });
   await heading.waitFor();
+  await page.locator(".aws-library-editorial").waitFor(); // #103: o corpo aparece com o diagrama, depois do título.
   const compact = page.locator(".aws-library-index-compact");
   assert.equal(await compact.evaluate((node) => node.open), false);
   assert.match(await compact.locator("summary").innerText(), /^Nesta ficha \(10 seções\)$/);
