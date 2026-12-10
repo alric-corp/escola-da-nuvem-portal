@@ -18,7 +18,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",
           "study-journey.js", "study-journey-navigation.js", "study-journey-resources.js",
-          "study-journey-storage.js", "study-journey.css", "pages/study-journey.js", "handlers/study-journey.js",
+          "study-journey-storage.js", "study-journey.css", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js",
           "data/aws-flashcards/deck.json", "data/aws-flashcards/references.json",
           "aws-library-diagrams.js", "pages/aws-library-diagrams.js",
           "data/aws-library/diagrams/graph.js", "data/aws-library/diagrams/services.js", "data/aws-library/diagrams/comparisons.js",

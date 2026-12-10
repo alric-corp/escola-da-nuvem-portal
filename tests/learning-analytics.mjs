@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createLearningIndex } from "../frontend/aws-learning.js";
+import { buildLearningAnalytics, readLearningAnalyticsHistory } from "../frontend/learning-analytics.js";
+import { practiceExamsFor } from "../frontend/practice-content.js";
+import { finishPractice, freshPractice, practiceResult, startPractice } from "../frontend/practice.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+
+const now = new Date(2026, 11, 10, 12).getTime();
+const day = (daysAgo) => new Date(2026, 11, 10 - daysAgo).getTime();
+const sec = "f:seguranca";
+const storage = "f:armazenamento";
+const other = "s:complementar";
+const indexContent = Object.fromEntries([sec, storage, other].map((key) => [key, [key, key, "clf-c02/" + key.slice(2)]]));
+
+function bank(id, bankId, difficultyId = "hard") {
+  return { id, bankId, difficultyId, available: true, minutes: 90,
+    questions: Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1, correct: index === 2 ? ["a", "b"] : ["a"],
+      options: ["a", "b", "c"].map((id) => ({ id })),
+    })) };
+}
+
+const a = bank("mock-a", "mock-a");
+const b = bank("mock-b", "mock-b-v1", "easy");
+const a2 = bank(a.id, "mock-a-v2");
+const exams = [a, b, a2];
+const learning = createLearningIndex({ content: indexContent, questions: {
+  [a.bankId]: { 1: [[sec], [other]], 2: [[sec], []], 3: [[sec], []], 4: [[sec], []],
+    6: [[], [other]], 7: [[sec, storage, sec], []] },
+  [b.bankId]: { 1: [[sec], []], 2: [[sec], []] },
+  [a2.bankId]: { 1: [[sec], []], 2: [[sec], []] },
+} }, exams);
+const item = (id, exam, completedAt, answers, options = {}) => ({
+  id, examId: exam.id, bankVersion: exam.bankId, mode: "study",
+  questionIds: Object.keys(answers).map(Number), answers, status: "completed", completedAt, ...options,
+});
+const analyze = (attempts, options = {}) => buildLearningAnalytics({
+  now, exams, learning, history: { source: "confirmed", status: "ready", attempts }, ...options,
+});
+const find = (result, key = sec) => result.topics.find((topic) => topic.key === key);
+const sample = ({ answered, errors, errorRate, errorAttempts, distinctQuestions, recurring, rank }) =>
+  ({ answered, errors, errorRate, errorAttempts, distinctQuestions, recurring, rank });
+
+test("analytics separa completas, parciais, omitidas e respostas sem vínculo principal", () => {
+  const attempt = item("attempt-a", a, day(1), {
+    1: ["a"], 2: ["b"], 3: ["b"], 4: [], 5: ["b"], 6: ["b"], 7: ["b"],
+  }, { questionIds: [1, 2, 3, 4, 5, 6, 7, 7],
+    remoteResult: { total: 7, incorrect: 6, wrongIds: [2, 3, 4, 5, 6, 7] } });
+  const frozen = JSON.stringify(attempt);
+  const result = analyze([attempt]);
+  assert.deepEqual(result.totals, {
+    attempts: 1, expiredAttempts: 0, unscorableAttempts: 0, conflictingAttempts: 0,
+    correct: 1, errors: 4, partial: 1, omitted: 1, unscorable: 0,
+    unmapped: 2, unmappedErrors: 2, answered: 5, incomplete: 2, mapped: 3, mappedErrors: 2,
+  });
+  assert.deepEqual(sample(find(result)), { answered: 3, errors: 2, errorRate: 2 / 3,
+    errorAttempts: 1, distinctQuestions: 3, recurring: false, rank: 1 });
+  assert.equal(find(result, storage).errors, 1);
+  assert.equal(find(result, storage).status, "insufficient-sample");
+  assert.equal(find(result, storage).rank, null);
+  assert.equal(find(result, other), undefined);
+  assert.equal(JSON.stringify(attempt), frozen);
+});
+
+test("revisões duplicadas cedem à confirmação mais nova; repetição legítima não vira novo item", () => {
+  const old = item("imported", a, day(3), { 1: ["a"] }, { syncVersion: 1 });
+  const confirmed = item(old.id, a, day(3), { 1: ["b"] }, { syncVersion: 3 });
+  const repeated = item("new-attempt", a, day(2), { 1: ["b"] });
+  const later = item("other-answer", a, day(1), { 2: ["a"] });
+  const attempts = [old, confirmed, structuredClone(confirmed), repeated, later];
+  const result = analyze(attempts);
+  assert.deepEqual(result, analyze([...attempts].reverse()));
+  assert.equal(result.totals.attempts, 3);
+  assert.deepEqual(sample(find(result)), { answered: 3, errors: 2, errorRate: 2 / 3,
+    errorAttempts: 2, distinctQuestions: 2, recurring: false, rank: 1 });
+  assert.equal(find(result).improvement.otherQuestion, 1);
+  assert.equal(find(result).open.errors, 2);
+
+  const tombstone = { ...confirmed, status: "discarded", completedAt: null, syncVersion: 4 };
+  assert.equal(analyze([...attempts, tombstone]).totals.attempts, 2);
+  const contradictory = { ...confirmed, answers: { 1: ["a"] } };
+  const conflicting = analyze([...attempts, contradictory]);
+  assert.equal(conflicting.totals.attempts, 2);
+  assert.equal(conflicting.totals.conflictingAttempts, 1);
+  assert.deepEqual(conflicting, analyze([contradictory, ...attempts].reverse()));
+});
+
+test("melhora exige ordem temporal e o novo erro reabre o item sem apagar a melhora", () => {
+  const rows = [
+    item("first-error", a, day(6), { 1: ["b"] }),
+    item("second-error", a, day(4), { 1: ["b"] }),
+    item("different-item", a, day(3), { 2: ["a"] }),
+  ];
+  const equalTime = item("a-tie", a, day(4), { 1: ["a"] });
+  assert.equal(find(analyze([...rows, equalTime])).open.errors, 1);
+  const corrected = item("corrected", a, day(2), { 1: ["a"] });
+  const improved = find(analyze([...rows, corrected]));
+  assert.equal(improved.errorRate, 0.5);
+  assert.equal(improved.status, "improvement-observed");
+  assert.equal(improved.rank, null);
+  assert.equal(improved.improvement.sameQuestion, 1);
+  assert.equal(improved.improvement.resolved, 1);
+  const reopened = find(analyze([...rows, corrected, item("reopened", a, day(1), { 1: ["b"] })]));
+  assert.equal(reopened.errorRate, 0.6);
+  assert.deepEqual(reopened.open, { questions: 1, errors: 1, attempts: 1, latestErrorAt: day(1), recurring: false });
+  assert.deepEqual(reopened.improvement, { sameQuestion: 1, resolved: 0, otherQuestion: 1 });
+});
+
+test("banco e versão separam IDs numéricos iguais; ausências nunca usam índice ou gabarito da versão nova", () => {
+  const attempts = [item("old", a, day(3), { 1: ["b"] }), item("new", a2, day(2), { 1: ["a"] }),
+    item("different-exam", b, day(1), { 1: ["a"] })];
+  const topic = find(analyze(attempts));
+  assert.equal(topic.distinctQuestions, 3);
+  assert.equal(topic.errorRate, 1 / 3);
+  assert.equal(topic.open.questions, 1);
+  assert.equal(topic.improvement.sameQuestion, 0);
+  assert.equal(topic.improvement.otherQuestion, 2);
+  assert.deepEqual(topic.questions.map(({ examId, bankVersion, questionId }) => [examId, bankVersion, questionId]),
+    [[a.id, a2.bankId, 1], [a.id, a.bankId, 1], [b.id, b.bankId, 1]].sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  const missingBank = analyze(attempts, { exams: [a2, b] });
+  assert.equal(missingBank.totals.unscorableAttempts, 1);
+  assert.equal(missingBank.totals.unscorable, 1);
+  assert.equal(missingBank.totals.unmapped, 0);
+  assert.equal(find(missingBank).status, "insufficient-sample");
+  const legacy = analyze([{ ...attempts[0], bankVersion: undefined }], { exams: [a2] });
+  assert.equal(legacy.totals.unscorableAttempts, 1, "o legado só admite a versão fixada pelo ID original");
+  const retired = analyze([attempts[0]], { exams: [b] });
+  assert.equal(retired.status, "no-evaluable-answers", "tentativa de banco fora do catálogo permanece na cobertura");
+  assert.equal(retired.totals.unscorable, 1);
+});
+
+test("prioriza recorrência em aberto, depois razão exata, tentativas, recência, amostra e chave", () => {
+  const refs = (names) => Object.fromEntries(names.map((name) => [name, [name, name, name]]));
+  const names = ["f:a", "f:b", "f:amostra", "f:busca", "f:chave"];
+  const sources = createLearningIndex({ content: refs(names), questions: {
+    [a.bankId]: { 1: [["f:a"], []], 2: [["f:a"], []], 4: [["f:a"], []],
+      5: [["f:b"], []], 6: [["f:b"], []], 7: [["f:b"], []], 8: [["f:b"], []] },
+    [b.bankId]: { 1: [["f:amostra"], []], 2: [["f:amostra"], []],
+      4: [["f:busca", "f:chave"], []], 5: [["f:busca", "f:chave"], []], 6: [["f:busca", "f:chave"], []] },
+  } }, exams);
+  // A teve recorrência histórica com 3/5, mas dois itens receberam acertos e só há um erro em aberto.
+  const observations = [
+    item("a1", a, day(7), { 1: ["b"] }), item("a2", a, day(6), { 2: ["b"] }),
+    item("a3", a, day(2), { 1: ["a"], 2: ["a"], 4: ["b"] }),
+    item("b1", a, day(7), { 5: ["b"], 7: ["a"] }), item("b2", a, day(6), { 6: ["b"] }),
+    item("b3", a, day(5), { 8: ["a"] }), item("b4", a, day(4), { 8: ["a"] }),
+  ];
+  function ranking(records) { return analyze(records, { learning: sources }).topics.filter(({ rank }) => rank !== null); }
+  const [first, second] = ranking(observations);
+  assert.deepEqual([first.key, second.key], ["f:b", "f:a"]);
+  assert.equal(first.open.recurring, true);
+  assert.equal(second.recurring, true);
+  assert.equal(second.open.recurring, false);
+  assert.equal(second.errorRate, 3 / 5);
+  assert.equal(first.errorRate, 2 / 5);
+
+  function series(prefix, incorrect, correct, wrongId, rightId, date = day(4)) {
+    const errors = Array.from({ length: incorrect }, (_, i) => item(prefix + "e" + i, b, date, { [wrongId]: ["b"] }));
+    const acertos = Array.from({ length: correct }, (_, i) => item(prefix + "c" + i, b, day(3), { [rightId]: ["a"] }));
+    return [...errors, ...acertos];
+  }
+  const nearTie = [...series("f01", 50, 50, 1, 2, day(2)), ...series("f02", 51, 50, 4, 5)];
+  assert.deepEqual(ranking(nearTie).map(({ key }) => key), ["f:busca", "f:chave", "f:amostra"]);
+  assert.deepEqual(ranking([...nearTie].reverse()), ranking(nearTie));
+  const sameRate = [
+    item("a", b, day(4), { 1: ["b"], 2: ["a"] }), item("a2", b, day(3), { 2: ["a"] }),
+    item("b", b, day(4), { 4: ["b"], 5: ["a"] }), item("b2", b, day(3), { 5: ["a"] }),
+  ];
+  assert.deepEqual(ranking(sameRate).map(({ key }) => key), ["f:amostra", "f:busca", "f:chave"]);
+  sameRate[2].completedAt = day(3);
+  assert.deepEqual(ranking(sameRate).map(({ key }) => key), ["f:busca", "f:chave", "f:amostra"]);
+  const tiedSample = [sameRate[0], sameRate[1],
+    item("b3", b, day(4), { 4: ["b"], 5: ["a"], 6: ["b"] }), ...series("correct", 0, 3, 4, 5)];
+  assert.deepEqual(ranking(tiedSample).map(({ key }) => key), ["f:busca", "f:chave", "f:amostra"]);
+  const moreAttempts = [...series("a", 2, 2, 1, 2, day(5)),
+    item("b3", b, day(4), { 4: ["b"], 5: ["a"], 6: ["b"] }), ...series("correct", 0, 1, 4, 5)];
+  assert.deepEqual(ranking(moreAttempts).map(({ key }) => key), ["f:amostra", "f:busca", "f:chave"]);
+});
+
+test("janelas móveis usam a conclusão efetiva e expiração terminal; mês congela o estado no limite exclusivo", () => {
+  const atBoundaries = [89, 29, 6, 0].map((previousDays, index) => item("boundary-" + index, a,
+    index === 3 ? now : day(previousDays), { 1: [index === 2 ? "a" : "b"] },
+    { startedAt: day(91), mode: index % 2 ? "exam" : "study" }));
+  for (const [days, index, totals] of [[7, 2, [2, 1]], [30, 1, [3, 2]], [90, 0, [4, 3]]]) {
+    const before = item("before", a, atBoundaries[index].completedAt - 1, { 1: ["b"] });
+    const future = item("future", a, now + 1, { 1: ["b"] });
+    const { period, totals: result } = analyze([...atBoundaries, before, future], { filters: { days } });
+    assert.equal(period.from, atBoundaries[index].completedAt);
+    assert.deepEqual([result.answered, result.errors], totals);
+  }
+  assert.equal(analyze(atBoundaries).period.days, 30);
+  assert.equal(analyze(atBoundaries, { filters: { days: 90, mode: "exam", difficulty: "hard" } }).totals.errors, 2);
+  assert.equal(analyze(atBoundaries, { filters: { days: 90, mode: "study", difficulty: "easy" } }).status, "no-history");
+  assert.equal(analyze(atBoundaries, { filters: { days: 90, type: "training" } }).totals.attempts, 4);
+  const full = item("all-questions", a, day(1), {}, { questionIds: a.questions.map(({ id }) => id) });
+  assert.equal(analyze([...atBoundaries, full], { filters: { type: "complete" } }).totals.omitted, a.questions.length);
+  const end = Date.parse("2026-12-01T03:00:00Z");
+  const month = { from: Date.parse("2026-11-01T03:00:00Z"), until: end };
+  const expired = item("expired", a, end - 1, { 1: ["b"], 2: [] }, { status: "expired" });
+  const December = item("after-close", a, end, { 1: ["a"] });
+  const pending = item("pending-expiry", a, end - 1, { 1: ["a"] }, { status: "active" });
+  const november = analyze([expired, December, pending], { range: month });
+  assert.deepEqual(november.period, { ...month, days: null });
+  assert.equal(november.totals.expiredAttempts, 1);
+  assert.equal(november.totals.omitted, 1);
+  assert.equal(find(november).open.errors, 1);
+  assert.equal(find(november).improvement.sameQuestion, 0);
+  assert.throws(() => analyze([], { range: { from: end, until: end } }), RangeError);
+});
+
+test("histórico vazio, índice ausente, falta de vínculos, zero erros e amostra pequena têm estados distintos", () => {
+  const correct = item("clean", a, day(3), { 1: ["a"], 2: ["a"], 3: ["b", "a"] });
+  assert.equal(analyze([]).status, "no-history");
+  assert.equal(analyze([correct]).status, "no-errors");
+  assert.equal(find(analyze([correct])).errorRate, 0);
+  assert.equal(analyze([item("single", a, day(3), { 1: ["b"] })]).status, "insufficient-sample");
+  assert.equal(analyze([item("missing", a, day(3), { 6: ["b"] })]).status, "no-mapping");
+  assert.equal(analyze([item("partial", a, day(3), { 3: ["a"] })]).status, "no-evaluable-answers");
+  assert.equal(analyze([correct], { learning: undefined }).status, "index-loading");
+  const unavailable = analyze([correct], { learning: null });
+  assert.equal(unavailable.status, "index-unavailable");
+  assert.equal(unavailable.totals.unmapped, null);
+  assert.equal(unavailable.totals.answered, 3);
+  const noHistory = analyze([], { history: { source: "confirmed", status: "unavailable", attempts: [] } });
+  assert.equal(noHistory.status, "unavailable");
+  assert.equal(noHistory.totals, null);
+});
+
+test("adaptador usa somente resultados confirmados da conta e preserva lacunas de versão e paginação", () => {
+  const exam = practiceExamsFor("clf-c02")[0];
+  const model = freshPractice(exam.id);
+  const [question] = exam.questions;
+  assert.equal(startPractice(model, { questionIds: [question.id], timeLimitMinutes: null }, day(3), () => 0.5), true);
+  model.current.answers[question.id] = question.correct;
+  assert.equal(finishPractice(model, day(2)), true);
+  const record = { kind: "attempt", id: model.current.id, version: 1,
+    data: { ...importPracticeData(model.current), status: "completed", result: practiceResult(model.current) } };
+  const unavailableBank = { ...record, id: "old-version", data: { ...record.data, bankVersion: "unknown-version" } };
+  const settings = { ownerId: "fixture-a", certificationId: "clf-c02", models: new Map([[exam.id, model]]) };
+  const sync = {
+    ownerId: settings.ownerId, certification: settings.certificationId, status: () => "conflict", hasLoaded: () => true,
+    pending: () => [{ status: "pending" }, { status: "conflict" }],
+    records: () => [record, record, unavailableBank],
+  };
+  const scoped = readLearningAnalyticsHistory({ ...settings, sync });
+  assert.equal(scoped.attempts.length, 3);
+  assert.equal(scoped.pending, 1);
+  assert.equal(scoped.conflicts, 1);
+  assert.equal(scoped.attempts[0].syncVersion, 1);
+  assert.equal(scoped.attempts[2].unscorable, true);
+  const totals = analyze([], { history: scoped, exams: [exam] }).totals;
+  assert.equal(totals.attempts, 2);
+  assert.equal(totals.correct, 1);
+  assert.equal(totals.unscorableAttempts, 1);
+  const loading = readLearningAnalyticsHistory({ ...settings, sync: { ...sync, hasLoaded: () => false } });
+  assert.equal(loading.status, "loading");
+  assert.deepEqual(loading.attempts, []);
+  assert.equal(readLearningAnalyticsHistory({ ...settings, sync: { ...sync, hasLoaded: () => false, status: () => "offline" } }).status,
+    "unavailable");
+  assert.equal(readLearningAnalyticsHistory({ ...settings, sync: { ...sync, status: () => "offline" } }).status, "ready");
+  assert.deepEqual(readLearningAnalyticsHistory({ ...settings, ownerId: "fixture-b", sync }).attempts, []);
+  assert.deepEqual(readLearningAnalyticsHistory({ ...settings, certificationId: "other-cert", sync }).attempts, []);
+  assert.equal(readLearningAnalyticsHistory(settings).source, "local");
+  assert.equal(readLearningAnalyticsHistory({ ...settings, localAvailable: false }).status, "unavailable");
+});

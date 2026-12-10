@@ -102,7 +102,7 @@ function cachedJourneyFlashcards(me, certification) {
 
 function learningForJourney() {
   if (!learningModule.module && !learningModule.error) loadLibraryModule(learningModule);
-  return learningModule.module?.studyLearning;
+  return learningModule.module?.studyLearning ?? (learningModule.error ? null : undefined);
 }
 
 function learningLocal() {

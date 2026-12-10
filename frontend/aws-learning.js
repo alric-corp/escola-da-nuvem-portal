@@ -39,6 +39,11 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
     return row ? [...row.primary, ...row.supplementary] : [];
   }
 
+  function primaryReferences(bankVersion, id) {
+    const keys = associations.get(bankVersion)?.get(id)?.primary ?? [];
+    return keys.map((key) => entries.get(key)).filter(Boolean);
+  }
+
   function missedQuestions(attempts) {
     const mistakes = new Map();
     for (const attempt of attempts) {
@@ -112,5 +117,6 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
     return { incomplete, incorrect, unmatched, items };
   }
 
-  return { recommendations, reviewPlan, questionReferences, missedQuestions, relatedExams: (key) => practiceByContent.get(key) || [] };
+  return { recommendations, reviewPlan, questionReferences, primaryReferences, missedQuestions,
+    relatedExams: (key) => practiceByContent.get(key) || [] };
 }

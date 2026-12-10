@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
+import { practiceExamsFor } from "../frontend/practice-content.js";
+import { finishPractice, freshPractice, startPractice } from "../frontend/practice.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const synchronization = (page) => page.locator("#learning-sync-status [role=status]");
@@ -266,6 +269,86 @@ test("trocar de conta conserva a etapa explícita no endereço e separa as concl
   await page.getByText("Etapa 1 de 8", { exact: false }).waitFor();
   assert.ok((await record(fixture, owner, "reading", reading))?.data.studied);
   assert.ok(!(await record(fixture, "journey-path-other", "reading", reading))?.data.studied);
+});
+
+test("analytics usa conclusões confirmadas de dois bancos e separa histórico indisponível e troca de conta", async (t) => {
+  const fixture = await learningFixture(t);
+  const firstAccount = "analytics-fixture-a", secondAccount = "analytics-fixture-b";
+  const [firstBank, secondBank] = practiceExamsFor("clf-c02");
+  const now = Date.now();
+  async function seed(subject, exam, offset, correct, id) {
+    const model = freshPractice(exam.id);
+    const question = exam.questions.find(({ correct }) => correct.length === 1);
+    const at = now - offset * 60_000;
+    assert.equal(startPractice(model, { questionIds: [question.id], timeLimitMinutes: null }, at, () => .5), true);
+    const attempt = model.current;
+    if (id) attempt.id = id;
+    attempt.answers[question.id] = correct ? question.correct : [question.options.find(({ id }) => id !== question.correct[0]).id];
+    assert.equal(finishPractice(model, at + 1000), true);
+    const payload = { kind: "attempt", id: attempt.id, action: "import", operationId: randomUUID(),
+      expectedVersion: 0, data: importPracticeData(attempt) };
+    assert.equal((await fixture.api(subject, null, payload)).status, 200);
+    assert.equal((await fixture.api(subject, null, payload)).status, 200);
+    return attempt.id;
+  }
+  const first = await seed(firstAccount, firstBank, 4, false);
+  await seed(firstAccount, secondBank, 3, false);
+  await seed(firstAccount, firstBank, 2, true);
+  await seed(secondAccount, secondBank, 1, true, first);
+
+  const context = await fixture.context(firstAccount);
+  const page = await context.newPage();
+  let blocked = true;
+  await page.route((url) => url.pathname === "/learning/clf-c02/progress" &&
+      url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id"),
+    (route) => blocked ? route.fulfill({ status: 503, json: { error: "fixture indisponível" } }) : route.continue());
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await page.getByRole("region", { name: "O que estudar hoje" }).waitFor();
+  const snapshot = () => page.evaluate(async () => {
+    const { learningSession } = await import("/learning-sync.js");
+    const sync = learningSession();
+    if (!sync) return null;
+    const [{ buildLearningAnalytics, readLearningAnalyticsHistory }, { studyPracticeModels },
+      { practiceExamsFor }, { studyLearning }] = await Promise.all([
+      import("/learning-analytics.js"), import("/handlers/practice.js"),
+      import("/practice-content.js"), import("/pages/aws-learning.js"),
+    ]);
+    const certificationId = "clf-c02";
+    const history = readLearningAnalyticsHistory({
+      ownerId: sync.ownerId, certificationId, sync, models: studyPracticeModels(certificationId),
+    });
+    const result = buildLearningAnalytics({ history, exams: practiceExamsFor(certificationId), learning: studyLearning, now: sync.now() });
+    return { owner: sync.ownerId, status: result.status, totals: result.totals,
+      banks: [...new Set(result.topics.flatMap(({ questions }) => questions.map(({ examId }) => examId)))].sort() };
+  });
+  const unavailable = await waitFor(async () => {
+    const value = await snapshot();
+    return value?.status === "unavailable" && value;
+  });
+  assert.equal(unavailable.totals, null);
+
+  blocked = false;
+  await update(page);
+  await ready(page);
+  const a = await snapshot();
+  assert.equal(a.owner, firstAccount);
+  assert.deepEqual([a.totals.attempts, a.totals.answered, a.totals.errors], [3, 3, 2]);
+  assert.deepEqual(a.banks, [firstBank.id, secondBank.id].sort());
+
+  const tab = await context.newPage();
+  await tab.goto(fixture.origin + "/");
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    tab.evaluate((accessToken) => {
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 }));
+    }, token(secondAccount)),
+  ]);
+  const b = await waitFor(async () => {
+    const value = await snapshot();
+    return value?.owner === secondAccount && value.totals && value;
+  });
+  assert.deepEqual([b.totals.attempts, b.totals.answered, b.totals.errors], [1, 1, 0]);
+  assert.deepEqual(b.banks, [secondBank.id]);
 });
 
 test("Jornada e Biblioteca distinguem falha na carga do percurso e voltam a sugerir a leitura após Atualizar", async (t) => {
