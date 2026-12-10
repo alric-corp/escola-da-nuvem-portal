@@ -1,5 +1,5 @@
 import { awsLibraryCatalogPath, awsLibraryHome, awsLibraryHref } from "../aws-library-navigation.js";
-import { awsLibraryCertifications, awsLibraryService } from "../data/aws-library/index.js";
+import { awsLibraryCertifications, awsLibraryService, awsServiceTitle } from "../data/aws-library/index.js";
 import { libraryLevels } from "../data/aws-library/certifications.js";
 import { librarySectionCounts } from "../data/aws-library/summary.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
@@ -14,6 +14,13 @@ import { e, icon, plural } from "../ui.js";
 
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
 export const routeAttrs = (path) => `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
+// #103: título composto com o mesmo destaque em todo o texto. A expansão é inglês e leva `lang="en"`; os parênteses
+// ficam fora para a leitura em português não mudar de idioma no meio da pontuação.
+export function serviceTitle(service) {
+  const { short, expansion } = awsServiceTitle(service);
+  return expansion ? `${e(short)} (<span lang="en">${e(expansion)}</span>)` : e(short);
+}
+
 export const libraryRouteLink = (path, label, className = "text-link") =>
   `<a class="${e(className)}" ${routeAttrs(path)}>${e(label)}</a>`;
 const accent = (category) => ` data-accent="${e(category.accent)}"`;
@@ -255,8 +262,7 @@ function detailPage(certification, service, study, comparator, visuals, startPat
             <span class="aws-library-category-caption">${e(category.name)}</span>
             ${tags.size ? `<ul class="aws-library-tags">${[...tags].map((tag) => `<li class="aws-library-essential-tag">${e(tag)}</li>`).join("")}</ul>` : ""}
           </div>
-          <h1 tabindex="-1">${e(service.name)}</h1>
-          ${service.fullName ? `<p class="aws-library-service-full-name" lang="en">${e(service.fullName)}</p>` : ""}
+          <h1 tabindex="-1">${serviceTitle(service)}</h1>
           ${startPathContext(certification, ref, startPathReading)}
           ${paragraph(service.summary)}
         </div>

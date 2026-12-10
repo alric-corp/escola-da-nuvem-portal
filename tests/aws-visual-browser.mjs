@@ -377,66 +377,95 @@ const namingVariants = [
   { width: 320, height: 844, colorScheme: "dark", zoom: 2 },
 ];
 
-test("#103: a ficha mostra o título curto e, logo abaixo, o nome por extenso; sem sigla, nada se repete", async (t) => {
-  const expected = { ec2: ["Amazon EC2", "Amazon Elastic Compute Cloud"], rds: ["Amazon RDS", "Amazon Relational Database Service"],
-    iam: ["IAM", "AWS Identity and Access Management"], lambda: ["AWS Lambda", null] };
+// #103 (decisão do Owner de 10/12): título composto "Marca + sigla (expansão sem a marca)", com o mesmo destaque em
+// todo o texto. A expansão leva lang="en"; breadcrumbs, controles e diagramas mantêm o nome curto.
+const sameEmphasis = (locator) => locator.evaluate((root) => {
+  const style = (node) => { const css = getComputedStyle(node); return [css.color, css.fontWeight, css.fontSize, css.fontStyle].join(" "); };
+  const expansion = root.querySelector("[lang=en]");
+  return { text: root.textContent.replace(/\s+/g, " ").trim(), expansion: expansion?.textContent ?? null,
+    same: !expansion || style(expansion) === style(root) };
+});
+
+test("#103: o H1 da ficha traz Marca + sigla (expansão) com igual destaque, sem linha separada; sem sigla, nada se acrescenta", async (t) => {
+  const expected = { ec2: ["Amazon EC2 (Elastic Compute Cloud)", "Amazon EC2"], rds: ["Amazon RDS (Relational Database Service)", "Amazon RDS"],
+    iam: ["AWS IAM (Identity and Access Management)", "IAM"], acm: ["AWS ACM (Certificate Manager)", "ACM"], lambda: ["AWS Lambda", "AWS Lambda"] };
   for (const variant of namingVariants) {
     const page = await open(t, variant);
-    for (const [slug, [name, fullName]] of Object.entries(expected)) {
+    for (const [slug, [title, short]] of Object.entries(expected)) {
       await page.goto(libraryUrl(`clf-c02/${slug}`));
-      const heading = page.getByRole("heading", { level: 1, name, exact: true });
+      const heading = page.getByRole("heading", { level: 1, name: title, exact: true });
       await heading.waitFor();
-      const layout = await page.evaluate(() => {
-        const h1 = document.querySelector(".aws-library-service-heading-copy h1");
-        const next = h1.nextElementSibling;
-        const full = document.querySelector(".aws-library-service-full-name");
-        const summary = [...document.querySelectorAll(".aws-library-service-heading-copy > p")].at(-1);
-        return { next: next?.className, full: full && { text: full.textContent, lang: full.lang, visible: full.checkVisibility(), inDetails: !!full.closest("details"),
-          gap: full.getBoundingClientRect().top - h1.getBoundingClientRect().bottom, beforeSummary: full.getBoundingClientRect().bottom <= summary.getBoundingClientRect().top },
-          crumb: document.querySelector(".aws-library-breadcrumbs [aria-current=page]")?.textContent, fulls: document.querySelectorAll(".aws-library-service-full-name").length };
-      });
-      if (fullName) {
-        assert.equal(layout.next, "aws-library-service-full-name", slug);
-        assert.deepEqual({ ...layout.full, gap: undefined }, { text: fullName, lang: "en", visible: true, inDetails: false, gap: undefined, beforeSummary: true }, slug);
-        assert.ok(layout.full.gap < 24, `${slug}: ${layout.full.gap}`);
-        assert.equal(layout.fulls, 1, slug);
-      } else assert.equal(layout.fulls, 0, slug);
-      // Breadcrumb continua com a forma curta, já contextualizada pelo cabeçalho.
-      assert.equal(layout.crumb, name, slug);
+      const shown = await sameEmphasis(heading);
+      assert.equal(shown.text, title, slug);
+      assert.equal(shown.expansion, title === short ? null : title.slice(title.indexOf("(") + 1, -1), slug);
+      assert.ok(shown.same, `${slug}: a expansão tem o mesmo destaque do título`);
+      assert.equal(await page.locator(".aws-library-service-full-name").count(), 0, slug);
+      assert.doesNotMatch(title, /\(\)/);
+      // Breadcrumb continua com a forma curta armazenada, já contextualizada pelo cabeçalho.
+      assert.equal(await page.locator(".aws-library-breadcrumbs [aria-current=page]").textContent(), short, slug);
       assert.deepEqual(await splitWords(page, ".aws-library-service-heading-copy"), [], `${slug} ${variant.width}`);
       assert.ok(await fits(page), `${slug} ${variant.width}`);
     }
   }
 });
 
-test("#103: listagens e busca mostram os dois nomes fora do link e encontram o serviço pela sigla e pelo extenso", async (t) => {
+test("#103: categoria, A–Z, busca e comparador mostram o título composto como um único link e encontram o serviço pela sigla e pelo extenso", async (t) => {
   for (const variant of namingVariants) {
     const page = await open(t, variant);
+    // Referência do Owner: Computação, com Amazon EC2.
     await page.goto(libraryUrl("clf-c02/categorias/compute"));
-    const ec2 = page.getByRole("link", { name: "Amazon EC2", exact: true });
+    const ec2 = page.getByRole("link", { name: "Amazon EC2 (Elastic Compute Cloud)", exact: true });
     await ec2.waitFor();
+    const shown = await sameEmphasis(ec2);
+    assert.deepEqual(shown, { text: "Amazon EC2 (Elastic Compute Cloud)", expansion: "Elastic Compute Cloud", same: true });
     const row = page.locator(".aws-discovery-row").filter({ has: ec2 });
-    assert.equal(await row.locator(".aws-discovery-row-full-name").innerText(), "Amazon Elastic Compute Cloud");
-    assert.equal(await row.locator(".aws-discovery-row-full-name").getAttribute("lang"), "en");
-    assert.equal(await page.locator(".aws-discovery-row").filter({ has: page.getByRole("link", { name: "Amazon Lightsail", exact: true }) })
-      .locator(".aws-discovery-row-full-name").count(), 0);
-    // No desktop, o extenso fica na linha do título; em telas estreitas, desce inteiro, sem partir palavras.
-    const titleLines = await row.locator(".aws-discovery-row-title").evaluate((node) =>
-      new Set([...node.children].map((child) => Math.round(child.getBoundingClientRect().top))).size);
-    assert.equal(titleLines, variant.width === 1440 ? 1 : 2, `${variant.width}`);
+    assert.equal(await row.locator("a").count(), 1);
+    assert.equal(await page.getByRole("link", { name: "Amazon Lightsail", exact: true }).count(), 1);
+    // Quebra natural: no desktop, uma linha; em telas estreitas, o título desce sem partir palavras nem rolar de lado.
+    if (variant.width === 1440) assert.equal(await ec2.evaluate((link) => link.getClientRects().length), 1);
     assert.deepEqual(await splitWords(page, "#aws-library-results"), [], `${variant.width}`);
     assert.ok(await fits(page), `${variant.width}`);
+    await ec2.focus();
+    assert.ok(await ec2.evaluate((link) => link.matches(":focus-visible") || document.activeElement === link));
 
+    // A–Z: a ordem segue o nome curto armazenado, como antes.
+    await page.goto(libraryUrl("clf-c02/servicos-a-z"));
+    const az = page.locator("#aws-library-results .aws-discovery-row-link");
+    await az.first().waitFor();
+    const names = await az.allTextContents();
+    // ACM continua primeiro (ordem pelo nome curto "ACM"), mesmo exibido como AWS ACM.
+    assert.deepEqual(names.slice(0, 2), ["AWS ACM (Certificate Manager)", "Amazon API Gateway"]);
+    for (const title of ["Amazon EBS (Elastic Block Store)", "Amazon EC2 (Elastic Compute Cloud)", "Amazon DynamoDB"])
+      assert.ok(names.includes(title), title);
+    assert.ok(names.every((name) => !/\(\s*\)/.test(name) && !/\b(Amazon|AWS)\b.*\(\1\b/.test(name)));
+    assert.deepEqual(await splitWords(page, "#aws-library-results"), [], `${variant.width} A–Z`);
+    assert.ok(await fits(page), `${variant.width} A–Z`);
+
+    await page.goto(libraryUrl("clf-c02/categorias/compute"));
     const search = page.getByRole("searchbox", { name: "Buscar na Biblioteca" });
-    for (const [query, name, fullName] of [["Relational Database Service", "Amazon RDS", "Amazon Relational Database Service"],
-      ["RDS", "Amazon RDS", "Amazon Relational Database Service"], ["Identity and Access Management", "IAM", "AWS Identity and Access Management"],
-      ["Elastic Compute Cloud", "Amazon EC2", "Amazon Elastic Compute Cloud"]]) {
+    for (const [query, title] of [["Relational Database Service", "Amazon RDS (Relational Database Service)"],
+      ["RDS", "Amazon RDS (Relational Database Service)"], ["Identity and Access Management", "AWS IAM (Identity and Access Management)"],
+      ["IAM", "AWS IAM (Identity and Access Management)"], ["Elastic Compute Cloud", "Amazon EC2 (Elastic Compute Cloud)"],
+      ["KMS", "AWS KMS (Key Management Service)"], ["Simple Storage Service", "Amazon S3 (Simple Storage Service)"]]) {
       await search.fill(query);
-      const result = page.getByRole("link", { name, exact: true });
-      await result.waitFor();
-      assert.equal(await page.locator(".aws-discovery-row").filter({ has: result }).locator(".aws-discovery-row-full-name").innerText(), fullName, query);
+      await page.getByRole("link", { name: title, exact: true }).waitFor();
     }
     assert.deepEqual(await splitWords(page, "#aws-library-results"), [], `${variant.width}`);
     assert.ok(await fits(page), `${variant.width}`);
+
+    // Comparador: controles compactos; o cartão do participante identifica o serviço com o título composto.
+    await page.goto(libraryUrl("clf-c02/comparador/computacao-elastica"));
+    await page.getByRole("checkbox", { name: "Amazon EC2", exact: true }).waitFor();
+    const card = page.locator(".aws-compare-participant h3").filter({ hasText: "Amazon EC2" });
+    assert.deepEqual(await sameEmphasis(card), { text: "Amazon EC2 (Elastic Compute Cloud)", expansion: "Elastic Compute Cloud", same: true });
+    // Na main, a 320 px com texto a 200%, os cartões herdavam o recuo de lista e partiam ~30 palavras. Com o recuo
+    // removido e os cartões sem moldura lateral, os títulos dos participantes cabem inteiros. Resta uma palavra longa do texto
+    // ("desnecessário."), limitada pelo recuo geral das seções da ficha, fora do escopo de nomes (registrado no PR).
+    const headings = await page.locator(".aws-compare-participant").evaluateAll((cards) => cards.map((card) => card.querySelector("h3").textContent));
+    assert.equal(headings.length, 3);
+    for (const index of headings.keys())
+      assert.deepEqual(await splitWords(page, `.aws-compare-participant:nth-child(${index + 1}) h3`), [], `${variant.width} comparador`);
+    assert.ok((await splitWords(page, ".aws-compare-participants")).length <= 1, `${variant.width} comparador`);
+    assert.ok(await fits(page), `${variant.width} comparador`);
   }
 });

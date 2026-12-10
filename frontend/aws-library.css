@@ -293,7 +293,9 @@
 }
 .aws-library-detail-heading h1 { font-size: clamp(var(--type-h1), 2.65vw, 2.55rem); }
 
-.aws-library-detail-section > ul:not(.aws-library-related-links, .aws-library-source-links),
+/* #103: as grades de cartões do comparador (participantes e cenários) não são listas com marcador e não recebem o
+   recuo de 1,25em, que em 320 px com texto a 200% estreitava os cartões a ponto de partir palavras. */
+.aws-library-detail-section > ul:not(.aws-library-related-links, .aws-library-source-links, .aws-compare-participants, .aws-compare-scenarios),
 .aws-library-architecture-fields :is(ul, ol) {
   padding-inline-start: 1.25em;
 }
@@ -766,6 +768,16 @@
 .aws-compare-participant dd { margin-inline-start: 0; color: var(--color-text-muted); }
 .aws-compare-participant .text-link { align-self: flex-start; margin-block-start: auto; }
 .aws-compare-scope { font-size: var(--type-compact); }
+/* #103: em telas estreitas, participantes e cenários viram blocos com divisória, sem moldura lateral, para que o
+   título composto (Amazon EC2 (Elastic Compute Cloud)) e o texto caibam sem partir palavras com texto a 200%. */
+@media (max-width: 30rem) {
+  .aws-compare-participants > li, .aws-compare-scenarios > li {
+    padding-inline: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: none;
+  }
+}
 .aws-compare-scenarios p { margin-block-start: var(--space-2); }
 .aws-compare-flow { padding-block: var(--space-2); }
 .aws-compare-flow + .aws-compare-flow { border-block-start: 1px solid var(--color-line); }
@@ -1036,9 +1048,6 @@
   overflow-wrap: break-word;
 }
 .aws-library-service-heading-copy > p { font-size: var(--type-reading); }
-/* Nome por extenso logo abaixo do título curto (Amazon EC2 → Amazon Elastic Compute Cloud), como o nome em
-   inglês dos fundamentos: visível sem interação e colado ao título. */
-.aws-library-service-heading-copy > p.aws-library-service-full-name { margin-block-start: calc(-1 * var(--space-1)); font-weight: 650; }
 .aws-library-editorial { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-4); }
 .aws-library-editorial-index { position: sticky; top: var(--space-4); align-self: start; min-inline-size: 0; }
 .aws-library-editorial-index ul { display: grid; gap: 0; }
@@ -1312,9 +1321,6 @@
   text-decoration: none;
 }
 .aws-discovery-row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-/* Título curto e nome por extenso na mesma linha; o extenso desce inteiro quando falta espaço. */
-.aws-discovery-row-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-inline-size: 0; }
-.aws-discovery-row-full-name { min-inline-size: 0; color: var(--color-text-muted); font-size: var(--type-body-small); }
 .aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) { background: var(--color-surface-hover); }
 .aws-discovery-row:is(:hover, :has(.aws-discovery-row-link:focus-visible)) .aws-discovery-row-link {
   color: var(--color-action);
