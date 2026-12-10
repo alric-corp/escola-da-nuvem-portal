@@ -518,7 +518,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   await library.getByText(/3\.6 · Identificar serviços AWS de armazenamento/).click();
   assert.ok(await library.locator('[id="aws-task-3.6"]').getByRole("link", { name: /Classes de armazenamento do S3/ }).isVisible());
   await search.fill("filas de mensagens");
-  const sqs = library.getByRole("link", { name: "Amazon Simple Queue Service (SQS)", exact: true });
+  const sqs = library.getByRole("link", { name: "Amazon SQS", exact: true });
   await sqs.waitFor();
   const row = sqs.locator("xpath=ancestor::li[1]");
   await row.getByText("11 questões relacionadas", { exact: true }).waitFor();

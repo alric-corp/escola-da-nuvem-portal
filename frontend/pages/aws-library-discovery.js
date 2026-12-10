@@ -2,7 +2,7 @@ import { comparisonPath, comparisonReference, comparisons } from "../aws-compari
 import { challengeForTask, challengePath } from "../aws-challenges-navigation.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import { awsLibraryCatalogPath } from "../aws-library-navigation.js";
-import { awsLibrarySearchTerms } from "../data/aws-library/index.js";
+import { awsLibrarySearchTerms, awsServiceNames } from "../data/aws-library/index.js";
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { e, icon, plural } from "../ui.js";
@@ -40,10 +40,10 @@ const comparisonEntries = comparisons.map((group) => ({
 function catalog(certification) {
   const names = new Map(certification.categories.map(({ id, name }) => [id, name]));
   const services = certification.services.map((item) => ({
-    kind: "service", key: `s:${item.slug}`, icon: item.slug, title: item.name, summary: item.summary,
+    kind: "service", key: `s:${item.slug}`, icon: item.slug, title: item.name, fullName: item.fullName, summary: item.summary,
     path: `${certification.id}/${item.slug}`, tasks: tasksOf(item.coverage),
     category: item.category, essential: item.examRelevance === "essencial",
-    search: [item.name, item.slug, item.summary, names.get(item.category), ...item.aliases, ...(item.keywords || [])].join(" "),
+    search: [...awsServiceNames(item), item.slug, item.summary, names.get(item.category), ...item.aliases, ...(item.keywords || [])].join(" "),
   }));
   return [...services, ...topics, ...comparisonEntries];
 }
@@ -67,13 +67,15 @@ function countMarkup(ref, learning) {
 
 // O link leva só o título, como antes: o leitor de tela anuncia um nome curto e lê o resumo e as marcações
 // (Favorito, Estudado, questões) como texto. A linha inteira continua clicável pelo link estendido no CSS.
+// O nome por extenso de um serviço com sigla segue o título na mesma linha, como texto fora do link.
 // Fundamentos e comparações usam a mesma hierarquia, sem a coluna do ícone.
 function contentRow(entry, options) {
   const progress = options.progress?.contents[entry.key];
+  const link = `<a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>`;
   return `<li><div class="aws-discovery-row${entry.icon ? "" : " aws-discovery-text-row"}">
     ${entry.icon ? awsIconTile("services", entry.icon, { size: options.query.trim() ? 44 : 48 }) : ""}
     <div class="aws-discovery-row-copy">
-      <a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>
+      ${entry.fullName ? `<span class="aws-discovery-row-title">${link}<span class="aws-discovery-row-full-name" lang="en">${e(entry.fullName)}</span></span>` : link}
       <p>${e(entry.summary)}</p>
       <div class="aws-discovery-row-meta">
         ${countMarkup(entry.key, options.learning)}

@@ -1718,7 +1718,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(studyRoute(), "clf-c02/categorias/compute");
     assert.equal(await cards.count(), 5);
     await search.fill("filas de mensagens");
-    const sqs = library.getByRole("link", { name: "Amazon Simple Queue Service (SQS)", exact: true });
+    const sqs = library.getByRole("link", { name: "Amazon SQS", exact: true });
     assert.ok(await sqs.isVisible(), "a busca de uma categoria é global");
     await search.fill("");
     assert.equal(await sqs.count(), 0);
@@ -1792,6 +1792,8 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     try {
       await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
+      // #103: o corpo da ficha aparece com o diagrama (carregado sob demanda), depois do título.
+      await library.locator(".aws-library-editorial").waitFor();
       assert.equal(await fits(), true, JSON.stringify(options));
       await checkLibraryArchitecture(library, "ec2");
       const mobile = await library.locator(".aws-library-flow-nodes li").evaluateAll((steps) =>

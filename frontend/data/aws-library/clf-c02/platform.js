@@ -167,7 +167,7 @@ export const platformServices = {
     },
     {
       slug: "ec2",
-      name: "Amazon EC2",
+      name: "Amazon EC2", fullName: "Amazon Elastic Compute Cloud",
       aliases: ["Elastic Compute Cloud", "instância", "máquina virtual", "AMI", "Spot", "On-Demand", "Reserved Instances", "Savings Plans", "Instance Store"],
       examRelevance: "essencial",
       summary: "Fornece servidores virtuais configuráveis na nuvem.",
@@ -332,7 +332,7 @@ export const platformServices = {
     },
     {
       slug: "ebs",
-      name: "Amazon Elastic Block Store (Amazon EBS)",
+      name: "Amazon EBS", fullName: "Amazon Elastic Block Store",
       aliases: ["EBS", "volume em bloco", "disco para EC2", "snapshot EBS", "EBS Multi-AZ", "Multi-Attach", "Instance Store"],
       examRelevance: "essencial",
       summary: "Fornece volumes persistentes em blocos para instâncias EC2.",
@@ -361,7 +361,7 @@ export const platformServices = {
     },
     {
       slug: "efs",
-      name: "Amazon Elastic File System (Amazon EFS)",
+      name: "Amazon EFS", fullName: "Amazon Elastic File System",
       aliases: ["EFS", "NFS", "arquivos compartilhados"],
       examRelevance: "essencial",
       summary: "Oferece um sistema de arquivos NFS compartilhado e elástico.",
@@ -421,7 +421,7 @@ export const platformServices = {
     },
     {
       slug: "s3",
-      name: "Amazon S3",
+      name: "Amazon S3", fullName: "Amazon Simple Storage Service",
       aliases: ["Simple Storage Service", "bucket", "objetos", "armazenamento de objetos", "S3 Standard", "S3 Intelligent-Tiering", "S3 Lifecycle"],
       examRelevance: "essencial",
       summary: "Armazena objetos em buckets com acesso pela API do S3.",
@@ -522,7 +522,7 @@ export const platformServices = {
     },
     {
       slug: "acm",
-      name: "AWS Certificate Manager (ACM)",
+      name: "ACM", fullName: "AWS Certificate Manager",
       aliases: ["ACM", "certificado TLS", "SSL", "HTTPS"],
       examRelevance: "essencial",
       summary: "Emite, importa e gerencia certificados usados pelo HTTPS.",
@@ -665,7 +665,7 @@ export const platformServices = {
     },
     {
       slug: "iam",
-      name: "AWS Identity and Access Management (IAM)",
+      name: "IAM", fullName: "AWS Identity and Access Management",
       aliases: ["IAM", "papel", "política", "role", "permissão", "MFA", "AWS STS", "AssumeRole", "credencial temporária", "privilégio mínimo"],
       examRelevance: "essencial",
       summary: "Define quem pode realizar quais ações em recursos da AWS.",
@@ -734,7 +734,7 @@ export const platformServices = {
     },
     {
       slug: "kms",
-      name: "AWS Key Management Service (AWS KMS)",
+      name: "AWS KMS", fullName: "AWS Key Management Service",
       aliases: ["KMS", "criptografia", "SSE-KMS", "chave criptográfica"],
       examRelevance: "essencial",
       summary: "Gerencia chaves criptográficas e governa seu uso em serviços e aplicações.",
@@ -774,7 +774,7 @@ export const platformServices = {
     },
     {
       slug: "ram",
-      name: "AWS Resource Access Manager (AWS RAM)",
+      name: "AWS RAM", fullName: "AWS Resource Access Manager",
       aliases: ["RAM", "compartilhar recursos", "resource share", "acesso entre contas"],
       examRelevance: "importante",
       summary: "Compartilha recursos AWS compatíveis com outras contas e equipes.",

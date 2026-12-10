@@ -4,8 +4,8 @@ Serviço	lightsail	Amazon Lightsail	1	svc-lightsail-pacote-simples
 Serviço	batch	AWS Batch	2	svc-batch-fila-de-trabalhos recall-spot-lote-checkpoint
 Serviço	elastic-beanstalk	AWS Elastic Beanstalk	2	svc-elastic-beanstalk-ambiente-web concept-compare-compute-execution
 Serviço	outposts	AWS Outposts	1	svc-outposts-instalacoes-do-cliente
-Serviço	ebs	Amazon Elastic Block Store (Amazon EBS)	4	svc-ebs-persistencia-ao-parar concept-storage-ebs-volume concept-compare-storage-interfaces recall-ebs-single-az-vinculo
-Serviço	efs	Amazon Elastic File System (Amazon EFS)	3	svc-efs-arquivos-nfs concept-compare-storage-interfaces recall-efs-clientes-em-azs
+Serviço	ebs	Amazon EBS	4	svc-ebs-persistencia-ao-parar concept-storage-ebs-volume concept-compare-storage-interfaces recall-ebs-single-az-vinculo
+Serviço	efs	Amazon EFS	3	svc-efs-arquivos-nfs concept-compare-storage-interfaces recall-efs-clientes-em-azs
 Serviço	fsx	Amazon FSx	1	svc-fsx-smb-windows
 Serviço	s3	Amazon S3	13	svc-s3-chave-de-objeto svc-storage-gateway-smb-local concept-s3-bucket-access-owner concept-s3-age-based-transition concept-compare-storage-interfaces recall-s3-politica-acesso recall-iam-role-ec2-s3 recall-s3-glacier-acesso-urgente recall-s3-tiering-acesso-incerto recall-s3-versionamento-exclusao recall-s3-endpoint-gateway-privado recall-lambda-temporario recall-cloudtrail-leitura-objeto
 Serviço	s3-glacier	Amazon S3 Glacier	3	svc-s3-glacier-restauracao concept-compare-glacier-restore recall-s3-glacier-acesso-urgente
@@ -17,11 +17,11 @@ Serviço	documentdb	Amazon DocumentDB (com compatibilidade com MongoDB)	1	svc-do
 Serviço	dynamodb	Amazon DynamoDB	3	svc-dynamodb-valor-da-chave concept-compare-database-model recall-dynamodb-padrao-acesso
 Serviço	elasticache	Amazon ElastiCache	2	svc-elasticache-cache-compartilhado concept-in-memory-cache-role
 Serviço	neptune	Amazon Neptune	1	svc-neptune-relacoes-em-grafo
-Serviço	rds	Amazon Relational Database Service (RDS)	7	svc-rds-restauracao-pontual concept-migration-replatform concept-compare-database-model concept-compare-rds-read-offload recall-rds-permissoes-dados recall-rds-standby-relatorios recall-rds-atraso-replica
+Serviço	rds	Amazon RDS	7	svc-rds-restauracao-pontual concept-migration-replatform concept-compare-database-model concept-compare-rds-read-offload recall-rds-permissoes-dados recall-rds-standby-relatorios recall-rds-atraso-replica
 Serviço	api-gateway	Amazon API Gateway	1	svc-api-gateway-publicar-api
 Serviço	cloudfront	Amazon CloudFront	3	svc-cloudfront-cache-na-borda concept-compare-edge-entry-points recall-aceleracao-sem-cache
 Serviço	route-53	Amazon Route 53	4	svc-route-53-failover-dns concept-dns-name-resolution concept-compare-edge-entry-points recall-route53-cache-failover
-Serviço	vpc	Amazon Virtual Private Cloud (VPC)	12	svc-vpc-escopo-regional concept-vpc-route-table-purpose concept-network-acl-first-match concept-compare-security-filter-scope concept-compare-vpc-connectivity concept-compare-nat-zonal-placement concept-compare-vpc-endpoint-route recall-vpc-sub-rede-publica recall-nat-conexao-iniciada recall-vpc-rotas-peering-sobrepostas recall-security-group-nacl-retorno recall-s3-endpoint-gateway-privado
+Serviço	vpc	Amazon VPC	12	svc-vpc-escopo-regional concept-vpc-route-table-purpose concept-network-acl-first-match concept-compare-security-filter-scope concept-compare-vpc-connectivity concept-compare-nat-zonal-placement concept-compare-vpc-endpoint-route recall-vpc-sub-rede-publica recall-nat-conexao-iniciada recall-vpc-rotas-peering-sobrepostas recall-security-group-nacl-retorno recall-s3-endpoint-gateway-privado
 Serviço	client-vpn	AWS Client VPN	1	svc-client-vpn-acesso-individual
 Serviço	direct-connect	AWS Direct Connect	3	svc-direct-connect-conexao-dedicada concept-hybrid-workload-boundary concept-compare-dedicated-line-vpn
 Serviço	global-accelerator	AWS Global Accelerator	3	svc-global-accelerator-grupos-regionais concept-compare-edge-entry-points recall-aceleracao-sem-cache
@@ -29,29 +29,29 @@ Serviço	privatelink	AWS PrivateLink	4	svc-privatelink-acesso-ao-servico concept
 Serviço	site-to-site-vpn	AWS Site-to-Site VPN	2	svc-site-to-site-vpn-tuneis concept-compare-dedicated-line-vpn
 Serviço	transit-gateway	AWS Transit Gateway	3	svc-transit-gateway-roteador svc-ram-compartilhamento-entre-contas concept-compare-vpc-connectivity
 Serviço	vpn	AWS VPN	2	svc-client-vpn-acesso-individual svc-vpn-familia-de-conexoes
+Serviço	acm	ACM	2	svc-acm-certificado-https concept-encryption-on-the-wire
 Serviço	cognito	Amazon Cognito	3	svc-cognito-login-dos-clientes concept-compare-identity-audiences recall-identidade-funcionarios-clientes
 Serviço	detective	Amazon Detective	1	svc-detective-investigacao
 Serviço	guardduty	Amazon GuardDuty	4	svc-guardduty-sinais-de-ameaca concept-compare-security-finding-types recall-guardduty-apos-deteccao recall-security-hub-tipos-achado
 Serviço	inspector	Amazon Inspector	4	svc-inspector-dependencias-de-funcoes concept-compare-security-finding-types recall-security-hub-tipos-achado recall-inspector-imagem-ecr
 Serviço	macie	Amazon Macie	3	svc-macie-dados-sensiveis concept-compare-security-finding-types recall-security-hub-tipos-achado
 Serviço	artifact	AWS Artifact	2	svc-artifact-relatorios-de-auditoria concept-compliance-workload-evidence
-Serviço	acm	AWS Certificate Manager (ACM)	2	svc-acm-certificado-https concept-encryption-on-the-wire
 Serviço	cloudhsm	AWS CloudHSM	2	svc-cloudhsm-hardware-dedicado concept-compare-key-secret-boundaries
 Serviço	directory-service	AWS Directory Service	2	svc-fsx-smb-windows svc-directory-service-ativos-de-diretorio
 Serviço	firewall-manager	AWS Firewall Manager	2	svc-firewall-manager-escopo-da-politica concept-protection-central-web-acls
 Serviço	iam-identity-center	AWS IAM Identity Center	3	svc-iam-identity-center-acesso-da-equipe concept-compare-identity-audiences recall-identidade-funcionarios-clientes
-Serviço	iam	AWS Identity and Access Management (IAM)	7	svc-iam-menor-privilegio concept-s3-bucket-access-owner concept-iam-group-role-boundary concept-federated-temporary-access concept-compare-identity-audiences recall-iam-role-ec2-s3 recall-scp-permissoes
-Serviço	kms	AWS Key Management Service (AWS KMS)	3	svc-kms-chaves-de-criptografia concept-compare-key-secret-boundaries recall-segredo-senha-kms
-Serviço	ram	AWS Resource Access Manager (AWS RAM)	1	svc-ram-compartilhamento-entre-contas
+Serviço	kms	AWS KMS	3	svc-kms-chaves-de-criptografia concept-compare-key-secret-boundaries recall-segredo-senha-kms
+Serviço	ram	AWS RAM	1	svc-ram-compartilhamento-entre-contas
 Serviço	secrets-manager	AWS Secrets Manager	3	svc-secrets-manager-rotacao concept-compare-key-secret-boundaries recall-segredo-senha-kms
 Serviço	security-hub	AWS Security Hub	3	svc-security-hub-correlacao-de-descobertas concept-compare-security-finding-types recall-security-hub-tipos-achado
 Serviço	shield	AWS Shield	3	svc-shield-protecao-padrao concept-compare-ddos-vs-http-rules recall-waf-padrao-http
 Serviço	waf	AWS WAF	4	svc-waf-regras-da-aplicacao concept-protection-central-web-acls concept-compare-ddos-vs-http-rules recall-waf-padrao-http
+Serviço	iam	IAM	7	svc-iam-menor-privilegio concept-s3-bucket-access-owner concept-iam-group-role-boundary concept-federated-temporary-access concept-compare-identity-audiences recall-iam-role-ec2-s3 recall-scp-permissoes
 Serviço	fargate	AWS Fargate	6	svc-fargate-capacidade-de-conteineres concept-compare-compute-execution concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis recall-eks-fargate-nos recall-plano-compute-fargate
 Serviço	lambda	AWS Lambda	5	svc-api-gateway-publicar-api svc-inspector-dependencias-de-funcoes svc-lambda-execucao-por-evento concept-compare-compute-execution recall-lambda-temporario
-Serviço	ecr	Amazon Elastic Container Registry (ECR)	5	svc-ecr-imagem-versionada concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-inspector-imagem-ecr recall-ecs-ecr-fargate-papeis
-Serviço	ecs	Amazon Elastic Container Service (ECS)	4	svc-ecs-quantidade-de-tarefas concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis
-Serviço	eks	Amazon Elastic Kubernetes Service (EKS)	3	svc-eks-controle-do-kubernetes concept-compare-container-orchestrator-choice recall-eks-fargate-nos
+Serviço	ecr	Amazon ECR	5	svc-ecr-imagem-versionada concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-inspector-imagem-ecr recall-ecs-ecr-fargate-papeis
+Serviço	ecs	Amazon ECS	4	svc-ecs-quantidade-de-tarefas concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis
+Serviço	eks	Amazon EKS	3	svc-eks-controle-do-kubernetes concept-compare-container-orchestrator-choice recall-eks-fargate-nos
 Serviço	cloudwatch	Amazon CloudWatch	4	svc-cloudwatch-metrica-alarme concept-compare-four-operational-signals recall-cloudwatch-alarmes-metrica recall-xray-latencia-requisicao
 Serviço	auto-scaling	AWS Auto Scaling	3	svc-auto-scaling-capacidade-variavel concept-compare-larger-vs-more-instances recall-escala-apos-pico
 Serviço	cloudformation	AWS CloudFormation	2	svc-cloudformation-stack concept-infrastructure-repeatable
@@ -69,12 +69,12 @@ Serviço	trusted-advisor	AWS Trusted Advisor	1	svc-trusted-advisor-verificacoes
 Serviço	well-architected-tool	AWS Well-Architected Tool	3	svc-well-architected-tool-revisao concept-well-architected-tradeoff recall-pilar-consumo-recursos
 Serviço	service-quotas	Service Quotas	1	svc-service-quotas-limites
 Serviço	budgets	AWS Budgets	3	svc-budgets-alerta-previsto concept-compare-forecast-cost-data recall-budgets-limiar-explorer
-Serviço	cost-and-usage-reports	AWS Cost and Usage Reports	3	svc-cost-and-usage-reports-custo-por-conta concept-compare-forecast-cost-data recall-cur-detalhe-consumo
 Serviço	cost-explorer	AWS Cost Explorer	5	svc-cost-explorer-variacao-do-mes concept-cost-allocation-tags concept-cost-forecast-vs-actual concept-compare-forecast-cost-data recall-budgets-limiar-explorer
+Serviço	cost-and-usage-reports	AWS CUR	3	svc-cost-and-usage-reports-custo-por-conta concept-compare-forecast-cost-data recall-cur-detalhe-consumo
 Serviço	marketplace	AWS Marketplace	1	svc-marketplace-compra-de-terceiros
 Serviço	eventbridge	Amazon EventBridge	4	svc-eventbridge-roteamento-por-regra concept-compare-messaging-patterns recall-eventbridge-workflow recall-eventbridge-replay
-Serviço	sns	Amazon Simple Notification Service (SNS)	4	svc-sns-topico-com-assinantes concept-compare-messaging-patterns recall-sns-sqs-fanout-independente recall-cloudwatch-alarmes-metrica
-Serviço	sqs	Amazon Simple Queue Service (SQS)	5	svc-sqs-atraso-primeira-entrega concept-async-load-buffer concept-compare-messaging-patterns recall-sqs-visibilidade-e-delete recall-sns-sqs-fanout-independente
+Serviço	sns	Amazon SNS	4	svc-sns-topico-com-assinantes concept-compare-messaging-patterns recall-sns-sqs-fanout-independente recall-cloudwatch-alarmes-metrica
+Serviço	sqs	Amazon SQS	5	svc-sqs-atraso-primeira-entrega concept-async-load-buffer concept-compare-messaging-patterns recall-sqs-visibilidade-e-delete recall-sns-sqs-fanout-independente
 Serviço	step-functions	AWS Step Functions	3	svc-step-functions-controle-do-fluxo concept-compare-messaging-patterns recall-eventbridge-workflow
 Serviço	athena	Amazon Athena	2	svc-athena-sql-sobre-arquivos concept-compare-analytics-tools
 Serviço	emr	Amazon EMR	2	svc-emr-spark-gerenciado concept-compare-analytics-tools
@@ -93,9 +93,9 @@ Serviço	textract	Amazon Textract	1	svc-textract-formularios-digitalizados
 Serviço	transcribe	Amazon Transcribe	2	svc-transcribe-audio-em-texto concept-compare-language-input-output
 Serviço	translate	Amazon Translate	2	svc-translate-idioma-do-texto concept-compare-language-input-output
 Serviço	application-discovery-service	AWS Application Discovery Service	1	svc-application-discovery-service-inventario-legado
-Serviço	dms	AWS Database Migration Service (AWS DMS)	2	svc-dms-replicacao-entre-bancos svc-schema-conversion-tool-estruturas
+Serviço	dms	AWS DMS	2	svc-dms-replicacao-entre-bancos svc-schema-conversion-tool-estruturas
 Serviço	migration-hub	AWS Migration Hub	1	svc-migration-hub-visao-do-portfolio
-Serviço	schema-conversion-tool	AWS Schema Conversion Tool (AWS SCT)	1	svc-schema-conversion-tool-estruturas
+Serviço	schema-conversion-tool	AWS SCT	1	svc-schema-conversion-tool-estruturas
 Serviço	transform-mgn	AWS Transform MGN	1	svc-transform-mgn-rehost-de-servidores
 Serviço	migration-evaluator	Migration Evaluator	1	svc-migration-evaluator-estimativa
 Serviço	cli	AWS CLI	1	svc-cli-operacao-por-terminal
@@ -105,7 +105,7 @@ Serviço	x-ray	AWS X-Ray	3	svc-x-ray-rastro-de-requisicao concept-compare-four-o
 Serviço	amplify	AWS Amplify	2	svc-amplify-frontend-com-git concept-amplify-web-hosting-pipeline
 Serviço	iot-core	AWS IoT Core	1	svc-iot-core-regras-de-telemetria
 Serviço	connect	Amazon Connect Customer	1	svc-connect-central-de-atendimento
-Serviço	ses	Amazon Simple Email Service (SES)	1	svc-ses-confirmacoes-por-email
+Serviço	ses	Amazon SES	1	svc-ses-confirmacoes-por-email
 Serviço	workspaces	Amazon WorkSpaces	1	svc-workspaces-desktop-virtual
 Serviço	workspaces-applications	Amazon WorkSpaces Applications	1	svc-workspaces-applications-transmissao-de-app
 Serviço	workspaces-secure-browser	Amazon WorkSpaces Secure Browser	1	svc-workspaces-secure-browser-isolamento

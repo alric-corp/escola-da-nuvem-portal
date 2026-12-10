@@ -6,7 +6,8 @@ A Biblioteca AWS abre pelo menu do portal após o login e organiza a entrada por
 
 - `frontend/data/aws-library/clf-c02/categories.js` define ordem, títulos e acentos das categorias.
 - `platform.js`, `operations.js` e `connected-services.js`, na mesma pasta, guardam as fichas por categoria. Cada ficha reúne resumo, explicação, casos de uso, analogia, exemplo concreto, arquitetura em quatro partes, pontos de atenção, referências oficiais e slugs relacionados. A ficha apresenta a sequência de etapas revisada como parte da seção de arquitetura e fluxo. Use `architectureExample.nodes` quando dois a seis rótulos curtos ajudam a mostrar um percurso. Preserve as explicações em `flow` na ordem de leitura.
-- `frontend/data/aws-library/index.js` monta o catálogo e a busca. Os aliases aceitam siglas e nomes antigos. As contagens vêm das fichas. A relevância é curadoria de estudo, sem indicação de frequência oficial de cobrança.
+- `frontend/data/aws-library/index.js` monta o catálogo e a busca. Os aliases aceitam siglas e nomes antigos.
+- `name` guarda o nome curto oficial, como a AWS o usa depois da primeira menção (Amazon EC2, IAM). `fullName` guarda o nome por extenso e só existe quando a documentação da AWS define uma sigla para o serviço. A ficha mostra o nome por extenso logo abaixo do título, e as listagens o mostram na linha do título. Breadcrumbs, diagramas, navegação entre fichas e vínculos compactos usam só o nome curto. A busca usa os dois nomes. O inventário com a classificação e a fonte de cada um dos 111 serviços está em [matriz-nomes-servicos-clf-c02.tsv](matriz-nomes-servicos-clf-c02.tsv), e o teste `tests/aws-library.mjs` confere o inventário com o catálogo. Não crie uma expansão a partir de um alias: os aliases também guardam nomes anteriores, recursos e abreviações informais. As contagens vêm das fichas. A relevância é curadoria de estudo, sem indicação de frequência oficial de cobrança.
 - `frontend/aws-library-navigation.js` resolve a certificação e a ficha. `frontend/pages/aws-library.js` e `frontend/aws-library.css` apresentam o catálogo e os detalhes no tema do portal. `scripts/build_frontend.py` inclui os módulos e estilos no pacote estático.
 - A sequência de etapas usa os nós de `architectureExample.nodes` quando definidos ou os passos de `architectureExample.flow`. A matriz da Visual V2 identifica as fichas com diagrama gráfico adicional. Use nós curtos para indicar componentes, destinos ou etapas e detalhe seu papel nos passos.
 - Ao revisar o escopo, compare as entradas por categoria com o guia, confira os nomes e links nas páginas oficiais, atualize o inventário abaixo e execute os testes. Preserve slugs que já tenham links compartilhados. A chave `certificação/slug` pode ser usada no futuro em um mapa explícito de IDs de questões, sem alterar as fichas existentes.
@@ -32,7 +33,7 @@ As listas publicadas pela AWS são não exaustivas. A correspondência individua
 | Amazon WorkSpaces Secure Browser | A ficha preserva o alias Amazon WorkSpaces Web. O serviço está fechado para novos clientes desde 29 de outubro de 2026. [Disponibilidade do Secure Browser](https://docs.aws.amazon.com/workspaces-web/latest/adminguide/workspaces-secure-browser-maintenance-mode.html) |
 | AWS Application Migration Service | **AWS Transform MGN**, buscável pelo nome anterior e por MGN, é o componente de replicação e rehost. AWS Transform oferece fluxos de migração e modernização mais amplos. [Anúncio de nome](https://aws.amazon.com/about-aws/whats-new/2026/06/aws-transform-mgn-rebrand/) |
 | Amazon Connect | **Amazon Connect Customer** é o produto de atendimento descrito na ficha. Amazon Connect também designa a família mais ampla de soluções. [Guia do Connect Customer](https://docs.aws.amazon.com/connect/latest/adminguide/what-is-amazon-connect.html) |
-| AWS Cost and Usage Reports | A ficha mantém o nome do guia, com CUR, CUR 2.0 e AWS Data Exports na busca. O Data Exports disponibiliza CUR 2.0 com esquema próprio e também trata os relatórios legados. [CUR e CUR 2.0](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-cur-info.html) |
+| AWS Cost and Usage Reports | A ficha usa o título curto **AWS CUR**, a sigla da documentação, e mostra o nome do guia logo abaixo. CUR, CUR 2.0 e AWS Data Exports continuam na busca. O Data Exports disponibiliza CUR 2.0 com esquema próprio e também trata os relatórios legados. [CUR e CUR 2.0](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-cur-info.html) |
 | AWS IAM Identity Center | O nome antigo **AWS Single Sign-On**, ou AWS SSO, continua pesquisável. [Histórico do nome](https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html) |
 | Amazon OpenSearch Service | O alias **Amazon Elasticsearch Service** remete ao nome anterior. **OpenSearch** também nomeia o mecanismo de código aberto. [Guia do OpenSearch Service](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html) |
 | AWS Support | A ficha apresenta Basic, Business Support+, Enterprise Support e Unified Operations. Developer Support, Business Support e Enterprise On-Ramp aparecem em material anterior e têm encerramento anunciado para 1º de janeiro de 2027, com continuidade no AWS GovCloud (US). [Planos de suporte](https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html) |
@@ -60,7 +61,7 @@ As fichas mantêm seus identificadores e apresentam vínculos para os fundamento
 
 ## Correspondência individual
 
-A última coluna indica o título no portal quando difere do rótulo oficial. Cada identificador corresponde ao valor do parâmetro `biblioteca` em um link compartilhável.
+A última coluna indica o título no portal quando difere do rótulo oficial. Para os 20 serviços com sigla oficial, ela mostra o título curto e o nome por extenso exibido logo abaixo, separados por ·. Cada identificador corresponde ao valor do parâmetro `biblioteca` em um link compartilhável.
 
 | Categoria no portal | Entrada no guia CLF-C02 | Identificador da ficha | Título diferente no portal |
 | --- | --- | --- | --- |
@@ -72,31 +73,31 @@ A última coluna indica o título no portal quando difere do rótulo oficial. Ca
 | Analytics | Amazon Quick | `clf-c02/quick` | AWS Quick |
 | Analytics | Amazon Redshift | `clf-c02/redshift` | — |
 | Integração de aplicações | Amazon EventBridge | `clf-c02/eventbridge` | — |
-| Integração de aplicações | Amazon Simple Notification Service (Amazon SNS) | `clf-c02/sns` | Amazon Simple Notification Service (SNS) |
-| Integração de aplicações | Amazon Simple Queue Service (Amazon SQS) | `clf-c02/sqs` | Amazon Simple Queue Service (SQS) |
+| Integração de aplicações | Amazon Simple Notification Service (Amazon SNS) | `clf-c02/sns` | Amazon SNS · Amazon Simple Notification Service |
+| Integração de aplicações | Amazon Simple Queue Service (Amazon SQS) | `clf-c02/sqs` | Amazon SQS · Amazon Simple Queue Service |
 | Integração de aplicações | AWS Step Functions | `clf-c02/step-functions` | — |
 | Aplicações empresariais | Amazon Connect | `clf-c02/connect` | Amazon Connect Customer |
-| Aplicações empresariais | Amazon Simple Email Service (Amazon SES) | `clf-c02/ses` | Amazon Simple Email Service (SES) |
+| Aplicações empresariais | Amazon Simple Email Service (Amazon SES) | `clf-c02/ses` | Amazon SES · Amazon Simple Email Service |
 | Gestão financeira e custos | AWS Budgets | `clf-c02/budgets` | — |
-| Gestão financeira e custos | AWS Cost and Usage Reports | `clf-c02/cost-and-usage-reports` | — |
+| Gestão financeira e custos | AWS Cost and Usage Reports | `clf-c02/cost-and-usage-reports` | AWS CUR · AWS Cost and Usage Reports |
 | Gestão financeira e custos | AWS Cost Explorer | `clf-c02/cost-explorer` | — |
 | Gestão financeira e custos | AWS Marketplace | `clf-c02/marketplace` | — |
 | Computação | AWS Batch | `clf-c02/batch` | — |
-| Computação | Amazon EC2 | `clf-c02/ec2` | — |
+| Computação | Amazon EC2 | `clf-c02/ec2` | Amazon EC2 · Amazon Elastic Compute Cloud |
 | Computação | AWS Elastic Beanstalk | `clf-c02/elastic-beanstalk` | — |
 | Computação | Amazon Lightsail | `clf-c02/lightsail` | — |
 | Computação | AWS Outposts | `clf-c02/outposts` | — |
-| Containers | Amazon Elastic Container Registry (Amazon ECR) | `clf-c02/ecr` | Amazon Elastic Container Registry (ECR) |
-| Containers | Amazon Elastic Container Service (Amazon ECS) | `clf-c02/ecs` | Amazon Elastic Container Service (ECS) |
-| Containers | Amazon Elastic Kubernetes Service (Amazon EKS) | `clf-c02/eks` | Amazon Elastic Kubernetes Service (EKS) |
+| Containers | Amazon Elastic Container Registry (Amazon ECR) | `clf-c02/ecr` | Amazon ECR · Amazon Elastic Container Registry |
+| Containers | Amazon Elastic Container Service (Amazon ECS) | `clf-c02/ecs` | Amazon ECS · Amazon Elastic Container Service |
+| Containers | Amazon Elastic Kubernetes Service (Amazon EKS) | `clf-c02/eks` | Amazon EKS · Amazon Elastic Kubernetes Service |
 | Capacitação e suporte | AWS Support | `clf-c02/aws-support` | — |
 | Bancos de dados | Amazon Aurora | `clf-c02/aurora` | — |
 | Bancos de dados | Amazon DocumentDB | `clf-c02/documentdb` | Amazon DocumentDB (com compatibilidade com MongoDB) |
 | Bancos de dados | Amazon DynamoDB | `clf-c02/dynamodb` | — |
 | Bancos de dados | Amazon ElastiCache | `clf-c02/elasticache` | — |
 | Bancos de dados | Amazon Neptune | `clf-c02/neptune` | — |
-| Bancos de dados | Amazon RDS | `clf-c02/rds` | Amazon Relational Database Service (RDS) |
-| Ferramentas do desenvolvedor | AWS CLI | `clf-c02/cli` | — |
+| Bancos de dados | Amazon RDS | `clf-c02/rds` | Amazon RDS · Amazon Relational Database Service |
+| Ferramentas do desenvolvedor | AWS CLI | `clf-c02/cli` | AWS CLI · AWS Command Line Interface |
 | Ferramentas do desenvolvedor | AWS CodeBuild | `clf-c02/codebuild` | — |
 | Ferramentas do desenvolvedor | AWS CodePipeline | `clf-c02/codepipeline` | — |
 | Ferramentas do desenvolvedor | AWS X-Ray | `clf-c02/x-ray` | — |
@@ -132,10 +133,10 @@ A última coluna indica o título no portal quando difere do rótulo oficial. Ca
 | Gerenciamento e governança | AWS Well-Architected Tool | `clf-c02/well-architected-tool` | — |
 | Migração e transferência | AWS Application Discovery Service | `clf-c02/application-discovery-service` | — |
 | Migração e transferência | AWS Application Migration Service | `clf-c02/transform-mgn` | AWS Transform MGN |
-| Migração e transferência | AWS Database Migration Service (AWS DMS) | `clf-c02/dms` | — |
+| Migração e transferência | AWS Database Migration Service (AWS DMS) | `clf-c02/dms` | AWS DMS · AWS Database Migration Service |
 | Migração e transferência | Migration Evaluator | `clf-c02/migration-evaluator` | — |
 | Migração e transferência | AWS Migration Hub | `clf-c02/migration-hub` | — |
-| Migração e transferência | AWS Schema Conversion Tool (AWS SCT) | `clf-c02/schema-conversion-tool` | — |
+| Migração e transferência | AWS Schema Conversion Tool (AWS SCT) | `clf-c02/schema-conversion-tool` | AWS SCT · AWS Schema Conversion Tool |
 | Redes e entrega de conteúdo | Amazon API Gateway | `clf-c02/api-gateway` | — |
 | Redes e entrega de conteúdo | Amazon CloudFront | `clf-c02/cloudfront` | — |
 | Redes e entrega de conteúdo | AWS Direct Connect | `clf-c02/direct-connect` | — |
@@ -143,24 +144,24 @@ A última coluna indica o título no portal quando difere do rótulo oficial. Ca
 | Redes e entrega de conteúdo | AWS PrivateLink | `clf-c02/privatelink` | — |
 | Redes e entrega de conteúdo | Amazon Route 53 | `clf-c02/route-53` | — |
 | Redes e entrega de conteúdo | AWS Transit Gateway | `clf-c02/transit-gateway` | — |
-| Redes e entrega de conteúdo | Amazon VPC | `clf-c02/vpc` | Amazon Virtual Private Cloud (VPC) |
+| Redes e entrega de conteúdo | Amazon VPC | `clf-c02/vpc` | Amazon VPC · Amazon Virtual Private Cloud |
 | Redes e entrega de conteúdo | AWS VPN | `clf-c02/vpn` | — |
 | Redes e entrega de conteúdo | AWS Site-to-Site VPN | `clf-c02/site-to-site-vpn` | — |
 | Redes e entrega de conteúdo | AWS Client VPN | `clf-c02/client-vpn` | — |
 | Segurança, identidade e conformidade | AWS Artifact | `clf-c02/artifact` | — |
-| Segurança, identidade e conformidade | AWS Certificate Manager (ACM) | `clf-c02/acm` | — |
+| Segurança, identidade e conformidade | AWS Certificate Manager (ACM) | `clf-c02/acm` | ACM · AWS Certificate Manager |
 | Segurança, identidade e conformidade | AWS CloudHSM | `clf-c02/cloudhsm` | — |
 | Segurança, identidade e conformidade | Amazon Cognito | `clf-c02/cognito` | — |
 | Segurança, identidade e conformidade | Amazon Detective | `clf-c02/detective` | — |
 | Segurança, identidade e conformidade | AWS Directory Service | `clf-c02/directory-service` | — |
 | Segurança, identidade e conformidade | AWS Firewall Manager | `clf-c02/firewall-manager` | — |
 | Segurança, identidade e conformidade | Amazon GuardDuty | `clf-c02/guardduty` | — |
-| Segurança, identidade e conformidade | AWS Identity and Access Management (IAM) | `clf-c02/iam` | — |
+| Segurança, identidade e conformidade | AWS Identity and Access Management (IAM) | `clf-c02/iam` | IAM · AWS Identity and Access Management |
 | Segurança, identidade e conformidade | AWS IAM Identity Center | `clf-c02/iam-identity-center` | — |
 | Segurança, identidade e conformidade | Amazon Inspector | `clf-c02/inspector` | — |
-| Segurança, identidade e conformidade | AWS Key Management Service (AWS KMS) | `clf-c02/kms` | — |
+| Segurança, identidade e conformidade | AWS Key Management Service (AWS KMS) | `clf-c02/kms` | AWS KMS · AWS Key Management Service |
 | Segurança, identidade e conformidade | Amazon Macie | `clf-c02/macie` | — |
-| Segurança, identidade e conformidade | AWS Resource Access Manager (AWS RAM) | `clf-c02/ram` | — |
+| Segurança, identidade e conformidade | AWS Resource Access Manager (AWS RAM) | `clf-c02/ram` | AWS RAM · AWS Resource Access Manager |
 | Segurança, identidade e conformidade | AWS Secrets Manager | `clf-c02/secrets-manager` | — |
 | Segurança, identidade e conformidade | AWS Security Hub | `clf-c02/security-hub` | — |
 | Segurança, identidade e conformidade | AWS Shield | `clf-c02/shield` | — |
@@ -168,11 +169,11 @@ A última coluna indica o título no portal quando difere do rótulo oficial. Ca
 | Serverless | AWS Fargate | `clf-c02/fargate` | — |
 | Serverless | AWS Lambda | `clf-c02/lambda` | — |
 | Armazenamento | AWS Backup | `clf-c02/backup` | — |
-| Armazenamento | Amazon Elastic Block Store (Amazon EBS) | `clf-c02/ebs` | — |
-| Armazenamento | Amazon Elastic File System (Amazon EFS) | `clf-c02/efs` | — |
+| Armazenamento | Amazon Elastic Block Store (Amazon EBS) | `clf-c02/ebs` | Amazon EBS · Amazon Elastic Block Store |
+| Armazenamento | Amazon Elastic File System (Amazon EFS) | `clf-c02/efs` | Amazon EFS · Amazon Elastic File System |
 | Armazenamento | AWS Elastic Disaster Recovery | `clf-c02/elastic-disaster-recovery` | — |
 | Armazenamento | Amazon FSx | `clf-c02/fsx` | — |
-| Armazenamento | Amazon S3 | `clf-c02/s3` | — |
+| Armazenamento | Amazon S3 | `clf-c02/s3` | Amazon S3 · Amazon Simple Storage Service |
 | Armazenamento | Amazon S3 Glacier | `clf-c02/s3-glacier` | — |
 | Armazenamento | AWS Storage Gateway | `clf-c02/storage-gateway` | — |
 

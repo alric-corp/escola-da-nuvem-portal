@@ -698,7 +698,7 @@ function content(name) {
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
       study: libraryStudy.module, studyError: libraryStudy.error,
       comparator: libraryComparator.module, comparisonError: libraryComparator.error, learning: learningModule.module,
-      visuals: libraryVisuals.module,
+      visuals: libraryVisuals.module, visualsPending: !libraryVisuals.module && !libraryVisuals.error,
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
@@ -1656,7 +1656,15 @@ function refreshLibraryModule(entry) {
   if (entry === challengeModule) return;
   if (flashcards !== undefined || home || unknown || certification.status === "preparing") return;
   if (entry === libraryVisuals) {
-    entry.module?.hydrateServiceDiagram($(".aws-library-page"));
+    const page = $(".aws-library-page");
+    entry.module?.hydrateServiceDiagram(page);
+    // #103: o corpo da ficha, montado e hidratado oculto, aparece com o diagrama já no lugar (ou sem ele, se falhou).
+    const pending = page?.querySelector("[data-aws-diagram-pending]");
+    if (pending) {
+      pending.remove();
+      page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
+      revealLibraryFragment();
+    }
     return;
   }
   if (entry === libraryComparator && comparison === undefined) {
@@ -1769,7 +1777,8 @@ function revealLibraryFragment() {
   if (!pendingLibraryFragment || state.view !== "aws-library") return;
   let target = null;
   try { target = document.getElementById(decodeURIComponent(pendingLibraryFragment.slice(1))); } catch { pendingLibraryFragment = ""; }
-  if (!target?.closest(".aws-library-page")) return;
+  // No corpo ainda oculto à espera do diagrama, o fragmento continua pendente até ele aparecer.
+  if (!target?.closest(".aws-library-page") || target.closest(".aws-library-editorial[hidden]")) return;
   pendingLibraryFragment = "";
   for (let details = target.parentElement?.closest("details"); details; details = details.parentElement?.closest("details")) details.open = true;
   if (!target.matches("summary, a[href], button, input, select, textarea")) target.tabIndex = -1;

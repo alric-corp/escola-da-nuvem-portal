@@ -370,3 +370,73 @@ test("V5: Praticar sem recursos é um destino visível com retorno, e volta a mo
     held.resolve();
   }
 });
+
+const namingVariants = [
+  { width: 1440, height: 1000, colorScheme: "light" },
+  { width: 390, height: 844, colorScheme: "dark", hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 },
+];
+
+test("#103: a ficha mostra o título curto e, logo abaixo, o nome por extenso; sem sigla, nada se repete", async (t) => {
+  const expected = { ec2: ["Amazon EC2", "Amazon Elastic Compute Cloud"], rds: ["Amazon RDS", "Amazon Relational Database Service"],
+    iam: ["IAM", "AWS Identity and Access Management"], lambda: ["AWS Lambda", null] };
+  for (const variant of namingVariants) {
+    const page = await open(t, variant);
+    for (const [slug, [name, fullName]] of Object.entries(expected)) {
+      await page.goto(libraryUrl(`clf-c02/${slug}`));
+      const heading = page.getByRole("heading", { level: 1, name, exact: true });
+      await heading.waitFor();
+      const layout = await page.evaluate(() => {
+        const h1 = document.querySelector(".aws-library-service-heading-copy h1");
+        const next = h1.nextElementSibling;
+        const full = document.querySelector(".aws-library-service-full-name");
+        const summary = [...document.querySelectorAll(".aws-library-service-heading-copy > p")].at(-1);
+        return { next: next?.className, full: full && { text: full.textContent, lang: full.lang, visible: full.checkVisibility(), inDetails: !!full.closest("details"),
+          gap: full.getBoundingClientRect().top - h1.getBoundingClientRect().bottom, beforeSummary: full.getBoundingClientRect().bottom <= summary.getBoundingClientRect().top },
+          crumb: document.querySelector(".aws-library-breadcrumbs [aria-current=page]")?.textContent, fulls: document.querySelectorAll(".aws-library-service-full-name").length };
+      });
+      if (fullName) {
+        assert.equal(layout.next, "aws-library-service-full-name", slug);
+        assert.deepEqual({ ...layout.full, gap: undefined }, { text: fullName, lang: "en", visible: true, inDetails: false, gap: undefined, beforeSummary: true }, slug);
+        assert.ok(layout.full.gap < 24, `${slug}: ${layout.full.gap}`);
+        assert.equal(layout.fulls, 1, slug);
+      } else assert.equal(layout.fulls, 0, slug);
+      // Breadcrumb continua com a forma curta, já contextualizada pelo cabeçalho.
+      assert.equal(layout.crumb, name, slug);
+      assert.deepEqual(await splitWords(page, ".aws-library-service-heading-copy"), [], `${slug} ${variant.width}`);
+      assert.ok(await fits(page), `${slug} ${variant.width}`);
+    }
+  }
+});
+
+test("#103: listagens e busca mostram os dois nomes fora do link e encontram o serviço pela sigla e pelo extenso", async (t) => {
+  for (const variant of namingVariants) {
+    const page = await open(t, variant);
+    await page.goto(libraryUrl("clf-c02/categorias/compute"));
+    const ec2 = page.getByRole("link", { name: "Amazon EC2", exact: true });
+    await ec2.waitFor();
+    const row = page.locator(".aws-discovery-row").filter({ has: ec2 });
+    assert.equal(await row.locator(".aws-discovery-row-full-name").innerText(), "Amazon Elastic Compute Cloud");
+    assert.equal(await row.locator(".aws-discovery-row-full-name").getAttribute("lang"), "en");
+    assert.equal(await page.locator(".aws-discovery-row").filter({ has: page.getByRole("link", { name: "Amazon Lightsail", exact: true }) })
+      .locator(".aws-discovery-row-full-name").count(), 0);
+    // No desktop, o extenso fica na linha do título; em telas estreitas, desce inteiro, sem partir palavras.
+    const titleLines = await row.locator(".aws-discovery-row-title").evaluate((node) =>
+      new Set([...node.children].map((child) => Math.round(child.getBoundingClientRect().top))).size);
+    assert.equal(titleLines, variant.width === 1440 ? 1 : 2, `${variant.width}`);
+    assert.deepEqual(await splitWords(page, "#aws-library-results"), [], `${variant.width}`);
+    assert.ok(await fits(page), `${variant.width}`);
+
+    const search = page.getByRole("searchbox", { name: "Buscar na Biblioteca" });
+    for (const [query, name, fullName] of [["Relational Database Service", "Amazon RDS", "Amazon Relational Database Service"],
+      ["RDS", "Amazon RDS", "Amazon Relational Database Service"], ["Identity and Access Management", "IAM", "AWS Identity and Access Management"],
+      ["Elastic Compute Cloud", "Amazon EC2", "Amazon Elastic Compute Cloud"]]) {
+      await search.fill(query);
+      const result = page.getByRole("link", { name, exact: true });
+      await result.waitFor();
+      assert.equal(await page.locator(".aws-discovery-row").filter({ has: result }).locator(".aws-discovery-row-full-name").innerText(), fullName, query);
+    }
+    assert.deepEqual(await splitWords(page, "#aws-library-results"), [], `${variant.width}`);
+    assert.ok(await fits(page), `${variant.width}`);
+  }
+});

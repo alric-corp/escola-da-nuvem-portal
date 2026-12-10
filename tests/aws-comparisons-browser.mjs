@@ -125,7 +125,7 @@ test("Comparador abre pela Biblioteca e preserva filtros entre catálogo, compar
   await page.getByRole("navigation", { name: "Navegar entre comparações" }).getByRole("link", { name: /Comparação anterior/ }).click();
   await comparisonHeading(page, messaging).waitFor();
 
-  await page.getByRole("link", { name: /Abrir ficha sobre .*\(SQS\)/ }).click();
+  await page.getByRole("link", { name: "Abrir ficha sobre Amazon SQS", exact: true }).click();
   assert.equal(libraryPath(page), "clf-c02/sqs");
   // V5: na ficha de serviço, as comparações ficam no bloco recolhido "Comparações" de Aprofundar.
   await page.locator("summary#aws-library-related-comparisons").click();

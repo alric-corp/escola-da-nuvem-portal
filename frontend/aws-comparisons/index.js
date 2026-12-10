@@ -1,4 +1,4 @@
-import { awsLibraryCertifications, awsLibrarySearchTerms, matchesAwsLibrarySearch } from "../data/aws-library/index.js";
+import { awsLibraryCertifications, awsLibrarySearchTerms, awsServiceNames, matchesAwsLibrarySearch } from "../data/aws-library/index.js";
 import { clfEdition, libraryCoverage } from "../data/aws-library/certifications.js";
 import { getFundamental } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import infrastructure from "./infrastructure.js";
@@ -42,7 +42,7 @@ export const getComparison = (id) => byId.get(id);
 export function comparisonReference([kind, id]) {
   if (kind === "service") {
     const service = services.get(id);
-    return service && { path: `${certification.id}/${id}`, title: service.name, search: [service.name, ...service.aliases] };
+    return service && { path: `${certification.id}/${id}`, title: service.name, search: [...awsServiceNames(service), ...service.aliases] };
   }
   if (kind === "fundamental") {
     const topic = getFundamental(id);

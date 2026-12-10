@@ -147,7 +147,7 @@ test("revisar conflito no celular preserva painel, comando e foco durante atuali
   await summary.press("Enter");
   const item = panel(page).locator("[data-learning-conflict]");
   const decision = item.getByRole("button", { name: "Usar versão sincronizada" });
-  assert.match(await item.textContent(), /Amazon Simple Queue Service \(SQS\).*Última confirmação disponível.*Fora dos favoritos.*Sua alteração.*Adicionar aos favoritos/s);
+  assert.match(await item.textContent(), /Amazon SQS.*Última confirmação disponível.*Fora dos favoritos.*Sua alteração.*Adicionar aos favoritos/s);
   assert.doesNotMatch(await item.textContent(), /s:sqs/);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   assert.equal(await panel(page).evaluate((element) => element.scrollWidth <= element.clientWidth), true);
@@ -164,7 +164,7 @@ test("revisar conflito no celular preserva painel, comando e foco durante atuali
   let question = "";
   page.once("dialog", (dialog) => { question = dialog.message(); return dialog.dismiss(); });
   await decision.press("Enter");
-  assert.match(question, /Amazon Simple Queue Service \(SQS\).*Adicionar aos favoritos.*descartada/);
+  assert.match(question, /Amazon SQS.*Adicionar aos favoritos.*descartada/);
   assert.deepEqual((await pending(page)).find(({ status }) => status === "conflict").command, before);
   await summary.press("Enter");
   assert.deepEqual((await pending(page)).find(({ status }) => status === "conflict").command, before);
