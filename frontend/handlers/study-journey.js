@@ -159,6 +159,8 @@ export function content() {
     goalsExpanded: $("#study-journey-edit-goals")?.open,
     evidenceExpanded: $("#study-journey-evidence")?.open,
     historyExpanded: $("#study-journey-attempt-history")?.open,
+    attentionExpanded: $("#study-journey-attention-more")?.open,
+    flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
   });
 }
 

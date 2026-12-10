@@ -1,5 +1,6 @@
 import { recallLabels } from "../aws-flashcards.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
+import { flashcardRoute } from "../aws-flashcards-navigation.js";
 import { practiceHref, practiceModePath } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
@@ -117,10 +118,10 @@ function insights({ latest, best }, mode) {
   </div>`;
 }
 
-function selectField(key, label, selected, options) {
+function selectField(key, label, selected, options, filter = key) {
   const id = `study-journey-filter-${key}`;
   return `<div class="study-journey-field"><label for="${id}">${e(label)}</label>
-    <select id="${id}" data-study-filter="${key}">${options.map(([value, title]) =>
+    <select id="${id}" data-study-filter="${filter}">${options.map(([value, title]) =>
       `<option value="${e(value)}"${String(selected) === String(value) ? " selected" : ""}>${e(title)}</option>`).join("")}
     </select></div>`;
 }
@@ -278,6 +279,125 @@ function performancePanel(certification, levels, exams, history, filters, eviden
   </details>`;
 }
 
+// #105: apresentação de model.analytics. A página só lê o contrato do motor; ordem, taxas e estados vêm prontos.
+const attentionVisible = 5;
+const analysisDays = [7, 30, 90];
+const typeLabels = { complete: "Simulados completos", training: "Treinos" };
+const attentionStates = {
+  loading: "Carregando a análise dos seus simulados…",
+  "index-loading": "Carregando os temas das questões…",
+  unavailable: "A análise está indisponível agora. Isso não indica desempenho: seus resultados continuam no histórico da Jornada.",
+  "index-unavailable": "Os temas das questões estão indisponíveis agora. Isso não indica desempenho: tente atualizar a página mais tarde.",
+  "no-history": "Nenhuma tentativa concluída neste período e nestes filtros. Conclua um simulado ou treino para ver os temas que pedem atenção.",
+  "no-evaluable-answers": "As tentativas deste período não têm respostas completas para avaliar.",
+  "no-mapping": "As respostas deste período ainda não têm temas associados na Biblioteca.",
+  "no-mapped-errors": "Os erros deste período estão em questões ainda sem tema associado na Biblioteca.",
+  "insufficient-sample": "Ainda há poucas respostas por tema para indicar prioridades. Um tema precisa de pelo menos 3 respostas completas em 2 questões diferentes.",
+  "improvement-observed": "As questões erradas neste período foram acertadas depois, na mesma questão. Os temas aparecem em “Evolução observada”.",
+};
+
+const attentionRate = ({ errors, answered, errorRate }) =>
+  `${plural(errors, "erro", "erros")} em ${plural(answered, "resposta completa", "respostas completas")} (${percentStudent(Math.round(errorRate * 100))})`;
+const attentionDate = (at) => e(formatOperationalDate(new Date(at), "dayShort", ""));
+
+function attentionScope(analytics, filters, levels) {
+  const days = analytics.period?.days ?? (analysisDays.includes(Number(filters.days)) ? Number(filters.days) : 30);
+  const selected = analytics.filters ?? filters;
+  // O período aparece no seletor; os demais filtros do histórico só são citados quando restringem a análise.
+  const narrowed = [modeLabels[selected.mode], levels.find(({ id }) => id === selected.difficulty)?.title, typeLabels[selected.type]].filter(Boolean);
+  return { days, text: `${narrowed.length ? `Filtros do histórico: ${narrowed.join(" · ")}. ` : ""}Erros sobre respostas completas, pelo tema principal de cada questão.` };
+}
+
+function attentionCoverage({ totals, history }) {
+  const notes = [];
+  if (history?.source === "confirmed") {
+    if (history.pending) notes.push(`${plural(history.pending, "tentativa aguarda", "tentativas aguardam")} sincronização e ${history.pending === 1 ? "entra" : "entram"} depois de confirmada${history.pending === 1 ? "" : "s"}.`);
+    if (history.conflicts) notes.push(`${plural(history.conflicts, "tentativa em conflito ficou", "tentativas em conflito ficaram")} de fora. Confira o painel de sincronização.`);
+    if (["offline", "unavailable"].includes(history.syncStatus)) notes.push("A sincronização está indisponível agora. A análise usa o último histórico confirmado da conta.");
+  } else if (history?.source === "local") {
+    notes.push("Histórico deste navegador, com até 20 conclusões por simulado.");
+  }
+  if (totals) {
+    if (totals.incomplete) notes.push(`${plural(totals.incomplete, "resposta incompleta ou em branco ficou", "respostas incompletas ou em branco ficaram")} fora da taxa.`);
+    if (totals.unmapped) notes.push(`${plural(totals.unmapped, "resposta completa sem tema associado", "respostas completas sem tema associado")}.`);
+    if (totals.unscorableAttempts) notes.push(`${plural(totals.unscorableAttempts, "tentativa não pôde ser avaliada", "tentativas não puderam ser avaliadas")}.`);
+    if (totals.conflictingAttempts) notes.push(`${plural(totals.conflictingAttempts, "tentativa com cópias divergentes ficou", "tentativas com cópias divergentes ficaram")} de fora.`);
+  }
+  return notes;
+}
+
+function attentionTopic(topic, certificationId, flashcardCount) {
+  const { open, improvement } = topic;
+  const cards = flashcardCount(topic.key);
+  // "Em aberto": erro ainda sem acerto posterior na mesma questão, conforme o contrato do motor.
+  const openLine = `Em aberto: ${plural(open.questions, "questão", "questões")}${open.recurring ? `, em ${plural(open.attempts, "tentativa", "tentativas")}` : ""}.`;
+  const evolution = [
+    improvement.sameQuestion && `${plural(improvement.sameQuestion, "questão errada foi acertada", "questões erradas foram acertadas")} depois.`,
+    improvement.otherQuestion && `Acerto posterior em ${plural(improvement.otherQuestion, "outra questão", "outras questões")} do tema.`,
+  ].filter(Boolean);
+  return `<li data-study-attention-topic="${e(topic.key)}">
+    <p class="study-journey-action-kind">${e(topic.label || "Tema")}${open.recurring ? " · Recorrente" : ""}</p>
+    <h3>${e(topic.title)}</h3>
+    <p class="study-journey-attention-rate">${e(attentionRate(topic))}</p>
+    <p>${e(openLine)} Último erro em ${attentionDate(open.latestErrorAt)}.</p>
+    ${evolution.length ? `<p class="study-journey-attention-evolution">${e(evolution.join(" "))}</p>` : ""}
+    ${topic.path || cards ? `<div class="study-journey-links">
+      ${topic.path ? actionLink({ area: "library", path: topic.path }, "Ler conteúdo", "text-link", `Ler conteúdo: ${topic.title}`) : ""}
+      ${cards ? actionLink({ area: "library", path: flashcardRoute(certificationId, [topic.key]) },
+        `Flashcards (${cards})`, "text-link", `Flashcards de ${topic.title}, ${plural(cards, "cartão", "cartões")}`) : ""}
+    </div>` : ""}
+  </li>`;
+}
+
+export function attentionPanel(analytics, { certification, levels, filters, reviewAvailable, flashcardCount = () => 0, expanded = false }) {
+  const scope = attentionScope(analytics, filters, levels);
+  const ranked = analytics.topics.filter(({ rank }) => rank !== null);
+  const improved = analytics.topics.filter(({ status }) => status === "improvement-observed");
+  const [first, rest] = [ranked.slice(0, attentionVisible), ranked.slice(attentionVisible)];
+  const coverage = attentionCoverage(analytics);
+  const pending = ["loading", "index-loading"].includes(analytics.status);
+  let body = "";
+  if (analytics.status === "ready") {
+    body = `<ol class="study-journey-attention-list">${first.map((topic) => attentionTopic(topic, certification.id, flashcardCount)).join("")}</ol>
+      ${rest.length ? `<details id="study-journey-attention-more" class="study-journey-disclosure"${expanded ? " open" : ""}>
+        <summary>Ver mais ${plural(rest.length, "tema", "temas")}</summary>
+        <ol class="study-journey-attention-list" start="${attentionVisible + 1}">${rest.map((topic) => attentionTopic(topic, certification.id, flashcardCount)).join("")}</ol>
+      </details>` : ""}`;
+  } else if (analytics.status === "no-errors" || (analytics.status === "insufficient-sample" && analytics.totals?.answered && !analytics.totals.errors)) {
+    // Zero erros só aparece com o denominador; sem amostra suficiente por tema, a ressalva acompanha o zero.
+    const none = `Nenhum erro nas ${plural(analytics.totals.answered, "resposta completa", "respostas completas")} deste período.`;
+    body = `<p class="study-journey-empty">${e(analytics.status === "no-errors" ? none : `${none} ${attentionStates["insufficient-sample"]}`)}</p>`;
+  } else {
+    const message = attentionStates[analytics.status] ?? attentionStates.unavailable;
+    body = `<p class="study-journey-empty"${pending ? ' role="status"' : ""}>${e(message)}</p>`;
+  }
+  return `<section class="study-journey-section study-journey-attention" aria-labelledby="study-journey-attention-title" data-study-attention="${e(analytics.status)}">
+    <div class="study-journey-section-head">
+      <h2 id="study-journey-attention-title">Temas que precisam de atenção</h2>
+      ${selectField("attention-days", "Período da análise", scope.days, analysisDays.map((days) => [days, `Últimos ${days} dias`]), "days")}
+    </div>
+    <p class="study-journey-note">${e(scope.text)}</p>
+    ${body}
+    ${improved.length ? `<details class="study-journey-disclosure">
+      <summary>Evolução observada (${plural(improved.length, "tema", "temas")})</summary>
+      <ul class="study-journey-list">${improved.map((topic) => `<li data-study-attention-improved="${e(topic.key)}">
+        <strong>${e(topic.title)}</strong><span>${e(attentionRate(topic))}. Todas as questões erradas foram acertadas depois.</span>
+        ${topic.path ? actionLink({ area: "library", path: topic.path }, "Ler conteúdo", "text-link", `Ler conteúdo: ${topic.title}`) : ""}
+      </li>`).join("")}</ul>
+    </details>` : ""}
+    ${coverage.length ? `<p class="study-journey-note">${e(coverage.join(" "))}</p>` : ""}
+    ${reviewAvailable || analytics.status === "no-history" ? `<div class="study-journey-links">
+      ${reviewAvailable ? actionLink({ area: "practice", path: practiceModePath(certification.id, "review") }, "Revisar meus erros") : ""}
+      ${analytics.status === "no-history" ? actionLink({ area: "practice", path: certification.id }, "Explorar simulados") : ""}
+    </div>` : ""}
+    ${analytics.status === "ready" || improved.length ? `<details class="study-journey-disclosure">
+      <summary>Como a análise funciona</summary>
+      <p>Um tema entra nas prioridades com pelo menos 3 respostas completas em 2 questões diferentes e algum erro ainda sem acerto posterior na mesma questão. Erros em aberto em várias questões e tentativas vêm primeiro; depois, a maior taxa de erros.</p>
+      <p>Acertar de novo a mesma questão pode refletir a lembrança da resposta. Use a leitura e os Flashcards do tema para consolidar o conteúdo.</p>
+    </details>` : ""}
+  </section>`;
+}
+
 function libraryPanel(certification, library, planned) {
   return `<section class="study-journey-section" aria-labelledby="study-journey-library-title">
     <h3 id="study-journey-library-title">Biblioteca AWS</h3>
@@ -353,8 +473,10 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 }
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
-  attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false } = {}) {
-  const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded } = model;
+  attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
+  attentionExpanded = false, flashcardCount } = {}) {
+  const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
+    analytics } = model;
   const challenge = attemptHistoryReady && exams.available && !exams.active?.some(({ mode }) => mode === "exam") &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
@@ -365,6 +487,8 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
+    ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
+      expanded: attentionExpanded }) : ""}
     ${flashcardPanel(certification, flashcards)}
     <section class="study-journey-section" aria-labelledby="study-journey-progress-title">
       <h2 id="study-journey-progress-title">Progresso de estudos</h2>

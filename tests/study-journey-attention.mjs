@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+// A página lê `location` ao montar links; o teste só renderiza HTML.
+globalThis.location ??= new URL("http://localhost/");
+const { attentionPanel } = await import("../frontend/pages/study-journey.js");
+
+const certification = { id: "clf-c02" };
+const levels = [{ id: "hard", title: "Difícil" }];
+const base = { period: { days: 30, from: 0, until: 1 }, filters: { mode: "all", difficulty: "all", type: "all" },
+  history: { source: "local", status: "ready" }, indexStatus: "ready", totals: null, topics: [] };
+const render = (analytics, options = {}) => attentionPanel({ ...base, ...analytics },
+  { certification, levels, filters: { mode: "all", difficulty: "all", type: "all", days: 0 }, reviewAvailable: false, ...options });
+const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const totals = (values) => ({ attempts: 1, answered: 0, errors: 0, correct: 0, incomplete: 0, unmapped: 0, unscorableAttempts: 0,
+  conflictingAttempts: 0, ...values });
+const topic = (key, answered, errors, extra = {}) => ({
+  key, title: `Tema ${key}`, label: "Fundamento", path: `clf-c02/fundamentos/${key.slice(2)}`, answered, errors, errorRate: errors / answered,
+  status: "attention", rank: 1, open: { questions: 1, attempts: 1, recurring: false, latestErrorAt: Date.UTC(2026, 11, 9, 15) },
+  improvement: { sameQuestion: 0, resolved: 0, otherQuestion: 0 }, ...extra,
+});
+
+test("#105: cada estado do contrato tem mensagem própria e indisponibilidade nunca aparece como taxa", () => {
+  const states = ["loading", "index-loading", "unavailable", "index-unavailable", "no-history", "no-evaluable-answers",
+    "no-mapping", "no-mapped-errors", "insufficient-sample", "improvement-observed"];
+  const messages = new Set();
+  for (const status of states) {
+    const html = render({ status, totals: status === "loading" || status === "unavailable" ? null : totals({ answered: 3, errors: 1 }) });
+    assert.match(html, new RegExp(`data-study-attention="${status}"`));
+    assert.doesNotMatch(text(html), /\d+%/, status);
+    assert.equal(/role="status"/.test(html), ["loading", "index-loading"].includes(status), status);
+    messages.add(text(html.match(/<p class="study-journey-empty"[^>]*>([\s\S]*?)<\/p>/)[1]));
+  }
+  assert.equal(messages.size, states.length);
+  assert.match(text(render({ status: "unavailable" })), /Isso não indica desempenho/);
+  // Um estado desconhecido cai na mensagem de indisponibilidade, sem inventar resultado.
+  assert.match(text(render({ status: "futuro" })), /A análise está indisponível agora/);
+});
+
+test("#105: zero erros aparece com o denominador, inclusive quando falta amostra por tema", () => {
+  assert.match(text(render({ status: "no-errors", totals: totals({ answered: 12, correct: 12 }) })),
+    /Nenhum erro nas 12 respostas completas deste período\.(?! Ainda)/);
+  assert.match(text(render({ status: "insufficient-sample", totals: totals({ answered: 1, correct: 1 }) })),
+    /Nenhum erro na?s? ?1 resposta completa deste período\. Ainda há poucas respostas por tema/);
+  assert.match(text(render({ status: "insufficient-sample", totals: totals({ answered: 2, errors: 1 }) })),
+    /^.*Ainda há poucas respostas por tema/);
+  assert.doesNotMatch(text(render({ status: "insufficient-sample", totals: totals({ answered: 2, errors: 1 }) })), /Nenhum erro/);
+});
+
+test("#105: até cinco temas visíveis, o restante sob demanda, com taxa, denominador, recorrência, evolução e links", () => {
+  const topics = Array.from({ length: 7 }, (_, index) => topic(`f:tema-${index}`, 29, 16, { rank: index + 1 }));
+  topics[0] = { ...topics[0], title: "<Tema & 0>", open: { ...topics[0].open, questions: 2, attempts: 2, recurring: true },
+    improvement: { sameQuestion: 1, resolved: 0, otherQuestion: 2 } };
+  topics[1] = { ...topics[1], path: undefined };
+  const improved = topic("f:melhora", 4, 1, { status: "improvement-observed", rank: null });
+  const html = render({ status: "ready", totals: totals({ answered: 40, errors: 20 }), topics: [...topics, improved] },
+    { reviewAvailable: true, flashcardCount: (key) => (key === "f:tema-0" ? 4 : 0) });
+  const [visible, rest] = html.split('id="study-journey-attention-more"');
+  assert.equal(visible.match(/data-study-attention-topic=/g).length, 5);
+  assert.equal(rest.match(/data-study-attention-topic=/g).length, 2);
+  assert.match(rest, /<summary>Ver mais 2 temas<\/summary>/);
+  assert.match(rest, /start="6"/);
+  // 16/29 = 55,17%: a tela arredonda; a ordem vem do motor.
+  assert.match(text(visible), /16 erros em 29 respostas completas \(55%\)/);
+  assert.match(text(visible), /Fundamento · Recorrente &lt;Tema &amp; 0&gt;/);
+  assert.match(text(visible), /Em aberto: 2 questões, em 2 tentativas\. Último erro em 09\/12\./);
+  assert.match(text(visible), /Em aberto: 1 questão\. Último erro em 09\/12\./);
+  assert.match(text(visible), /1 questão errada foi acertada depois\. Acerto posterior em 2 outras questões do tema\./);
+  assert.match(visible, /data-aws-library-path="clf-c02\/flashcards\/relacionados\/f:tema-0"[^>]*aria-label="Flashcards de &lt;Tema &amp; 0&gt;, 4 cartões">Flashcards \(4\)/);
+  assert.equal(visible.match(/Flashcards \(/g).length, 1);
+  assert.doesNotMatch(visible.split('data-study-attention-topic="f:tema-1"')[1].split("</li>")[0], /Ler conteúdo|study-journey-links/);
+  assert.match(html, /data-practice-route="clf-c02\/revisar-erros"[^>]*>Revisar meus erros</);
+  assert.match(text(html), /Evolução observada \(1 tema\) Tema f:melhora 1 erro em 4 respostas completas \(25%\)\. Todas as questões erradas foram acertadas depois\./);
+  assert.match(text(html), /Como a análise funciona/);
+  assert.doesNotMatch(render({ status: "ready", topics: [topic("f:a", 3, 1)], totals: totals({ answered: 3, errors: 1 }) }), /Revisar meus erros|attention-more/);
+  assert.match(render({ status: "ready", topics, totals: totals({ answered: 3 }) }, { expanded: true }),
+    /id="study-journey-attention-more" class="study-journey-disclosure" open>/);
+});
+
+test("#105: período, filtros e cobertura do histórico ficam explícitos", () => {
+  const html = render({ status: "ready", topics: [topic("f:a", 3, 1)], filters: { mode: "exam", difficulty: "hard", type: "training" },
+    period: { days: 90 }, history: { source: "confirmed", status: "ready", syncStatus: "offline", pending: 2, conflicts: 1 },
+    totals: totals({ answered: 3, errors: 1, incomplete: 2, unmapped: 1, unscorableAttempts: 1, conflictingAttempts: 1 }) });
+  assert.match(html, /<option value="90" selected>Últimos 90 dias<\/option>/);
+  assert.match(html, /id="study-journey-filter-attention-days" data-study-filter="days"/);
+  const note = text(html);
+  assert.match(note, /Filtros do histórico: Modo exame · Difícil · Treinos\. Erros sobre respostas completas/);
+  for (const expected of ["2 tentativas aguardam sincronização e entram depois de confirmadas.",
+    "1 tentativa em conflito ficou de fora. Confira o painel de sincronização.",
+    "A sincronização está indisponível agora. A análise usa o último histórico confirmado da conta.",
+    "2 respostas incompletas ou em branco ficaram fora da taxa.", "1 resposta completa sem tema associado.",
+    "1 tentativa não pôde ser avaliada.", "1 tentativa com cópias divergentes ficou de fora."]) assert.ok(note.includes(expected), expected);
+  assert.match(text(render({ status: "no-history", totals: totals({ attempts: 0 }) })), /Histórico deste navegador, com até 20 conclusões por simulado\..*Explorar simulados/);
+  // Enquanto o motor carrega, o seletor usa o filtro da Jornada e cai em 30 dias quando ele é "Todo o histórico".
+  assert.match(attentionPanel({ status: "loading", period: null, filters: null, history: null, totals: null, topics: [] },
+    { certification, levels, filters: { mode: "all", difficulty: "all", type: "all", days: 7 } }), /<option value="7" selected>/);
+  assert.match(render({ status: "loading", period: null, filters: null, history: null }), /<option value="30" selected>/);
+});
