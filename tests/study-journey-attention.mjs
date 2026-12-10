@@ -58,7 +58,7 @@ test("#105: até cinco temas visíveis, o restante sob demanda, com taxa, denomi
   const [visible, rest] = html.split('id="study-journey-attention-more"');
   assert.equal(visible.match(/data-study-attention-topic=/g).length, 5);
   assert.equal(rest.match(/data-study-attention-topic=/g).length, 2);
-  assert.match(rest, /<summary>Ver mais 2 temas<\/summary>/);
+  assert.match(rest, /<summary id="study-journey-attention-more-toggle">Ver mais 2 temas<\/summary>/);
   assert.match(rest, /start="6"/);
   // 16/29 = 55,17%: a tela arredonda; a ordem vem do motor.
   assert.match(text(visible), /16 erros em 29 respostas completas \(55%\)/);
@@ -74,7 +74,38 @@ test("#105: até cinco temas visíveis, o restante sob demanda, com taxa, denomi
   assert.match(text(html), /Como a análise funciona/);
   assert.doesNotMatch(render({ status: "ready", topics: [topic("f:a", 3, 1)], totals: totals({ answered: 3, errors: 1 }) }), /Revisar meus erros|attention-more/);
   assert.match(render({ status: "ready", topics, totals: totals({ answered: 3 }) }, { expanded: true }),
-    /id="study-journey-attention-more" class="study-journey-disclosure" open>/);
+    /id="study-journey-attention-more" class="study-journey-disclosure" open>/);  // Ids estáveis para o render devolver o foco; cada bloco recolhível guarda o próprio estado.
+  assert.match(visible, /<a id="study-journey-attention-read-f:tema-0" [^>]*aria-label="Ler conteúdo: &lt;Tema &amp; 0&gt;"/);
+  assert.match(visible, /<a id="study-journey-attention-cards-f:tema-0" /);
+  assert.match(html, /<a id="study-journey-attention-improved-read-f:melhora" /);
+  assert.match(html, /<a id="study-journey-attention-review" /);
+  const all = render({ status: "ready", totals: totals({ answered: 40, errors: 20 }), topics: [...topics, improved] },
+    { expanded: true, improvedExpanded: true, methodExpanded: true });
+  for (const id of ["more", "improved", "method"]) assert.match(all, new RegExp(`id="study-journey-attention-${id}" class="study-journey-disclosure" open>`));
+  assert.doesNotMatch(html, / open>/);
+});
+
+test("#105 corretivo: durante simulado em modo exame, a seção mostra a leitura sem links de estudo", () => {
+  const topics = [topic("f:a", 3, 2)];
+  const improved = topic("f:melhora", 4, 1, { status: "improvement-observed", rank: null });
+  const html = render({ status: "ready", topics: [...topics, improved], totals: totals({ answered: 7, errors: 3 }) },
+    { reviewAvailable: true, flashcardCount: () => 3, examActive: true });
+  assert.doesNotMatch(html, /<a /);
+  assert.match(text(html), /2 erros em 3 respostas completas \(67%\)/);
+  assert.match(text(html), /Os links de estudo desta seção voltam quando o simulado em andamento terminar\./);
+  assert.doesNotMatch(render({ status: "no-history", totals: totals({}) }, { examActive: true }), /Explorar simulados/);
+  assert.doesNotMatch(render({ status: "ready", topics, totals: totals({ answered: 3, errors: 2 }) }, { reviewAvailable: true }), /voltam quando/);
+});
+
+test("#105 corretivo: a evolução observada fala só dos temas e conta os erros sem tema que ficaram de fora", () => {
+  const improved = topic("f:melhora", 5, 2, { status: "improvement-observed", rank: null });
+  const message = (values) => text(render({ status: "improvement-observed", topics: [improved], totals: totals(values) })
+    .match(/<p class="study-journey-empty"[^>]*>([\s\S]*?)<\/p>/)[1]);
+  const themed = "Nenhum tema tem erro em aberto neste período. Nos temas de “Evolução observada”, as questões erradas foram acertadas depois, na mesma questão.";
+  assert.equal(message({ answered: 5, errors: 2, unmappedErrors: 0 }), themed);
+  assert.equal(message({ answered: 6, errors: 3, unmapped: 1, unmappedErrors: 1 }), `${themed} 1 erro em questão sem tema associado continua fora desta leitura.`);
+  assert.equal(message({ answered: 8, errors: 4, unmapped: 3, unmappedErrors: 2 }), `${themed} 2 erros em questões sem tema associado continuam fora desta leitura.`);
+  assert.doesNotMatch(message({ answered: 6, errors: 3, unmappedErrors: 1 }), /^As questões erradas neste período/);
 });
 
 test("#105: período, filtros e cobertura do histórico ficam explícitos", () => {
