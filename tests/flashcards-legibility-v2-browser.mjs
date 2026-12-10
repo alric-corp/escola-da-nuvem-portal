@@ -120,7 +120,7 @@ function assertLegible(sample, width, label) {
   if (width === 320) assert.ok(sample.width >= 255, `${label}: ${sample.width} px úteis`);
 }
 
-for (const [width, fontSize] of [[320, 32], [390, 16], [390, 32]]) {
+for (const [width, fontSize] of [[320, 32], [360, 32], [390, 16], [390, 32], [414, 32]]) {
   test(`resposta de Amazon EC2 em ${width} × 844, Escuro e raiz de ${fontSize} px`, async (t) => {
     const session = await start(t, daily, width, fontSize);
     const { page } = session;
