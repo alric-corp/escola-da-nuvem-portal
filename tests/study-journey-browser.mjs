@@ -714,3 +714,173 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await page.goBack();
   await dashboard(page).getByText("0 de 28", { exact: true }).waitFor();
 });
+
+// #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,
+// e cada tema recebe duas questões, para que taxa, recorrência e evolução sejam conferidas independentemente do motor.
+async function attentionFixtures(now, { topics = 7, correctOnly = false } = {}) {
+  const { content, questions } = JSON.parse(await readFile(path.join(root, "data/aws-learning/learning-index.json"), "utf8"));
+  const chosen = [];
+  for (const exam of practiceExamsFor("clf-c02", "easy")) {
+    const byTopic = new Map();
+    for (const question of exam.questions.filter(({ correct }) => correct.length === 1)) {
+      const [primary = []] = questions[exam.bankId]?.[question.id] ?? [];
+      if (primary.length !== 1 || !content[primary[0]] || chosen.some(({ key }) => key === primary[0])) continue;
+      byTopic.set(primary[0], [...(byTopic.get(primary[0]) ?? []), question]);
+    }
+    for (const [key, [first, second]] of byTopic) {
+      if (second && chosen.length <= topics) chosen.push({ key, exam, title: content[key][0], path: content[key][2], first, second });
+    }
+  }
+  assert.equal(chosen.length, topics + 1, "os bancos sintéticos precisam de temas com duas questões");
+  const wrong = (question) => [question.options.find(({ id }) => !question.correct.includes(id)).id];
+  const attention = chosen.slice(0, topics), improved = chosen[topics];
+  // Em cada banco, A erra a primeira questão de cada tema e B erra as duas. Cada tema fica com 3 erros em 3 respostas,
+  // em 2 questões e 2 tentativas (recorrente). O tema de evolução erra e depois acerta a mesma questão.
+  const plans = new Map();
+  const plan = (exam) => plans.get(exam) ?? plans.set(exam, { a: [], b: [] }).get(exam);
+  for (const { exam, first, second } of attention) {
+    plan(exam).a.push([first, wrong(first)]);
+    plan(exam).b.push([first, wrong(first)], [second, wrong(second)]);
+  }
+  plan(improved.exam).a.push([improved.first, correctOnly ? improved.first.correct : wrong(improved.first)], [improved.second, improved.second.correct]);
+  plan(improved.exam).b.push([improved.first, improved.first.correct]);
+  const records = {};
+  for (const [exam, { a, b }] of plans) {
+    const model = freshPractice(exam.id);
+    for (const [entries, at] of [[a, now - 3 * 86_400_000], [b, now - 86_400_000]]) {
+      startPractice(model, { mode: "study", questionIds: entries.map(([question]) => question.id), shuffle: false }, at - 60_000);
+      for (const [question, answer] of entries) model.current.answers[question.id] = answer;
+      finishPractice(model, at);
+    }
+    records[practiceKey(learner.email, exam.id)] = model;
+  }
+  return { records, attention, improved };
+}
+
+const attentionRegion = (page) => page.getByRole("region", { name: "Temas que precisam de atenção" });
+
+test("#105: Temas que precisam de atenção mostra cinco temas, expande o restante e liga Biblioteca, Flashcards e Revisar meus erros", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  const { page } = await open(t, { records: example.records });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  const visible = region.locator(".study-journey-attention-list").first().locator(":scope > li");
+  await visible.first().waitFor();
+  assert.equal(await region.getAttribute("data-study-attention"), "ready");
+  assert.equal(await visible.count(), 5);
+  await region.getByText("Erros sobre respostas completas, pelo tema principal de cada questão.", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Período da análise").inputValue(), "30");
+  // Todos os temas têm 3 erros em 3 respostas e erros em aberto em 2 questões e 2 tentativas.
+  for (const row of await visible.all()) {
+    assert.equal(await row.locator(".study-journey-attention-rate").innerText(), "3 erros em 3 respostas completas (100%)");
+    await row.getByText(/^Em aberto: 2 questões, em 2 tentativas\. Último erro em \d{2}\/\d{2}\.$/).waitFor();
+    assert.match(await row.locator(".study-journey-action-kind").innerText(), /· Recorrente$/);
+  }
+  const more = region.locator("#study-journey-attention-more");
+  assert.equal(await more.locator("summary").innerText(), "Ver mais 2 temas");
+  assert.equal(await more.getAttribute("open"), null);
+  await more.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await more.locator("li").nth(1).waitFor();
+  assert.equal(await more.locator("ol").getAttribute("start"), "6");
+  // A ordem completa respeita o desempate por referência canônica: todos empatam em classe, taxa, tentativas, data e amostra.
+  const keys = await region.locator("[data-study-attention-topic]").evaluateAll((rows) => rows.map((row) => row.dataset.studyAttentionTopic));
+  assert.deepEqual(keys, example.attention.map(({ key }) => key).sort());
+  // Evolução: o tema que errou e depois acertou a mesma questão sai das prioridades e aparece em separado.
+  assert.equal(await region.locator(`[data-study-attention-topic="${example.improved.key}"]`).count(), 0);
+  await region.getByText("Evolução observada (1 tema)", { exact: true }).click();
+  const improvedRow = region.locator(`[data-study-attention-improved="${example.improved.key}"]`);
+  await improvedRow.getByText("1 erro em 3 respostas completas (33%). Todas as questões erradas foram acertadas depois.", { exact: true }).waitFor();
+  // Links reais: Biblioteca do tema, Flashcards relacionados e o fluxo existente de Revisar meus erros.
+  const [first] = [...example.attention].sort((a, b) => (a.key < b.key ? -1 : 1));
+  const firstRow = region.locator(`[data-study-attention-topic="${first.key}"]`);
+  assert.equal(await firstRow.getByRole("link", { name: `Ler conteúdo: ${first.title}` }).getAttribute("data-aws-library-path"), first.path);
+  const cards = firstRow.getByRole("link", { name: new RegExp(`^Flashcards de ${first.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, \\d+ cart`) });
+  assert.equal(await cards.getAttribute("data-aws-library-path"), `clf-c02/flashcards/relacionados/${first.key}`);
+  const review = region.getByRole("link", { name: "Revisar meus erros", exact: true });
+  assert.equal(await review.getAttribute("data-practice-route"), "clf-c02/revisar-erros");
+  await region.getByRole("heading", { name: "Temas que precisam de atenção" }).evaluate((title) => title.scrollIntoView({ block: "start" }));
+  await capture(page, "jornada-atencao-desktop-claro");
+  // A expansão sobrevive a um novo render; o filtro de período é o mesmo do histórico e mantém o foco.
+  await page.getByLabel("Período da análise").focus();
+  await page.getByLabel("Período da análise").selectOption("7");
+  assert.ok(await hasLabelFocus(page, "Período da análise"));
+  assert.equal(await more.getAttribute("open"), "");
+  await openEvidence(page);
+  assert.equal(await page.getByLabel("Período", { exact: true }).inputValue(), "7");
+  await page.getByLabel("Modo", { exact: true }).selectOption("exam");
+  await region.getByText("Filtros do histórico: Modo exame. Erros sobre respostas completas, pelo tema principal de cada questão.", { exact: true }).waitFor();
+  await region.getByText(/^Nenhuma tentativa concluída neste período e nestes filtros/).waitFor();
+  assert.equal(await region.getAttribute("data-study-attention"), "no-history");
+  await page.getByLabel("Modo", { exact: true }).selectOption("all");
+  await cards.click();
+  await page.getByRole("heading", { name: "Cartões relacionados" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), `clf-c02/flashcards/relacionados/${first.key}`);
+  await page.goBack();
+  await firstRow.getByRole("link", { name: `Ler conteúdo: ${first.title}` }).click();
+  await page.locator(".aws-library-page h1").waitFor();
+  await page.goBack();
+  await region.getByRole("link", { name: "Revisar meus erros", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get("simulados") === "clf-c02/revisar-erros");
+  await page.locator("main h1").waitFor();
+});
+
+test("#105: estados sem histórico, amostra pequena, sem erros e motor indisponível não viram zero desempenho", async (t) => {
+  const now = Date.now();
+  const exam = practiceExamsFor("clf-c02", "easy")[0];
+  const single = exam.questions.filter(({ correct }) => correct.length === 1);
+  const withAnswers = (entries) => {
+    const model = freshPractice(exam.id);
+    startPractice(model, { mode: "study", questionIds: entries.map(([q]) => q.id), shuffle: false }, now - 120_000);
+    for (const [question, answer] of entries) model.current.answers[question.id] = answer;
+    finishPractice(model, now - 60_000);
+    return { [practiceKey(learner.email, exam.id)]: model };
+  };
+  const wrong = (question) => [question.options.find(({ id }) => !question.correct.includes(id)).id];
+  const cases = [
+    [{}, "no-history", /^Nenhuma tentativa concluída neste período/],
+    [withAnswers([[single[0], wrong(single[0])]]), "insufficient-sample", /^Ainda há poucas respostas por tema/],
+    // Sem erros, mas sem amostra suficiente em nenhum tema: o zero aparece com o denominador e a ressalva.
+    [withAnswers(single.slice(0, 4).map((question) => [question, question.correct])), "insufficient-sample",
+      /^Nenhum erro nas 4 respostas completas deste período\. Ainda há poucas respostas por tema/],
+    [(await attentionFixtures(now, { topics: 0, correctOnly: true })).records, "no-errors", /^Nenhum erro nas 3 respostas completas deste período\.$/],
+  ];
+  for (const [records, status, message] of cases) {
+    const { page } = await open(t, { records });
+    await page.goto(journey());
+    const region = attentionRegion(page);
+    await page.waitForFunction((value) => document.querySelector("[data-study-attention]")?.dataset.studyAttention === value, status);
+    await region.getByText(message).waitFor();
+    assert.equal(await region.locator("[data-study-attention-topic]").count(), 0);
+    assert.equal(await region.getByText(/\b0%/).count(), 0);
+  }
+  const { page } = await open(t, { records: withAnswers([[single[0], wrong(single[0])]]) });
+  await page.route("**/learning-analytics.js", (route) => route.abort());
+  await page.goto(journey());
+  await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "unavailable");
+  await attentionRegion(page).getByText(/^A análise está indisponível agora\. Isso não indica desempenho/).waitFor();
+  await plan(page).waitFor();
+});
+
+test("#105: a seção cabe em 390 e 320 px, nos dois temas e com texto a 200%, e funciona por toque", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  for (const [width, zoom, scheme] of [[390, 1, "light"], [320, 2, "dark"]]) {
+    const { page } = await open(t, { records: example.records, width, height: 900, zoom, scheme, hasTouch: true });
+    await page.goto(journey());
+    const region = attentionRegion(page);
+    await region.locator("[data-study-attention-topic]").first().waitFor();
+    assert.ok(await fits(page));
+    const overflow = await region.evaluate((section) => [...section.querySelectorAll("*")]
+      .filter((node) => node.getBoundingClientRect().right > innerWidth + 1).map((node) => node.className || node.tagName));
+    assert.deepEqual(overflow, []);
+    const summary = region.locator("#study-journey-attention-more summary");
+    await summary.scrollIntoViewIfNeeded();
+    const box = await summary.boundingBox();
+    assert.ok(box.height >= 44, `alvo de toque com ${box.height}px`);
+    await summary.tap();
+    assert.equal(await region.locator("#study-journey-attention-more").getAttribute("open"), "");
+    assert.ok(await fits(page));
+    await region.getByRole("heading", { name: "Temas que precisam de atenção" }).evaluate((title) => title.scrollIntoView({ block: "start" }));
+    await capture(page, `jornada-atencao-${width}-${scheme}${zoom > 1 ? "-200" : ""}`);
+  }
+});
