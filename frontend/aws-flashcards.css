@@ -222,6 +222,10 @@
 .flashcard-rating-guidance { font-size: var(--type-body-small); font-weight: 400; }
 .flashcard-rate small { font-size: var(--type-compact); font-weight: 400; }
 .flashcards-summary > div { grid-template-rows: 1fr auto; }
+@container flash-session (max-width: max(320px, 20rem)) {
+  /* O limite acompanha a ampliação do texto para preservar a largura útil sem reduzir a fonte. */
+  :is(.flashcard-surface, .flashcard-answer) { padding-inline: min(var(--space-1), 2cqi); }
+}
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
 }
