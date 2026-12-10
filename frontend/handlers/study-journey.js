@@ -107,7 +107,28 @@ export function libraryProgress() {
   };
 }
 
+// #105: foco dentro de "Temas que precisam de atenção" antes do render. Se o destino sumir ou ficar recolhido, o foco
+// vai ao resumo do bloco que o continha ou ao seletor de período, em vez de cair no body.
+let attentionFocus = null;
+
+function keepAttentionFocus() {
+  const focused = document.activeElement;
+  attentionFocus = focused?.id && focused.closest(".study-journey-attention")
+    ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id } : null;
+}
+
+function restoreAttentionFocus() {
+  const kept = attentionFocus;
+  attentionFocus = null;
+  if (!kept || !active() || (document.activeElement && document.activeElement !== document.body)) return;
+  const target = document.getElementById(kept.id);
+  if (target?.checkVisibility()) return;
+  const toggle = kept.toggle && document.getElementById(kept.toggle);
+  (toggle?.checkVisibility() ? toggle : $("#study-journey-filter-attention-days"))?.focus({ preventScroll: true });
+}
+
 export function content() {
+  keepAttentionFocus();
   const current = context();
   if (!current || !panel.module) return `<div class="study-journey">
     ${heading("CLF-C02", "Minha jornada de estudos", "")}
@@ -160,6 +181,8 @@ export function content() {
     evidenceExpanded: $("#study-journey-evidence")?.open,
     historyExpanded: $("#study-journey-attempt-history")?.open,
     attentionExpanded: $("#study-journey-attention-more")?.open,
+    attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
+    attentionMethodExpanded: $("#study-journey-attention-method")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
   });
 }
@@ -186,6 +209,7 @@ function paintReading(slot, current) {
 }
 
 export function syncDom() {
+  restoreAttentionFocus();
   if (active() && account?.draft) {
     const form = $("#study-journey-goals");
     if (form) for (const [name, value] of Object.entries(account.draft)) {
