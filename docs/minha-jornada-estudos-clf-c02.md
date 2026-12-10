@@ -58,6 +58,8 @@ O motor de **Temas que precisam de atenção** agrega as conclusões dos simulad
 
 O motor deduplica pela identidade da tentativa dentro do simulado e usa a maior revisão confirmada. Uma revisão terminal descartada prevalece sobre uma anterior. Sem versão explícita, uma tentativa legada só é associada ao banco original cujo ID coincide com o do simulado. Filtros de dificuldade e tipo podem excluir versões cujo metadado não esteja disponível. O atalho **Revisar meus erros** mantém sua regra e fluxo próprios.
 
+O motor carrega separadamente do painel. Enquanto seu módulo está carregando ou indisponível, o modelo conserva `status` e `topics: []`, com período, filtros efetivos, histórico, índice e totais em `null`. Uma lista de questões inválida entra como tentativa sem avaliação. A contagem de questões nesse estado inclui somente os IDs conhecidos.
+
 O contrato atual de tentativa fixa um simulado e uma versão desde a criação. A #106 pode usar as identidades retornadas para planejar seleção de questões, após a decisão arquitetural sobre persistência multibanco. A #107 pode fixar seu ranking com o intervalo do mês e calcular observações posteriores em recorte separado.
 
 ## Persistência e evolução

@@ -227,6 +227,30 @@ test("histórico vazio, índice ausente, falta de vínculos, zero erros e amostr
   assert.equal(noHistory.totals, null);
 });
 
+test("uma lista malformada nunca interrompe a análise ou a avaliação de réplicas", () => {
+  const broken = item("malformed-cache", a, day(3), {}, { questionIds: 2, syncVersion: 1, unscorable: true });
+  const good = item("good-cache", b, day(2), { 1: ["a"] }, { syncVersion: 1 });
+  const result = analyze([broken, good]);
+  assert.equal(result.totals.correct, 1);
+  assert.equal(result.totals.unscorableAttempts, 1);
+  assert.deepEqual(result, analyze([broken, good, structuredClone(broken)]));
+  const incompatible = { ...broken, questionIds: [1], answers: { 1: ["a"] }, unscorable: false };
+  const conflicting = analyze([broken, good, incompatible]);
+  assert.equal(conflicting.totals.correct, 1);
+  assert.equal(conflicting.totals.conflictingAttempts, 1);
+  assert.deepEqual(conflicting, analyze([incompatible, good, broken]));
+});
+
+test("cópias da mesma revisão com resultados incompatíveis são independentes da ordem", () => {
+  const graded = item("graded", a, day(3), { 1: ["a"] }, { syncVersion: 2,
+    remoteResult: { total: 1, incorrect: 1, wrongIds: [1] } });
+  const invalidGrade = { ...graded, remoteResult: { ...graded.remoteResult, total: 2 } };
+  const result = analyze([graded, invalidGrade]);
+  assert.equal(result.totals.conflictingAttempts, 1);
+  assert.equal(result.totals.answered, 0);
+  assert.deepEqual(result, analyze([invalidGrade, graded]));
+});
+
 test("adaptador usa somente resultados confirmados da conta e preserva lacunas de versão e paginação", () => {
   const exam = practiceExamsFor("clf-c02")[0];
   const model = freshPractice(exam.id);
@@ -237,22 +261,24 @@ test("adaptador usa somente resultados confirmados da conta e preserva lacunas d
   const record = { kind: "attempt", id: model.current.id, version: 1,
     data: { ...importPracticeData(model.current), status: "completed", result: practiceResult(model.current) } };
   const unavailableBank = { ...record, id: "old-version", data: { ...record.data, bankVersion: "unknown-version" } };
+  const malformed = { ...record, id: "broken-cache", data: { ...record.data, questionIds: 2 } };
   const settings = { ownerId: "fixture-a", certificationId: "clf-c02", models: new Map([[exam.id, model]]) };
   const sync = {
     ownerId: settings.ownerId, certification: settings.certificationId, status: () => "conflict", hasLoaded: () => true,
     pending: () => [{ status: "pending" }, { status: "conflict" }],
-    records: () => [record, record, unavailableBank],
+    records: () => [record, record, unavailableBank, malformed],
   };
   const scoped = readLearningAnalyticsHistory({ ...settings, sync });
-  assert.equal(scoped.attempts.length, 3);
+  assert.equal(scoped.attempts.length, 4);
   assert.equal(scoped.pending, 1);
   assert.equal(scoped.conflicts, 1);
   assert.equal(scoped.attempts[0].syncVersion, 1);
   assert.equal(scoped.attempts[2].unscorable, true);
   const totals = analyze([], { history: scoped, exams: [exam] }).totals;
-  assert.equal(totals.attempts, 2);
+  assert.equal(totals.attempts, 3);
   assert.equal(totals.correct, 1);
-  assert.equal(totals.unscorableAttempts, 1);
+  assert.equal(totals.unscorableAttempts, 2);
+  assert.equal(totals.unscorable, 1);
   const loading = readLearningAnalyticsHistory({ ...settings, sync: { ...sync, hasLoaded: () => false } });
   assert.equal(loading.status, "loading");
   assert.deepEqual(loading.attempts, []);

@@ -8,6 +8,9 @@ const bankVersionOf = (attempt) => attempt.bankVersion ?? attempt.examId;
 const attemptStatus = (attempt) => attempt.status ?? (attempt.timedOut ? "expired" : "completed");
 const isTerminalResult = (attempt) => ["completed", "expired"].includes(attemptStatus(attempt)) &&
   Number.isSafeInteger(attempt.completedAt) && attempt.completedAt > 0;
+const isQuestionId = (id) => Number.isSafeInteger(id) && id > 0;
+const questionIds = (attempt) => Array.isArray(attempt.questionIds) ? attempt.questionIds.filter(isQuestionId) : [];
+const selection = (attempt, id) => attempt.answers?.[id] ?? [];
 
 export function readLearningAnalyticsHistory({ ownerId, certificationId, models, sync, localAvailable = true }) {
   if (!ownerId || (sync && (sync.ownerId !== ownerId || sync.certification !== certificationId))) {
@@ -23,7 +26,7 @@ export function readLearningAnalyticsHistory({ ownerId, certificationId, models,
   const ready = sync.hasLoaded("attempt");
   const unavailable = ["offline", "unavailable"].includes(syncStatus) || sync.issues?.().access;
   const attempts = ready ? sync.records("attempt").flatMap((record) => {
-    const { id, version: syncVersion, data } = record;
+    const { id, version: syncVersion, data } = record ?? {};
     if (!data || !Number.isSafeInteger(syncVersion) || syncVersion < 1) return [];
     const { examId, bankVersion, status, mode, completedAt, questionIds } = data;
     // Uma versão sem banco disponível ainda informa o alcance do histórico. Suas respostas não entram no cálculo.
@@ -56,10 +59,15 @@ function withinPeriod(attempt, { from, until }, now) {
 }
 
 function resultSignature(attempt) {
-  const ids = [...new Set(attempt.questionIds ?? [])].sort((a, b) => a - b);
-  return keyFor(bankVersionOf(attempt), attemptStatus(attempt), attempt.mode, attempt.completedAt, attempt.unscorable ?? false,
-    ids.map((id) => [id, [...(attempt.answers?.[id] ?? [])].sort()]),
-    [...(attempt.remoteResult?.wrongIds ?? [])].sort((a, b) => a - b));
+  const unique = new Set(questionIds(attempt));
+  const ids = [...unique].sort((a, b) => a - b);
+  const remoteErrors = errorIds(attempt, unique);
+  const answers = ids.map((id) => {
+    const options = selection(attempt, id);
+    return [id, Array.isArray(options) ? [...options].sort() : null];
+  });
+  return keyFor(bankVersionOf(attempt), attemptStatus(attempt), attempt.mode, attempt.completedAt, canReadAnswers(attempt),
+    answers, remoteErrors ? [...remoteErrors].sort((a, b) => a - b) : null);
 }
 
 function newestByAttempt(attempts) {
@@ -79,7 +87,7 @@ function newestByAttempt(attempts) {
 }
 
 function scoredAnswer(attempt, question, remoteErrors) {
-  const answers = attempt.answers?.[question.id] ?? [];
+  const answers = selection(attempt, question.id);
   if (!Array.isArray(answers)) return "unscorable";
   if (!answers.length) return "omitted";
   if (answers.length > question.correct.length || new Set(answers).size !== answers.length ||
@@ -206,8 +214,13 @@ function analysisStatus(totals, topics, indexStatus) {
   return totals.errors ? "no-mapped-errors" : "no-errors";
 }
 
+function canReadAnswers(attempt) {
+  return !attempt.unscorable && Array.isArray(attempt.questionIds) && attempt.questionIds.length > 0 &&
+    attempt.questionIds.every(isQuestionId);
+}
+
 function attemptType(attempt, version) {
-  if (!version || attempt.unscorable || !Array.isArray(attempt.questionIds)) return "unknown";
+  if (!version || !canReadAnswers(attempt)) return "unknown";
   const ids = new Set(attempt.questionIds);
   if (!ids.size || ids.size !== attempt.questionIds.length ||
       !attempt.questionIds.every((id) => version.questions.has(id))) return "unknown";
@@ -249,9 +262,9 @@ export function buildLearningAnalytics({ history, exams, learning, filters = {},
     if (attemptStatus(attempt) === "expired") totals.expiredAttempts++;
     const bankVersion = bankVersionOf(attempt);
     const version = versions.get(keyFor(attempt.examId, bankVersion));
-    if (!version || attempt.unscorable || !Array.isArray(attempt.questionIds)) {
+    if (!version || !canReadAnswers(attempt)) {
       totals.unscorableAttempts++;
-      totals.unscorable += new Set(attempt.questionIds ?? []).size;
+      totals.unscorable += new Set(questionIds(attempt)).size;
       continue;
     }
     summarizeAttempt(attempt, key, bankVersion, version.questions, primaryReferences, totals, topics);
