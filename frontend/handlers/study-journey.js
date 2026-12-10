@@ -15,6 +15,7 @@ const panel = { load: async () => {
   const [data, resources] = await Promise.all([import("../study-journey.js"), import("../study-journey-resources.js")]);
   return { ...data, ...resources };
 } };
+const analytics = { load: () => import("../learning-analytics.js") };
 let account;
 let render, cachedFlashcards, learningForJourney, refreshLibrary;
 
@@ -29,6 +30,10 @@ const allowed = () => !!state.me && !state.studentView && !state.classReport;
 const browserStorage = (key) => {
   try { return window[key]; } catch { return null; }
 };
+
+function localHistoryAvailable() {
+  try { return demo || window.localStorage.length >= 0; } catch { return false; }
+}
 
 function context() {
   if (!allowed() || !reader.module) return null;
@@ -60,7 +65,7 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else {
+    else if (entry !== analytics) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -70,6 +75,7 @@ async function load(entry) {
 export function loadPanel() {
   load(reader);
   load(panel);
+  load(analytics);
 }
 
 const active = () => allowed() && state.view === "study-journey";
@@ -131,13 +137,22 @@ export function content() {
   const { readingLoaded, readingStatus } = readingAvailability(current);
   const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
     (readingLoaded && current.sync.hasLoaded("favorite"));
+  const analyticsHistory = analytics.module?.readLearningAnalyticsHistory({
+    ownerId: current.owner, certificationId, models, sync: current.sync, localAvailable: Boolean(current.sync) || localHistoryAvailable(),
+  });
+  current.attemptSyncStatus = analyticsHistory?.syncStatus;
+  const learning = hasHistory || analyticsHistory?.attempts.some(({ completedAt }) => completedAt) ? learningForJourney() : undefined;
+  const exams = practiceExamsFor(certificationId);
   const model = panel.module.buildStudyJourney({
-    certification: practiceCertificationById(certificationId),
-    exams: practiceExamsFor(certificationId), levels: practiceLevels, models,
-    content: panel.module.journeyContent, learning: hasHistory ? learningForJourney() : null,
+    certification: practiceCertificationById(certificationId), exams, levels: practiceLevels, models,
+    content: panel.module.journeyContent, learning,
     flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown, readingLoaded,
     practiceModes: true, synced: !!current.sync,
   });
+  model.analytics = analyticsHistory
+    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now })
+    : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
+      totals: null, topics: [] };
   return reader.module.studyJourneyPage(model, {
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
@@ -271,7 +286,10 @@ export function syncChanged() {
 export function readingStatusChanged() {
   if (!active() && state.view !== "aws-library") return;
   const current = context();
-  if (!current?.sync || current.sync.hasLoaded("reading") || current.readingStatus === current.sync.status()) return;
+  if (!current?.sync) return;
+  const status = current.sync.status();
+  if (active() && analytics.module && current.attemptSyncStatus !== status) return refresh();
+  if (current.sync.hasLoaded("reading") || current.readingStatus === status) return;
   readingAvailability(current);
   if (active()) refresh();
   else refreshLibrary?.();

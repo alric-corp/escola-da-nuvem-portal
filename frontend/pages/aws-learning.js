@@ -29,7 +29,7 @@ function renderPracticeFlashcards(certificationId, refs, label) {
 
 export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
 export const relatedQuestionCount = (ref) => learning.relatedExams(ref).reduce((total, { count }) => total + count, 0);
-export const studyLearning = { reviewPlan: learning.reviewPlan };
+export const studyLearning = { reviewPlan: learning.reviewPlan, primaryReferences: learning.primaryReferences };
 
 function typeLabel(item) {
   return `<span class="learning-type" data-learning-type="${e(item.key[0])}">${icon(item.icon, 15)}${e(item.label)}</span>`;

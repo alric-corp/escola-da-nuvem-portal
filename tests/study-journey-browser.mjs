@@ -164,6 +164,22 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
 });
 
+test("falha ao carregar o motor de analytics conserva a Jornada e o histórico existente", async (t) => {
+  const { page } = await open(t, { records: fixtures(Date.now()).records });
+  let blocked = false;
+  await page.route("**/learning-analytics.js", (route) => {
+    blocked = true;
+    return route.abort();
+  });
+  await page.goto(journey());
+  await plan(page).waitFor({ timeout: 4000 });
+  await openEvidence(page);
+  await score(page, "study").waitFor({ timeout: 4000 });
+  assert.match(await score(page, "study").innerText(), /33%.*1 de 3 ques/);
+  assert.equal(blocked, true);
+  assert.equal(await page.getByText(/A jornada está indisponível/).count(), 0);
+});
+
 test("o primeiro acesso cabe em 320 px com texto a 200% e deixa começar por teclado", async (t) => {
   const { page } = await open(t, { width: 320, height: 640, zoom: 2, scheme: "dark" });
   await page.goto(origin + prefix);
