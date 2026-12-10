@@ -59,11 +59,11 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **226 cartões** e **549 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 28 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
+O baralho tem **231 cartões** e **559 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 28 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
 
 | Domínio | Cartões |
 | --- | ---: |
-| Conceitos da nuvem | 22 |
+| Conceitos da nuvem | 27 |
 | Segurança e conformidade | 50 |
 | Tecnologia e serviços da nuvem | 130 |
 | Cobrança, preços e suporte | 24 |
@@ -82,7 +82,7 @@ O baralho tem **226 cartões** e **549 associações**. A matriz cobre 111 ficha
 | Integração de aplicações | 10 |
 | Analytics | 8 |
 | Machine Learning e IA | 11 |
-| Migração e transferência | 8 |
+| Migração e transferência | 13 |
 | Ferramentas do desenvolvedor | 5 |
 | Frontend web e mobile | 1 |
 | Internet das Coisas (IoT) | 1 |
@@ -90,6 +90,12 @@ O baralho tem **226 cartões** e **549 associações**. A matriz cobre 111 ficha
 | Computação para usuário final | 3 |
 | Capacitação e suporte | 4 |
 | Conceitos transversais | 5 |
+
+### Padrão editorial das respostas de cenário
+
+Uma pergunta de cenário não termina no nome do serviço. A resposta traz o serviço ou conceito e o critério que o torna a escolha certa, em cerca de 12 palavras ("Amazon Macie: classifica o conteúdo de objetos S3 e localiza dados pessoais."). A pergunta descreve a necessidade sem repetir o nome da resposta. A explicação acrescenta, quando cabe, o motivo, o limite de uso ou o erro conceitual comum, como confundir CloudTrail (quem agiu) com Config (como a configuração mudou). Cada cartão trata uma ideia e herda a fonte oficial dos conteúdos canônicos (`s:`, `f:`, `c:`), com data de revisão no baralho.
+
+A revisão FC-7 (#118) reescreveu as respostas de 76 cenários que citavam só o nome, em 107 cenários e 231 cartões. IDs e versões permanecem os da baseline, porque o objetivo de cada cartão é o mesmo. Um teste fixa essa lista em `tests/flashcards-editorial-v2.mjs`.
 
 As [12 capturas de validação](images/flashcards-clf-c02/) usam uma conta e um histórico fictícios. Estes comandos atualizam as capturas.
 
