@@ -221,10 +221,8 @@ function canReadAnswers(attempt) {
 
 function attemptType(attempt, version) {
   if (!version || !canReadAnswers(attempt)) return "unknown";
-  const ids = new Set(attempt.questionIds);
-  if (!ids.size || ids.size !== attempt.questionIds.length ||
-      !attempt.questionIds.every((id) => version.questions.has(id))) return "unknown";
-  return ids.size === version.questions.size ? "complete" : "training";
+  if (!attempt.questionIds.every((id) => version.questions.has(id))) return "unknown";
+  return new Set(attempt.questionIds).size === version.questions.size ? "complete" : "training";
 }
 
 export function buildLearningAnalytics({ history, exams, learning, filters = {}, range, now = Date.now() }) {

@@ -84,6 +84,12 @@ test("revisões duplicadas cedem à confirmação mais nova; repetição legíti
   assert.equal(conflicting.totals.attempts, 2);
   assert.equal(conflicting.totals.conflictingAttempts, 1);
   assert.deepEqual(conflicting, analyze([contradictory, ...attempts].reverse()));
+
+  const repeatedId = { ...confirmed, questionIds: [1, 1] };
+  const options = { filters: { type: "training" } };
+  const training = analyze([confirmed, repeatedId], options);
+  assert.equal(training.totals.answered, 1);
+  assert.deepEqual(analyze([repeatedId, confirmed], options), training);
 });
 
 test("melhora exige ordem temporal e o novo erro reabre o item sem apagar a melhora", () => {
