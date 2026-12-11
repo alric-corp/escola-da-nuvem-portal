@@ -6,7 +6,8 @@ import { buildFlashcards, flashMatrix } from "../scripts/build-flashcards.mjs";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { createLearningSync } from "../frontend/learning-sync.js";
 import {
-  cardsForMistakes, day, flashCardKey, flashStats, matchingFlashcards, minute, nextFlashReview, reviewSchedule, selectFlashcards,
+  cardsForMistakes, day, flashCardKey, flashSessionPlan, flashSessionSchema, flashStats, matchingFlashcards, minute,
+  nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards,
 } from "../frontend/aws-flashcards.js";
 import {
   createFlashStorage, flashReviewImports, flashStoragePrefix, mirrorConfirmedFlashReviews, restoreFlashReview, restoreFlashSession,
@@ -226,7 +227,7 @@ test("sessões são recuperadas na aba, validadas e rejeitam cartões de versõe
   const known = new Map([[queue[0], fixtureCard]]);
   const session = { schema: 1, id: "sessao-teste", focus: true, queue, outcomes: ["recalled"], finished: false };
   active.saveSession(session);
-  assert.deepEqual(createFlashStorage(options).loadSession(known), session);
+  assert.deepEqual(createFlashStorage(options).loadSession(known), { ...session, schema: flashSessionSchema, reentries: [] });
   assert.equal(createFlashStorage({ ...options, session: memoryStore() }).loadSession(known), null);
   assert.equal(createFlashStorage({ ...options, ownerId: "outro-uid" }).loadSession(known), null);
   assert.equal(createFlashStorage({ ...options, certificationId: "outro-exame" }).loadSession(known), null);
@@ -237,6 +238,72 @@ test("sessões são recuperadas na aba, validadas e rejeitam cartões de versõe
   assert.equal(restoreFlashSession(JSON.stringify({ ...session, outcomes: ["invalid"] }), known), null);
   active.saveSession(null);
   assert.equal(createFlashStorage(options).loadSession(known), null);
+});
+
+function replaySession(ratings, count) {
+  const queue = Array.from({ length: count }, (_, i) => `cartao-${i + 1}.v1`);
+  const session = { schema: flashSessionSchema, id: "reaprender", queue, outcomes: [], practice: [],
+    focus: true, finished: false, reentries: [] };
+  const visits = [];
+  for (const rating of ratings) {
+    const { next } = flashSessionPlan(session);
+    assert.ok(next, "a sessão encerrou antes do último caso esperado");
+    visits.push([queue.indexOf(next.key) + 1, next.attempt]);
+    recordFlashcardOutcome(session, next, rating);
+  }
+  return { session, visits, plan: flashSessionPlan(session) };
+}
+
+test("o retorno espera três cartões distintos e antecipa para o fim das filas curtas", () => {
+  const orders = [[1, 1], [1, 2, 1], [1, 2, 3, 1], [1, 2, 3, 4, 1], [1, 2, 3, 4, 1, 5]];
+  for (const [index, order] of orders.entries()) {
+    const { session, visits, plan } = replaySession(["missed", ...order.slice(1).map(() => "recalled")], index + 1);
+    assert.deepEqual(visits.map(([id]) => id), order);
+    assert.equal(session.outcomes.length, index + 1, "o retorno não duplica a primeira avaliação");
+    assert.equal(session.reentries[0].after, Math.min(index + 1, 4));
+    assert.deepEqual(plan, { next: null, remaining: 0, exhausted: 0 });
+  }
+});
+
+test("lembrança parcial mantém a reaprendizagem e só Lembrei recupera antes da cota", () => {
+  for (const [ratings, attempts, exhausted] of [
+    [["recalled"], [0], 0],
+    [["hard"], [0], 0],
+    [["missed", "recalled"], [0, 1], 0],
+    [["missed", "hard", "recalled"], [0, 1, 2], 0],
+    [["missed", "missed", "missed"], [0, 1, 2], 1],
+    [["missed", "hard", "hard"], [0, 1, 2], 1],
+  ]) {
+    const { visits, plan } = replaySession(ratings, 1);
+    assert.deepEqual(visits.map(([, attempt]) => attempt), attempts);
+    assert.deepEqual(plan, { next: null, remaining: 0, exhausted });
+  }
+});
+
+test("esquecer todos os cartões termina com no máximo três passagens por identidade", () => {
+  for (const count of [1, 2, 3, 4, 5, 30]) {
+    const { session, visits, plan } = replaySession(Array(count * 3).fill("missed"), count);
+    for (let id = 1; id <= count; id++) {
+      assert.deepEqual(visits.filter(([key]) => key === id).map(([, attempt]) => attempt), [0, 1, 2]);
+    }
+    assert.equal(session.outcomes.length, count);
+    assert.deepEqual(plan, { next: null, remaining: 0, exhausted: count });
+  }
+});
+
+test("sessão v2 recarrega os retornos e recusa a terceira reentrada, a identidade estranha e o retorno após recuperação", () => {
+  const { session } = replaySession(["missed", "hard"], 1);
+  const [key] = session.queue;
+  const known = new Map([[key, {}]]);
+  const restore = (value) => restoreFlashSession(JSON.stringify(value), known);
+  const restored = restore(session);
+  assert.deepEqual(restored, session);
+  assert.deepEqual(flashSessionPlan(restored).next, { key, attempt: 2 });
+  const [first] = session.reentries;
+  assert.equal(restore({ ...session, reentries: [first, first, first] }), null);
+  assert.equal(restore({ ...session, reentries: [{ ...first, key: "estranho.v1" }] }), null);
+  assert.equal(restore({ ...session, reentries: [{ ...first, rating: "recalled" }, first] }), null);
+  assert.equal(restore({ ...session, reentries: [{ ...first, after: 0 }] }), null);
 });
 
 test("storage corrompido ou indisponível mantém a sessão de estudo utilizável", async () => {
