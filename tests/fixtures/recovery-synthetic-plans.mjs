@@ -68,7 +68,7 @@ const expand = (id, focus) => {
       t.compare ? { kind: "compare", ref: t.compare, gap: null } : { kind: "compare", ref: null, gap: gap("no-reference") },
       { kind: "flashcards", ref: t.flash, gap: null },
       t.challenge ? { kind: "challenge", ref: t.challenge, gap: null } : { kind: "challenge", ref: null, gap: gap("no-challenge") },
-      { kind: "training", ref: "quick", gap: gap("no-theme-filter") },
+      { kind: "training", ref: "clf-c02/treino-rapido", gap: gap("no-theme-filter") },
     ],
   };
 };

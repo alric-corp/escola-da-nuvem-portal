@@ -146,3 +146,12 @@ test("CSS usa só variáveis de tema, sem cores fixas", () => {
   assert.doesNotMatch(css.replace(/\/\*.*?\*\//gsu, ""), /#[0-9a-f]{3,8}\b|rgb\(|hsl\(/iu);
   assert.match(css, /var\(--color-action\)/u);
 });
+
+test("lacuna sem treino por tema mantém o link do treino geral e o aviso", () => {
+  const withTraining = plan();
+  withTraining.topics[0].steps.push({ kind: "training", ref: "clf-c02/treino-rapido", gap: { code: "no-theme-filter" } });
+  const html = renderRecoveryTrack({ plan: withTraining });
+  const item = html.match(/<li [^>]*data-recovery-gap="no-theme-filter">.*?<\/li>/su)[0];
+  assert.match(item, /href="\?simulados=clf-c02%2Ftreino-rapido"/u);
+  assert.match(item, /Ainda não há treino filtrado por este tema\./u);
+});

@@ -46,7 +46,8 @@ test("passos de flashcards, desafio e treino apontam para rotas existentes e com
     }
     if (step.kind === "challenge") assert.equal(resolveAwsLibraryRoute(hit.path).challenge, step.ref);
     if (step.kind === "training") {
-      assert.equal(resolvePracticeRoute(hit.path).screen, { quick: "quick", review: "review" }[step.ref]);
+      assert.equal(resolvePracticeRoute(hit.path).screen, "quick");
+      assert.equal(hit.path, step.ref);
       assert.match(stepQuery(hit), /^\?simulados=/);
     } else assert.match(stepQuery(hit), /^\?biblioteca=/);
   }

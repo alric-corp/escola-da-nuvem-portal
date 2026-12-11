@@ -6,7 +6,7 @@ export const RECOVERY_SCHEMA_VERSION = 1;
 export const RECOVERY_CERTIFICATION = "clf-c02";
 export const STEP_KINDS = Object.freeze(["read", "compare", "flashcards", "challenge", "training"]);
 export const GAP_CODES = Object.freeze(["no-challenge", "no-theme-filter", "no-reference"]);
-export const LIMITS = Object.freeze({ topics: 12, steps: 8, title: 80, reason: 160, minutes: 240 });
+export const LIMITS = Object.freeze({ topics: 12, steps: 8, title: 80, reason: 280, minutes: 240 });
 
 const TOKEN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const PLAN_ID = /^plan-[a-z0-9-]{1,48}$/u;
@@ -43,6 +43,9 @@ function validateStep(step, path, errors) {
     if (typeof ref !== "string" || !REF[step.kind].test(ref)) errors.push(`${path}.ref: formato inválido`);
   } else if (!isObject(gap) || Object.keys(gap).join() !== "code" || !GAP_CODES.includes(gap.code)) {
     errors.push(`${path}.gap: deve ser null ou { code } conhecido`);
+  } else if (gap.code === "no-theme-filter") {
+    // Integração #165: a lacuna "sem treino por tema" acompanha o treino geral existente, que mantém sua rota.
+    if (step.kind !== "training" || typeof ref !== "string" || !REF.training.test(ref)) errors.push(`${path}.ref: lacuna no-theme-filter exige treino com rota válida`);
   } else if (ref !== null) errors.push(`${path}.ref: deve ser null quando há lacuna`);
 }
 

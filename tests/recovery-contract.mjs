@@ -104,7 +104,15 @@ test("lacuna é explícita: código conhecido e ref nula", () => {
   rejects((p) => { p.topics[0].steps[3].gap = { code: "no-challenge", note: "texto" }; });
   rejects((p) => { p.topics[0].steps[3].gap = "no-challenge"; });
   rejects((p) => { delete p.topics[0].steps[3].gap; });
-  for (const code of ["no-challenge", "no-theme-filter", "no-reference"]) {
+  for (const code of ["no-challenge", "no-reference"]) {
     assert.equal(errorsOf((p) => { p.topics[0].steps[3] = { kind: "challenge", ref: null, gap: { code } }; }).ok, true);
   }
+});
+
+test("no-theme-filter acompanha o treino geral: exige treino com rota, nunca outro tipo nem ref nula", () => {
+  const training = (ref, kind = "training") => (p) => { p.topics[0].steps[3] = { kind, ref, gap: { code: "no-theme-filter" } }; };
+  assert.equal(errorsOf(training("clf-c02/treino-rapido")).ok, true);
+  rejects(training(null));
+  rejects(training("clf-inventado!"));
+  rejects(training("clf-c02/treino-rapido", "challenge"));
 });
