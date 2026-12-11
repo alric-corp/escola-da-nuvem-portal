@@ -86,4 +86,86 @@ export const decisionScenarios = {
       },
     ],
   },
+  // #108: a resposta depende de onde a criptografia acontece, de quem controla a chave e do que está sendo protegido
+  // (o canal ou o objeto gravado). SSE-C e DSSE-KMS aparecem marcados como aprofundamento.
+  criptografia: {
+    title: "Pratique a escolha",
+    intro: "Escolha uma opção em cada cenário e depois verifique. A explicação só aparece depois da sua tentativa.",
+    empty: "Escolha uma opção antes de verificar.",
+    // Espaço sem quebra em "HTTPS (TLS)": o rótulo da opção não se divide em duas linhas a 320 px com texto a 200%.
+    labels: {
+      "client-side": "Client-Side Encryption", "sse-s3": "SSE-S3", "sse-kms": "SSE-KMS", "sse-c": "SSE-C",
+      "dsse-kms": "DSSE-KMS", tls: "HTTPS\u00a0(TLS)",
+    },
+    items: [
+      {
+        id: "sem-exigencia-de-chave",
+        situation: "Uma loja guarda no S3 as fotos públicas do catálogo. Não há exigência de controlar ou auditar a chave, e a equipe quer proteção em repouso sem configurar nada nem pagar a mais.",
+        options: ["sse-kms", "sse-s3", "dsse-kms"],
+        answer: "sse-s3",
+        explanation: "O SSE-S3 já é a criptografia padrão de todo objeto novo, sem custo adicional, e o S3 gerencia a chave.",
+        others: {
+          "sse-kms": "SSE-KMS acrescenta controle e auditoria da chave no KMS, com custo de requisições, sem que o cenário exija isso.",
+          "dsse-kms": "DSSE-KMS aplica duas camadas e tem o custo mais alto. Só se justifica quando uma norma exige várias camadas.",
+        },
+      },
+      {
+        id: "auditar-uso-da-chave",
+        situation: "Uma equipe financeira quer decidir quem pode usar a chave que protege os relatórios no S3 e consultar cada uso dessa chave no CloudTrail. A aplicação não deve cifrar os arquivos.",
+        options: ["sse-s3", "client-side", "sse-kms"],
+        answer: "sse-kms",
+        explanation: "Com SSE-KMS e uma chave gerenciada pelo cliente, a política da chave define quem pode usá-la, e o CloudTrail registra cada uso. O S3 continua cifrando o objeto.",
+        others: {
+          "sse-s3": "No SSE-S3, a chave é gerenciada pelo S3. Não há uma chave do cliente no KMS com política própria e registro de uso.",
+          "client-side": "Na criptografia do lado do cliente, a própria aplicação cifra os arquivos, o que o cenário quer evitar.",
+        },
+      },
+      {
+        id: "ilegivel-para-a-aws",
+        situation: "Um laboratório exige que os laudos já saiam cifrados dos próprios servidores. Nenhum serviço da AWS pode receber o conteúdo legível.",
+        options: ["client-side", "sse-kms", "sse-c"],
+        answer: "client-side",
+        explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio. O S3 recebe e guarda o objeto já cifrado e não participa da criptografia.",
+        others: {
+          "sse-kms": "No SSE-KMS, o S3 recebe o objeto legível, protegido apenas pelo TLS durante o envio, e cifra antes de gravar.",
+          "sse-c": "No SSE-C, o cliente fornece a chave, mas quem cifra é o S3. O objeto chega legível ao serviço, protegido apenas pelo TLS.",
+        },
+      },
+      {
+        id: "trafego-sem-tls",
+        situation: "Os objetos de um bucket já usam SSE-KMS. Uma auditoria descobre que um script antigo envia arquivos ao bucket por HTTP, sem criptografia na conexão.",
+        options: ["dsse-kms", "tls", "sse-s3"],
+        answer: "tls",
+        explanation: "Falta proteger o caminho. O script deve usar HTTPS, e a política do bucket pode negar toda requisição feita sem TLS.",
+        others: {
+          "dsse-kms": "DSSE-KMS acrescenta uma camada ao objeto gravado, mas não protege o tráfego entre o script e o S3.",
+          "sse-s3": "SSE-S3 também protege só o objeto gravado. A conexão continuaria sem criptografia.",
+        },
+      },
+      {
+        id: "norma-de-camadas",
+        situation: "Uma norma de conformidade exige que os dados em repouso no S3 recebam duas camadas de criptografia, com chaves gerenciadas na AWS.",
+        options: ["sse-kms", "client-side", "dsse-kms"],
+        answer: "dsse-kms",
+        deepen: true,
+        explanation: "O DSSE-KMS cifra os dados duas vezes: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3.",
+        others: {
+          "sse-kms": "No SSE-KMS, os dados recebem uma camada. A chave KMS protege a chave de dados, mas isso não é uma segunda camada sobre o objeto.",
+          "client-side": "A criptografia do lado do cliente aplica uma camada na aplicação, com a chave gerenciada pelo cliente.",
+        },
+      },
+      {
+        id: "chave-fora-da-aws",
+        situation: "A política de segurança exige que a chave fique no sistema da empresa e seja enviada em cada requisição. O S3 pode cifrar os objetos, mas não pode guardar a chave.",
+        options: ["sse-kms", "sse-c", "client-side"],
+        answer: "sse-c",
+        deepen: true,
+        explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Em novos buckets de uso geral, o SSE-C precisa ser habilitado explicitamente.",
+        others: {
+          "sse-kms": "No SSE-KMS, a chave fica no AWS KMS, contra a exigência da política.",
+          "client-side": "Na criptografia do lado do cliente, a chave também fica com a empresa, mas é a aplicação que cifra, e o cenário pede que o S3 cifre.",
+        },
+      },
+    ],
+  },
 };
