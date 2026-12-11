@@ -658,3 +658,121 @@ test("7 Rs: o Comparador oferece as sete estratégias, mantém a seleção inici
   assert.equal(await page.getByLabel("Repurchase").getAttribute("aria-disabled"), "true");
   assert.match(await page.locator("#aws-compare-selection").textContent(), /Centenas de máquinas virtuais/);
 });
+
+// #108 · Criptografia do S3: exploração dos cinco métodos e cenários de escolha em f:criptografia.
+const cryptoViews = [{ width: 1440, height: 900 }, { width: 1440, height: 900, colorScheme: "dark" },
+  { width: 390, height: 844, hasTouch: true }, { width: 320, height: 844 }, { width: 320, height: 844, colorScheme: "dark", zoom: 2 }];
+const cryptoMethods = { "client-side": 1, "sse-s3": 1, "sse-kms": 1, "sse-c": 1, "dsse-kms": 2 };
+// Palavras partidas entre linhas, a partir de um nó visível (a quebra logo depois de um hífen da palavra é normal).
+const cryptoSplitWords = (locator) => locator.evaluate((root) => {
+  const split = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement.checkVisibility()) continue;
+    for (const match of node.data.matchAll(/[^\s-]+/g)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      if (new Set(rects.map((rect) => Math.round(rect.top))).size > 1) split.push(match[0]);
+    }
+  }
+  return split;
+});
+
+test("#108: trânsito e repouso, os cinco métodos e a comparação cabem de 1440 a 320 px com texto a 200%, nos dois temas", async (t) => {
+  for (const options of cryptoViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/fundamentos/criptografia"));
+    const explore = page.locator("section", { has: page.locator("#aws-library-foundation-explore") });
+    await explore.waitFor();
+    await zoomed(page, options.zoom);
+    const label = `${options.width} px ${options.colorScheme ?? "light"}${options.zoom ? " 200%" : ""}`;
+    // O índice da ficha leva à nova seção, logo depois do exemplo e antes da prática.
+    assert.deepEqual((await page.locator(".aws-library-reading-index a, .aws-library-index-compact a").allTextContents())
+      .map((text) => text.trim()).filter((text) => ["Veja o exemplo", "Explore os métodos", "Pratique a escolha"].includes(text)).slice(0, 3),
+    ["Veja o exemplo", "Explore os métodos", "Pratique a escolha"], label);
+    // Trânsito e repouso: dois percursos com texto e a nota sobre endpoints de website.
+    assert.deepEqual(await explore.locator(".aws-crypto-layer h3").allTextContents(), ["Em trânsito", "Em repouso"]);
+    assert.match(await explore.locator(".aws-crypto-notes").textContent(), /website estático do S3 não aceitam HTTPS/);
+    // SSE-S3 vem marcado e só o painel escolhido aparece.
+    const visible = () => explore.locator(".aws-crypto-panel").evaluateAll((panels) => panels.filter((panel) => panel.checkVisibility()).map((panel) => panel.dataset.method));
+    assert.ok(await explore.getByRole("radio", { name: "SSE-S3" }).isChecked(), label);
+    assert.deepEqual(await visible(), ["sse-s3"], label);
+    for (const [method, layers] of Object.entries(cryptoMethods)) {
+      const radio = explore.locator(`input[name=aws-crypto-method][value=${method}]`);
+      if (options.hasTouch) await explore.locator(`.aws-crypto-options label:has(input[value=${method}])`).tap(); else await radio.check();
+      assert.deepEqual(await visible(), [method], `${label} ${method}`);
+      const panel = explore.locator(`.aws-crypto-panel[data-method=${method}]`);
+      assert.equal(await panel.locator(".aws-crypto-count").getAttribute("data-layers"), String(layers));
+      assert.equal(await panel.locator(".aws-crypto-stack > span").count(), layers);
+      assert.equal(await panel.locator(".aws-library-flow-detail > li").count(), 3, `${method}: etapas em texto`);
+      assert.deepEqual(await cryptoSplitWords(panel), [], `${label} ${method}: palavras partidas`);
+      assert.ok(await fits(page), `${label} ${method}: rolagem horizontal`);
+    }
+    // A comparação fica recolhida no aprofundamento e traz os cinco métodos.
+    const compare = explore.locator("details.aws-crypto-compare");
+    assert.equal(await compare.evaluate((node) => node.open), false);
+    await compare.locator("summary").click();
+    assert.deepEqual(await compare.locator("tbody th").allTextContents(), ["Client-Side Encryption", "SSE-S3", "SSE-KMS", "SSE-C", "DSSE-KMS"]);
+    assert.deepEqual(await cryptoSplitWords(explore.locator(".aws-crypto-layers")), [], `${label}: trânsito e repouso`);
+    assert.deepEqual(await cryptoSplitWords(explore.locator(".aws-crypto-responsibilities")), [], `${label}: responsabilidades`);
+    assert.ok(await fits(page), `${label}: rolagem horizontal com a comparação aberta`);
+  }
+});
+
+test("#108: o seletor de métodos funciona pelo teclado, com foco visível e o painel acompanhando a escolha", async (t) => {
+  const page = await open(t, { width: 390, height: 844 });
+  await page.goto(libraryUrl("clf-c02/fundamentos/criptografia"));
+  const picker = page.locator(".aws-crypto-picker");
+  await picker.waitFor();
+  await picker.getByRole("radio", { name: "SSE-S3" }).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "sse-kms");
+  assert.ok(await page.locator(".aws-crypto-panel[data-method=sse-kms]").isVisible());
+  assert.equal(await page.locator(".aws-crypto-panel[data-method=sse-s3]").isVisible(), false);
+  const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+  assert.notEqual(outline, "none", "foco visível no rádio");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  assert.ok(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").isVisible());
+  assert.match(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").textContent(), /2 camadas de criptografia sobre os dados/);
+  assert.match(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").textContent(), /chave AES-256 separada, gerenciada pelo S3/);
+});
+
+test("#108: os cenários de criptografia só revelam a resposta depois da tentativa, por clique, toque e teclado", async (t) => {
+  for (const options of migrationViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl("clf-c02/fundamentos/criptografia"));
+    const scenarios = page.locator(".aws-decision");
+    await scenarios.first().waitFor();
+    await zoomed(page, options.zoom);
+    assert.equal(await scenarios.count(), 6);
+    assert.deepEqual([...new Set(await page.locator(".aws-decision-feedback").allTextContents())], [""]);
+    assert.doesNotMatch(await page.locator("#aws-library-foundation-practice").locator("..").textContent(), /A resposta é|Correto\.|Ainda não\./);
+    // SSE-C e DSSE-KMS aparecem como aprofundamento.
+    assert.deepEqual(await page.locator(".aws-decision-count").allTextContents(), ["Cenário 1 de 6", "Cenário 2 de 6", "Cenário 3 de 6",
+      "Cenário 4 de 6", "Cenário 5 de 6 · Aprofundamento", "Cenário 6 de 6 · Aprofundamento"]);
+    const scenario = scenarios.nth(3);
+    const feedback = scenario.locator(".aws-decision-feedback");
+    const check = scenario.getByRole("button", { name: "Verificar resposta" });
+    await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "empty");
+    assert.equal(await feedback.textContent(), "Escolha uma opção antes de verificar.");
+    const wrong = scenario.getByLabel("DSSE-KMS");
+    if (options.hasTouch) await scenario.locator("label", { hasText: "DSSE-KMS" }).tap(); else await wrong.check();
+    if (options.hasTouch) await check.tap(); else await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "incorrect");
+    assert.match(await feedback.textContent(), /Ainda não\. A resposta é HTTPS\u00a0\(TLS\)\./);
+    assert.match(await feedback.textContent(), /Sua escolha, DSSE-KMS:/);
+    await scenario.getByLabel("HTTPS\u00a0(TLS)").focus();
+    await page.keyboard.press("Space");
+    await check.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await feedback.getAttribute("data-result"), "correct");
+    assert.match(await feedback.textContent(), /^Correto\. A resposta é HTTPS\u00a0\(TLS\)\. .*negar toda requisição feita sem TLS/);
+    assert.equal(await scenarios.nth(4).locator(".aws-decision-feedback").textContent(), "");
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px depois do retorno`);
+    assert.deepEqual(await unbrokenNames(page, ".aws-decision-options [lang=en]"), []);
+  }
+});

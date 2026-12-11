@@ -71,6 +71,17 @@ Os identificadores da coluna **Fundamentos** são os sufixos das rotas de fundam
 - A Biblioteca carrega os módulos de Fundamentos ao ser aberta. Busca e filtros ficam em memória durante a sessão de navegação. O catálogo é conteúdo estático versionado, sem persistência de progresso.
 - O PR da Biblioteca de serviços ainda estava aberto durante a preparação. O trabalho foi isolado em `feat/biblioteca-aws-fundamentos-clf-c02` a partir do SHA validado `bc4fb3bf6527345c88658ee3b8afddbbdf954f14`. A integração da Biblioteca de serviços precede a atualização da base, o PR de Fundamentos e seus checks contra a `main`. [PR #36](https://github.com/alric-corp/escola-da-nuvem-portal/pull/36)
 
+## Criptografia do Amazon S3 (#108)
+
+O fundamento `criptografia` tem a seção **Explore os métodos**, logo depois do exemplo visual, e a prática **Pratique a escolha**, com seis cenários.
+
+- **Exploração:** trânsito e repouso aparecem como controles complementares. Um seletor nativo mostra os cinco métodos do S3 (criptografia do lado do cliente, SSE-S3, SSE-KMS, SSE-C e DSSE-KMS). Para cada um, a ficha mostra o percurso do objeto, quem cifra, quem gerencia a chave e quantas camadas de criptografia os dados recebem. Também indica se o método é essencial na CLF-C02 ou aprofundamento. A tabela comparativa fica no bloco recolhido "Aprofundar".
+- **Arquivos:** os textos ficam em `frontend/data/aws-library/visual/encryption-methods.js`, conferidos contra as fontes oficiais em 11/12/2026. O componente fica em `frontend/aws-encryption-explorer.js` e os cenários na entrada `criptografia` de `decisions.js`.
+- **Sem JavaScript:** a troca de painel é feita só com CSS (`:has()`). Sem esse suporte, os cinco painéis aparecem em sequência.
+- **Data de revisão:** um fundamento pode declarar `reviewedAt` próprio quando é revisado depois do guia. Os demais continuam com a data do guia.
+- **Fora do escopo:** o Comparador não tem grupo para esses métodos, que são opções de um único serviço. Rotas, identificador, progresso e vínculos não mudam.
+- **Evidências:** [docs/evidence/clf-s3-encryption-108](evidence/clf-s3-encryption-108/README.md).
+
 ## Evidências visuais
 
 - [Catálogo de Fundamentos no desktop](images/biblioteca-aws-fundamentos/catalogo-desktop.png)

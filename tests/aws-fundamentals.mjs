@@ -29,7 +29,9 @@ test("fundamentos têm páginas canônicas, conteúdo revisado e referências bi
     const { id, tasks, related, visual, reviewedAt, references } = topic;
     assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     assert.equal(getFundamental(id), topic);
-    assert.equal(reviewedAt, fundamentalsGuide.reviewedAt);
+    // Um fundamento revisado depois do guia (#108: f:criptografia) traz a própria data; os demais herdam a do guia.
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(reviewedAt) && reviewedAt >= fundamentalsGuide.reviewedAt, id);
+    if (id !== "criptografia") assert.equal(reviewedAt, fundamentalsGuide.reviewedAt, id);
     assert.ok(tasks.some((task) => task.startsWith(`${topic.domain}.`)), id);
     for (const field of ["title", "english", "summary", "example"]) assert.ok(topic[field].trim(), `${id} ${field}`);
     for (const field of ["explanation", "how", "comparisons", "keywords", "pitfalls"]) {
