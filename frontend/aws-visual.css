@@ -646,3 +646,48 @@
   .aws-decision-feedback { padding-inline: var(--space-2); border-inline-start-width: 3px; }
   .aws-decision-feedback ul { padding-inline-start: 0.9em; }
 }
+
+/* #108 · Criptografia do Amazon S3 (f:criptografia). Rádios nativos escolhem o método; com :has(), só o painel
+   escolhido aparece. Sem suporte, os cinco painéis ficam visíveis em sequência. Nomes de métodos não são hifenizados. */
+.aws-crypto { display: grid; gap: var(--space-5); min-inline-size: 0; }
+.aws-crypto [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-crypto-flow { container-type: inline-size; }
+.aws-crypto-layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-4); margin: 0; }
+.aws-crypto-layers > figcaption, .aws-crypto-notes { grid-column: 1 / -1; }
+.aws-crypto-layers > figcaption { font-weight: 650; }
+.aws-crypto-layer { display: grid; align-content: start; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.aws-crypto-layer h3, .aws-crypto-panel h3 { margin: 0; font-size: var(--type-body); }
+.aws-crypto-layer p { margin: 0; }
+.aws-crypto-notes, .aws-crypto-responsibilities { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-crypto-notes { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-crypto-methods { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-crypto-picker { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.aws-crypto-picker legend { padding: 0; margin-block-end: var(--space-2); font-weight: 600; }
+.aws-crypto-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.aws-crypto-options label { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); cursor: pointer; }
+.aws-crypto-options label:has(:checked) { border-color: var(--color-action); background: var(--color-surface-selected); font-weight: 650; }
+.aws-crypto-options input { margin: 0; }
+.aws-crypto-panels { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.aws-crypto-panel { display: grid; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-crypto-name { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); font-weight: 500; }
+.aws-crypto-level { justify-self: start; margin: 0; padding: .1rem var(--space-2); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--type-compact); font-weight: 650; }
+.aws-crypto-level[data-level="essential"] { background: var(--info-bg); color: var(--color-info); }
+.aws-crypto-count { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }
+.aws-crypto-stack { display: inline-grid; flex: none; }
+.aws-crypto-stack > span { display: block; inline-size: 1.5rem; block-size: .55rem; border: 1.5px solid var(--color-action); border-radius: 3px; background: var(--color-surface); }
+.aws-crypto-stack > span + span { margin-block-start: 2px; background: var(--color-action); }
+.aws-crypto-fields { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-crypto-fields dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-crypto-fields dd { margin: 0; }
+.aws-crypto-note { margin: 0; padding: var(--space-2) var(--space-3); border-inline-start: 4px solid var(--color-info); background: var(--info-bg); font-size: var(--type-body-small); }
+.aws-crypto-responsibilities-title { margin: 0; font-size: var(--type-body); }
+.aws-crypto-methods:has(input[value="client-side"]:checked) .aws-crypto-panel:not([data-method="client-side"]),
+.aws-crypto-methods:has(input[value="sse-s3"]:checked) .aws-crypto-panel:not([data-method="sse-s3"]),
+.aws-crypto-methods:has(input[value="sse-kms"]:checked) .aws-crypto-panel:not([data-method="sse-kms"]),
+.aws-crypto-methods:has(input[value="sse-c"]:checked) .aws-crypto-panel:not([data-method="sse-c"]),
+.aws-crypto-methods:has(input[value="dsse-kms"]:checked) .aws-crypto-panel:not([data-method="dsse-kms"]) { display: none; }
+@media (max-width: 30rem) {
+  .aws-crypto-layer, .aws-crypto-panel { padding: var(--space-3) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .aws-crypto-options label { padding-inline: var(--space-2); }
+}
+.aws-crypto-term { white-space: nowrap; }
