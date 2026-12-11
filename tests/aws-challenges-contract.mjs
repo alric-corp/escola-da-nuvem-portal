@@ -172,3 +172,37 @@ test("a rota do catálogo aceita filtros de domínio e tarefa e rejeita os inexi
   }
   assert.equal(resolveAwsLibraryRoute(challengeCatalogPath).challenge, "");
 });
+
+test("QA-138-01: o validador rejeita paletteOrder e scenarioRequirements com ID inexistente", () => {
+  const palette = { ...modelDefinition, layout: { ...modelDefinition.layout, paletteOrder: ["inexistente"] } };
+  assert.match(validateChallengeDefinition(palette, context).join("\n"), /paletteOrder/);
+  const scenario = { ...modelDefinition, scenarioRequirements: ["inexistente"] };
+  assert.match(validateChallengeDefinition(scenario, context).join("\n"), /scenarioRequirements/);
+  assert.deepEqual(validateChallengeDefinition({ ...modelDefinition, scenarioRequirements: Object.keys(modelDefinition.requirements) }, context), []);
+});
+
+test("QA-138-02: o registro valida o resumo do catálogo e as definições editoriais", () => {
+  const registryErrors = (summaryPatch, definitionPatch = {}) => {
+    const defs = new Map([[modelDefinition.id, { ...modelDefinition, ...definitionPatch }]]);
+    return validateChallengeRegistry([{ ...modelSummary, ...summaryPatch }], defs, context).join("\n");
+  };
+  assert.equal(registryErrors({}), "");
+  assert.match(registryErrors({ icon: ["services", "nao-existe"] }), /ícone/);
+  assert.match(registryErrors({ secondaryTasks: ["9.9"] }), /secondaryTasks/);
+  assert.match(registryErrors({ related: ["s:nao-existe"] }), /related/);
+  for (const ref of ["x:classes-do-s3", "s:s3:sobra"]) assert.match(registryErrors({ related: [ref] }), /related/, ref);
+  assert.match(registryErrors({}, { factsCheckedAt: "2026-06-31" }), /AAAA-MM-DD/);
+  for (const url of ["https://example.com/x", "https://evil.com?a.aws.amazon.com/x", "https://aws.amazon.com.evil.com/x", "http://docs.aws.amazon.com/x", "https://u@docs.aws.amazon.com/x"]) {
+    assert.match(registryErrors({}, { references: [["Fonte", url]] }), /URL oficial/, url);
+  }
+  assert.equal(registryErrors({}, { references: [["Fonte", "https://docs.aws.amazon.com/x"]] }), "");
+});
+
+test("QA-138-03: o filtro por tarefa inclui secundárias de outros domínios", () => {
+  const ids = (filter) => lookup.filterChallenges(filter).map(({ id }) => id);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos", task: "3.6" }), ["clf-armazenamento-custos", "clf-novo-a", "clf-novo-b"]);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos", task: "3.6" }), lookup.challengesForTask("3.6").map(({ id }) => id));
+  // O domínio do resumo continua o da tarefa principal.
+  assert.deepEqual(ids({ domainId: "cobranca-suporte" }), ["clf-novo-a"]);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos" }), ["clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-novo-b"]);
+});

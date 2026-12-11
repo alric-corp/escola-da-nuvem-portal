@@ -9,7 +9,16 @@ export const challengeIdPattern = /^clf-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // desafio já oferece. Um `layout.kind` novo exige reserva na #138 e mudança em pages/aws-challenges.js.
 export const challengeLayoutKinds = ["cards", "diagram"];
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
-const officialHost = /^https:\/\/([^/]+\.)?aws\.amazon\.com\//;
+const relatedRef = /^[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Hostname e não o texto: "https://x.com?a.aws.amazon.com/" não é um endereço da AWS.
+const officialUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+      (url.hostname === "aws.amazon.com" || url.hostname.endsWith(".aws.amazon.com"));
+  } catch { return false; }
+};
+const realDate = (value) => isoDate.test(value ?? "") && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const text = (value) => typeof value === "string" && value.trim() !== "";
 const pairs = (list) => Array.isArray(list) && list.length > 0 && list.every((item) => Array.isArray(item) && item.length === 2 && item.every(text));
 
@@ -29,7 +38,8 @@ export function validateChallengeSummary(summary, { iconCatalog, resolveRelated 
   const icon = summary?.icon;
   if (!Array.isArray(icon) || icon.length !== 2 || (iconCatalog && !Object.hasOwn(iconCatalog[icon[0]] ?? {}, icon[1]))) fail("icon deve ser [família, slug] de um ícone existente");
   if (!Array.isArray(summary?.related) || !summary.related.length ||
-      (resolveRelated && summary.related.some((ref) => !resolveRelated(ref)))) fail("related deve listar referências existentes (s:, f: ou c:)");
+      summary.related.some((ref) => typeof ref !== "string" || !relatedRef.test(ref)) ||
+      (resolveRelated && summary.related.some((ref) => !resolveRelated(ref)))) fail("related deve listar referências existentes (s:, f: ou c: e um slug)");
   return errors;
 }
 
@@ -38,13 +48,13 @@ export function validateChallengeDefinition(definition, context = {}) {
   const errors = validateChallengeSummary(definition, context);
   const fail = (message) => errors.push(`${definition?.id ?? "?"}: ${message}`);
   for (const key of ["taskDescription", "scenario"]) if (!text(definition?.[key])) fail(`${key} obrigatório`);
-  if (!isoDate.test(definition?.factsCheckedAt ?? "") || Number.isNaN(Date.parse(definition.factsCheckedAt))) fail("factsCheckedAt deve ser uma data AAAA-MM-DD");
+  if (!realDate(definition?.factsCheckedAt)) fail("factsCheckedAt deve ser uma data AAAA-MM-DD");
   else if (context.today && definition.factsCheckedAt > context.today) fail("factsCheckedAt está no futuro");
   if (!pairs(definition?.assumptions)) fail("assumptions deve ser uma lista de [título, texto]");
   if (!Array.isArray(definition?.hints) || !definition.hints.length || !definition.hints.every(text)) fail("hints obrigatório");
   if (!pairs(definition?.explanations)) fail("explanations deve ser uma lista de [título, texto]");
   if (!Array.isArray(definition?.references) || !definition.references.length ||
-      !definition.references.every((ref) => pairs([ref]) && officialHost.test(ref[1]))) fail("references deve listar [rótulo, URL oficial https://*.aws.amazon.com/]");
+      !definition.references.every((ref) => pairs([ref]) && officialUrl(ref[1]))) fail("references deve listar [rótulo, URL oficial https://*.aws.amazon.com/]");
   if (!challengeLayoutKinds.includes(definition?.layout?.kind)) fail(`layout.kind deve ser ${challengeLayoutKinds.join(" ou ")}`);
   for (const key of ["title", "paletteTitle"]) if (!text(definition?.layout?.[key])) fail(`layout.${key} obrigatório`);
 
@@ -63,6 +73,11 @@ export function validateChallengeDefinition(definition, context = {}) {
     const icon = option?.icon;
     if (!Array.isArray(icon) || icon.length !== 2 || (context.iconCatalog && !Object.hasOwn(context.iconCatalog[icon[0]] ?? {}, icon[1]))) fail(`opção ${option?.id}: ícone inexistente (use um ícone existente)`);
   }
+  // O renderizador lê estas listas sem checar: um ID inexistente derruba a ficha.
+  const palette = definition?.layout?.paletteOrder;
+  if (palette !== undefined && (!Array.isArray(palette) || palette.some((id) => !options.some((option) => option?.id === id)))) fail("layout.paletteOrder deve listar apenas IDs de options existentes");
+  const scenario = definition?.scenarioRequirements;
+  if (scenario !== undefined && (!Array.isArray(scenario) || scenario.some((id) => !Object.hasOwn(requirements, id)))) fail("scenarioRequirements deve listar apenas requisitos existentes");
   const used = new Set();
   for (const slot of slots) {
     if (!text(slot?.id) || !text(slot?.title) || !text(slot?.description)) fail("posição precisa de id, title e description");
@@ -99,6 +114,7 @@ export function validateChallengeRegistry(catalog, definitions, context = {}) {
   for (const entry of catalog) {
     const definition = definitions.get(entry.id);
     if (!definition) { errors.push(`${entry.id}: sem definição no registro`); continue; }
+    errors.push(...validateChallengeSummary(entry, context));
     for (const key of ["version", "task", "domainId", "title"]) if (definition[key] !== entry[key]) errors.push(`${entry.id}: ${key} diverge do catálogo`);
     errors.push(...validateChallengeDefinition(definition, context));
   }
