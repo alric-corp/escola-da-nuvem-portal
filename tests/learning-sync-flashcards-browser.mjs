@@ -6,6 +6,12 @@ import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
+// #115: os outros modos ficam recolhidos em "Outras formas de estudar".
+async function openMode(page, name) {
+  const block = page.locator(".flashcards-modes");
+  if (!(await block.evaluate((node) => node.open))) await block.locator("summary").click();
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+}
 const certification = "clf-c02";
 const flashRoute = "?biblioteca=clf-c02%2Fflashcards";
 const journeyRoute = "?jornada=clf-c02";
@@ -33,11 +39,11 @@ const agendaValues = (page) => journeyAgenda(page).evaluate((section) => ({
 
 async function revealFirst(page, subject, question) {
   if (question) {
-    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await openMode(page, "Explorar todos os cartões");
     await page.getByLabel("Buscar cartões", { exact: true }).fill(question);
     await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
   }
-  await page.getByRole("button", { name: "Iniciar sessão", exact: true }).click();
+  await page.getByRole("button", { name: "Começar revisão", exact: true }).click();
   await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
   const key = flashStoragePrefix(subject, certification) + ".session";
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)).queue[0], key);
@@ -76,6 +82,9 @@ test("Jornada exclui da agenda uma avaliação nova pendente até a reconexão",
   await flashAgenda.getByRole("heading", { name: "Agenda confirmada" }).waitFor();
   assert.equal(await flashAgenda.locator("time").count(), 0);
   assert.match(await flashAgenda.innerText(), /1 avaliação pendente/);
+  // #115: sem conexão, o painel diz que novas avaliações ficam pendentes, antes da pendência já existente.
+  assert.deepEqual(await page.locator(".flashcards-states p").allInnerTexts(), [
+    "Sem conexão. Novas avaliações ficam pendentes e são confirmadas quando a conexão voltar.", "1 avaliação pendente de sincronização."]);
   await openJourney(page);
   assert.deepEqual(await agendaValues(page), { counters: [0, 0, 0], next: null },
     "Uma avaliação sem registro remoto fica fora da data e dos três contadores da Jornada.");
@@ -285,6 +294,10 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
   await agenda.locator(`time[datetime="${new Date(latest.data.dueAt).toISOString()}"]`).waitFor();
   assert.notEqual(latest.data.dueAt, current.data.dueAt);
+  // #115: o painel inicial mostra o conflito como estado próprio, separado de pendência e de carregamento.
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  await page.locator(".flashcards-states").getByText("1 avaliação em conflito. Confira o painel de sincronização.", { exact: true }).waitFor();
+  assert.equal(await page.locator(".flashcards-states").getByText(/pendente|Carregando/).count(), 0);
 });
 
 test("Flashcards em contextos independentes preservam a agenda no retry e mostram a avaliação concorrente", async (t) => {
@@ -388,7 +401,7 @@ const kindOf = (page) => page.locator("[data-flashcard-kind]").getAttribute("dat
 const flashHome = (route) => `?biblioteca=${encodeURIComponent(`clf-c02/flashcards${route}`)}`;
 
 async function practiceFirstCard(page, rating, { question = firstCard.question, kind = "practice" } = {}) {
-  await page.getByRole("button", { name: "Iniciar sessão", exact: true }).click();
+  await page.getByRole("button", { name: "Começar revisão", exact: true }).click();
   assert.equal(await page.locator("[data-flashcard-question]").innerText(), question);
   assert.equal(await kindOf(page), kind);
   await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
@@ -416,7 +429,7 @@ test("três práticas no mesmo dia, com recarga, não alteram a agenda nem envia
   for (const rating of ["recalled", "missed", "recalled"]) {
     await page.reload();
     await syncStatus(page, "Sincronizado");
-    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await openMode(page, "Explorar todos os cartões");
     await page.getByLabel("Buscar cartões", { exact: true }).fill(firstCard.question);
     await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
     assert.equal(await page.locator("#flashcard-kinds").getAttribute("data-flashcard-practice"), "1");
@@ -465,7 +478,7 @@ test("categoria, domínio, livre e relacionados distinguem revisão e prática s
   for (const [mode, [route, button, choose]] of Object.entries(modes)) {
     await page.goto(fixture.origin + "/" + route);
     await syncStatus(page, "Sincronizado");
-    if (button) await page.getByRole("button", { name: new RegExp(`^${button}`) }).click();
+    if (button) await openMode(page, button);
     await choose();
     const split = page.locator("#flashcard-kinds");
     await split.waitFor();
@@ -488,7 +501,7 @@ test("prática com agenda não carregada ou avaliação pendente não gera opera
   try {
     await Promise.all([held.request, page.goto(fixture.origin + "/" + flashRoute)]);
     // Sem leitura inicial da agenda, a ausência de registro não significa cartão novo.
-    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await openMode(page, "Explorar todos os cartões");
     await page.getByLabel("Buscar cartões", { exact: true }).fill(firstCard.question);
     await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
     await practiceFirstCard(page, "recalled");

@@ -64,7 +64,15 @@ const prompt = (page) => page.locator("[data-flashcard-question]");
 const answer = (page) => page.locator("[data-flashcard-answer]");
 const controls = (page) => page.locator("[data-flashcard-rating]");
 const reveal = (page) => button(page, "Revelar resposta");
-const mode = (page, label) => button(page, new RegExp("^" + label));
+// #115: os outros modos e o tamanho da sessão ficam recolhidos; os testes abrem o bloco antes de usar o controle.
+const disclose = async (page, selector) => {
+  const block = page.locator(selector);
+  if (!(await block.evaluate((node) => node.open))) await block.locator("summary").click();
+};
+const mode = (page, label) => ({
+  click: async () => { await disclose(page, ".flashcards-modes"); await button(page, new RegExp("^" + label)).click(); },
+});
+const chooseSize = async (page, value) => { await disclose(page, ".flashcards-size"); await page.getByLabel("Tamanho da sessão").selectOption(value); };
 const reviewRecords = (page, owner = learner) => page.evaluate((scope) => Object.entries(localStorage)
   .filter(([key]) => key.startsWith(scope + ".") && !key.endsWith(".session"))
   .map(([key, value]) => [key, JSON.parse(value)]), flashStoragePrefix(owner.userId, certification));
@@ -94,8 +102,8 @@ function practiceFixture(mode, completed = false) {
 }
 
 async function open(t, { entry = null, width = 1440, height = 1180, colorScheme = "light", zoom = 1,
-  reducedMotion = "no-preference", corrupt = false, blocked = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, reducedMotion });
+  reducedMotion = "no-preference", corrupt = false, blocked = false, touch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, reducedMotion, hasTouch: touch });
   const errors = [], external = [], requests = [];
   context.on("page", (tab) => tab.on("pageerror", (error) => errors.push(error.message)));
   const page = await context.newPage();
@@ -147,7 +155,7 @@ async function open(t, { entry = null, width = 1440, height = 1180, colorScheme 
 }
 
 async function start(page) {
-  await button(page, "Iniciar sessão").click();
+  await button(page, "Começar revisão").click();
   await heading(page, "Sessão de Flashcards").waitFor();
   await prompt(page).waitFor();
 }
@@ -180,12 +188,20 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   assert.equal(requests.includes(release + "data/aws-flashcards/deck.json"), false);
   await flashcards.click();
   await heading(page, "Flashcards AWS").waitFor();
-  const startButton = button(page, "Iniciar sessão");
+  const startButton = button(page, "Começar revisão");
   await startButton.waitFor();
-  const modes = page.getByRole("region", { name: "Outros modos de estudo" });
+  // #115: uma única ação principal, contagem da próxima fila e o restante recolhido abaixo dela.
+  assert.equal(await page.locator("main .button.primary:visible").count(), 1);
+  assert.equal(await page.locator("#flashcard-available").innerText(), "5 cartões nesta sessão.");
+  assert.equal(await page.locator("#flashcard-kinds").innerText(), "5 novos.");
+  const modes = page.locator(".flashcards-modes");
+  assert.equal(await modes.evaluate((node) => node.open), false);
+  assert.equal(await page.locator(".flashcards-size").evaluate((node) => node.open), false);
+  await modes.locator("summary").click();
   assert.equal(await modes.getByRole("button").count(), 4);
   const startBox = await startButton.boundingBox(), modesBox = await modes.boundingBox();
   assert.ok(startBox.y + startBox.height <= 900 && startBox.y < modesBox.y);
+  await modes.locator("summary").click();
   assert.equal(requests.includes(release + "data/aws-flashcards/deck.json"), true);
   assert.match(await page.locator("main").innerText(), /navegador/i);
   await capture("01-painel", page);
@@ -230,6 +246,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await button(page, "Retomar sessão").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-resume-heading");
   assert.equal(await page.locator("[data-flashcard-action].primary").innerText(), "Retomar sessão");
+  await disclose(page, ".flashcards-metrics");
   assert.equal(await page.locator(".flashcards-metrics dl div").filter({ hasText: "Revisados hoje" }).locator("dd").innerText(), "1");
   assert.equal(await page.locator(".flashcards-next time").getAttribute("datetime"), new Date(review.dueAt).toISOString());
   await capture("05-proxima-revisao", page, page.getByText("Próximas revisões", { exact: true }));
@@ -268,7 +285,7 @@ test("Categoria, domínio e estudo livre usam o catálogo e permitem encerrar um
   await page.goto(libraryUrl());
   await mode(page, "Estudar por categoria").click();
   await page.getByLabel("Categoria", { exact: true }).selectOption("storage");
-  await page.getByLabel("Tamanho da sessão").selectOption("10");
+  await chooseSize(page, "10");
   await capture("06-categoria", page, page.getByLabel("Categoria", { exact: true }));
   await start(page);
   const storageQueue = (await session(page)).queue;
@@ -294,7 +311,7 @@ test("Categoria, domínio e estudo livre usam o catálogo e permitem encerrar um
   await page.getByLabel("Domínio", { exact: true }).selectOption("");
   const search = page.getByRole("searchbox");
   await search.fill("xyz-nada-encontrado");
-  assert.equal(await button(page, "Iniciar sessão").isDisabled(), true);
+  assert.equal(await button(page, "Começar revisão").isDisabled(), true);
   await search.fill("SQS");
   await search.press("2");
   assert.equal(await search.inputValue(), "SQS2");
@@ -347,7 +364,7 @@ test("Dificuldades e plano do simulado filtram erros completos sem agendar avali
   await page.goto(libraryUrl(home + "/dificuldades"));
   await heading(page, "Flashcards AWS").waitFor();
   await page.locator('#flashcard-selection button:not([disabled])').waitFor();
-  await capture("07-dificuldades", page, mode(page, "Revisar minhas dificuldades"));
+  await capture("07-dificuldades", page, page.locator("#flashcard-setup"));
   await start(page);
   const mistakeRefs = new Set(learning.questions[exam.bankId][43].flat());
   const queue = (await session(page)).queue;
@@ -420,7 +437,7 @@ test("Duas abas com o mesmo cartão gravam uma avaliação e outra conta usa um 
   })));
   await page.reload();
   await heading(page, "Flashcards AWS").waitFor();
-  await button(page, "Iniciar sessão").waitFor();
+  await button(page, "Começar revisão").waitFor();
   assert.equal(await button(page, "Retomar sessão").count(), 0);
   await start(page);
   assert.equal((await reviewRecords(page, secondLearner)).length, 0);
@@ -436,7 +453,7 @@ test("Dados inválidos são descartados e falhas no armazenamento mantêm a sess
   const invalid = await open(t, { corrupt: true });
   await invalid.page.goto(libraryUrl());
   await heading(invalid.page, "Flashcards AWS").waitFor();
-  await button(invalid.page, "Iniciar sessão").waitFor();
+  await button(invalid.page, "Começar revisão").waitFor();
   assert.equal(await button(invalid.page, "Retomar sessão").count(), 0);
   await start(invalid.page);
   await answerCard(invalid.page);
@@ -567,7 +584,7 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
   assert.ok(await summaryHome.evaluate((element) => element.getBoundingClientRect().right <= innerWidth));
   const mobile = await open(t, { width: 390, height: 960, colorScheme: "dark" });
   await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
-  const mobileStart = button(mobile.page, "Iniciar sessão");
+  const mobileStart = button(mobile.page, "Começar revisão");
   await mobileStart.waitFor();
   const mobileBox = await mobileStart.boundingBox();
   assert.ok(mobileBox.y + mobileBox.height <= 960);
@@ -594,6 +611,8 @@ test("a revisão passa a pendente no horário agendado com o painel aberto", asy
     }));
   }, { prefix, key: flashCardKey(deck.cards[0]) });
   await page.goto(libraryUrl("clf-c02/flashcards"));
+  await page.locator(".flashcards-metrics summary").waitFor();
+  await disclose(page, ".flashcards-metrics");
   const pending = page.locator(".flashcards-metrics dl > div").filter({ hasText: "Revisões pendentes" }).locator("dd");
   await pending.waitFor();
   assert.equal(await pending.textContent(), "0");
@@ -627,4 +646,162 @@ test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (
   } finally {
     pending.resolve();
   }
+});
+
+// #115 · Painel minimalista: contagem prévia igual à fila inicial efetiva, meta da Jornada sem inflação e layout.
+const journeyKey = `avanca.study-journey.v1:${encodeURIComponent(learner.userId)}:${certification}`;
+// Registros sintéticos coerentes com os intervalos do motor: os `due` primeiros vencidos há uma hora (estágio 0, 1 dia)
+// e os `future` seguintes com revisão daqui a cinco dias (estágio 2, 7 dias), todos avaliados antes de hoje.
+async function seedReviews(page, { due = 0, future = 0, goal = null } = {}) {
+  await page.addInitScript(({ prefix, keys, due, goal, journeyKey }) => {
+    if (sessionStorage.getItem("seeded-115")) return;
+    sessionStorage.setItem("seeded-115", "1");
+    const now = Date.now();
+    keys.forEach((key, index) => localStorage.setItem(`${prefix}.${key}`, JSON.stringify({
+      schema: 1, version: 1, stage: index < due ? 0 : 2, rating: "recalled", token: `sintetico-${index}`,
+      reviewedAt: index < due ? now - 25 * 3600000 : now - 2 * 86400000, dueAt: index < due ? now - 3600000 : now + 5 * 86400000, count: 1,
+    })));
+    if (goal) localStorage.setItem(journeyKey, JSON.stringify({ schema: 1, contents: {}, lastViewed: null,
+      goals: { flashcardsPerDay: goal, contentsPerWeek: null, examsPerWeek: null, examDate: null }, goalsRevision: 1 }));
+  }, { prefix, keys: deck.cards.slice(0, due + future).map(flashCardKey), due, goal, journeyKey });
+}
+const kinds = (page) => page.locator("#flashcard-kinds").evaluate((node) => ({
+  new: Number(node.dataset.flashcardNew), due: Number(node.dataset.flashcardDue), practice: Number(node.dataset.flashcardPractice),
+}));
+
+test("#115: a contagem prévia de cada tamanho é a fila inicial efetiva, com vencidos e novos separados", async (t) => {
+  const { page } = await open(t);
+  await seedReviews(page, { due: 25 });
+  for (const [size, expected] of [["10", { due: 10, new: 0 }], ["20", { due: 20, new: 0 }], ["30", { due: 25, new: 5 }]]) {
+    await page.goto(libraryUrl());
+    await button(page, "Começar revisão").waitFor();
+    await chooseSize(page, size);
+    const preview = await kinds(page);
+    assert.deepEqual(preview, { ...expected, practice: 0 }, size);
+    const total = expected.due + expected.new;
+    assert.equal(await page.locator("#flashcard-available").innerText(), `${total} cartões nesta sessão.`);
+    assert.equal(await page.locator("#flashcard-kinds").innerText(),
+      expected.new ? `${expected.due} revisões e ${expected.new} novos.` : `${expected.due} revisões.`);
+    assert.equal(await page.getByLabel("Tamanho da sessão").inputValue(), size);
+    await start(page);
+    const { queue, practice } = await session(page);
+    const seeded = new Set(deck.cards.slice(0, 25).map(flashCardKey));
+    assert.equal(queue.length, total, `fila inicial de ${size}`);
+    assert.equal(queue.filter((key) => seeded.has(key)).length, expected.due);
+    assert.equal(queue.filter((key) => !seeded.has(key)).length, expected.new);
+    assert.deepEqual(practice, []);
+    await page.evaluate((key) => sessionStorage.removeItem(key), prefix + ".session");
+  }
+  // Com poucos cartões vencidos, a sessão não promete o tamanho escolhido: 3 vencidos e até 5 novos.
+  const few = await open(t);
+  await seedReviews(few.page, { due: 3, future: 40 });
+  await few.page.goto(libraryUrl());
+  await button(few.page, "Começar revisão").waitFor();
+  assert.deepEqual(await kinds(few.page), { due: 3, new: 5, practice: 0 });
+  assert.equal(await few.page.locator("#flashcard-available").innerText(), "8 cartões nesta sessão.");
+});
+
+test("#115: prática antecipada e reaprendizagem não contam como novos nem inflam a meta diária da Jornada", async (t) => {
+  const { page } = await open(t);
+  await seedReviews(page, { future: deck.cards.length - 2, goal: 3 });
+  await page.goto(libraryUrl());
+  const goal = page.locator(".flashcards-goal");
+  await goal.waitFor();
+  assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 0 de 3 cartões.");
+  assert.deepEqual(await kinds(page), { due: 0, new: 2, practice: 0 });
+  // Uma passagem com Não lembrei e a reapresentação de reaprendizagem contam um cartão hoje, não dois.
+  await start(page);
+  await answerCard(page, "Não lembrei");
+  await answerCard(page, "Lembrei");
+  for (let guard = 0; guard < 4 && await prompt(page).count(); guard++) await answerCard(page, "Lembrei");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await button(page, "Voltar aos Flashcards").click();
+  await goal.waitFor();
+  assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 2 de 3 cartões.");
+  // Estudo livre: cartões ainda não vencidos entram como prática e não mudam a meta nem a contagem de novos.
+  await mode(page, "Explorar todos os cartões").click();
+  await page.getByLabel("Buscar cartões", { exact: true }).fill(deck.cards[5].question);
+  await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+  assert.deepEqual(await kinds(page), { due: 0, new: 0, practice: 1 });
+  assert.equal(await page.locator("#flashcard-kinds").innerText(), "1 em prática. Cartões em prática não alteram a agenda.");
+  await start(page);
+  await answerCard(page, "Lembrei");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await button(page, "Voltar aos Flashcards").click();
+  assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 2 de 3 cartões.");
+});
+
+test("#115: sem meta, a Jornada é oferecida; em dia, a ação principal fica indisponível e os estados não se misturam", async (t) => {
+  const { page } = await open(t);
+  await seedReviews(page, { future: deck.cards.length });
+  await page.goto(libraryUrl());
+  await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas.").waitFor();
+  assert.equal(await button(page, "Começar revisão").isDisabled(), true);
+  assert.equal(await page.locator("#flashcard-kinds").count(), 0);
+  assert.match(await page.locator(".flashcards-goal").innerText(), /^Sem meta diária de Flashcards\. Definir em Minha jornada$/);
+  assert.match(await page.locator(".flashcards-next").innerText(), /Próxima a partir de/);
+  await page.locator(".flashcards-goal").getByRole("button", { name: "Definir em Minha jornada" }).click();
+  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).waitFor();
+});
+
+test("#115: uma ação principal e blocos sob demanda de 1440 a 320 px com texto a 200%, por teclado e toque", async (t) => {
+  for (const view of [{ width: 1440, height: 1000 }, { width: 1440, height: 1000, colorScheme: "dark" }, { width: 390, height: 844, touch: true },
+    { width: 320, height: 844 }, { width: 320, height: 844, colorScheme: "dark", zoom: 2 }]) {
+    const { page } = await open(t, view);
+    await page.goto(libraryUrl());
+    const startButton = button(page, "Começar revisão");
+    await startButton.waitFor();
+    const label = `${view.width} ${view.colorScheme ?? "light"}${view.zoom ? " 200%" : ""}`;
+    assert.equal(await page.locator("main .button.primary:visible").count(), 1, label);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: rolagem horizontal`);
+    // Palavras partidas no painel (a quebra depois de um hífen da palavra é permitida).
+    const split = await page.locator("#flashcard-setup, .flashcards-next").evaluateAll((roots) => roots.flatMap((root) => {
+      const words = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.parentElement.checkVisibility()) continue;
+        for (const match of node.data.matchAll(/[^\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if (new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size > 1) words.push(match[0]);
+        }
+      }
+      return words;
+    }));
+    assert.deepEqual(split, [], `${label}: palavras partidas`);
+    const size = page.locator(".flashcards-size");
+    if (view.touch) {
+      await page.locator(".flashcards-modes summary").tap();
+      assert.equal(await page.locator(".flashcards-modes").evaluate((node) => node.open), true);
+      await size.locator("summary").tap();
+    } else {
+      await size.locator("summary").focus();
+      await page.keyboard.press("Enter");
+    }
+    assert.equal(await size.evaluate((node) => node.open), true, label);
+    await page.getByLabel("Tamanho da sessão").focus();
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none", `${label}: foco visível`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: rolagem com o bloco aberto`);
+  }
+});
+
+test("#115: uma atualização automática do painel mantém abertos os blocos que o aluno abriu", async (t) => {
+  const { page } = await open(t);
+  await page.clock.install();
+  await page.addInitScript(({ prefix, key }) => {
+    const now = Date.now();
+    localStorage.setItem(`${prefix}.${key}`, JSON.stringify({
+      schema: 1, version: 1, stage: -1, rating: "missed", token: "lapso-sintetico-115",
+      reviewedAt: now - 590000, dueAt: now + 10000, count: 1,
+    }));
+  }, { prefix, key: flashCardKey(deck.cards[0]) });
+  await page.goto(libraryUrl());
+  await button(page, "Começar revisão").waitFor();
+  assert.deepEqual(await kinds(page), { due: 0, new: 5, practice: 0 });
+  for (const block of [".flashcards-size", ".flashcards-modes"]) await disclose(page, block);
+  await page.clock.fastForward(16000);
+  await page.locator("#flashcard-kinds").getByText("1 revisão e 5 novos.").waitFor();
+  for (const block of [".flashcards-size", ".flashcards-modes"])
+    assert.equal(await page.locator(block).evaluate((node) => node.open), true, block);
 });
