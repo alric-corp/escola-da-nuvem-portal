@@ -523,7 +523,7 @@ test("ícones de catálogo têm tamanho por contexto e as linhas de serviço pre
   await ec2.locator("p").scrollIntoViewIfNeeded();
   const summary = await ec2.locator("p").boundingBox();
   await page.mouse.click(summary.x + 4, summary.y + summary.height / 2);
-  await heading(page, "Amazon EC2").waitFor();
+  await heading(page, "Amazon EC2 (Elastic Compute Cloud)").waitFor();
   const headerIcon = page.locator(".aws-library-service-detail > .aws-library-detail-heading > .aws-icon-tile img");
   assert.equal(await headerIcon.evaluate((img) => img.getBoundingClientRect().width), 56);
 });

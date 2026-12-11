@@ -1718,7 +1718,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(studyRoute(), "clf-c02/categorias/compute");
     assert.equal(await cards.count(), 5);
     await search.fill("filas de mensagens");
-    const sqs = library.getByRole("link", { name: "Amazon SQS", exact: true });
+    const sqs = library.getByRole("link", { name: "Amazon SQS (Simple Queue Service)", exact: true });
     assert.ok(await sqs.isVisible(), "a busca de uma categoria é global");
     await search.fill("");
     assert.equal(await sqs.count(), 0);
@@ -1726,7 +1726,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await search.fill("amazon EC2");
     await filters.locator("summary").press("Enter");
     await essentials.check();
-    const ec2 = library.getByRole("link", { name: "Amazon EC2", exact: true });
+    const ec2 = library.getByRole("link", { name: "Amazon EC2 (Elastic Compute Cloud)", exact: true });
     await ec2.focus();
     await ec2.press("Enter");
     assert.equal(studyRoute(), "clf-c02/ec2");
@@ -1769,7 +1769,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     await checkLibraryArchitecture(library, "lambda");
     assert.ok(await library.getByRole("navigation", { name: "Navegar entre serviços" }).getByRole("link").count() > 0);
     await page.goBack();
-    await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
+    await library.getByRole("heading", { name: "Amazon EC2 (Elastic Compute Cloud)", exact: true }).waitFor();
     await library.getByRole("navigation", { name: "Caminho na Biblioteca AWS" }).getByRole("link", { name: "Computação", exact: true }).click();
     assert.equal(studyRoute(), "clf-c02/categorias/compute");
     assert.equal(await search.inputValue(), "amazon EC2");
@@ -1791,7 +1791,7 @@ test("Biblioteca AWS abre links diretos sem turma e cabe em celular nos dois tem
     const library = page.locator(".aws-library-page");
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     try {
-      await library.getByRole("heading", { name: "Amazon EC2", exact: true }).waitFor();
+      await library.getByRole("heading", { name: "Amazon EC2 (Elastic Compute Cloud)", exact: true }).waitFor();
       // #103: o corpo da ficha aparece com o diagrama (carregado sob demanda), depois do título.
       await library.locator(".aws-library-editorial").waitFor();
       assert.equal(await fits(), true, JSON.stringify(options));

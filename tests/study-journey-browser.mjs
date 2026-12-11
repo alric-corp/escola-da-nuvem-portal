@@ -534,7 +534,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   await library.getByText(/3\.6 · Identificar serviços AWS de armazenamento/).click();
   assert.ok(await library.locator('[id="aws-task-3.6"]').getByRole("link", { name: /Classes de armazenamento do S3/ }).isVisible());
   await search.fill("filas de mensagens");
-  const sqs = library.getByRole("link", { name: "Amazon SQS", exact: true });
+  const sqs = library.getByRole("link", { name: "Amazon SQS (Simple Queue Service)", exact: true });
   await sqs.waitFor();
   const row = sqs.locator("xpath=ancestor::li[1]");
   await row.getByText("11 questões relacionadas", { exact: true }).waitFor();
@@ -631,7 +631,9 @@ test("o percurso liga as oito leituras em sete transições e preserva navegaç�
       await capture(page, "percurso-etapa-6-continuar-mobile");
     }
     await next.press("Enter");
-    await page.getByRole("heading", { name: nextTitle, exact: true, level: 1 }).waitFor();
+    // #103: o vínculo de percurso usa o nome curto; o H1 de um serviço com sigla traz o título composto.
+    const escaped = nextTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await page.getByRole("heading", { name: new RegExp(`^${escaped}(?: \\([^()]+\\))?$`), level: 1 }).waitFor();
   }
 
   await page.reload();

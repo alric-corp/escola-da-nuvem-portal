@@ -62,6 +62,19 @@ const searchable = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, 
 // Nome curto e nome por extenso: os dois aparecem na ficha e nas listagens e entram na busca.
 export const awsServiceNames = (service) => service.fullName ? [service.name, service.fullName] : [service.name];
 
+// #103: título de apresentação "Marca + sigla (expansão sem a marca)", como Amazon EC2 (Elastic Compute Cloud).
+// A marca vem do nome por extenso do inventário, nunca de heurística: IAM e ACM, sem prefixo no nome curto, ficam
+// AWS IAM e AWS ACM porque o nome oficial é "AWS ...". Sem `fullName`, o título é o nome curto, sem parênteses.
+// Só apresentação: `name`, `fullName`, busca e ordenação continuam usando os campos armazenados.
+const awsBrands = ["Amazon", "AWS"];
+export function awsServiceTitle({ name, fullName }) {
+  if (!fullName) return { short: name, expansion: "", text: name };
+  const brand = awsBrands.find((candidate) => fullName.startsWith(`${candidate} `));
+  const short = !brand || name.startsWith(`${brand} `) ? name : `${brand} ${name}`;
+  const expansion = brand ? fullName.slice(brand.length + 1) : fullName;
+  return { short, expansion, text: `${short} (${expansion})` };
+}
+
 export const awsLibrarySearchTerms = (query) => searchable(query).split(" ").filter(Boolean);
 
 export function matchesAwsLibrarySearch(values, terms) {

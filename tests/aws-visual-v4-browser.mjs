@@ -261,16 +261,19 @@ test("ficha no celular: cabeçalho compacto, índice recolhido e links diretos q
   const order = await page.evaluate(() => {
     const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + scrollY;
     return { index: top(".aws-library-index-compact"), whatIs: top("#aws-library-what-is"),
-      // Espaço acrescentado pela linha do nome por extenso: do fim do título ao fim dessa linha.
-      fullName: document.querySelector(".aws-library-service-full-name").getBoundingClientRect().bottom -
-        document.querySelector(".aws-library-service-heading-copy h1").getBoundingClientRect().bottom };
+      // #103: linhas do H1 além da primeira, com o título composto (Amazon EC2 (Elastic Compute Cloud)).
+      extraTitle: (() => {
+        const h1 = document.querySelector(".aws-library-service-heading-copy h1");
+        return h1.getBoundingClientRect().height - parseFloat(getComputedStyle(h1).lineHeight);
+      })() };
   });
   assert.ok(order.whatIs - order.index < 120, JSON.stringify(order));
   // A-01: a definição começa na primeira dobra (referência da pesquisa: antes de 600 px em 390 × 844), mesmo com a
   // barra da demonstração. As ações de leitura e o aviso vão para o fim da leitura; o guia oficial segue nas referências.
-  // #103: o nome por extenso logo abaixo do título (Amazon Elastic Compute Cloud) é a única linha acrescentada ao orçamento.
-  assert.ok(order.fullName > 0 && order.fullName < 40, JSON.stringify(order));
-  assert.ok(order.whatIs - order.fullName < 600, `O que é em ${order.whatIs} px, com ${order.fullName} px do nome por extenso`);
+  // #103: trade-off registrado. Em 390 px, o título composto ocupa uma segunda linha do H1 no lugar da linha separada
+  // do nome por extenso, retirada. O orçamento é o mesmo aprovado no #104: só essa linha (até 40 px) fica fora dos 600 px.
+  assert.ok(order.extraTitle >= 0 && order.extraTitle < 40, JSON.stringify(order));
+  assert.ok(order.whatIs - order.extraTitle < 600, `O que é em ${order.whatIs} px, com ${order.extraTitle} px da segunda linha do título`);
   const actions = await page.evaluate(() => {
     const progress = document.querySelector(".aws-library-reading-progress");
     const sources = document.querySelector("#aws-library-sources");

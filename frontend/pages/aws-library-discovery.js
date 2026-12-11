@@ -6,7 +6,7 @@ import { awsLibrarySearchTerms, awsServiceNames } from "../data/aws-library/inde
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { e, icon, plural } from "../ui.js";
-import { libraryRouteLink, routeAttrs, studyStartProgressMessage } from "./aws-library.js";
+import { libraryRouteLink, routeAttrs, serviceTitle, studyStartProgressMessage } from "./aws-library.js";
 
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -40,7 +40,7 @@ const comparisonEntries = comparisons.map((group) => ({
 function catalog(certification) {
   const names = new Map(certification.categories.map(({ id, name }) => [id, name]));
   const services = certification.services.map((item) => ({
-    kind: "service", key: `s:${item.slug}`, icon: item.slug, title: item.name, fullName: item.fullName, summary: item.summary,
+    kind: "service", key: `s:${item.slug}`, icon: item.slug, title: item.name, titleHtml: serviceTitle(item), summary: item.summary,
     path: `${certification.id}/${item.slug}`, tasks: tasksOf(item.coverage),
     category: item.category, essential: item.examRelevance === "essencial",
     search: [...awsServiceNames(item), item.slug, item.summary, names.get(item.category), ...item.aliases, ...(item.keywords || [])].join(" "),
@@ -65,17 +65,17 @@ function countMarkup(ref, learning) {
     e(plural(count, "questão relacionada", "questões relacionadas"))}</span>`;
 }
 
-// O link leva só o título, como antes: o leitor de tela anuncia um nome curto e lê o resumo e as marcações
-// (Favorito, Estudado, questões) como texto. A linha inteira continua clicável pelo link estendido no CSS.
-// O nome por extenso de um serviço com sigla segue o título na mesma linha, como texto fora do link.
+// O link leva só o título: o leitor de tela anuncia o nome e lê o resumo e as marcações (Favorito, Estudado,
+// questões) como texto. A linha inteira continua clicável pelo link estendido no CSS. Num serviço com sigla, o
+// título é o composto do #103, inteiro dentro do link e com o mesmo destaque. A ordem A–Z segue o nome curto.
 // Fundamentos e comparações usam a mesma hierarquia, sem a coluna do ícone.
 function contentRow(entry, options) {
   const progress = options.progress?.contents[entry.key];
-  const link = `<a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${e(entry.title)}</a>`;
+  const link = `<a class="aws-discovery-row-link" data-aws-discovery-ref="${e(entry.key)}" ${routeAttrs(entry.path)}>${entry.titleHtml ?? e(entry.title)}</a>`;
   return `<li><div class="aws-discovery-row${entry.icon ? "" : " aws-discovery-text-row"}">
     ${entry.icon ? awsIconTile("services", entry.icon, { size: options.query.trim() ? 44 : 48 }) : ""}
     <div class="aws-discovery-row-copy">
-      ${entry.fullName ? `<span class="aws-discovery-row-title">${link}<span class="aws-discovery-row-full-name" lang="en">${e(entry.fullName)}</span></span>` : link}
+      ${link}
       <p>${e(entry.summary)}</p>
       <div class="aws-discovery-row-meta">
         ${countMarkup(entry.key, options.learning)}
