@@ -2,9 +2,12 @@ export const flashcardTypes = {
   identificacao: "Identificação", definicao: "Definição", comparacao: "Comparação",
   cenario: "Cenário", responsabilidade: "Responsabilidade", analogia: "Analogia", limitacao: "Limitação",
 };
-export const recallLabels = { missed: "Não lembrei", hard: "Com dificuldade", recalled: "Lembrei" };
+export const recallLabels = { missed: "Não lembrei", hard: "Lembrei com esforço", recalled: "Lembrei" };
 export const sessionSizes = [10, 20, 30];
 export const defaultSessionSize = 20;
+export const flashSessionSchema = 2;
+export const flashReentryLimit = 2;
+const flashReentrySpacing = 3;
 export const flashcardModes = {
   daily: ["Revisão diária", "Revise cartões já disponíveis e introduza até cinco novos."],
   category: ["Estudar por categoria", "Escolha uma categoria da Biblioteca."],
@@ -56,6 +59,47 @@ export function classifyFlashPresentation({ record, now, sourceKnown = true, blo
   if (!sourceKnown || blocked || !Number.isSafeInteger(now) || now <= 0) return "practice";
   if (!record) return "review";
   return Number.isSafeInteger(record.dueAt) && record.dueAt <= now ? "review" : "practice";
+}
+
+export function flashSessionPlan({ queue, outcomes, reentries }) {
+  const encounters = [];
+  const pending = new Map();
+  let exhausted = 0;
+  let first = 0;
+
+  function encounter(key, rating, attempt = 0) {
+    encounters.push(key);
+    pending.delete(key);
+    if (rating !== "missed" && !(attempt && rating === "hard")) return;
+    if (attempt === flashReentryLimit) exhausted++;
+    else pending.set(key, { key, attempt: attempt + 1, since: encounters.length });
+  }
+
+  function readFirstPasses(until) {
+    for (; first < until; first++) encounter(queue[first], outcomes[first]);
+  }
+
+  // O número de primeiras passagens já concluídas situa cada reapresentação na ordem original.
+  for (const { after, key, rating } of reentries) {
+    readFirstPasses(after);
+    encounter(key, rating, pending.get(key).attempt);
+  }
+  readFirstPasses(outcomes.length);
+
+  const waiting = [...pending.values()];
+  const ready = waiting.find(({ since }) => new Set(encounters.slice(since)).size >= flashReentrySpacing);
+  const initial = first < queue.length ? { key: queue[first], attempt: 0 } : null;
+  const visit = ready ?? initial ?? waiting[0];
+  return {
+    next: visit ? { key: visit.key, attempt: visit.attempt } : null,
+    remaining: queue.length - first + waiting.length,
+    exhausted,
+  };
+}
+
+export function recordFlashcardOutcome(session, visit, rating) {
+  if (visit.attempt) session.reentries.push({ after: session.outcomes.length, key: visit.key, rating });
+  else session.outcomes.push(rating);
 }
 
 const fold = (value) => String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();

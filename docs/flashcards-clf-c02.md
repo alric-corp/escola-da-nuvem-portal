@@ -1,6 +1,6 @@
 # Flashcards AWS para CLF-C02
 
-Entre em **Biblioteca AWS → Flashcards**. Tente responder de memória e revele a resposta para conferir o que conseguiu explicar. Após revelar, escolha **Não lembrei**, **Com dificuldade** ou **Lembrei**. O intervalo estimado aparece antes da confirmação. A escolha descreve sua lembrança e orienta a próxima revisão.
+Entre em **Biblioteca AWS → Flashcards**. Tente responder de memória e revele a resposta para conferir o que conseguiu explicar. Após revelar, escolha **Não lembrei**, **Lembrei com esforço** ou **Lembrei**. Nas revisões programadas, o intervalo estimado aparece antes da confirmação.
 
 Uma sessão oferece até **10, 20 ou 30 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão. Avaliar um cartão que ainda não venceu é prática e também preserva a programação.
 
@@ -20,7 +20,7 @@ Em filas com variedade suficiente, a seleção pode alternar domínio ou categor
 
 A sessão começa no modo foco. Use a navegação nativa dos botões por teclado ou toque. As teclas **1**, **2** e **3** correspondem às três avaliações na ordem mostrada, quando a resposta já estiver revelada e o foco estiver na área de estudo. No modo foco, as ações da sessão continuam acessíveis à navegação por teclado.
 
-Depois de revelar, compare a resposta com o que você conseguiu recuperar de memória. Use **Não lembrei** quando a informação principal escapou, **Com dificuldade** quando houve lembrança parcial ou esforço com lacunas, e **Lembrei** quando recuperou os critérios centrais. A autoavaliação orienta a próxima revisão. Para verificar sua compreensão, aplique o conceito em outro cenário.
+Depois de revelar, compare a resposta com o que você conseguiu recuperar de memória. Use **Não lembrei** quando a informação principal escapou, **Lembrei com esforço** quando houve lembrança parcial ou esforço com lacunas, e **Lembrei** quando recuperou os critérios centrais. Para verificar sua compreensão, aplique o conceito em outro cenário.
 
 ## Revisão programada e prática
 
@@ -29,7 +29,7 @@ Em cada sessão, a tela distingue dois tipos de apresentação.
 | Tipo | Quando ocorre | Efeito da avaliação |
 | --- | --- | --- |
 | Revisão programada | O cartão é novo, com a agenda confirmada como vazia, ou está vencido (`dueAt` menor ou igual ao horário atual). | Mantém o fluxo e o agendamento descritos abaixo. |
-| Prática | O cartão ainda não venceu, a agenda ainda não foi carregada, ou há avaliação pendente ou em conflito para ele. | Registra só o desfecho local da sessão. Não envia comando de revisão e não altera `stage`, `dueAt`, `reviewedAt` nem `count`. |
+| Prática | O cartão ainda não venceu, a agenda ainda não foi carregada, há avaliação pendente ou em conflito, ou o cartão está em reaprendizagem. | Registra só o desfecho local da sessão. Não envia comando de revisão e não altera `stage`, `dueAt`, `reviewedAt` nem `count`. |
 
 Nos modos categoria, domínio, dificuldades, livre e relacionados, a seleção informa quantos cartões são de revisão programada e quantos são de prática. Durante a sessão, uma etiqueta acima da pergunta, o texto dos três botões e o resumo repetem a diferença. Na prática, os botões mostram "Prática: agenda inalterada" no lugar do intervalo. O resumo conta a prática à parte e não mostra horário de revisão para ela. A revisão diária só seleciona cartões vencidos e novos.
 
@@ -44,7 +44,15 @@ A função `classifyFlashPresentation`, em `frontend/aws-flashcards.js`, é a fo
 - Revisão: fonte conhecida, sem pendência, e cartão sem registro ou com `dueAt <= agora`.
 - Prática: qualquer outro caso, inclusive fonte desconhecida, relógio inválido e registro com vencimento inválido.
 - A classificação não escreve nada. A sessão guarda em `practice` as chaves dos cartões anunciados como prática, e essa condição não volta a revisão.
-- Na #114, só a primeira apresentação elegível de um cartão pode alterar a agenda. Reentradas na mesma sessão entram em prática.
+- Apenas a primeira passagem do cartão e da sua versão na sessão pode alterar a agenda, se for elegível. Um cartão já revisado no dia pode estar vencido novamente quando começa outra sessão. Se ainda estiver no prazo, a primeira passagem também é prática.
+
+### Reaprendizagem na sessão
+
+Depois de **Não lembrei** na primeira passagem, o cartão volta após três outros cartões distintos. Se a fila restante terminar antes, o retorno acontece no fim. Tente recuperar a resposta de memória antes de revelá-la novamente.
+
+Há até duas reapresentações por cartão. **Lembrei** encerra a reaprendizagem como recuperação nesta sessão. **Lembrei com esforço** e **Não lembrei** permitem um novo retorno enquanto houver cota. Depois do segundo retorno, o resumo indica os cartões que atingiram o limite e que podem ser estudados em outra sessão.
+
+As reapresentações são prática mesmo que o prazo da revisão chegue durante a sessão. O resumo mantém as primeiras avaliações e os retornos em contagens separadas. Os retornos ficam na aba em andamento e não acrescentam progresso confirmado nem avaliações à meta diária. Pausar guarda a posição e a cota e encerrar conserva as avaliações já gravadas. Sessões antigas preservam as primeiras avaliações e a posição original de cada cartão na fila.
 
 ## Agendamento
 
@@ -53,7 +61,7 @@ Cada cartão começa sem histórico. Para essa condição e para a recuperação
 | Avaliação | Transição | Prazo |
 | --- | --- | --- |
 | Não lembrei | Volta ao estágio −1, inclusive em lapsos sucessivos. | 10 minutos. |
-| Com dificuldade | Mantém o estágio atual. | 12 horas no estágio −1. Nos demais, metade do intervalo do estágio. |
+| Lembrei com esforço | Mantém o estágio atual. | 12 horas no estágio −1. Nos demais, metade do intervalo do estágio. |
 | Lembrei | Avança um estágio, até o limite. | O intervalo do estágio alcançado. |
 
 A sequência dos estágios de **0 a 6** é **1, 3, 7, 14, 30, 60 e 90 dias**. Um acerto após um lapso volta ao intervalo de um dia. O prazo parte do momento da avaliação, inclusive quando a revisão acontece depois do vencimento. Se o relógio voltar, a data da avaliação fica limitada pela última avaliação registrada para evitar regressão. Uma mudança grande no relógio pode afetar o que aparece disponível até o horário voltar à normalidade.

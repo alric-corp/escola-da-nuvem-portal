@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { flashCardKey, day, minute } from "../frontend/aws-flashcards.js";
+import { flashCardKey, day, minute, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
@@ -155,7 +155,7 @@ async function start(page) {
 async function answerCard(page, rating = "Lembrei") {
   await reveal(page).click();
   await answer(page).waitFor();
-  await button(page, new RegExp("^" + rating)).click();
+  await button(page, rating).click();
   await answer(page).waitFor({ state: "detached" });
 }
 
@@ -191,6 +191,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await capture("01-painel", page);
   assert.equal(await page.getByLabel("Tamanho da sessão").inputValue(), "20");
   await start(page);
+  const firstQuestion = await prompt(page).innerText();
   assert.equal((await session(page)).queue.length, 5);
   await assertHidden(page);
   await page.keyboard.press("3");
@@ -203,7 +204,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   assert.equal((await reviewRecords(page)).length, 0);
   for (const [id, label, explanation] of [
     ["missed", "Não lembrei", /informação principal de memória/],
-    ["hard", "Com dificuldade", /parte do conceito.*lacunas/],
+    ["hard", "Lembrei com esforço", /parte do conceito.*lacunas/],
     ["recalled", "Lembrei", /critérios centrais de memória/],
   ]) {
     const choice = page.getByRole("button", { name: label, exact: true });
@@ -211,8 +212,8 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
     assert.match(await choice.getAttribute("aria-describedby"), new RegExp(`^flashcard-guidance-${id} flashcard-delay-`));
   }
   assert.match(await button(page, /^Não lembrei/).innerText(), /10 min/);
-  assert.match(await button(page, /^Com dificuldade/).innerText(), /12 h/);
-  assert.match(await button(page, /^Lembrei/).innerText(), /1 dia/);
+  assert.match(await button(page, "Lembrei com esforço").innerText(), /12 h/);
+  assert.match(await button(page, "Lembrei").innerText(), /1 dia/);
   await capture("03-resposta", page, answer(page));
   await capture("04-avaliacao", page, page.locator(".flashcard-ratings"), true);
   await button(page, /^Não lembrei/).focus();
@@ -236,7 +237,13 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await button(page, "Retomar sessão").click();
   await prompt(page).waitFor();
   assert.equal((await session(page)).outcomes.length, 1);
-  for (let index = 0; index < 4; index++) await answerCard(page);
+  for (let index = 0; index < 3; index++) await answerCard(page);
+  await page.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor();
+  assert.equal(await prompt(page).innerText(), firstQuestion);
+  assert.equal((await session(page)).outcomes.length, 4);
+  await answerCard(page);
+  assert.deepEqual((await reviewRecords(page)).find(([key]) => key === reviewKey)[1], review);
+  await answerCard(page);
   await heading(page, "Sessão concluída").waitFor();
   assert.equal(await session(page), null);
   assert.equal((await reviewRecords(page)).length, 5);
@@ -398,7 +405,7 @@ test("Duas abas com o mesmo cartão gravam uma avaliação e outra conta usa um 
   assert.equal(initial.queue[0], duplicate.queue[0]);
   await Promise.all([reveal(page).click(), reveal(otherTab).click()]);
   await Promise.all([answer(page).waitFor(), answer(otherTab).waitFor()]);
-  await Promise.all([button(page, /^Lembrei/).click(), button(otherTab, /^Com dificuldade/).click()]);
+  await Promise.all([button(page, "Lembrei").click(), button(otherTab, "Lembrei com esforço").click()]);
   await reveal(page).waitFor();
   await reveal(otherTab).waitFor();
   const records = await reviewRecords(page);
@@ -441,6 +448,47 @@ test("Dados inválidos são descartados e falhas no armazenamento mantêm a sess
   assert.equal((await reviewRecords(unavailable.page)).length, 0);
   await unavailable.page.getByText("O progresso ficará nesta aba. O armazenamento seguro entre abas está indisponível.").waitFor();
   await reveal(unavailable.page).waitFor();
+});
+
+test("recarga de sessão legada recupera a primeira avaliação e conserva o limite de retornos", async (t) => {
+  const { page } = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark" });
+  const card = deck.cards[0];
+  const key = flashCardKey(card);
+  const legacy = { schema: 1, id: "sessao-legada", queue: [key], outcomes: [], focus: true, finished: false };
+  const original = { schema: 1, version: card.version, token: legacy.id + "-0",
+    ...nextFlashReview(null, "missed", Date.now() - 11 * minute) };
+  await page.addInitScript(({ prefix, key, legacy, original }) => {
+    const recordKey = prefix + "." + key;
+    if (localStorage.getItem(recordKey)) return;
+    localStorage.setItem(recordKey, JSON.stringify(original));
+    sessionStorage.setItem(prefix + ".session", JSON.stringify(legacy));
+  }, { prefix, key, legacy, original });
+  await page.goto(libraryUrl());
+  await button(page, "Retomar sessão").press("Enter");
+  await page.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor();
+  assert.deepEqual((await session(page)).outcomes, ["missed"]);
+  assert.equal((await session(page)).schema, 2);
+  assert.equal(await prompt(page).innerText(), card.question);
+  assert.equal(await prompt(page).evaluate((node) => node === document.activeElement), true);
+  await reveal(page).press("Enter");
+  assert.equal(await page.locator("#flashcard-response").evaluate((node) => node === document.activeElement), true);
+  await button(page, "Lembrei com esforço").press("Enter");
+  await page.locator('[data-flashcard-relearning="2"]').waitFor();
+  await button(page, "Pausar sessão").click();
+  await page.getByText("1 cartão restante.", { exact: true }).waitFor();
+
+  await page.reload();
+  await button(page, "Retomar sessão").press("Enter");
+  await page.locator('[data-flashcard-relearning="2"][data-flashcard-kind="practice"]').waitFor();
+  assert.deepEqual((await session(page)).reentries, [{ after: 1, key, rating: "hard" }]);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), "32px");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await answerCard(page, "Não lembrei");
+  await heading(page, "Sessão concluída").waitFor();
+  await page.getByText(/1 cartão chegou ao limite de retornos/).waitFor();
+  assert.match(await page.locator("[data-flashcard-relearning-summary]").innerText(), /^2 reapresentações em prática/);
+  assert.equal(await session(page), null);
+  assert.deepEqual(await reviewRecords(page), [[prefix + "." + key, original]]);
 });
 
 test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles legíveis em 320 px", async (t) => {
