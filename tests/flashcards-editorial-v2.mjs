@@ -16,9 +16,76 @@ test("o catálogo preserva IDs e versões editoriais da baseline", () => {
   assert.equal(deck.cards.length, 231);
 });
 
+const strip = (name) => name.replace(/^(aws|amazon)\s+/iu, "");
+const norm = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim();
+// Formas equivalentes de citar só o nome: nome canônico das referências do cartão, sem prefixo AWS/Amazon, com sigla entre parênteses e a própria sigla.
+export function nameOnlyForms(card, references) {
+  const forms = new Set();
+  for (const ref of card.refs) {
+    const full = references[ref].name, match = full.match(/^(.*?)\s*\(([^)]+)\)$/u);
+    for (const name of match ? [full, match[1], match[2], strip(match[2])] : [full]) forms.add(norm(name)).add(norm(strip(name)));
+  }
+  return forms;
+}
+export function isNameOnly(card, references) {
+  const text = card.answer.replace(/\.$/u, "");
+  const match = text.match(/^(.*?)\s*\(([^)]+)\)$/u);
+  const candidates = [text];
+  if (match) candidates.push(match[1], match[2], strip(match[1]), `AWS ${match[2]}`);
+  const forms = nameOnlyForms(card, references);
+  return candidates.some((candidate) => forms.has(norm(candidate)));
+}
+
+test("o detector reconhece o nome canônico e quatro variantes equivalentes, incluindo nomes longos e siglas", () => {
+  const references = { "s:ram": { name: "AWS Resource Access Manager (AWS RAM)" }, "s:dms": { name: "AWS Database Migration Service (AWS DMS)" } };
+  const detect = (answer, ref) => isNameOnly({ answer, refs: [ref] }, references);
+  for (const answer of ["AWS Resource Access Manager (AWS RAM).", "Resource Access Manager.", "AWS RAM.", "RAM.", "AWS Resource Access Manager."])
+    assert.ok(detect(answer, "s:ram"), answer);
+  assert.ok(detect("AWS Database Migration Service (AWS DMS).", "s:dms"));
+  assert.ok(detect("DMS.", "s:dms"));
+  assert.equal(detect("AWS DMS: replica mudanças continuamente para migrar bancos.", "s:dms"), false);
+});
+
 test("nenhum cenário responde apenas com o nome do serviço ou conceito", () => {
   assert.equal(scenarios.length, 107);
+  for (const card of scenarios) assert.equal(isNameOnly(card, deck.references), false, `${card.id}: só o nome (${card.answer})`);
   for (const { id, answer } of scenarios) assert.ok(words(answer) >= 5, `${id}: resposta curta demais (${answer})`);
+});
+
+test("as três respostas que ainda traziam só o serviço trazem o critério decisivo", () => {
+  const byId = new Map(deck.cards.map((card) => [card.id, card]));
+  assert.match(byId.get("svc-ram-compartilhamento-entre-contas").answer, /entre contas.*propriedade/u);
+  assert.match(byId.get("svc-dms-replicacao-entre-bancos").answer, /replica.*continuamente/u);
+  assert.match(byId.get("svc-schema-conversion-tool-estruturas").answer, /desktop.*(converte|esquemas).*mecanismos/u);
+});
+
+test("os dois enunciados ambíguos trazem um requisito decisivo sem repor o produto", () => {
+  const byId = new Map(deck.cards.map((card) => [card.id, card]));
+  const sns = byId.get("svc-sns-topico-com-assinantes");
+  assert.match(sns.question, /nativa.*e-mail.*filas/u);
+  assert.doesNotMatch(sns.question, /SNS|Simple Notification|tópico/iu);
+  const kinesis = byId.get("svc-kinesis-fluxo-continuo");
+  assert.match(kinesis.question, /particionado.*nativa.*sem usar o protocolo Apache Kafka/u);
+  assert.doesNotMatch(kinesis.question, /Kinesis/u);
+  assert.match(kinesis.answer, /sem protocolo Kafka/u);
+  assert.match(kinesis.explanation, /Amazon MSK/u);
+});
+
+test("resiliência é recuperação após falha, e elasticidade inclui obter e liberar recursos", () => {
+  const card = deck.cards.find(({ id }) => id === "concept-resilient-rollback");
+  assert.match(card.explanation, /recuperar a operação após uma falha/u);
+  assert.match(card.explanation, /Elasticidade.*obter e liberar recursos conforme a demanda/u);
+  assert.doesNotMatch(card.explanation, /Aumentar a capacidade/u);
+});
+
+test("títulos de resposta de CloudTrail, Config e resiliência não têm palavras longas que se partem a 320 px com texto a 200%", () => {
+  for (const id of ["svc-cloudtrail-autor-da-acao", "svc-config-historico-de-configuracao", "concept-resilient-rollback"]) {
+    const { answer } = deck.cards.find((card) => card.id === id);
+    assert.ok(words(answer) <= 12, id);
+    for (const word of answer.split(/\s+/u)) assert.ok(word.length <= 12, `${id}: ${word}`);
+  }
+  const trail = deck.cards.find(({ id }) => id === "svc-cloudtrail-autor-da-acao");
+  assert.match(trail.explanation, /gerenciamento/u);
 });
 
 test("respostas de cenário ficam compactas e terminam como frase", () => {
@@ -42,9 +109,7 @@ test("respostas editadas nomeiam o serviço e o critério decisivo", () => {
 test("perguntas revisadas não entregam o nome da resposta", () => {
   const byId = new Map(deck.cards.map((card) => [card.id, card]));
   assert.doesNotMatch(byId.get("svc-cognito-login-dos-clientes").question, /user pool/iu);
-  assert.doesNotMatch(byId.get("svc-sns-topico-com-assinantes").question, /tópico/iu);
-  assert.doesNotMatch(byId.get("svc-kinesis-fluxo-continuo").question, /Kinesis/u);
-  assert.doesNotMatch(byId.get("svc-quick-paineis-de-bi").question, /Quick/u);
+      assert.doesNotMatch(byId.get("svc-quick-paineis-de-bi").question, /Quick/u);
 });
 
 test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", () => {
