@@ -17,7 +17,7 @@ const groups = [
 
 export const fundamentals = groups.flatMap(({ domain, topics }) =>
   topics.map((topic) => ({
-    ...topic, domain, reviewedAt: fundamentalsGuide.reviewedAt,
+    ...topic, domain, reviewedAt: topic.reviewedAt ?? fundamentalsGuide.reviewedAt,
     coverage: [libraryCoverage(clfEdition, topic.tasks, "in-scope", "foundational", "reviewed")],
   })),
 );
