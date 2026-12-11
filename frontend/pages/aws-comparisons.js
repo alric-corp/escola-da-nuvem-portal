@@ -10,7 +10,8 @@ import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagr
 import { comparisonFlowVisuals } from "../data/aws-library/visual/comparison-flows.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { e, icon, plural } from "../ui.js";
-import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section, serviceDisclosure } from "./aws-library.js";
+import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section, serviceDisclosure, serviceTitle } from "./aws-library.js";
+import { awsLibraryService, awsServiceTitle } from "../data/aws-library/index.js";
 
 const comparisonCount = (count) => plural(count, "comparação", "comparações");
 const participantIcon = (participant, size = 28) => {
@@ -135,12 +136,19 @@ const scopeLabel = (item) => {
   return item.ref[0] === "fundamental" ? "Conceito" : "";
 };
 
+// #103: o cartão do participante identifica o serviço com o título composto quando o rótulo é o próprio nome curto
+// (Amazon EC2, AWS IAM). Rótulos próprios da comparação, os controles e os diagramas continuam compactos.
+function participantName(item) {
+  const service = item.ref[0] === "service" && !item.feature ? awsLibraryService(item.ref[1]) : null;
+  return service?.fullName && awsServiceTitle(service).short === item.label ? serviceTitle(service) : e(item.label);
+}
+
 function participantCard(item) {
   const reference = comparisonReference(item.ref);
   const scope = scopeLabel(item);
   const referenceLabel = item.ref[0] === "service" ? "Abrir ficha" : "Abrir fundamento";
   return `<li class="aws-compare-participant">
-    <h3>${participantIcon(item)}<span>${e(item.label)}</span></h3>
+    <h3>${participantIcon(item)}<span>${participantName(item)}</span></h3>
     ${scope ? `<p class="aws-compare-scope">${e(scope)}</p>` : ""}
     <dl>
       <div><dt>Quando utilizar</dt><dd>${e(item.when)}</dd></div>

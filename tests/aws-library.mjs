@@ -7,7 +7,7 @@ import { serviceDiagrams } from "../frontend/data/aws-library/diagrams/services.
 import { comparisons } from "../frontend/aws-comparisons/index.js";
 import flashcardServices from "../frontend/data/aws-flashcards/services.js";
 import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundamentals/domains.js";
-import { awsLibraryCertifications, awsLibraryService, awsServiceNames, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
+import { awsLibraryCertifications, awsLibraryService, awsServiceNames, awsServiceTitle, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
 import { awsLibraryCatalogPath, awsLibraryHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { practiceHref } from "../frontend/practice-navigation.js";
 import { awsLibraryVisualMatrix } from "../scripts/build-aws-library-matrix.mjs";
@@ -101,6 +101,39 @@ test("#103: nome curto e nome por extenso seguem o inventário oficial de todo o
   assert.equal(awsLibraryService("iam").fullName, "AWS Identity and Access Management");
   assert.ok(awsLibraryService("emr").aliases.includes("Elastic MapReduce"));
   assert.ok(awsLibraryService("waf").aliases.includes("Web Application Firewall"));
+});
+
+test("#103: título de apresentação Marca + sigla (expansão sem a marca) nos 20 serviços com sigla, sem complemento nos demais", () => {
+  const expected = {
+    acm: "AWS ACM (Certificate Manager)", cli: "AWS CLI (Command Line Interface)",
+    "cost-and-usage-reports": "AWS CUR (Cost and Usage Reports)", dms: "AWS DMS (Database Migration Service)",
+    ebs: "Amazon EBS (Elastic Block Store)", ec2: "Amazon EC2 (Elastic Compute Cloud)", ecr: "Amazon ECR (Elastic Container Registry)",
+    ecs: "Amazon ECS (Elastic Container Service)", efs: "Amazon EFS (Elastic File System)", eks: "Amazon EKS (Elastic Kubernetes Service)",
+    iam: "AWS IAM (Identity and Access Management)", kms: "AWS KMS (Key Management Service)", ram: "AWS RAM (Resource Access Manager)",
+    rds: "Amazon RDS (Relational Database Service)", s3: "Amazon S3 (Simple Storage Service)",
+    "schema-conversion-tool": "AWS SCT (Schema Conversion Tool)", ses: "Amazon SES (Simple Email Service)",
+    sns: "Amazon SNS (Simple Notification Service)", sqs: "Amazon SQS (Simple Queue Service)", vpc: "Amazon VPC (Virtual Private Cloud)",
+  };
+  const withFullName = services.filter(({ fullName }) => fullName);
+  assert.deepEqual(withFullName.map(({ slug }) => slug).sort(), Object.keys(expected).sort());
+  for (const service of services) {
+    const title = awsServiceTitle(service);
+    if (!service.fullName) {
+      assert.deepEqual(title, { short: service.name, expansion: "", text: service.name }, service.slug);
+      continue;
+    }
+    assert.equal(title.text, expected[service.slug], service.slug);
+    // A marca aparece uma vez, a expansão é o nome oficial sem a marca e a sigla é o nome curto armazenado.
+    const [brand] = service.fullName.split(" ");
+    assert.equal(title.text.split(" ").filter((word) => word === brand).length, 1, service.slug);
+    assert.equal(`${brand} ${title.expansion}`, service.fullName, service.slug);
+    assert.ok(title.short.endsWith(service.name), service.slug);
+  }
+  // Os campos armazenados não mudam: a apresentação não reescreve nome, nome por extenso nem a busca.
+  assert.equal(awsLibraryService("iam").name, "IAM");
+  assert.equal(awsLibraryService("acm").name, "ACM");
+  assert.deepEqual(awsServiceNames(awsLibraryService("ec2")), ["Amazon EC2", "Amazon Elastic Compute Cloud"]);
+  assert.equal(awsServiceTitle({ name: "AWS Lambda" }).text, "AWS Lambda");
 });
 
 test("#103: a busca encontra o mesmo serviço pelo título, pelo nome por extenso, pelo nome anterior da ficha e pela sigla", () => {
