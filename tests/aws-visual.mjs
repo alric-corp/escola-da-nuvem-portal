@@ -381,3 +381,93 @@ test("7 Rs: diagrama, cenários, Comparador e Flashcards cobrem as sete estraté
   for (const label of ["Retire", "Retain", "Rehost", "Relocate", "Repurchase", "Replatform", "Refactor"])
     assert.ok(migration.some(([, , , , answer]) => answer.startsWith(label)), label);
 });
+
+test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prova coerentes com as fontes oficiais", async () => {
+  const { encryptionMethods, encryptionLayers, encryptionResponsibilities } = await import("../frontend/data/aws-library/visual/encryption-methods.js");
+  const { visualReference, parseVisual } = await import("../frontend/aws-visual-flows.js");
+  assert.deepEqual(encryptionMethods.map(({ id }) => id), ["client-side", "sse-s3", "sse-kms", "sse-c", "dsse-kms"]);
+  for (const method of encryptionMethods) {
+    for (const field of ["label", "name", "where", "encrypts", "key", "layersText", "audit", "effort", "useCase"])
+      assert.ok(method[field].trim().length > 2, `${method.id}.${field}`);
+    assert.equal(method.nodes.length, method.visual.length, method.id);
+    for (const value of method.visual) assert.ok(parseVisual(value) && visualReference(value.split(":")[1]), `${method.id}: ${value}`);
+    assert.equal(method.steps.length, 3, method.id);
+  }
+  const byId = Object.fromEntries(encryptionMethods.map((method) => [method.id, method]));
+  // Duas camadas reais só no DSSE-KMS; no SSE-KMS a chave KMS protege a chave de dados (envelope), sem segunda camada.
+  assert.deepEqual(encryptionMethods.filter(({ layers }) => layers === 2).map(({ id }) => id), ["dsse-kms"]);
+  assert.match(byId["sse-kms"].layersText, /criptografia por envelope.*não é uma segunda camada/);
+  assert.match(byId["sse-kms"].key, /aws\/s3.*gerenciada pelo cliente/);
+  assert.match(byId["dsse-kms"].key, /gerada pelo AWS KMS.*AES-256 separada, gerenciada pelo S3/);
+  // SSE-S3 padrão desde 2023; SSE-C com HTTPS, chave não retida e a mudança de abril de 2026 com a exceção regional.
+  assert.match(byId["sse-s3"].note, /5 de janeiro de 2023.*sem custo adicional/);
+  assert.match(byId["sse-c"].key, /não a armazena/);
+  assert.match(byId["sse-c"].steps[0], /recusa SSE-C por HTTP/);
+  assert.match(byId["sse-c"].note, /abril de 2026.*Bahrein.*EAU.*sem nenhum objeto SSE-C.*habilitá-lo explicitamente/);
+  assert.match(byId["client-side"].layersText, /não participa da criptografia/);
+  // Essenciais e aprofundamento.
+  assert.deepEqual(encryptionMethods.filter(({ level }) => level === "deepen").map(({ id }) => id), ["sse-c", "dsse-kms"]);
+  // TLS e repouso como controles complementares; endpoints de website sem HTTPS; administradores de chave sem promessa absoluta.
+  assert.match(encryptionLayers.transit.text, /não é o mesmo que enviá-lo sem TLS/);
+  assert.match(encryptionLayers.notes.join(" "), /aws:SecureTransport.*website estático do S3 não aceitam HTTPS/);
+  const responsibilities = encryptionResponsibilities.join(" ");
+  assert.match(responsibilities, /podem conceder permissões a si mesmos/);
+  assert.match(responsibilities, /objetos novos.*CopyObject ou S3 Batch Operations/);
+  assert.match(responsibilities, /SSE-S3, SSE-C e DSSE-KMS são opções do S3/);
+});
+
+test("#108: f:criptografia ganha a exploração e os cenários sem revelar respostas; o conteúdo anterior e os 7 Rs ficam intactos", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { getFundamental } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  const { checkDecision } = await import("../frontend/pages/aws-fundamentals.js");
+  const practice = decisionScenarios.criptografia;
+  assert.equal(practice.items.length, 6);
+  for (const { id, options, answer, others, explanation } of practice.items) {
+    assert.equal(new Set(options).size, 3, id);
+    assert.ok(options.includes(answer), id);
+    assert.deepEqual(Object.keys(others).sort(), options.filter((option) => option !== answer).sort(), id);
+    for (const option of options) assert.ok(practice.labels[option], `${id}: ${option}`);
+    assert.ok(explanation.length > 40, id);
+  }
+  // Cada método do S3 e o TLS são resposta de algum cenário; SSE-C e DSSE-KMS ficam marcados como aprofundamento.
+  assert.deepEqual(practice.items.map(({ answer }) => answer).sort(), ["client-side", "dsse-kms", "sse-c", "sse-kms", "sse-s3", "tls"]);
+  assert.deepEqual(practice.items.filter(({ deepen }) => deepen).map(({ answer }) => answer).sort(), ["dsse-kms", "sse-c"]);
+  assert.ok(new Set(practice.items.map(({ options, answer }) => options.indexOf(answer))).size > 1);
+  const page = fundamentalsPage(certification, "criptografia", { query: "", domain: "" });
+  assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 6);
+  for (const { explanation, others } of practice.items) for (const text of [explanation, ...Object.values(others)])
+    assert.ok(!page.includes(text), `explicação no HTML inicial: ${text}`);
+  assert.doesNotMatch(page, /A resposta é/);
+  assert.equal((page.match(/name="aws-crypto-method"/g) ?? []).length, 5);
+  assert.equal((page.match(/name="aws-crypto-method" value="sse-s3" checked/g) ?? []).length, 1);
+  assert.match(page, /Cenário 5 de 6 · Aprofundamento/);
+  // Ordem das seções: exemplo, exploração, prática.
+  const order = ["aws-library-foundation-visual", "aws-library-foundation-explore", "aws-library-foundation-practice"].map((id) => page.indexOf(`id="${id}"`));
+  assert.ok(order.every((index, position) => index > 0 && (!position || index > order[position - 1])), String(order));
+  // Conteúdo preservado: tabela de chaves KMS, rotação, responsabilidades e referências anteriores; ID e rota canônicos.
+  const topic = getFundamental("criptografia");
+  assert.equal(topic.visual.caption, "Quem controla as chaves usadas pelo KMS");
+  assert.equal(topic.visual.rows.length, 3);
+  assert.ok(topic.pitfalls.some((item) => item.startsWith("A rotação passa a usar novo material")));
+  assert.equal(topic.studyVersion, undefined, "sem nova versão: leituras concluídas continuam válidas");
+  for (const url of ["https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingDSSEncryption.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-s3-c-encryption-setting-faq.html", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"])
+    assert.ok(topic.references.some((reference) => reference.url === url), url);
+  assert.equal(topic.reviewedAt, "2026-12-11");
+  // A exploração é exclusiva deste fundamento; os 7 Rs mantêm o texto de "escolha antes de verificar".
+  assert.doesNotMatch(fundamentalsPage(certification, "estrategias-de-migracao", { query: "", domain: "" }), /aws-crypto/);
+  assert.equal(decisionScenarios["estrategias-de-migracao"].empty, undefined);
+  const feedback = { dataset: {}, innerHTML: "" };
+  const container = { querySelector: (selector) => (selector === ".aws-decision-feedback" ? feedback : null) };
+  checkDecision({ dataset: { awsDecisionCheck: "estrategias-de-migracao/ferramenta-sem-uso" }, closest: () => container });
+  assert.equal(feedback.innerHTML, "<p>Escolha uma estratégia antes de verificar.</p>");
+  checkDecision({ dataset: { awsDecisionCheck: "criptografia/trafego-sem-tls" }, closest: () => container });
+  assert.equal(feedback.innerHTML, "<p>Escolha uma opção antes de verificar.</p>");
+});
+
+test("#108: a busca dos fundamentos encontra a criptografia pelos métodos do S3", async () => {
+  const { filterFundamentals } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
+  for (const query of ["SSE-C", "DSSE-KMS", "SSE-KMS", "envelope encryption", "SecureTransport", "client-side"])
+    assert.ok(filterFundamentals({ query }).some(({ id }) => id === "criptografia"), query);
+});

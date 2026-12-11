@@ -3,6 +3,7 @@ import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
 import { conceptVisual } from "../aws-visual-concepts.js";
 import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
+import { encryptionExplorer, encryptionExplorerTitle } from "../aws-encryption-explorer.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -156,6 +157,11 @@ export function updateFundamentalsResults(root, certification, { query, domain }
   root.querySelector("#aws-foundations-service-matches").innerHTML = serviceMatches(certification, query);
 }
 
+// Explorações próprias de um fundamento, logo depois do exemplo visual. Cada entrada tem título e renderizador.
+const foundationExplorers = {
+  criptografia: { title: encryptionExplorerTitle, render: encryptionExplorer },
+};
+
 function breadcrumbs(certification, title) {
   return libraryBreadcrumbs(certification, [["Fundamentos", foundationPath(certification)], [title]]);
 }
@@ -195,7 +201,7 @@ function decisionPractice(topic) {
     const name = `aws-decision-${topic.id}-${item.id}`;
     return `<li class="aws-decision" data-decision="${e(item.id)}">
       <fieldset>
-        <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}</span> ${e(item.situation)}</legend>
+        <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}${item.deepen ? " · Aprofundamento" : ""}</span> ${e(item.situation)}</legend>
         <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
           <span lang="en">${e(practice.labels[option])}</span></label>`).join("")}</div>
       </fieldset>
@@ -216,7 +222,7 @@ export function checkDecision(button) {
   const label = (id) => `<span lang="en">${e(practice.labels[id])}</span>`;
   if (!chosen) {
     feedback.dataset.result = "empty";
-    feedback.innerHTML = "<p>Escolha uma estratégia antes de verificar.</p>";
+    feedback.innerHTML = `<p>${e(practice.empty ?? "Escolha uma estratégia antes de verificar.")}</p>`;
     return;
   }
   const correct = chosen === item.answer;
@@ -260,9 +266,12 @@ function detail(certification, topic, comparator, startPathReading) {
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
+  const explorer = foundationExplorers[topic.id];
+  if (explorer) index.splice(topic.visual ? 2 : 1, 0, ["foundation-explore", explorer.title]);
   const practice = Object.hasOwn(decisionScenarios, topic.id);
-  if (practice) index.splice(topic.visual ? 2 : 1, 0, ["foundation-practice", decisionScenarios[topic.id].title]);
-  if (hasInteractiveAnimations(ref)) index.splice((topic.visual ? 2 : 1) + (practice ? 1 : 0), 0, ["interactive", "Explore como funciona"]);
+  const before = (topic.visual ? 2 : 1) + (explorer ? 1 : 0);
+  if (practice) index.splice(before, 0, ["foundation-practice", decisionScenarios[topic.id].title]);
+  if (hasInteractiveAnimations(ref)) index.splice(before + (practice ? 1 : 0), 0, ["interactive", "Explore como funciona"]);
   // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
   // Os três ficam sob um título e mantêm os endereços diretos de antes.
   const exam = `<section class="aws-library-detail-section aws-library-foundation-exam" aria-labelledby="aws-library-foundation-exam">
@@ -288,6 +297,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
       ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic)) : ""}
       ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}

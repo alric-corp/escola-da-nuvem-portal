@@ -1,0 +1,332 @@
+[
+  {
+    "variante": "1440-claro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "1440-escuro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-claro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-escuro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-claro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-texto-200-escuro",
+    "metodos": {
+      "client-side": {
+        "paineisVisiveis": [
+          "client-side"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-s3": {
+        "paineisVisiveis": [
+          "sse-s3"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-kms": {
+        "paineisVisiveis": [
+          "sse-kms"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "sse-c": {
+        "paineisVisiveis": [
+          "sse-c"
+        ],
+        "camadas": 1,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      },
+      "dsse-kms": {
+        "paineisVisiveis": [
+          "dsse-kms"
+        ],
+        "camadas": 2,
+        "palavrasPartidas": [],
+        "rolagemHorizontal": 0
+      }
+    },
+    "comparacao": {
+      "linhas": 5,
+      "palavrasPartidas": []
+    },
+    "cenarioAntes": "",
+    "cenarioDepois": "incorrect",
+    "palavrasPartidasCenarios": [],
+    "palavrasPartidasSecao": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  }
+]

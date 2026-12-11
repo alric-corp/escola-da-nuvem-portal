@@ -148,7 +148,7 @@ export const domain2Topics = [
     tasks: ["2.2"],
     explanation: [
       "A criptografia em trânsito protege dados enquanto trafegam, como em uma conexão HTTPS com TLS. A criptografia em repouso protege dados gravados, como objetos, volumes e backups. Uma mesma solução pode precisar dos dois controles.",
-      "Na criptografia do lado do cliente, a aplicação cifra os dados antes de enviá-los. Na criptografia do lado do servidor, o serviço cifra antes de gravar. O S3 aplica SSE-S3 como proteção base a novos objetos e permite escolher opções como SSE-KMS quando o projeto precisa governar o uso da chave.",
+      "Na criptografia do lado do cliente, a aplicação cifra os dados antes de enviá-los. Na criptografia do lado do servidor, o serviço cifra antes de gravar. No S3, o SSE-S3 é a criptografia padrão de todo objeto novo. O SSE-KMS entra quando o projeto precisa controlar e auditar o uso da chave no AWS Key Management Service (AWS KMS). O SSE-C e o DSSE-KMS atendem exigências mais específicas.",
       "No KMS, quem administra a chave é uma classificação diferente do algoritmo utilizado. Uma chave simétrica de criptografia usa o mesmo material para cifrar e decifrar. Uma chave assimétrica tem material público e privado e pode ter finalidade configurada de criptografia ou assinatura, conforme o tipo."
     ],
     how: [
@@ -170,9 +170,10 @@ export const domain2Topics = [
     },
     comparisons: [
       "TLS protege o caminho da comunicação. A criptografia no servidor protege o dado gravado após a chegada ao serviço.",
+      "No SSE-KMS, a chave KMS protege a chave de dados (criptografia por envelope), e o objeto recebe uma camada. No DSSE-KMS, o objeto é cifrado duas vezes, com chaves independentes.",
       "O KMS governa operações com chaves. O Secrets Manager armazena e pode rotacionar valores como senhas ou tokens. O ACM gerencia certificados TLS."
     ],
-    keywords: ["encryption at rest", "encryption in transit", "TLS", "HTTPS", "client-side", "server-side", "KMS", "SSE-S3", "SSE-KMS", "rotação de chaves"],
+    keywords: ["encryption at rest", "encryption in transit", "TLS", "HTTPS", "client-side", "server-side", "KMS", "SSE-S3", "SSE-KMS", "SSE-C", "DSSE-KMS", "envelope encryption", "aws:SecureTransport", "rotação de chaves"],
     pitfalls: [
       "Mantenha as políticas de acesso restritas mesmo com criptografia em repouso. O serviço pode decifrar dados para um solicitante autorizado.",
       "A rotação passa a usar novo material para cifrar. Dados já cifrados continuam legíveis com as versões mantidas para decifração.",
@@ -183,8 +184,16 @@ export const domain2Topics = [
     references: [
       { label: "Tipos de chaves AWS KMS", url: "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html" },
       { label: "Rotação de chaves no AWS KMS", url: "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html" },
-      { label: "Opções de criptografia no Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html" }
-    ]
+      { label: "Opções de criptografia no Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html" },
+      { label: "Proteção em trânsito no Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html" },
+      { label: "Criptografia no servidor do Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html" },
+      { label: "DSSE-KMS no Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingDSSEncryption.html" },
+      { label: "Perguntas sobre o SSE-C desabilitado por padrão", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-s3-c-encryption-setting-faq.html" },
+      { label: "Endpoints de website do Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html" },
+      { label: "Política padrão de chaves do AWS KMS", url: "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html" },
+      { label: "Boas práticas de segurança do Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html" }
+    ],
+    reviewedAt: "2026-12-11"
   },
   {
     id: "governanca-e-conformidade",
