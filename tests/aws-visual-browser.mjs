@@ -350,7 +350,8 @@ test("V5: Praticar sem recursos é um destino visível com retorno, e volta a mo
   for (const file of ["data/aws-flashcards/references.json", "data/aws-learning/learning-index.json"])
     await page.route(origin + prefix + file, async (route) => { await held.promise; await route.continue(); });
   try {
-    await page.goto(libraryUrl("clf-c02/ec2"));
+    // Serviço sem desafio registrado, para que o estado sem recursos continue vazio.
+    await page.goto(libraryUrl("clf-c02/cloudwatch"));
     const practice = page.getByRole("region", { name: "Praticar" });
     await practice.waitFor();
     const empty = practice.getByText("Flashcards, simulados e desafios deste serviço aparecem aqui quando estiverem disponíveis.");

@@ -90,7 +90,8 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
   const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
   const nextContent = phone.getByRole("region", { name: "O que estudar hoje", exact: true });
-  const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
+  // Com mais desafios registrados, a leitura recomendada pode apontar para qualquer um deles: o teste exige o link de desafio, não um título.
+  const journeySuggestion = nextContent.locator('a[data-aws-library-path*="/desafios/clf-"]');
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
     await continueExam.waitFor();
