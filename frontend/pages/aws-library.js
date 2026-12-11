@@ -326,11 +326,11 @@ export function awsLibraryPage({
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals, visualsPending = false,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
   discovery, catalogOptions, startPathReading,
-  challenge, challengeModule, challengeError, challengeAccount, showChallengeLinks,
+  challenge, challengeFilter, challengeModule, challengeError, challengeAccount, showChallengeLinks,
 }) {
   if (home) return libraryHomePage();
   if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${studyNavigation(certification, "challenges")}${challengeModule ?
-    challengeModule.challengesPage(certification, challenge, challengeAccount) :
+    challengeModule.challengesPage(certification, challenge, challengeAccount, challengeFilter) :
     `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
       <div class="aws-library-empty"><h1 tabindex="-1">Desafios conceituais AWS</h1>
         ${challengeError ? '<p role="alert">Não foi possível carregar os desafios.</p><button type="button" class="button secondary" data-aws-challenge-retry>Tentar novamente</button>' :
