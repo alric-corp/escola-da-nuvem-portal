@@ -206,3 +206,14 @@ test("QA-138-03: o filtro por tarefa inclui secundárias de outros domínios", (
   assert.deepEqual(ids({ domainId: "cobranca-suporte" }), ["clf-novo-a"]);
   assert.deepEqual(ids({ domainId: "tecnologia-servicos" }), ["clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-novo-b"]);
 });
+
+test("QA-138-02: data inexistente devolve diagnóstico sem lançar; dia 29/02 de ano bissexto é aceito", () => {
+  const errorsFor = (factsCheckedAt) => validateChallengeDefinition({ ...modelDefinition, factsCheckedAt }, { today: "2026-12-11" });
+  for (const date of ["2026-13-01", "2026-02-32", "2026-00-01", "2026-06-31"]) {
+    let errors;
+    assert.doesNotThrow(() => { errors = errorsFor(date); }, date);
+    assert.match(errors.join("\n"), /factsCheckedAt deve ser uma data AAAA-MM-DD/, date);
+  }
+  assert.doesNotMatch(errorsFor("2024-02-29").join("\n"), /factsCheckedAt/);
+  assert.match(errorsFor("2026-02-29").join("\n"), /AAAA-MM-DD/);
+});

@@ -18,7 +18,12 @@ const officialUrl = (value) => {
       (url.hostname === "aws.amazon.com" || url.hostname.endsWith(".aws.amazon.com"));
   } catch { return false; }
 };
-const realDate = (value) => isoDate.test(value ?? "") && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+// Valida o instante antes de converter: toISOString lança RangeError para mês 13, dia 32 ou mês 00.
+const realDate = (value) => {
+  if (!isoDate.test(value ?? "")) return false;
+  const instant = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(instant.getTime()) && instant.toISOString().slice(0, 10) === value;
+};
 const text = (value) => typeof value === "string" && value.trim() !== "";
 const pairs = (list) => Array.isArray(list) && list.length > 0 && list.every((item) => Array.isArray(item) && item.length === 2 && item.every(text));
 
