@@ -1,4 +1,4 @@
-import { flashCardKey, flashReviewDelay, nextFlashReview, recallLabels, reviewSchedule, sessionSizes } from "./aws-flashcards.js";
+import { classifyFlashPresentation, flashCardKey, flashReviewDelay, nextFlashReview, recallLabels, reviewSchedule, sessionSizes } from "./aws-flashcards.js";
 
 const schema = 1;
 const cardKeyPattern = /^[a-z0-9-]{1,100}\.v([1-9][0-9]{0,9})$/;
@@ -27,7 +27,9 @@ export function restoreFlashSession(raw, cardsByKey) {
         !Array.isArray(session.queue) || !session.queue.length || session.queue.length > Math.max(...sessionSizes) ||
         new Set(session.queue).size !== session.queue.length || !session.queue.every((key) => cardsByKey.has(key)) ||
         !Array.isArray(session.outcomes) || session.outcomes.length > session.queue.length ||
-        !session.outcomes.every((value) => value === null || Object.hasOwn(recallLabels, value))) return null;
+        !session.outcomes.every((value) => value === null || Object.hasOwn(recallLabels, value)) ||
+        (session.practice !== undefined && (!Array.isArray(session.practice) ||
+          !session.practice.every((key) => session.queue.includes(key))))) return null;
     return session;
   } catch { return null; }
 }
@@ -216,11 +218,17 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
         return { status: "already", record: receipt.record ?? current, rating: previousRating };
       }
       if (!sameFlashRevision(current, expected)) return { status: "stale", record: current };
-      const result = nextFlashReview(current, rating, clock());
+      // Revalida a elegibilidade na fonte e no relógio dentro do lock: antes do vencimento a avaliação não gera comando.
+      const now = clock();
+      const id = flashCardKey(card);
+      if (classifyFlashPresentation({
+        record: current, now, sourceKnown: !sync || sync.hasLoaded("flashcard"),
+        blocked: Boolean(sync?.pending("flashcard", id).length),
+      }) === "practice") return { status: "practice", record: current };
+      const result = nextFlashReview(current, rating, now);
       if (!result) return { status: "invalid" };
       const record = { schema, version: card.version, token, ...result };
       if (sync) {
-        const id = flashCardKey(card);
         // If this card was reviewed before sync was enabled, store its starting
         // schedule before the incremental review, even during initial offline use.
         const source = localReview(card);

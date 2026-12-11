@@ -1,10 +1,10 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import {
-  cardsForMistakes, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
+  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
   matchingFlashcards, minute, recallLabels, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
-import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview } from "../aws-flashcards-storage.js";
+import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview, sameFlashRevision } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
 import { demo, e, icon, plural } from "../ui.js";
 import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
@@ -26,6 +26,24 @@ let current;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
 const flashClock = (sync) => sync?.now() ?? Date.now();
+// Apresentação "review" pode alterar a agenda; "practice" nunca envia comando. Prática anunciada permanece prática.
+function presentation(ui, card, now = flashClock(ui.sync)) {
+  const key = flashCardKey(card);
+  if (ui.session?.practice?.includes(key)) return "practice";
+  const { sync } = ui;
+  return classifyFlashPresentation({
+    record: ui.store.review(card), now, sourceKnown: !sync || sync.hasLoaded("flashcard"),
+    blocked: Boolean(sync?.pending("flashcard", key).length),
+  });
+}
+
+function lockPractice(ui, card) {
+  const key = flashCardKey(card);
+  if (presentation(ui, card) !== "practice" || ui.session.practice?.includes(key)) return;
+  ui.session.practice = [...(ui.session.practice ?? []), key];
+  ui.store.saveSession(ui.session);
+}
+
 const routeKey = (segments) => segments.join("/");
 const button = (action, label, kind = "secondary", attrs = "") =>
   `<button type="button" class="button ${kind}" data-flashcard-action="${e(action)}" ${attrs}>${label}</button>`;
@@ -128,6 +146,14 @@ function selectField(id, label, values, selected, option) {
     </select></div>`;
 }
 
+function practiceSplit(ui, selected) {
+  const practice = selected.filter((card) => presentation(ui, card, ui.clock) === "practice").length;
+  const scheduled = selected.length - practice;
+  return `<p id="flashcard-kinds" data-flashcard-scheduled="${scheduled}" data-flashcard-practice="${practice}">${
+    e(`${plural(scheduled, "cartão novo ou vencido para revisão programada", "cartões novos ou vencidos para revisão programada")} · ${
+      plural(practice, "cartão em prática", "cartões em prática")}, que não alteram a agenda.`)}</p>`;
+}
+
 function setup(ui, pool, selected) {
   const paused = ui.session && !ui.session.finished;
   let status = plural(selected.length, "cartão nesta sessão", "cartões nesta sessão") + ".";
@@ -146,6 +172,7 @@ function setup(ui, pool, selected) {
     (reference.path.includes("/comparador/") && typeof original === "string" && original.startsWith(reference.path + "/")) ? original : reference.path);
   return `
     <p id="flashcard-available" role="status">${e(status)}</p>
+    ${ui.mode !== "daily" && selected.length ? practiceSplit(ui, selected) : ""}
     ${ui.mode === "mistakes" ? `<p>${e(plural(pool.length, "cartão associado", "cartões associados"))} aos erros de tentativas concluídas.</p>` : ""}
     ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore"><summary>Ver perguntas (${pool.length})</summary>
       <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
@@ -169,7 +196,7 @@ function home(certification, ui, getMissedQuestions) {
     <section class="flashcards-panel flashcards-study" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
       <h2 id="flashcard-setup-heading" tabindex="-1">${e(flashcardModes[ui.mode][0])}</h2>
       <p>${ui.mode === "daily" ? "Revise primeiro os cartões disponíveis. A sessão inclui até cinco cartões novos." :
-        "Você pode rever cartões antes da data programada. A avaliação é que atualiza o agendamento."}</p>
+        "Você pode rever cartões antes da data programada. Cartões novos ou vencidos seguem a revisão programada. Cartões ainda não vencidos entram como prática e não alteram o agendamento."}</p>
       <div class="flashcards-fields">
         ${ui.mode === "free" ? `<div class="aws-library-field"><label for="flashcard-query">Buscar cartões</label>
           <input id="flashcard-query" type="search" data-flashcard-setting="query" value="${e(ui.query)}" placeholder="Serviço, sigla ou conceito"></div>` : ""}
@@ -213,7 +240,9 @@ function study(certification, ui) {
   const card = byKey.get(session.queue[session.outcomes.length]);
   if (!card) return summary(certification, ui);
   const total = session.queue.length;
-  const reviewed = session.outcomes.filter(Boolean).length;
+  const practiceKeys = new Set(session.practice);
+  const reviewed = session.outcomes.filter((outcome, index) => outcome && !practiceKeys.has(session.queue[index])).length;
+  const practice = presentation(ui, card) === "practice";
   const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
   return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
@@ -225,6 +254,8 @@ function study(certification, ui) {
       <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da sessão"></progress>
     </header>
     ${recordMessage(ui)}
+    <p class="flashcard-kind" data-flashcard-kind="${practice ? "practice" : "review"}">${practice
+      ? "Prática: não altera a agenda deste cartão." : `Revisão programada (${ui.store.review(card) ? "cartão vencido" : "cartão novo"}).`}</p>
     <article class="flashcard-surface">
       <p class="flashcard-topic">${e([domain?.name, flashcardTypes[card.type]].filter(Boolean).join(" · "))}</p>
       <h2 id="flashcard-question" data-flashcard-question tabindex="-1">${e(card.question)}</h2>
@@ -242,13 +273,14 @@ function study(certification, ui) {
         </details>
       </div>
       <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>Como foi lembrar?</legend>
-        <p>Pense no que você lembrou antes de revelar. Sua autoavaliação orienta a próxima revisão.</p>
+        <p>${practice ? "Pense no que você lembrou antes de revelar. Em prática, sua escolha fica só nesta sessão e não altera a agenda."
+          : "Pense no que você lembrou antes de revelar. Sua autoavaliação orienta a próxima revisão."}</p>
         <div>${Object.entries(recallLabels).map(([id, label], index) => {
           const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
           return `<button type="button" id="flashcard-rate-${id}" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
             aria-label="${e(label)}" aria-describedby="flashcard-guidance-${id} flashcard-delay-${index}" aria-keyshortcuts="${index + 1}">
             <span>${e(label)}</span><span id="flashcard-guidance-${id}" class="flashcard-rating-guidance">${e(recallGuidance[id])}</span>
-            <small id="flashcard-delay-${index}">Em ${e(duration(delay))}</small></button>`;
+            <small id="flashcard-delay-${index}">${practice ? "Prática: agenda inalterada" : `Em ${e(duration(delay))}`}</small></button>`;
         }).join("")}</div>
       </fieldset>` : `<div class="flashcard-reveal">
         ${button("reveal", "Revelar resposta", "primary", 'id="flashcard-reveal" aria-keyshortcuts="Space"')}
@@ -269,9 +301,11 @@ function sessionReviewSchedule(ui) {
   const local = sync ? new Map(flashReviewImports({
     ownerId: ui.owner, certificationId: ui.certificationId, local: storage("localStorage"),
   }).map(({ id, data }) => [id, data])) : null;
-  let nextAt = Infinity, available = 0, pending = 0, conflicts = 0;
+  let nextAt = Infinity, available = 0, pending = 0, conflicts = 0, counted = 0;
   for (const [position, outcome] of session.outcomes.entries()) {
     const key = session.queue[position], card = byKey.get(key);
+    if (session.practice?.includes(key)) continue;
+    counted++;
     // Sem token, a consulta usa a agenda confirmada e ignora revisões provisórias.
     const record = sync ? store.confirmation(card, null).record : store.review(card);
     if (sync) {
@@ -288,12 +322,12 @@ function sessionReviewSchedule(ui) {
   }
   ui.clock = now;
   ui.refreshAt = nextAt;
-  return { nextAt, available, pending, conflicts };
+  return { nextAt, available, pending, conflicts, counted };
 }
 
 function summarySchedule(ui) {
-  const { nextAt, available, pending, conflicts } = sessionReviewSchedule(ui);
-  if (!ui.session.outcomes.length) return "";
+  const { nextAt, available, pending, conflicts, counted } = sessionReviewSchedule(ui);
+  if (!counted) return "";
   const label = ui.sync ? "Agenda confirmada" : "Agenda neste navegador";
   const schedule = available ? `${e(plural(available, "cartão disponível", "cartões disponíveis"))} agora.`
     : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)} ${localTimeNote}.`
@@ -308,15 +342,18 @@ function summarySchedule(ui) {
 
 function summary(certification, ui) {
   const { session } = ui;
-  const reviewed = session.outcomes.filter(Boolean).length;
+  const isPractice = (index) => session.practice?.includes(session.queue[index]);
+  const reviewed = session.outcomes.filter((outcome, index) => outcome && !isPractice(index)).length;
+  const practiced = session.outcomes.filter((outcome, index) => outcome && isPractice(index)).length;
   const remaining = session.queue.length - session.outcomes.length;
   return `${flashBreadcrumbs(certification, "Resumo")}
     <section class="flashcards-panel flash-session" aria-labelledby="flashcard-session-summary">
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
       <p>${e(plural(reviewed, "cartão revisado", "cartões revisados"))} · ${e(plural(remaining, "restante", "restantes"))}.</p>
+      ${practiced ? `<p data-flashcard-practice-summary>${e(plural(practiced, "cartão em prática", "cartões em prática"))}. A prática não altera a agenda, o progresso confirmado nem os horários de revisão.</p>` : ""}
       ${reviewed ? "<p>As autoavaliações registram como você lembrou nesta sessão. Para verificar sua compreensão, aplique o conceito em um cenário novo.</p>" : ""}
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
-        `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating) => rating === id).length}</dd></div>`).join("")}</dl>
+        `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating, index) => rating === id && !isPractice(index)).length}</dd></div>`).join("")}</dl>
       ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
       ${summarySchedule(ui)}
       ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
@@ -357,7 +394,11 @@ function resumeSession(ui) {
   }
   ui.revealed = false;
   if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
-  else { ui.store.saveSession(ui.session); ui.screen = "study"; }
+  else {
+    lockPractice(ui, byKey.get(ui.session.queue[ui.session.outcomes.length]));
+    ui.store.saveSession(ui.session);
+    ui.screen = "study";
+  }
 }
 
 export async function flashcardAction(target, getMissedQuestions, render) {
@@ -373,7 +414,8 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.clock = flashClock(ui.sync);
     const { selected } = modeSettings(ui, getMissedQuestions);
     if (!selected.length) return render("#flashcard-setup-heading");
-    ui.session = { schema: 1, id: crypto.randomUUID(), focus: true, finished: false, queue: selected.map(flashCardKey), outcomes: [] };
+    ui.session = { schema: 1, id: crypto.randomUUID(), focus: true, finished: false, queue: selected.map(flashCardKey), outcomes: [], practice: [] };
+    ui.session.practice = selected.filter((card) => presentation(ui, card, ui.clock) === "practice").map(flashCardKey);
     ui.message = ""; ui.nextAt = null; ui.lastReview = null; ui.localRatings = new Map();
     resumeSession(ui);
     return render("[data-flashcard-question]");
@@ -404,16 +446,41 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const position = ui.session.outcomes.length;
   const card = byKey.get(ui.session.queue[position]);
   if (action === "reveal" && !ui.revealed) {
+    lockPractice(ui, card);
     ui.expected = ui.store.review(card);
     ui.revealed = true;
     return render("#flashcard-response");
   }
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
+  const locked = ui.session.practice?.includes(flashCardKey(card));
+  if (locked || (presentation(ui, card) === "practice" && sameFlashRevision(ui.store.review(card), ui.expected))) {
+    // Sem comando de revisão: a prática só registra o desfecho local da sessão.
+    lockPractice(ui, card);
+    ui.nextAt = null; ui.lastReview = null;
+    ui.message = locked ? "" : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    ui.session.outcomes.push(rating);
+    ui.revealed = false;
+    if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
+    else { lockPractice(ui, byKey.get(ui.session.queue[ui.session.outcomes.length])); ui.store.saveSession(ui.session); }
+    return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+  }
   ui.busy = true;
   const token = `${ui.session.id}-${position}`;
   const result = await ui.store.rate(card, ui.expected, rating, token, () => flashClock(ui.sync));
   ui.busy = false;
+  if (result.status === "practice") {
+    // A fonte ou o relógio mudaram no ponto de gravação: nada foi enviado e a agenda foi preservada.
+    ui.session.practice = [...new Set([...(ui.session.practice ?? []), flashCardKey(card)])];
+    ui.nextAt = null; ui.lastReview = null;
+    ui.message = "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    ui.session.outcomes.push(rating);
+    ui.revealed = false;
+    if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
+    else { lockPractice(ui, byKey.get(ui.session.queue[ui.session.outcomes.length])); ui.store.saveSession(ui.session); }
+    if (current === ui) render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+    return;
+  }
   if (result.status === "invalid") {
     ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
     if (current === ui) render("#flashcard-response");
@@ -427,7 +494,10 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   ui.session.outcomes.push(result.status === "stale" ? null : result.rating ?? result.record.rating);
   ui.revealed = false;
   if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
-  else ui.store.saveSession(ui.session);
+  else {
+    lockPractice(ui, byKey.get(ui.session.queue[ui.session.outcomes.length]));
+    ui.store.saveSession(ui.session);
+  }
   if (current === ui) render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
 }
 
