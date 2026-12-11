@@ -392,6 +392,11 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
     assert.equal(method.nodes.length, method.visual.length, method.id);
     for (const value of method.visual) assert.ok(parseVisual(value) && visualReference(value.split(":")[1]), `${method.id}: ${value}`);
     assert.equal(method.steps.length, 3, method.id);
+    // A coluna das etapas é a mais estreita a 320 px com texto a 200% (cerca de 11 caracteres por linha). No CI, com
+    // as fontes do Linux, "independente" se partiu nessa coluna, embora coubesse no macOS. Por isso, etapas e nós usam
+    // só palavras com menos de 11 caracteres.
+    for (const text of [...method.steps, ...method.nodes])
+      assert.deepEqual(text.split(/[\s-]+/).filter((word) => word.length >= 11), [], `${method.id}: ${text}`);
   }
   const byId = Object.fromEntries(encryptionMethods.map((method) => [method.id, method]));
   // Duas camadas reais só no DSSE-KMS; no SSE-KMS a chave KMS protege a chave de dados (envelope), sem segunda camada.

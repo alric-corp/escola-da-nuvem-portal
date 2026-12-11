@@ -69,7 +69,7 @@ export const encryptionMethods = [
     steps: [
       "A aplicação envia o objeto por HTTPS.",
       "O S3 cifra o objeto com uma chave que ele mesmo gerencia e o grava no bucket.",
-      "Na leitura autorizada, o S3 decifra e devolve o objeto.",
+      "Quando a leitura é permitida, o S3 decifra e devolve o objeto.",
     ],
     note: "Desde 5 de janeiro de 2023, o SSE-S3 é a criptografia padrão de todo objeto novo, sem custo adicional. O bucket pode definir outra opção padrão, como SSE-KMS.",
     audit: "Não há chave do cliente no KMS para auditar. As chamadas ao S3 podem ser registradas pelo CloudTrail.",
@@ -91,7 +91,7 @@ export const encryptionMethods = [
     steps: [
       "O S3 pede ao KMS uma chave de dados para o objeto.",
       "O S3 cifra o objeto com a chave de dados e guarda junto dele a cópia cifrada dessa chave.",
-      "Na leitura, o KMS só decifra a chave de dados se o solicitante tiver permissão para decifrar com a chave KMS, além da permissão no S3.",
+      "Na leitura, o KMS só decifra a chave de dados se quem pede a leitura tiver permissão para decifrar com a chave KMS, além da permissão no S3.",
     ],
     audit: "O CloudTrail registra cada uso da chave KMS, como GenerateDataKey e Decrypt.",
     effort: "Médio: as requisições ao KMS têm custo. As S3 Bucket Keys reduzem essas requisições.",
@@ -110,7 +110,7 @@ export const encryptionMethods = [
     nodes: ["Aplicação envia a chave", "HTTPS (TLS)", "Amazon S3 cifra"],
     visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
     steps: [
-      "A aplicação envia o objeto e a chave na mesma requisição, sempre por HTTPS. O S3 recusa SSE-C por HTTP.",
+      "A aplicação envia o objeto e a chave na mesma chamada, sempre por HTTPS. O S3 recusa SSE-C por HTTP.",
       "O S3 cifra o objeto, grava o resultado e descarta a chave.",
       "Para ler, a aplicação envia de novo a mesma chave.",
     ],
@@ -133,8 +133,8 @@ export const encryptionMethods = [
     visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/kms", "service:services/s3"],
     steps: [
       "O S3 cifra o objeto com uma chave de dados exclusiva gerada pelo KMS.",
-      "O S3 cifra de novo o resultado com uma segunda chave, independente e gerenciada por ele.",
-      "Na leitura, as duas camadas são removidas para um solicitante autorizado no S3 e na chave KMS.",
+      "O S3 cifra de novo o resultado com uma segunda chave, separada e gerenciada por ele.",
+      "Na leitura, as duas camadas são removidas para quem tem permissão no S3 e na chave KMS.",
     ],
     audit: "O CloudTrail registra o uso da chave KMS.",
     effort: "O mais alto entre as opções no servidor: mais processamento e mais operações do KMS. Não aceita S3 Bucket Keys.",
