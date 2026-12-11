@@ -14,6 +14,7 @@ import {
 import {
   challengeMatrix, challengeSolutions, validateChallengeDefinition, validateChallengeRegistry, validateChallengeSummary,
 } from "../frontend/data/aws-challenges/contract.js";
+import { challengeProgressKey, createChallengeProgress } from "../frontend/aws-challenges-storage.js";
 import { challengeDefinitions, challengeModules } from "../frontend/data/aws-challenges/registry.js";
 import { modelDefinition, modelSummary } from "./fixtures/aws-challenges/modelo.mjs";
 
@@ -176,4 +177,28 @@ test("a rota do catálogo aceita filtros de domínio e tarefa e rejeita os inexi
     assert.equal(resolveAwsLibraryRoute(path).challenge, undefined, path);
   }
   assert.equal(resolveAwsLibraryRoute(challengeCatalogPath).challenge, "");
+});
+
+test("a participação local isola conta, certificação, ID e versão também para os desafios novos", async () => {
+  const keys = new Map();
+  const disk = { getItem: (key) => keys.get(key), setItem: (key, value) => keys.set(key, value) };
+  const scope = { ownerId: "aluna.a", certification: "clf-c02", storage: disk, now: () => Date.parse("2026-12-11T12:00Z") };
+  const definitions = [...challengeDefinitions.values()];
+  const progress = createChallengeProgress(scope);
+  for (const definition of definitions) assert.equal(await progress.record(definition, [`${definition.slots[0].id}:${definition.slots[0].requirements[0]}`]), true);
+  assert.equal(new Set(keys.keys()).size, definitions.length, "uma chave por desafio");
+  const other = createChallengeProgress({ ...scope, ownerId: "aluna.b" });
+  const otherCertification = createChallengeProgress({ ...scope, certification: "outra" });
+  const reopened = createChallengeProgress(scope);
+  for (const definition of definitions) {
+    assert.deepEqual(Object.keys(JSON.parse(keys.get(challengeProgressKey("aluna.a", "clf-c02", definition)))).sort(),
+      ["attempts", "id", "lastValidatedAt", "metRequirements", "version"]);
+    assert.equal(reopened.read(definition).id, definition.id);
+    assert.equal(reopened.read({ ...definition, version: definition.version + 1 }), null, `${definition.id}: versão nova começa vazia`);
+    assert.equal(other.read(definition), null, `${definition.id}: outra conta`);
+    assert.equal(otherCertification.read(definition), null, `${definition.id}: outra certificação`);
+    for (const sibling of definitions.filter(({ id }) => id !== definition.id)) {
+      assert.notEqual(challengeProgressKey("aluna.a", "clf-c02", definition), challengeProgressKey("aluna.a", "clf-c02", sibling));
+    }
+  }
 });

@@ -605,3 +605,5 @@
 @media (prefers-reduced-motion: reduce) {
   .aws-challenge-detail * { scroll-behavior: auto; transition: none; }
 }
+
+.aws-challenge-disclosure[hidden] { display: none; }

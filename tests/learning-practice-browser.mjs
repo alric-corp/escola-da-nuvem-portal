@@ -1,3 +1,4 @@
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -129,6 +130,11 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await suggestion(phone).getByRole("link", { name: applicationIntegration.title }).waitFor();
   await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
   await journeySuggestion.waitFor();
+  // A leitura recomendada decide qual desafio aparece. O teste exige um desafio registrado, com rota e título coerentes.
+  const suggestedPath = await journeySuggestion.first().getAttribute("data-aws-library-path");
+  const suggested = challengeCatalog.find(({ id }) => suggestedPath === `clf-c02/desafios/${id}`);
+  assert.ok(suggested, `desafio sugerido não registrado: ${suggestedPath}`);
+  assert.equal((await journeySuggestion.first().textContent()).trim(), suggested.title.toLocaleLowerCase("pt-BR"));
   assert.deepEqual(await savedParticipation(page), participation);
 });
 
