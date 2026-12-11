@@ -3,8 +3,15 @@
 import { challengeCatalogOrdered } from "./catalog.js";
 import { storageCosts } from "./storage-costs.js";
 import { applicationIntegration } from "./application-integration.js";
+import { sharedResponsibility } from "./modules/shared-responsibility.js";
+import { iamAccess } from "./modules/iam-access.js";
+import { securityCenter } from "./modules/security-center.js";
+import { globalInfrastructure } from "./modules/global-infrastructure.js";
+import { computeChoice } from "./modules/compute-choice.js";
 
-export const challengeModules = [storageCosts, applicationIntegration];
+export const challengeModules = [
+  storageCosts, applicationIntegration, sharedResponsibility, iamAccess, securityCenter, globalInfrastructure, computeChoice,
+];
 export const challengeDefinitions = new Map(challengeModules.map((definition) => [definition.id, definition]));
 export const challengeDefinition = (id) => challengeDefinitions.get(id);
 export { challengeCatalogOrdered };
