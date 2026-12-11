@@ -116,8 +116,8 @@ test("#105: período, filtros e cobertura do histórico ficam explícitos", () =
   assert.match(html, /id="study-journey-filter-attention-days" data-study-filter="days"/);
   const note = text(html);
   assert.match(note, /Filtros do histórico: Modo exame · Difícil · Treinos\. Erros sobre respostas completas/);
-  for (const expected of ["2 tentativas aguardam sincronização e entram depois de confirmadas.",
-    "1 tentativa em conflito ficou de fora. Confira o painel de sincronização.",
+  for (const expected of ["2 alterações aguardam sincronização. Só resultados concluídos e confirmados entram na análise.",
+    "1 alteração em conflito ficou de fora. Confira o painel de sincronização.",
     "A sincronização está indisponível agora. A análise usa o último histórico confirmado da conta.",
     "2 respostas incompletas ou em branco ficaram fora da taxa.", "1 resposta completa sem tema associado.",
     "1 tentativa não pôde ser avaliada.", "1 tentativa com cópias divergentes ficou de fora."]) assert.ok(note.includes(expected), expected);
@@ -126,4 +126,15 @@ test("#105: período, filtros e cobertura do histórico ficam explícitos", () =
   assert.match(attentionPanel({ status: "loading", period: null, filters: null, history: null, totals: null, topics: [] },
     { certification, levels, filters: { mode: "all", difficulty: "all", type: "all", days: 7 } }), /<option value="7" selected>/);
   assert.match(render({ status: "loading", period: null, filters: null, history: null }), /<option value="30" selected>/);
+});
+
+test("#105 QA-105-04: create e patch do mesmo ID são duas alterações pendentes, não duas tentativas", async () => {
+  const { readLearningAnalyticsHistory } = await import("../frontend/learning-analytics.js");
+  const sync = { ownerId: "fixture-a", certification: "clf-c02", status: () => "synced", hasLoaded: () => true,
+    pending: () => [{ kind: "attempt", id: "same", op: "create", status: "pending" }, { kind: "attempt", id: "same", op: "patch", status: "pending" }],
+    records: () => [] };
+  const history = readLearningAnalyticsHistory({ ownerId: "fixture-a", certificationId: "clf-c02", models: new Map(), sync });
+  const note = text(render({ status: "no-history", history, totals: totals({ attempts: 0 }) }));
+  assert.match(note, /2 alterações aguardam sincronização\. Só resultados concluídos e confirmados entram na análise\./);
+  assert.doesNotMatch(note, /2 tentativas|tentativas aguardam/);
 });

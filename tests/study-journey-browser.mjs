@@ -1004,3 +1004,32 @@ test("#105 corretivo: atualização vinda de outra aba conserva expansão e foco
   await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "no-history");
   assert.equal(await page.evaluate(() => document.activeElement.id), "study-journey-filter-attention-days");
 });
+
+test("#105 QA-105-03: o foco de reserva fica dentro da janela em 320 px com texto a 200%, inclusive após outra aba", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  const { page } = await open(t, { records: example.records, width: 320, height: 640, zoom: 2 });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  await region.locator("[data-study-attention-topic]").first().waitFor();
+  await region.locator("#study-journey-attention-more-toggle").press("Enter");
+  const last = region.locator("[data-study-attention-topic] a").last();
+  await last.focus();
+  await last.evaluate((link) => link.scrollIntoView({ block: "end" }));
+  await page.evaluate(() => scrollBy(0, 400));
+  const keys = Object.keys(example.records);
+  const replaced = await sectionReplaced(page);
+  await otherTab(page, { fn: (names) => names.forEach((name) => localStorage.removeItem(name)), arg: keys });
+  await replaced();
+  await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "no-history");
+  const focus = await page.evaluate(() => {
+    const node = document.activeElement;
+    const box = node.getBoundingClientRect();
+    // Cabeçalhos ou barras fixas por cima do destino também o escondem: o centro do controle precisa ser ele mesmo.
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return { id: node.id, top: box.top, bottom: box.bottom, height: innerHeight, covered: !(hit && (node === hit || node.contains(hit))) };
+  });
+  assert.equal(focus.id, "study-journey-filter-attention-days");
+  assert.ok(focus.bottom > 0 && focus.top < focus.height, `o foco ficou fora da janela: ${JSON.stringify(focus)}`);
+  assert.ok(focus.top >= 0 && focus.bottom <= focus.height, `o foco ficou cortado: ${JSON.stringify(focus)}`);
+  assert.equal(focus.covered, false, `o foco ficou sob outro elemento: ${JSON.stringify(focus)}`);
+});
