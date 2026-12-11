@@ -41,6 +41,22 @@ test("a matriz requisito × escolha tem uma resposta por necessidade e duas em R
   }
 });
 
+test("R4 cobre pacotes de EC2, ECR e Lambda e limita alcance de rede a EC2", () => {
+  const slot = securityCenter.slots.find(({ id }) => id === "vulnerabilidades");
+  const inspector = securityCenter.options.find(({ id }) => id === "inspector");
+  const result = evaluateChallengeChoice(securityCenter, slot, inspector);
+  assert.equal(result.ok, true);
+
+  for (const text of [securityCenter.requirements.R4.text, result.explanation]) {
+    const [packages, network] = text.split(". ");
+    assert.doesNotMatch(packages, /alcance de rede|exposição de rede/);
+    assert.match(packages, /vulnerabilidades.*pacotes de software/);
+    assert.match(packages, /EC2.*ECR.*Lambda/);
+    assert.match(network ?? "", /alcance de rede .*somente (?:em|para) instâncias EC2/);
+    assert.doesNotMatch(network, /ECR|Lambda/);
+  }
+});
+
 test("todo serviço aparece como resposta correta e toda escolha inadequada tem justificativa própria", () => {
   const solutions = Object.values(challengeSolutions(securityCenter)).flat();
   for (const id of ids) assert.ok(solutions.includes(id), `${id} nunca é resposta correta`);
