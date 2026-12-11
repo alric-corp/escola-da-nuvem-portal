@@ -1,20 +1,5 @@
 import { challengeSummary } from "../catalog.js";
 
-// Resumo proposto para o catálogo (#151). O integrador copia esta entrada para catalog.js; depois disso `challengeSummary` a devolve
-// e o fallback abaixo deixa de ser usado. shortcut: fallback temporário até o registro, remover quando a entrada existir no catálogo.
-export const networkConnectivitySummary = {
-  id: "clf-redes-conectividade",
-  version: 1,
-  title: "Redes e conectividade",
-  task: "3.5",
-  secondaryTasks: [],
-  domainId: "tecnologia-servicos",
-  domain: "Tecnologia e serviços da nuvem",
-  description: "Monte a rede de uma loja virtual: publicação da aplicação, dados privados, saída para a internet e conexão do escritório.",
-  icon: ["services", "vpc"],
-  related: ["s:vpc", "s:route-53", "s:direct-connect", "s:site-to-site-vpn", "c:nat-internet-gateway", "c:security-groups-network-acls"],
-};
-
 const requirements = {
   R1: { label: "Rede isolada", text: "A loja tem uma rede virtual logicamente isolada, com intervalo de endereços próprio, que reúne as sub-redes e os demais componentes." },
   R2: { label: "Camada web", text: "Os servidores web ficam em uma sub-rede cuja tabela de rotas envia o tráfego para a internet por um Internet Gateway." },
@@ -142,7 +127,7 @@ const slots = [
 ];
 
 export const networkConnectivity = {
-  ...(challengeSummary("clf-redes-conectividade") ?? networkConnectivitySummary),
+  ...challengeSummary("clf-redes-conectividade"),
   factsCheckedAt: "2026-12-11",
   taskDescription: "Identificar os componentes de redes da AWS e sua função",
   scenario: "Uma loja virtual fictícia precisa publicar sua aplicação, manter os dados em rede privada, permitir que uma carga sem IP público baixe atualizações da internet e conectar o escritório à AWS. Associe a cada função o componente de rede mais adequado.",

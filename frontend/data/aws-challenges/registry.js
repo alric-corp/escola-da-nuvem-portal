@@ -8,9 +8,14 @@ import { iamAccess } from "./modules/iam-access.js";
 import { securityCenter } from "./modules/security-center.js";
 import { globalInfrastructure } from "./modules/global-infrastructure.js";
 import { computeChoice } from "./modules/compute-choice.js";
+import { databaseChoice } from "./modules/database-choice.js";
+import { networkConnectivity } from "./modules/network-connectivity.js";
+import { pricingModels } from "./modules/pricing-models.js";
+import { financialManagement } from "./modules/financial-management.js";
 
 export const challengeModules = [
   storageCosts, applicationIntegration, sharedResponsibility, iamAccess, securityCenter, globalInfrastructure, computeChoice,
+  databaseChoice, networkConnectivity, pricingModels, financialManagement,
 ];
 export const challengeDefinitions = new Map(challengeModules.map((definition) => [definition.id, definition]));
 export const challengeDefinition = (id) => challengeDefinitions.get(id);
