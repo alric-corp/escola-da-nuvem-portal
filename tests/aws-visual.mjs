@@ -495,4 +495,12 @@ test("#93 corretivo: Rehost, Relocate e Replatform distinguem o caso ilustrado s
   assert.equal(scenario.answer, "relocate");
   assert.deepEqual(scenario.options, ["rehost", "replatform", "relocate"]);
   assert.match(scenario.others.rehost, /^Neste cenário, Rehost levaria as máquinas para instâncias Amazon EC2/);
+  // Flashcard de Relocate: mesmo ID e versão; a explicação deixa de generalizar Rehost e cita o caso RDS.
+  const { default: conceptCards } = await import("../frontend/data/aws-flashcards/concepts.js");
+  const card = conceptCards.find(([id]) => id === "concept-migration-relocate");
+  assert.ok(card, "cartão de Relocate preservado");
+  const explanation = card.find((field) => typeof field === "string" && field.startsWith("Neste caso, Relocate"));
+  assert.ok(explanation, "explicação contextualizada");
+  assert.doesNotMatch(card.join(" "), /converte cada servidor/);
+  assert.match(explanation, /Rehost preservaria a aplicação.*instância Amazon RDS a outra VPC ou conta/);
 });
