@@ -1,4 +1,7 @@
-import { classifyFlashPresentation, flashCardKey, flashReviewDelay, nextFlashReview, recallLabels, reviewSchedule, sessionSizes } from "./aws-flashcards.js";
+import {
+  classifyFlashPresentation, flashCardKey, flashReentryLimit, flashReviewDelay, flashSessionSchema,
+  nextFlashReview, recallLabels, reviewSchedule, sessionSizes,
+} from "./aws-flashcards.js";
 
 const schema = 1;
 const cardKeyPattern = /^[a-z0-9-]{1,100}\.v([1-9][0-9]{0,9})$/;
@@ -19,10 +22,27 @@ export function restoreFlashReview(raw, version) {
   } catch { return null; }
 }
 
+function validFlashReentries({ queue, outcomes, reentries }) {
+  if (!Array.isArray(reentries) || reentries.length > outcomes.length * flashReentryLimit) return false;
+  const lastByCard = new Map();
+  let position = 0;
+  for (const { after, key, rating } of reentries) {
+    const first = queue.indexOf(key);
+    const previous = lastByCard.get(key);
+    const count = (previous?.count ?? 0) + 1;
+    if (!Number.isSafeInteger(after) || after < position || after > outcomes.length ||
+        first < 0 || first >= after || outcomes[first] !== "missed" ||
+        !Object.hasOwn(recallLabels, rating) || previous?.rating === "recalled" || count > flashReentryLimit) return false;
+    lastByCard.set(key, { count, rating });
+    position = after;
+  }
+  return true;
+}
+
 export function restoreFlashSession(raw, cardsByKey) {
   try {
     const session = JSON.parse(raw);
-    if (session?.schema !== schema || typeof session.id !== "string" || !tokenPattern.test(session.id) ||
+    if (![schema, flashSessionSchema].includes(session?.schema) || typeof session.id !== "string" || !tokenPattern.test(session.id) ||
         typeof session.focus !== "boolean" || typeof session.finished !== "boolean" ||
         !Array.isArray(session.queue) || !session.queue.length || session.queue.length > Math.max(...sessionSizes) ||
         new Set(session.queue).size !== session.queue.length || !session.queue.every((key) => cardsByKey.has(key)) ||
@@ -30,7 +50,8 @@ export function restoreFlashSession(raw, cardsByKey) {
         !session.outcomes.every((value) => value === null || Object.hasOwn(recallLabels, value)) ||
         (session.practice !== undefined && (!Array.isArray(session.practice) ||
           !session.practice.every((key) => session.queue.includes(key))))) return null;
-    return session;
+    if (session.schema === schema) return { ...session, schema: flashSessionSchema, reentries: [] };
+    return validFlashReentries(session) ? session : null;
   } catch { return null; }
 }
 

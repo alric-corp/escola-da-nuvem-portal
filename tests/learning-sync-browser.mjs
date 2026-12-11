@@ -371,7 +371,7 @@ test("avaliações em conflito mostram o horário do aparelho em dois fusos e pr
     await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
     const info = panel(page).locator("[data-learning-conflict]");
     await waitFor(async () => (await info.textContent()).includes("horário deste dispositivo"));
-    assert.match(await info.textContent(), /Lembrei.*Com dificuldade/s);
+    assert.match(await info.textContent(), /Lembrei.*Lembrei com esforço/s);
     const { local, brasilia } = await page.evaluate(async (epoch) => {
       const { formatStudyDateTime } = await import("/study-dates.js");
       const { formatOperationalDate } = await import("/ui.js");

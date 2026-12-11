@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { day, nextFlashReview } from "../frontend/aws-flashcards.js";
+import { day, minute, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
@@ -20,6 +20,12 @@ const journeyAgenda = (page) => page.getByRole("region", { name: "Revisões de F
 const openJourney = (page) => page.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
 const openFlashcards = (page) => page.getByRole("button", { name: "Flashcards", exact: true }).click();
 const rateCard = (page, rating) => page.locator(`[data-flashcard-rating="${rating}"]`).click();
+async function rateReentry(page, rating, attempt = 1) {
+  await page.locator(`[data-flashcard-relearning="${attempt}"][data-flashcard-kind="practice"]`).waitFor();
+  await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
+  assert.equal(await page.locator("#flashcard-delay-0").innerText(), "Prática: agenda inalterada");
+  await rateCard(page, rating);
+}
 const agendaValues = (page) => journeyAgenda(page).evaluate((section) => ({
   counters: [...section.querySelectorAll("dd")].map(({ textContent }) => Number(textContent)),
   next: section.querySelector("time")?.dateTime ?? null,
@@ -134,6 +140,7 @@ test("Jornada mantém a última agenda durante outra avaliação e mostra o resu
   assert.equal(await revealFirst(page, subject, question), id);
   await context.setOffline(true);
   await rateCard(page, "missed");
+  await rateReentry(page, "recalled");
   await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
   await openJourney(page);
   await journeyAgenda(page).getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
@@ -414,6 +421,7 @@ test("três práticas no mesmo dia, com recarga, não alteram a agenda nem envia
     await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
     assert.equal(await page.locator("#flashcard-kinds").getAttribute("data-flashcard-practice"), "1");
     await practiceFirstCard(page, rating);
+    if (rating === "missed") await rateReentry(page, "recalled");
     await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
     await page.locator("[data-flashcard-practice-summary]").waitFor();
     assert.equal(await page.locator("[data-flashcard-next-review]").count(), 0, "Prática não promete horário de revisão.");
@@ -503,6 +511,7 @@ test("prática com agenda não carregada ou avaliação pendente não gera opera
   await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
   assert.equal(await page.locator("#flashcard-kinds").getAttribute("data-flashcard-practice"), "1");
   await practiceFirstCard(page, "missed");
+  await rateReentry(page, "recalled");
   await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
   await context.setOffline(false);
   await syncStatus(page, "Sincronizado");
@@ -511,4 +520,58 @@ test("prática com agenda não carregada ou avaliação pendente não gera opera
   assert.equal(record.version, 1);
   assert.equal(record.data.rating, "recalled");
   assert.equal((await reviewCalls(fixture, subject)).length, 1);
+});
+
+test("reaprender depois do vencimento conserva a única revisão, liberando a primeira passagem de outra sessão no mesmo dia", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "relearning-same-day";
+  const { page } = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject, firstCard.question);
+  assert.equal(await kindOf(page), "review");
+  await rateCard(page, "missed");
+  const initial = await waitFor(async () => (await review(fixture, subject, id)).body.record);
+  assert.equal(initial.version, 1);
+  assert.deepEqual([initial.data.rating, initial.data.stage, initial.data.count], ["missed", -1, 1]);
+  assert.equal(initial.data.dueAt - initial.data.reviewedAt, 10 * minute);
+
+  const early = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(early.page, "Sincronizado");
+  assert.equal(await revealFirst(early.page, subject, firstCard.question), id);
+  assert.equal(await kindOf(early.page), "practice");
+
+  await fixture.control({ advance: 11 * minute });
+  await page.reload();
+  await syncStatus(page, "Sincronizado");
+  await page.getByRole("button", { name: "Retomar sessão", exact: true }).click();
+  await rateReentry(page, "hard");
+  await rateReentry(page, "recalled", 2);
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await page.getByText(/1 cartão com primeira avaliação.*1 revisão programada/).waitFor();
+  await page.getByText(/^2 reapresentações em prática/).waitFor();
+
+  await early.page.reload();
+  await syncStatus(early.page, "Sincronizado");
+  await early.page.getByRole("button", { name: "Retomar sessão", exact: true }).click();
+  assert.equal(await kindOf(early.page), "practice", "a primeira visita anunciada antes do prazo permanece prática");
+  await early.page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
+  await rateCard(early.page, "recalled");
+  await early.page.getByText(/^1 cartão em prática/).waitFor();
+
+  assert.deepEqual((await review(fixture, subject, id)).body.record, initial);
+  assert.equal((await reviewCalls(fixture, subject)).length, 1);
+
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  assert.equal(await revealFirst(page, subject, firstCard.question), id);
+  assert.equal(await kindOf(page), "review");
+  await rateCard(page, "recalled");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  const updated = await waitFor(async () => {
+    const { body } = await review(fixture, subject, id);
+    return body.record?.version === 2 && body.record;
+  });
+  assert.deepEqual([updated.data.rating, updated.data.stage, updated.data.count], ["recalled", 0, 2]);
+  assert.equal(new Date(updated.data.reviewedAt).toISOString().slice(0, 10), new Date(initial.data.reviewedAt).toISOString().slice(0, 10));
+  assert.equal((await reviewCalls(fixture, subject)).length, 2);
 });
