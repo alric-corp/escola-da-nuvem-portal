@@ -46,6 +46,18 @@ export function nextFlashReview(previous, rating, now) {
   return { stage, rating, reviewedAt, dueAt, count: (previous?.count ?? 0) + 1 };
 }
 
+/**
+ * Contrato de fila (FC-3 e #114): cada apresentação é "review" (elegível a alterar a agenda) ou "practice"
+ * (conserva a agenda). Só é "review" o cartão com fonte de agenda conhecida, sem pendência nem conflito,
+ * que é novo (sem registro) ou tem `dueAt <= now`. Fonte desconhecida, pendência, conflito, relógio inválido
+ * ou registro futuro resultam em prática. Uma apresentação "practice" nunca volta a "review" na sessão.
+ */
+export function classifyFlashPresentation({ record, now, sourceKnown = true, blocked = false }) {
+  if (!sourceKnown || blocked || !Number.isSafeInteger(now) || now <= 0) return "practice";
+  if (!record) return "review";
+  return Number.isSafeInteger(record.dueAt) && record.dueAt <= now ? "review" : "practice";
+}
+
 const fold = (value) => String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 export const flashCardKey = ({ id, version }) => `${id}.v${version}`;
 const stableCompare = (a, b) => a < b ? -1 : a > b ? 1 : 0;

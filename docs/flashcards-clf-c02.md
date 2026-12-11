@@ -2,7 +2,7 @@
 
 Entre em **Biblioteca AWS → Flashcards**. Tente responder de memória e revele a resposta para conferir o que conseguiu explicar. Após revelar, escolha **Não lembrei**, **Com dificuldade** ou **Lembrei**. O intervalo estimado aparece antes da confirmação. A escolha descreve sua lembrança e orienta a próxima revisão.
 
-Uma sessão oferece até **10, 20 ou 30 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão.
+Uma sessão oferece até **10, 20 ou 30 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão. Avaliar um cartão que ainda não venceu é prática e também preserva a programação.
 
 ## Modos de estudo
 
@@ -21,6 +21,30 @@ Em filas com variedade suficiente, a seleção pode alternar domínio ou categor
 A sessão começa no modo foco. Use a navegação nativa dos botões por teclado ou toque. As teclas **1**, **2** e **3** correspondem às três avaliações na ordem mostrada, quando a resposta já estiver revelada e o foco estiver na área de estudo. No modo foco, as ações da sessão continuam acessíveis à navegação por teclado.
 
 Depois de revelar, compare a resposta com o que você conseguiu recuperar de memória. Use **Não lembrei** quando a informação principal escapou, **Com dificuldade** quando houve lembrança parcial ou esforço com lacunas, e **Lembrei** quando recuperou os critérios centrais. A autoavaliação orienta a próxima revisão. Para verificar sua compreensão, aplique o conceito em outro cenário.
+
+## Revisão programada e prática
+
+Em cada sessão, a tela distingue dois tipos de apresentação.
+
+| Tipo | Quando ocorre | Efeito da avaliação |
+| --- | --- | --- |
+| Revisão programada | O cartão é novo, com a agenda confirmada como vazia, ou está vencido (`dueAt` menor ou igual ao horário atual). | Mantém o fluxo e o agendamento descritos abaixo. |
+| Prática | O cartão ainda não venceu, a agenda ainda não foi carregada, ou há avaliação pendente ou em conflito para ele. | Registra só o desfecho local da sessão. Não envia comando de revisão e não altera `stage`, `dueAt`, `reviewedAt` nem `count`. |
+
+Nos modos categoria, domínio, dificuldades, livre e relacionados, a seleção informa quantos cartões são de revisão programada e quantos são de prática. Durante a sessão, uma etiqueta acima da pergunta, o texto dos três botões e o resumo repetem a diferença. Na prática, os botões mostram "Prática: agenda inalterada" no lugar do intervalo. O resumo conta a prática à parte e não mostra horário de revisão para ela. A revisão diária só seleciona cartões vencidos e novos.
+
+Uma apresentação anunciada como prática permanece prática até o fim da sessão, mesmo que o vencimento chegue antes do clique. Se uma apresentação de revisão deixar de ser elegível antes da avaliação (por exemplo, pelo relógio do dispositivo), a avaliação vira prática e a tela avisa. Se outra aba ou dispositivo confirmou uma revisão do cartão, vale o registro mais recente e a avaliação não é enviada.
+
+Esta proteção vale para o cliente atualizado. O servidor continua aplicando a avaliação que recebe, sem checar o vencimento. Clientes anteriores e chamadas diretas à API não obedecem a esta regra.
+
+### Contrato de fila para a FC-3 e a #114
+
+A função `classifyFlashPresentation`, em `frontend/aws-flashcards.js`, é a fonte da classificação. Ela recebe o registro do cartão, o horário atual, se a fonte da agenda é conhecida e se há operação pendente ou em conflito.
+
+- Revisão: fonte conhecida, sem pendência, e cartão sem registro ou com `dueAt <= agora`.
+- Prática: qualquer outro caso, inclusive fonte desconhecida, relógio inválido e registro com vencimento inválido.
+- A classificação não escreve nada. A sessão guarda em `practice` as chaves dos cartões anunciados como prática, e essa condição não volta a revisão.
+- Na #114, só a primeira apresentação elegível de um cartão pode alterar a agenda. Reentradas na mesma sessão entram em prática.
 
 ## Agendamento
 

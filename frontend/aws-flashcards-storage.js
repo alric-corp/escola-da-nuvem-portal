@@ -27,7 +27,9 @@ export function restoreFlashSession(raw, cardsByKey) {
         !Array.isArray(session.queue) || !session.queue.length || session.queue.length > Math.max(...sessionSizes) ||
         new Set(session.queue).size !== session.queue.length || !session.queue.every((key) => cardsByKey.has(key)) ||
         !Array.isArray(session.outcomes) || session.outcomes.length > session.queue.length ||
-        !session.outcomes.every((value) => value === null || Object.hasOwn(recallLabels, value))) return null;
+        !session.outcomes.every((value) => value === null || Object.hasOwn(recallLabels, value)) ||
+        (session.practice !== undefined && (!Array.isArray(session.practice) ||
+          !session.practice.every((key) => session.queue.includes(key))))) return null;
     return session;
   } catch { return null; }
 }
