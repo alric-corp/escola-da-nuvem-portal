@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-// Exige `npm run build` antes. Enquanto o integrador não inclui adaptive-* na lista do build, este teste copia os arquivos
-// novos para o dist local (nada é publicado).
+// Exige `npm run build` antes: os arquivos adaptive-* vêm do dist, como em produção.
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist");
 const prefix = "/releases/treino-teste/";
 const learner = { userId: "aluna-adaptativa-teste", email: "estudante@example.test", roles: ["student"] };
-const files = ["adaptive-learning-v2.js", "adaptive-learning-v2.css", "adaptive-ui-model.js", "adaptive-ui-view.js",
-  "adaptive-ui-adapter.js", "adaptive-ui-fixtures.js"];
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
   ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
 const server = createServer(async (request, response) => {
@@ -28,7 +25,6 @@ const server = createServer(async (request, response) => {
 
 let browser, origin;
 before(async () => {
-  for (const name of files) await copyFile(path.resolve("frontend", name), path.join(root, name));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch();
