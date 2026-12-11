@@ -781,6 +781,43 @@ test("dicas dos desafios novos ficam ocultas durante exame ativo e os V1 não mu
   await hints(quiet.page).waitFor({ state: "hidden" });
   // O conteúdo editorial das dicas não muda: a lista continua no DOM, só oculta.
   assert.equal(await quiet.page.locator("[data-challenge-hints] li").count(), definition.hints.length);
+  // Ao encerrar o exame (a chave some em outra aba), as dicas voltam, sem perder a tentativa em andamento.
+  await other.evaluate((key) => localStorage.removeItem(key), practiceKey(learner.email, exam.id));
+  await hints(quiet.page).waitFor({ state: "visible" });
+  await other.close();
+});
+
+test("dicas dos desafios novos: pelo menu do catálogo com exame ativo, e retorno depois do exame", async (t) => {
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const model = freshPractice(exam.id);
+  startPractice(model, { mode: "exam" }, Date.now() - 1000);
+  const key = practiceKey(learner.email, exam.id);
+  const { page, prefix } = await open(t, { me: learner, records: { [key]: model } });
+  const hints = page.getByText("Ver dicas", { exact: true });
+  for (const definition of challengeDefinitions.values()) {
+    await page.goto(catalogUrl(prefix));
+    await page.locator(".aws-challenge-catalog").waitFor();
+    await page.locator(`.aws-challenge-catalog a[data-aws-library-path="${challengePath(definition.id)}"]`).click();
+    await heading(page, definition.title).waitFor();
+    await board(page).waitFor();
+    assert.equal(await hints.isVisible(), Boolean(definition.legacy), `${definition.id}: pelo menu, com exame ativo`);
+  }
+  // Encerrado o exame (a chave some em outra aba), o catálogo leva a desafios com as dicas de volta.
+  const other = await page.context().newPage();
+  await other.goto(prefix + "biblioteca=clf-c02/sns");
+  await other.evaluate((key) => localStorage.removeItem(key), key);
+  // A página aberta (último desafio do registro, novo) mostra as dicas de volta pelo evento de armazenamento.
+  await hints.waitFor({ state: "visible" });
+  await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
+  await page.locator(".aws-challenge-catalog").waitFor();
+  for (const definition of newDefinitions) {
+    await page.locator(`.aws-challenge-catalog a[data-aws-library-path="${challengePath(definition.id)}"]`).click();
+    await heading(page, definition.title).waitFor();
+    await board(page).waitFor();
+    await hints.waitFor({ state: "visible" });
+    await page.goBack();
+    await page.locator(".aws-challenge-catalog").waitFor();
+  }
 });
 
 test("exame em andamento suprime recomendações de desafios nos pontos de entrada", async (t) => {
