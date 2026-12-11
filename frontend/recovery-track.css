@@ -62,6 +62,9 @@
 }
 
 .recovery-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   color: var(--color-action);
 }
 

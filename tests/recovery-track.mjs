@@ -43,7 +43,7 @@ test("plano válido: tópicos em ordem, motivo, estimativa, próxima ação e li
   assert.match(html, /Reforçar a decisão entre dois serviços\./u);
   assert.match(html, /Tempo indicativo: 30 min/u);
   assert.match(html, /data-recovery-step="topic-a:0"[^>]*data-state="next"/u);
-  assert.match(html, /<a class="recovery-link" href="#\/biblioteca\/s-ec2" data-recovery-ref="s:ec2">/u);
+  assert.match(html, /<a class="recovery-link" href="#\/biblioteca\/s-ec2" aria-label="Ler: s:ec2, tema Tema sintético A" data-recovery-ref="s:ec2">/u);
   assert.match(html, /href="\?simulados=clf-c02\/treino-rapido"/u);
   assert.match(html, /data-recovery-plan="plan-synthetic-01" data-recovery-revision="3"/u);
   assert.equal((html.match(/data-state="next"/gu) ?? []).length, 1);
@@ -83,11 +83,14 @@ test("exame ativo mostra só o retorno à tentativa", () => {
 });
 
 test("estudo concluído não infere domínio nem nota", () => {
+  // topic-a:2 (treino) e topic-b:0 (flashcards) não têm registro: não entram na contagem nem a inflam.
   const all = ["topic-a:0", "topic-a:1", "topic-a:2", "topic-b:0"];
   const html = renderRecoveryTrack({ plan: plan(), progress: { studyProgress: { doneSteps: all } }, resolveHref });
-  assert.match(html, /4 de 4 passos estudados/u);
-  assert.match(html, /Isso não mede domínio do tema\./u);
-  assert.doesNotMatch(html, /data-state="next"/u);
+  assert.match(html, /1 de 1 leituras e comparações estudadas/u);
+  assert.match(html, /Flashcards, desafios e treinos ainda não entram nesta contagem\./u);
+  assert.match(html, /Isso não conclui a trilha nem mede domínio do tema\./u);
+  assert.doesNotMatch(html, /Passos de estudo concluídos|trilha concluída/u);
+  assert.match(html, /data-recovery-step="topic-a:2"[^>]*data-state="next"/u, "passos sem registro continuam como próxima ação");
   assert.doesNotMatch(html, /%|nota|aprovad|dominad|acertos?\b/iu);
 });
 
@@ -106,7 +109,7 @@ test("estudo e evidência de reavaliação ficam em seções separadas, com 'Sem
 
 test("progresso com chaves desconhecidas é ignorado e não altera o plano", () => {
   const html = renderRecoveryTrack({ plan: plan(), progress: { studyProgress: { doneSteps: [5, null, "x:9"] } } });
-  assert.match(html, /0 de 4 passos estudados/u);
+  assert.match(html, /0 de 1 leituras e comparações estudadas/u);
 });
 
 test("sem campos pessoais: só campos do contrato chegam à saída", () => {
@@ -154,4 +157,14 @@ test("lacuna sem treino por tema mantém o link do treino geral e o aviso", () =
   const item = html.match(/<li [^>]*data-recovery-gap="no-theme-filter">.*?<\/li>/su)[0];
   assert.match(item, /href="\?simulados=clf-c02%2Ftreino-rapido"/u);
   assert.match(item, /Ainda não há treino filtrado por este tema\./u);
+});
+
+test("hierarquia de títulos, alvos de toque e nome acessível por tópico", () => {
+  const html = renderRecoveryTrack({ plan: plan(), resolveHref });
+  const order = [...html.matchAll(/<h([234])[ >]/gu)].map(([, level]) => level).join("");
+  assert.equal(order, "233344", "h2, h3 progresso, h3 evidência, h3 tópicos, um h4 por tópico");
+  assert.match(html, /<h3 id="recovery-topics-title">Tópicos da trilha<\/h3>\s*<ol class="recovery-topics" aria-labelledby="recovery-topics-title">/u);
+  const training = html.match(/<a [^>]*data-recovery-ref="clf-c02\/treino-rapido"[^>]*>/u)[0];
+  assert.match(training, /aria-label="Treino: clf-c02\/treino-rapido, tema Tema sintético A"/u);
+  assert.match(readFileSync(new URL("../frontend/recovery-track.css", import.meta.url), "utf8"), /\.recovery-link \{[^}]*min-block-size: 24px/u);
 });

@@ -132,3 +132,17 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test("alvos de toque dos links têm pelo menos 24 px e o nome do treino traz o tópico", async (t) => {
+  for (const width of [390, 1440]) {
+    const page = await open(t, { width });
+    await paint(page, syntheticPlans[0]);
+    const heights = await page.locator(".recovery-link[href]").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    assert.ok(heights.length > 0 && heights.every((height) => height >= 24), `${width}: ${Math.min(...heights)}`);
+  }
+  const page = await open(t);
+  await paint(page, syntheticPlans[0]);
+  const names = await page.locator("[data-recovery-kind='training'] a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.every((name) => name.startsWith("Treino: ")));
+});

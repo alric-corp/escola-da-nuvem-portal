@@ -12,6 +12,9 @@ const SAFE_PATH = /^[a-z0-9-]{1,32}(\/[a-z0-9-]{1,48}){1,2}$/u;
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (value) => String(value).replace(/[&<>"']/gu, (char) => HTML_ESCAPES[char]);
 
+// Só leitura e comparação com ref têm registro de estudo hoje; os demais tipos não entram na contagem.
+const isTracked = (step) => (step.kind === "read" || step.kind === "compare") && step.ref !== null;
+
 // Chave estável de um passo para o progresso já calculado: "<topicId>:<índice>".
 export const recoveryStepKey = (topicId, index) => `${topicId}:${index}`;
 
@@ -49,10 +52,11 @@ function stepHtml(topic, step, index, { done, next, resolveHref, resolveLabel })
     return `<li ${attrs} data-recovery-gap="${esc(step.gap.code)}"><span class="recovery-kind">${label}</span> <span class="recovery-gap">${esc(GAP_LABELS[step.gap.code])}</span>${status}</li>`;
   }
   const href = safeHref(resolveHref, { kind: step.kind, ref: step.ref, topicId: topic.topicId });
-  const label_ = typeof resolveLabel === "function" ? resolveLabel({ kind: step.kind, ref: step.ref }) : null;
-  const target = `<span class="recovery-ref">${esc(typeof label_ === "string" && label_ ? label_ : step.ref)}</span>`;
+  const shown = typeof resolveLabel === "function" ? resolveLabel({ kind: step.kind, ref: step.ref }) : null;
+  const target = `<span class="recovery-ref">${esc(typeof shown === "string" && shown ? shown : step.ref)}</span>`;
+  const name = `${label}: ${typeof shown === "string" && shown ? shown : step.ref}, tema ${topic.title}`;
   const link = href
-    ? `<a class="recovery-link" href="${esc(href)}" data-recovery-ref="${esc(step.ref)}">${label}: ${target}</a>`
+    ? `<a class="recovery-link" href="${esc(href)}" aria-label="${esc(name)}" data-recovery-ref="${esc(step.ref)}">${label}: ${target}</a>`
     : `<span class="recovery-link" data-recovery-ref="${esc(step.ref)}">${label}: ${target}</span>`;
   const gapNote = step.gap ? ` <span class="recovery-gap">${esc(GAP_LABELS[step.gap.code])}</span>` : "";
   return `<li ${attrs}${step.gap ? ` data-recovery-gap="${esc(step.gap.code)}"` : ""}>${link}${gapNote}${status}</li>`;
@@ -85,7 +89,10 @@ function nextStepKey(plan, done) {
 // - resolveHref({ kind, ref, topicId }) => string | null. Sem ele, só passos de treino ganham href.
 export function renderRecoveryTrack({ plan, progress, activeAttempt, resolveHref, resolveLabel } = {}) {
   if (!plan || !validateRecoveryPlan(plan).ok) return "";
-  const done = doneSet(progress);
+  const reported = doneSet(progress);
+  const tracked = plan.topics.flatMap((topic) => topic.steps.map((step, i) => [step, recoveryStepKey(topic.topicId, i)])).filter(([step]) => isTracked(step));
+  // Só passos com registro (leitura/comparação) podem constar como estudados; chaves de outros tipos são ignoradas.
+  const done = new Set(tracked.map(([, key]) => key).filter((key) => reported.has(key)));
   const head = `<header><h2 id="recovery-track-title">Minha trilha de recuperação</h2></header>`;
   const open = `<section class="recovery-track" aria-labelledby="recovery-track-title" data-recovery-plan="${esc(plan.planId)}" data-recovery-revision="${plan.revision}">`;
   if (activeAttempt) {
@@ -97,15 +104,17 @@ export function renderRecoveryTrack({ plan, progress, activeAttempt, resolveHref
     return `${open}${head}<p class="recovery-exam-note" role="status">Simulado em andamento: a trilha fica em pausa até você terminar.</p><p>${back}</p></section>`;
   }
   const next = nextStepKey(plan, done);
-  const total = plan.topics.reduce((sum, topic) => sum + topic.steps.length, 0);
-  const studied = plan.topics.reduce((sum, topic) => sum + topic.steps.filter((_, i) => done.has(recoveryStepKey(topic.topicId, i))).length, 0);
+  const total = tracked.length;
+  const studied = tracked.filter(([, key]) => done.has(key)).length;
   const context = { done, next, resolveHref, resolveLabel };
-  const complete = studied === total
-    ? `<p class="recovery-complete" role="status">Passos de estudo concluídos. Isso não mede domínio do tema.</p>` : "";
+  const complete = total > 0 && studied === total
+    ? `<p class="recovery-complete" role="status">Leituras e comparações concluídas. Isso não conclui a trilha nem mede domínio do tema.</p>` : "";
   return `${open}${head}
     <section class="recovery-study" aria-labelledby="recovery-study-title" data-recovery-study>
       <h3 id="recovery-study-title">Progresso de estudo</h3>
-      <p data-recovery-study-count>${studied} de ${total} passos estudados</p>${complete}</section>
+      <p data-recovery-study-count>${studied} de ${total} leituras e comparações estudadas</p>
+      <p class="recovery-note">Flashcards, desafios e treinos ainda não entram nesta contagem.</p>${complete}</section>
     ${evidenceHtml(progress)}
-    <ol class="recovery-topics">${plan.topics.map((topic, index) => topicHtml(topic, index, context)).join("")}</ol></section>`;
+    <h3 id="recovery-topics-title">Tópicos da trilha</h3>
+    <ol class="recovery-topics" aria-labelledby="recovery-topics-title">${plan.topics.map((topic, index) => topicHtml(topic, index, context)).join("")}</ol></section>`;
 }

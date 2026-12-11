@@ -8,12 +8,12 @@ import { challengeCatalog, challengeCertification } from "./data/aws-challenges/
 import { challengePath, challengeForReference } from "./aws-challenges-navigation.js";
 import { flashcardRoute } from "./aws-flashcards-navigation.js";
 import { practiceModePath } from "./practice-navigation.js";
-import { validateRecoveryPlan } from "./recovery-contract.js";
-
-export const recoverySchemaVersion = 1;
-export const recoveryCertification = "clf-c02";
-export const stepKinds = Object.freeze(["read", "compare", "flashcards", "challenge", "training"]);
-export const gapCodes = Object.freeze(["no-challenge", "no-theme-filter", "no-reference"]);
+// Constantes vêm do contrato (parte A); não são redeclaradas aqui.
+import { GAP_CODES, RECOVERY_CERTIFICATION, RECOVERY_SCHEMA_VERSION, STEP_KINDS, validateRecoveryPlan } from "./recovery-contract.js";
+export const recoverySchemaVersion = RECOVERY_SCHEMA_VERSION;
+export const recoveryCertification = RECOVERY_CERTIFICATION;
+export const stepKinds = STEP_KINDS;
+export const gapCodes = GAP_CODES;
 
 const certification = awsLibraryCertifications.find(({ code }) => code === "CLF-C02");
 const catalogs = [

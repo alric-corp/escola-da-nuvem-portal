@@ -66,7 +66,10 @@ test("progresso vem só de leituras concluídas existentes e a evidência fica s
   assert.deepEqual(some.studyProgress.doneSteps, [`${plan.topics[0].topicId}:0`]);
   assert.equal(recoveryProgress(plan, { [ref]: { studied: false } }).studyProgress.doneSteps.length, 0);
   const html = recoveryPanel(plan, { contents: { [ref]: { studied: true } }, exams: { active: [] } });
-  assert.match(html, /1 de 25 passos estudados/);
+  const trackable = plan.topics.flatMap((t) => t.steps).filter(({ kind, ref }) => ["read", "compare"].includes(kind) && ref !== null).length;
+  assert.match(html, new RegExp(`1 de ${trackable} leituras e comparações estudadas`));
+  assert.match(html, /Flashcards, desafios e treinos ainda não entram/);
+  assert.doesNotMatch(html, /Leituras e comparações concluídas/);
   assert.match(html, /data-recovery-evidence[\s\S]*Sem dados/);
 });
 
@@ -94,4 +97,27 @@ test("troca de conta: renderização é função pura, sem estado entre planos",
 test("títulos legíveis aparecem no lugar do slug quando o recurso existe", () => {
   const html = recoveryPanel(syntheticPlans[0], { contents: {}, exams: { active: [] } });
   assert.doesNotMatch(html, /<span class="recovery-ref">[sfc]:/);
+});
+
+test("leitura só conta quando a versão registrada é a atual (se houver versão)", () => {
+  const [plan] = syntheticPlans;
+  const ref = plan.topics[0].steps[0].ref;
+  const key = `${plan.topics[0].topicId}:0`;
+  const done = (contents, versions) => recoveryProgress(plan, contents, versions).studyProgress.doneSteps.includes(key);
+  assert.equal(done({ [ref]: { studied: true, studiedVersion: "v1" } }, { [ref]: "v1" }), true);
+  assert.equal(done({ [ref]: { studied: true, studiedVersion: "v1" } }, { [ref]: "v2" }), false);
+  assert.equal(done({ [ref]: { studied: true } }, { [ref]: "v2" }), false);
+  assert.equal(done({ [ref]: { studied: true } }, {}), true, "sem versão atual, vale o registro");
+});
+
+test("o frontend/dist gerado não contém identificadores nem textos de planos sintéticos", () => {
+  const dist = new URL("../frontend/dist/", import.meta.url);
+  let files;
+  try { files = readdirSync(dist, { recursive: true }); } catch { return; } // sem build local; a CI roda o build antes
+  const markers = [...syntheticPlans.map(({ planId }) => planId), "Perfil sintético", "recovery_private_plans", "recovery-synthetic"];
+  for (const file of files) {
+    if (!/\.(js|css|html|json|mjs)$/.test(file)) continue;
+    const text = readFileSync(new URL(file, dist), "utf8");
+    for (const marker of markers) assert.ok(!text.includes(marker), `${file} contém ${marker}`);
+  }
 });
