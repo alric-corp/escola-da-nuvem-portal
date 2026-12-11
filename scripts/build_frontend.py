@@ -28,6 +28,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "aws-library-icons.js", "aws-library-navigation.js", "aws-library.css", "aws-visual.css", "aws-animations.css", "pages/aws-library.js",
           "aws-animations-catalog.js", "aws-animations-schema.js", "aws-animations-machine.js", "aws-animations-timeline.js",
           "aws-animations-renderer.js", "aws-animations-controls.js", "pages/aws-animations.js",
+          "adaptive-identity.js", "adaptive-exposure.js", "adaptive-selection.js",
           "data/aws-library/animations/elastic-load-balancing.js", "data/aws-library/animations/ec2-auto-scaling.js",
           "data/aws-library/animations/route-53-dns-failover.js", "data/aws-library/animations/vpc-internet-gateway.js",
           "data/aws-library/animations/vpc-nat-gateway.js",
