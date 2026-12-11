@@ -6,7 +6,7 @@ import {
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
 import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview, sameFlashRevision } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
-import { createStudyJourneyStorage } from "../study-journey-storage.js";
+import { createStudyJourneyStorage, studyJourneyStorageKey } from "../study-journey-storage.js";
 import { demo, e, icon, plural } from "../ui.js";
 import { libraryBreadcrumbs, officialLink, routeAttrs } from "./aws-library.js";
 import { flashcardReferences } from "./flashcard-links.js";
@@ -151,7 +151,7 @@ const disclosure = (name) =>
 // Progresso geral, recolhido: os números continuam disponíveis sem competir com a ação principal.
 function metrics(available, stats) {
   return `<details class="flashcards-metrics" ${disclosure("metrics")}>
-    <summary>Progresso no baralho</summary>
+    <summary id="flashcard-metrics-toggle">Progresso no baralho</summary>
     <dl>${[["Cartões disponíveis", available.length], ["Novos", stats.newCards], ["Revisões pendentes", stats.due], ["Revisados hoje", stats.today]]
       .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
   </details>`;
@@ -180,9 +180,20 @@ export function flashSessionPreview(ui, selected) {
   return { total: remaining, newCards, due, practice };
 }
 
+// Assinatura da oferta exibida: cartões, ordem e composição. "Começar revisão" só inicia a fila que o aluno viu (QA-115-01).
+const offerSignature = (ui, selected) => {
+  const { newCards, due, practice } = flashSessionPreview(ui, selected);
+  return `${selected.map(flashCardKey).join("|")}#${newCards}/${due}/${practice}`;
+};
+
 function setup(ui, pool, selected) {
   const paused = ui.session && !ui.session.finished;
   const preview = flashSessionPreview(ui, selected);
+  ui.offer = offerSignature(ui, selected);
+  const changed = ui.offerChanged;
+  ui.offerChanged = false;
+  // Uma fila só de prática não altera a agenda: a ação diz o que será iniciado (QA-115-04).
+  const startLabel = preview.total && preview.practice === preview.total ? "Começar prática" : "Começar revisão";
   let status = plural(preview.total, "cartão nesta sessão", "cartões nesta sessão") + ".";
   if (!selected.length) status = {
     daily: "Você está em dia com as revisões programadas.",
@@ -204,7 +215,7 @@ function setup(ui, pool, selected) {
   const returnPath = reference && (original === reference.path ||
     (reference.path.includes("/comparador/") && typeof original === "string" && original.startsWith(reference.path + "/")) ? original : reference.path);
   return `
-    <p id="flashcard-available" class="flashcards-count" role="status">${e(status)}</p>
+    <p id="flashcard-available" class="flashcards-count" role="status">${changed ? "A sessão mudou desde a última atualização. " : ""}${e(status)}</p>
     ${selected.length ? `<p id="flashcard-kinds" data-flashcard-scheduled="${preview.due + preview.newCards}" data-flashcard-practice="${preview.practice}"
       data-flashcard-new="${preview.newCards}" data-flashcard-due="${preview.due}">${e(kinds)}${preview.practice ? ". Cartões em prática não alteram a agenda" : ""}.</p>` : ""}
     ${ui.mode === "mistakes" ? `<p>${e(plural(pool.length, "cartão associado", "cartões associados"))} aos erros de tentativas concluídas.</p>` : ""}
@@ -212,11 +223,14 @@ function setup(ui, pool, selected) {
       <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
     ${reference ? `<a class="text-link" ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>` : ""}
     ${paused ? '<p>Retome ou encerre a sessão pausada para começar outra.</p>' :
-      button("start", "Começar revisão", "primary", selected.length ? "" : "disabled")}`;
+      button("start", startLabel, "primary", selected.length ? "" : "disabled")}`;
 }
 
 // Meta diária de Minha jornada, só leitura: avaliações de hoje (cartões distintos), sem contar prática nem reapresentações.
 function dailyGoal(ui, stats) {
+  // Metas sincronizadas ainda a caminho: o painel diz que está carregando, em vez de afirmar que não há meta (QA-115-03).
+  if (ui.sync && !ui.sync.hasLoaded("journey") && ui.sync.status() === "syncing")
+    return '<p class="flashcards-goal" role="status">Carregando a meta de Minha jornada…</p>';
   let goal = null;
   try {
     goal = createStudyJourneyStorage({
@@ -254,14 +268,14 @@ function home(certification, ui, getMissedQuestions) {
       <div id="flashcard-selection" class="flashcards-selection">${setup(ui, pool, selected)}</div>
       ${dailyGoal(ui, stats)}
       <details class="flashcards-size" ${disclosure("size")}>
-        <summary>Ajustar o tamanho da sessão</summary>
+        <summary id="flashcard-size-toggle">Ajustar o tamanho da sessão</summary>
         <div class="flashcards-fields">${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}</div>
         <p class="flashcards-note">${daily ? "Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. " : ""}Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
       </details>
     </section>
     ${upcoming(ui, agenda, schedule)}
     <details class="flashcards-modes" ${disclosure("modes")}>
-      <summary>Outras formas de estudar</summary>
+      <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
       <ul role="list">${Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length)).map(([mode, [name]]) =>
         `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("")}</ul>
     </details>
@@ -484,6 +498,11 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.clock = flashClock(ui.sync);
     const { selected } = modeSettings(ui, getMissedQuestions);
     if (!selected.length) return render("#flashcard-setup-heading");
+    // A oferta mudou desde a última renderização (por exemplo, um cartão venceu): mostra a nova composição antes de iniciar.
+    if (ui.offer !== offerSignature(ui, selected)) {
+      ui.offerChanged = true;
+      return render('[data-flashcard-action="start"]');
+    }
     ui.session = { schema: flashSessionSchema, id: crypto.randomUUID(), focus: true, finished: false,
       queue: selected.map(flashCardKey), outcomes: [], practice: [], reentries: [] };
     ui.session.practice = selected.filter((card) => presentation(ui, card, ui.clock) === "practice").map(flashCardKey);
@@ -575,7 +594,9 @@ export function refreshFlashcardDashboard(deadlineOnly = false) {
 }
 
 export function isFlashcardStorageKey(key) {
-  return !!current && (key === null || key.startsWith(`${current.store.prefix}.`));
+  // A meta diária vem de Minha jornada: uma mudança em outra aba também atualiza o painel (QA-115-03).
+  return !!current && (key === null || key.startsWith(`${current.store.prefix}.`) ||
+    key === studyJourneyStorageKey(current.owner, current.certificationId));
 }
 
 

@@ -261,7 +261,10 @@ test("contrato #115: localização do código do painel inicial", () => {
 
 test("contrato #115: ação principal única 'Começar revisão' que inicia a sessão", () => {
   assert.match(panelSource, /Começar revisão/u, "falta o rótulo 'Começar revisão'");
-  assert.match(panelSource, /button\(\s*"start",\s*"Começar revisão",\s*"primary"/u);
+  // QA-115-04 (OP 5): uma fila só de prática usa "Começar prática"; o início continua com uma única ação primária,
+  // cujo rótulo vem de startLabel ("Começar revisão" na revisão diária). Ajuste proposto pela autora, sujeito ao Kiro.
+  assert.match(panelSource, /startLabel = [^;]*"Começar prática" : "Começar revisão"/u);
+  assert.match(panelSource, /button\(\s*"start",\s*startLabel,\s*"primary"/u);
   assert.equal((panelSource.match(/"primary"/gu) ?? []).length, 2,
     "painel deve ter uma ação primária de início, além da de retomar sessão pausada");
 });

@@ -43,7 +43,7 @@ async function revealFirst(page, subject, question) {
     await page.getByLabel("Buscar cartões", { exact: true }).fill(question);
     await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
   }
-  await page.getByRole("button", { name: "Começar revisão", exact: true }).click();
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
   await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
   const key = flashStoragePrefix(subject, certification) + ".session";
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)).queue[0], key);
@@ -401,7 +401,7 @@ const kindOf = (page) => page.locator("[data-flashcard-kind]").getAttribute("dat
 const flashHome = (route) => `?biblioteca=${encodeURIComponent(`clf-c02/flashcards${route}`)}`;
 
 async function practiceFirstCard(page, rating, { question = firstCard.question, kind = "practice" } = {}) {
-  await page.getByRole("button", { name: "Começar revisão", exact: true }).click();
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
   assert.equal(await page.locator("[data-flashcard-question]").innerText(), question);
   assert.equal(await kindOf(page), kind);
   await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
@@ -587,4 +587,36 @@ test("reaprender depois do vencimento conserva a única revisão, liberando a pr
   assert.deepEqual([updated.data.rating, updated.data.stage, updated.data.count], ["recalled", 0, 2]);
   assert.equal(new Date(updated.data.reviewedAt).toISOString().slice(0, 10), new Date(initial.data.reviewedAt).toISOString().slice(0, 10));
   assert.equal((await reviewCalls(fixture, subject)).length, 2);
+});
+
+// QA-115-02 e QA-115-03 (parecer da Codex OP 1 sobre o PR #137): estados e meta acompanham a rede e a carga remota.
+test("QA-115-02: o painel mostra e retira o aviso sem conexão na transição de rede, sem navegar", async (t) => {
+  const fixture = await learningFixture(t);
+  const { page, context } = await fixture.open("flash-network-owner", flashRoute);
+  await syncStatus(page, "Sincronizado");
+  const states = page.locator(".flashcards-states");
+  assert.equal(await states.count(), 0);
+  await context.setOffline(true);
+  await states.getByText("Sem conexão. Novas avaliações ficam pendentes e são confirmadas quando a conexão voltar.", { exact: true }).waitFor();
+  await context.setOffline(false);
+  await syncStatus(page, "Sincronizado");
+  await states.waitFor({ state: "detached" });
+});
+
+test("QA-115-03: a meta remota substitui o carregamento quando o tipo journey chega, sem afirmar ausência antes", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "flash-goal-owner";
+  const value = { flashcardsPerDay: 7, contentsPerWeek: null, examsPerWeek: null, examDate: null };
+  assert.equal((await fixture.api(subject, null, { kind: "journey", id: "study-goals", action: "set", expectedVersion: 0,
+    operationId: randomUUID(), data: { schemaVersion: 1, category: "goal", value } })).status, 200);
+  const ctx = await fixture.context(subject);
+  const held = Promise.withResolvers();
+  await ctx.route((url) => url.searchParams.get("kind") === "journey", async (route) => { await held.promise; await route.continue(); });
+  const page = await ctx.newPage();
+  await page.goto(fixture.origin + "/" + flashRoute);
+  const goal = page.locator(".flashcards-goal");
+  await goal.getByText("Carregando a meta de Minha jornada…", { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Sem meta diária/).count(), 0);
+  held.resolve();
+  await goal.getByText("Meta de hoje em Minha jornada: 0 de 7 cartões.", { exact: true }).waitFor();
 });
