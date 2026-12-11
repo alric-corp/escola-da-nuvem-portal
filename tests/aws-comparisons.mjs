@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./aws-transfer-comparison.mjs";
 import { awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import {
   comparisonCatalog, comparisonCategories, comparisonPath, comparisonReference, comparisons,
@@ -8,14 +9,14 @@ import {
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const requiredGroups = {
-  computacao: 2, armazenamento: 3, "bancos-de-dados": 2, redes: 6, integracao: 1, seguranca: 5,
+  computacao: 2, armazenamento: 4, "bancos-de-dados": 2, redes: 6, integracao: 1, seguranca: 5,
   finops: 2, "inteligencia-artificial": 1, analytics: 1, conceitos: 5,
 };
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
 
-test("o comparador possui as 28 comparações editoriais e referências canônicas", () => {
-  assert.equal(comparisons.length, 28);
-  assert.equal(new Set(comparisons.map(({ id }) => id)).size, 28);
+test("o comparador possui as 29 comparações editoriais e referências canônicas", () => {
+  assert.equal(comparisons.length, 29);
+  assert.equal(new Set(comparisons.map(({ id }) => id)).size, 29);
   assert.ok(comparisons.some(({ recommended }) => recommended));
   assert.deepEqual(Object.fromEntries(comparisonCategories.map(({ id }) =>
     [id, comparisons.filter(({ category }) => category === id).length])), requiredGroups);
@@ -40,7 +41,7 @@ test("o comparador possui as 28 comparações editoriais e referências canônic
       assert.ok([item.label, item.when, item.limits, item.scenario.situation, item.scenario.reason, ...item.values, ...item.keywords].every(hasText), item.id);
       assert.ok(item.keywords.length >= 2, item.id);
       if (item.flow) assert.ok(item.flow.length >= 2 && item.flow.every(hasText), item.id);
-      assert.ok(!item.scope || ["context", "out-of-scope"].includes(item.scope), item.id);
+      assert.ok(!item.scope || ["in-scope", "context", "out-of-scope"].includes(item.scope), item.id);
     }
 
     for (const ref of [...group.participants.map((item) => item.ref), ...(group.relatedRefs ?? [])]) {
@@ -86,6 +87,9 @@ test("busca combina nomes de serviços, termos em inglês, siglas e categorias",
   assert.ok(ids("SNS SQS", "integracao").includes("mensageria-e-eventos"));
   assert.ok(ids("object storage", "armazenamento").includes("armazenamento-aws"));
   assert.ok(ids("replatform", "conceitos").includes("estrategias-de-migracao"));
+  for (const query of ["DataSync", "Snowball Edge", "terminal físico", "AS2"]) {
+    assert.ok(ids(query, "armazenamento").includes("ferramentas-de-transferencia"), query);
+  }
   assert.deepEqual(ids("aws lambda fargate", "finops"), []);
   assert.deepEqual(ids("nao existe 294"), []);
 });

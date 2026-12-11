@@ -48,8 +48,8 @@ const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth 
 const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
 const practiceUrl = (exam) => origin + prefix + "?" + new URLSearchParams({ demo: "1", simulados: practiceExamPath(exam) });
 
-async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1, syntheticCohort = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, locale: "pt-BR" });
+async function open(t, { width = 1440, height = 1000, colorScheme = "light", zoom = 1, syntheticCohort = false, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch, locale: "pt-BR" });
   const page = await context.newPage();
   const errors = [];
   const external = [];
@@ -416,3 +416,61 @@ test("Novos diagramas acompanham a seleção e as fichas separam cenários em mo
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   assert.ok(await fits(page));
 });
+
+const transferProfiles = [{ width: 1440 }, { width: 390, hasTouch: true }, { width: 320, zoom: 2 }]
+  .flatMap((profile) => ["light", "dark"].map((colorScheme) => ({ ...profile, colorScheme })));
+
+for (const profile of transferProfiles) {
+  test(`#110 · comparação, decisão e vínculos a ${profile.width}px em ${profile.colorScheme}`, async (t) => {
+    const page = await open(t, { ...profile, syntheticCohort: true });
+    const group = getComparison("ferramentas-de-transferencia");
+    await page.goto(libraryUrl(comparisonPath(group, ["storage-gateway", "datasync", "snow-family", "data-transfer-terminal"])));
+    await comparisonHeading(page, group).waitFor();
+    assert.equal((await selected(page)).length, 4);
+    const transferFamily = page.getByLabel("AWS Transfer Family", { exact: true });
+    assert.equal(await transferFamily.getAttribute("aria-disabled"), "true");
+    await page.getByLabel("AWS DataSync", { exact: true }).press("Space");
+    await transferFamily.press("Space");
+    assert.deepEqual(await selected(page), ["storage-gateway", "transfer-family", "snow-family", "data-transfer-terminal"]);
+    const scope = await page.getByRole("region", { name: "Como escolher" }).innerText();
+    assert.match(scope, /Em escopo no CLF-C02/);
+    assert.match(scope, /Fora do escopo oficial/);
+    assert.match(scope, /Detalhe complementar/);
+    const flows = page.getByRole("region", { name: "Fluxos comparativos" });
+    assert.equal(await flows.getByRole("list", { name: "Percurso do fluxo" }).count(), 4);
+    assert.ok(await flows.getByText("Enviar o dispositivo de volta", { exact: true }).isVisible());
+    assert.ok(await flows.getByText("Usar a rede do terminal reservado", { exact: true }).isVisible());
+
+    const practice = page.getByRole("region", { name: "Pratique a escolha" });
+    assert.equal(await practice.locator("ol > li").count(), 5);
+    assert.equal(await practice.locator("details[open]").count(), 0);
+    assert.equal(await practice.getByText("Escolha adequada.").count(), 5);
+    assert.equal(await practice.locator("[data-result]:visible").count(), 0);
+    const { prompt } = group.decisionScenarios.find(({ id }) => id === "snow-family");
+    const snow = practice.locator("li").filter({ has: page.getByRole("heading", { name: prompt, exact: true }) });
+    const distractor = snow.locator('details[data-transfer-choice="data-transfer-terminal"] summary');
+    await distractor.focus();
+    await distractor.press("Enter");
+    assert.match(await snow.locator("details[open] [data-result='incorrect']").innerText(), /Tente outra ferramenta/);
+    assert.ok(await distractor.evaluate((element) => element === document.activeElement));
+    const answer = snow.locator('details[data-transfer-choice="snow-family"] summary');
+    if (profile.hasTouch) await answer.tap();
+    else await answer.click();
+    assert.ok(await snow.getByText("Escolha adequada.").isVisible());
+    assert.equal(await snow.locator("details[open]").count(), 1);
+    assert.ok(await answer.locator(".text-link").evaluate((element) => element.getBoundingClientRect().height >= 44));
+    assert.ok(await fits(page));
+
+    const more = page.getByRole("region", { name: "Migração e conectividade" });
+    assert.match(await more.innerText(), /AWS DMS.*AWS Application Migration Service.*AWS Transform MGN/s);
+    const targets = await more.getByRole("link").evaluateAll((items) => items.map((item) => item.dataset.awsLibraryPath));
+    assert.deepEqual(targets, ["clf-c02/dms", "clf-c02/transform-mgn", "clf-c02/direct-connect", "clf-c02/site-to-site-vpn", "clf-c02/fundamentos/estrategias-de-migracao"]);
+    if (process.env.TRANSFER_SCREENSHOTS) {
+      await mkdir(process.env.TRANSFER_SCREENSHOTS, { recursive: true });
+      await snow.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.TRANSFER_SCREENSHOTS, `migracao-${profile.width}-${profile.colorScheme}.png`) });
+    }
+    await more.getByRole("link", { name: "Estratégias de migração" }).click();
+    assert.equal(libraryPath(page), "clf-c02/fundamentos/estrategias-de-migracao");
+  });
+}
