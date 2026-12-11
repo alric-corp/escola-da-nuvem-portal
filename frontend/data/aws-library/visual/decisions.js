@@ -125,7 +125,7 @@ export const decisionScenarios = {
         situation: "Um laboratório exige que os laudos já saiam cifrados dos próprios servidores. Nenhum serviço da AWS pode receber o conteúdo legível.",
         options: ["client-side", "sse-kms", "sse-c"],
         answer: "client-side",
-        explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio. O S3 recebe e guarda o objeto já cifrado e não participa da criptografia.",
+        explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio e só ela decifra essa camada. O S3 recebe o objeto já cifrado e pode acrescentar a própria criptografia em repouso, mas nunca vê o conteúdo legível.",
         others: {
           "sse-kms": "No SSE-KMS, o S3 recebe o objeto legível, protegido apenas pelo TLS durante o envio, e cifra antes de gravar.",
           "sse-c": "No SSE-C, o cliente fornece a chave, mas quem cifra é o S3. O objeto chega legível ao serviço, protegido apenas pelo TLS.",
@@ -160,7 +160,7 @@ export const decisionScenarios = {
         options: ["sse-kms", "sse-c", "client-side"],
         answer: "sse-c",
         deepen: true,
-        explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Em novos buckets de uso geral, o SSE-C precisa ser habilitado explicitamente.",
+        explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Nas Regiões em que novos buckets de uso geral vêm com o SSE-C desabilitado desde abril de 2026, é preciso habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções.",
         others: {
           "sse-kms": "No SSE-KMS, a chave fica no AWS KMS, contra a exigência da política.",
           "client-side": "Na criptografia do lado do cliente, a chave também fica com a empresa, mas é a aplicação que cifra, e o cenário pede que o S3 cifre.",

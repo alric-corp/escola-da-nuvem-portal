@@ -408,8 +408,11 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
   assert.match(byId["sse-s3"].note, /5 de janeiro de 2023.*sem custo adicional/);
   assert.match(byId["sse-c"].key, /não a armazena/);
   assert.match(byId["sse-c"].steps[0], /recusa SSE-C por HTTP/);
-  assert.match(byId["sse-c"].note, /abril de 2026.*Bahrein.*EAU.*sem nenhum objeto SSE-C.*habilitá-lo explicitamente/);
-  assert.match(byId["client-side"].layersText, /não participa da criptografia/);
+  // Corretivo da Codex OP 5 (7627318008): as 37 Regiões e a exceção Bahrein/EAU conciliadas na nota do SSE-C.
+  assert.match(byId["sse-c"].note, /abril de 2026.*37 Regiões.*Bahrein.*EAU.*sem nenhum objeto SSE-C.*Onde estiver desabilitado.*habilitá-lo explicitamente/);
+  // Lado do cliente: a camada da aplicação é cifrada e decifrada só pela aplicação; o S3 mantém e remove só a sua camada.
+  assert.match(byId["client-side"].layersText, /decifrada só pela aplicação.*acrescenta a própria criptografia do lado do servidor.*remove só essa camada do servidor/);
+  assert.doesNotMatch(byId["client-side"].layersText + byId["client-side"].steps.join(" "), /não participa da criptografia|como recebeu/);
   // Essenciais e aprofundamento.
   assert.deepEqual(encryptionMethods.filter(({ level }) => level === "deepen").map(({ id }) => id), ["sse-c", "dsse-kms"]);
   // TLS e repouso como controles complementares; endpoints de website sem HTTPS; administradores de chave sem promessa absoluta.
@@ -417,6 +420,15 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
   assert.match(encryptionLayers.notes.join(" "), /aws:SecureTransport.*website estático do S3 não aceitam HTTPS/);
   const responsibilities = encryptionResponsibilities.join(" ");
   assert.match(responsibilities, /podem conceder permissões a si mesmos/);
+  assert.doesNotMatch(responsibilities, /O S3 decifra o objeto para quem tem permissão/);
+  assert.match(responsibilities, /remove a sua criptografia do lado do servidor.*camada da aplicação só é decifrada por quem tem a chave do cliente/);
+  // Cenários 3 e 6: o feedback não contradiz o painel sobre quem decifra nem generaliza a regra regional do SSE-C.
+  const { decisionScenarios: scenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const byScenario = Object.fromEntries(scenarios.criptografia.items.map((item) => [item.id, item]));
+  assert.match(byScenario["ilegivel-para-a-aws"].explanation, /só ela decifra essa camada.*pode acrescentar a própria criptografia em repouso/);
+  assert.match(byScenario["chave-fora-da-aws"].explanation, /Nas Regiões em que novos buckets de uso geral vêm com o SSE-C desabilitado.*Bahrein e EAU como exceções/);
+  assert.equal(byScenario["chave-fora-da-aws"].answer, "sse-c");
+  assert.equal(byScenario["ilegivel-para-a-aws"].answer, "client-side");
   assert.match(responsibilities, /objetos novos.*CopyObject ou S3 Batch Operations/);
   assert.match(responsibilities, /SSE-S3, SSE-C e DSSE-KMS são opções do S3/);
 });

@@ -59,7 +59,7 @@ function panel(method) {
     ${flow(method.steps, method.nodes, method.visual)}
     <p class="aws-crypto-count" data-layers="${method.layers}">
       <span class="aws-crypto-stack" aria-hidden="true">${"<span></span>".repeat(method.layers)}</span>
-      <span>${e(plural(method.layers))} de criptografia sobre os dados</span>
+      <span>${e(plural(method.layers))} de criptografia aplicada${method.layers === 1 ? "" : "s"} por este método</span>
     </p>
     <dl class="aws-crypto-fields">${fields.map(([term, value]) => `<div><dt>${e(term)}</dt><dd>${prose(value)}</dd></div>`).join("")}</dl>
     ${method.note ? `<p class="aws-crypto-note">${prose(method.note)}</p>` : ""}
