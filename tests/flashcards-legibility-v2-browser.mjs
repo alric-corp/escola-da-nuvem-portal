@@ -52,7 +52,7 @@ async function start(t, route, width, fontSize) {
   await cdp.send("Page.enable");
   await cdp.send("Page.setFontSizes", { fontSizes: { standard: fontSize, fixed: fontSize === 32 ? 26 : 13 } });
   await page.goto(`${origin}/?${new URLSearchParams({ demo: "1", biblioteca: route })}`);
-  await page.getByRole("button", { name: "Iniciar sessão", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Começar revisão", exact: true }).press("Enter");
   await page.locator("[data-flashcard-question]").waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(await page.evaluate(() => [

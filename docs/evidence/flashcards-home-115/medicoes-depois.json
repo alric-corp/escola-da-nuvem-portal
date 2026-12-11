@@ -1,0 +1,88 @@
+[
+  {
+    "variante": "1440-claro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 535,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 1082,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "1440-escuro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 535,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 1082,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-claro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 629,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 1328,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-escuro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 629,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 1328,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-claro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 606,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 1341,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-texto-200-escuro",
+    "acaoDeInicio": "Começar revisão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": false,
+    "topoDaAcaoDeInicio": 1801,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": "5 novos.",
+    "alturaDaPagina": 3769,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [
+      "Flashcards"
+    ],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  }
+]
