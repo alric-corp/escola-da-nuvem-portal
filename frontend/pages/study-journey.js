@@ -313,8 +313,9 @@ function attentionScope(analytics, filters, levels) {
 function attentionCoverage({ totals, history }) {
   const notes = [];
   if (history?.source === "confirmed") {
-    if (history.pending) notes.push(`${plural(history.pending, "tentativa aguarda", "tentativas aguardam")} sincronização e ${history.pending === 1 ? "entra" : "entram"} depois de confirmada${history.pending === 1 ? "" : "s"}.`);
-    if (history.conflicts) notes.push(`${plural(history.conflicts, "tentativa em conflito ficou", "tentativas em conflito ficaram")} de fora. Confira o painel de sincronização.`);
+    // A fila conta operações (create, patch...), não tentativas: create e patch do mesmo ID são duas alterações de uma tentativa.
+    if (history.pending) notes.push(`${plural(history.pending, "alteração aguarda", "alterações aguardam")} sincronização. Só resultados concluídos e confirmados entram na análise.`);
+    if (history.conflicts) notes.push(`${plural(history.conflicts, "alteração em conflito ficou", "alterações em conflito ficaram")} de fora. Confira o painel de sincronização.`);
     if (["offline", "unavailable"].includes(history.syncStatus)) notes.push("A sincronização está indisponível agora. A análise usa o último histórico confirmado da conta.");
   } else if (history?.source === "local") {
     notes.push("Histórico deste navegador, com até 20 conclusões por simulado.");
