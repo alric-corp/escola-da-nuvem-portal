@@ -1,0 +1,496 @@
+{
+  "fixtureVersion": 1,
+  "policyVersion": "clf-adaptive-selection/1",
+  "seed": "000102030405060708090a0b0c0d0e0f",
+  "asOf": "2026-12-10T15:00:00.000Z",
+  "blocks": {
+    "S01": {
+      "rank": ["A", "B", "C"],
+      "pool": [
+        ["P", "A", "b-a", 1, 6],
+        ["P", "B", "b-b", 1, 6],
+        ["P", "C", "b-c", 1, 6],
+        ["R", "A", "b-a", 51, 52],
+        ["R", "B", "b-b", 51, 51],
+        ["R", "C", "b-c", 51, 51],
+        ["C", "D", "b-d", 1, 2]
+      ],
+      "expected": {
+        "10": {
+          "priority": [3, 2, 2],
+          "reviewThemes": ["A", "B"],
+          "consolidation": 1,
+          "atLeastBanks": 2
+        },
+        "20": {
+          "priority": [5, 5, 4],
+          "reviewThemes": ["A", "B", "C", "A"],
+          "consolidation": 2,
+          "atLeastBanks": 2
+        }
+      }
+    },
+    "S02": {
+      "rank": ["A"],
+      "pool": [
+        ["P", "A", "b-a", 1, 9],
+        ["R", "A", "b-a", 51, 51],
+        ["C", "B", "b-b", 1, 2],
+        ["C", "C", "b-c", 1, 1]
+      ],
+      "expected": {
+        "requested": 10,
+        "priority": 6,
+        "review": 1,
+        "consolidation": 3,
+        "perTheme": [7, 2, 1],
+        "maxRun": 2,
+        "exactSeedOrder": [
+          ["b-a", "v1", 1],
+          ["b-a", "v1", 6],
+          ["b-b", "v1", 1],
+          ["b-a", "v1", 3],
+          ["b-a", "v1", 9],
+          ["b-b", "v1", 2],
+          ["b-a", "v1", 51],
+          ["b-a", "v1", 4],
+          ["b-c", "v1", 1],
+          ["b-a", "v1", 2]
+        ]
+      }
+    },
+    "S02b": {
+      "rank": ["A", "B"],
+      "pool": [
+        ["P", "A", "b-a", 1, 9],
+        ["P", "B", "b-b", 1, 1]
+      ],
+      "expected": {
+        "requested": 10,
+        "priority": 10,
+        "review": 0,
+        "consolidation": 0,
+        "perTheme": [9, 1],
+        "maxRun": 5,
+        "themeCapRelaxed": true,
+        "atLeastBanks": 2
+      }
+    },
+    "S03a": {
+      "rank": ["A", "B"],
+      "pool": [
+        ["P", "A", "b-a", 1, 4],
+        ["P", "B", "b-b", 1, 4],
+        ["R", "A", "b-a", 51, 51],
+        ["R", "B", "b-b", 51, 51],
+        ["C", "C", "b-c", 1, 1]
+      ],
+      "expected": {
+        "requested": 20,
+        "eligible": 11,
+        "offer": 10,
+        "recalculate": [7, 2, 1],
+        "creates": 0
+      }
+    },
+    "S03b": {
+      "rank": ["A", "B"],
+      "pool": [
+        ["P", "A", "b-a", 1, 2],
+        ["P", "B", "b-b", 1, 1],
+        ["R", "B", "b-b", 51, 51]
+      ],
+      "expected": {
+        "requested": 10,
+        "eligible": 4,
+        "offer": "existing-training",
+        "creates": 0
+      }
+    },
+    "S03c": {
+      "rank": ["A", "B"],
+      "pool": [
+        ["P", "A", "b-a", 1, 4],
+        ["P", "B", "b-b", 1, 5]
+      ],
+      "expected": {
+        "requested": 10,
+        "eligible": 9,
+        "offer": "existing-training",
+        "creates": 0
+      }
+    },
+    "S03d": {
+      "rank": ["A"],
+      "pool": [
+        ["P", "A", "b-a", 1, 11]
+      ],
+      "expected": {
+        "requested": 10,
+        "eligible": 11,
+        "banks": 1,
+        "offer": "existing-training",
+        "creates": 0
+      }
+    },
+    "S03e": {
+      "rank": ["A", "B"],
+      "pool": [
+        ["P", "A", "b-a", 1, 5],
+        ["P", "B", "b-b", 1, 4],
+        ["C", "C", "b-c", 1, 1]
+      ],
+      "expected": {
+        "requested": 10,
+        "priority": 9,
+        "review": 0,
+        "consolidation": 1,
+        "atLeastBanks": 2
+      }
+    },
+    "S07": {
+      "rank": ["B"],
+      "improvement": ["A"],
+      "pool": [
+        ["P", "B", "b-b", 1, 8],
+        ["R", "B", "b-b", 51, 52],
+        ["C", "A", "b-a", 8, 10]
+      ],
+      "expected": {
+        "requested": 10,
+        "creditedToRecoveredTheme": 3,
+        "reviewFromRecoveredTheme": 0,
+        "atLeastBanks": 2,
+        "perTheme": {
+          "B": 7,
+          "A": 3
+        }
+      }
+    }
+  },
+  "exposures": {
+    "case": "S04",
+    "rows": [
+      ["b-a", "v1", 7, "traditional", true, "completed", "answered", "2026-09-01T12:00:00.000Z", "observed"],
+      ["b-a", "v1", 8, "traditional", true, "completed", "omitted", "2026-12-01T12:00:00.000Z", "possible"],
+      ["b-a", "v1", 9, "traditional", true, "active", "assigned", "2026-12-09T12:00:00.000Z", "possible"],
+      ["b-a", "v1", 10, "adaptive", true, "completed", "assigned", "2026-12-06T12:00:00.000Z", "possible"],
+      ["b-b", "v1", 10, "adaptive", false, "completed", "answered", "2026-12-06T12:00:00.000Z", "no-evidence"],
+      ["b-b", "v1", 11, "adaptive", true, "pending", "assigned", "2026-12-10T13:00:00.000Z", "no-evidence"],
+      ["b-b", "v1", 12, "traditional", true, "discarded", "assigned", "2026-12-10T13:00:00.000Z", "possible"]
+    ],
+    "loadingExpected": {
+      "create": false,
+      "coverage": "loading"
+    },
+    "unavailableExpected": {
+      "create": false,
+      "coverage": "unavailable",
+      "traditionalSeries": "same"
+    }
+  },
+  "review": {
+    "case": "S05",
+    "lastErrorAndLaterCorrect": [
+      ["R1", "2026-12-09T14:59:59.999Z", null, true],
+      ["R2", "2026-12-09T15:00:00.000Z", null, true],
+      ["R3", "2026-12-09T15:00:00.001Z", null, false],
+      ["R4", "2026-12-09T15:00:00.000Z", "2026-12-09T15:00:00.000Z", true],
+      ["R5", "2026-12-09T14:59:59.999Z", "2026-12-10T00:00:00.000Z", false],
+      ["R6", "2026-12-10T13:00:00.000Z", "2026-12-09T16:00:00.000Z", false]
+    ],
+    "expectedFirstDistinctReview": "R1"
+  },
+  "identity": {
+    "case": "S06",
+    "candidates": [
+      [
+        "x",
+        "b-a",
+        "v1",
+        1,
+        "L1",
+        ["A", "B"],
+        true
+      ],
+      [
+        "x-alias",
+        "b-a",
+        "v1",
+        1,
+        "L1",
+        ["A", "B"],
+        true
+      ],
+      [
+        "y",
+        "b-b",
+        "v1",
+        1,
+        null,
+        ["B"],
+        true
+      ],
+      [
+        "x-r2",
+        "b-a",
+        "v2",
+        1,
+        "L1",
+        ["A"],
+        true
+      ],
+      [
+        "archive",
+        "b-c",
+        "v0",
+        3,
+        null,
+        ["A"],
+        false
+      ],
+      [
+        "only-complement",
+        "b-d",
+        "v1",
+        3,
+        null,
+        [],
+        true
+      ]
+    ],
+    "expected": {
+      "singleLineageL1": 1,
+      "retainsOtherBankQuestion1": true,
+      "maximumEligible": 2,
+      "creditL1": "A",
+      "bankAliasesCreateDiversity": false
+    }
+  },
+  "monthly": {
+    "case": "S08",
+    "range": ["2026-11-01T03:00:00.000Z", "2026-12-01T03:00:00.000Z"],
+    "wrongAt": "2026-12-01T02:59:59.999Z",
+    "correctAt": "2026-12-01T03:00:00.000Z",
+    "sameIdentity": ["b-a", "v1", 14],
+    "expected": {
+      "wrongInMonth": true,
+      "correctInMonth": false,
+      "reviewNow": false,
+      "previousConfirmedManifestChanges": false,
+      "originAndCompletionSeparate": true
+    },
+    "adaptiveCompletedAt": "2026-12-10T16:00:00.000Z"
+  },
+  "deterministic": {
+    "case": "S09",
+    "phase": "prioritaria",
+    "candidates": [
+      ["b-a", "v1", 2],
+      ["b-a", "v1", 1]
+    ],
+    "expected": [
+      {
+        "questionId": 1,
+        "hash": "32c8bacf00e6bc709d1630111fecaff37321856b4e1821e2baf21b46cf697e64"
+      },
+      {
+        "questionId": 2,
+        "hash": "84a01f739d6b7716da71da80071a55b99a3b6a8067824f2dfc7c299580ffc3e6"
+      }
+    ],
+    "otherArrangement": {
+      "counts": [9, 1],
+      "minimumLongestRun": 5
+    },
+    "sameSeedPermutations": "orderedRefs-identical"
+  },
+  "handshake": {
+    "case": "S10",
+    "displayedSize": 10,
+    "sameNumericIdFromDifferentBanks": [
+      ["b-a", "v1", 1],
+      ["b-b", "v1", 1]
+    ],
+    "expected": {
+      "writesBeforeExplicitConfirmation": 0,
+      "retainedSlots": [1, 2],
+      "newPreviewReordersExistingAttempt": false
+    }
+  },
+  "insufficientAnalytics": {
+    "case": "S00",
+    "cases": [
+      {
+        "answered": 2,
+        "identities": 2,
+        "errors": 2,
+        "rank": null,
+        "expected": "insufficient-sample"
+      },
+      {
+        "answered": 3,
+        "identities": 1,
+        "errors": 3,
+        "rank": null,
+        "expected": "insufficient-sample"
+      },
+      {
+        "answered": 5,
+        "identities": 2,
+        "errors": 0,
+        "rank": null,
+        "expected": "no-errors"
+      },
+      {
+        "answered": 0,
+        "identities": 0,
+        "errors": 0,
+        "rank": null,
+        "expected": "no-history"
+      }
+    ],
+    "offer": "existing-training",
+    "creates": 0
+  },
+  "manifest": {
+    "case": "S11",
+    "fixed": [
+      1,
+      1,
+      "study",
+      null,
+      10,
+      [
+        "local-analytics",
+        1794366000000,
+        1796914800001,
+        ["all", "all", "all"],
+        "catalog-fixture-n1",
+        "clf-adaptive-selection/1",
+        "000102030405060708090a0b0c0d0e0f"
+      ],
+      [
+        [
+          "source-b-a",
+          "b-a-v1",
+          1,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          6,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-b",
+          "b-b-v1",
+          1,
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "f:tema-b",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6262626262626262626262626262626262626262626262626262626262626262"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          3,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          9,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-b",
+          "b-b-v1",
+          2,
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "f:tema-b",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6262626262626262626262626262626262626262626262626262626262626262"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          51,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          4,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ],
+        [
+          "source-b-c",
+          "b-c-v1",
+          1,
+          "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "f:tema-c",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6363636363636363636363636363636363636363636363636363636363636363"
+        ],
+        [
+          "source-b-a",
+          "b-a-v1",
+          2,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "f:tema-a",
+          ["c", "a", "d", "b"],
+          "111111111111-222222222222",
+          "6161616161616161616161616161616161616161616161616161616161616161"
+        ]
+      ]
+    ],
+    "expectedManifestHash": {
+      "normal": "fd51db8eb95ab0429ab8dc9a27172a0b6cb9f0b550512acc0b6bf97c9539440f",
+      "order": "e18072f3b97cb08a48b22c0d519ea13b97e34645e700dcd7ca4f24c4866e3083",
+      "untilPlusOne": "f6a39b30e1b439b1b1c50006654dbd430c753c60edd421b694408da1a341a52f",
+      "options": "3bad4740e011a90171b12d354bec1e29a8d2625c0eaed9af52a2e02b2dcc2302",
+      "asset": "2799649ad626a179f03edcbb3c303d3fcc027ed6e1cc91c9a8ddc0f280d1b89a"
+    },
+    "rollback": {
+      "creator": "N+1",
+      "reader": "N",
+      "catalogInReaderContainsRevision": false,
+      "locatorFromConfirmedSlot": true,
+      "verifyHashBeforeDisplay": true,
+      "languages": ["pt-BR", "en"],
+      "unchangedDeadline": true,
+      "unchangedSlotOrder": true,
+      "serverGradesWithRetainedVersion": true,
+      "invalidBytesOutcome": "editorial-unavailable-with-confirmed-state-preserved"
+    }
+  }
+}
