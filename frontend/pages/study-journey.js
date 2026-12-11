@@ -491,7 +491,7 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
-  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount } = {}) {
+  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, adaptive = false } = {}) {
   const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
@@ -505,6 +505,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
+    ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
       expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive }) : ""}
     ${flashcardPanel(certification, flashcards)}
