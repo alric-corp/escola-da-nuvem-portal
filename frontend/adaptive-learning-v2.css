@@ -1,0 +1,61 @@
+/* #106 Treino personalizado na Jornada. Só variáveis do tema: Claro e Escuro vêm de styles.css. */
+.adaptive-v2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); align-content: start; min-inline-size: 0; }
+.adaptive-v2 :is(h2, h3, h4, p, dl, dd, ul, ol, fieldset) { margin: 0; }
+.adaptive-v2 h3:focus, .adaptive-v2 legend:focus, .adaptive-v2 [tabindex="-1"]:focus { outline-offset: 4px; }
+
+.adaptive-v2-form { display: grid; gap: var(--space-3); max-inline-size: 36rem; }
+.adaptive-v2-form fieldset, .adaptive-v2-question {
+  display: grid; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: 0; border: 0;
+}
+.adaptive-v2 legend { padding: 0; font-weight: 650; overflow-wrap: anywhere; }
+.adaptive-v2-theme { display: block; color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 600; }
+
+.adaptive-v2-choice {
+  display: flex; align-items: flex-start; gap: var(--space-2); min-block-size: 44px; min-inline-size: 0;
+  padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); cursor: pointer;
+}
+.adaptive-v2-choice:has(input:checked) { border-color: var(--color-action); background: var(--color-surface-selected); }
+.adaptive-v2-choice input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0.15rem 0 0; }
+.adaptive-v2-choice span { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.adaptive-v2-choice small { color: var(--color-text-muted); font-size: var(--type-compact); }
+
+.adaptive-v2-list { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.adaptive-v2-list li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding-block: var(--space-2); border-block-end: 1px solid var(--color-line);
+}
+.adaptive-v2-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.adaptive-v2 .button { max-inline-size: 100%; min-block-size: 44px; white-space: normal; text-align: start; }
+.adaptive-v2 .text-link { display: inline-flex; align-items: center; min-block-size: 44px; }
+.adaptive-v2 .button[aria-pressed="true"] { color: var(--color-action); border-color: var(--color-action); background: var(--color-surface-selected); }
+
+.adaptive-v2-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.adaptive-v2-facts > div { align-content: start; }
+.adaptive-v2-facts dd { font-size: 1rem; font-weight: 600; line-height: 1.4; }
+.adaptive-v2-empty, .adaptive-v2-warning, .adaptive-v2-confirm {
+  padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-bg);
+}
+.adaptive-v2-warning { border-inline-start: 4px solid var(--color-warning); }
+.adaptive-v2-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: 1px solid var(--color-line); }
+.adaptive-v2-confirm p { flex: 1 1 100%; }
+.adaptive-v2-feedback { padding: var(--space-2); border-inline-start: 4px solid var(--color-line); }
+.adaptive-v2-feedback[data-correct="true"] { border-color: var(--color-action); }
+.adaptive-v2-feedback[data-correct="false"] { border-color: var(--color-warning); }
+
+.adaptive-v2-session-head { display: grid; gap: var(--space-1); }
+.adaptive-v2-session-head time { font-variant-numeric: tabular-nums; font-weight: 650; }
+.adaptive-v2-slots { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: 0; list-style: none; }
+.adaptive-v2-slot {
+  min-inline-size: 44px; min-block-size: 44px; padding: 0 var(--space-2); border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.adaptive-v2-slot[data-state^="answered"] { background: var(--color-surface-selected); }
+.adaptive-v2-slot[data-state$="flagged"] { border-color: var(--color-warning); border-width: 2px; }
+.adaptive-v2-slot[aria-current="step"] { border-color: var(--color-action); border-width: 2px; font-weight: 700; }
+.adaptive-v2-lang { max-inline-size: 14rem; }
+.adaptive-v2-past { padding-block-start: var(--space-2); border-block-start: 1px solid var(--color-line); }
+.adaptive-v2-past summary { min-block-size: 44px; padding-block: var(--space-2); color: var(--color-action); font-weight: 600; cursor: pointer; }
+
+@media (max-width: 480px) {
+  .adaptive-v2-links .button, .adaptive-v2-list .button { flex: 1 1 100%; }
+}

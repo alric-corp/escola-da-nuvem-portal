@@ -59,7 +59,8 @@
     "tests/aws-challenges-browser.mjs": 67.4,
     "tests/aws-visual-browser.mjs": 46.0,
     "tests/aws-visual-v4-browser.mjs": 94.7,
-    "tests/aws-animations-browser.mjs": 90.4
+    "tests/aws-animations-browser.mjs": 90.4,
+    "tests/adaptive-ui-browser.mjs": 15.0
   },
   "shards": [
     [
@@ -107,6 +108,7 @@
       "tests/teacher-import-browser.mjs"
     ],
     [
+      "tests/adaptive-ui-browser.mjs",
       "tests/admin-access-page-browser.mjs",
       "tests/aws-animations-browser.mjs",
       "tests/aws-comparisons-browser.mjs",
