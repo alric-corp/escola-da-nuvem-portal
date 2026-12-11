@@ -908,20 +908,27 @@ test("#118: títulos de serviços ficam inteiros e Sustentabilidade só é hifen
       const title = page.locator("[data-flashcard-answer] h3");
       await title.waitFor();
       const measured = await title.evaluate((node) => {
-        const text = node.firstChild, range = new Range(), broken = [];
-        for (const match of text.data.matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
-          range.setStart(text, match.index);
-          range.setEnd(text, match.index + match[0].length);
-          if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) broken.push(match[0]);
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), range = new Range(), broken = [];
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          for (const match of text.data.matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) broken.push(match[0]);
+          }
         }
-        const style = getComputedStyle(node);
-        return { broken, text: node.textContent, font: style.fontSize, hyphens: style.hyphens, page: document.documentElement.scrollWidth };
+        const style = getComputedStyle(node), term = node.querySelector(".flashcard-hyphenate");
+        return { broken, text: node.textContent, font: style.fontSize, hyphens: style.hyphens, term: term && { text: term.textContent, hyphens: getComputedStyle(term).hyphens },
+          page: document.documentElement.scrollWidth };
       });
       assert.equal(measured.text, card.answer, "o texto canônico não ganha caracteres");
       assert.equal(measured.font, "42px");
       assert.equal(measured.page, 320);
-      if (card.id === "recall-pilar-consumo-recursos") assert.equal(measured.hyphens, "auto");
-      else assert.deepEqual(measured.broken, [], card.id + " em " + colorScheme);
+      assert.equal(measured.hyphens, "manual", "o título em si nunca hifeniza: " + card.id);
+      if (card.id === "recall-pilar-consumo-recursos") assert.deepEqual(measured.term, { text: "Sustentabilidade", hyphens: "auto" });
+      else {
+        assert.equal(measured.term, null);
+        assert.deepEqual(measured.broken, [], card.id + " em " + colorScheme);
+      }
       await controls(page).first().waitFor();
       await page.locator('[data-flashcard-rating="recalled"]').click();
     }

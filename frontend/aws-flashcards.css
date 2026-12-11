@@ -191,15 +191,11 @@
   max-inline-size: 64ch;
   line-height: var(--leading-reading);
 }
-.flashcard-answer h3 {
-  font-size: var(--type-h2);
-  margin: 0;
-  /* Hifenização só na apresentação (o texto não ganha caracteres) e só para palavras longas do português,
-     como "Sustentabilidade". Nomes de serviços da AWS com até 15 letras seguem sem hifenização.
-     shortcut: sem suporte a hyphenate-limit-chars o navegador mantém a quebra de emergência atual; revisar ao incluir títulos com palavras maiores. */
-  hyphens: auto;
-  hyphenate-limit-chars: 16 4 4;
-}
+.flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+/* Decisão do Owner (#118): só "Sustentabilidade" pode ser hifenizada, e só na apresentação (o texto não ganha
+   caracteres). A marcação envolve apenas esse termo, então nomes de serviços ficam inteiros em qualquer navegador.
+   shortcut: lista fixa em aws-flashcards.js (hyphenatedTitles); ampliar só com nova decisão do Owner. */
+.flashcard-hyphenate { hyphens: auto; }
 .flashcard-references ul { padding-inline-start: 0; list-style: none; }
 .flashcard-ratings {
   min-inline-size: 0;
