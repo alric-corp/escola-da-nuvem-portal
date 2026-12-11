@@ -32,8 +32,9 @@ const v1 = [
   ["clf-integracao-aplicacoes", "3.8", ["categories", "integration"], ["s:sns", "s:sqs", "s:eventbridge", "s:step-functions", "s:lambda", "f:integracao-e-eventos", "c:mensageria-e-eventos"]],
 ];
 
-// Primeira onda (#142, #143, #144, #148, #149): registrada depois dos V1 e ordenada por ID.
-const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao"];
+// Primeira onda (#142, #143, #144, #148, #149, #150, #151, #155, #156): registrada depois dos V1 e ordenada por ID.
+const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao",
+  "clf-escolha-bancos-de-dados", "clf-redes-conectividade", "clf-modelos-de-preco", "clf-gerenciamento-financeiro"];
 
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
   assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
@@ -144,7 +145,7 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
   assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
   assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes"]);
-  assert.equal(filterChallenges().length, 7);
+  assert.equal(filterChallenges().length, 11);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {

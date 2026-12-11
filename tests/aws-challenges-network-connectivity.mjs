@@ -4,7 +4,11 @@ import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
 import { comparisonReference, getComparison } from "../frontend/aws-comparisons/index.js";
 import { evaluateChallengeChoice, validateChallenge } from "../frontend/aws-challenges.js";
 import { challengeMatrix, challengeSolutions, validateChallengeDefinition } from "../frontend/data/aws-challenges/contract.js";
-import { networkConnectivity as definition, networkConnectivitySummary } from "../frontend/data/aws-challenges/modules/network-connectivity.js";
+import { challengeSummary } from "../frontend/data/aws-challenges/catalog.js";
+import { networkConnectivity as definition } from "../frontend/data/aws-challenges/modules/network-connectivity.js";
+
+// O resumo vem do catálogo (registrado pelo integrador); o módulo não tem mais cópia local.
+const networkConnectivitySummary = challengeSummary("clf-redes-conectividade");
 
 const context = {
   iconCatalog: awsIconCatalog, today: "2026-12-31",
