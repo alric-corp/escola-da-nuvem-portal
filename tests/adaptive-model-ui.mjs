@@ -313,3 +313,19 @@ test("#106: o relógio formata o tempo restante e nunca fica negativo", () => {
   assert.equal(model.remaining({ deadline: null }, 5), null);
   assert.ok(scenarios.S01);
 });
+
+test("#106: o tema do slot não aparece em nenhum ponto do exame ativo, mesmo quando o adapter o devolve", async () => {
+  const exam = await started("S01", "exam", 10);
+  const themes = exam.ui.session.slots.map(({ theme }) => theme);
+  assert.ok(themes.every(Boolean), "o adapter devolve o tema do slot");
+  for (let i = 0; i < 10; i += 1) {
+    const html = exam.html();
+    for (const theme of new Set(themes)) assert.ok(!html.includes(theme), `slot ${i + 1} expõe "${theme}" no exame`);
+    assert.doesNotMatch(html, /adaptive-v2-theme/);
+    await exam.controller.dispatch("next");
+  }
+  // Na prática o tema continua visível, e o dado do slot é preservado para a revisão posterior.
+  const study = await started("S01", "study", 10);
+  assert.match(study.html(), /adaptive-v2-theme">Segurança e conformidade</);
+  assert.ok(exam.ui.session.slots.every(({ theme }) => theme));
+});

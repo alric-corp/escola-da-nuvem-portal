@@ -121,8 +121,10 @@ function question(ui) {
   const picked = session.answers[item.slot] ?? [];
   const type = item.multi ? "checkbox" : "radio";
   const feedback = ui.checks?.[item.slot];
+  // O tema (e o serviço que ele pode revelar) só aparece na prática ou depois do exame; durante o exame ativo fica oculto.
+  const showTheme = session.mode !== "exam" || Boolean(session.terminal);
   return `<fieldset class="adaptive-v2-question"${blocked ? " disabled" : ""}>
-    <legend id="adaptive-v2-question-title" tabindex="-1" lang="${lang === "en" ? "en" : "pt-BR"}"><span class="adaptive-v2-theme">${e(item.theme)}</span> ${e(item.stem[lang])}</legend>
+    <legend id="adaptive-v2-question-title" tabindex="-1" lang="${lang === "en" ? "en" : "pt-BR"}">${showTheme ? `<span class="adaptive-v2-theme">${e(item.theme)}</span> ` : ""}${e(item.stem[lang])}</legend>
     ${item.options.map((option) => `<label class="adaptive-v2-choice" for="adaptive-v2-opt-${option.id}"><input type="${type}" id="adaptive-v2-opt-${option.id}"
       name="adaptive-v2-answer" value="${e(option.id)}" data-adaptive-field="answer"${picked.includes(option.id) ? " checked" : ""}>
       <span lang="${lang === "en" ? "en" : "pt-BR"}">${e(option[lang])}</span></label>`).join("")}

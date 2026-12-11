@@ -147,6 +147,9 @@ test("teclado: abrir, escolher e iniciar apenas com Tab, setas, Enter e Espaço"
   await section.locator("[data-adaptive-timer]").waitFor();
   assert.match(await section.locator("[data-adaptive-timer]").innerText(), /^2:(14|15):\d\d$/);
   assert.equal(await section.getByRole("button", { name: "Verificar resposta" }).count(), 0);
+  const visible = await section.innerText();
+  assert.doesNotMatch(visible, /Segurança e conformidade|Tecnologia e serviços de nuvem|Cobrança, preços e suporte|Conceitos de nuvem/);
+  assert.equal(await section.locator(".adaptive-v2-theme").count(), 0);
 });
 
 test("exame: o tempo encerrado leva ao resultado com as respostas confirmadas", async (t) => {
