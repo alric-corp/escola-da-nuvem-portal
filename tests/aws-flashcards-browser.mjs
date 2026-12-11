@@ -450,6 +450,37 @@ test("Dados inválidos são descartados e falhas no armazenamento mantêm a sess
   await reveal(unavailable.page).waitFor();
 });
 
+test("uma segunda aba pode reaprender após Não lembrei e a agenda da primeira aba prevalece", async (t) => {
+  const { page, context } = await open(t);
+  const other = await context.newPage();
+  const card = deck.cards[0];
+  for (const tab of [page, other]) {
+    await tab.goto(libraryUrl());
+    await mode(tab, "Explorar todos os cartões").click();
+    await tab.getByLabel("Buscar cartões").fill(card.question);
+    await tab.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+    await start(tab);
+    await reveal(tab).click();
+  }
+  assert.notEqual((await session(page)).id, (await session(other)).id);
+  await button(page, "Lembrei").click();
+  await heading(page, "Sessão concluída").waitFor();
+  const [record] = await reviewRecords(page);
+  assert.equal(record[1].rating, "recalled");
+  assert.equal(record[1].count, 1);
+
+  await button(other, "Não lembrei").click();
+  await other.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor({ timeout: 5000 });
+  await other.getByText(/A agenda mais recente foi mantida/).waitFor();
+  assert.deepEqual((await session(other)).outcomes, ["missed"]);
+  assert.deepEqual((await session(other)).practice, [flashCardKey(card)]);
+  assert.deepEqual(await reviewRecords(other), [record]);
+  await answerCard(other, "Lembrei");
+  await heading(other, "Sessão concluída").waitFor();
+  await other.getByText(/^1 reapresentação em prática/).waitFor();
+  assert.deepEqual(await reviewRecords(other), [record]);
+});
+
 test("recarga de sessão legada recupera a primeira avaliação e conserva o limite de retornos", async (t) => {
   const { page } = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark" });
   const card = deck.cards[0];

@@ -488,11 +488,13 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const token = `${ui.session.id}-${ui.session.outcomes.length}`;
   const result = await ui.store.rate(card, ui.expected, rating, token, () => flashClock(ui.sync));
   ui.busy = false;
-  if (result.status === "practice") {
-    // A fonte ou o relógio mudaram no ponto de gravação: nada foi enviado e a agenda foi preservada.
+  if (result.status === "practice" || result.status === "stale") {
+    // Inclusive com uma revisão mais recente em outra aba, a lembrança desta sessão é prática.
     markPractice(ui, next.key);
     ui.nextAt = null; ui.lastReview = null;
-    ui.message = "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    ui.message = result.status === "stale"
+      ? "A agenda mais recente foi mantida. Sua resposta ficou como prática nesta sessão."
+      : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
     return completeVisit(ui, next, rating, render);
   }
   if (result.status === "invalid") {
@@ -500,12 +502,11 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     if (current === ui) render("#flashcard-response");
     return;
   }
-  ui.nextAt = result.status === "stale" ? null : result.record?.dueAt;
+  ui.nextAt = result.record?.dueAt;
   ui.lastReview = result.status === "pending" ? { card, token } : null;
   if (result.status === "local") (ui.localRatings ??= new Map()).set(flashCardKey(card), result.record);
-  ui.message = result.status === "stale" ? "Este cartão foi avaliado em outra aba ou dispositivo. O registro mais recente foi mantido." :
-    result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
-  return completeVisit(ui, next, result.status === "stale" ? null : result.rating ?? result.record.rating, render);
+  ui.message = result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
+  return completeVisit(ui, next, result.rating ?? result.record.rating, render);
 }
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {

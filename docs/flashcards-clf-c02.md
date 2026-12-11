@@ -33,7 +33,7 @@ Em cada sessão, a tela distingue dois tipos de apresentação.
 
 Nos modos categoria, domínio, dificuldades, livre e relacionados, a seleção informa quantos cartões são de revisão programada e quantos são de prática. Durante a sessão, uma etiqueta acima da pergunta, o texto dos três botões e o resumo repetem a diferença. Na prática, os botões mostram "Prática: agenda inalterada" no lugar do intervalo. O resumo conta a prática à parte e não mostra horário de revisão para ela. A revisão diária só seleciona cartões vencidos e novos.
 
-Uma apresentação anunciada como prática permanece prática até o fim da sessão, mesmo que o vencimento chegue antes do clique. Se uma apresentação de revisão deixar de ser elegível antes da avaliação (por exemplo, pelo relógio do dispositivo), a avaliação vira prática e a tela avisa. Se outra aba ou dispositivo confirmou uma revisão do cartão, vale o registro mais recente e a avaliação não é enviada.
+Uma apresentação anunciada como prática permanece prática até o fim da sessão, mesmo que o vencimento chegue antes do clique. Se uma apresentação de revisão deixar de ser elegível antes da avaliação (por exemplo, pelo relógio do dispositivo), a avaliação vira prática e a tela avisa. Quando outra aba ou dispositivo já confirmou uma revisão, a agenda preserva o registro mais recente e a resposta desta sessão também fica como prática.
 
 Esta proteção vale para o cliente atualizado. O servidor continua aplicando a avaliação que recebe, sem checar o vencimento. Clientes anteriores e chamadas diretas à API não obedecem a esta regra.
 
