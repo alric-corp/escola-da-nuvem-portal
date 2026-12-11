@@ -122,9 +122,13 @@ function restoreAttentionFocus() {
   attentionFocus = null;
   if (!kept || !active() || (document.activeElement && document.activeElement !== document.body)) return;
   const target = document.getElementById(kept.id);
-  if (target?.checkVisibility()) return;
   const toggle = kept.toggle && document.getElementById(kept.toggle);
-  (toggle?.checkVisibility() ? toggle : $("#study-journey-filter-attention-days"))?.focus({ preventScroll: true });
+  const next = target?.checkVisibility() ? target : toggle?.checkVisibility() ? toggle : $("#study-journey-filter-attention-days");
+  next?.focus({ preventScroll: true });
+  // QA-105-03: preventScroll evita saltos, mas o render pode encolher a página (outra aba apagou o histórico, texto
+  // ampliado) e deixar o destino fora da janela. Só nesse caso rola até ele; a folga vem do scroll-padding da raiz.
+  const box = next?.getBoundingClientRect();
+  if (box && (box.top < 0 || box.bottom > innerHeight)) next.scrollIntoView({ block: "center" });
 }
 
 export function content() {

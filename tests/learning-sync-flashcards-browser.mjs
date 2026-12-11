@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { day, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
+import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const certification = "clf-c02";
@@ -125,6 +126,10 @@ test("Jornada mantém a última agenda durante outra avaliação e mostra o resu
     assert.deepEqual(await agendaValues(page), confirmedBefore, "O cache da agenda confirmada continua visível durante a leitura inicial.");
   } finally { held.release(); }
   await syncStatus(page, "Sincronizado");
+  // Antes do vencimento a nova abertura seria prática; só uma revisão vencida pode gerar o conflito.
+  await fixture.control({ advance: day + 60_000 });
+  await page.reload();
+  await syncStatus(page, "Sincronizado");
   await openFlashcards(page);
   assert.equal(await revealFirst(page, subject, question), id);
   await context.setOffline(true);
@@ -132,7 +137,7 @@ test("Jornada mantém a última agenda durante outra avaliação e mostra o resu
   await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
   await openJourney(page);
   await journeyAgenda(page).getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
-  assert.deepEqual(await agendaValues(page), confirmedBefore);
+  assert.deepEqual(await agendaValues(page), { counters: [1, 0, 0], next: null }, "A agenda confirmada segue a avaliação anterior, agora vencida.");
 
   const other = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
   assert.notEqual(other.context, context);
@@ -368,4 +373,142 @@ test("revisões legadas de dois contextos migram com as datas e versões e não 
   }
   assert.deepEqual([...receiptCounts.values()].sort(), [1, 2, 2]);
   assert.ok((await fixture.control()).requests.some(({ sub, kind, cursor }) => sub === subject && kind === "flashcard" && cursor));
+});
+
+// #113 (FC-4): prática antes do vencimento conserva a agenda e nunca envia comando de revisão.
+const firstCard = buildFlashcards().cards[0];
+const kindOf = (page) => page.locator("[data-flashcard-kind]").getAttribute("data-flashcard-kind");
+const flashHome = (route) => `?biblioteca=${encodeURIComponent(`clf-c02/flashcards${route}`)}`;
+
+async function practiceFirstCard(page, rating, { question = firstCard.question, kind = "practice" } = {}) {
+  await page.getByRole("button", { name: "Iniciar sessão", exact: true }).click();
+  assert.equal(await page.locator("[data-flashcard-question]").innerText(), question);
+  assert.equal(await kindOf(page), kind);
+  await page.getByRole("button", { name: "Revelar resposta", exact: true }).click();
+  assert.equal(await kindOf(page), kind);
+  const delay = await page.locator("#flashcard-delay-0").innerText();
+  assert.equal(/agenda inalterada/.test(delay), kind === "practice", delay);
+  await rateCard(page, rating);
+}
+
+test("três práticas no mesmo dia, com recarga, não alteram a agenda nem enviam avaliação antecipada", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "practice-same-day";
+  const { page } = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject, firstCard.question);
+  assert.equal(await kindOf(page), "review");
+  await rateCard(page, "recalled");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await syncStatus(page, "Sincronizado");
+  const confirmed = (await review(fixture, subject, id)).body.record;
+  assert.equal(confirmed.version, 1);
+  assert.equal((await reviewCalls(fixture, subject)).length, 1);
+
+  for (const rating of ["recalled", "missed", "recalled"]) {
+    await page.reload();
+    await syncStatus(page, "Sincronizado");
+    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await page.getByLabel("Buscar cartões", { exact: true }).fill(firstCard.question);
+    await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#flashcard-kinds").getAttribute("data-flashcard-practice"), "1");
+    await practiceFirstCard(page, rating);
+    await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+    await page.locator("[data-flashcard-practice-summary]").waitFor();
+    assert.equal(await page.locator("[data-flashcard-next-review]").count(), 0, "Prática não promete horário de revisão.");
+    assert.deepEqual((await review(fixture, subject, id)).body.record, confirmed);
+    assert.equal((await reviewCalls(fixture, subject)).length, 1);
+  }
+
+  // Vencido, o mesmo cartão volta ao fluxo de revisão programada.
+  await fixture.control({ advance: day + 60_000 });
+  await page.reload();
+  await syncStatus(page, "Sincronizado");
+  assert.equal(await revealFirst(page, subject, firstCard.question), id);
+  assert.equal(await kindOf(page), "review");
+  await rateCard(page, "recalled");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await syncStatus(page, "Sincronizado");
+  const next = (await review(fixture, subject, id)).body.record;
+  assert.equal(next.version, 2);
+  assert.equal(next.data.count, 2);
+  assert.equal((await reviewCalls(fixture, subject)).length, 2);
+});
+
+test("categoria, domínio, livre e relacionados distinguem revisão e prática sem avaliação antecipada", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "practice-modes";
+  const { page } = await fixture.open(subject, flashRoute, {}, { timezoneId: "UTC" });
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject, firstCard.question);
+  await rateCard(page, "recalled");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await syncStatus(page, "Sincronizado");
+  const confirmed = (await review(fixture, subject, id)).body.record;
+
+  const modes = {
+    free: [flashHome(""), "Explorar todos os cartões", async () => {}],
+    category: [flashHome(""), "Estudar por categoria", () => page.locator("#flashcard-category").selectOption(firstCard.category)],
+    domain: [flashHome(""), "Estudar por domínio", () => page.locator("#flashcard-domain").selectOption(firstCard.domain)],
+    related: [flashHome(`/relacionados/${firstCard.refs[0]}`), null, async () => {}],
+  };
+  for (const [mode, [route, button, choose]] of Object.entries(modes)) {
+    await page.goto(fixture.origin + "/" + route);
+    await syncStatus(page, "Sincronizado");
+    if (button) await page.getByRole("button", { name: new RegExp(`^${button}`) }).click();
+    await choose();
+    const split = page.locator("#flashcard-kinds");
+    await split.waitFor();
+    assert.ok(Number(await split.getAttribute("data-flashcard-practice")) >= 1, mode);
+    assert.ok(Number(await split.getAttribute("data-flashcard-scheduled")) >= 0, mode);
+    await practiceFirstCard(page, "missed");
+    await endSession(page);
+    assert.deepEqual((await review(fixture, subject, id)).body.record, confirmed, mode);
+    assert.equal((await reviewCalls(fixture, subject)).length, 1, mode);
+  }
+});
+
+test("prática com agenda não carregada ou avaliação pendente não gera operação ao reconectar", async (t) => {
+  const fixture = await learningFixture(t);
+  await fixture.control({ advance: midday - Date.now() });
+  const subject = "practice-unknown-pending";
+  const context = await fixture.context(subject, {}, { timezoneId: "UTC" });
+  const page = await context.newPage();
+  const held = await holdFlashcardList(page);
+  try {
+    await Promise.all([held.request, page.goto(fixture.origin + "/" + flashRoute)]);
+    // Sem leitura inicial da agenda, a ausência de registro não significa cartão novo.
+    await page.getByRole("button", { name: /^Explorar todos os cartões/ }).click();
+    await page.getByLabel("Buscar cartões", { exact: true }).fill(firstCard.question);
+    await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+    await practiceFirstCard(page, "recalled");
+    await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  } finally { held.release(); }
+  await syncStatus(page, "Sincronizado");
+  assert.equal((await reviewCalls(fixture, subject)).length, 0);
+
+  // Com a agenda carregada, o mesmo cartão sem histórico volta a ser revisão. Offline, a avaliação fica pendente.
+  await page.reload();
+  await syncStatus(page, "Sincronizado");
+  const id = await revealFirst(page, subject, firstCard.question);
+  assert.equal(await kindOf(page), "review");
+  await context.setOffline(true);
+  await rateCard(page, "recalled");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+
+  // Com a avaliação pendente, uma nova apresentação é prática e não cria uma segunda operação.
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+  assert.equal(await page.locator("#flashcard-kinds").getAttribute("data-flashcard-practice"), "1");
+  await practiceFirstCard(page, "missed");
+  await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
+  await context.setOffline(false);
+  await syncStatus(page, "Sincronizado");
+  await waitFor(async () => (await review(fixture, subject, id)).status === 200, "A avaliação pendente deve chegar ao servidor.");
+  const record = (await review(fixture, subject, id)).body.record;
+  assert.equal(record.version, 1);
+  assert.equal(record.data.rating, "recalled");
+  assert.equal((await reviewCalls(fixture, subject)).length, 1);
 });

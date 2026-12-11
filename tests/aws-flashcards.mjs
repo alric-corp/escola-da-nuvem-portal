@@ -272,6 +272,7 @@ function flashSync(ownerId) {
     ownerId,
     entries,
     queue,
+    hasLoaded: () => true,
     records: () => [...entries.values()],
     record: (kind, id) => entries.get(id),
     pending: (kind, id) => queue.filter(({ command }) => command.kind === kind && command.id === id),
@@ -365,7 +366,7 @@ test("envia estado inicial legado antes da avaliação e mantém o vencedor remo
   const sync = flashSync(options.ownerId);
   const storage = createFlashStorage({ ...options, sync });
   const token = "revisao-segunda";
-  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", token, () => when + 1);
+  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", token, () => when + day + 1);
   assert.equal(rated.record.count, 2);
   assert.deepEqual(sync.queue.map(({ command }) => [command.expectedVersion, command.action]), [[0, "import"], [1, "review"]]);
   const competing = nextFlashReview(null, "missed", when + 3000);
@@ -387,7 +388,7 @@ test("mantém a revisão revelada como pré-condição enquanto prepara a import
     sync.entries.set(id, { id, version: 1, data: nextFlashReview(null, "missed", when + 2000) });
   };
   const storage = createFlashStorage({ ...options, sync });
-  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", "aba-antiga", () => when + 1);
+  const rated = await storage.rate(fixtureCard, storage.review(fixtureCard), "recalled", "aba-antiga", () => when + day + 1);
   assert.equal(rated.status, "stale");
   assert.equal(sync.queue.length, 0);
   assert.equal(storage.review(fixtureCard).rating, "missed");
@@ -423,6 +424,7 @@ test("o adaptador real repete a avaliação inteira após perda do recibo e usa 
   };
   const store = createFlashStorage({ ...options, sync });
   sync.start();
+  await until(() => sync.hasLoaded("flashcard"));
   const token = "sessao-falha-0";
   const provisional = await store.rate(fixtureCard, null, "recalled", token, () => when);
   assert.equal(provisional.status, "pending");
