@@ -138,7 +138,7 @@ export const encryptionMethods = [
     ],
     audit: "O CloudTrail registra o uso da chave KMS.",
     effort: "O mais alto entre as opções no servidor: mais processamento e mais operações do KMS. Não aceita S3 Bucket Keys.",
-    useCase: "Uma norma de conformidade exige criptografia em várias camadas.",
+    useCase: "Uma norma de conformidade exige que o próprio S3 aplique duas camadas de criptografia no servidor.",
   },
 ];
 

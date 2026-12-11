@@ -433,6 +433,35 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
   assert.match(responsibilities, /SSE-S3, SSE-C e DSSE-KMS são opções do S3/);
 });
 
+test("#108 corretivo residual: o cenário DSSE-KMS exige as duas camadas aplicadas pelo próprio S3", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { encryptionMethods } = await import("../frontend/data/aws-library/visual/encryption-methods.js");
+  const items = decisionScenarios.criptografia.items;
+  const index = items.findIndex(({ id }) => id === "norma-de-camadas");
+  const scenario = items[index];
+  // Posição, ID, opções e resposta preservados.
+  assert.equal(index, 4);
+  assert.deepEqual(scenario.options, ["sse-kms", "client-side", "dsse-kms"]);
+  assert.equal(scenario.answer, "dsse-kms");
+  // Parecer da Codex OP 5: a leitura "criptografia do lado do cliente + SSE-S3 do bucket" não pode satisfazer o requisito.
+  assert.match(scenario.situation, /o próprio S3 aplique duas camadas/);
+  assert.match(scenario.situation, /A aplicação envia os dados sem cifrá-los/);
+  const byId = Object.fromEntries(encryptionMethods.map((method) => [method.id, method]));
+  // Leitura alternativa: o cliente cifra (1 camada na aplicação) e o bucket soma SSE-S3 (1 camada no S3).
+  const appliedByS3 = (ids) => ids.reduce((sum, id) => sum + (/^Amazon S3/.test(byId[id].encrypts) ? byId[id].layers : 0), 0);
+  const appEncrypts = (ids) => ids.some((id) => !/^Amazon S3/.test(byId[id].encrypts));
+  assert.equal(appliedByS3(["client-side", "sse-s3"]), 1);
+  assert.equal(appEncrypts(["client-side", "sse-s3"]), true);
+  assert.equal(appliedByS3(["dsse-kms"]), 2);
+  assert.equal(appEncrypts(["dsse-kms"]), false);
+  assert.match(scenario.others["client-side"], /aplicação envie os dados sem cifrá-los.*somada à SSE-S3.*só uma das duas camadas seria aplicada pelo S3/);
+  assert.match(scenario.explanation, /o próprio S3 cifra os dados duas vezes.*A aplicação não cifra nada/);
+  assert.match(byId["dsse-kms"].useCase, /o próprio S3 aplique duas camadas/);
+  // Os corretivos dos cenários 3 e 6 continuam intactos.
+  assert.match(items[2].explanation, /O S3 recebe o objeto já cifrado e pode acrescentar a própria criptografia em repouso, mas nunca vê o conteúdo legível/);
+  assert.match(items[5].explanation, /habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções/);
+});
+
 test("#108: f:criptografia ganha a exploração e os cenários sem revelar respostas; o conteúdo anterior e os 7 Rs ficam intactos", async () => {
   const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
   const { getFundamental } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");

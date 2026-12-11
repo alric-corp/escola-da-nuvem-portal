@@ -106,7 +106,7 @@ export const decisionScenarios = {
         explanation: "O SSE-S3 já é a criptografia padrão de todo objeto novo, sem custo adicional, e o S3 gerencia a chave.",
         others: {
           "sse-kms": "SSE-KMS acrescenta controle e auditoria da chave no KMS, com custo de requisições, sem que o cenário exija isso.",
-          "dsse-kms": "DSSE-KMS aplica duas camadas e tem o custo mais alto. Só se justifica quando uma norma exige várias camadas.",
+          "dsse-kms": "DSSE-KMS aplica duas camadas e tem o custo mais alto. Só se justifica quando uma norma exige que o próprio S3 aplique duas camadas.",
         },
       },
       {
@@ -144,14 +144,14 @@ export const decisionScenarios = {
       },
       {
         id: "norma-de-camadas",
-        situation: "Uma norma de conformidade exige que os dados em repouso no S3 recebam duas camadas de criptografia, com chaves gerenciadas na AWS.",
+        situation: "Uma norma de conformidade exige que o próprio S3 aplique duas camadas de criptografia aos dados em repouso, com chaves gerenciadas na AWS. A aplicação envia os dados sem cifrá-los.",
         options: ["sse-kms", "client-side", "dsse-kms"],
         answer: "dsse-kms",
         deepen: true,
-        explanation: "O DSSE-KMS cifra os dados duas vezes: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3.",
+        explanation: "No DSSE-KMS, o próprio S3 cifra os dados duas vezes ao gravá-los: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3. A aplicação não cifra nada.",
         others: {
           "sse-kms": "No SSE-KMS, os dados recebem uma camada. A chave KMS protege a chave de dados, mas isso não é uma segunda camada sobre o objeto.",
-          "client-side": "A criptografia do lado do cliente aplica uma camada na aplicação, com a chave gerenciada pelo cliente.",
+          "client-side": "A criptografia do lado do cliente cifra na aplicação, e a norma pede que a aplicação envie os dados sem cifrá-los. Mesmo somada à SSE-S3 do bucket, só uma das duas camadas seria aplicada pelo S3.",
         },
       },
       {
