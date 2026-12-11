@@ -43,7 +43,7 @@ test("o detector reconhece o nome canônico e quatro variantes equivalentes, inc
     assert.ok(detect(answer, "s:ram"), answer);
   assert.ok(detect("AWS Database Migration Service (AWS DMS).", "s:dms"));
   assert.ok(detect("DMS.", "s:dms"));
-  assert.equal(detect("AWS DMS: replica mudanças continuamente para migrar bancos.", "s:dms"), false);
+  assert.equal(detect("AWS DMS: replicação contínua para migrar bancos.", "s:dms"), false);
 });
 
 test("nenhum cenário responde apenas com o nome do serviço ou conceito", () => {
@@ -55,8 +55,8 @@ test("nenhum cenário responde apenas com o nome do serviço ou conceito", () =>
 test("as três respostas que ainda traziam só o serviço trazem o critério decisivo", () => {
   const byId = new Map(deck.cards.map((card) => [card.id, card]));
   assert.match(byId.get("svc-ram-compartilhamento-entre-contas").answer, /entre contas.*propriedade/u);
-  assert.match(byId.get("svc-dms-replicacao-entre-bancos").answer, /replica.*continuamente/u);
-  assert.match(byId.get("svc-schema-conversion-tool-estruturas").answer, /desktop.*(converte|esquemas).*mecanismos/u);
+  assert.match(byId.get("svc-dms-replicacao-entre-bancos").answer, /replicação contínua.*migrar/u);
+  assert.match(byId.get("svc-schema-conversion-tool-estruturas").answer, /desktop.*converte esquemas entre motores de banco/u);
 });
 
 test("os dois enunciados ambíguos trazem um requisito decisivo sem repor o produto", () => {
@@ -67,7 +67,7 @@ test("os dois enunciados ambíguos trazem um requisito decisivo sem repor o prod
   const kinesis = byId.get("svc-kinesis-fluxo-continuo");
   assert.match(kinesis.question, /particionado.*nativa.*sem usar o protocolo Apache Kafka/u);
   assert.doesNotMatch(kinesis.question, /Kinesis/u);
-  assert.match(kinesis.answer, /sem protocolo Kafka/u);
+  assert.match(kinesis.answer, /shards.*sem protocolo Kafka/u);
   assert.match(kinesis.explanation, /Amazon MSK/u);
 });
 
@@ -79,11 +79,16 @@ test("resiliência é recuperação após falha, e elasticidade inclui obter e l
 });
 
 test("títulos de resposta de CloudTrail, Config e resiliência não têm palavras longas que se partem a 320 px com texto a 200%", () => {
-  for (const id of ["svc-cloudtrail-autor-da-acao", "svc-config-historico-de-configuracao", "concept-resilient-rollback"]) {
+  for (const id of ["svc-cloudtrail-autor-da-acao", "svc-config-historico-de-configuracao", "concept-resilient-rollback", "svc-dms-replicacao-entre-bancos", "svc-schema-conversion-tool-estruturas", "svc-kinesis-fluxo-continuo"]) {
     const { answer } = deck.cards.find((card) => card.id === id);
     assert.ok(words(answer) <= 12, id);
     for (const word of answer.split(/\s+/u)) assert.ok(word.length <= 12, `${id}: ${word}`);
   }
+  // Termos que quebraram a 320 px, raiz de 32 px e título de 42 px na release 36e012dd: devem ficar fora das respostas e a terminologia completa fica na explicação.
+  for (const [id, word] of [["svc-dms-replicacao-entre-bancos", "continuamente"], ["svc-schema-conversion-tool-estruturas", "mecanismos"], ["svc-kinesis-fluxo-continuo", "particionado"]])
+    assert.doesNotMatch(deck.cards.find((card) => card.id === id).answer, new RegExp(word, "u"), id);
+  assert.match(deck.cards.find(({ id }) => id === "svc-schema-conversion-tool-estruturas").explanation, /mecanismo de banco de dados/u);
+  assert.match(deck.cards.find(({ id }) => id === "svc-dms-replicacao-entre-bancos").explanation, /replica continuamente/u);
   const trail = deck.cards.find(({ id }) => id === "svc-cloudtrail-autor-da-acao");
   assert.match(trail.explanation, /gerenciamento/u);
 });
