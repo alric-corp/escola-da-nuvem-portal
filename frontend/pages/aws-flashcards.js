@@ -469,6 +469,18 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const token = `${ui.session.id}-${position}`;
   const result = await ui.store.rate(card, ui.expected, rating, token, () => flashClock(ui.sync));
   ui.busy = false;
+  if (result.status === "practice") {
+    // A fonte ou o relógio mudaram no ponto de gravação: nada foi enviado e a agenda foi preservada.
+    ui.session.practice = [...new Set([...(ui.session.practice ?? []), flashCardKey(card)])];
+    ui.nextAt = null; ui.lastReview = null;
+    ui.message = "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    ui.session.outcomes.push(rating);
+    ui.revealed = false;
+    if (ui.session.outcomes.length === ui.session.queue.length) finishSession(ui);
+    else { lockPractice(ui, byKey.get(ui.session.queue[ui.session.outcomes.length])); ui.store.saveSession(ui.session); }
+    if (current === ui) render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+    return;
+  }
   if (result.status === "invalid") {
     ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
     if (current === ui) render("#flashcard-response");

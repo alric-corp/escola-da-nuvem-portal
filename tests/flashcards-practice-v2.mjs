@@ -30,6 +30,42 @@ test("a classificação não altera o registro e é determinística", () => {
   assert.equal(JSON.stringify(frozen), before);
 });
 
+test("avaliação revalida o prazo dentro do lock sem enfileirar uma prática", async () => {
+  let clock = record.dueAt;
+  let insideLock = record.dueAt - 1;
+  const card = { id: "sintetico", version: 1 };
+  const commands = [];
+  const cache = new Map();
+  const local = { getItem: (key) => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) };
+  // O relógio recua apenas depois da leitura exibida ao aluno, já dentro do lock.
+  const locks = { request: async (_key, save) => { clock = insideLock; return save(); } };
+  const sync = {
+    ownerId: "conta-a", hasLoaded: () => true, pending: () => [],
+    record: () => ({ version: 1, data: record }), nextVersion: () => 1,
+    enqueue: (command) => { commands.push(command); return "operacao-sintetica"; },
+  };
+  const store = createFlashStorage({ ownerId: sync.ownerId, certificationId: "clf-c02", local, locks, sync });
+  const shown = store.review(card);
+  assert.equal(classifyFlashPresentation({ record: shown, now: clock }), "review");
+  const practice = await store.rate(card, shown, "recalled", "pratica", () => clock);
+  assert.equal(practice.status, "practice");
+  assert.deepEqual(store.review(card), shown);
+  assert.deepEqual(commands, []);
+  assert.equal(cache.size, 0);
+
+  insideLock = record.dueAt;
+  const scheduled = await store.rate(card, shown, "recalled", "revisao", () => clock);
+  assert.equal(scheduled.status, "pending");
+  assert.equal(scheduled.record.count, record.count + 1);
+  assert.deepEqual(commands.map(({ action }) => action), ["review"]);
+
+  // Um token já usado é recuperado antes da elegibilidade e não gera segundo comando.
+  insideLock = record.dueAt - 1;
+  const again = await store.rate(card, shown, "recalled", "revisao", () => clock);
+  assert.equal(again.status, "already");
+  assert.equal(commands.length, 1);
+});
+
 test("a sessão guarda só chaves de prática da própria fila", () => {
   const cards = new Map([["a.v1", {}], ["b.v1", {}]]);
   const base = { schema: 1, id: "s1", focus: true, finished: false, queue: ["a.v1", "b.v1"], outcomes: [] };
@@ -51,4 +87,44 @@ test("a sessão de prática de uma conta não aparece em outra conta do mesmo na
   open("conta-a").saveSession({ schema: 1, id: "s1", focus: true, finished: false, queue: ["a.v1"], outcomes: [], practice: ["a.v1"] });
   assert.deepEqual(open("conta-a").loadSession(cards).practice, ["a.v1"]);
   assert.equal(open("conta-b").loadSession(cards), null);
+});
+
+test("rate revalida a elegibilidade dentro do lock: um milissegundo antes do vencimento não enfileira nada", async () => {
+  const entries = new Map();
+  const local = { getItem: (k) => entries.get(k) ?? null, setItem: (k, v) => entries.set(k, v), removeItem: (k) => entries.delete(k),
+    key: (i) => [...entries.keys()][i] ?? null, get length() { return entries.size; } };
+  const card = { id: "teste-cartao", version: 1 };
+  const base = nextFlashReview(null, "recalled", now);
+  const confirmed = { version: 1, data: { rating: base.rating, stage: base.stage, reviewedAt: base.reviewedAt, dueAt: base.dueAt, count: base.count } };
+  const calls = { enqueue: [], imports: [] };
+  const sync = {
+    ownerId: "conta-a", hasLoaded: () => true, pending: () => [], nextVersion: () => 1,
+    record: (_kind, id) => (id === "teste-cartao.v1" ? confirmed : undefined), records: () => [], enqueue: (...args) => { calls.enqueue.push(args); return "op"; },
+    importRecord: async (...args) => { calls.imports.push(args); },
+  };
+  // Lock controlado: a avaliação só roda quando o teste libera, e o relógio é lido dentro dele.
+  let release; const gate = new Promise((done) => { release = done; });
+  const locks = { request: async (_key, work) => { await gate; return work(); } };
+  let clockReads = 0;
+  const store = createFlashStorage({ ownerId: "conta-a", certificationId: "clf-c02", local, session: local, locks, sync });
+  const expected = store.review(card);
+  const pending = store.rate(card, expected, "recalled", "tok-1", () => { clockReads++; return confirmed.data.dueAt - 1; });
+  assert.equal(clockReads, 0, "o relógio não é lido antes do lock");
+  release();
+  const result = await pending;
+  assert.equal(result.status, "practice");
+  assert.equal(clockReads, 1);
+  assert.deepEqual(calls, { enqueue: [], imports: [] });
+  assert.deepEqual({ ...store.review(card) }, { ...expected });
+
+  // No vencimento exato a mesma chamada é revisão e enfileira um comando.
+  const due = await store.rate(card, store.review(card), "recalled", "tok-2", () => confirmed.data.dueAt);
+  assert.equal(due.status, "pending");
+  assert.equal(calls.enqueue.length, 1);
+
+  // Fonte não carregada: prática, sem comando.
+  sync.hasLoaded = () => false;
+  const unknown = await store.rate({ id: "outro", version: 1 }, null, "recalled", "tok-3", () => now);
+  assert.equal(unknown.status, "practice");
+  assert.equal(calls.enqueue.length, 1);
 });
