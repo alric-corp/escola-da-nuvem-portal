@@ -64,8 +64,8 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function open({ role = "student", width = 1440, height = 900 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height } });
+async function open({ role = "student", width = 1440, height = 900, touch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
   const page = await context.newPage();
   const errors = [], external = [];
   // Pedidos à API em andamento: idle() espera todos terminarem e a tela redesenhar (a carga de uma tela redesenha a página
@@ -262,4 +262,169 @@ test("S8: nenhum papel tem rolagem lateral ou item de menu fora da tela, de 320 
     assert.deepEqual(external, []);
     await context.close();
   }
+});
+
+// #164: navegação contextual da Biblioteca AWS. A sincronização de aprendizagem responde indisponível: o teste é da casca.
+const LIBRARY_AREAS = [["Serviços", "clf-c02/categorias"], ["Fundamentos", "clf-c02/fundamentos"], ["Comparador", "clf-c02/comparador"],
+  ["Flashcards", "clf-c02/flashcards"], ["Desafios", "clf-c02/desafios"]];
+async function openLibrary(options) {
+  const opened = await open(options);
+  await opened.context.route("**/api/learning/**", (route) => route.fulfill({ status: 503, json: { message: "Sincronização indisponível no teste." } }));
+  return opened;
+}
+const libraryPath = (page) => page.evaluate(() => new URLSearchParams(location.search).get("biblioteca"));
+const sidebarCurrent = (page) => page.evaluate(() => [...document.querySelectorAll('.sidebar [aria-current="page"], #library-navigation [aria-current="page"]')]
+  .map((node) => node.getAttribute("aria-label") || node.textContent.trim()));
+async function waitLibrary(page, path) {
+  await page.waitForFunction((expected) => new URLSearchParams(location.search).get("biblioteca") === expected, path);
+  await page.locator(".aws-library-page h1").waitFor();
+}
+const PROFILE_ITEMS = { student: "Minha jornada de estudos", instructor: "Atualizar notas", admin: "Turmas e acessos" };
+
+test("S9 (#164): na Biblioteca, a barra lateral mostra as cinco áreas com o item ativo pela rota, e a seta restaura o menu do perfil", async () => {
+  for (const role of ["student", "instructor", "admin"]) {
+    const { context, page, errors, external } = await openLibrary({ role });
+    await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+    await waitLibrary(page, "certificacoes");
+    const nav = page.getByRole("navigation", { name: "Biblioteca AWS" });
+    assert.equal(await page.getByRole("navigation", { name: "Menu principal" }).count(), 0, `${role}: o menu do portal sai da barra lateral`);
+    assert.deepEqual((await nav.getByRole("link").allTextContents()).map((text) => text.trim()), LIBRARY_AREAS.map(([name]) => name), role);
+    assert.deepEqual(await sidebarCurrent(page), [], `${role}: a lista de certificações não marca nenhuma área`);
+    // Cada área navega para a rota existente; o item ativo acompanha e o foco vai ao título, como em toda troca de página.
+    for (const [name, path] of LIBRARY_AREAS) {
+      await nav.getByRole("link", { name, exact: true }).click();
+      await waitLibrary(page, path);
+      assert.deepEqual(await sidebarCurrent(page), [name], `${role}: ${path}`);
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1", `${role}: foco em ${path}`);
+      assert.equal(await nav.getByRole("link", { name, exact: true }).getAttribute("href"), `/?biblioteca=${encodeURIComponent(path)}`);
+    }
+    // Voltar e avançar do navegador: o item ativo sai da rota, não de estado da tela.
+    await page.goBack();
+    await waitLibrary(page, "clf-c02/flashcards");
+    assert.deepEqual(await sidebarCurrent(page), ["Flashcards"], `${role}: voltar`);
+    await page.goForward();
+    await waitLibrary(page, "clf-c02/desafios");
+    assert.deepEqual(await sidebarCurrent(page), ["Desafios"], `${role}: avançar`);
+    // A seta troca só o menu: endereço, histórico e conteúdo continuam; o foco vai ao item da Biblioteca no menu do perfil.
+    const [url, length, title] = [page.url(), await page.evaluate(() => history.length), await page.locator(".aws-library-page h1").textContent()];
+    await nav.getByRole("button", { name: "Voltar ao menu principal" }).click();
+    const main = page.getByRole("navigation", { name: "Menu principal" });
+    await main.waitFor();
+    assert.equal(page.url(), url, `${role}: a rota não muda`);
+    assert.equal(await page.evaluate(() => history.length), length, `${role}: o histórico não muda`);
+    assert.equal(await page.locator(".aws-library-page h1").textContent(), title);
+    assert.ok(await main.getByRole("button", { name: PROFILE_ITEMS[role], exact: true }).isVisible(), `${role}: menu do próprio perfil`);
+    if (role === "student") assert.equal(await main.getByRole("button", { name: "Atualizar notas" }).count(), 0);
+    if (role === "instructor") assert.equal(await main.getByRole("button", { name: "Turmas e acessos" }).count(), 0);
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.view, document.activeElement.getAttribute("aria-current")]), ["aws-library", "page"], role);
+    // Reabrir a Biblioteca segue a rota existente do menu (lista de certificações) e devolve o menu contextual.
+    await main.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+    await waitLibrary(page, "certificacoes");
+    assert.ok(await nav.isVisible(), `${role}: contexto de volta`);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+    await context.close();
+  }
+});
+
+test("S10 (#164): links diretos e recarga abrem o contexto com a área correta; voltar para fora da Biblioteca restaura a tela do perfil", async () => {
+  const { context, page, errors } = await openLibrary({ role: "instructor" });
+  for (const [path, name] of [["clf-c02/comparador/estrategias-de-migracao/rehost,relocate", "Comparador"], ["clf-c02/fundamentos/criptografia", "Fundamentos"],
+    ["clf-c02/s3", "Serviços"], ["clf-c02/tarefas", "Serviços"], ["clf-c02/flashcards", "Flashcards"], ["clf-c02/desafios", "Desafios"]]) {
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent(path)}`);
+    await waitLibrary(page, path);
+    assert.deepEqual(await sidebarCurrent(page), [name], path);
+    await page.reload();
+    await waitLibrary(page, path);
+    assert.deepEqual(await sidebarCurrent(page), [name], `recarga de ${path}`);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("S10b (#164): voltar do navegador para fora da Biblioteca restaura a tela anterior do perfil, mesmo com o menu contextual na barra", async () => {
+  const { context, page, errors } = await openLibrary({ role: "instructor" });
+  await go(page, "Publicações da turma", "Publicações da turma");
+  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+  await waitLibrary(page, "certificacoes");
+  await page.goBack();
+  await page.getByRole("heading", { name: "Publicações da turma", level: 1 }).waitFor();
+  assert.equal(await libraryPath(page), null);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.sidebar [aria-current="page"]')].map((node) => node.dataset.view)), ["history"]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("S11 (#164): no celular, a barra inferior abre a gaveta da Biblioteca por toque e teclado, com Escape, foco preso e retorno do foco", async () => {
+  for (const role of ["student", "instructor"]) for (const width of [390, 320]) {
+    const { context, page, errors } = await openLibrary({ role, width, height: 800, touch: true });
+    await page.locator(".sidebar nav").getByRole("button", { name: "Biblioteca AWS", exact: true }).tap();
+    await waitLibrary(page, "certificacoes");
+    const toggle = page.locator("#library-menu-toggle");
+    const label = `${role} ${width}px`;
+    await toggle.waitFor();
+    // Fechada, a barra mostra só o botão da gaveta; as áreas não ficam escondidas atrás de rolagem lateral.
+    assert.ok(await toggle.isVisible(), label);
+    assert.equal(await page.locator(".sidebar nav a:visible, .sidebar nav [data-library-main-menu]:visible").count(), 0, label);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, label);
+    // Toque: abre com o foco no "Fechar menu"; as cinco áreas e a seta ficam na gaveta.
+    await toggle.tap();
+    const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+    await dialog.waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Fechar menu");
+    assert.deepEqual((await dialog.getByRole("link").allTextContents()).map((text) => text.trim()), LIBRARY_AREAS.map(([name]) => name));
+    for (const link of await dialog.getByRole("link").all()) {
+      const box = await link.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width && box.height >= 44, `${label}: área de toque e largura`);
+    }
+    // Teclado: Tab circula dentro da gaveta; Escape fecha e devolve o foco ao botão.
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Desafios", `${label}: Shift+Tab no primeiro vai ao último`);
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Fechar menu", `${label}: Tab no último volta ao primeiro`);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    // O evento close do dialog chega numa tarefa seguinte ao fechamento.
+    await page.waitForFunction(() => document.getElementById("library-menu-toggle").getAttribute("aria-expanded") === "false");
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.getAttribute("aria-expanded")]), ["library-menu-toggle", "false"], label);
+    assert.equal(await page.locator(".sidebar [data-library-items] a").count(), 5, `${label}: as áreas voltam à barra`);
+    // Teclado: Enter abre; um link da gaveta navega, fecha a gaveta e leva o foco ao título.
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await dialog.waitFor();
+    await dialog.getByRole("link", { name: "Fundamentos", exact: true }).press("Enter");
+    await waitLibrary(page, "clf-c02/fundamentos");
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1", label);
+    assert.deepEqual(await sidebarCurrent(page), ["Fundamentos"], label);
+    assert.match(await toggle.textContent(), /Menu da Biblioteca\s*Fundamentos/, `${label}: a barra diz a área atual`);
+    // A seta na gaveta devolve a barra inferior do perfil, sem mudar a rota.
+    const url = page.url();
+    await toggle.tap();
+    await dialog.getByRole("button", { name: "Voltar ao menu principal" }).tap();
+    await page.getByRole("navigation", { name: "Menu principal" }).waitFor();
+    assert.equal(page.url(), url, label);
+    assert.equal(await page.locator("#library-menu-toggle").count(), 0, label);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.view), "aws-library", label);
+    assert.ok(await page.locator(".sidebar nav").getByRole("button", { name: PROFILE_ITEMS[role], exact: true }).count(), label);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("S12 (#164): a gaveta aberta fecha ao passar para o desktop e as áreas voltam à barra lateral", async () => {
+  const { context, page, errors } = await openLibrary({ role: "student", width: 390, height: 800 });
+  await page.locator(".sidebar nav").getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
+  await waitLibrary(page, "certificacoes");
+  await page.locator("#library-menu-toggle").click();
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).waitFor({ state: "hidden" });
+  const nav = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
+  assert.deepEqual((await nav.getByRole("link").allTextContents()).map((text) => text.trim()), LIBRARY_AREAS.map(([name]) => name));
+  assert.ok(await nav.getByRole("link", { name: "Comparador", exact: true }).isVisible());
+  assert.equal(await page.locator("#library-menu-toggle").isVisible(), false);
+  assert.deepEqual(errors, []);
+  await context.close();
 });

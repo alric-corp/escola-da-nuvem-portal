@@ -5080,3 +5080,67 @@ details ul, .onboarding ol { padding-left: 24px; }
   }
   .sidebar .nav-item[data-view="study-journey"] > svg { flex: none; }
 }
+
+/* #164: navegação contextual da Biblioteca AWS. A barra lateral troca o menu do portal pelas cinco áreas de estudo, com
+   a mesma linguagem dos itens do menu (marca de referência no item ativo). No celular, a barra inferior mostra só o botão
+   "Menu da Biblioteca", que abre a mesma lista numa gaveta (dialog nativo, como o menu da tentativa). */
+.library-menu-toggle { display: none; }
+.library-context-items { display: flex; flex-direction: column; gap: 2px; }
+.library-context-items a.nav-item { text-decoration: none; white-space: normal; }
+.library-context-items .nav-item svg { flex-shrink: 0; }
+.library-context-back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+}
+.library-context-back svg { flex-shrink: 0; transform: scaleX(-1); }
+.library-context-back:hover { background: var(--color-surface-hover); color: var(--color-text); }
+.library-context-heading {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-3) 0;
+  border-top: 1px solid var(--color-line-soft);
+}
+.library-context-heading strong { color: var(--color-text); font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.library-context-heading span { color: var(--color-text-muted); font-family: var(--font-code); font-size: 0.75rem; letter-spacing: 0.02em; }
+@media (max-width: 760px) {
+  /* Mesma fonte do seletor de turma que o aluno vê fora da Biblioteca. */
+  .sidebar:has(> .student-library-nav) #cohort { font-family: inherit; letter-spacing: normal; }
+  .sidebar .library-context-nav { grid-template-columns: minmax(0, 1fr); }
+  .sidebar .library-context-nav [data-library-items] { display: none; }
+  .library-menu-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: var(--space-2);
+    width: 100%;
+    min-height: 52px;
+    padding: 6px var(--space-3);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .library-menu-toggle svg { flex-shrink: 0; color: var(--color-action); }
+  .library-menu-toggle small { color: var(--color-text-muted); font-size: 0.8125rem; font-weight: 500; }
+  .library-menu-toggle:focus-visible { outline-offset: -3px; }
+  .library-navigation-dialog { padding-inline: var(--space-3); }
+  .library-navigation-dialog .library-context-heading strong { display: none; }
+  .library-navigation-dialog .library-context-heading { margin-top: var(--space-3); }
+  .library-navigation-dialog :is(.nav-item, .library-context-back) { flex-direction: row; justify-content: flex-start; gap: var(--space-2); min-height: 44px; padding: var(--space-2); font-size: 0.875rem; }
+  /* Nomes inteiros: com texto a 200% em 320 px, a palavra mais longa (Fundamentos) ainda cabe numa linha. */
+  .library-navigation-dialog .nav-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; overflow-wrap: normal; hyphens: manual; }
+}

@@ -17,7 +17,7 @@ import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigatio
 import { practiceExamPath, practiceHref, practicePath } from "./practice-navigation.js";
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
-import { challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
+import { challengeCatalogPath, challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
 import { challengeCertification } from "./data/aws-challenges/catalog.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
@@ -242,7 +242,7 @@ function syncShell() {
   const sidebar = $(".sidebar"), nav = sidebar?.querySelector("nav"), bottom = sidebar?.querySelector(".sidebar-bottom");
   if (!nav || !bottom) return;
   const root = document.documentElement, mobile = matchMedia("(max-width: 760px)").matches;
-  if (!mobile) $("#student-class-sheet")?.close();
+  if (!mobile) { $("#student-class-sheet")?.close(); $("#library-navigation")?.close(); }
   if ($(".layout.practice-focus")) {
     root.dataset.bottomNav = "fluxo"; root.dataset.sidebar = "rola"; root.dataset.header = "linha";
     root.style.setProperty("--bottom-nav-height", "0px");
@@ -357,6 +357,93 @@ function portalNavigation(compact, flashRoute) {
   </nav>`;
 }
 
+// #164: dentro da Biblioteca AWS, a barra lateral troca o menu do portal pelas cinco áreas de estudo. O item ativo
+// sai da rota (link direto, recarga, voltar/avançar); só o pedido explícito de "Menu principal" é estado da tela e vale
+// até a próxima visita à Biblioteca. No celular, o mesmo menu abre numa gaveta (dialog nativo), pelo botão do topo.
+const libraryNavIcon = (paths) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const libraryAreas = [
+  { id: "services", label: "Serviços", path: (id) => `${id}/categorias`, symbol: icon("grid") },
+  { id: "fundamentals", label: "Fundamentos", path: (id) => `${id}/fundamentos`, symbol: icon("bulb") },
+  { id: "comparison", label: "Comparador", path: (id) => `${id}/comparador`,
+    symbol: libraryNavIcon('<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/>') },
+  { id: "flashcards", label: "Flashcards", path: (id) => `${id}/flashcards`, symbol: icon("inbox") },
+  { id: "challenges", label: "Desafios", path: () => challengeCatalogPath,
+    symbol: libraryNavIcon('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>') },
+];
+let libraryMainMenu = false, libraryDrawerPath = null;
+const changedLibraryPath = () => awsLibraryPath(location.search) !== libraryDrawerPath;
+// Foco dentro da gaveta aberta durante um redesenho (sincronização, carga): volta ao mesmo controle.
+function drawerFocus(dialog, focused) {
+  if (focused?.matches("[data-aws-library-path]") && dialog.contains(focused)) return `[data-aws-library-path="${CSS.escape(focused.dataset.awsLibraryPath)}"]`;
+  return focused?.matches("[data-library-main-menu]") ? "[data-library-main-menu]" : "[data-library-menu-close]";
+}
+
+function libraryContext(focusMode) {
+  if (focusMode || libraryMainMenu || !state.me || state.studentView || state.classReport || state.view !== "aws-library") return null;
+  const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
+  const certification = route.home ? resolveAwsLibraryRoute(awsLibraryLegacyHome).certification : route.certification;
+  const areas = libraryAreas.filter(({ id }) => id === "challenges" ? certification?.id === challengeCertification : certification?.areas.includes(id));
+  if (!areas.length) return null;
+  const area = route.home ? null : route.challenge !== undefined ? "challenges" : route.flashcards !== undefined ? "flashcards"
+    : route.comparison !== undefined ? "comparison" : route.foundation !== undefined ? "fundamentals" : "services";
+  return { certification, areas, area };
+}
+
+function libraryNavigation({ certification, areas, area }) {
+  const links = areas.map(({ id, label, path, symbol }) => {
+    const target = path(certification.id), active = id === area;
+    return `<a class="nav-item${active ? " active" : ""}" href="${e(awsLibraryHref(target))}" data-aws-library-path="${e(target)}"${active ? ' aria-current="page"' : ""}>${symbol}<span class="nav-label">${label}</span></a>`;
+  }).join("");
+  const current = areas.find(({ id }) => id === area)?.label;
+  // No celular, a barra inferior mostra só o botão da gaveta; os demais itens vão para a gaveta enquanto ela está aberta.
+  return `<nav id="library-context-nav" class="library-context-nav${studentOnly() ? " student-library-nav" : ""}" aria-labelledby="library-context-title">
+    <button type="button" class="library-menu-toggle" id="library-menu-toggle" data-library-menu-open aria-haspopup="dialog" aria-controls="library-navigation" aria-expanded="false">${icon("library", 22)}<span>Menu da Biblioteca</span>${current ? `<small>${current}</small>` : ""}</button>
+    <div class="library-context-items" data-library-items>
+      <button type="button" class="library-context-back" data-library-main-menu aria-label="Voltar ao menu principal">${icon("arrow", 18)}<span>Menu principal</span></button>
+      <p class="library-context-heading"><strong id="library-context-title">Biblioteca AWS</strong><span>${e(certification.code)}</span></p>
+      ${links}
+    </div>
+  </nav>`;
+}
+
+function libraryDrawer() {
+  return `<dialog id="library-navigation" class="practice-navigation-dialog library-navigation-dialog" aria-labelledby="library-menu-title">
+    <div class="practice-menu-heading"><h2 id="library-menu-title">Menu da Biblioteca</h2><button type="button" class="button secondary" data-library-menu-close>Fechar menu</button></div>
+    <nav class="library-drawer-nav" aria-label="Biblioteca AWS"></nav>
+  </dialog>`;
+}
+
+function openLibraryDrawer(focusTarget) {
+  const dialog = $("#library-navigation"), trigger = $("#library-menu-toggle"), items = $(".sidebar [data-library-items]");
+  if (!dialog || dialog.open || !items || !trigger?.getClientRects().length) return;
+  dialog.querySelector(".library-drawer-nav").append(items);
+  dialog.showModal();
+  trigger.setAttribute("aria-expanded", "true");
+  (focusTarget && dialog.querySelector(focusTarget) || dialog.querySelector("[data-library-menu-close]")).focus({ preventScroll: true });
+}
+
+function mountLibraryDrawer() {
+  const dialog = $("#library-navigation"), trigger = $("#library-menu-toggle");
+  if (!dialog || !trigger) return;
+  dialog.addEventListener("close", () => {
+    const items = dialog.querySelector("[data-library-items]");
+    if (items && trigger.isConnected) trigger.after(items);
+    trigger.setAttribute("aria-expanded", "false");
+    if (trigger.isConnected && dialog.returnValue !== "render" && trigger.getClientRects().length) trigger.focus({ preventScroll: true });
+  });
+  // O painel é modal: circular entre os controles evita que Tab leve o foco à barra do navegador.
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !dialog.open) return;
+    const controls = [...dialog.querySelectorAll("a[href], button")].filter((element) => element.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  });
+}
+
+// Destinos do menu principal do perfil, mesmo quando a barra lateral mostra o menu contextual.
+const portalViews = () => new Set([...portalNavigation(studentOnly() && !state.studentView).matchAll(/data-view="([^"]+)"/g)].map(([, view]) => view));
+
 function studentClassSheet() {
   return `<dialog id="student-class-sheet" class="student-class-sheet" aria-labelledby="student-class-heading">
     <div class="student-class-heading"><h2 id="student-class-heading">Minha turma</h2>
@@ -423,7 +510,12 @@ function render(options) {
   const restoreSheet = $("#student-class-sheet")?.open;
   const compactStudentNav = studentOnly() && !state.studentView && !focusMode;
   const studentLearning = studentOnly() && !state.studentView && learningViews.includes(state.view);
-  const navigation = portalNavigation(compactStudentNav, flashRoute);
+  if (state.view !== "aws-library") libraryMainMenu = false;
+  const library = libraryContext(focusMode);
+  const navigation = library ? libraryNavigation(library) : portalNavigation(compactStudentNav, flashRoute);
+  const drawer = $("#library-navigation");
+  const restoreDrawer = drawer?.open && !changedLibraryPath() ? drawerFocus(drawer, focused) : null;
+  drawer?.close("render");
   const selection = focused?.selectionStart;
   const changedView = renderedView !== state.view;
   const previousLearningStatus = !changedView ? $("#learning-sync-status") : null;
@@ -446,12 +538,12 @@ function render(options) {
   const previousChallenge = $("[data-challenge-root]");
   $("#app").innerHTML =
     `${demo ? `<div class="demo-bar">Demonstração · dados fictícios <button data-action="demo-role">Ver como ${demoRole === "student" ? "instrutor" : "aluno"} ${icon("arrow", 14)}</button><a href="./">Sair da demonstração</a></div>` : ""}
-  <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}${studentLearning ? " student-learning-shell" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
+  <a class="skip-link" href="#main-content">Pular para o conteúdo</a><div class="layout${focusMode ? " practice-focus" : ""}${studentLearning ? " student-learning-shell" : ""}${library ? " library-context" : ""}"><aside class="sidebar"><a href="./" class="brand"><img class="brand-logo" src="./logo.png" alt="Escola da Nuvem" width="112" height="112" /></a><div class="workspace-label">PORTAL AWS RE/START</div>
   <label class="cohort-label" for="cohort">${teacher() || admin() ? "Turma selecionada" : "Minha turma"}</label><select id="cohort">${state.cohorts.length ? state.cohorts.map((c) => `<option value="${e(c.code)}" ${c.code === state.code ? "selected" : ""}>${e(c.code)}</option>`).join("") : studentOnly() ? "<option>Sem turma</option>" : "<option>Nenhuma turma vinculada</option>"}</select>
   ${navigation}
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
-  ${compactStudentNav ? studentClassSheet() : ""}
+  ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
@@ -461,6 +553,7 @@ function render(options) {
   fitFeedbackMessages();
   mountPracticeNavigation();
   mountStudentClassSheet();
+  mountLibraryDrawer();
   watchTableRegions();
   // Foco que continua na página depois do render (fora de #app, como o aviso) é escolha do usuário: não muda.
   const lost = focused === document.body || !focused?.isConnected;
@@ -476,6 +569,8 @@ function render(options) {
     if (selection != null && ["search", "text"].includes(next.type)) next.setSelectionRange(selection, selection);
   } else if (lastFocusSelector && lost) $(lastFocusSelector)?.focus({ preventScroll: true });
   if (restoreSheet && !changedView) openStudentClassSheet(focused?.dataset.view || focusId);
+  if (restoreDrawer && !changedView) openLibraryDrawer(restoreDrawer);
+  libraryDrawerPath = library ? awsLibraryPath(location.search) : null;
   if (state.studentView) persistStudentView();
   saveContext();
   shellObserver?.disconnect();
@@ -1808,6 +1903,7 @@ function visitAwsLibrary(path, { push = false } = {}) {
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
+  libraryMainMenu = false;
   // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
   pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
@@ -1909,7 +2005,7 @@ window.addEventListener("popstate", () => {
   else if (studyJourneyPath(location.search) !== null) visitStudyJourney();
   else if (["practice", "aws-library", "study-journey"].includes(state.view)) {
     const view = history.state?.portalView;
-    const exists = [...document.querySelectorAll(".sidebar nav button[data-view]")].some((button) => button.dataset.view === view);
+    const exists = portalViews().has(view);
     selectPortalView(exists && !["practice", "aws-library", "study-journey"].includes(view) ? view : "overview");
   }
 });
@@ -1945,6 +2041,15 @@ document.addEventListener("click", (event) => {
   if (button.dataset.studyReading) return studyJourney.markReading(button);
   if (button.hasAttribute("data-study-retry") && state.view === "study-journey") return studyJourney.loadPanel();
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
+  if (button.hasAttribute("data-library-menu-open")) return openLibraryDrawer();
+  if (button.hasAttribute("data-library-menu-close")) return $("#library-navigation")?.close();
+  if (button.hasAttribute("data-library-main-menu")) {
+    // Troca só o menu: a rota, o histórico e o conteúdo da Biblioteca ficam como estão.
+    libraryMainMenu = true;
+    $("#library-navigation")?.close("render");
+    render();
+    return $('.sidebar nav [data-view="aws-library"]')?.focus({ preventScroll: true });
+  }
   if (button.hasAttribute("data-practice-menu-close")) return closePracticeNavigation();
   if (button.hasAttribute("data-student-class-open")) return openStudentClassSheet();
   if (button.hasAttribute("data-student-class-close")) return $("#student-class-sheet")?.close();
