@@ -1,0 +1,303 @@
+// #106 Product UI: controlador do treino personalizado na Jornada (Adaptive Learning V2).
+// Estado em memória por conta, eventos delegados no documento e HTML vindo de adaptive-ui-view.js. Seleção, correção, prazo e
+// sincronização são do adapter (adaptive-ui-adapter.js). Sem adapter registrado e sem fixture de desenvolvimento, nada é exibido.
+import { adaptivePanel } from "./adaptive-ui-view.js";
+import { isAdapter } from "./adaptive-ui-adapter.js";
+import { clock, defaultForm, remaining, timeLimitFor, validForm } from "./adaptive-ui-model.js";
+
+const stageTitle = "adaptive-v2-stage-title";
+const messages = {
+  suspended: "Novos treinos personalizados foram pausados. Nada foi iniciado. Você pode usar o treino existente.",
+  "catalog-conflict": "O conteúdo mudou desde a prévia. Nada foi iniciado. Monte uma nova prévia.",
+  offline: "Sem conexão. Nada foi iniciado. Confirme de novo quando a conexão voltar.",
+  unavailable: "Não foi possível iniciar agora. Nada foi iniciado. Tente novamente.",
+  unconfirmed: "O início ainda não foi confirmado pela sua conta. Procure o treino em “Retomar” antes de começar outro.",
+  preview: "Não foi possível montar a prévia agora. Isso não indica desempenho. Tente novamente.",
+  read: "Não foi possível abrir este treino agora. Tente novamente.",
+  finish: "Não foi possível concluir agora. Suas respostas confirmadas foram mantidas. Tente novamente.",
+  expired: "O tempo do exame terminou. Estas são as respostas confirmadas até o prazo.",
+};
+
+const newId = () => globalThis.crypto?.randomUUID?.() ?? `op-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+export function createController({ adapter, certificationId, now = () => Date.now(), changed = () => {} }) {
+  const ui = { certificationId, stage: "idle", readiness: null, form: { ...defaultForm }, expanded: false, preview: null, busy: null,
+    notice: "", session: null, result: null, checks: {}, confirmFinish: false, focus: "", now: now(), operationId: "" };
+  const set = (patch) => { Object.assign(ui, patch, { now: now() }); changed(); };
+  let queue = Promise.resolve();
+  let ending = false;
+
+  async function load() {
+    try { set({ readiness: await adapter.readiness() }); }
+    catch { set({ readiness: { status: "unavailable", canStart: false, sessions: [] } }); }
+  }
+
+  async function showResult(result, notice = "") {
+    set({ stage: "result", result, session: null, notice, checks: {}, confirmFinish: false, focus: stageTitle, busy: null });
+    ending = false;
+  }
+
+  async function expire(id) {
+    if (ending) return;
+    ending = true;
+    try {
+      const { result } = await adapter.expire(id);
+      await showResult(result, messages.expired);
+    } catch { ending = false; set({ notice: messages.finish }); }
+  }
+
+  function snapshot(session) {
+    const { answers, flagged, checked, index, lang } = session;
+    return { answers, flagged, checked, index, lang };
+  }
+
+  // Envia sempre o progresso completo. Respostas feitas sem conexão seguem na próxima gravação que o servidor aceitar.
+  function save() {
+    const session = ui.session;
+    session.sync = { status: "pending", pending: (session.sync?.pending ?? 0) + 1 };
+    changed();
+    queue = queue.then(async () => {
+      if (ui.session?.id !== session.id) return;
+      try {
+        const reply = await adapter.patch(session.id, snapshot(session), session.version);
+        if (ui.session?.id !== session.id) return;
+        if (reply.status === "expired") return expire(session.id);
+        if (reply.session) session.version = reply.session.version;
+        session.sync = reply.session?.sync ?? { status: reply.status === "saved" ? "confirmed" : reply.status, pending: 0 };
+        if (["offline", "unavailable", "conflict"].includes(reply.status)) session.sync = { status: reply.status, pending: 1 };
+        changed();
+      } catch {
+        session.sync = { status: "unavailable", pending: 1 };
+        changed();
+      }
+    });
+    return queue;
+  }
+
+  async function open(id) {
+    set({ busy: "resume", notice: "" });
+    try {
+      const session = await adapter.read(id);
+      if (!session) return set({ busy: null, notice: messages.read });
+      if (session.terminal) return showResult((await adapter.finalize(id)).result);
+      const left = remaining(session, now());
+      if (left !== null && left <= 0) return expire(id);
+      set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
+    } catch { set({ busy: null, notice: messages.read }); }
+  }
+
+  async function preview(count = ui.form.count) {
+    ui.form.count = count;
+    if (!validForm(ui.form)) return;
+    set({ busy: "preview", notice: "" });
+    try {
+      const pv = await adapter.preview({ count, mode: ui.form.mode, timeLimitMinutes: timeLimitFor(ui.form) });
+      set({ preview: pv, stage: "preview", busy: null, operationId: newId(), focus: stageTitle });
+    } catch { set({ busy: null, notice: messages.preview, focus: "adaptive-v2-preview" }); }
+  }
+
+  async function start() {
+    if (ui.busy || !ui.preview) return;
+    set({ busy: "start", notice: "" });
+    try {
+      const reply = await adapter.confirm(ui.preview, { mode: ui.form.mode, timeLimitMinutes: timeLimitFor(ui.form), operationId: ui.operationId });
+      if (reply.status !== "confirmed") {
+        const retry = ["offline", "unavailable"].includes(reply.status);
+        return set({ busy: null, notice: messages[reply.status] ?? messages.unavailable, stage: retry ? "preview" : "idle",
+          expanded: reply.status === "catalog-conflict", focus: retry ? "adaptive-v2-start" : "adaptive-v2-title", ...(retry ? {} : { preview: null }) });
+      }
+      // Início confirmado exige a leitura do mesmo ID depois do recibo.
+      const session = await adapter.read(reply.session.id);
+      if (!session) return set({ busy: null, notice: messages.unconfirmed, stage: "idle", preview: null, focus: "adaptive-v2-title" });
+      await load();
+      set({ stage: "session", session, preview: null, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
+    } catch { set({ busy: null, notice: messages.unavailable, focus: "adaptive-v2-start" }); }
+  }
+
+  async function finish() {
+    const id = ui.session.id;
+    set({ busy: "finish" });
+    try {
+      await queue;
+      const reply = await adapter.finalize(id);
+      if (reply.status !== "completed") return set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" });
+      await showResult(reply.result);
+    } catch { set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" }); }
+  }
+
+  const go = (index) => {
+    const total = ui.session.total;
+    if (index < 0 || index >= total || index === ui.session.index) return;
+    ui.session.index = index;
+    set({ focus: "adaptive-v2-question-title", confirmFinish: false });
+    save();
+  };
+
+  async function dispatch(name, payload = {}) {
+    const session = ui.session;
+    switch (name) {
+      case "toggle": return set({ expanded: !ui.expanded, focus: ui.expanded ? "adaptive-v2-open" : "" });
+      case "field": {
+        const { field, value } = payload;
+        if (field === "count") ui.form.count = Number(value);
+        else if (field === "mode") ui.form.mode = value === "exam" ? "exam" : "study";
+        else if (field === "minutes") ui.form.minutes = Number(value);
+        else if (field === "lang" && session) { session.lang = value === "en" ? "en" : "pt"; save(); }
+        else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable") {
+          session.answers = { ...session.answers, [session.slots[session.index].slot]: payload.values };
+          save();
+        }
+        return set({});
+      }
+      case "preview": return preview();
+      case "preview-10": return preview(10);
+      case "edit": return set({ stage: "idle", expanded: true, preview: null, notice: "", focus: "adaptive-v2-preview" });
+      case "start": return start();
+      case "resume": return open(payload.id);
+      case "result":
+        try { return await showResult((await adapter.finalize(payload.id)).result); } catch { return set({ notice: messages.read }); }
+      case "close-result": set({ stage: "idle", result: null, notice: "", focus: "adaptive-v2-title" }); return load();
+      case "retry": set({ readiness: null }); return load();
+      case "goto": return go(Number(payload.index));
+      case "prev": return go(session.index - 1);
+      case "next": return go(session.index + 1);
+      case "flag": {
+        const slot = session.slots[session.index].slot;
+        session.flagged = session.flagged.includes(slot) ? session.flagged.filter((n) => n !== slot) : [...session.flagged, slot];
+        set({ focus: "adaptive-v2-flag" });
+        return save();
+      }
+      case "check": {
+        const slot = session.slots[session.index].slot;
+        try {
+          const reply = await adapter.check(session.id, slot);
+          if (!session.checked.includes(slot)) session.checked = [...session.checked, slot];
+          return set({ checks: { ...ui.checks, [slot]: reply }, focus: "adaptive-v2-check" });
+        } catch { return set({ notice: messages.unavailable }); }
+      }
+      case "finish": return set({ confirmFinish: true, focus: "adaptive-v2-confirm-title" });
+      case "finish-cancel": return set({ confirmFinish: false, focus: "adaptive-v2-finish" });
+      case "finish-confirm": return finish();
+      default: return undefined;
+    }
+  }
+
+  function tick() {
+    if (ui.stage !== "session" || !ui.session || ui.session.deadline == null) return null;
+    const left = remaining(ui.session, now());
+    if (left <= 0) { expire(ui.session.id); return null; }
+    return clock(left);
+  }
+
+  return { ui, load, dispatch, tick, html: () => adaptivePanel(ui), setChanged(fn) { changed = fn; } };
+}
+
+// ---- DOM -----------------------------------------------------------------------------------------------------------------
+
+let registered = null;
+let current = null;
+let timer = 0;
+let listening = false;
+const slotElement = () => document.querySelector("[data-adaptive-slot]");
+
+/** Ponto de integração: liga o adapter real (Selection Engine + backend). Sem isso, só o fixture de desenvolvimento aparece. */
+export function registerAdapter(adapter) {
+  if (!isAdapter(adapter)) throw new TypeError("Adapter do treino personalizado incompleto.");
+  registered = adapter;
+  current = null;
+}
+
+export function reset() {
+  clearInterval(timer);
+  timer = 0;
+  current = null;
+}
+
+// styles.css e a lista de arquivos do build ficam com o integrador; até lá o módulo carrega a própria folha.
+function ensureStyles() {
+  if (document.querySelector("link[data-adaptive-styles]")) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = new URL("./adaptive-learning-v2.css", import.meta.url).href;
+  link.dataset.adaptiveStyles = "";
+  document.head.append(link);
+}
+
+function paint() {
+  const slot = slotElement();
+  if (!slot || !current) return;
+  ensureStyles();
+  const focusId = current.controller.ui.focus || (slot.contains(document.activeElement) ? document.activeElement.id : "");
+  current.controller.ui.focus = "";
+  slot.innerHTML = current.controller.html();
+  if (focusId) document.getElementById(focusId)?.focus({ preventScroll: false });
+  startTimer();
+}
+
+function startTimer() {
+  const needed = current?.controller.ui.stage === "session" && current.controller.ui.session?.deadline != null;
+  if (!needed) { clearInterval(timer); timer = 0; return; }
+  if (timer) return;
+  timer = setInterval(() => {
+    const text = current?.controller.tick();
+    const node = document.querySelector("[data-adaptive-timer]");
+    if (node && text) node.textContent = text;
+    if (!current || text === null) startTimer();
+  }, 1000);
+}
+
+function values(root) {
+  return [...root.querySelectorAll('input[data-adaptive-field="answer"]:checked')].map((input) => input.value);
+}
+
+function listen() {
+  if (listening) return;
+  listening = true;
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-adaptive-action]");
+    if (!button || !current || !button.closest("[data-adaptive-slot]") || button.disabled) return;
+    current.controller.dispatch(button.dataset.adaptiveAction, { id: button.dataset.adaptiveId, index: button.dataset.adaptiveSlotIndex });
+  });
+  document.addEventListener("change", (event) => {
+    const field = event.target.closest?.("[data-adaptive-field]");
+    if (!field || !current || !field.closest("[data-adaptive-slot]")) return;
+    const name = field.dataset.adaptiveField;
+    current.controller.dispatch("field", { field: name, value: field.value, values: name === "answer" ? values(field.closest("[data-adaptive-slot]")) : undefined });
+  });
+  document.addEventListener("submit", (event) => {
+    if (!event.target.closest?.("[data-adaptive-slot]")) return;
+    event.preventDefault();
+    current?.controller.dispatch("preview");
+  });
+}
+
+async function adapterFor(options) {
+  if (registered) return registered;
+  if (!options.fixture) return null;
+  const { createFixtureAdapter } = await import("./adaptive-ui-fixtures.js");
+  const { fixture, owner } = options;
+  return createFixtureAdapter(fixture.scenario, { owner, sync: fixture.sync, examMs: fixture.examMs, storage: globalThis.sessionStorage });
+}
+
+/**
+ * Pinta a seção na Jornada. `options`: { owner, certificationId, fixture?: { scenario, sync?, examMs? } }.
+ * A Jornada renderiza de novo a qualquer momento; o estado fica aqui e o HTML é refeito a partir dele.
+ */
+export async function mount(slot, options) {
+  if (!slot) return;
+  const key = `${options.owner}|${options.certificationId}`;
+  if (current && current.key !== key) reset();
+  if (!current) {
+    const adapter = await adapterFor(options);
+    if (!adapter) return;
+    if (current) return paint();
+    const controller = createController({ adapter, certificationId: options.certificationId, changed: paint });
+    current = { key, controller };
+    listen();
+    controller.ui.readiness = null;
+    paint();
+    await controller.load();
+    return;
+  }
+  paint();
+}

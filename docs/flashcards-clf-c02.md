@@ -4,6 +4,19 @@ Entre em **Biblioteca AWS → Flashcards**. Tente responder de memória e revele
 
 Uma sessão oferece até **10, 20 ou 30 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão. Avaliar um cartão que ainda não venceu é prática e também preserva a programação.
 
+## Painel inicial
+
+O painel tem uma ação principal: **Começar revisão**. Quando a fila tem só cartões em prática, a ação passa a ser **Começar prática**, porque a sessão não altera a agenda.
+
+- **Contagem:** acima do botão, o painel mostra a contagem da próxima sessão e separa revisões (cartões vencidos), novos e cartões em prática. A contagem vem da mesma seleção usada para iniciar a sessão (`selectFlashcards`), e o total vem de `flashSessionPlan` aplicado a essa fila. Por isso o número é o da fila inicial efetiva. O painel não promete 20 cartões quando só cinco estão disponíveis.
+- **Oferta atualizada:** se a disponibilidade mudar entre a exibição e o clique (por exemplo, um cartão vence), o painel mostra a nova composição e não inicia uma fila diferente da que o aluno viu.
+- **Reaprendizagem:** um cartão esquecido volta até duas vezes na mesma sessão. Essas reapresentações não entram na contagem prévia, não contam como novos e não entram na meta diária.
+- **Meta diária:** a meta de **Minha jornada** aparece em uma linha, só para leitura. Enquanto as metas sincronizadas carregam, o painel diz que está carregando. A linha se atualiza quando a meta chega do servidor ou muda em outra aba. Ela conta os cartões distintos avaliados hoje; prática e reapresentações não somam. Sem meta definida, o painel oferece o caminho para Minha jornada.
+- **Blocos recolhidos:** o tamanho da sessão (10, 20 ou 30; padrão 20), as outras formas de estudar e o progresso no baralho ficam recolhidos. Uma atualização automática do painel mantém abertos os blocos que o aluno abriu e o foco de teclado no controle em uso.
+- **Próximas revisões:** aparecem em uma linha. O aviso de conexão aparece e some na transição de rede, sem precisar navegar. Os estados da agenda são distintos: sem conexão, avaliação em conflito, avaliação pendente, avaliação salva só neste navegador e carregando.
+- **Limitação conhecida:** a 320 px com texto a 200%, o título "Flashcards AWS" do cabeçalho compartilhado da Biblioteca não cabe em uma linha sem reduzir a fonte. Ele já se partia antes da #115.
+- **Evidências:** [docs/evidence/flashcards-home-115](evidence/flashcards-home-115/README.md).
+
 ## Modos de estudo
 
 | Modo | Como a fila é montada |
