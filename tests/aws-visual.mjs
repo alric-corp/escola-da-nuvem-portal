@@ -476,3 +476,23 @@ test("#108: a busca dos fundamentos encontra a criptografia pelos métodos do S3
   for (const query of ["SSE-C", "DSSE-KMS", "SSE-KMS", "envelope encryption", "SecureTransport", "client-side"])
     assert.ok(filterFundamentals({ query }).some(({ id }) => id === "criptografia"), query);
 });
+
+test("#93 corretivo: Rehost, Relocate e Replatform distinguem o caso ilustrado sem generalizar a plataforma inteira", async () => {
+  const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const visual = conceptVisuals["estrategias-de-migracao"];
+  const pairs = Object.fromEntries(visual.pairs);
+  // Parecer da Codex OP 3: o par não pode dizer que Relocate sempre move a plataforma de virtualização inteira.
+  assert.doesNotMatch(pairs["Rehost × Relocate"], /plataforma de virtualização inteira/);
+  assert.match(pairs["Rehost × Relocate"], /No caso ilustrado.*Rehost preserva a aplicação.*Relocate transfere a carga.*preserva também a forma de operar/);
+  assert.match(pairs["Rehost × Relocate"], /instância Amazon RDS a outra VPC ou conta/);
+  assert.doesNotMatch(pairs["Rehost × Replatform"], /não altera a plataforma/);
+  assert.match(pairs["Rehost × Replatform"], /Rehost preserva a aplicação.*Replatform adapta uma parte da plataforma/);
+  const relocate = visual.groups.flatMap(({ strategies }) => strategies).find(({ id }) => id === "relocate");
+  assert.match(relocate.purpose, /sem comprar hardware, reescrever aplicações nem mudar a forma de operar.*Amazon RDS/);
+  // A alternativa EC2 fica contextualizada no exercício; resposta e IDs do cenário continuam os mesmos.
+  const scenario = decisionScenarios["estrategias-de-migracao"].items.find(({ id }) => id === "plataforma-de-virtualizacao");
+  assert.equal(scenario.answer, "relocate");
+  assert.deepEqual(scenario.options, ["rehost", "replatform", "relocate"]);
+  assert.match(scenario.others.rehost, /^Neste cenário, Rehost levaria as máquinas para instâncias Amazon EC2/);
+});
