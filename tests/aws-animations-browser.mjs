@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -501,7 +502,7 @@ test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200
   const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
   await nav.getByRole("link", { name: "Desafios", exact: true }).press("Enter");
   await page.locator(".aws-challenge-catalog article").first().waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), challengeCatalog.length);
   assert.equal(currentPath(), "clf-c02/desafios");
 });
 

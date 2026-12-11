@@ -1,9 +1,39 @@
-import { challengeCatalog, challengeCertification } from "./data/aws-challenges/catalog.js";
+import { challengeCatalogOrdered, challengeCertification, challengeDomain, challengeTasks } from "./data/aws-challenges/catalog.js";
 
 export const challengeCatalogPath = `${challengeCertification}/desafios`;
 export const challengePath = (id) => `${challengeCatalogPath}/${id}`;
-export const challengeForReference = (ref) => challengeCatalog.find(({ related }) => related.includes(ref));
-export const challengeForTask = (task) => challengeCatalog.find((entry) => entry.task === task);
+
+// Os desafios de uma tarefa incluem os que a têm como principal ou secundária.
+const forTask = (task) => (entry) => entry.task === task || entry.secondaryTasks?.includes(task);
+
+// A consulta no singular devolve o primeiro resultado na ordem determinística (V1 primeiro, depois ID) e não muda para os
+// chamadores existentes; a no plural devolve todos. Sem parâmetro extra: os chamadores usam as funções em `.map(...)`.
+export function createChallengeLookup(ordered) {
+  const challengesForReference = (ref) => ordered.filter(({ related }) => related.includes(ref));
+  const challengesForTask = (task) => ordered.filter(forTask(task));
+  return {
+    challengesForReference,
+    challengesForTask,
+    challengeForReference: (ref) => challengesForReference(ref)[0],
+    challengeForTask: (task) => challengesForTask(task)[0],
+    filterChallenges: ({ domainId, task } = {}) => ordered.filter((entry) =>
+      (!domainId || entry.domainId === domainId) && (!task || forTask(task)(entry))),
+  };
+}
+
+export const { challengesForReference, challengesForTask, challengeForReference, challengeForTask, filterChallenges } =
+  createChallengeLookup(challengeCatalogOrdered);
+
+// Filtro do catálogo na própria rota: desafios/dominio/<domainId>[/<tarefa>]. Devolve null para um filtro inexistente.
+export const challengeFilterPath = ({ domainId, task } = {}) =>
+  domainId ? `${challengeCatalogPath}/dominio/${domainId}${task ? `/${task}` : ""}` : challengeCatalogPath;
+
+export function parseChallengeFilter([domainId, task, ...extra]) {
+  const domain = challengeDomain(domainId);
+  const valid = domain && !extra.length && (task === undefined ||
+    (challengeTasks.includes(task) && task.startsWith(`${domain.number}.`)));
+  return valid ? { domainId, task } : null;
+}
 
 export function hasActiveChallengeExam(models, now) {
   return [...models.values()].some(({ current, activeAttempts }) => (activeAttempts ?? [current]).some((attempt) =>
