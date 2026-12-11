@@ -131,10 +131,11 @@ function startLearningSync() {
       if (learningSession(me.userId) !== sync) return;
       if (kinds.includes("flashcard")) {
         void mirrorConfirmedFlashReviews(sync, { local, locks: navigator.locks, certificationId: sync.certification });
-        if (activeFlashcardRoute() && flashcardModule.module) {
-          flashcardModule.module.refreshFlashcardDashboard();
-          render();
-        }
+      }
+      // A meta diária do painel de Flashcards vem do tipo journey (#115).
+      if ((kinds.includes("flashcard") || kinds.includes("journey")) && activeFlashcardRoute() && flashcardModule.module) {
+        flashcardModule.module.refreshFlashcardDashboard();
+        render();
       }
       if (kinds.includes("attempt")) practiceHandlers.syncChanged();
       else practiceHandlers.historyStatusChanged();
@@ -1570,11 +1571,13 @@ window.addEventListener("focus", () => {
 window.addEventListener("online", () => {
   paintLearningStatus(null, true);
   learningSession()?.wake({ force: true });
+  if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
 window.addEventListener("offline", () => {
   practiceHandlers.historyStatusChanged();
   studyJourney.readingStatusChanged();
   paintLearningStatus();
+  if (activeFlashcardRoute() && flashcardModule.module?.refreshFlashcardDashboard()) render();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) learningSession()?.wake({ refresh: true });
