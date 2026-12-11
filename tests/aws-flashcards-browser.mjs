@@ -499,6 +499,9 @@ test("recarga de sessão legada recupera a primeira avaliação e conserva o lim
   await page.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor();
   assert.deepEqual((await session(page)).outcomes, ["missed"]);
   assert.equal((await session(page)).schema, 2);
+  const progress = page.getByRole("progressbar", { name: "Progresso da primeira passagem pelos cartões", exact: true });
+  assert.equal(await progress.getAttribute("value"), "1");
+  assert.equal(await progress.getAttribute("max"), "1");
   assert.equal(await prompt(page).innerText(), card.question);
   assert.equal(await prompt(page).evaluate((node) => node === document.activeElement), true);
   await reveal(page).press("Enter");

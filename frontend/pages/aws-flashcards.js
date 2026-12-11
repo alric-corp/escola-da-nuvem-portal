@@ -251,7 +251,7 @@ function study(certification, ui) {
       <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
       <div class="flash-session-progress"><strong>${e(position)}</strong>
         <span>${e(plural(reviewed, "revisado", "revisados"))}</span></div>
-      <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da sessão"></progress>
+      <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da primeira passagem pelos cartões"></progress>
     </header>
     ${recordMessage(ui)}
     <p class="flashcard-kind" data-flashcard-kind="${practice ? "practice" : "review"}"${next.attempt ? ` data-flashcard-relearning="${next.attempt}"` : ""}>${next.attempt
