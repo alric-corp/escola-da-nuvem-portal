@@ -890,3 +890,40 @@ test("QA-115-03: a meta muda na linha do painel quando outra aba altera Minha jo
   }, journeyKey);
   await goal.getByText("Meta de hoje em Minha jornada: 0 de 9 cartões.").waitFor();
 });
+
+test("#118: títulos de serviços ficam inteiros e Sustentabilidade só é hifenizada na apresentação, a 320 px e texto a 200%", async (t) => {
+  const ids = ["svc-comprehend-sentimento-do-texto", "svc-codepipeline-ordenacao-de-etapas",
+    "svc-workspaces-applications-transmissao-de-app", "recall-pilar-consumo-recursos"];
+  const cards = ids.map((id) => deck.cards.find((card) => card.id === id));
+  assert.ok(cards.every(Boolean));
+  for (const colorScheme of ["light", "dark"]) {
+    const { page } = await open(t, { width: 320, height: 844, zoom: 2, colorScheme });
+    const queue = cards.map(flashCardKey);
+    const stored = { schema: 1, id: "sessao-titulos", queue, outcomes: [], focus: true, finished: false };
+    await page.addInitScript(({ prefix, stored }) => sessionStorage.setItem(prefix + ".session", JSON.stringify(stored)), { prefix, stored });
+    await page.goto(libraryUrl());
+    await button(page, "Retomar sessão").press("Enter");
+    for (const card of cards) {
+      await reveal(page).press("Enter");
+      const title = page.locator("[data-flashcard-answer] h3");
+      await title.waitFor();
+      const measured = await title.evaluate((node) => {
+        const text = node.firstChild, range = new Range(), broken = [];
+        for (const match of text.data.matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + match[0].length);
+          if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) broken.push(match[0]);
+        }
+        const style = getComputedStyle(node);
+        return { broken, text: node.textContent, font: style.fontSize, hyphens: style.hyphens, page: document.documentElement.scrollWidth };
+      });
+      assert.equal(measured.text, card.answer, "o texto canônico não ganha caracteres");
+      assert.equal(measured.font, "42px");
+      assert.equal(measured.page, 320);
+      if (card.id === "recall-pilar-consumo-recursos") assert.equal(measured.hyphens, "auto");
+      else assert.deepEqual(measured.broken, [], card.id + " em " + colorScheme);
+      await controls(page).first().waitFor();
+      await page.locator('[data-flashcard-rating="recalled"]').click();
+    }
+  }
+});

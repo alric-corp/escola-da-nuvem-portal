@@ -191,7 +191,15 @@
   max-inline-size: 64ch;
   line-height: var(--leading-reading);
 }
-.flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+.flashcard-answer h3 {
+  font-size: var(--type-h2);
+  margin: 0;
+  /* Hifenização só na apresentação (o texto não ganha caracteres) e só para palavras longas do português,
+     como "Sustentabilidade". Nomes de serviços da AWS com até 15 letras seguem sem hifenização.
+     shortcut: sem suporte a hyphenate-limit-chars o navegador mantém a quebra de emergência atual; revisar ao incluir títulos com palavras maiores. */
+  hyphens: auto;
+  hyphenate-limit-chars: 16 4 4;
+}
 .flashcard-references ul { padding-inline-start: 0; list-style: none; }
 .flashcard-ratings {
   min-inline-size: 0;
@@ -225,6 +233,9 @@
 @container flash-session (max-width: max(320px, 20rem)) {
   /* O limite acompanha a ampliação do texto para preservar a largura útil sem reduzir a fonte. */
   :is(.flashcard-surface, .flashcard-answer) { padding-inline: min(var(--space-1), 2cqi); }
+  /* Em largura mínima, a superfície e o fim da resposta cedem o preenchimento lateral ao título (+17 px a 320 px). */
+  .flashcard-surface { padding-inline: 0; }
+  .flashcard-answer { padding-inline-end: 0; }
 }
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
