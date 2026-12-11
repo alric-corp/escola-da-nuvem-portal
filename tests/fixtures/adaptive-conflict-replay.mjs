@@ -11,7 +11,7 @@ globalThis.location ??= new URL("http://localhost/");
 const target = process.env.ADAPTIVE_CONTROLLER_MODULE;
 const { createController } = await import(target ? pathToFileURL(target).href : "../../frontend/adaptive-learning-v2.js");
 
-async function openTwoTabs({ otherSlot = false } = {}) {
+async function openTwoTabs({ otherSlot = false, conflictRead = "legacy" } = {}) {
   const { input, questions } = realQuestionFixture();
   let timestamp = asOf;
   const now = () => timestamp;
@@ -43,6 +43,10 @@ async function openTwoTabs({ otherSlot = false } = {}) {
     async patch(id, progress, expectedVersion) {
       const reply = await confirmed.patch(id, progress, expectedVersion);
       writesFromSecond.push({ status: reply.status, expectedVersion, session: reply.session });
+      if (reply.status === "conflict" && conflictRead !== "legacy") {
+        const remoteSession = conflictRead === "available" ? await confirmed.read(id) : null;
+        return { status: "conflict", remoteSession };
+      }
       return reply;
     },
   });
@@ -124,4 +128,36 @@ test("duas abas: uma edição diferente no mesmo slot exige resolução antes de
   assert.deepEqual(f.second.ui.session.answers[f.firstSlot], f.divergentAnswer,
     "a projeção da aba B deve continuar mostrando sua resposta pendente");
   assertConfirmedAnswerInEveryWrite(f);
+});
+
+test("conflito: sem a leitura de confirmação, a aba não regrava a versão obsoleta", async () => {
+  const f = await openTwoTabs({ otherSlot: true, conflictRead: "unavailable" });
+  await f.second.dispatch("flag");
+  await settleWrites();
+  assert.deepEqual(f.writesFromSecond.map(({ status }) => status), ["conflict"]);
+
+  await f.second.dispatch("field", { field: "lang", value: "en" });
+  await settleWrites();
+  assert.deepEqual(f.writesFromSecond.map(({ status }) => status), ["conflict"],
+    "a aba B voltou a gravar sem obter o snapshot confirmado");
+  assert.ok(f.second.ui.session.flagged.includes(f.secondSlot), "a marcação ainda está pendente na aba B");
+  assert.deepEqual(await f.confirmed.read(f.id), f.committed);
+});
+
+test("conflito: remoteSession e intenção local ficam separados quando a leitura confirma outra versão", async () => {
+  const f = await openTwoTabs({ otherSlot: true, conflictRead: "available" });
+  await f.second.dispatch("flag");
+  await settleWrites();
+  assert.equal(f.writesFromSecond[0].status, "conflict");
+  await f.second.dispatch("field", { field: "lang", value: "en" });
+  await settleWrites();
+
+  assert.ok(f.writesFromSecond.slice(1).every(({ expectedVersion }) => expectedVersion >= f.committed.version),
+    "qualquer nova gravação exige conciliar a revisão confirmada");
+  assertConfirmedAnswerInEveryWrite(f);
+  const saved = await f.confirmed.read(f.id);
+  assert.deepEqual(saved.answers[f.firstSlot], f.correct);
+  assert.ok(saved.flagged.includes(f.firstSlot));
+  assert.ok(saved.flagged.includes(f.secondSlot) || f.second.ui.session.flagged.includes(f.secondSlot),
+    "a leitura canônica preserva a intenção de marcar outro slot");
 });
