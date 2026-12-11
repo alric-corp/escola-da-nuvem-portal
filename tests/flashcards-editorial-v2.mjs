@@ -93,6 +93,38 @@ test("títulos de resposta de CloudTrail, Config e resiliência não têm palavr
   assert.match(trail.explanation, /gerenciamento/u);
 });
 
+test("palavras que se partiam a 320 px com texto a 200% saíram dos títulos e das perguntas revisados na #118", () => {
+  const byId = new Map(deck.cards.map((card) => [card.id, card]));
+  // Medido na main bfb040ab (raiz 32 px, título 42 px, 260 px úteis): cada palavra abaixo quebrava e foi reescrita sem mudar ID, versão ou critério decisivo.
+  const answers = {
+    "concept-cloud-on-demand": ["Provisionamento", "necessidade"], "concept-infrastructure-repeatable": ["infraestrutura", "CloudFormation"],
+    "concept-storage-ebs-volume": ["Armazenamento"], "concept-amplify-web-hosting-pipeline": ["hospedagem"], "concept-protection-central-web-acls": ["centralmente"],
+    "recall-sessao-frota-ec2": ["armazenamento", "compartilhado"], "recall-spot-lote-checkpoint": ["interrupções"], "recall-s3-versionamento-exclusao": ["Versionamento"],
+    "recall-xray-latencia-requisicao": ["rastreamento"], "recall-inspector-imagem-ecr": ["vulnerabilidades"], "svc-outposts-instalacoes-do-cliente": ["infraestrutura", "administrada"],
+    "svc-efs-arquivos-nfs": ["compartilhado"], "svc-backup-politicas-centralizadas": ["centralizados"], "svc-inspector-dependencias-de-funcoes": ["dependências", "vulnerabilidades"],
+    "svc-artifact-relatorios-de-auditoria": ["conformidade"], "svc-service-catalog-produtos-aprovados": ["infraestrutura"], "svc-cloudhsm-hardware-dedicado": ["administradas"],
+    "svc-emr-spark-gerenciado": ["processamento"], "svc-textract-formularios-digitalizados": ["digitalizados"], "svc-ses-confirmacoes-por-email": ["transacionais"],
+  };
+  const questions = {
+    "concept-migration-replatform": ["autogerenciado"], "concept-migration-refactor": ["independentes"], "concept-rightsizing-evidence": ["superdimensionada"],
+    "concept-config-baseline-evaluation": ["continuamente"], "concept-storage-ebs-volume": ["armazenamento"], "recall-security-hub-tipos-achado": ["vulnerabilidades"],
+    "recall-inspector-imagem-ecr": ["vulnerabilidades"], "recall-efs-clientes-em-azs": ["Disponibilidade"], "recall-s3-tiering-acesso-incerto": ["automaticamente"],
+    "recall-cloudwatch-alarmes-metrica": ["encadeamento"], "svc-fsx-smb-windows": ["compartilhamentos"], "svc-storage-gateway-smb-local": ["compartilhamento"],
+    "svc-rds-restauracao-pontual": ["automatizados"], "svc-neptune-relacoes-em-grafo": ["transportadoras"], "svc-inspector-dependencias-de-funcoes": ["vulnerabilidades"],
+    "svc-client-vpn-acesso-individual": ["Colaboradores"], "svc-security-hub-correlacao-de-descobertas": ["vulnerabilidade"], "svc-ram-compartilhamento-entre-contas": ["compartilhamento"],
+    "svc-cloudtrail-autor-da-acao": ["gerenciamento", "correspondente"], "svc-compute-optimizer-dimensionamento": ["recomendações", "dimensionamento"],
+    "svc-marketplace-compra-de-terceiros": ["observabilidade"], "svc-emr-spark-gerenciado": ["processamento"], "svc-polly-texto-em-voz": ["disponibilizado"],
+    "svc-ses-confirmacoes-por-email": ["personalizadas"], "recall-pilar-consumo-recursos": ["computacionais"],
+  };
+  for (const [field, table] of [["answer", answers], ["question", questions]])
+    for (const [id, bad] of Object.entries(table))
+      for (const word of bad) assert.doesNotMatch(byId.get(id)[field], new RegExp(word, "u"), `${id} (${field}): ${word}`);
+  // Termos que saíram do título continuam disponíveis na explicação.
+  assert.match(byId.get("concept-infrastructure-repeatable").explanation, /infraestrutura como código.*CloudFormation/u);
+  assert.match(byId.get("concept-storage-ebs-volume").explanation, /armazenamento em blocos/u);
+  assert.match(byId.get("recall-s3-versionamento-exclusao").explanation, /versionamento/u);
+});
+
 test("respostas de cenário ficam compactas e terminam como frase", () => {
   for (const { id, answer } of scenarios) {
     assert.ok(words(answer) <= 15, `${id}: ${words(answer)} palavras`);
