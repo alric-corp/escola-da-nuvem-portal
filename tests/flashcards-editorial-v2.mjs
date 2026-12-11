@@ -125,6 +125,18 @@ test("palavras que se partiam a 320 px com texto a 200% saíram dos títulos e d
   assert.match(byId.get("recall-s3-versionamento-exclusao").explanation, /versionamento/u);
 });
 
+test("RDS e Inspector mantêm o critério pedagógico depois da reescrita de legibilidade (#118)", () => {
+  const byId = new Map(deck.cards.map((card) => [card.id, card]));
+  const rds = byId.get("svc-rds-restauracao-pontual");
+  assert.match(rds.question, /backups automáticos/u);
+  assert.match(rds.explanation, /janela de retenção dos backups automáticos.*snapshot manual/u);
+  const inspector = byId.get("svc-inspector-dependencias-de-funcoes");
+  assert.match(inspector.question, /falhas de segurança conhecidas/u);
+  assert.match(inspector.answer, /falhas de segurança conhecidas/u);
+  assert.match(inspector.explanation, /vulnerabilidades de segurança conhecidas.*bugs funcionais/u);
+  assert.equal(words(inspector.answer) <= 15, true);
+});
+
 test("respostas de cenário ficam compactas e terminam como frase", () => {
   for (const { id, answer } of scenarios) {
     assert.ok(words(answer) <= 15, `${id}: ${words(answer)} palavras`);
