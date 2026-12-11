@@ -5,7 +5,7 @@
   background: linear-gradient(120deg, var(--color-surface), color-mix(in srgb, var(--color-action) 9%, var(--color-surface)));
 }
 
-.flashcards-metrics, .flashcards-panel, .flashcard-surface {
+.flashcards-panel, .flashcard-surface {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
@@ -41,10 +41,10 @@
 .flashcards-next {
   display: grid;
   gap: var(--space-1);
-  border-block-start: 1px solid var(--color-line-soft);
-  padding-block-start: var(--space-3);
+  min-inline-size: 0;
 }
-.flashcards-next h3 { font-size: var(--type-h3); }
+.flashcards-next h2 { font-size: var(--type-h3); }
+.flashcards-next p { margin: 0; }
 .flashcards-next ul {
   display: flex;
   flex-wrap: wrap;
@@ -258,3 +258,22 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.flashcards-panel, .flash-session) * { animation: none; transition: none; }
 }
+
+/* #115 · Painel minimalista: uma ação principal, contagem real da próxima fila e o restante sob demanda. */
+.flashcards-count { margin: 0; font-size: var(--type-h3); font-weight: 700; }
+#flashcard-kinds { margin: 0; color: var(--color-text-muted); }
+.flashcards-goal { margin: 0; font-size: var(--type-body-small); }
+.flashcards-goal .text-link { min-block-size: 44px; padding: 0; font: inherit; }
+.flashcards-states { display: grid; gap: var(--space-1); }
+.flashcards-states p { margin: 0; padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--color-warning); }
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) { min-inline-size: 0; }
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) > summary {
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--color-action);
+}
+.flashcards-size[open], .flashcards-modes[open], .flashcards-metrics[open] { display: grid; gap: var(--space-2); }
+.flashcards-metrics dl { margin: 0; }

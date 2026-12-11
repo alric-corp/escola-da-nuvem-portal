@@ -1,0 +1,88 @@
+[
+  {
+    "variante": "1440-claro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 620,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 1170,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "1440-escuro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 620,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 1170,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-claro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 743,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 1582,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-escuro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 743,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 1582,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-claro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": true,
+    "topoDaAcaoDeInicio": 744,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 1804,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-texto-200-escuro",
+    "acaoDeInicio": "Iniciar sessão",
+    "acoesPrimariasVisiveis": 1,
+    "inicioNaPrimeiraDobra": false,
+    "topoDaAcaoDeInicio": 2246,
+    "contagem": "5 cartões nesta sessão.",
+    "composicao": null,
+    "alturaDaPagina": 4916,
+    "palavrasPartidasNoPainel": [],
+    "palavrasPartidasNoTitulo": [
+      "Flashcards"
+    ],
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  }
+]
