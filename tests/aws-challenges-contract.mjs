@@ -32,8 +32,12 @@ const v1 = [
   ["clf-integracao-aplicacoes", "3.8", ["categories", "integration"], ["s:sns", "s:sqs", "s:eventbridge", "s:step-functions", "s:lambda", "f:integracao-e-eventos", "c:mensageria-e-eventos"]],
 ];
 
+// Primeira onda (#142, #143, #144, #148, #149): registrada depois dos V1 e ordenada por ID.
+const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao"];
+
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
-  assert.deepEqual(challengeCatalog.map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalog.filter(({ legacy }) => legacy).map(({ id }) => id), v1.map(([id]) => id));
   for (const [id, task, icon, related] of v1) {
     const entry = challengeSummary(id);
     assert.equal(entry.version, 1);
@@ -114,13 +118,13 @@ test("a ordem é determinística: V1 primeiro, depois ID", () => {
   const extra = (id, task, extraProps = {}) => ({ ...modelSummary, id, task, related: ["s:ec2"], ...extraProps });
   const shuffled = [extra("clf-zeta", "3.3"), challengeCatalog[1], extra("clf-alfa", "3.3"), challengeCatalog[0]];
   assert.deepEqual(orderChallenges(shuffled).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-armazenamento-custos", "clf-alfa", "clf-zeta"]);
-  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...wave1.sort()]);
 });
 
 // 1:N. As quatro rotas de uso (app.js, aws-library.js, study-journey.js e aws-library-discovery.js) chamam as funções no
 // singular, e `.map(challengeForReference)` exige que a função ignore argumentos extras.
 const synthetic = orderChallenges([
-  ...challengeCatalog,
+  ...challengeCatalog.filter(({ legacy }) => legacy),
   { ...modelSummary, id: "clf-novo-b", task: "3.6", secondaryTasks: ["3.8"], domainId: "tecnologia-servicos", related: ["s:s3"] },
   { ...modelSummary, id: "clf-novo-a", task: "4.1", secondaryTasks: ["3.6"], domainId: "cobranca-suporte", related: ["s:sqs", "s:s3"] },
 ]);
@@ -138,9 +142,9 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   // Com o catálogo real (só V1) o resultado é o de antes.
   assert.equal(challengeForReference("s:sqs").id, "clf-integracao-aplicacoes");
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
-  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos"]);
+  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
   assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes"]);
-  assert.equal(filterChallenges().length, 2);
+  assert.equal(filterChallenges().length, 7);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {

@@ -7,6 +7,9 @@ import { after, before, test } from "node:test";
 import { challengeCatalogPath, challengePath } from "../frontend/aws-challenges-navigation.js";
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { storageCosts as storage } from "../frontend/data/aws-challenges/storage-costs.js";
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
+import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
+import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
 import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
@@ -55,6 +58,8 @@ after(async () => {
   if (server.listening) await new Promise((resolve) => server.close(resolve));
 });
 
+const total = challengeCatalog.length;
+const inDomain = (domainId) => challengeCatalog.filter((entry) => entry.domainId === domainId).length;
 const board = (page) => page.locator(".aws-challenge-workspace");
 const live = (page) => page.locator("[data-challenge-live]");
 const result = (page) => page.locator("[data-challenge-result]");
@@ -606,7 +611,7 @@ test("aluno, instrutor e administrador encontram Desafios na navegação da Bibl
     if (options.touch) await challenge.tap();
     else await challenge.press("Enter");
     await page.locator(".aws-challenge-catalog article").first().waitFor();
-    assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2, role);
+    assert.equal(await page.locator(".aws-challenge-catalog article").count(), total, role);
     assert.equal(await challenge.getAttribute("aria-current"), "page");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role);
   }
@@ -626,7 +631,7 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
   }
   await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
   assert.equal(await page.locator(".sidebar").getByRole("link", { name: /Desafios/ }).count(), 0);
   for (const [route, definition] of [
     ["clf-c02/s3", storage], ["clf-c02/fundamentos/classes-do-s3", storage], ["clf-c02/comparador/classes-do-s3", storage],
@@ -653,16 +658,16 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   const count = page.locator(".aws-challenge-filter-count");
   await page.goto(catalogUrl(prefix));
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
-  assert.match(await count.textContent(), /^2 desafios\./);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
+  assert.match(await count.textContent(), new RegExp(`^${total} desafios\\.`));
   assert.equal(await filters.locator('[aria-current="true"]').count(), 1);
-  assert.match(await filters.locator('[aria-current="true"]').textContent(), /^Todos \(2\)/);
+  assert.match(await filters.locator('[aria-current="true"]').textContent(), new RegExp(`^Todos \\(${total}\\)`));
   // Teclado: Enter abre o filtro de domínio; o endereço, o foco e a contagem seguem o filtro.
-  const domain = filters.getByRole("link", { name: /^Tecnologia e serviços da nuvem \(2\)$/ });
+  const domain = filters.getByRole("link", { name: new RegExp(`^Tecnologia e serviços da nuvem \\(${inDomain("tecnologia-servicos")}\\)$`) });
   await tabTo(page, domain);
   await page.keyboard.press("Enter");
   await page.waitForURL(/biblioteca=clf-c02%2Fdesafios%2Fdominio%2Ftecnologia-servicos$/);
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
   assert.ok(await page.locator("h1").evaluate((node) => node === document.activeElement));
   assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).count(), 1);
   await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).click();
@@ -675,9 +680,9 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
   await page.goBack();
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
   // Domínio sem desafio: estado vazio com saída.
-  await filters.getByRole("link", { name: /^Segurança e conformidade \(0\)$/ }).click();
+  await filters.getByRole("link", { name: /^Conceitos da nuvem \(0\)$/ }).click();
   await page.getByText("Nenhum desafio publicado para este filtro ainda.").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 0);
   assert.match(await count.textContent(), /^0 desafios neste filtro\./);
@@ -685,13 +690,32 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   assert.ok(overflow);
   await page.getByRole("link", { name: "Ver todos os desafios" }).click();
   await page.locator(".aws-challenge-catalog article").first().waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
   // Filtros inexistentes caem na página indisponível, sem desafio algum.
   for (const route of ["clf-c02/desafios/dominio/outro", "clf-c02/desafios/dominio/tecnologia-servicos/4.1"]) {
     await page.goto(prefix + new URLSearchParams({ biblioteca: route }));
     await heading(page, "Página indisponível").waitFor();
   }
 });
+
+// Teste parametrizado pelo registro: todo desafio registrado abre, cabe em 320 px a 200% nos dois temas e é resolvido
+// pela lista com a primeira opção válida de cada posição, sem erros de console nem requisições externas.
+for (const scheme of ["light", "dark"]) {
+  test(`todo desafio do registro abre, resolve pela lista e cabe em 320 px a 200% (${scheme})`, async (t) => {
+    const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, scheme });
+    for (const definition of challengeDefinitions.values()) {
+      await openChallenge(page, prefix, definition);
+      assert.equal(await page.locator("[data-challenge-root]").getAttribute("data-challenge-root"), definition.id);
+      const choices = Object.fromEntries(Object.entries(challengeSolutions(definition)).map(([slot, ids]) => [slot, ids[0]]));
+      await setWithList(page, choices);
+      await validate(page).click();
+      await heading(page, doneTitle).waitFor();
+      assert.equal(await board(page).locator('[data-outcome="unmet"]').count(), 0, definition.id);
+      const fit = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+      assert.ok(fit, `${definition.id} excede a largura de 320 px`);
+    }
+  });
+}
 
 test("exame em andamento suprime recomendações de desafios nos pontos de entrada", async (t) => {
   const [exam] = practiceExamsFor("clf-c02", "easy");
@@ -761,13 +785,13 @@ test("validação grava participação local e separada por conta e versão", as
   await reset(page).click();
   await page.goto(catalogUrl(prefix));
   await page.getByText(/Última validação/).waitFor();
-  assert.equal(await page.getByText("Ainda sem validação.", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("Ainda sem validação.", { exact: true }).count(), total - 1);
   assert.ok(api.every(([method]) => method === "GET"));
   assert.equal(api.some(([, url]) => url.includes("/learning")), false);
   const other = await open(t, { me: { ...learner, userId: "desafios-outra", email: "outra@example.test" }, records: { [key]: record } });
   await other.page.goto(catalogUrl(other.prefix));
   await other.page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await other.page.getByText("Ainda sem validação.", { exact: true }).count(), 2);
+  assert.equal(await other.page.getByText("Ainda sem validação.", { exact: true }).count(), total);
 });
 
 test("320 px com texto a 200%, temas e movimento reduzido preservam conteúdo, controle e foco", async (t) => {
