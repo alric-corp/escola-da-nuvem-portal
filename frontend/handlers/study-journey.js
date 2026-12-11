@@ -16,6 +16,16 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+// #106: treino personalizado só em desenvolvimento/teste. O fixture exige host de loopback e ?adaptiveFixture=<cenário>.
+// O adapter real entra por registerAdapter() em adaptive-learning-v2.js (ponto de integração do #106).
+const adaptive = { load: () => import("../adaptive-learning-v2.js") };
+const adaptiveFixture = (() => {
+  const where = globalThis.location;
+  if (!where || !["localhost", "127.0.0.1", "[::1]"].includes(where.hostname)) return null;
+  const query = new URLSearchParams(where.search);
+  const scenario = query.get("adaptiveFixture");
+  return scenario ? { scenario, sync: query.get("adaptiveSync") || "confirmed", examMs: Number(query.get("adaptiveExamMs")) || undefined } : null;
+})();
 let account;
 let render, cachedFlashcards, learningForJourney, refreshLibrary;
 
@@ -54,7 +64,10 @@ function context() {
   return account;
 }
 
-export function reset() { account = null; }
+export function reset() {
+  account = null;
+  adaptive.module?.reset();
+}
 
 async function load(entry) {
   if (entry.module || entry.loading) return;
@@ -76,6 +89,7 @@ export function loadPanel() {
   load(reader);
   load(panel);
   load(analytics);
+  if (adaptiveFixture) load(adaptive);
 }
 
 const active = () => allowed() && state.view === "study-journey";
@@ -188,6 +202,7 @@ export function content() {
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
+    adaptive: Boolean(adaptiveFixture && adaptive.module),
   });
 }
 
@@ -214,6 +229,9 @@ function paintReading(slot, current) {
 
 export function syncDom() {
   restoreAttentionFocus();
+  if (active() && adaptive.module && context()) {
+    adaptive.module.mount($("[data-adaptive-slot]"), { owner: account.owner, certificationId, fixture: adaptiveFixture });
+  }
   if (active() && account?.draft) {
     const form = $("#study-journey-goals");
     if (form) for (const [name, value] of Object.entries(account.draft)) {
