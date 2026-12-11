@@ -504,3 +504,31 @@ test("#93 corretivo: Rehost, Relocate e Replatform distinguem o caso ilustrado s
   assert.doesNotMatch(card.join(" "), /converte cada servidor/);
   assert.match(explanation, /Rehost preservaria a aplicação.*instância Amazon RDS a outra VPC ou conta/);
 });
+
+test("#93 corretivo residual: Fundamento e Comparador enunciam o mesmo critério de Relocate", async () => {
+  const { conceptVisuals } = await import("../frontend/data/aws-library/visual/concepts.js");
+  const fundamental = conceptVisuals["estrategias-de-migracao"].groups.flatMap(({ strategies }) => strategies)
+    .find(({ id }) => id === "relocate");
+  const group = comparisons.find(({ id }) => id === "estrategias-de-migracao");
+  const relocate = group.participants.find(({ id }) => id === "relocate");
+  // IDs, referência, palavras-chave, cenário e percurso do Comparador continuam os mesmos.
+  assert.deepEqual(relocate.ref, ["fundamental", "estrategias-de-migracao"]);
+  assert.equal(relocate.values.length, group.dimensions.length);
+  assert.ok(relocate.keywords.includes("relocate"));
+  assert.deepEqual(relocate.flow, ["Máquinas virtuais locais", "Transferir para a mesma plataforma", "Mesmas máquinas na AWS"]);
+  // Parecer da Codex OP 5: o Comparador não pode reduzir Relocate à mesma plataforma de virtualização.
+  const column = Object.fromEntries(group.dimensions.map((label, i) => [label, relocate.values[i]]));
+  const text = [...relocate.values, relocate.when, relocate.limits].join(" ");
+  for (const source of [fundamental.purpose + " " + fundamental.preserves, text]) {
+    assert.match(source, /forma de operar/, "critério geral: preservar a forma de operar");
+    assert.match(source, /instância Amazon RDS a outra VPC ou conta/, "o caso RDS aparece nos dois recursos");
+  }
+  assert.match(column["O que se preserva"], /^A carga como está e a forma de operar\. No caso ilustrado,/);
+  assert.match(column["O que muda"], /ambiente equivalente na AWS\. No caso ilustrado,/);
+  assert.match(column["Caminho na AWS"], /No caso ilustrado, a versão da mesma plataforma.*Amazon RDS/);
+  // Toda menção à plataforma de virtualização no Comparador vem contextualizada como o caso ilustrado.
+  for (const value of [...relocate.values, relocate.when, relocate.limits])
+    if (/plataforma de virtualização/.test(value)) assert.match(value, /No caso ilustrado/, value);
+  assert.match(relocate.limits, /^Quando o destino não oferece um ambiente equivalente.*No caso ilustrado, sem a mesma plataforma/);
+  assert.doesNotMatch(relocate.limits, /^Sem a mesma plataforma/);
+});
