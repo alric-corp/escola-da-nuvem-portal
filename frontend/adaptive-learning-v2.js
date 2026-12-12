@@ -3,7 +3,7 @@
 // sincronização são do adapter (adaptive-ui-adapter.js). Sem adapter registrado e sem fixture de desenvolvimento, nada é exibido.
 import { adaptivePanel } from "./adaptive-ui-view.js";
 import { isAdapter } from "./adaptive-ui-adapter.js";
-import { clock, defaultForm, remaining, timeLimitFor, validForm } from "./adaptive-ui-model.js";
+import { clock, defaultForm, remaining, timeLimitFor, unanswered, validForm } from "./adaptive-ui-model.js";
 
 const stageTitle = "adaptive-v2-stage-title";
 const messages = {
@@ -15,6 +15,8 @@ const messages = {
   preview: "Não foi possível montar a prévia agora. Isso não indica desempenho. Tente novamente.",
   read: "Não foi possível abrir este treino agora. Tente novamente.",
   finish: "Não foi possível concluir agora. Suas respostas confirmadas foram mantidas. Tente novamente.",
+  unconfirmed_changes: "Há respostas desta aba ainda não confirmadas ou em conflito. Nada foi concluído. Reabra o treino para ver o estado confirmado.",
+  changed: "As respostas confirmadas mudaram em outra aba. Confira a questão antes de continuar.",
   expired: "O tempo do exame terminou. Estas são as respostas confirmadas até o prazo.",
 };
 
@@ -22,7 +24,7 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `op-${Date.now()}-${Mat
 
 export function createController({ adapter, certificationId, now = () => Date.now(), changed = () => {} }) {
   const ui = { certificationId, stage: "idle", readiness: null, form: { ...defaultForm }, expanded: false, preview: null, busy: null,
-    notice: "", session: null, result: null, checks: {}, confirmFinish: false, focus: "", now: now(), operationId: "" };
+    notice: "", session: null, result: null, checks: {}, confirmFinish: false, changed: [], checking: null, finishBasis: null, focus: "", now: now(), operationId: "" };
   const set = (patch) => { Object.assign(ui, patch, { now: now() }); changed(); };
   let queue = Promise.resolve();
   let ending = false;
@@ -46,33 +48,154 @@ export function createController({ adapter, certificationId, now = () => Date.no
     } catch { ending = false; set({ notice: messages.finish }); }
   }
 
-  function snapshot(session) {
-    const { answers, flagged, checked, index, lang } = session;
-    return { answers, flagged, checked, index, lang };
+  // ---- Sincronização -------------------------------------------------------------------------------------------------
+  // Cada sessão separa o estado confirmado pelo servidor (`confirmed`, com a versão que o servidor aceitou) da intenção local
+  // (`intent`: o que esta aba mudou e ainda não foi confirmado). A tela mostra confirmado + intenção. Uma gravação parte sempre
+  // do confirmado, então nada que o servidor já confirmou regride, e uma resposta divergente no mesmo slot nunca é publicada
+  // sem resolução (shortcut: sem tela de resolução; a aba mantém a resposta local pendente e a recarga adota a confirmada).
+  const states = new WeakMap();
+  const sorted = (list = []) => [...list].sort();
+  const same = (a = [], b = []) => a.length === b.length && sorted(a).every((value, i) => value === sorted(b)[i]);
+  const confirmedOf = (s) => ({ version: s.version, answers: structuredClone(s.answers ?? {}), flagged: [...(s.flagged ?? [])],
+    checked: [...(s.checked ?? [])], index: s.index, lang: s.lang });
+
+  function stateOf(session) {
+    if (!states.has(session)) states.set(session, { confirmed: confirmedOf(session), intent: { answers: {}, seen: {}, flags: {}, checked: [] }, blocked: false });
+    return states.get(session);
   }
 
-  // Envia sempre o progresso completo. Respostas feitas sem conexão seguem na próxima gravação que o servidor aceitar.
+  function project(session) {
+    const { confirmed, intent } = stateOf(session);
+    const flagged = new Set(confirmed.flagged);
+    for (const [slot, on] of Object.entries(intent.flags)) (on ? flagged.add(Number(slot)) : flagged.delete(Number(slot)));
+    Object.assign(session, {
+      answers: { ...confirmed.answers, ...intent.answers }, flagged: [...flagged].sort((a, b) => a - b),
+      checked: [...new Set([...confirmed.checked, ...intent.checked])], index: intent.index ?? confirmed.index, lang: intent.lang ?? confirmed.lang,
+    });
+  }
+
+  // Divergência real: o slot mudou no servidor para um valor diferente do que esta aba viu ao editar (`seen`) e da intenção.
+  // Uma troca ordinária da própria resposta (inclusive limpar ou trocar a alternativa) parte do confirmado visto e é publicada.
+  const divergent = ({ confirmed, intent }) => Object.keys(intent.answers).filter((slot) => {
+    const current = confirmed.answers[slot] ?? [];
+    return !same(current, intent.answers[slot]) && !same(current, intent.seen[slot] ?? []);
+  });
+
+  // Adota o estado confirmado e descarta da intenção o que ele já contém.
+  function adopt(st, remote) {
+    const before = st.confirmed;
+    // Uma resposta atrasada (GET de Verificar, leitura após 409) nunca substitui uma revisão confirmada mais nova.
+    if (Number.isSafeInteger(remote?.version) && Number.isSafeInteger(before.version) && remote.version < before.version) return false;
+    st.confirmed = confirmedOf(remote);
+    prune(st);
+    // Respostas ou marcações que outra sessão mudou fora da questão que fica aberta são identificadas até a pessoa abri-la.
+    const open = ui.session?.slots[st.intent.index ?? st.confirmed.index]?.slot;
+    for (const slot of changedSlots(before, st.confirmed)) if (slot !== open && !ui.changed.includes(slot)) ui.changed = [...ui.changed, slot].sort((a, b) => a - b);
+  }
+
+  // Slots cuja resposta ou marcação difere entre dois estados ({ answers, flagged }).
+  function changedSlots(a, b) {
+    const slots = new Set([...Object.keys(a.answers), ...Object.keys(b.answers)].map(Number));
+    for (const slot of [...a.flagged, ...b.flagged]) slots.add(slot);
+    return [...slots].filter((slot) => !same(a.answers[slot] ?? [], b.answers[slot] ?? []) ||
+      a.flagged.includes(slot) !== b.flagged.includes(slot)).sort((x, y) => x - y);
+  }
+
+  // Descarta da intenção o que o estado confirmado já contém (inclusive uma escolha manual que passou a concordar com ele).
+  function prune(st) {
+    const { intent, confirmed } = st;
+    for (const slot of Object.keys(intent.answers)) {
+      // Questão já verificada pelo servidor (prática) não aceita outra resposta: a intenção é inviável e sai.
+      if (same(confirmed.answers[slot] ?? [], intent.answers[slot]) || confirmed.checked.includes(Number(slot))) {
+        delete intent.answers[slot]; delete intent.seen[slot];
+      }
+    }
+    for (const [slot, on] of Object.entries(intent.flags)) if (confirmed.flagged.includes(Number(slot)) === on) delete intent.flags[slot];
+    intent.checked = intent.checked.filter((slot) => !confirmed.checked.includes(slot));
+    if (intent.index === confirmed.index) delete intent.index;
+    if (intent.lang === confirmed.lang) delete intent.lang;
+  }
+
+  // Confirmado + intenção publicável (sem os slots divergentes), no formato completo que o adapter recebe.
+  function outgoing(st) {
+    const { confirmed, intent } = st;
+    const skip = new Set(divergent(st));
+    const answers = { ...confirmed.answers };
+    for (const [slot, values] of Object.entries(intent.answers)) if (!skip.has(slot)) answers[slot] = values;
+    const flagged = new Set(confirmed.flagged);
+    for (const [slot, on] of Object.entries(intent.flags)) (on ? flagged.add(Number(slot)) : flagged.delete(Number(slot)));
+    return { answers, flagged: [...flagged].sort((a, b) => a - b), checked: [...new Set([...confirmed.checked, ...intent.checked])],
+      index: intent.index ?? confirmed.index, lang: intent.lang ?? confirmed.lang };
+  }
+
+  const confirmedProgress = ({ confirmed: { answers, flagged, checked, index, lang } }) => ({ answers, flagged, checked, index, lang });
+
+  const pendingCount = (st) => Object.keys(st.intent.answers).length + Object.keys(st.intent.flags).length + st.intent.checked.length +
+    Number("index" in st.intent) + Number("lang" in st.intent);
+
+  function settle(session, st, status) {
+    const conflicts = divergent(st).length;
+    const pending = pendingCount(st);
+    session.sync = status === "confirmed" && (conflicts || st.blocked) ? { status: "conflict", pending: Math.max(pending, 1) } : { status, pending };
+    project(session);
+    changed();
+  }
+
+  async function flush(session) {
+    const st = stateOf(session);
+    if (ui.session?.id !== session.id) return;
+    // Sem a leitura canônica depois de um conflito não há versão confiável: nenhuma gravação até reabrir o treino.
+    if (st.blocked) return settle(session, st, "conflict");
+    prune(st);
+    const held = new Set(divergent(st));
+    const sent = outgoing(st);
+    // Só a divergência ficou pendente: nada a publicar, e uma gravação vazia só avançaria a versão.
+    if (JSON.stringify(sent) === JSON.stringify(confirmedProgress(st))) return settle(session, st, "confirmed");
+    let reply;
+    try { reply = await adapter.patch(session.id, sent, st.confirmed.version); }
+    catch { return settle(session, st, "unavailable"); }
+    if (ui.session?.id !== session.id) return;
+    if (reply.status === "expired") return expire(session.id);
+    if (reply.status === "conflict") {
+      // remoteSession é a leitura do mesmo ID depois do 409; null é leitura que falhou. Adapters antigos devolvem `session`.
+      const remote = "remoteSession" in reply ? reply.remoteSession : reply.session;
+      if (!remote) { st.blocked = true; return settle(session, st, "conflict"); }
+      if (remote.terminal) return open(session.id);
+      // A intenção segue pendente sobre a versão confirmada; a próxima gravação parte dela (sem repetir sobre a versão antiga).
+      adopt(st, remote);
+      return settle(session, st, pendingCount(st) ? "conflict" : "confirmed");
+    }
+    if (reply.status === "saved") {
+      const version = reply.session?.version ?? st.confirmed.version;
+      const sentIntent = st.intent;
+      st.confirmed = confirmedOf({ ...sent, version });
+      // Só sai da intenção o que foi enviado; uma edição feita durante a gravação continua pendente.
+      for (const slot of Object.keys(sentIntent.answers)) {
+        if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) { delete sentIntent.answers[slot]; delete sentIntent.seen[slot]; }
+        // Uma edição feita durante a gravação parte do valor que esta aba acabou de confirmar.
+        else if (!held.has(slot)) sentIntent.seen[slot] = sent.answers[slot] ?? [];
+      }
+      for (const [slot, on] of Object.entries(sentIntent.flags)) if (sent.flagged.includes(Number(slot)) === on) delete sentIntent.flags[slot];
+      sentIntent.checked = sentIntent.checked.filter((slot) => !sent.checked.includes(slot));
+      if (sentIntent.index === sent.index) delete sentIntent.index;
+      if (sentIntent.lang === sent.lang) delete sentIntent.lang;
+      return settle(session, st, "confirmed");
+    }
+    settle(session, st, ["offline", "unavailable", "pending"].includes(reply.status) ? reply.status : "unavailable");
+  }
+
+  // Registra a intenção na hora e grava em fila: respostas feitas sem conexão seguem na próxima gravação que o servidor aceitar.
   function save() {
     const session = ui.session;
-    session.sync = { status: "pending", pending: (session.sync?.pending ?? 0) + 1 };
+    const st = stateOf(session);
+    session.sync = { status: "pending", pending: Math.max(pendingCount(st), 1) };
+    project(session);
     changed();
-    queue = queue.then(async () => {
-      if (ui.session?.id !== session.id) return;
-      try {
-        const reply = await adapter.patch(session.id, snapshot(session), session.version);
-        if (ui.session?.id !== session.id) return;
-        if (reply.status === "expired") return expire(session.id);
-        if (reply.session) session.version = reply.session.version;
-        session.sync = reply.session?.sync ?? { status: reply.status === "saved" ? "confirmed" : reply.status, pending: 0 };
-        if (["offline", "unavailable", "conflict"].includes(reply.status)) session.sync = { status: reply.status, pending: 1 };
-        changed();
-      } catch {
-        session.sync = { status: "unavailable", pending: 1 };
-        changed();
-      }
-    });
+    queue = queue.then(() => flush(session));
     return queue;
   }
+
+  const intentOf = (session) => stateOf(session).intent;
 
   async function open(id) {
     set({ busy: "resume", notice: "" });
@@ -82,7 +205,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
       if (session.terminal) return showResult((await adapter.finalize(id)).result);
       const left = remaining(session, now());
       if (left !== null && left <= 0) return expire(id);
-      set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
+      set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, changed: [], checking: null, focus: "adaptive-v2-question-title" });
     } catch { set({ busy: null, notice: messages.read }); }
   }
 
@@ -114,21 +237,68 @@ export function createController({ adapter, certificationId, now = () => Date.no
     } catch { set({ busy: null, notice: messages.unavailable, focus: "adaptive-v2-start" }); }
   }
 
+  // Envia a intenção compatível que ainda estiver pendente e informa se algo continua sem confirmação.
+  async function confirmIntent(session) {
+    await queue;
+    const st = stateOf(session);
+    if (!st.blocked && pendingCount(st)) { queue = queue.then(() => flush(session)); await queue; }
+    return ui.session?.id === session.id && !st.blocked && !divergent(st).length && !pendingCount(st);
+  }
+
+  // O que a pessoa tem na tela: respostas, marcações e a questão aberta (capturada antes de qualquer cursor remoto).
+  const displayed = (session) => ({ answers: Object.fromEntries(Object.entries(session.answers).filter(([, v]) => v?.length)),
+    flagged: [...session.flagged], open: session.slots[session.index]?.slot });
+
   async function finish() {
-    const id = ui.session.id;
+    const session = ui.session;
+    const id = session.id;
     set({ busy: "finish" });
     try {
-      await queue;
-      const reply = await adapter.finalize(id);
+      // A confirmação vale para as respostas exibidas quando a pessoa abriu a confirmação, na versão que as confirmou.
+      const shown = ui.finishBasis ?? displayed(session);
+      if (!(await confirmIntent(session))) return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
+      // Conteúdo mudou depois de a pessoa abrir a confirmação: ela deixa de valer e a primeira questão alterada é aberta.
+      const review = () => {
+        const slots = changedSlots(shown, displayed(session));
+        if (!slots.length) return false;
+        // A questão aberta é a que estava na tela quando a confirmação foi aberta, não a do cursor adotado de outra sessão.
+        const open = shown.open ?? session.slots[session.index].slot;
+        // Mudança só na questão aberta: a pessoa a vê na tela, e a confirmação reaberta pede uma nova decisão.
+        if (slots.every((slot) => slot === open)) {
+          set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
+          return true;
+        }
+        const index = session.slots.findIndex(({ slot }) => slot === slots[0]);
+        set({ busy: null, confirmFinish: false, finishBasis: null, notice: changedNotice(slots), focus: "adaptive-v2-question-title" });
+        if (index !== session.index) go(index);
+        ui.changed = ui.changed.filter((slot) => slot !== slots[0]).concat(slots.slice(1).filter((slot) => !ui.changed.includes(slot)));
+        changed();
+        return true;
+      };
+      if (review()) return;
+      let reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
+      if (reply.status === "changed") {
+        if (reply.session) adopt(stateOf(session), reply.session);
+        project(session);
+        if (review()) return;
+        // Só mudou o que a conclusão não apresenta (posição, idioma): conclui a mesma apresentação na versão nova.
+        reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
+        if (reply.status === "changed") return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
+      }
       if (reply.status !== "completed") return set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" });
       await showResult(reply.result);
     } catch { set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" }); }
   }
 
+  const changedNotice = (slots) => `${slots.length > 1 ? `As questões ${slots.join(", ")} foram alteradas` : `A questão ${slots[0]} foi alterada`} em outra sessão. ` +
+    "A confirmação anterior não vale mais. Confira a resposta e conclua de novo.";
+
   const go = (index) => {
     const total = ui.session.total;
     if (index < 0 || index >= total || index === ui.session.index) return;
-    ui.session.index = index;
+    intentOf(ui.session).index = index;
+    const slot = ui.session.slots[index].slot;
+    ui.changed = ui.changed.filter((n) => n !== slot);
     set({ focus: "adaptive-v2-question-title", confirmFinish: false });
     save();
   };
@@ -142,9 +312,14 @@ export function createController({ adapter, certificationId, now = () => Date.no
         if (field === "count") ui.form.count = Number(value);
         else if (field === "mode") ui.form.mode = value === "exam" ? "exam" : "study";
         else if (field === "minutes") ui.form.minutes = Number(value);
-        else if (field === "lang" && session) { session.lang = value === "en" ? "en" : "pt"; save(); }
-        else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable") {
-          session.answers = { ...session.answers, [session.slots[session.index].slot]: payload.values };
+        else if (field === "lang" && session) { intentOf(session).lang = value === "en" ? "en" : "pt"; save(); }
+        else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable" &&
+          ui.checking !== session.slots[session.index].slot &&
+          !(session.mode === "study" && session.checked.includes(session.slots[session.index].slot))) {
+          const { intent, confirmed } = stateOf(session);
+          const slot = session.slots[session.index].slot;
+          intent.seen[slot] ??= confirmed.answers[slot] ?? [];
+          intent.answers[slot] = payload.values;
           save();
         }
         return set({});
@@ -163,19 +338,35 @@ export function createController({ adapter, certificationId, now = () => Date.no
       case "next": return go(session.index + 1);
       case "flag": {
         const slot = session.slots[session.index].slot;
-        session.flagged = session.flagged.includes(slot) ? session.flagged.filter((n) => n !== slot) : [...session.flagged, slot];
+        intentOf(session).flags[slot] = !session.flagged.includes(slot);
         set({ focus: "adaptive-v2-flag" });
         return save();
       }
       case "check": {
         const slot = session.slots[session.index].slot;
+        if (ui.checking) return undefined;
+        // Durante a verificação a questão fica fechada: o feedback e a resposta exibida vêm do mesmo estado do servidor.
+        set({ checking: slot });
         try {
-          const reply = await adapter.check(session.id, slot);
-          if (!session.checked.includes(slot)) session.checked = [...session.checked, slot];
+          // O feedback só vale para a resposta que a pessoa vê e que o servidor confirmou, na mesma versão.
+          if (!(await confirmIntent(session)) || ui.session?.id !== session.id || !session.answers[slot]?.length) {
+            return set({ notice: messages.unconfirmed_changes, focus: "adaptive-v2-check" });
+          }
+          const st = stateOf(session);
+          const reply = await adapter.check(session.id, slot, { version: st.confirmed.version, answer: session.answers[slot] });
+          if (reply.stale) {
+            if (reply.session) adopt(st, reply.session);
+            project(session);
+            return set({ notice: messages.changed, focus: "adaptive-v2-check" });
+          }
+          if (reply.session) adopt(st, reply.session);
+          else if (!session.checked.includes(slot)) st.intent.checked.push(slot);
+          project(session);
           return set({ checks: { ...ui.checks, [slot]: reply }, focus: "adaptive-v2-check" });
         } catch { return set({ notice: messages.unavailable }); }
+        finally { if (ui.checking === slot) set({ checking: null }); }
       }
-      case "finish": return set({ confirmFinish: true, focus: "adaptive-v2-confirm-title" });
+      case "finish": return set({ confirmFinish: true, finishBasis: displayed(session), focus: "adaptive-v2-confirm-title" });
       case "finish-cancel": return set({ confirmFinish: false, focus: "adaptive-v2-finish" });
       case "finish-confirm": return finish();
       default: return undefined;
