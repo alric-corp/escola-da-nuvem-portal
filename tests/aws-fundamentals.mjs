@@ -128,6 +128,7 @@ test("S3 conserva os vínculos, as oito classes e as diferenças entre zona, dur
   }
   assert.match(byName.get("S3 Express One Zone").values[5], /Sem duração/);
   assert.match(byName.get("S3 Express One Zone").values[6], /Sem transição/);
+  assert.match(byName.get("S3 Standard-IA").values[6], /Intelligent-Tiering, One Zone-IA.*Glacier/);
   assert.match(byName.get("S3 Glacier Instant Retrieval").values[1], /sem restauração/);
   assert.match(byName.get("S3 Glacier Deep Archive").values[1], /48 h.*Sem Expedited/);
   assert.ok(comparisonsForReference("fundamental", storageId).some((entry) => entry.group === group));

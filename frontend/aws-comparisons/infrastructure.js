@@ -229,7 +229,7 @@ export default [
           "11 noves",
           "99,9%",
           "30 dias e 128 KB por objeto.",
-          "Pode passar para Intelligent-Tiering ou para uma das três classes S3 Glacier.",
+          "Pode passar para Intelligent-Tiering, One Zone-IA ou uma das três classes S3 Glacier.",
           "Guardar custa menos que no Standard. Há taxa por GB recuperado.",
         ],
         when: "O objeto é pouco lido, precisa abrir na hora e deve resistir à perda de uma AZ.",

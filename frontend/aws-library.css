@@ -1641,6 +1641,17 @@
 .s3-case .aws-decision { background: transparent; border: 0; padding: 0 0 var(--space-3); }
 .s3-case .aws-decision-options label { min-inline-size: 0; padding-block: var(--space-1); }
 .s3-case .button { white-space: normal; max-inline-size: 100%; }
+/* O leitor de tela precisa encontrar a região de status antes da primeira resposta. */
+.s3-case .aws-decision-feedback:empty {
+  display: block;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 @container (min-width: 20rem) {
   [data-s3-switch="access"] > fieldset .s3-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .s3-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1694,6 +1705,7 @@
   }
   @container s3-compare (max-width: 17rem) {
     & :is(.aws-library-detail-section, .aws-library-detail-heading, .aws-compare-selector) { padding-inline: 4px; }
-    & .aws-compare-dimensions label, & .aws-library-comparison-table :is(th, td) { padding-inline: var(--space-1); }
+    & .aws-compare-dimensions label { gap: 4px; padding-inline: 4px; }
+    & .aws-library-comparison-table :is(th, td) { padding-inline: var(--space-1); }
   }
 }

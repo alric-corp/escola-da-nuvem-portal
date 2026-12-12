@@ -535,6 +535,37 @@ test("S3 · teclado percorre leitura, arquivo opcional, restauração e a regra 
   assert.ok(await fits(page));
 });
 
+test("S3 · o mesmo status está acessível antes de confirmar, após o retorno e ao mudar de escolha", async (t) => {
+  const page = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark" });
+  await page.goto(libraryUrl(s3Foundation));
+  const first = page.locator(".s3-case").first();
+  const button = first.getByRole("button");
+  await button.waitFor();
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument");
+  const selector = ".s3-case [role=status]";
+  async function status() {
+    const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { nodes: [region] } = await session.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+    assert.equal(region.ignored, false);
+    assert.equal(region.role.value, "status");
+    assert.equal(region.properties.find((p) => p.name === "live")?.value.value, "polite");
+    return region.backendDOMNodeId;
+  }
+  const initial = await status();
+  for (const key of ["standard", "ia"]) {
+    await first.locator(`input[value="${key}"]`).press("Space");
+    assert.equal(await first.locator("[role=status]").textContent(), "");
+    assert.equal(await status(), initial);
+    await page.keyboard.press("Tab");
+    assert.ok(await button.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    assert.ok(await button.evaluate((el) => el === document.activeElement));
+    assert.equal(await status(), initial);
+    assert.equal(await first.locator("[role=status]").getAttribute("data-result"), key === "standard" ? "correct" : "incorrect");
+  }
+});
+
 test("S3 · toque nas oito decisões só dá feedback após verificar e limpa o resultado ao mudar a escolha", async (t) => {
   const page = await open(t, { width: 390, height: 844, colorScheme: "dark", hasTouch: true });
   await page.goto(libraryUrl(s3Foundation));
@@ -549,6 +580,13 @@ test("S3 · toque nas oito decisões só dá feedback após verificar e limpa o 
     const scenario = page.locator(".s3-case").nth(i);
     if (i) await scenario.locator("summary").tap();
     const feedback = scenario.locator("[role=status]");
+    if (key === "express") {
+      await scenario.locator('label:has([value="one"])').tap();
+      assert.equal(await feedback.textContent(), "");
+      await scenario.getByRole("button").tap();
+      assert.equal(await feedback.getAttribute("data-result"), "incorrect");
+      assert.match(await feedback.innerText(), /One Zone-IA.*escolhe a Região.*sem garantir que seja a mesma das instâncias EC2/s);
+    }
     await scenario.locator(`label:has([value="${key}"])`).tap();
     assert.equal(await feedback.textContent(), "");
     await scenario.getByRole("button").tap();

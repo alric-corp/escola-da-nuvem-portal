@@ -58,7 +58,7 @@ export const decisionScenarios = {
         options: ["express", "one", "standard"], answer: "express",
         explanation: "A equipe escolhe a zona do bucket perto das instâncias e obtém acesso em poucos milissegundos.",
         others: {
-          one: "Uma única zona também atende ao local, mas a classe é voltada a leituras raras.",
+          one: "No bucket de uso geral, você escolhe a Região. O S3 guarda os dados em uma única zona, sem garantir que seja a mesma das instâncias EC2.",
           standard: "Aceita leituras frequentes, mas não posiciona o bucket de uso geral em uma zona escolhida.",
         },
       },
