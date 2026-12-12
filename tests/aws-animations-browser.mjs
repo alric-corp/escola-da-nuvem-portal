@@ -500,8 +500,9 @@ test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200
 
   await page.keyboard.press("Escape");
   await nat.waitFor({ state: "detached" });
-  const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
-  await nav.getByRole("link", { name: "Desafios", exact: true }).press("Enter");
+  // #164 fatia 2: no celular, as áreas ficam na gaveta do "Menu da Biblioteca".
+  await page.locator("#library-menu-toggle").press("Enter");
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Desafios", exact: true }).press("Enter");
   await page.locator(".aws-challenge-catalog article").first().waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
   assert.equal(currentPath(), "clf-c02/desafios");
