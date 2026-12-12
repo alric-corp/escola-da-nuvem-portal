@@ -19,8 +19,8 @@ const participants = [
     limits: "Para executar apenas uma cópia em lote, avalie uma tarefa de transferência.",
     keywords: ["armazenamento híbrido", "gateway de arquivos", "NFS", "SMB", "iSCSI", "fita virtual"],
     scenario: {
-      situation: "Uma aplicação permanece no data center. Ela precisa ler e gravar na pasta de rede de sempre e guardar os novos arquivos no Amazon S3.",
-      reason: "O S3 File Gateway apresenta uma interface de arquivos para a aplicação local e grava o conteúdo como objetos no Amazon S3.",
+      situation: "Uma aplicação local precisa ler e gravar via SMB os arquivos armazenados em um bucket Amazon S3. Qual ferramenta fornece o compartilhamento de arquivos para o uso diário da aplicação?",
+      reason: "O S3 File Gateway dá acesso ao bucket por meio de um compartilhamento SMB. A aplicação usa arquivos, e o gateway armazena os dados no Amazon S3 como objetos.",
     },
     flow: ["Aplicação local", "Interface de armazenamento do gateway", "Armazenamento AWS"],
   },
@@ -120,7 +120,7 @@ const participants = [
 
 const optionsByParticipant = {
   "storage-gateway": [
-    ["datasync", "Uma tarefa copia dados, mas não mantém o compartilhamento que a aplicação precisa continuar usando."],
+    ["datasync", "O DataSync pode copiar arquivos de uma pasta SMB para o Amazon S3. O acesso diário aos arquivos do bucket exige um compartilhamento SMB ligado a esse bucket."],
     ["storage-gateway"],
     ["transfer-family", "Um endpoint para troca com parceiros não preserva a interface de arquivos da aplicação local."],
   ],

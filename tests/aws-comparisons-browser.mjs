@@ -446,6 +446,18 @@ for (const profile of transferProfiles) {
     assert.equal(await practice.locator("details[open]").count(), 0);
     assert.equal(await practice.getByText("Escolha adequada.").count(), 5);
     assert.equal(await practice.locator("[data-result]:visible").count(), 0);
+
+    const gateway = practice.locator("li").filter({
+      has: page.getByRole("heading", { name: /ler e gravar via SMB os arquivos armazenados em um bucket Amazon S3/ }),
+    });
+    assert.equal(await gateway.count(), 1);
+    await gateway.locator('details[data-transfer-choice="datasync"] summary').press("Enter");
+    const copyFeedback = await gateway.locator("details[open] [data-result='incorrect']").innerText();
+    assert.match(copyFeedback, /copiar arquivos de uma pasta SMB para o Amazon S3/);
+    assert.match(copyFeedback, /compartilhamento SMB ligado a esse bucket/);
+    await gateway.locator('details[data-transfer-choice="storage-gateway"] summary').press("Enter");
+    assert.match(await gateway.locator("details[open] [data-result='correct']").innerText(), /S3 File Gateway.*acesso ao bucket.*compartilhamento SMB/s);
+
     const { prompt } = group.decisionScenarios.find(({ id }) => id === "snow-family");
     const snow = practice.locator("li").filter({ has: page.getByRole("heading", { name: prompt, exact: true }) });
     const distractor = snow.locator('details[data-transfer-choice="data-transfer-terminal"] summary');
