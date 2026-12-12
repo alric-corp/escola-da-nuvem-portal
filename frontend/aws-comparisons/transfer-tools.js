@@ -17,7 +17,7 @@ const participants = [
     ],
     when: "A aplicação continua no ambiente local e precisa acessar a nuvem pela mesma interface de armazenamento.",
     limits: "Para executar apenas uma cópia em lote, avalie uma tarefa de transferência.",
-    keywords: ["armazenamento híbrido", "gateway de arquivos", "NFS", "SMB", "iSCSI", "fita virtual"],
+    keywords: ["armazenamento híbrido", "gateway de arquivos", "NFS", "Server Message Block (SMB)", "iSCSI", "fita virtual"],
     scenario: {
       situation: "O compartilhamento atual usa Server Message Block (SMB). A aplicação local precisa ler e gravar via SMB os arquivos armazenados em um bucket Amazon S3. Qual ferramenta fornece o compartilhamento de arquivos para o uso diário da aplicação?",
       reason: "O S3 File Gateway dá acesso ao bucket por meio de um compartilhamento SMB. A aplicação usa arquivos, e o gateway armazena os dados no Amazon S3 como objetos.",
@@ -63,7 +63,7 @@ const participants = [
     ],
     when: "Parceiros precisam manter seus clientes de transferência ou seu protocolo de intercâmbio, com armazenamento na AWS.",
     limits: "Para copiar um volume inteiro de arquivos entre armazenamentos sem depender dos clientes dos parceiros, avalie uma tarefa de transferência.",
-    keywords: ["Transfer Family", "SFTP", "FTPS", "FTP", "AS2", "troca com parceiros"],
+    keywords: ["Transfer Family", "SSH File Transfer Protocol (SFTP)", "FTPS", "FTP", "AS2", "troca com parceiros"],
     scenario: {
       situation: "Fornecedores devem continuar enviando arquivos pelo cliente de SSH File Transfer Protocol (SFTP) que já usam. A empresa quer um endpoint gerenciado e armazenar os envios no Amazon S3.",
       reason: "O Transfer Family oferece um servidor SFTP gerenciado com acesso ao armazenamento AWS, adequado ao protocolo dos parceiros.",

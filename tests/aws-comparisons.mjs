@@ -201,6 +201,18 @@ test("A4: a comparação expande as siglas sem depender das ferramentas selecion
     const expanded = text.indexOf(fullS3);
     assert.ok(expanded >= 0, `nome completo do Amazon S3 em ${label}`);
     assert.equal(text.search(/\bS3\b/), expanded + fullS3.indexOf("S3"), label);
+
+    // Os cartões continuam visíveis quando a tabela móvel exibe só a primeira dimensão.
+    const keywords = [...html.matchAll(/<dt>Palavras-chave<\/dt><dd>([^<]+)<\/dd>/g)]
+      .map(([, value]) => value).join(" · ");
+    const active = selection ?? transferTools.initial;
+    if (active.includes("storage-gateway")) {
+      assert.ok(keywords.includes("Server Message Block (SMB)"), `palavras-chave em ${label}`);
+    }
+    if (active.includes("transfer-family")) {
+      assert.ok(keywords.includes("SSH File Transfer Protocol (SFTP)"), `palavras-chave em ${label}`);
+    }
+
     assert.match(html, /<h3>[^<]*Server Message Block \(SMB\)[^<]*<\/h3>/, label);
     assert.match(html, /<h3>[^<]*SSH File Transfer Protocol \(SFTP\)[^<]*<\/h3>/, label);
   }
