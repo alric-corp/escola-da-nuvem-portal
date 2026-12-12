@@ -64,9 +64,15 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function open({ role = "student", width = 1440, height = 900, touch = false } = {}) {
+async function open({ role = "student", width = 1440, height = 900, touch = false, text = 1 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
   const page = await context.newPage();
+  // Texto ampliado pelas preferências do navegador (como em shell-a11y-browser.mjs): a fonte padrão muda, a raiz acompanha.
+  if (text !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * text), fixed: Math.round(13 * text) } });
+  }
   const errors = [], external = [];
   // Pedidos à API em andamento: idle() espera todos terminarem e a tela redesenhar (a carga de uma tela redesenha a página
   // inteira, inclusive o link "Pular para o conteúdo").
@@ -458,6 +464,47 @@ test("S12b (#164): a gaveta fechada por mudança de largura leva o foco ao mesmo
   }
 });
 
+// Reteste do QA-164-01: com a página rolada e o texto a 200%, o item que recebe o foco depois do fechamento por largura
+// fica inteiro dentro da área visível (a barra lateral pode estar no fluxo da página, e não fixa).
+test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro na área visível, com a página rolada e texto ampliado", async () => {
+  const cases = [["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
+    ["Desafios", '[data-aws-library-path="clf-c02/desafios"]', '[data-aws-library-path="clf-c02/desafios"]'],
+    ["Voltar ao menu principal", "[data-library-main-menu]", "[data-library-main-menu]"],
+    ["Fechar menu", "[data-library-menu-close]", '[aria-current="page"]']];
+  // Combinações em que a barra lateral volta ao fluxo da página (data-sidebar="rola"), com texto normal e a 200%.
+  const sizes = [[768, 1024, 2], [1024, 600, 2], [1280, 600, 1]];
+  for (const role of ["student", "instructor"]) for (const [width, height, text] of sizes) for (const [name, start, expected] of cases) {
+    const id = `${role} 390 → ${width}×${height}, texto ${text * 100}%, foco em ${name}`;
+    const { context, page, errors } = await openLibrary({ role, width: 390, height: 844, text });
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+    await page.locator(".aws-library-page h1").waitFor();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    assert.ok(await page.evaluate(() => scrollY > 0), `${id}: página rolada`);
+    await page.locator("#library-menu-toggle").focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+    await dialog.waitFor();
+    for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start), true, `${id}: foco inicial`);
+    await page.setViewportSize({ width, height });
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected);
+    // A barra cresce quando os itens voltam e o shell a reposiciona em seguida: mede depois que o layout assenta.
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, `${id}: foco mantido`);
+    const box = await page.evaluate(() => {
+      const rect = document.activeElement.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, height: innerHeight, width: innerWidth };
+    });
+    assert.ok(box.top >= 0 && box.bottom <= box.height && box.left >= 0 && box.right <= box.width, `${id}: ${JSON.stringify(box)}`);
+    // Foco vindo do teclado: o contorno aparece (:focus-visible) e não é recortado por um contêiner com rolagem.
+    assert.equal(await page.evaluate(() => document.activeElement.matches(":focus-visible")), true, `${id}: contorno de foco`);
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.search).get("biblioteca")), "clf-c02/comparador", id);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Comparador que chega depois) mantém o foco na seta e no link da Biblioteca", async () => {
   for (const selector of ["[data-library-main-menu]", '[aria-current="page"]']) {
     const { context, page, errors } = await openLibrary({ role: "instructor" });
@@ -479,3 +526,4 @@ test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Co
     await context.close();
   }
 });
+

@@ -278,6 +278,7 @@ function syncShell() {
   // Se o navegador já compensou (ancoragem de rolagem), a diferença é zero.
   const shift = main ? main.getBoundingClientRect().top - readingTop : 0;
   if (readingTop < 0 && Math.abs(shift) >= 1) scrollBy(0, shift);
+  revealDrawerFocus();
 }
 window.addEventListener("resize", syncShell);
 document.addEventListener("focusin", positionNotice);
@@ -379,7 +380,14 @@ const libraryAreas = [
   { id: "challenges", label: "Desafios", path: () => challengeCatalogPath,
     symbol: libraryNavIcon('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>') },
 ];
-let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null;
+let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null, drawerRevealFocus = null;
+// Item focado depois do fechamento da gaveta por largura: rola só o necessário para aparecer inteiro.
+function revealDrawerFocus() {
+  const target = drawerRevealFocus;
+  if (!target?.isConnected || document.activeElement !== target) return;
+  const rect = target.getBoundingClientRect();
+  if (rect.top < 0 || rect.bottom > innerHeight) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 const changedLibraryPath = () => awsLibraryPath(location.search) !== libraryDrawerPath;
 // Foco dentro da gaveta aberta durante um redesenho (sincronização, carga): volta ao mesmo controle.
 function drawerFocus(dialog, focused) {
@@ -443,7 +451,13 @@ function mountLibraryDrawer() {
       drawerResizeFocus = null;
       if (!selector || !items) return;
       const same = selector !== "[data-library-menu-close]" && items.querySelector(selector);
-      (same || items.querySelector('[aria-current="page"]') || items.querySelector("[data-library-main-menu]"))?.focus({ preventScroll: true });
+      const target = same || items.querySelector('[aria-current="page"]') || items.querySelector("[data-library-main-menu]");
+      target?.focus({ preventScroll: true });
+      // Com a página rolada, a barra lateral no fluxo (data-sidebar="rola") fica fora da área visível. O syncShell que a
+      // devolve ao fluxo roda depois (os itens voltam e a barra cresce), então ele também revela o item, até dois quadros.
+      drawerRevealFocus = target ?? null;
+      revealDrawerFocus();
+      requestAnimationFrame(() => requestAnimationFrame(() => { revealDrawerFocus(); drawerRevealFocus = null; }));
       return;
     }
     if (trigger.isConnected && dialog.returnValue !== "render" && trigger.getClientRects().length) trigger.focus({ preventScroll: true });
