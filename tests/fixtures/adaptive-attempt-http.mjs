@@ -5,6 +5,7 @@ import { questionContent } from "../../frontend/practice-exams/localization.js";
 import { adaptiveCreateCommand, selectAdaptivePreview } from "../../frontend/adaptive-selection.js";
 import { identity, realQuestionFixture } from "./adaptive-selection-integration.mjs";
 import { learningFixture, waitFor } from "./learning-browser.mjs";
+import { editorialReleases } from "./adaptive-editorial-releases.mjs";
 
 const kind = "adaptive-attempt";
 const releaseId = "aaaaaaaaaaaa-bbbbbbbbbbbb";
@@ -42,7 +43,8 @@ async function browserClient(fixture, subject) {
   await waitFor(async () => (await page.locator("#learning-sync-status [role=status]").textContent()) === "Sincronizado");
   async function request(action, value) {
     return page.evaluate(async ({ action, value, subject, kind }) => {
-      const { learning } = await import("/api.js");
+      const app = document.querySelector('script[type="module"][src$="app.js"]');
+      const { learning } = await import(new URL("./api.js", app.src).href);
       const options = { subject };
       try {
         if (action === "list") return { data: await learning.list(kind, value, options) };
@@ -63,11 +65,12 @@ async function browserClient(fixture, subject) {
   return { page, request };
 }
 
-async function archivedSlot(page, record) {
-  return page.evaluate(async ({ data }) => {
-    const { adaptiveManifestHash } = await import("/adaptive-identity.js");
+async function archivedSlot(page, record, index = 0) {
+  return page.evaluate(async ({ data, index }) => {
+    const app = document.querySelector('script[type="module"][src$="app.js"]');
+    const { adaptiveManifestHash } = await import(new URL("./adaptive-identity.js", app.src).href);
     const fields = ["sourceExamId", "bankVersion", "questionId", "editorialRevision"];
-    const [ref] = data.questionRefs;
+    const ref = data.questionRefs[index];
     const { releaseId, sha256 } = ref.editorialAsset;
     const response = await fetch(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, { cache: "no-store" });
     const bytes = await response.arrayBuffer();
@@ -77,14 +80,15 @@ async function archivedSlot(page, record) {
     const question = JSON.parse(new TextDecoder().decode(bytes));
     if (!fields.every((field) => question[field] === ref[field])) return { error: "identity_mismatch" };
     const options = new Map(question.options.map((option) => [option.id, option]));
-    if (options.size !== ref.optionOrder.length || !ref.optionOrder.every((id) => options.has(id))) {
+    if (options.size !== question.options.length || options.size !== ref.optionOrder.length ||
+        !ref.optionOrder.every((id) => options.has(id))) {
       return { error: "options_mismatch" };
     }
     return {
       question: { ...question, options: ref.optionOrder.map((id) => options.get(id)) },
       manifestHash: await adaptiveManifestHash({ ...data, slots: data.questionRefs }),
     };
-  }, record);
+  }, { data: record.data, index });
 }
 
 test("adaptive wire through the real browser API, Lambda and Moto preserves confirmed state", async (t) => {
@@ -157,4 +161,70 @@ test("adaptive wire through the real browser API, Lambda and Moto preserves conf
   assets.set(`/releases/${editorialAsset.releaseId}/learning-editorial/v1/${editorialAsset.sha256}.json`, "{}");
   assert.deepEqual(await archivedSlot(peer.page, result), { error: "asset_unavailable" });
   assert.equal((await peer.request("read", id)).data.record.data.result.correct, 1);
+});
+
+test("rollback N+1 → N reads an unseen bilingual revision and closes it against the cumulative backend", async (t) => {
+  const { releases, registry, previous, current, pointTo, create } = await editorialReleases(t);
+  const fixture = await learningFixture(t, { adaptive: { registry, releases, clock } });
+  const releaseOf = (client) => client.page.locator('meta[name="portal-release"]').getAttribute("content");
+  const author = await browserClient(fixture, "rollback-a");
+  assert.equal(await releaseOf(author), current);
+  const start = create(randomUUID(), randomUUID());
+  const { id } = start;
+  const receipt = (await author.request("mutate", start)).data;
+  assert.equal(receipt.version, 1);
+  const first = mutation(id, "patch", 1, { answers: { 2: ["B"] }, index: 1, flagged: [1] });
+  assert.equal((await author.request("mutate", first)).data.version, 2);
+  const active = (await author.request("read", id)).data.record;
+  assert.equal(active.data.deadline, clock + 90 * 60_000);
+
+  await fixture.control({ adaptiveStartEnabled: false, advance: 30_000 });
+  assert.deepEqual((await author.request("list", null)).data.capabilities, { canStart: false, startGeneration: 2 });
+  pointTo(previous);
+  const reader = await browserClient(fixture, "rollback-a");
+  assert.equal(await releaseOf(reader), previous);
+  const refused = await author.request("mutate", create(randomUUID(), randomUUID()));
+  assert.deepEqual(refused, { status: 409, code: "adaptive_start_suspended" });
+  assert.deepEqual((await reader.request("mutate", start)).data, receipt);
+  const resumed = (await reader.request("read", id)).data.record;
+  assert.deepEqual(resumed, active);
+  assert.equal(resumed.data.questionRefs.length, 10);
+  const firstPath = "/releases/" + current + "/learning-editorial/v1/" +
+    resumed.data.questionRefs[0].editorialAsset.sha256 + ".json";
+  const original = releases.get(firstPath);
+  assert.ok(original);
+  releases.delete(firstPath);
+  assert.deepEqual(await archivedSlot(reader.page, resumed), { error: "asset_unavailable" });
+  assert.deepEqual((await reader.request("read", id)).data.record, active);
+  releases.set(firstPath, original);
+  for (const [index, ref] of resumed.data.questionRefs.entries()) {
+    assert.equal(ref.editorialAsset.releaseId, current);
+    const path = "/learning-editorial/v1/" + ref.editorialAsset.sha256 + ".json";
+    assert.equal(releases.has("/releases/" + previous + path), false);
+    const { question, manifestHash } = await archivedSlot(reader.page, resumed, index);
+    assert.equal(manifestHash, resumed.data.manifestHash);
+    assert.match(question.stem.pt, /^Enunciado n2 /);
+    assert.match(question.stem.en, /^Question n2 /);
+    assert.ok(question.explanation.pt && question.explanation.en);
+    assert.deepEqual(question.options.map(({ id }) => id), start.data.optionOrder[index + 1]);
+    assert.ok(question.options.every(({ pt, en }) => pt && en));
+    assert.ok(!Object.hasOwn(question, "correct"));
+  }
+
+  const update = mutation(id, "patch", 2, { answers: { 1: ["C", "D"] }, contentLanguage: "en" });
+  assert.equal((await reader.request("mutate", update)).data.version, 3);
+  const close = mutation(id, "finalize", 3, {});
+  const terminal = (await reader.request("mutate", close)).data;
+  assert.equal(terminal.version, 4);
+  assert.deepEqual((await author.request("mutate", close)).data, terminal);
+  const { data } = (await reader.request("read", id)).data.record;
+  assert.equal(data.manifestHash, active.data.manifestHash);
+  assert.equal(data.deadline, active.data.deadline);
+  assert.equal(data.status, "completed");
+  assert.equal(data.contentLanguage, "en");
+  assert.deepEqual(data.flagged, [1]);
+  assert.deepEqual(data.answers, { 1: ["C", "D"], 2: ["B"] });
+  assert.equal(data.result.correct, 2);
+  assert.equal(data.result.omitted, 8);
+  assert.equal((await fixture.api("rollback-b", { kind, id })).status, 404);
 });

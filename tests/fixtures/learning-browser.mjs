@@ -77,10 +77,20 @@ export async function learningFixture(t, { enabled = true, adaptive } = {}) {
       return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
         .end(assets.get(url.pathname));
     }
-    const file = resolve(root, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
-    if (!file.startsWith(root + sep)) return res.writeHead(403).end();
-    try { res.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream" }).end(await readFile(file)); }
-    catch { res.writeHead(404).end(); }
+    let file;
+    if (adaptive?.releases) {
+      // Serve only the two fixture manifests. No fallback to dist or external endpoints.
+      file = adaptive.releases.get(url.pathname);
+      if (!file) return res.writeHead(404).end();
+      if (url.pathname.endsWith("/config.json")) return json({ apiUrl: origin, learningSync: enabled });
+    } else {
+      file = resolve(root, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
+      if (!file.startsWith(root + sep)) return res.writeHead(403).end();
+    }
+    try {
+      const bytes = await readFile(file);
+      res.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream" }).end(bytes);
+    } catch { res.writeHead(404).end(); }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   origin = "http://127.0.0.1:" + server.address().port;
