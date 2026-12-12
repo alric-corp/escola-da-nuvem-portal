@@ -151,11 +151,11 @@ test("C1: armazenamento por tipo não usa o desafio de classes do S3, que fica s
   assert.equal(stepOfKind(classes, "challenge").ref, "clf-armazenamento-custos");
 });
 
-test("C2: WAF liga a prática ao filtro de WAF e a comparação de rede continua em Security Group e Network ACL", () => {
+test("C2: WAF liga só a prática ao filtro de WAF; leitura e comparação de rede continua em Security Group e Network ACL", () => {
   const plan = syntheticPlans.find((candidate) => topicOf(candidate, "sg-nacl-waf"));
   const topic = topicOf(plan, "sg-nacl-waf");
   assert.equal(stepOfKind(topic, "compare").ref, "c:security-groups-network-acls");
-  assert.equal(stepOfKind(topic, "read").ref, "s:waf");
+  assert.equal(stepOfKind(topic, "read").ref, "f:seguranca-de-redes"); // fundamento de Security Group e Network ACL fica no estudo
   assert.equal(stepOfKind(topic, "flashcards").ref, "s:waf");
   assert.equal(deck.references["s:waf"].count, 4);
   assert.match(topic.reason, /HTTP/);

@@ -9,7 +9,7 @@ const gap = (code) => ({ code });
 const themes = {
   responsabilidade: { title: "Responsabilidade compartilhada", minutes: 25, read: "f:responsabilidade-compartilhada", compare: null, flash: "f:responsabilidade-compartilhada", challenge: null,
     reason: "Separar o que é da AWS e o que é do cliente evita escolher o controle errado em cenários de segurança." },
-  "sg-nacl-waf": { title: "Security Group, Network ACL e WAF", minutes: 40, read: "s:waf", compare: "c:security-groups-network-acls", flash: "s:waf", challenge: null,
+  "sg-nacl-waf": { title: "Security Group, Network ACL e WAF", minutes: 40, read: "f:seguranca-de-redes", compare: "c:security-groups-network-acls", flash: "s:waf", challenge: null,
     reason: "Security Group e Network ACL filtram o tráfego de rede e o AWS WAF inspeciona requisições HTTP e HTTPS; comparar o nível de atuação de cada um resolve a escolha." },
   identidade: { title: "IAM, Cognito e Identity Center", minutes: 35, read: "f:identidades-e-permissoes", compare: "c:iam-cognito-identity-center", flash: "f:identidades-e-permissoes", challenge: null,
     reason: "Distinguir identidade de equipe, de aplicação e de usuário final define qual serviço atende cada cenário." },
