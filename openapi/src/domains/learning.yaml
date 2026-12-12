@@ -5,7 +5,8 @@ paths:
       summary: Consultar o progresso CLF-C02 da conta autenticada
       description: >
         Consultas usam a partição do sub autenticado. Com id, retorna o registro individual.
-        Sem id, lista registros de um tipo em ordem de chave. Inclui remoções sincronizáveis.
+        Sem id, lista registros de um tipo em ordem de chave. O tipo prescription é somente
+        leitura, exige id current e não aceita listagem nem paginação. Inclui remoções sincronizáveis.
         O cursor é posicional e não representa um snapshot ou um feed de alterações.
       tags: [learning]
       security: [{ PortalJwt: [] }]
@@ -17,7 +18,7 @@ paths:
           name: kind
           required: true
           schema:
-            $ref: ../components/learning.yaml#/LearningKind
+            $ref: ../components/learning.yaml#/LearningReadKind
         - in: query
           name: id
           description: Chave do registro. Mutuamente exclusiva com limit e cursor.
@@ -90,6 +91,62 @@ paths:
             indica mudança no conteúdo de um UUID já utilizado. Outros conflitos incluem
             attempt_closed, attempt_expired, attempt_not_expired, journey_schema_conflict,
             version_limit e review_limit.
+          content:
+            application/json:
+              schema:
+                $ref: ../components/learning.yaml#/LearningError
+        '413':
+          description: Corpo acima do limite de 32768 bytes após decodificação.
+          content:
+            application/json:
+              schema:
+                $ref: ../components/learning.yaml#/LearningError
+        '429': { $ref: ../components/responses.yaml#/TooManyRequests }
+        '500': { $ref: '#/responses/LearningFailure' }
+        '502': { $ref: ../components/responses.yaml#/BadGateway }
+        '503': { $ref: '#/responses/LearningWriteRetry' }
+        '504': { $ref: ../components/responses.yaml#/GatewayTimeout }
+  /learning/clf-c02/prescriptions:
+    post:
+      operationId: prescribeLearningRecovery
+      summary: Gravar a prescrição pedagógica de um aluno (somente grupo admin)
+      description: >
+        Somente o grupo Cognito admin grava, e nunca para o próprio sub. O sub do aluno vem do
+        Owner. A gravação exige o controle operacional de prescrições habilitado (ausente nega).
+        A revisão é expectedVersion + 1. Revogar é gravar nova revisão com topics vazio. O recibo
+        fica fora da partição do aluno. A resposta não contém sub nem autor. O aluno lê a
+        prescrição por GET /learning/clf-c02/progress com kind prescription e id current.
+      tags: [learning]
+      security: [{ PortalJwt: [] }]
+      x-portal-authorization-scopes: [portal/access]
+      x-portal-integration: learning
+      x-portal-backend-operation: learning.write_prescription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/learning.yaml#/LearningPrescriptionCommand
+      responses:
+        '200':
+          description: Recibo persistido, inclusive para replay.
+          content:
+            application/json:
+              schema:
+                $ref: ../components/learning.yaml#/LearningPrescriptionAck
+        '400': { $ref: '#/responses/InvalidLearningRequest' }
+        '401': { $ref: ../components/responses.yaml#/Unauthorized }
+        '403':
+          description: >
+            Sem o grupo admin (forbidden), prescrição para o próprio sub
+            (self_prescription_denied) ou controle de prescrições desabilitado ou ausente
+            (prescriptions_disabled).
+          content:
+            application/json:
+              schema:
+                $ref: ../components/learning.yaml#/LearningError
+        '409':
+          description: version_conflict (inclui currentVersion) ou operation_id_reused.
           content:
             application/json:
               schema:
