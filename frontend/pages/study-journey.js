@@ -6,6 +6,8 @@ import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { studyStartProgressMessage } from "./aws-library.js";
+import { recoveryStepKey, renderRecoveryTrack } from "../recovery-track.js";
+import { resolveStep } from "../recovery-content.js";
 
 const modeLabels = { study: "Modo prática", exam: "Modo exame" };
 const modes = Object.entries(modeLabels);
@@ -73,6 +75,34 @@ function nextActions(certification, actions, { nextReading, library, challenge, 
     ${actions.some(({ kind }) => kind === "difficulty") ?
       `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
   </section>`;
+}
+
+// #165: rotas reais da Jornada para os passos do plano. Passo sem recurso existente não recebe link.
+export function recoveryHref({ kind, ref }) {
+  const hit = resolveStep({ kind, ref });
+  if (!hit) return null;
+  return hit.surface === "practice" ? practiceHref(hit.path) : awsLibraryHref(hit.path);
+}
+
+// Progresso de estudo só de registros existentes (leitura concluída); nada é inferido nem gravado.
+// Flashcards, desafio e treino não têm registro por passo e ficam como não estudados.
+// A evidência de reavaliação fica sem dados até haver tentativa nativa vinculada ao plano.
+// `versions` (ref -> versão atual do conteúdo) é opcional: havendo versão atual, só vale a leitura registrada nessa versão.
+export function recoveryProgress(plan, contents = {}, versions = {}) {
+  const doneSteps = [];
+  for (const topic of plan?.topics ?? []) topic.steps.forEach((step, index) => {
+    const item = ["read", "compare"].includes(step.kind) && step.ref !== null ? contents[step.ref] : null;
+    const current = versions[step.ref];
+    if ((item?.studied || item?.studiedAt) && (!current || item.studiedVersion === current)) doneSteps.push(recoveryStepKey(topic.topicId, index));
+  });
+  return { studyProgress: { doneSteps }, reassessmentEvidence: null };
+}
+
+export function recoveryPanel(plan, { contents, exams, versions }) {
+  if (!plan) return "";
+  const active = exams.active?.find(({ mode }) => mode === "exam");
+  return renderRecoveryTrack({ plan, progress: recoveryProgress(plan, contents, versions), resolveHref: recoveryHref, resolveLabel: ({ kind, ref }) => resolveStep({ kind, ref })?.title ?? null,
+    activeAttempt: active ? { path: active.path } : undefined });
 }
 
 function flashcardPanel(certification, flashcards) {
@@ -491,7 +521,9 @@ export function readingActions({ ref, studied, favorite, available = true, statu
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
-  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, adaptive = false } = {}) {
+  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, adaptive = false,
+  // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
+  recoveryPlan, recoveryContents, recoveryVersions } = {}) {
   const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
@@ -505,6 +537,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
+    ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions })}
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
       expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive }) : ""}

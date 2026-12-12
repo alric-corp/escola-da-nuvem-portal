@@ -650,6 +650,52 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
   await heading(page, "Desafio indisponível").waitFor();
 });
 
+test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e 320 px com texto a 200% no tema escuro", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, scheme: "dark" });
+  const filters = page.getByRole("navigation", { name: "Filtrar desafios" });
+  const count = page.locator(".aws-challenge-filter-count");
+  await page.goto(catalogUrl(prefix));
+  await page.locator(".aws-challenge-catalog").waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.match(await count.textContent(), /^2 desafios\./);
+  assert.equal(await filters.locator('[aria-current="true"]').count(), 1);
+  assert.match(await filters.locator('[aria-current="true"]').textContent(), /^Todos \(2\)/);
+  // Teclado: Enter abre o filtro de domínio; o endereço, o foco e a contagem seguem o filtro.
+  const domain = filters.getByRole("link", { name: /^Tecnologia e serviços da nuvem \(2\)$/ });
+  await tabTo(page, domain);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/biblioteca=clf-c02%2Fdesafios%2Fdominio%2Ftecnologia-servicos$/);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.ok(await page.locator("h1").evaluate((node) => node === document.activeElement));
+  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).count(), 1);
+  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).click();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
+  assert.match(await count.textContent(), /^1 desafio neste filtro\./);
+  await page.locator(".aws-challenge-catalog-card h2", { hasText: storage.title }).waitFor();
+  // Recarregar e voltar preservam o filtro.
+  await page.reload();
+  await page.locator(".aws-challenge-catalog").waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
+  await page.goBack();
+  await page.locator(".aws-challenge-catalog").waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  // Domínio sem desafio: estado vazio com saída.
+  await filters.getByRole("link", { name: /^Segurança e conformidade \(0\)$/ }).click();
+  await page.getByText("Nenhum desafio publicado para este filtro ainda.").waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 0);
+  assert.match(await count.textContent(), /^0 desafios neste filtro\./);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+  assert.ok(overflow);
+  await page.getByRole("link", { name: "Ver todos os desafios" }).click();
+  await page.locator(".aws-challenge-catalog article").first().waitFor();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  // Filtros inexistentes caem na página indisponível, sem desafio algum.
+  for (const route of ["clf-c02/desafios/dominio/outro", "clf-c02/desafios/dominio/tecnologia-servicos/4.1"]) {
+    await page.goto(prefix + new URLSearchParams({ biblioteca: route }));
+    await heading(page, "Página indisponível").waitFor();
+  }
+});
+
 test("exame em andamento suprime recomendações de desafios nos pontos de entrada", async (t) => {
   const [exam] = practiceExamsFor("clf-c02", "easy");
   const model = freshPractice(exam.id);
