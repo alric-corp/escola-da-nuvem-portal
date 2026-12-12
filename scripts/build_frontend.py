@@ -43,6 +43,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-challenges/catalog.js", "data/aws-challenges/registry.js", "data/aws-challenges/storage-costs.js", "data/aws-challenges/application-integration.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
+          "aws-comparisons/transfer-tools.js", "aws-comparisons/transfer-decisions.js",
           "data/aws-library/certifications.js", "data/aws-library/summary.js", "data/aws-library/clf-c02/scope.js",
           "data/aws-library/index.js", "data/aws-library/clf-c02/start-path.js",
           "data/aws-library/clf-c02/categories.js", "data/aws-library/clf-c02/platform.js",
