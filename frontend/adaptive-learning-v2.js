@@ -46,33 +46,119 @@ export function createController({ adapter, certificationId, now = () => Date.no
     } catch { ending = false; set({ notice: messages.finish }); }
   }
 
-  function snapshot(session) {
-    const { answers, flagged, checked, index, lang } = session;
-    return { answers, flagged, checked, index, lang };
+  // ---- Sincronização -------------------------------------------------------------------------------------------------
+  // Cada sessão separa o estado confirmado pelo servidor (`confirmed`, com a versão que o servidor aceitou) da intenção local
+  // (`intent`: o que esta aba mudou e ainda não foi confirmado). A tela mostra confirmado + intenção. Uma gravação parte sempre
+  // do confirmado, então nada que o servidor já confirmou regride, e uma resposta divergente no mesmo slot nunca é publicada
+  // sem resolução (shortcut: sem tela de resolução; a aba mantém a resposta local pendente e a recarga adota a confirmada).
+  const states = new WeakMap();
+  const sorted = (list = []) => [...list].sort();
+  const same = (a = [], b = []) => a.length === b.length && sorted(a).every((value, i) => value === sorted(b)[i]);
+  const confirmedOf = (s) => ({ version: s.version, answers: structuredClone(s.answers ?? {}), flagged: [...(s.flagged ?? [])],
+    checked: [...(s.checked ?? [])], index: s.index, lang: s.lang });
+
+  function stateOf(session) {
+    if (!states.has(session)) states.set(session, { confirmed: confirmedOf(session), intent: { answers: {}, flags: {}, checked: [] }, blocked: false });
+    return states.get(session);
   }
 
-  // Envia sempre o progresso completo. Respostas feitas sem conexão seguem na próxima gravação que o servidor aceitar.
+  function project(session) {
+    const { confirmed, intent } = stateOf(session);
+    const flagged = new Set(confirmed.flagged);
+    for (const [slot, on] of Object.entries(intent.flags)) (on ? flagged.add(Number(slot)) : flagged.delete(Number(slot)));
+    Object.assign(session, {
+      answers: { ...confirmed.answers, ...intent.answers }, flagged: [...flagged].sort((a, b) => a - b),
+      checked: [...new Set([...confirmed.checked, ...intent.checked])], index: intent.index ?? confirmed.index, lang: intent.lang ?? confirmed.lang,
+    });
+  }
+
+  // Slots em que a intenção local difere de uma resposta já confirmada.
+  const divergent = ({ confirmed, intent }) => Object.keys(intent.answers)
+    .filter((slot) => confirmed.answers[slot]?.length && !same(confirmed.answers[slot], intent.answers[slot]));
+
+  // Adota o estado confirmado e descarta da intenção o que ele já contém.
+  function adopt(st, remote) {
+    st.confirmed = confirmedOf(remote);
+    const { intent, confirmed } = st;
+    for (const slot of Object.keys(intent.answers)) {
+      if (same(confirmed.answers[slot] ?? [], intent.answers[slot])) delete intent.answers[slot];
+    }
+    for (const [slot, on] of Object.entries(intent.flags)) if (confirmed.flagged.includes(Number(slot)) === on) delete intent.flags[slot];
+    intent.checked = intent.checked.filter((slot) => !confirmed.checked.includes(slot));
+    if (intent.index === confirmed.index) delete intent.index;
+    if (intent.lang === confirmed.lang) delete intent.lang;
+  }
+
+  // Confirmado + intenção publicável (sem os slots divergentes), no formato completo que o adapter recebe.
+  function outgoing(st) {
+    const { confirmed, intent } = st;
+    const skip = new Set(divergent(st));
+    const answers = { ...confirmed.answers };
+    for (const [slot, values] of Object.entries(intent.answers)) if (!skip.has(slot)) answers[slot] = values;
+    const flagged = new Set(confirmed.flagged);
+    for (const [slot, on] of Object.entries(intent.flags)) (on ? flagged.add(Number(slot)) : flagged.delete(Number(slot)));
+    return { answers, flagged: [...flagged].sort((a, b) => a - b), checked: [...new Set([...confirmed.checked, ...intent.checked])],
+      index: intent.index ?? confirmed.index, lang: intent.lang ?? confirmed.lang };
+  }
+
+  const pendingCount = (st) => Object.keys(st.intent.answers).length + Object.keys(st.intent.flags).length + st.intent.checked.length +
+    Number("index" in st.intent) + Number("lang" in st.intent);
+
+  function settle(session, st, status) {
+    const conflicts = divergent(st).length;
+    const pending = pendingCount(st);
+    session.sync = status === "confirmed" && (conflicts || st.blocked) ? { status: "conflict", pending: Math.max(pending, 1) } : { status, pending };
+    project(session);
+    changed();
+  }
+
+  async function flush(session) {
+    const st = stateOf(session);
+    if (ui.session?.id !== session.id) return;
+    // Sem a leitura canônica depois de um conflito não há versão confiável: nenhuma gravação até reabrir o treino.
+    if (st.blocked) return settle(session, st, "conflict");
+    const sent = outgoing(st);
+    let reply;
+    try { reply = await adapter.patch(session.id, sent, st.confirmed.version); }
+    catch { return settle(session, st, "unavailable"); }
+    if (ui.session?.id !== session.id) return;
+    if (reply.status === "expired") return expire(session.id);
+    if (reply.status === "conflict") {
+      // remoteSession é a leitura do mesmo ID depois do 409; null é leitura que falhou. Adapters antigos devolvem `session`.
+      const remote = "remoteSession" in reply ? reply.remoteSession : reply.session;
+      if (!remote) { st.blocked = true; return settle(session, st, "conflict"); }
+      if (remote.terminal) return open(session.id);
+      // A intenção segue pendente sobre a versão confirmada; a próxima gravação parte dela (sem repetir sobre a versão antiga).
+      adopt(st, remote);
+      return settle(session, st, pendingCount(st) ? "conflict" : "confirmed");
+    }
+    if (reply.status === "saved") {
+      const version = reply.session?.version ?? st.confirmed.version;
+      const sentIntent = st.intent;
+      st.confirmed = confirmedOf({ ...sent, version });
+      // Só sai da intenção o que foi enviado; uma edição feita durante a gravação continua pendente.
+      for (const slot of Object.keys(sentIntent.answers)) if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) delete sentIntent.answers[slot];
+      for (const [slot, on] of Object.entries(sentIntent.flags)) if (sent.flagged.includes(Number(slot)) === on) delete sentIntent.flags[slot];
+      sentIntent.checked = sentIntent.checked.filter((slot) => !sent.checked.includes(slot));
+      if (sentIntent.index === sent.index) delete sentIntent.index;
+      if (sentIntent.lang === sent.lang) delete sentIntent.lang;
+      return settle(session, st, "confirmed");
+    }
+    settle(session, st, ["offline", "unavailable", "pending"].includes(reply.status) ? reply.status : "unavailable");
+  }
+
+  // Registra a intenção na hora e grava em fila: respostas feitas sem conexão seguem na próxima gravação que o servidor aceitar.
   function save() {
     const session = ui.session;
-    session.sync = { status: "pending", pending: (session.sync?.pending ?? 0) + 1 };
+    const st = stateOf(session);
+    session.sync = { status: "pending", pending: Math.max(pendingCount(st), 1) };
+    project(session);
     changed();
-    queue = queue.then(async () => {
-      if (ui.session?.id !== session.id) return;
-      try {
-        const reply = await adapter.patch(session.id, snapshot(session), session.version);
-        if (ui.session?.id !== session.id) return;
-        if (reply.status === "expired") return expire(session.id);
-        if (reply.session) session.version = reply.session.version;
-        session.sync = reply.session?.sync ?? { status: reply.status === "saved" ? "confirmed" : reply.status, pending: 0 };
-        if (["offline", "unavailable", "conflict"].includes(reply.status)) session.sync = { status: reply.status, pending: 1 };
-        changed();
-      } catch {
-        session.sync = { status: "unavailable", pending: 1 };
-        changed();
-      }
-    });
+    queue = queue.then(() => flush(session));
     return queue;
   }
+
+  const intentOf = (session) => stateOf(session).intent;
 
   async function open(id) {
     set({ busy: "resume", notice: "" });
@@ -128,7 +214,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
   const go = (index) => {
     const total = ui.session.total;
     if (index < 0 || index >= total || index === ui.session.index) return;
-    ui.session.index = index;
+    intentOf(ui.session).index = index;
     set({ focus: "adaptive-v2-question-title", confirmFinish: false });
     save();
   };
@@ -142,9 +228,9 @@ export function createController({ adapter, certificationId, now = () => Date.no
         if (field === "count") ui.form.count = Number(value);
         else if (field === "mode") ui.form.mode = value === "exam" ? "exam" : "study";
         else if (field === "minutes") ui.form.minutes = Number(value);
-        else if (field === "lang" && session) { session.lang = value === "en" ? "en" : "pt"; save(); }
+        else if (field === "lang" && session) { intentOf(session).lang = value === "en" ? "en" : "pt"; save(); }
         else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable") {
-          session.answers = { ...session.answers, [session.slots[session.index].slot]: payload.values };
+          intentOf(session).answers[session.slots[session.index].slot] = payload.values;
           save();
         }
         return set({});
@@ -163,15 +249,19 @@ export function createController({ adapter, certificationId, now = () => Date.no
       case "next": return go(session.index + 1);
       case "flag": {
         const slot = session.slots[session.index].slot;
-        session.flagged = session.flagged.includes(slot) ? session.flagged.filter((n) => n !== slot) : [...session.flagged, slot];
+        intentOf(session).flags[slot] = !session.flagged.includes(slot);
         set({ focus: "adaptive-v2-flag" });
         return save();
       }
       case "check": {
         const slot = session.slots[session.index].slot;
         try {
+          await queue; // as respostas pendentes seguem antes da checagem
           const reply = await adapter.check(session.id, slot);
-          if (!session.checked.includes(slot)) session.checked = [...session.checked, slot];
+          const st = stateOf(session);
+          if (reply.session) adopt(st, reply.session);
+          else if (!session.checked.includes(slot)) st.intent.checked.push(slot);
+          project(session);
           return set({ checks: { ...ui.checks, [slot]: reply }, focus: "adaptive-v2-check" });
         } catch { return set({ notice: messages.unavailable }); }
       }

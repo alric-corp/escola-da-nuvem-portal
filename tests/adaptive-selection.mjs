@@ -472,10 +472,10 @@ test("a UI retoma exame multibanco e expira no prazo original; o adapter sintét
   await first.dispatch("next");
   await first.dispatch("flag");
 
-  // A segunda gravação após este conflito está rastreada na #106. Aqui verificamos a rejeição da primeira.
+  // O conflito reconcilia com o estado confirmado (marcação 2 da aba A) e mantém a intenção local (marcação 1) pendente.
   await stale.dispatch("flag");
   assert.equal(stale.ui.session.sync.status, "conflict");
-  assert.deepEqual(stale.ui.session.flagged, [1]);
+  assert.deepEqual(stale.ui.session.flagged, [1, 2]);
   assert.deepEqual((await adapter.read(id)).answers, { 1: choice });
   assert.deepEqual((await adapter.read(id)).flagged, [2]);
 
@@ -523,4 +523,267 @@ test("a UI retoma exame multibanco e expira no prazo original; o adapter sintét
   assert.ok(refsFor(next).every((ref) => !previouslyAssigned.has(identity(ref))));
   assert.deepEqual(completedBankResults(exams[0], history.attempts), original);
   assert.deepEqual(analyticsFor(), input.model.analytics);
+});
+
+// ---- Adapter HTTP (#106) --------------------------------------------------------------------------------------------------
+// O cliente `learning` abaixo modela o contrato do PR #172 em memória: CAS por versão (409 version_conflict), recibo por
+// operationId, GET do mesmo ID, prazo e resultado do servidor. Dados sintéticos; sem rede.
+const { createHttpAdapter } = await import("../frontend/adaptive-ui-adapter.js");
+const { registerAdapter, reset: resetController } = await import("../frontend/adaptive-learning-v2.js");
+const { createHash } = await import("node:crypto");
+const { questionContent } = await import("../frontend/practice-exams/localization.js");
+const releaseId = "aaaaaaaaaaaa-bbbbbbbbbbbb";
+const wire = (status, code) => Object.assign(new Error(code), { status, code });
+
+function contractServer({ input, questions, now }) {
+  const records = new Map();
+  const receipts = new Map();
+  const assets = new Map();
+  const faults = { afterApply: 0, getFails: false, offline: false };
+  const requests = [];
+  const sorted = (list) => [...list].sort();
+  async function create({ data }) {
+    const slots = data.questionRefs.map((ref, index) => {
+      const question = questions.get(identity(ref));
+      const english = questionContent(question, "en");
+      const options = question.options.map(({ id: option, text }) => ({ id: option, pt: text, en: english.options?.[option]?.[0] ?? text }));
+      const asset = JSON.stringify({ ...ref, stem: { pt: question.prompt, en: english.prompt }, options, multi: question.correct.length > 1 });
+      const sha256 = createHash("sha256").update(asset).digest("hex");
+      assets.set(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, asset);
+      return { ...ref, slot: index + 1, optionOrder: options.map(({ id: option }) => option), editorialAsset: { releaseId, sha256 } };
+    });
+    const state = { manifestVersion: 1, gradingVersion: 1, mode: data.mode, timeLimitMinutes: data.timeLimitMinutes,
+      requestedCount: data.requestedCount, effectiveCount: slots.length, selection: data.selection, questionRefs: slots };
+    return { ...state, manifestHash: await adaptiveManifestHash({ ...state, slots }), index: 0, answers: {}, checked: [], flagged: [],
+      checks: {}, timerVisible: true, contentLanguage: "pt-BR", startedAt: now(),
+      deadline: data.timeLimitMinutes === null ? null : now() + data.timeLimitMinutes * 60_000, completedAt: null, timedOut: false, status: "active", result: null };
+  }
+  function close(record, action) {
+    const { data } = record;
+    const parts = { correct: 0, incorrect: 0, partial: 0, omitted: 0 };
+    const slots = data.questionRefs.map((ref) => {
+      const answer = data.answers[ref.slot] ?? [];
+      const correct = questions.get(identity(ref)).correct;
+      const outcome = !answer.length ? "omitted" : sorted(answer).join() === sorted(correct).join() ? "correct"
+        : answer.length < correct.length && answer.every((option) => correct.includes(option)) ? "partial" : "incorrect";
+      parts[outcome]++;
+      return { slot: ref.slot, outcome };
+    });
+    Object.assign(data, { status: action === "expire" ? "expired" : "completed", timedOut: action === "expire",
+      completedAt: action === "expire" ? data.deadline : now(),
+      result: { total: slots.length, answered: parts.correct + parts.incorrect, incomplete: parts.partial + parts.omitted, ...parts,
+        percent: Math.round(100 * parts.correct / slots.length), domains: [], slots } });
+  }
+  const learning = {
+    async list(kind) {
+      requests.push(["list", kind]);
+      if (faults.offline) throw Object.assign(new Error("offline"), { network: true });
+      if (kind === "attempt") return { items: input.reads.traditional.records, nextCursor: null };
+      return { items: [...records.values()].map((record) => structuredClone(record)), nextCursor: null,
+        capabilities: { canStart: true, startGeneration: 1 } };
+    },
+    async get(kind, id) {
+      requests.push(["get", id]);
+      if (faults.offline || faults.getFails) throw Object.assign(new Error("offline"), { network: true });
+      if (!records.has(id)) throw wire(404, "not_found");
+      return { record: structuredClone(records.get(id)) };
+    },
+    async mutate(command) {
+      requests.push([command.action, command.id, command.expectedVersion]);
+      if (faults.offline) throw Object.assign(new Error("offline"), { network: true });
+      const receipt = receipts.get(command.operationId);
+      if (receipt) return receipt;
+      let record = records.get(command.id);
+      if (command.action === "create") {
+        if (record) throw wire(409, "version_conflict");
+        record = { kind: "adaptive-attempt", id: command.id, version: 0, data: await create(command) };
+        records.set(command.id, record);
+      } else {
+        if (!record) throw wire(404, "not_found");
+        if (command.expectedVersion !== record.version) throw wire(409, "version_conflict");
+        if (record.data.status !== "active") throw wire(409, "attempt_closed");
+        if (record.data.deadline !== null && now() >= record.data.deadline && command.action === "patch") throw wire(409, "attempt_expired");
+        if (command.action === "patch") {
+          const { answers, checked, flagged, index, contentLanguage } = command.data;
+          Object.assign(record.data, { ...(answers ? { answers: { ...record.data.answers, ...answers } } : {}),
+            ...(checked ? { checked } : {}), ...(flagged ? { flagged } : {}), ...(index === undefined ? {} : { index }),
+            ...(contentLanguage ? { contentLanguage } : {}) });
+          for (const slot of record.data.checked) {
+            const ref = record.data.questionRefs[slot - 1];
+            record.data.checks[slot] = { correct: sorted(record.data.answers[slot] ?? []).join() === sorted(questions.get(identity(ref)).correct).join() };
+          }
+        } else close(record, command.action);
+      }
+      record.version++;
+      const ack = { operationId: command.operationId, kind: "adaptive-attempt", id: command.id, version: record.version, updatedAt: now(), outcome: "applied" };
+      receipts.set(command.operationId, ack);
+      if (faults.afterApply > 0) { faults.afterApply--; throw wire(502, undefined); }
+      return ack;
+    },
+  };
+  const fetchAsset = async (url) => {
+    const body = assets.get(url);
+    return { ok: body !== undefined, arrayBuffer: async () => new TextEncoder().encode(body).buffer };
+  };
+  return { learning, fetchAsset, records, assets, faults, requests };
+}
+
+async function httpFixture() {
+  const { input, questions } = realQuestionFixture();
+  let stamp = asOf;
+  const now = () => stamp;
+  const server = contractServer({ input, questions, now });
+  const adapterFor = () => createHttpAdapter({
+    learning: server.learning, fetchAsset: server.fetchAsset, ownerId, certificationId, now,
+    selectionInput: async () => ({ model: input.model, catalog: input.catalog }),
+  });
+  return { input, questions, server, now, adapterFor, advance: (ms) => { stamp += ms; } };
+}
+
+// As gravações seguem em fila depois do dispatch; esperar o enfileiramento esvaziar.
+const act = async (tab, name, payload) => { await tab.dispatch(name, payload); await new Promise((resolve) => setTimeout(resolve, 5)); };
+
+async function startHttp(f) {
+  const tab = controller(f.adapterFor(), f.now);
+  await tab.load();
+  await act(tab, "field", { field: "mode", value: "exam" });
+  await act(tab, "preview");
+  await act(tab, "start");
+  return tab;
+}
+
+const patches = (f) => f.server.requests.filter(([action]) => action === "patch");
+
+test("adapter HTTP: passa pela fronteira registerAdapter, inicia com recibo repetido e retoma o mesmo manifesto", async () => {
+  const f = await httpFixture();
+  const adapter = f.adapterFor();
+  registerAdapter(adapter);
+  resetController();
+  assert.throws(() => registerAdapter({ readiness() {} }), TypeError);
+
+  const readiness = await adapter.readiness();
+  assert.deepEqual([readiness.status, readiness.canStart, readiness.startGeneration], ["ready", true, 1]);
+  const preview = await adapter.preview({ count: 10, mode: "exam", timeLimitMinutes: 90 });
+  assert.equal(preview.offer, null);
+  // A resposta do primeiro POST se perde depois de aplicada; o mesmo operationId devolve o recibo sem criar outra tentativa.
+  f.server.faults.afterApply = 1;
+  const options = { mode: "exam", timeLimitMinutes: 90, operationId: "11111111-1111-4111-8111-111111111111" };
+  assert.equal((await adapter.confirm(preview, options)).status, "unavailable");
+  const reply = await adapter.confirm(preview, options);
+  assert.equal(reply.status, "confirmed");
+  assert.equal(f.server.records.size, 1);
+
+  const session = await adapter.read(reply.session.id);
+  assert.equal(session.assetState, "ok");
+  assert.equal(session.deadline, asOf + 90 * 60_000);
+  assert.equal(session.total, 10);
+  assert.ok(new Set(f.server.records.get(session.id).data.questionRefs.map(({ sourceExamId }) => sourceExamId)).size >= 2);
+  assert.ok(session.slots.every(({ stem, options: list }) => stem.pt && list.length >= 4));
+  // Outra conta não encontra o ID: o servidor responde 404 e o adapter devolve null.
+  const foreign = createHttpAdapter({ learning: { ...f.server.learning, get: async () => { throw wire(404, "not_found"); } },
+    fetchAsset: f.server.fetchAsset, ownerId: "other-fixture-learner", certificationId, selectionInput: async () => ({}) });
+  assert.equal(await foreign.read(session.id), null);
+});
+
+test("adapter HTTP: asset adulterado mantém o progresso e bloqueia a questão", async () => {
+  const f = await httpFixture();
+  const tab = await startHttp(f);
+  const { id } = tab.ui.session;
+  const [url, body] = [...f.server.assets][0];
+  f.server.assets.set(url, body.replace("stem", "stem "));
+  const reopened = controller(f.adapterFor(), f.now);
+  await act(reopened, "resume", { id });
+  assert.equal(reopened.ui.session.assetState, "unavailable");
+  assert.equal(reopened.ui.session.slots[0].stem.pt, "");
+  assert.equal(reopened.ui.session.deadline, asOf + 90 * 60_000);
+});
+
+test("duas abas no adapter HTTP: o 409 lê o mesmo ID e a gravação seguinte parte da versão confirmada", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  const staleVersion = b.ui.session.version;
+  const correct = f.questions.get(identity(f.server.records.get(id).data.questionRefs[0])).correct.slice();
+  await act(a, "field", { field: "answer", values: correct });
+  await act(a, "flag");
+  await act(b, "goto", { index: 1 });
+  assert.equal(patches(f).at(-1)[2], staleVersion);
+  assert.equal(b.ui.session.sync.status, "conflict");
+  assert.deepEqual(f.server.records.get(id).data.answers[1], correct);
+  assert.deepEqual(b.ui.session.answers[1], correct, "a aba B passa a mostrar a resposta confirmada");
+
+  await act(b, "field", { field: "lang", value: "en" });
+  const { answers, flagged, contentLanguage, index } = f.server.records.get(id).data;
+  assert.deepEqual([answers[1], flagged, contentLanguage, index], [correct, [1], "en", 1]);
+  assert.equal(b.ui.session.sync.status, "confirmed");
+});
+
+test("adapter HTTP: leitura do mesmo ID indisponível depois do 409 não permite nova gravação até reabrir", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "flag");
+  f.server.faults.getFails = true;
+  await act(b, "goto", { index: 1 });
+  const afterConflict = patches(f).length;
+  await act(b, "field", { field: "lang", value: "en" });
+  await act(b, "flag");
+  assert.equal(patches(f).length, afterConflict, "sem versão confirmada, nenhuma gravação");
+  assert.equal(b.ui.session.sync.status, "conflict");
+  assert.deepEqual(f.server.records.get(id).data.flagged, [1]);
+  // Reabrir lê a versão confirmada e libera as gravações; a intenção antiga é descartada.
+  f.server.faults.getFails = false;
+  await act(b, "resume", { id });
+  assert.equal(b.ui.session.sync.status, "confirmed");
+  await act(b, "goto", { index: 2 });
+  assert.equal(f.server.records.get(id).data.index, 2);
+  assert.deepEqual(f.server.records.get(id).data.flagged, [1]);
+});
+
+test("conflito: offline mantém a intenção, a reconexão reconcilia e a resposta confirmada nunca regride", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const refs = f.server.records.get(id).data.questionRefs;
+  const correct = f.questions.get(identity(refs[0])).correct.slice();
+  const other = f.questions.get(identity(refs[1])).correct.slice();
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+
+  f.server.faults.offline = true;
+  await act(b, "goto", { index: 1 });
+  await act(b, "field", { field: "answer", values: other });
+  assert.equal(b.ui.session.sync.status, "offline");
+  f.server.faults.offline = false;
+  await act(a, "field", { field: "answer", values: correct });
+
+  // Gravações da aba B com a aba A à frente: a resposta confirmada do slot 1 nunca sai do servidor.
+  for (const [name, payload] of [["flag"], ["field", { field: "lang", value: "en" }], ["goto", { index: 0 }], ["flag"]]) {
+    await act(b, name, payload);
+    assert.deepEqual(f.server.records.get(id).data.answers[1], correct);
+  }
+  assert.deepEqual(f.server.records.get(id).data.answers[2], other, "a intenção offline foi publicada depois da reconciliação");
+  assert.equal(b.ui.session.sync.status, "confirmed");
+});
+
+test("conflito: prazo vencido encerra no prazo original e resposta atrasada de outra sessão é ignorada", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  const writing = b.dispatch("flag");
+  b.ui.session = null; // troca de conta no meio da gravação
+  await writing;
+  assert.equal(b.ui.session, null);
+
+  f.advance(90 * 60_000);
+  await act(a, "flag");
+  assert.equal(a.ui.stage, "result", "o servidor encerrou no prazo original");
+  assert.equal(a.ui.result.practicedAt, asOf + 90 * 60_000);
+  assert.equal(f.server.records.get(id).data.status, "expired");
 });
