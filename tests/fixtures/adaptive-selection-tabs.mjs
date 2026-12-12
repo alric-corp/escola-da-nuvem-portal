@@ -232,3 +232,47 @@ test("#106 · uma resposta verificada na prática não pode ganhar uma alternati
   assert.deepEqual({ visible: await chosen(page), correct: await correct.isVisible() },
     { visible: remote.answers[2], correct: true });
 });
+
+test("#106 · edição durante Verificar não troca a alternativa exibida com o feedback anterior", async (t) => {
+  const { fixture, read } = await session(t, "study");
+  const page = await resume(fixture);
+  await page.locator("#adaptive-v2-slot-2").click();
+  await settled(page);
+  await page.locator("#adaptive-v2-opt-B").click();
+  await settled(page);
+  assert.deepEqual((await read()).answers, { 2: ["B"] });
+
+  // O servidor confirma a verificação de B antes de entregar o primeiro recibo ao navegador.
+  let checkStatus;
+  const allowResponse = Promise.withResolvers();
+  await page.route("**/learning/clf-c02/progress", async (route) => {
+    const request = route.request();
+    const command = request.method() === "POST" ? request.postDataJSON() : null;
+    if (checkStatus || command?.action !== "patch" || !command.data.checked?.includes(2)) return route.continue();
+    const response = await route.fetch();
+    checkStatus = response.status();
+    await allowResponse.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.locator("#adaptive-v2-check").click();
+    assert.equal(await waitFor(() => checkStatus), 200);
+    assert.deepEqual((await read()).checked, [2]);
+    const other = page.locator("#adaptive-v2-opt-A");
+    if (await other.isEnabled()) {
+      await other.focus();
+      await page.keyboard.press("Space");
+      await settled(page);
+    }
+  } finally {
+    allowResponse.resolve();
+  }
+  await page.locator(".adaptive-v2-feedback, .adaptive-v2-warning, fieldset.adaptive-v2-question[disabled]").first().waitFor();
+  const remote = await read();
+  const locked = await page.locator("#adaptive-v2-opt-A").isDisabled();
+  const feedback = await page.locator(".adaptive-v2-feedback").isVisible();
+  assert.deepEqual(remote.checked, [2]);
+  assert.deepEqual(remote.answers[2], ["B"]);
+  if (locked || feedback) assert.deepEqual(await chosen(page), remote.answers[2],
+    "A resposta bloqueada ou explicada precisa coincidir com a que o servidor verificou.");
+});
