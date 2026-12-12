@@ -991,3 +991,106 @@ test("prática: questão verificada não aceita outra alternativa e o feedback c
   assert.deepEqual(f.server.records.get(id).data.answers[1], correctFor(f, ref));
   assert.match(s.html(), /<fieldset class="adaptive-v2-question" disabled>/);
 });
+
+// ---- Reteste #176 em 7f6fc8e9 (Codex OP 1 7648210621, OP 5 7647990701, OP 3 7647897915/7648630072) --------------------
+test("A1: alteração fora da questão aberta invalida a confirmação, abre a questão alterada e só depois conclui", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[1];
+  const [b, other] = wrongFor(f, ref);
+  await act(a, "goto", { index: 1 });
+  await act(a, "field", { field: "answer", values: [b] });
+  await act(a, "goto", { index: 0 });
+  await act(a, "finish");
+  const record = f.server.records.get(id);
+  await f.server.learning.mutate({ kind: "adaptive-attempt", id, action: "patch", operationId: "44444444-4444-4444-8444-444444444444",
+    expectedVersion: record.version, data: { answers: { 2: [other] } } });
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.equal(a.ui.confirmFinish, false);
+  assert.equal(a.ui.session.index, 1, "a questão alterada é aberta");
+  assert.match(a.ui.notice, /questão 2 foi alterada em outra sessão/);
+  assert.match(a.html(), /id="adaptive-v2-slot-2" aria-current="step"/);
+  assert.deepEqual(a.ui.session.answers[2], [other]);
+  assert.doesNotMatch(a.html(), /adaptive-v2-finish-confirm/, "sem nova decisão não há botão de confirmar");
+  await act(a, "finish");
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+  assert.deepEqual(f.server.records.get(id).data.answers, { 2: [other] });
+  assert.equal(f.server.records.get(id).data.deadline, asOf + 90 * 60_000);
+});
+
+test("A1: questão alterada antes de abrir a confirmação aparece no diálogo e na navegação até ser aberta", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[3];
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "goto", { index: 3 });
+  await act(a, "field", { field: "answer", values: correctFor(f, ref) });
+  await act(b, "goto", { index: 1 });
+  assert.equal(b.ui.session.index, 1);
+  assert.deepEqual(b.ui.changed, [4]);
+  assert.match(b.html(), /Questão 4, [^"]*alterada em outra sessão, revisar/);
+  await act(b, "finish");
+  assert.match(b.html(), /1 questão foi alterada em outra sessão desde que você a viu: questão 4/);
+  await act(b, "goto", { index: 3 });
+  assert.deepEqual(b.ui.changed, []);
+  assert.doesNotMatch(b.html(), /alterada em outra sessão/);
+});
+
+test("A2: durante Verificar a questão fica fechada e a resposta exibida é a verificada pelo servidor", async () => {
+  const f = await httpFixture();
+  const s = controller(f.adapterFor(), f.now);
+  await s.load();
+  await s.dispatch("preview");
+  await s.dispatch("start");
+  const { id } = s.ui.session;
+  const ref = slotRefs(f, id)[1];
+  await act(s, "goto", { index: 1 });
+  await act(s, "field", { field: "answer", values: correctFor(f, ref) });
+  const original = f.server.learning.mutate;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  f.server.learning.mutate = async (command) => {
+    const ack = await original(command);
+    if (command.data?.checked) await held;
+    return ack;
+  };
+  const checking = s.dispatch("check");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(f.server.records.get(id).data.checked, [2]);
+  assert.match(s.html(), /<fieldset class="adaptive-v2-question" disabled>/);
+  await s.dispatch("field", { field: "answer", values: [wrongFor(f, ref)[0]] });
+  release();
+  await checking;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(s.ui.session.answers[2], correctFor(f, ref));
+  assert.equal(s.ui.checks[2].correct, true);
+  assert.deepEqual(f.server.records.get(id).data.answers[2], correctFor(f, ref));
+  assert.equal(s.ui.session.sync.status, "confirmed");
+});
+
+test("A2: intenção de outra aba numa questão que o servidor já verificou é descartada e a sessão segue utilizável", async () => {
+  const f = await httpFixture();
+  const s = controller(f.adapterFor(), f.now);
+  await s.load();
+  await s.dispatch("preview");
+  await s.dispatch("start");
+  const { id } = s.ui.session;
+  const ref = slotRefs(f, id)[0];
+  await act(s, "field", { field: "answer", values: correctFor(f, ref) });
+  const other = controller(f.adapterFor(), f.now);
+  await act(other, "resume", { id });
+  await act(s, "check");
+  await act(other, "field", { field: "answer", values: [wrongFor(f, ref)[0]] });
+  assert.deepEqual(other.ui.session.answers[1], correctFor(f, ref), "mostra a resposta verificada");
+  assert.equal(other.ui.session.sync.status, "confirmed");
+  assert.match(other.html(), /<fieldset class="adaptive-v2-question" disabled>/);
+  await act(other, "finish");
+  await act(other, "finish-confirm");
+  assert.equal(other.ui.stage, "result");
+  assert.equal(other.ui.result.correct, 1);
+});

@@ -100,12 +100,13 @@ function previewStage(ui) {
     <p class="adaptive-v2-links">${action("start", ui.busy === "start" ? "Iniciando…" : "Iniciar treino", { id: "adaptive-v2-start", primary: true, disabled: ui.busy === "start" })}${back}</p>`;
 }
 
-function slotButtons(session) {
+function slotButtons(session, changed = []) {
   return `<ol class="adaptive-v2-slots" aria-label="Questões do treino">${session.slots.map(({ slot }, index) => {
-    const state = [index === session.index ? "atual" : "", slotAnswered(session, slot) ? "respondida" : "sem resposta", session.flagged.includes(slot) ? "marcada" : ""].filter(Boolean).join(", ");
+    const state = [index === session.index ? "atual" : "", slotAnswered(session, slot) ? "respondida" : "sem resposta", session.flagged.includes(slot) ? "marcada" : "",
+      changed.includes(slot) ? "alterada em outra sessão, revisar" : ""].filter(Boolean).join(", ");
     return `<li><button type="button" class="adaptive-v2-slot" data-adaptive-action="goto" data-adaptive-slot-index="${index}"
       id="adaptive-v2-slot-${slot}"${index === session.index ? ' aria-current="step"' : ""} aria-label="Questão ${slot}, ${e(state)}"
-      data-state="${slotAnswered(session, slot) ? "answered" : "empty"}${session.flagged.includes(slot) ? " flagged" : ""}">${slot}</button></li>`;
+      data-state="${slotAnswered(session, slot) ? "answered" : "empty"}${session.flagged.includes(slot) ? " flagged" : ""}${changed.includes(slot) ? " changed" : ""}">${slot}</button></li>`;
   }).join("")}</ol>`;
 }
 
@@ -114,7 +115,8 @@ function question(ui) {
   const item = session.slots[session.index];
   const lang = session.lang === "en" ? "en" : "pt";
   // Questão já verificada na prática fica fechada: o feedback vale para a alternativa confirmada.
-  const blocked = session.assetState === "unavailable" || session.terminal || (session.mode === "study" && session.checked.includes(item.slot));
+  const blocked = session.assetState === "unavailable" || session.terminal || ui.checking === item.slot ||
+    (session.mode === "study" && session.checked.includes(item.slot));
   if (session.assetState === "unavailable") {
     return `<div class="adaptive-v2-empty" role="alert"><p>O conteúdo exato desta questão não está disponível nesta versão do portal. A edição visual está bloqueada.</p>
       <p>Suas respostas confirmadas foram mantidas. Você pode concluir o treino com elas. O prazo original continua valendo.</p></div>`;
@@ -145,7 +147,7 @@ function sessionStage(ui) {
       <h3 id="${stageTitleId}" tabindex="-1">Treino personalizado · ${e(modeLabels[session.mode])}</h3>
       <p>Questão ${session.index + 1} de ${session.total}${exam && left !== null ? ` · Tempo restante: <time data-adaptive-timer role="timer" aria-live="off">${clock(left)}</time>` : ""}</p>
     </header>
-    ${slotButtons(session)}
+    ${slotButtons(session, ui.changed ?? [])}
     <div class="study-journey-field adaptive-v2-lang"><label for="adaptive-v2-lang">Idioma do conteúdo</label>
       <select id="adaptive-v2-lang" data-adaptive-field="lang"><option value="pt"${session.lang !== "en" ? " selected" : ""}>Português</option><option value="en"${session.lang === "en" ? " selected" : ""}>English</option></select></div>
     ${question(ui)}
@@ -153,12 +155,13 @@ function sessionStage(ui) {
       ${action("prev", "Anterior", { id: "adaptive-v2-prev", disabled: session.index === 0 })}
       ${action("next", "Próxima", { id: "adaptive-v2-next", disabled: session.index === session.total - 1 })}
       ${session.assetState === "unavailable" ? "" : action("flag", flagged ? "Remover marcação" : "Marcar para revisão", { id: "adaptive-v2-flag", extra: ` aria-pressed="${flagged}"` })}
-      ${!exam && session.assetState !== "unavailable" ? action("check", "Verificar resposta", { id: "adaptive-v2-check" }) : ""}
+      ${!exam && session.assetState !== "unavailable" ? action("check", ui.checking ? "Verificando…" : "Verificar resposta", { id: "adaptive-v2-check", disabled: Boolean(ui.checking) }) : ""}
       ${action("finish", "Concluir treino", { id: "adaptive-v2-finish", primary: true })}
     </div>
     ${ui.confirmFinish ? `<div class="adaptive-v2-confirm" role="group" aria-labelledby="adaptive-v2-confirm-title">
       <p id="adaptive-v2-confirm-title" tabindex="-1">${missing ? `${e(plural(missing, "questão está sem resposta", "questões estão sem resposta"))}. Concluir mesmo assim?` : "Concluir o treino agora?"}
-        ${exam ? " Depois de concluir, não é possível alterar as respostas." : ""}</p>
+        ${exam ? " Depois de concluir, não é possível alterar as respostas." : ""}
+        ${ui.changed?.length ? ` ${e(plural(ui.changed.length, "questão foi alterada", "questões foram alteradas"))} em outra sessão desde que você a viu: ${e(ui.changed.map((slot) => `questão ${slot}`).join(", "))}.` : ""}</p>
       ${action("finish-confirm", "Confirmar e concluir", { id: "adaptive-v2-finish-confirm", primary: true })}${action("finish-cancel", "Voltar ao treino")}</div>` : ""}
     <p class="study-journey-note" role="status" data-adaptive-sync="${e(session.sync.status)}">${e(syncLabel(session.sync.status))}</p>
     ${ui.notice ? `<p class="adaptive-v2-warning" role="status">${e(ui.notice)}</p>` : ""}`;

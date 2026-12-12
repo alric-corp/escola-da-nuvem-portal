@@ -24,7 +24,7 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `op-${Date.now()}-${Mat
 
 export function createController({ adapter, certificationId, now = () => Date.now(), changed = () => {} }) {
   const ui = { certificationId, stage: "idle", readiness: null, form: { ...defaultForm }, expanded: false, preview: null, busy: null,
-    notice: "", session: null, result: null, checks: {}, confirmFinish: false, focus: "", now: now(), operationId: "" };
+    notice: "", session: null, result: null, checks: {}, confirmFinish: false, changed: [], checking: null, finishBasis: null, focus: "", now: now(), operationId: "" };
   const set = (patch) => { Object.assign(ui, patch, { now: now() }); changed(); };
   let queue = Promise.resolve();
   let ending = false;
@@ -83,15 +83,30 @@ export function createController({ adapter, certificationId, now = () => Date.no
 
   // Adota o estado confirmado e descarta da intenção o que ele já contém.
   function adopt(st, remote) {
+    const before = st.confirmed;
     st.confirmed = confirmedOf(remote);
     prune(st);
+    // Respostas ou marcações que outra sessão mudou fora da questão que fica aberta são identificadas até a pessoa abri-la.
+    const open = ui.session?.slots[st.intent.index ?? st.confirmed.index]?.slot;
+    for (const slot of changedSlots(before, st.confirmed)) if (slot !== open && !ui.changed.includes(slot)) ui.changed = [...ui.changed, slot].sort((a, b) => a - b);
+  }
+
+  // Slots cuja resposta ou marcação difere entre dois estados ({ answers, flagged }).
+  function changedSlots(a, b) {
+    const slots = new Set([...Object.keys(a.answers), ...Object.keys(b.answers)].map(Number));
+    for (const slot of [...a.flagged, ...b.flagged]) slots.add(slot);
+    return [...slots].filter((slot) => !same(a.answers[slot] ?? [], b.answers[slot] ?? []) ||
+      a.flagged.includes(slot) !== b.flagged.includes(slot)).sort((x, y) => x - y);
   }
 
   // Descarta da intenção o que o estado confirmado já contém (inclusive uma escolha manual que passou a concordar com ele).
   function prune(st) {
     const { intent, confirmed } = st;
     for (const slot of Object.keys(intent.answers)) {
-      if (same(confirmed.answers[slot] ?? [], intent.answers[slot])) { delete intent.answers[slot]; delete intent.seen[slot]; }
+      // Questão já verificada pelo servidor (prática) não aceita outra resposta: a intenção é inviável e sai.
+      if (same(confirmed.answers[slot] ?? [], intent.answers[slot]) || confirmed.checked.includes(Number(slot))) {
+        delete intent.answers[slot]; delete intent.seen[slot];
+      }
     }
     for (const [slot, on] of Object.entries(intent.flags)) if (confirmed.flagged.includes(Number(slot)) === on) delete intent.flags[slot];
     intent.checked = intent.checked.filter((slot) => !confirmed.checked.includes(slot));
@@ -188,7 +203,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
       if (session.terminal) return showResult((await adapter.finalize(id)).result);
       const left = remaining(session, now());
       if (left !== null && left <= 0) return expire(id);
-      set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
+      set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, changed: [], checking: null, focus: "adaptive-v2-question-title" });
     } catch { set({ busy: null, notice: messages.read }); }
   }
 
@@ -228,8 +243,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
     return ui.session?.id === session.id && !st.blocked && !divergent(st).length && !pendingCount(st);
   }
 
-  const displayed = (session) => JSON.stringify([Object.entries(session.answers).filter(([, v]) => v?.length)
-    .map(([slot, v]) => [slot, [...v].sort()]).sort(), session.flagged]);
+  const displayed = (session) => ({ answers: Object.fromEntries(Object.entries(session.answers).filter(([, v]) => v?.length)),
+    flagged: [...session.flagged] });
 
   async function finish() {
     const session = ui.session;
@@ -239,23 +254,47 @@ export function createController({ adapter, certificationId, now = () => Date.no
       // A confirmação vale para as respostas exibidas quando a pessoa abriu a confirmação, na versão que as confirmou.
       const shown = ui.finishBasis ?? displayed(session);
       if (!(await confirmIntent(session))) return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
-      const changedSince = () => set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
-      if (displayed(session) !== shown) return changedSince();
-      const reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
+      // Conteúdo mudou depois de a pessoa abrir a confirmação: ela deixa de valer e a primeira questão alterada é aberta.
+      const review = () => {
+        const slots = changedSlots(shown, displayed(session));
+        if (!slots.length) return false;
+        const open = session.slots[session.index].slot;
+        // Mudança só na questão aberta: a pessoa a vê na tela, e a confirmação reaberta pede uma nova decisão.
+        if (slots.every((slot) => slot === open)) {
+          set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
+          return true;
+        }
+        const index = session.slots.findIndex(({ slot }) => slot === slots[0]);
+        set({ busy: null, confirmFinish: false, finishBasis: null, notice: changedNotice(slots), focus: "adaptive-v2-question-title" });
+        if (index !== session.index) go(index);
+        ui.changed = ui.changed.filter((slot) => slot !== slots[0]).concat(slots.slice(1).filter((slot) => !ui.changed.includes(slot)));
+        changed();
+        return true;
+      };
+      if (review()) return;
+      let reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
       if (reply.status === "changed") {
         if (reply.session) adopt(stateOf(session), reply.session);
         project(session);
-        return changedSince();
+        if (review()) return;
+        // Só mudou o que a conclusão não apresenta (posição, idioma): conclui a mesma apresentação na versão nova.
+        reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
+        if (reply.status === "changed") return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
       }
       if (reply.status !== "completed") return set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" });
       await showResult(reply.result);
     } catch { set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" }); }
   }
 
+  const changedNotice = (slots) => `${slots.length > 1 ? `As questões ${slots.join(", ")} foram alteradas` : `A questão ${slots[0]} foi alterada`} em outra sessão. ` +
+    "A confirmação anterior não vale mais. Confira a resposta e conclua de novo.";
+
   const go = (index) => {
     const total = ui.session.total;
     if (index < 0 || index >= total || index === ui.session.index) return;
     intentOf(ui.session).index = index;
+    const slot = ui.session.slots[index].slot;
+    ui.changed = ui.changed.filter((n) => n !== slot);
     set({ focus: "adaptive-v2-question-title", confirmFinish: false });
     save();
   };
@@ -271,6 +310,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
         else if (field === "minutes") ui.form.minutes = Number(value);
         else if (field === "lang" && session) { intentOf(session).lang = value === "en" ? "en" : "pt"; save(); }
         else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable" &&
+          ui.checking !== session.slots[session.index].slot &&
           !(session.mode === "study" && session.checked.includes(session.slots[session.index].slot))) {
           const { intent, confirmed } = stateOf(session);
           const slot = session.slots[session.index].slot;
@@ -300,6 +340,9 @@ export function createController({ adapter, certificationId, now = () => Date.no
       }
       case "check": {
         const slot = session.slots[session.index].slot;
+        if (ui.checking) return undefined;
+        // Durante a verificação a questão fica fechada: o feedback e a resposta exibida vêm do mesmo estado do servidor.
+        set({ checking: slot });
         try {
           // O feedback só vale para a resposta que a pessoa vê e que o servidor confirmou, na mesma versão.
           if (!(await confirmIntent(session)) || ui.session?.id !== session.id || !session.answers[slot]?.length) {
@@ -317,6 +360,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
           project(session);
           return set({ checks: { ...ui.checks, [slot]: reply }, focus: "adaptive-v2-check" });
         } catch { return set({ notice: messages.unavailable }); }
+        finally { if (ui.checking === slot) set({ checking: null }); }
       }
       case "finish": return set({ confirmFinish: true, finishBasis: displayed(session), focus: "adaptive-v2-confirm-title" });
       case "finish-cancel": return set({ confirmFinish: false, focus: "adaptive-v2-finish" });
