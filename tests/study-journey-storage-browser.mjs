@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { leaveLibrary } from "./fixtures/student-navigation.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -151,6 +152,7 @@ test("Bloqueio da gravação mantém marcações durante a sessão e avisa que f
   await mark(page, "studied", false).waitFor();
   await mark(page, "studied").click();
   await mark(page, "studied", true).waitFor();
+  await leaveLibrary(page);
   await page.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
   await pageTitle(page).waitFor();
   await page.getByText(/O armazenamento da jornada está indisponível/).waitFor();
