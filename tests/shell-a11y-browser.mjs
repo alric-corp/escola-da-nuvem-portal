@@ -616,6 +616,11 @@ test("A11 (#164): com texto a 200%, as áreas da Biblioteca ficam inteiras, sem 
         await page.getByRole("dialog", { name: "Menu da Biblioteca" }).waitFor();
       }
       const scope = mobile ? "#library-navigation" : ".sidebar";
+      // O módulo da área chega depois e redesenha a página: mede só com o menu contextual montado e com layout.
+      await page.waitForFunction((selector) => {
+        const nodes = document.querySelectorAll(`${selector} [data-library-items] :is(a, button)`);
+        return nodes.length === 6 && [...nodes].every((node) => node.getBoundingClientRect().height > 0);
+      }, scope);
       assert.deepEqual(await page.evaluate(split, scope), [], `${label(o)}: palavras partidas`);
       const items = await page.locator(`${scope} [data-library-items] :is(a, button)`).evaluateAll((nodes) => nodes.map((node) => {
         const rect = node.getBoundingClientRect();
