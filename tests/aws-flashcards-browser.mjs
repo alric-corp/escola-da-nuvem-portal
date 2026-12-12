@@ -349,6 +349,36 @@ test("Vínculos de serviço, fundamento e comparação filtram a fila sem inici�
   assert.equal((await reviewRecords(page)).length, 0);
 });
 
+// #115 (Codex OP 5 e OP 1, 7656849685): com o aviso de "Ajustar o tamanho da sessão" aberto a 320 px e raiz em 32 px,
+// "reaprendizagem" e "reapresentações" quebravam no meio. A fonte e a fila não mudam; o texto fica inteiro nos dois temas.
+test("aviso aberto do tamanho da sessão sem palavras partidas a 320 px com texto a 200%, em Claro e Escuro", async (t) => {
+  for (const colorScheme of ["light", "dark"]) {
+    const { page } = await open(t, { width: 320, height: 844, zoom: 2, colorScheme });
+    await page.goto(libraryUrl("clf-c02/flashcards"));
+    await page.locator("#flashcard-size-toggle").click();
+    const note = page.locator(".flashcards-size[open] .flashcards-note");
+    await note.waitFor();
+    const result = await note.evaluate((element) => {
+      const words = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const match of node.data.matchAll(/[^\s\-/]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if (new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size > 1) words.push(match[0]);
+        }
+      }
+      return { words, root: getComputedStyle(document.documentElement).fontSize, font: parseFloat(getComputedStyle(element).fontSize),
+        scroll: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert.equal(result.root, "32px", colorScheme);
+    assert.ok(result.font >= 28, `${colorScheme}: fonte do aviso preservada (${result.font}px)`);
+    assert.deepEqual(result.words, [], `${colorScheme}: palavras partidas`);
+    assert.equal(result.scroll, 0, `${colorScheme}: rolagem horizontal`);
+  }
+});
+
 test("o ícone da ficha de serviço aparece somente na resposta do Flashcard", async (t) => {
   const { page } = await open(t);
   await page.goto(libraryUrl(home + "/relacionados/s:ec2"));
