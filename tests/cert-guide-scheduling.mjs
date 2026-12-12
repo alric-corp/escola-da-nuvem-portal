@@ -44,7 +44,7 @@ test("a comparação diferencia estrutura, horários, supervisão e identificaç
 
 test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do benefício AWS", () => {
   const blocks = section("agendamento").blocks;
-  assert.match(blocks[0].text, /teste do sistema primeiro.*acomodação.*antes de agendar/);
+  assert.match(blocks[0].text, /recomendamos.*teste do sistema antes de reservar.*acomodações antes de agendar/);
   const flow = blocks.find(({ type }) => type === "steps").items.map(({ text }) => text);
   assert.match(flow[0], /AWS Builder ID.*AWS Certification Account/);
   assert.match(flow[1], /CLF-C02.*Pearson VUE/);
@@ -80,7 +80,10 @@ test("o checklist OnVUE diferencia requisitos, confirmação e recomendações s
   assert.match(checklist.disclaimer, /admissão depende.*Pearson VUE.*aprovação depende.*resultado/);
   assert.deepEqual(new Set(checklist.items.map(({ level }) => level)), new Set(["required", "confirm", "recommended"]));
   assert.equal(new Set(checklist.items.map(({ id }) => id)).size, checklist.items.length);
-  assert.match(checkItem("teste-de-sistema").text, /mesmo computador e a mesma rede/);
+  const systemTest = checkItem("teste-de-sistema");
+  assert.equal(systemTest.level, "required");
+  assert.match(systemTest.text, /antes do dia da prova.*mesmo computador e a mesma rede/);
+  assert.doesNotMatch(systemTest.text, /antes (?:de agendar|de reservar|da inscrição)/);
   assert.match(checkItem("computador").text, /Windows 10 ou macOS 14.*Confirme a versão/);
   assert.match(checkItem("tela").text, /única tela/);
   assert.match(checkItem("audio-e-video").text, /câmera, microfone e alto-falante/);

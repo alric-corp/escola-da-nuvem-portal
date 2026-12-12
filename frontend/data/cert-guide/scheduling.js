@@ -54,7 +54,7 @@ export const scheduling = {
       blocks: [
         {
           type: "callout", tone: "info", title: "Antes de reservar",
-          text: "Se pretende fazer a prova online, faça o teste do sistema primeiro. Se precisar de acomodação, solicite-a antes de agendar.",
+          text: "Para saber se o OnVUE atende às suas necessidades, recomendamos fazer o teste do sistema antes de reservar. Solicite acomodações antes de agendar.",
           sourceIds: ["onvue-aws", "aws-agendamento"],
         },
         {
@@ -139,7 +139,7 @@ export const scheduling = {
       id: "checklist-onvue", type: "checklist", title: "Conferência de preparação",
       disclaimer: "Use as marcações para se organizar nesta tela. A admissão depende da verificação da Pearson VUE e a aprovação depende do resultado da prova.",
       items: [
-        { id: "teste-de-sistema", text: "Execute e passe no teste de sistema antes de agendar. Use o mesmo computador e a mesma rede que usará na prova.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
+        { id: "teste-de-sistema", text: "Execute e passe no teste de sistema antes do dia da prova. Use o mesmo computador e a mesma rede que usará no exame.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
         { id: "computador", text: "Na revisão, o OnVUE exigia Windows 10 ou macOS 14 ou versões mais recentes. Confirme a versão aceita e a capacidade de fechar os outros aplicativos. Use um computador físico.", level: "required", sourceIds: ["onvue-requisitos"] },
         { id: "tela", text: "Use uma única tela. Desconecte monitores adicionais.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
         { id: "audio-e-video", text: "Teste câmera, microfone e alto-falante. Consulte a Pearson VUE antes de usar fone ou acessório que exija exceção.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
