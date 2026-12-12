@@ -466,6 +466,32 @@ test("S12b (#164): a gaveta fechada por mudança de largura leva o foco ao mesmo
 
 // Reteste do QA-164-01: com a página rolada e o texto a 200%, o item que recebe o foco depois do fechamento por largura
 // fica inteiro dentro da área visível (a barra lateral pode estar no fluxo da página, e não fixa).
+// Ordem de eventos variável na mudança de largura: o navegador pode tirar o foco da gaveta (o item deixa de ser exibido)
+// antes de o shell fechá-la. O destino é o último item focado na gaveta, e não o corpo da página.
+test("S12d (#164): se o foco sai da gaveta antes do fechamento por largura, o último item focado nela recebe o foco", async () => {
+  for (const role of ["student", "instructor"]) for (const [name, start, expected] of [
+    ["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
+    ["Voltar ao menu principal", "[data-library-main-menu]", "[data-library-main-menu]"]]) {
+    const id = `${role}, foco em ${name}`;
+    const { context, page, errors } = await openLibrary({ role, width: 390, height: 800 });
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+    await page.locator(".aws-library-page h1").waitFor();
+    await page.locator("#library-menu-toggle").focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+    await dialog.waitFor();
+    for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
+    await page.evaluate(() => document.activeElement.blur());
+    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, `${id}: foco fora da gaveta`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, id);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro na área visível, com a página rolada e texto ampliado", async () => {
   const cases = [["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
     ["Desafios", '[data-aws-library-path="clf-c02/desafios"]', '[data-aws-library-path="clf-c02/desafios"]'],

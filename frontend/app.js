@@ -248,7 +248,8 @@ function syncShell() {
     // mesmo item na barra lateral (ou à área ativa), e não ao corpo da página.
     const drawer = $("#library-navigation");
     if (drawer?.open) {
-      drawerResizeFocus = drawer.contains(document.activeElement) ? drawerFocus(drawer, document.activeElement) : null;
+      // Se o navegador já tirou o foco da gaveta (elemento deixou de ser exibido na nova largura), vale o último foco nela.
+      drawerResizeFocus = drawer.contains(document.activeElement) ? drawerFocus(drawer, document.activeElement) : drawerLastFocus;
       drawer.close("resize");
     }
   }
@@ -380,7 +381,7 @@ const libraryAreas = [
   { id: "challenges", label: "Desafios", path: () => challengeCatalogPath,
     symbol: libraryNavIcon('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>') },
 ];
-let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null, drawerRevealFocus = null;
+let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null, drawerRevealFocus = null, drawerLastFocus = null;
 // Item focado depois do fechamento da gaveta por largura: rola só o necessário para aparecer inteiro.
 function revealDrawerFocus() {
   const target = drawerRevealFocus;
@@ -442,6 +443,7 @@ function openLibraryDrawer(focusTarget) {
 function mountLibraryDrawer() {
   const dialog = $("#library-navigation"), trigger = $("#library-menu-toggle");
   if (!dialog || !trigger) return;
+  dialog.addEventListener("focusin", (event) => { drawerLastFocus = drawerFocus(dialog, event.target); });
   dialog.addEventListener("close", () => {
     const items = dialog.querySelector("[data-library-items]");
     if (items && trigger.isConnected) trigger.after(items);
