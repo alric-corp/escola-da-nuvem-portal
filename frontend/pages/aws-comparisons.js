@@ -4,6 +4,7 @@ import {
   comparisons, comparisonsForReference, filterComparisons, getComparison, minSelected, maxSelected,
   selectedParticipants, toggleParticipant,
 } from "../aws-comparisons/index.js";
+import { transferDecisions } from "../aws-comparisons/transfer-decisions.js";
 import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
@@ -130,6 +131,7 @@ function selector(group, active) {
 }
 
 const scopeLabel = (item) => {
+  if (item.scope === "in-scope") return "Em escopo no CLF-C02";
   if (item.scope === "out-of-scope") return "Fora do escopo oficial";
   if (item.scope === "context") return "Detalhe complementar";
   if (item.feature) return "Funcionalidade";
@@ -197,7 +199,7 @@ function selectionContent(group, active) {
         <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
         ${participantFlow(group, item)}
       </figure>`).join("")) : ""}
-    ${section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
+    ${group.decisionScenarios ? "" : section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;
 }
 
@@ -231,7 +233,8 @@ function sharing(group, active) {
 function contextualReferences(group) {
   const references = (group.relatedRefs ?? []).map(comparisonReference).filter(Boolean);
   if (!references.length) return "";
-  return section("compare-more", "Fichas para aprofundar", `<ul class="aws-library-related-links">${references
+  return section("compare-more", group.context ? "Migração e conectividade" : "Fichas para aprofundar",
+    `${group.context ? paragraph(group.context) : ""}<ul class="aws-library-related-links">${references
     .map(({ path, title }) => `<li><a class="text-link" ${routeAttrs(path)}>${e(title)} <span aria-hidden="true">→</span></a></li>`).join("")}</ul>`);
 }
 
@@ -258,8 +261,11 @@ function detail(certification, group, ids) {
       ${sharing(group, active)}
       ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
+    ${group.decisionScenarios ? transferDecisions(group) : ""}
       ${renderInteractiveSection(ref)}
-      ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph("A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
+    ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph(group.decisionScenarios
+      ? "A tabela e os fluxos seguem a seleção. A analogia e a prática cobrem as cinco ferramentas."
+      : "A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}
       ${contextualReferences(group)}
       ${section("compare-sources", "Referências oficiais", `<ul class="aws-library-source-links">${group.sources

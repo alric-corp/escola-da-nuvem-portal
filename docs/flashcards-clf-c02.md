@@ -104,7 +104,7 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **231 cartões** e **559 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 28 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
+O baralho tem **231 cartões** e **560 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 29 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
 
 | Domínio | Cartões |
 | --- | ---: |
