@@ -142,3 +142,72 @@ test("manual confirmation cannot close an unseen revision after another device c
   }, { finalizedUnseenVersion: false, status: "active", version: 3, omitted: undefined });
   assert.deepEqual(after, changed);
 });
+
+test("an explicit second confirmation closes the new revision even when omissions stay the same", async (t) => {
+  const { page, read, peer, before } = await resumeAfterRollback(t, { 1: ["C", "D"] });
+  await page.locator("#adaptive-v2-finish").click();
+  const prompt = page.locator("#adaptive-v2-confirm-title");
+  const original = await prompt.innerText();
+  assert.match(original, /^9 questões estão sem resposta/);
+
+  assert.equal((await peer("patch", 2, { answers: { 1: ["A", "B"] } })).body.version, 3);
+  const finalize = [];
+  page.on("response", (response) => {
+    if (response.request().method() !== "POST" || !response.url().endsWith("/progress")) return;
+    const command = response.request().postDataJSON();
+    if (command.action === "finalize") finalize.push([command.expectedVersion, response.status()]);
+  });
+  await page.locator("#adaptive-v2-finish-confirm").click();
+  await page.locator(".adaptive-v2-warning").filter({ hasText: "As respostas confirmadas mudaram" }).waitFor();
+  assert.equal(await prompt.innerText(), original);
+  const visible = await page.locator("[data-adaptive-field=answer]:checked").evaluateAll((nodes) => nodes.map((node) => node.value).sort());
+  assert.deepEqual(visible, ["A", "B"]);
+  assert.deepEqual(finalize, []);
+  const active = await read();
+  assert.equal(active.version, 3);
+  assert.equal(active.data.status, "active");
+
+  await page.locator("#adaptive-v2-finish-confirm").click();
+  await page.locator('[data-adaptive-stage="result"]').waitFor();
+  assert.deepEqual(finalize, [[3, 200]]);
+  const completed = await read();
+  assert.equal(completed.version, 4);
+  assert.equal(completed.data.status, "completed");
+  assert.equal(completed.data.manifestHash, before.data.manifestHash);
+  assert.equal(completed.data.deadline, before.data.deadline);
+  assert.equal(completed.data.result.omitted, 9);
+  assert.equal(completed.data.result.slots[0].outcome, "incorrect");
+  assert.deepEqual(completed.data.answers["1"], visible);
+});
+
+test("the controller applies the server deadline even when its browser clock still has time", async (t) => {
+  const { fixture, page, read, peer, before } = await resumeAfterRollback(t, { 1: ["C", "D"] });
+  await fixture.control({ advance: before.data.deadline - clock - 1 });
+  const early = await peer("expire", 2, {});
+  assert.equal(early.status, 409);
+  assert.equal(early.body.error, "attempt_not_expired");
+  assert.equal((await read()).data.status, "active");
+
+  await fixture.control({ advance: 1 });
+  assert.equal(await page.locator("[data-adaptive-timer]").innerText(), "1:30:00");
+  const posts = [];
+  page.on("response", (response) => {
+    if (response.request().method() !== "POST" || !response.url().endsWith("/progress")) return;
+    posts.push({ status: response.status(), command: response.request().postDataJSON() });
+  });
+  await page.locator("#adaptive-v2-opt-D").uncheck();
+  await page.locator('[data-adaptive-stage="result"]').waitFor();
+  assert.deepEqual(posts.map(({ status, command }) => [command.action, status]), [["patch", 409], ["expire", 200]]);
+  const expired = await read();
+  assert.equal(expired.version, 3);
+  assert.equal(expired.data.status, "expired");
+  assert.equal(expired.data.deadline, before.data.deadline);
+  assert.equal(expired.data.completedAt, expired.data.deadline);
+  assert.equal(expired.data.manifestHash, before.data.manifestHash);
+  assert.deepEqual(expired.data.answers["1"], ["C", "D"]);
+  assert.equal(expired.data.result.slots[0].outcome, "correct");
+  const replay = await fixture.api(subject, null, posts[1].command);
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.version, 3);
+  assert.deepEqual(await read(), expired);
+});
