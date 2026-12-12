@@ -1,7 +1,7 @@
 // Exploração dos métodos de criptografia do Amazon S3 no fundamento f:criptografia (#108).
 // O seletor usa rádios nativos e não depende de JavaScript: o CSS mostra só o painel do método escolhido
 // (aws-visual.css, bloco "#108"). Sem suporte a :has(), os cinco painéis aparecem em sequência, sem perda de conteúdo.
-import { architectureFlow } from "./aws-visual-flows.js";
+import { architectureFlow, flowIcon } from "./aws-visual-flows.js";
 import { comparisonTable } from "./pages/aws-library.js";
 import {
   encryptionLayers, encryptionLevels, encryptionMethods, encryptionResponsibilities,
@@ -47,6 +47,15 @@ function picker() {
   </fieldset>`;
 }
 
+// Serviço de chaves fora do percurso do objeto: aparece ao lado do destino, ligado pela chave, não por uma seta do objeto.
+function keyService(service) {
+  if (!service) return "";
+  return `<aside class="aws-crypto-key" aria-label="Fora do percurso do objeto: ${e(service.label)}">
+    <span class="aws-crypto-key-icon" aria-hidden="true">${flowIcon(service.visual, 32)}</span>
+    <p><strong>${e(service.label)}</strong> <span class="aws-crypto-key-tag">fora do percurso do objeto</span><br>${prose(service.text)}</p>
+  </aside>`;
+}
+
 function panel(method) {
   const id = `aws-crypto-${method.id}`;
   const fields = [
@@ -57,9 +66,10 @@ function panel(method) {
     <h3 id="${id}">${label(method)} <span class="aws-crypto-name">${e(method.name)}</span></h3>
     <p class="aws-crypto-level" data-level="${e(method.level)}">${e(encryptionLevels[method.level])}</p>
     ${flow(method.steps, method.nodes, method.visual)}
+    ${keyService(method.keyService)}
     <p class="aws-crypto-count" data-layers="${method.layers}">
       <span class="aws-crypto-stack" aria-hidden="true">${"<span></span>".repeat(method.layers)}</span>
-      <span>${e(plural(method.layers))} de criptografia sobre os dados</span>
+      <span>${e(plural(method.layers))} de criptografia aplicada${method.layers === 1 ? "" : "s"} por este método</span>
     </p>
     <dl class="aws-crypto-fields">${fields.map(([term, value]) => `<div><dt>${e(term)}</dt><dd>${prose(value)}</dd></div>`).join("")}</dl>
     ${method.note ? `<p class="aws-crypto-note">${prose(method.note)}</p>` : ""}

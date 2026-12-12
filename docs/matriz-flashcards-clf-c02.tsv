@@ -172,3 +172,4 @@ Comparação	disponibilidade-e-recuperacao	Alta disponibilidade × tolerância a
 Comparação	escala-elasticidade-e-agilidade	Escalabilidade × elasticidade × agilidade	2	concept-compare-growth-demand-speed recall-escala-apos-pico
 Comparação	escala-vertical-e-horizontal	Scale up × Scale out	2	concept-compare-larger-vs-more-instances recall-sessao-frota-ec2
 Comparação	estrategias-de-migracao	Os 7 Rs de migração	7	svc-transform-mgn-rehost-de-servidores concept-migration-rehost concept-migration-relocate concept-migration-repurchase concept-migration-refactor concept-compare-migration-change-depth recall-migracao-remover-legado
+Comparação	ferramentas-de-transferencia	Ferramentas de migração e transferência	1	svc-storage-gateway-smb-local
