@@ -1,15 +1,14 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
-import { challengeCatalogPath, challengePath } from "../aws-challenges-navigation.js";
+import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
-import { challengeCatalog, challengeCertification } from "../data/aws-challenges/catalog.js";
-import { storageCosts } from "../data/aws-challenges/storage-costs.js";
-import { applicationIntegration } from "../data/aws-challenges/application-integration.js";
+import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
+import { challengeDefinitions } from "../data/aws-challenges/registry.js";
 import { demo, e } from "../ui.js";
-import { libraryBreadcrumbs, libraryRouteLink, officialLink } from "./aws-library.js";
+import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs } from "./aws-library.js";
 
-const definitions = new Map([storageCosts, applicationIntegration].map((item) => [item.id, item]));
+const definitions = challengeDefinitions;
 const mounted = new WeakMap();
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" });
 const notice = "A validação editorial e conceitual compara sua montagem com os requisitos deste cenário. Uma arquitetura real exige testes próprios de operação, entrega de mensagens, custo e segurança.";
@@ -27,8 +26,23 @@ function progressStore(me) {
 const tile = (item, size) => awsIconTile(...item.icon, { size, eager: true });
 const optionVisual = (item) => `${tile(item, 34)}<span>${e(item.name)}</span>`;
 
-function catalog(certification, me) {
+const countLabel = (count) => `${count} ${count === 1 ? "desafio" : "desafios"}`;
+
+// Filtros compactos de domínio e tarefa. Cada opção é um link da própria rota (voltar e recarregar preservam o filtro).
+function filters({ domainId, task } = {}) {
+  const link = (filter, label, count, current) => `<li><a class="aws-challenge-filter" ${routeAttrs(challengeFilterPath(filter))}${current ? ' aria-current="true"' : ""}>${e(label)} (${count})</a></li>`;
+  const tasks = domainId ? challengeTasks.filter((id) => id.startsWith(`${challengeDomains.find(({ id: domain }) => domain === domainId).number}.`)) : [];
+  return `<nav class="aws-challenge-filters" aria-label="Filtrar desafios">
+    <ul>${link({}, "Todos", filterChallenges().length, !domainId)}${challengeDomains.map(({ id, title }) =>
+      link({ domainId: id }, title, filterChallenges({ domainId: id }).length, domainId === id && !task)).join("")}</ul>
+    ${tasks.length ? `<ul aria-label="Tarefas do domínio">${tasks.map((id) =>
+      link({ domainId, task: id }, `Tarefa ${id}`, filterChallenges({ domainId, task: id }).length, task === id)).join("")}</ul>` : ""}
+  </nav>`;
+}
+
+function catalog(certification, me, filter) {
   const store = progressStore(me);
+  const entries = filterChallenges(filter);
   return `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
     <header class="aws-library-hero aws-challenge-hero">
       <div class="aws-library-hero-copy">
@@ -36,7 +50,11 @@ function catalog(certification, me) {
         <p>Use os requisitos de uma loja fictícia para montar soluções com serviços AWS. Escolha por onde começar.</p>
       </div>
     </header>
-    <div class="aws-challenge-catalog">${challengeCatalog.map((entry) => {
+    ${filters(filter)}
+    <p class="aws-challenge-filter-count" role="status">${e(countLabel(entries.length))}${filter?.domainId ? " neste filtro" : ""}.</p>
+    ${entries.length ? "" : `<div class="aws-library-empty"><p>Nenhum desafio publicado para este filtro ainda.</p>
+      ${libraryRouteLink(challengeCatalogPath, "Ver todos os desafios", "button secondary")}</div>`}
+    <div class="aws-challenge-catalog">${entries.map((entry) => {
       const progress = store.read(entry);
       return `<article class="aws-challenge-catalog-card">
         ${tile(entry, 48)}
@@ -231,8 +249,8 @@ function resultContent(definition, { complete, metRequirements, slots }) {
     </div>`;
 }
 
-export function challengesPage(certification, id, me) {
-  if (!id) return catalog(certification, me);
+export function challengesPage(certification, id, me, filter) {
+  if (!id) return catalog(certification, me, filter);
   const definition = definitions.get(id);
   const title = definition?.title ?? "Desafio indisponível";
   const breadcrumbs = libraryBreadcrumbs(certification, [["Desafios conceituais", challengeCatalogPath], [title]]);
