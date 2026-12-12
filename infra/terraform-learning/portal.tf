@@ -23,7 +23,7 @@ locals {
     && local.openapi_spec.components.securitySchemes.PortalJwt.type == "http"
     && local.openapi_spec.components.securitySchemes.PortalJwt.scheme == "bearer"
     && local.openapi_spec.components.securitySchemes.PortalJwt.bearerFormat == "JWT"
-    && toset(keys(local.learning_routes)) == toset(["GET /learning/clf-c02/progress", "POST /learning/clf-c02/progress"])
+    && toset(keys(local.learning_routes)) == toset(["GET /learning/clf-c02/progress", "POST /learning/clf-c02/progress", "POST /learning/clf-c02/prescriptions"])
     && alltrue([for op in local.operations : op.integration == "learning"
       && jsonencode(op.security) == jsonencode([{ PortalJwt = [] }])
       && toset(op.scopes) == toset(["portal/access"])
