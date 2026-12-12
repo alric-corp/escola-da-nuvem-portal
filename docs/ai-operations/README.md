@@ -101,7 +101,7 @@ Nunca colar logs integrais. Citar o trecho mínimo sanitizado e o link ou hash d
 ## Fluxo de revisão e publicação
 
 1. **Autoria e revisão são separadas.** Quem implementa não emite o parecer sobre o mesmo SHA.
-2. **Gate de árvore:** a revisão vale para o SHA e a árvore Git informados. Mudança posterior exige nova revisão.
+2. **Gate de árvore:** a revisão vale para o SHA e a árvore Git informados. Mudança posterior exige nova revisão, ou o reteste do delta real quando se aplica o ponto 9 de "Integração sequencial de PRs".
 3. **PR integrado não significa publicado.** Publicação é release ou deploy, verificados no GitHub e no ambiente.
 4. Registrar na issue a release ou o deploy verificados, com link e data.
 5. **Rerun parcial não certifica merge publicável.** Checks verdes obtidos depois de um rerun parcial ("Re-run failed jobs") não são certificação válida para o merge de uma entrega publicável. Antes de recomendar o merge, conferir a proveniência dos jobs: todos os jobs obrigatórios devem ter sido executados na mesma tentativa do mesmo run, sobre a árvore a integrar. Se a tentativa não for integral, usar "Re-run all jobs" e esperar a conclusão. O rerun parcial serve apenas para diagnóstico.
@@ -128,18 +128,19 @@ Política decidida pelo Owner em 12/12/2026 (registro em #65). O desenvolvimento
 
 ### Exceções
 
-Atualizações antecipadas são permitidas quando necessárias para desenvolvimento, resolução de dependência real ou correção de conflito, desde que justificadas e coordenadas.
+Atualizações antecipadas serão permitidas quando necessárias para desenvolvimento, resolução de dependência real ou correção de conflito, desde que justificadas e coordenadas.
 
 ### Regras de processo associadas
 
 Complementam a política e não a substituem. Não implicam Merge Queue nativa, mudança de workflow, de ruleset ou de gate, nem merge sem autorização.
 
-- **Base na `main`.** A branch nasce da `main` lida por GET no INÍCIO, com o campo "Base: main@sha". Não empilhar PRs: base diferente da `main` só com dependência de código comprovada (item seguinte).
+- **Base na `main`.** A branch nasce da `main` lida por GET no INÍCIO, que é o registro do item 3 de "Antes de começar" na issue; esse registro inclui o campo "Base: main@sha". Não empilhar PRs: base diferente da `main` só com dependência de código comprovada (item seguinte).
 - **Dependência de código.** Uma base dependente só é aceita quando o PR B importa, chama ou testa um símbolo ou contrato que existe somente no diff do PR A, e isso está registrado na issue. Dependência de decisão e colisão de arquivo não bastam: a primeira se resolve fatiando a parte independente a partir da `main`; a segunda, pela ordem da fila.
 - **Conflito.** Resolver por `git merge` da `main` na branch, preservando os SHAs já revisados. Sem rebase, reset ou force-push depois de parecer. Conflito em arquivo reservado por outra issue: parar e coordenar na issue.
-- **Parecer por SHA e árvore.** Cada parecer cita o SHA e a árvore revisados. Depois do merge da `main`, o revisor declara o delta que reteste ou revisa de novo. Uma composição local é só prova de compatibilidade: o candidato à integração é o head revisado ou o merge produzido na atualização da vez do PR.
+- **Parecer por SHA e árvore.** Cada parecer cita o SHA e a árvore revisados. Depois do merge da `main`, o revisor registra qual é o delta e reteste só esse delta, ou então revisa o PR inteiro de novo. O merge feito na vez do PR só se torna candidato à integração depois desse reteste do delta. Uma composição local é só prova de compatibilidade, nunca o candidato.
 - **Reservas.** A reserva de arquivos na issue informa a Base. Reservar não autoriza merge fora da ordem da fila.
-- **Ordem declarada.** A ordem da fila é registrada na issue, com o critério usado (dependência, prioridade, maturidade). Se o PR da vez ainda estiver em desenvolvimento quando a janela abrir, assume o próximo pronto da lista, com registro na issue.
+- **Ordem declarada.** A ordem da fila é registrada na issue, com o critério usado (dependência, prioridade, maturidade).
+- **Prática operacional do Conductor** (registrada na [#65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7656436926), não é texto do Owner): se o PR da vez ainda estiver em desenvolvimento quando a janela abrir, assume o próximo pronto da lista, com registro na issue.
 - **CI verde de head antigo não cobre o novo head.** Cada head novo exige run integral próprio, e o rerun parcial continua sem valor de certificação (ver "Fluxo de revisão e publicação", item 5).
 
 ### Remoto do comando de atualização
