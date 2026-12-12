@@ -68,15 +68,15 @@ test("passos de flashcards, desafio e treino apontam para rotas existentes e com
 test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem link inventado)", () => {
   // Uma referência em comum não garante que o desafio exercite o contraste do tópico.
   const partial = new Map([
+    ["rotas-vpc", "c:gateway-interface-endpoint"],
+    ["identidade", "c:iam-cognito-identity-center"],
     ["armazenamento", "c:armazenamento-aws"],
     ["sg-nacl-waf", "s:waf"],
     ["multi-az-replicas", "c:disponibilidade-e-replicas-rds"],
   ]);
   const covered = new Map([
     ["responsabilidade", "clf-responsabilidade-compartilhada"],
-    ["identidade", "clf-identidades-menor-privilegio"],
     ["protecao-deteccao", "clf-central-seguranca"],
-    ["rotas-vpc", "clf-redes-conectividade"],
     ["entrega-global", "clf-infraestrutura-global"],
     ["infra-global", "clf-infraestrutura-global"],
     ["modelos-compra", "clf-modelos-de-preco"],
