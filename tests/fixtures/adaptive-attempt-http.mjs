@@ -22,7 +22,8 @@ async function archivedPreview() {
     const question = questions.get(identity(ref));
     const english = questionContent(question, "en");
     const options = question.options.map(({ id, text }) => ({ id, pt: text, en: english.options[id][0] }));
-    const data = JSON.stringify({ ...ref, stem: { pt: question.prompt, en: english.prompt }, options });
+    const data = JSON.stringify({ ...ref, stem: { pt: question.prompt, en: english.prompt }, options,
+      multi: question.correct.length > 1 });
     const sha256 = createHash("sha256").update(data).digest("hex");
     assets.set(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, data);
     return { ...row, available: true, gradingVersion: 1, editorialAsset: { releaseId, sha256 },
@@ -118,6 +119,7 @@ test("adaptive wire through the real browser API, Lambda and Moto preserves conf
   assert.equal((await b.request("read", id)).status, 404);
   const asset = await archivedSlot(peer.page, resumed);
   assert.equal(asset.manifestHash, resumed.data.manifestHash);
+  assert.equal(asset.question.multi, profiles[0].correct.length > 1);
   assert.ok(asset.question.stem.pt && asset.question.stem.en);
   assert.deepEqual(asset.question.options.map(({ id }) => id), resumed.data.questionRefs[0].optionOrder);
 
@@ -208,6 +210,7 @@ test("rollback N+1 → N reads an unseen bilingual revision and closes it agains
     assert.ok(question.explanation.pt && question.explanation.en);
     assert.deepEqual(question.options.map(({ id }) => id), start.data.optionOrder[index + 1]);
     assert.ok(question.options.every(({ pt, en }) => pt && en));
+    assert.equal(question.multi, registry.revisions["catalog-n2"].questions[index].correct.length > 1);
     assert.ok(!Object.hasOwn(question, "correct"));
   }
 

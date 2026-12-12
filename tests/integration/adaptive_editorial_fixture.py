@@ -32,6 +32,7 @@ def question(row, edition):
     document = {
         **{field: profile[field] for field in IDENTITY[:-1]},
         "primaryRefs": profile["primaryRefs"],
+        "multi": len(profile["correct"]) > 1,
         "stem": {"pt": f"Enunciado {key}", "en": f"Question {key}"},
         "options": [{"id": option, "pt": f"Opção {option}", "en": f"Option {option}"}
                     for option in profile["optionOrder"]],
@@ -119,6 +120,8 @@ def attest(work, revisions, approvals, previous):
                 raise ValueError("missing asset in approved release")
             document = json.loads((work / "releases" / release_id / filename).read_bytes())
             if (tuple(document[key] for key in IDENTITY) != identity
+                    or document.get("multi") is not (len(profile["correct"]) > 1)
+                    or {"correct", "gradingVersion", "_gradingFingerprint"}.intersection(document)
                     or [option["id"] for option in document["options"]] != profile["optionOrder"]
                     or document["primaryRefs"] != profile["primaryRefs"]
                     or fingerprint(document, profile) != profile["editorialRevision"]):

@@ -1,0 +1,103 @@
+// Opt-in composition of #172, the synthetic release fixture and the #176 HTTP adapter.
+// No production bootstrap: the test registers the adapter only inside its loopback browser.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { editorialReleases } from "./adaptive-editorial-releases.mjs";
+import { learningFixture, token, waitFor } from "./learning-browser.mjs";
+
+const clock = 1_800_000_000_000;
+const subject = "editorial-learner";
+
+async function client(fixture, expectedRelease, preview) {
+  const context = await fixture.context(subject, {
+    "avanca.session": { accessToken: token(subject), expires: clock + 3_600_000 },
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  await page.clock.setFixedTime(clock);
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await waitFor(async () => (await page.locator("#learning-sync-status [role=status]").textContent()) === "Sincronizado");
+  assert.equal(await page.locator('meta[name="portal-release"]').getAttribute("content"), expectedRelease);
+  const reply = await page.evaluate(async ({ subject, preview }) => {
+    const app = document.querySelector('script[type="module"][src$="app.js"]');
+    const fromRelease = (file) => import(new URL(file, app.src).href);
+    const { createHttpAdapter } = await fromRelease("adaptive-ui-adapter.js");
+    const { registerAdapter, mount } = await fromRelease("adaptive-learning-v2.js");
+    const { learning } = await fromRelease("api.js");
+    const certificationId = "clf-c02";
+    const adapter = createHttpAdapter({ learning, subject, ownerId: subject, certificationId });
+    registerAdapter(adapter);
+    if (preview) return adapter.confirm(preview, { operationId: crypto.randomUUID() });
+    const slot = document.querySelector("[data-adaptive-slot]") ?? document.body.appendChild(document.createElement("div"));
+    slot.setAttribute("data-adaptive-slot", "");
+    await mount(slot, { owner: subject, certificationId });
+    return null;
+  }, { subject, preview });
+  return { page, reply };
+}
+
+test("HTTP adapter resumes a multi-answer item after rollback and grades the answers visible in the UI", async (t) => {
+  const { releases, registry, previous, current, pointTo, create } = await editorialReleases(t);
+  const fixture = await learningFixture(t, { adaptive: { registry, releases, clock } });
+  const preview = { status: "ready", offer: null, createData: create(randomUUID(), randomUUID()).data };
+  const { reply } = await client(fixture, current, preview);
+  assert.equal(reply.status, "confirmed");
+  const id = reply.session.id;
+  const read = async () => (await fixture.api(subject, { kind: "adaptive-attempt", id })).body.record;
+  const before = await read();
+  assert.equal(before.version, 1);
+  assert.equal(before.data.deadline, clock + 90 * 60_000);
+
+  await fixture.control({ adaptiveStartEnabled: false });
+  pointTo(previous);
+  const { page } = await client(fixture, previous);
+  await page.locator('[data-adaptive-action="resume"]').click();
+  const title = page.locator("#adaptive-v2-question-title");
+  assert.match(await title.innerText(), /Enunciado n2/);
+  assert.equal(await page.locator("[data-adaptive-field=answer]").first().getAttribute("type"), "checkbox");
+  const settled = page.locator('[data-adaptive-sync]:not([data-adaptive-sync="pending"])');
+  const act = async (locator, command) => {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/progress"));
+    await command(page.locator(locator));
+    const response = await saved;
+    assert.equal(response.status(), 200);
+    await settled.waitFor();
+    return response.request().postDataJSON().data;
+  };
+  await act("#adaptive-v2-lang", (input) => input.selectOption("en"));
+  assert.match(await title.innerText(), /Question n2/);
+  await act("#adaptive-v2-opt-C", (input) => input.check());
+  const submitted = await act("#adaptive-v2-opt-D", (input) => input.check());
+  const visible = await page.locator("[data-adaptive-field=answer]:checked").evaluateAll((nodes) => nodes.map((n) => n.value).sort());
+  assert.deepEqual(visible, ["C", "D"]);
+  const answered = await read();
+  const sync = await settled.getAttribute("data-adaptive-sync");
+  assert.equal(answered.data.contentLanguage, "en");
+  await page.locator("#adaptive-v2-next").click();
+  await page.locator("#adaptive-v2-opt-B").waitFor();
+  await waitFor(async () => (await read()).data.index === 1);
+  await settled.waitFor();
+  assert.equal(await page.locator("#adaptive-v2-opt-B").getAttribute("type"), "radio");
+  await act("#adaptive-v2-opt-B", (input) => input.check());
+  await page.locator("#adaptive-v2-finish").click();
+  await page.locator("#adaptive-v2-finish-confirm").click();
+  await page.locator('[data-adaptive-stage="result"]').waitFor();
+  const terminal = (await read()).data;
+  assert.equal(terminal.manifestHash, before.data.manifestHash);
+  assert.equal(terminal.deadline, before.data.deadline);
+  assert.equal(terminal.status, "completed");
+  const { requests } = await fixture.control();
+  assert.equal(requests.filter(({ status }) => status === 409).length, 0);
+  assert.deepEqual({
+    selectionsOnWire: submitted.answers["1"].length,
+    selectionsInRecord: answered.data.answers["1"].length,
+    selectionsAtFinish: terminal.answers["1"].length,
+    outcome: terminal.result.slots[0].outcome,
+    sync,
+  }, { selectionsOnWire: 2, selectionsInRecord: 2, selectionsAtFinish: 2, outcome: "correct", sync: "confirmed" });
+  assert.deepEqual([...submitted.answers["1"]].sort(), visible);
+  assert.deepEqual(answered.data.answers["1"], visible);
+  assert.deepEqual(terminal.answers, { 1: ["C", "D"], 2: ["B"] });
+  assert.equal(terminal.result.correct, 2);
+});
