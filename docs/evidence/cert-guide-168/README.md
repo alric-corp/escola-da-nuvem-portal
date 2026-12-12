@@ -18,3 +18,5 @@ O script verifica e registra em `medicoes.json`:
   - D e A, nessa ordem, valem o mesmo que A e D;
   - recomeçar o segundo exemplo não altera o primeiro;
 - checklist: marcação por Espaço, contagem anunciada e níveis visíveis, sem nada gravado em `localStorage` ou `sessionStorage` e sem marcação depois de recarregar.
+
+Selo: as capturas usam o ícone genérico de certificado (padrão do renderizador). O selo oficial `assets/practitioner.png` só entra com `certGuidePage(modules, { officialBadge: true })`, depois que o Owner confirmar a origem e a permissão de uso (#168).

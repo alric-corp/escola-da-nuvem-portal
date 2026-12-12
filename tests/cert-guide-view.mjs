@@ -48,7 +48,10 @@ test("os módulos sintéticos cumprem o contrato", () => {
 test("a página tem identidade, seis indicadores e os módulos na ordem do registro", () => {
   const html = certGuidePage([scheduling(), exam()]);
   assert.match(html, /<h2 id="cert-guide-title">AWS Certified Cloud Practitioner<\/h2>/);
-  assert.match(html, /class="cert-guide-badge" src="[^"]*assets\/practitioner\.png" alt=""/);
+  // Sem autorização do selo oficial, ícone genérico de certificado (decorativo, sem imitar credencial).
+  assert.match(html, /<svg class="cert-guide-badge cert-guide-badge-generic"[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(html, /practitioner\.png/);
+  assert.match(certGuidePage([scheduling(), exam()], { officialBadge: true }), /class="cert-guide-badge" src="[^"]*assets\/practitioner\.png" alt=""/);
   const indicators = [...html.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(([, term, value]) => `${term}: ${value}`);
   assert.deepEqual(indicators, ["Nível: Foundational", "Duração: 90 min", "Questões: 65", "Preço de referência: USD 100", "Aprovação: 700 de 1.000", "Validade: 3 anos"]);
   assert.doesNotMatch(html, /70\s*%/);

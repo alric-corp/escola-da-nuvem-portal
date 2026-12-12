@@ -8,7 +8,15 @@ import { guideDomains, guideFactById, guideIndicators } from "./data/cert-guide/
 import { guideSourceById } from "./data/cert-guide/sources.js";
 import { e, icon } from "./ui.js";
 
-const badge = new URL("./assets/practitioner.png", import.meta.url).href;
+// Selo oficial só com origem e permissão verificadas (#168); até lá, um ícone genérico de certificado, que não imita
+// uma credencial conquistada. certGuidePage(modules, { officialBadge: true }) usa o selo dos Simulados.
+const officialBadge = new URL("./assets/practitioner.png", import.meta.url).href;
+const genericBadge = `<svg class="cert-guide-badge cert-guide-badge-generic" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true" focusable="false">
+  <path d="M30 62 22 88l14-6 8 12 8-26M66 62l8 26-14-6-8 12-8-26" fill="var(--color-surface-selected)" stroke="var(--color-action)" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="48" cy="40" r="30" fill="var(--color-surface)" stroke="var(--color-action)" stroke-width="3"/>
+  <circle cx="48" cy="40" r="22" fill="none" stroke="var(--color-action)" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <path d="M37 41l8 8 15-17" fill="none" stroke="var(--color-action)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
 const steps = { antes: "Antes da prova", durante: "No dia", depois: "Depois da prova" };
 // Ícone do cartão de cada módulo, do catálogo do contrato (o da primeira seção é específico demais para o cartão).
 const moduleIcons = { exam: "pictogram:document", scheduling: "ui:clock", policies: "ui:flag" };
@@ -158,7 +166,7 @@ function moduleCard(module, entry, present, open) {
  * Página do guia. modules: módulos do contrato, em qualquer ordem; só entram os válidos e registrados, na ordem de
  * guideModuleRegistry. Devolve "" se nenhum módulo for válido (a rota não deve oferecer uma página vazia).
  */
-export function certGuidePage(modules) {
+export function certGuidePage(modules, { officialBadge: useOfficialBadge = false } = {}) {
   const valid = guideModuleRegistry.map((entry) => [entry, modules.find((module) => module?.id === entry.id)])
     .filter(([, module]) => module && validateGuideModule(module).length === 0);
   if (!valid.length) return "";
@@ -167,7 +175,7 @@ export function certGuidePage(modules) {
   const trail = [...new Set(valid.map(([entry]) => entry.step))];
   return `<article class="cert-guide" aria-labelledby="cert-guide-title">
     <header class="cert-guide-hero">
-      <img class="cert-guide-badge" src="${e(badge)}" alt="" width="96" height="96">
+      ${useOfficialBadge ? `<img class="cert-guide-badge" src="${e(officialBadge)}" alt="" width="96" height="96">` : genericBadge}
       <div><p class="cert-guide-eyebrow">Certificação AWS · Foundational</p>
         <h2 id="cert-guide-title">AWS Certified Cloud Practitioner</h2>
         <p>Como funciona a prova, como agendar, o que levar no dia e o que vem depois. Informações oficiais revisadas em ${dateText(reviewed)}.</p></div>
