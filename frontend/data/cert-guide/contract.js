@@ -6,6 +6,8 @@
 // - sources[]: ids de guideSources (sources.js) ou { id, label, url, reviewedAt } com URL https de um domínio oficial.
 // - sections[]: { id, title, icon, disclosure: "open" | "collapsed", blocks[] }.
 // - blocks: text, list, steps, comparison, callout, link e interaction (posiciona uma interação na seção).
+// - link: um único alvo, entre source (fonte oficial do módulo), section ("módulo/seção" do guia) e destination (área do
+//   portal, de guideDestinations; o integrador resolve a rota canônica CLF-C02, sem URL escrita no módulo).
 // - interactions[]: checklist (sem gravação; cada item é obrigatório, recomendado ou a confirmar na fonte oficial) e
 //   quiz (múltipla escolha: 4 opções, 1 correta; múltipla resposta: 5 ou mais opções, 2 ou mais corretas; feedback por
 //   opção, mostrado só depois da confirmação).
@@ -13,9 +15,9 @@
 // - Ícones: nomes do catálogo existente, "ui:<nome>" (ui.js) ou "pictogram:<nome>" (aws-visual-pictograms.js).
 import { pictogramNames } from "../../aws-visual-pictograms.js";
 import { guideDomains, guideFactById } from "./facts.js";
-import { guideSourceById } from "./sources.js";
+import { guideSourceById, guideSources } from "./sources.js";
 
-export const guideContractVersion = "0.1.0";
+export const guideContractVersion = "0.2.0";
 export const guideCertification = "clf-c02";
 
 // Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
@@ -25,6 +27,23 @@ export const guideIcons = Object.freeze([...guideUiIcons.map((name) => `ui:${nam
 
 export const officialHosts = Object.freeze(["aws.amazon.com", "docs.aws.amazon.com", "skillbuilder.aws", "www.aws.training",
   "home.pearsonvue.com", "www.pearsonvue.com", "www.credly.com", "info.credly.com"]);
+
+// Áreas do portal que um módulo pode indicar. A rota é a canônica de cada área para o CLF-C02; o Guia do curso não tem
+// URL própria e abre pela tela do portal, opcionalmente na seção indicada por anchor.
+export const guideDestinations = Object.freeze({
+  library: Object.freeze({ label: "Biblioteca AWS", query: Object.freeze({ biblioteca: "clf-c02" }) }),
+  tasks: Object.freeze({ label: "Tarefas do CLF-C02 na Biblioteca", query: Object.freeze({ biblioteca: "clf-c02/tarefas" }) }),
+  journey: Object.freeze({ label: "Minha jornada de estudos", query: Object.freeze({ jornada: "clf-c02" }) }),
+  practice: Object.freeze({ label: "Simulados AWS", query: Object.freeze({ simulados: "clf-c02" }) }),
+  "course-guide": Object.freeze({ label: "Guia do curso", view: "course-guide", anchors: Object.freeze(["cg-voucher"]) }),
+});
+
+// Ordem dos módulos na página e a issue de cada um. Os links "módulo/seção" só podem apontar para estes módulos.
+export const guideModuleRegistry = Object.freeze([
+  Object.freeze({ id: "exam", issue: 169, step: "antes" }),
+  Object.freeze({ id: "scheduling", issue: 170, step: "antes" }),
+  Object.freeze({ id: "policies", issue: 171, step: "depois" }),
+]);
 
 export const blockTypes = Object.freeze(["text", "list", "steps", "comparison", "callout", "link", "interaction"]);
 export const interactionTypes = Object.freeze(["checklist", "quiz"]);
@@ -45,7 +64,9 @@ const literalFacts = [
   [/\b(?:24|30|34|12)\s*%/, "domain"], [/\b70\s*%/, "70%"],
 ];
 
-const isDate = (value) => typeof value === "string" && date.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+// Data de calendário real: 2027-02-30 é recusada (Date normalizaria para 2 de março).
+const isDate = (value) => typeof value === "string" && date.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 
 function officialUrl(value) {
@@ -118,9 +139,19 @@ function checkBlock(block, path, problems, ids) {
       break;
     case "link":
       need("label", nonEmpty(block.label), "rótulo obrigatório");
-      need("target", (block.source !== undefined) !== (block.section !== undefined), "source (fonte oficial) ou section (outra seção), um dos dois");
+      need("target", ["source", "section", "destination"].filter((key) => block[key] !== undefined).length === 1,
+        "exatamente um alvo: source (fonte oficial), section (seção do guia) ou destination (área do portal)");
       if (block.source !== undefined) need("source", ids.sources.has(block.source), "fonte não declarada no módulo");
-      if (block.section !== undefined) need("section", /^[a-z0-9-]+\/[a-z0-9-]+$/.test(block.section), "formato módulo/seção");
+      if (block.section !== undefined) {
+        need("section", /^[a-z0-9-]+\/[a-z0-9-]+$/.test(block.section), "formato módulo/seção");
+        need("section", guideModuleRegistry.some(({ id }) => id === block.section.split("/")[0]), "módulo fora de guideModuleRegistry; para o portal, use destination");
+        ids.links.push(block.section);
+      }
+      if (block.destination !== undefined) {
+        const destination = guideDestinations[block.destination];
+        need("destination", Boolean(destination), `um de ${Object.keys(guideDestinations).join(", ")}`);
+        if (block.anchor !== undefined) need("anchor", destination?.anchors?.includes(block.anchor), "âncora não prevista para o destino");
+      } else if (block.anchor !== undefined) problems.push(`${path}.anchor: só com destination`);
       break;
     case "interaction": need("id", ids.interactions.has(block.id), "interação não declarada"); ids.placed.push(block.id); break;
   }
@@ -159,9 +190,19 @@ function checkInteraction(item, path, problems) {
     if (options.length !== 4 || correct.length !== 1) problems.push(`${path}: múltipla escolha tem 4 opções e 1 correta`);
   } else if (item.cardinality === "multiple") {
     if (options.length < 5 || correct.length < 2 || correct.length >= options.length) problems.push(`${path}: múltipla resposta tem 5 ou mais opções e 2 ou mais corretas`);
-    if (!nonEmpty(item.instruction)) problems.push(`${path}.instruction: diga quantas opções escolher`);
   } else problems.push(`${path}.cardinality: single ou multiple`);
+  // A instrução diz quantas escolher e precisa bater com as corretas; quizInstruction gera o texto padrão.
+  if (!nonEmpty(item.instruction)) problems.push(`${path}.instruction: diga quantas opções escolher (quizInstruction)`);
+  else if (instructionCount(item.instruction) !== correct.length) problems.push(`${path}.instruction: "${item.instruction}" não corresponde a ${correct.length} resposta(s) correta(s)`);
 }
+
+const countWords = [[1, /\b(?:uma|um|1)\b/i], [2, /\b(?:duas|dois|2)\b/i], [3, /\b(?:três|3)\b/i], [4, /\b(?:quatro|4)\b/i]];
+// Quantas respostas a instrução pede; null quando não diz ou diz mais de uma quantidade.
+export function instructionCount(text) {
+  const found = countWords.filter(([, pattern]) => pattern.test(text)).map(([count]) => count);
+  return found.length === 1 ? found[0] : null;
+}
+export const quizInstruction = (correctCount) => correctCount === 1 ? "Escolha uma resposta." : `Escolha ${["", "", "duas", "três", "quatro"][correctCount] || correctCount} respostas.`;
 
 /** Valida um módulo do guia. Devolve a lista de problemas; vazia quando o módulo cumpre o contrato v0. */
 export function validateGuideModule(module) {
@@ -201,7 +242,7 @@ export function validateGuideModule(module) {
   const sections = Array.isArray(module.sections) ? module.sections : [];
   if (!sections.length) problems.push("sections: uma ou mais seções");
   const sectionIds = new Set();
-  const ids = { sources: sourceIds, interactions: interactionIds, placed: [] };
+  const ids = { sources: sourceIds, interactions: interactionIds, placed: [], links: [] };
   sections.forEach((section, index) => {
     const path = `sections[${index}]`;
     if (!slug.test(section?.id ?? "") || sectionIds.has(section.id)) problems.push(`${path}.id: id único em minúsculas com hífens`);
@@ -216,6 +257,39 @@ export function validateGuideModule(module) {
   for (const id of interactionIds) {
     const count = ids.placed.filter((placed) => placed === id).length;
     if (count !== 1) problems.push(`interactions: ${id} aparece ${count} vezes nas seções (exatamente 1)`);
+  }
+  return problems;
+}
+
+const moduleSections = (module) => (Array.isArray(module?.sections) ? module.sections : []).map(({ id }) => `${module.id}/${id}`);
+const sectionLinks = (module) => (module?.sections ?? []).flatMap(({ blocks = [] }) => blocks)
+  .filter((block) => block?.type === "link" && block.section !== undefined).map(({ section }) => section);
+
+/**
+ * Valida o conjunto de módulos do guia: cada módulo cumpre o contrato e está em guideModuleRegistry, sem repetição;
+ * links "módulo/seção" apontam para seções que existem; uma fonte local não repete a URL de uma fonte canônica
+ * (sources.js), que deve ser citada pelo id. Devolve os problemas com o id do módulo.
+ */
+export function validateGuideRegistry(modules) {
+  const problems = [];
+  const ids = modules.map((module) => module?.id);
+  ids.forEach((id, index) => {
+    if (!guideModuleRegistry.some((entry) => entry.id === id)) problems.push(`${id}: fora de guideModuleRegistry`);
+    if (ids.indexOf(id) !== index) problems.push(`${id}: módulo repetido`);
+  });
+  for (const module of modules) problems.push(...validateGuideModule(module).map((problem) => `${module?.id}: ${problem}`));
+  const sections = new Set(modules.flatMap(moduleSections));
+  const present = new Set(ids);
+  for (const module of modules) {
+    for (const link of sectionLinks(module)) {
+      // Seção de um módulo ainda não integrado não é erro aqui: a página não mostra o link (sem link vazio).
+      if (present.has(link.split("/")[0]) && !sections.has(link)) problems.push(`${module.id}: link para ${link}, seção inexistente`);
+    }
+    for (const source of module?.sources ?? []) {
+      if (typeof source === "string") continue;
+      const canonical = guideSources.find(({ url }) => url === source.url);
+      if (canonical) problems.push(`${module.id}: a fonte ${source.id} repete ${canonical.id}; cite "${canonical.id}"`);
+    }
   }
   return problems;
 }

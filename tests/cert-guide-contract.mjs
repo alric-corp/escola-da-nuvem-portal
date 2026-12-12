@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  checklistLevels, guideIcons, guideUiIcons, officialHosts, resolveFacts, validateGuideModule,
+  checklistLevels, guideDestinations, guideIcons, guideModuleRegistry, guideUiIcons, instructionCount, officialHosts, quizInstruction,
+  resolveFacts, validateGuideModule, validateGuideRegistry,
 } from "../frontend/data/cert-guide/contract.js";
 import { guideDomains, guideFactById, guideFacts, guideIndicators } from "../frontend/data/cert-guide/facts.js";
 import { guideSources } from "../frontend/data/cert-guide/sources.js";
@@ -16,7 +17,7 @@ const sample = () => ({
   title: "Como funciona o exame",
   summary: "Formato, pontuação e estratégia de prova.",
   lastReviewed: "2026-12-12",
-  sources: ["exam-guide", { id: "faq-local", label: "Perguntas frequentes", url: "https://aws.amazon.com/certification/faqs/", reviewedAt: "2026-12-12" }],
+  sources: ["exam-guide", { id: "beneficios", label: "Benefícios da AWS Certification", url: "https://aws.amazon.com/certification/benefits/", reviewedAt: "2026-12-12" }],
   sections: [
     {
       id: "formato", title: "Formato da prova", icon: "ui:clock", disclosure: "open",
@@ -37,11 +38,13 @@ const sample = () => ({
         { type: "interaction", id: "servicos" },
         { type: "interaction", id: "preparo" },
         { type: "link", label: "Agendamento", section: "scheduling/passo-a-passo" },
+        { type: "link", label: "Tarefas de cada domínio", destination: "tasks" },
+        { type: "link", label: "Regras do voucher no Guia do curso", destination: "course-guide", anchor: "cg-voucher" },
       ],
     },
   ],
   interactions: [
-    { type: "quiz", id: "responsabilidade", cardinality: "single", prompt: "Quem aplica os patches do sistema operacional de uma instância EC2?",
+    { type: "quiz", id: "responsabilidade", cardinality: "single", instruction: "Escolha uma resposta.", prompt: "Quem aplica os patches do sistema operacional de uma instância EC2?",
       options: ["A", "B", "C", "D"].map((id) => ({ id, text: `Opção ${id}`, feedback: `Por que ${id}` })), correct: ["B"] },
     { type: "quiz", id: "servicos", cardinality: "multiple", instruction: "Escolha duas.", prompt: "Quais serviços armazenam objetos ou arquivos?",
       options: ["A", "B", "C", "D", "E"].map((id) => ({ id, text: `Opção ${id}`, feedback: `Por que ${id}` })), correct: ["A", "C"] },
@@ -119,6 +122,9 @@ test("o validador recusa HTML, funções, números canônicos por extenso, fatos
   has(broken((m) => { m.sources.push("fonte-ausente"); }), /não existe em sources.js/);
   has(broken((m) => { m.sources[1].reviewedAt = "2026-12-31"; }), /depois de lastReviewed/);
   has(broken((m) => { m.lastReviewed = "12/12/2026"; }), /lastReviewed/);
+  // Data de calendário real (parecer da Codex OP 5): o dia 30 de fevereiro não é normalizado para março.
+  has(broken((m) => { m.lastReviewed = "2027-02-30"; }), /lastReviewed/);
+  has(broken((m) => { m.sources[1].reviewedAt = "2026-11-31"; }), /reviewedAt: data/);
   has(broken((m) => { m.certification = "dva-c02"; }), /certification/);
 });
 
@@ -129,17 +135,66 @@ test("o validador recusa estrutura fora do contrato: ícones, blocos, links, int
   has(broken((m) => { m.sections[0].disclosure = "hidden"; }), /open ou collapsed/);
   has(broken((m) => { m.sections[0].blocks.push({ type: "html", text: "x" }); }), /tipo de bloco inválido/);
   has(broken((m) => { m.sections[0].blocks.push({ type: "link", label: "Externo", source: "faqs" }); }), /fonte não declarada/);
-  has(broken((m) => { m.sections[0].blocks.push({ type: "link", label: "Dois", source: "exam-guide", section: "a/b" }); }), /um dos dois/);
+  has(broken((m) => { m.sections[0].blocks.push({ type: "link", label: "Dois", source: "exam-guide", section: "a/b" }); }), /exatamente um alvo/);
   has(broken((m) => { m.sections[1].blocks.push({ type: "interaction", id: "servicos" }); }), /servicos aparece 2 vezes/);
   has(broken((m) => { m.sections[1].blocks = m.sections[1].blocks.filter((block) => block.id !== "preparo"); }), /preparo aparece 0 vezes/);
   has(broken((m) => { m.interactions[0].correct = ["A", "B"]; }), /4 opções e 1 correta/);
   has(broken((m) => { m.interactions[0].options.pop(); }), /4 opções e 1 correta/);
   has(broken((m) => { m.interactions[1].correct = ["A"]; }), /2 ou mais corretas/);
   has(broken((m) => { delete m.interactions[1].instruction; }), /quantas opções/);
+  has(broken((m) => { delete m.interactions[0].instruction; }), /quantas opções/);
+  // A instrução tem de bater com a quantidade de corretas (parecer da Codex OP 5).
+  has(broken((m) => { m.interactions[1].instruction = "Escolha uma resposta."; }), /não corresponde a 2/);
+  has(broken((m) => { m.interactions[0].instruction = "Escolha duas respostas."; }), /não corresponde a 1/);
+  has(broken((m) => { m.interactions[1].instruction = "Escolha as respostas corretas."; }), /não corresponde a 2/);
+  has(broken((m) => { m.interactions[1].correct = ["A", "C", "E"]; }), /não corresponde a 3/);
+  // Destinos do portal: só os canônicos, uma âncora prevista e um único alvo por link.
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Fora", destination: "turmas" }); }), /um de library, tasks, journey, practice, course-guide/);
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", destination: "course-guide", anchor: "cg-notas" }); }), /âncora não prevista/);
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", destination: "tasks", anchor: "cg-voucher" }); }), /âncora não prevista/);
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", source: "exam-guide", anchor: "cg-voucher" }); }), /só com destination/);
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Dois", destination: "tasks", section: "exam/formato" }); }), /exatamente um alvo/);
+  has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Guia", section: "course-guide/cg-voucher" }); }), /use destination/);
   has(broken((m) => { m.interactions[1].options[2].feedback = ""; }), /explicação obrigatória por opção/);
   has(broken((m) => { m.interactions[1].correct = ["A", "Z"]; }), /ids das opções/);
   has(broken((m) => { m.interactions[2].items[0].level = "opcional"; }), new RegExp(checklistLevels.join(", ")));
   has(broken((m) => { delete m.interactions[2].disclaimer; }), /não garante aprovação/);
   has(broken((m) => { m.interactions[2].storageKey = "checklist"; }), /não grava estado/);
   has(broken((m) => { m.interactions.push({ ...m.interactions[0] }); }), /repetido/);
+});
+
+test("destinos canônicos do portal e instrução gerada pela quantidade de corretas", () => {
+  assert.deepEqual(Object.keys(guideDestinations), ["library", "tasks", "journey", "practice", "course-guide"]);
+  assert.deepEqual(guideDestinations.tasks.query, { biblioteca: "clf-c02/tarefas" });
+  assert.deepEqual(guideDestinations.journey.query, { jornada: "clf-c02" });
+  assert.deepEqual(guideDestinations.practice.query, { simulados: "clf-c02" });
+  assert.deepEqual(guideDestinations.library.query, { biblioteca: "clf-c02" });
+  assert.equal(guideDestinations["course-guide"].view, "course-guide");
+  // As âncoras do Guia do curso existem na página institucional.
+  const page = readFileSync(new URL("../frontend/pages/course-guide.js", import.meta.url), "utf8");
+  for (const anchor of guideDestinations["course-guide"].anchors) assert.match(page, new RegExp(`id="${anchor}"`));
+  for (const count of [1, 2, 3, 4]) assert.equal(instructionCount(quizInstruction(count)), count);
+  assert.equal(quizInstruction(2), "Escolha duas respostas.");
+  assert.equal(instructionCount("Escolha uma ou duas respostas."), null);
+});
+
+test("registro dos módulos: ordem, links entre módulos, fontes canônicas citadas pelo id", () => {
+  assert.deepEqual(guideModuleRegistry.map(({ id, issue }) => [id, issue]), [["exam", 169], ["scheduling", 170], ["policies", 171]]);
+  const module = (id, extra = {}) => ({ ...sample(), id, ...extra });
+  const exam = module("exam");
+  exam.sections[1].blocks = exam.sections[1].blocks.filter(({ section }) => section !== "scheduling/passo-a-passo");
+  const scheduling = module("scheduling");
+  scheduling.sections[0].id = "passo-a-passo";
+  scheduling.sections[1].blocks = scheduling.sections[1].blocks.map((block) => block.section ? { ...block, section: "exam/formato" } : block);
+  assert.deepEqual(validateGuideRegistry([exam, scheduling]), []);
+  // Link para uma seção de módulo integrado que não existe.
+  const missing = structuredClone(scheduling);
+  missing.sections[1].blocks.find((block) => block.section).section = "exam/inexistente";
+  assert.match(validateGuideRegistry([exam, missing]).join("\n"), /link para exam\/inexistente, seção inexistente/);
+  // Fonte local que repete a URL de uma fonte canônica deve citar o id.
+  const duplicated = structuredClone(exam);
+  duplicated.sources.push({ id: "guia-copia", label: "Guia", url: "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html", reviewedAt: "2026-12-12" });
+  assert.match(validateGuideRegistry([duplicated, scheduling]).join("\n"), /guia-copia repete exam-guide/);
+  assert.match(validateGuideRegistry([exam, exam]).join("\n"), /exam: módulo repetido/);
+  assert.match(validateGuideRegistry([module("outro")]).join("\n"), /outro: fora de guideModuleRegistry/);
 });
