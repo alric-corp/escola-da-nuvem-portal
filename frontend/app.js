@@ -1894,8 +1894,14 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
   if (!state.me) return;
   const hide = (nodes, visible) => {
     for (const node of nodes) {
-      if (!visible && node.contains(document.activeElement)) $(".aws-library-page h1")?.focus({ preventScroll: true });
+      const restoreFocus = !visible && node.contains(document.activeElement);
       node.hidden = !visible;
+      if (!restoreFocus) continue;
+      const validate = node.matches("[data-challenge-hints]")
+        && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
+      const target = validate || $(".aws-library-page h1");
+      target?.focus({ preventScroll: true });
+      if (validate) validate.scrollIntoView({ block: "center", inline: "nearest" });
     }
   };
   const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");

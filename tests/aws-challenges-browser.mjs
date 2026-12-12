@@ -790,6 +790,41 @@ test("dicas dos desafios novos ficam ocultas durante exame ativo e os V1 não mu
   await other.close();
 });
 
+for (const width of [390, 320]) {
+  test(`exame em outra aba transfere o foco da dica V2 para Validar solução a ${width}px`, async (t) => {
+    const { page, prefix } = await open(t, { me: learner, width, height: 844, zoom: width === 320, scheme: "dark" });
+    const [exam] = practiceExamsFor("clf-c02", "easy");
+    const key = practiceKey(learner.email, exam.id);
+    const model = freshPractice(exam.id);
+    startPractice(model, { mode: "exam" }, Date.now() - 1000);
+    const other = await page.context().newPage();
+    await other.goto(catalogUrl(prefix));
+    await openChallenge(page, prefix, challengeDefinitions.get("clf-central-seguranca"));
+    if (width === 320) assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), "32px");
+    const hint = page.locator("[data-challenge-hints] summary");
+    await tabTo(page, hint);
+    await page.keyboard.press("Enter");
+    assert.ok(await hint.evaluate((node) => node === document.activeElement && node.parentElement.open));
+    const begin = () => other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+    const end = () => other.evaluate((key) => localStorage.removeItem(key), key);
+    await begin();
+    await hint.waitFor({ state: "hidden" });
+    assert.ok(await validate(page).evaluate((node) => {
+      const { top, bottom, left, right } = node.getBoundingClientRect();
+      return node === document.activeElement && top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth
+        && node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    }), "Validar solução deve estar focado, visível e desobstruído");
+    assert.equal(await result(page).isVisible(), false);
+    await end();
+    await hint.waitFor({ state: "visible" });
+    assert.ok(await validate(page).evaluate((node) => node === document.activeElement));
+    await tabTo(page, reset(page));
+    await begin();
+    await hint.waitFor({ state: "hidden" });
+    assert.ok(await reset(page).evaluate((node) => node === document.activeElement), "não roubar foco fora das dicas");
+  });
+}
+
 test("dicas dos desafios novos: pelo menu do catálogo com exame ativo, e retorno depois do exame", async (t) => {
   const [exam] = practiceExamsFor("clf-c02", "easy");
   const model = freshPractice(exam.id);
