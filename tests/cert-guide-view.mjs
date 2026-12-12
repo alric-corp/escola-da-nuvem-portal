@@ -67,6 +67,9 @@ test("fatos resolvidos, barras dos quatro domínios e comparação com o nome da
   assert.doesNotMatch(html, /\{(fact|domain):/);
   const bars = [...html.matchAll(/data-domain="(\d)" style="inline-size:(\d+)%"/g)].map(([, id, weight]) => [id, Number(weight)]);
   assert.deepEqual(bars, [["1", 24], ["2", 30], ["3", 34], ["4", 12]]);
+  // Um ícone decorativo por domínio, ao lado do nome (#169).
+  const domains = html.slice(html.indexOf('<ul class="cert-guide-domains">'), html.indexOf("</ul>", html.indexOf('<ul class="cert-guide-domains">')));
+  assert.equal([...domains.matchAll(/<span class="cert-guide-icon" aria-hidden="true"><svg/g)].length, 4);
   assert.match(html, /<span role="cell" data-column="Presencial">Centro<\/span><span role="cell" data-column="Online">Casa<\/span>/);
   assert.match(html, /style="--columns:2"/);
 });

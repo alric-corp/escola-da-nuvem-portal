@@ -2,6 +2,8 @@
    recolhíveis e indicadores em duas colunas; a partir de 48rem, indicadores em três e comparações em tabela. */
 .cert-guide { display: grid; gap: var(--space-5); min-inline-size: 0; max-inline-size: 60rem; overflow-wrap: break-word; }
 .cert-guide p { margin: 0; }
+/* Trilhas de uma coluna limitadas à largura disponível: uma trilha "auto" cresceria até o conteúdo mínimo e passaria da tela. */
+.cert-guide, .cert-guide-modules, .cert-guide-module-body, .cert-guide-section, .cert-guide-section-body { grid-template-columns: minmax(0, 1fr); }
 .cert-guide-icon { display: inline-flex; flex: none; color: var(--color-action); }
 .cert-guide-icon svg { display: block; }
 
@@ -50,6 +52,7 @@
 
 .cert-guide-domains { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .cert-guide-domains li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); }
+.cert-guide-domain-name { display: inline-flex; align-items: flex-start; gap: var(--space-2); min-inline-size: 0; }
 .cert-guide-domain-weight { font-weight: 700; font-variant-numeric: tabular-nums; }
 .cert-guide-domain-bar { grid-column: 1 / -1; block-size: .5rem; border-radius: 999px; background: var(--surface-hover); overflow: hidden; }
 .cert-guide-domain-bar i { display: block; block-size: 100%; border-radius: inherit; background: var(--color-action); }
@@ -87,6 +90,38 @@
 .cert-guide-level[data-level="confirm"] { background: var(--warning-bg); color: var(--color-warning); }
 .cert-guide-checklist-note, .cert-guide-checklist-count { color: var(--color-text-muted); font-size: var(--type-body-small); }
 .cert-guide-footer { color: var(--color-text-muted); font-size: var(--type-body-small); }
+
+/* QA-168-03 · Texto ampliado em tela estreita. Media queries em rem acompanham a fonte padrão do navegador: com 200%,
+   24rem vale 768 px, e o guia passa à disposição compacta sem reduzir a fonte nem esconder conteúdo. Os recuos aninhados
+   (cartão, seção, quiz, opção) viram uma coluna só, para que cada linha tenha a largura útil da tela. */
+@media (max-width: 24rem) {
+  .cert-guide { gap: var(--space-4); }
+  .cert-guide-hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .cert-guide-badge { inline-size: 64px; }
+  .cert-guide-indicators { grid-template-columns: minmax(0, 1fr); }
+  .cert-guide-indicators div { padding: var(--space-2) var(--space-3); }
+  .cert-guide-module > summary { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3) var(--space-2); }
+  .cert-guide-module-icon { grid-row: 1; grid-column: 1; inline-size: 2.25rem; block-size: 2.25rem; }
+  .cert-guide-module-text { grid-column: 1 / -1; padding-inline-end: 0; }
+  .cert-guide-module > summary::after { grid-column: 2; grid-row: 1; align-self: center; margin-block-start: 0; }
+  .cert-guide-module-body { padding: 0 0 var(--space-3); }
+  .cert-guide-list { padding-inline-start: .8em; }
+  .cert-guide-steps li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  /* A faixa colorida da chamada passa da lateral para o topo: a largura volta para o texto. */
+  .cert-guide-callout { padding: var(--space-2) 4px; border-inline-start-width: 0; border-block-start: 3px solid var(--color-info); border-radius: 0; }
+  .cert-guide-callout[data-tone="warning"] { border-block-start-color: var(--color-warning); }
+  .cert-guide-callout[data-tone="note"] { border-block-start-color: var(--color-line); }
+  .cert-guide-domains li { grid-template-columns: minmax(0, 1fr); }
+  .cert-guide-compare-row { padding: var(--space-2); }
+  .cert-guide-quiz, .cert-guide-checklist { padding: var(--space-2) 4px; border-inline: 0; border-radius: 0; }
+  .cert-guide-option { grid-template-columns: minmax(0, 1fr); padding: var(--space-2); }
+  .cert-guide-option input { grid-row: 1; }
+  .cert-guide-feedback { grid-column: 1; }
+  .cert-guide-checklist label { grid-template-columns: auto minmax(0, 1fr); padding-inline: 0; }
+  .cert-guide-checklist label > span:first-of-type { grid-column: 1 / -1; }
+  .cert-guide-level { grid-column: 1 / -1; }
+  .cert-guide-quiz-actions .button { white-space: normal; }
+}
 
 @media (min-width: 48rem) {
   .cert-guide-indicators { grid-template-columns: repeat(3, minmax(0, 1fr)); }

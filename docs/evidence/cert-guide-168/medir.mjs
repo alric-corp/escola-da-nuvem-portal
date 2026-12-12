@@ -58,7 +58,9 @@ const variants = [
   { name: "768-claro", width: 768, height: 1024, colorScheme: "light" },
   { name: "390-escuro", width: 390, height: 844, colorScheme: "dark" },
   { name: "320-claro", width: 320, height: 700, colorScheme: "light" },
-  { name: "320-texto-200-escuro", width: 320, height: 700, colorScheme: "dark", zoom: 2 },
+  { name: "320-texto-200-escuro", width: 320, height: 700, colorScheme: "dark", text: 2 },
+  { name: "390-texto-200-claro", width: 390, height: 844, colorScheme: "light", text: 2 },
+  { name: "768-texto-200-escuro", width: 768, height: 1024, colorScheme: "dark", text: 2 },
 ];
 
 // Palavras partidas entre linhas no texto visível do guia.
@@ -84,12 +86,19 @@ if (args.capture) await mkdir(args.out, { recursive: true });
 for (const variant of variants) {
   const context = await browser.newContext({ viewport: { width: variant.width, height: variant.height }, colorScheme: variant.colorScheme, locale: "pt-BR", reducedMotion: "reduce", hasTouch: variant.width < 768 });
   const page = await context.newPage();
+  // Texto a 200% como o usuário configura: tamanho de fonte padrão do navegador (CDP), não um estilo injetado, que perde
+  // para as regras de :root do styles.css. A fonte computada da raiz é registrada e conferida.
+  if (variant.text) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * variant.text), fixed: Math.round(13 * variant.text) } });
+  }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
   await page.waitForSelector("body[data-ready]");
-  if (variant.zoom) await page.addStyleTag({ content: `html{font-size:${variant.zoom * 100}%}` });
-  const result = { variante: variant.name, modulos: await page.evaluate(() => document.body.dataset.modules), errosDePagina: errors };
+  const rootFont = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const result = { variante: variant.name, fonteRaiz: rootFont, modulos: await page.evaluate(() => document.body.dataset.modules), errosDePagina: errors };
   const before = await page.evaluate(storageKeys);
   if (args.capture) await page.screenshot({ path: path.join(args.out, `${variant.name}-inicio.jpg`), quality: 80, type: "jpeg" });
   await page.evaluate(() => document.querySelectorAll("details").forEach((details) => { details.open = true; }));
@@ -137,6 +146,11 @@ for (const variant of variants) {
   }
   result.gravacao = (await page.evaluate(storageKeys)).filter((key) => !before.includes(key));
   result.rolagemHorizontal = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  // Em caso de rolagem, os elementos que passam da borda direita (para corrigir o layout, não para esconder conteúdo).
+  result.foraDaTela = result.rolagemHorizontal ? await page.evaluate(() => [...document.querySelectorAll(".cert-guide *")]
+    .filter((node) => node.getBoundingClientRect().right > innerWidth + 1 && node.checkVisibility())
+    .filter((node) => ![...node.children].some((child) => child.getBoundingClientRect().right > innerWidth + 1))
+    .slice(0, 12).map((node) => `${node.tagName.toLowerCase()}.${[...node.classList].join(".")} ${Math.round(node.getBoundingClientRect().right)}px "${node.textContent.trim().slice(0, 30)}"`)) : [];
   result.palavrasPartidas = await page.evaluate(splitWords);
   result.alvosPequenos = await page.locator(".cert-guide :is(a, button, summary, label)").evaluateAll((items) => items
     .filter((item) => item.checkVisibility()).map((item) => [item.textContent.trim().slice(0, 30), Math.round(item.getBoundingClientRect().height)])
@@ -152,8 +166,9 @@ await browser.close();
 server.close();
 
 const problems = results.flatMap((result) => [
+  ...(result.fonteRaiz !== 16 * (variants.find(({ name }) => name === result.variante).text ?? 1) ? [`${result.variante}: fonte da raiz ${result.fonteRaiz} px`] : []),
   ...result.errosDePagina.map((error) => `${result.variante}: erro ${error}`),
-  ...(result.rolagemHorizontal ? [`${result.variante}: rolagem horizontal ${result.rolagemHorizontal}`] : []),
+  ...(result.rolagemHorizontal ? [`${result.variante}: rolagem horizontal ${result.rolagemHorizontal} (${result.foraDaTela.join("; ")})`] : []),
   ...result.palavrasPartidas.map((word) => `${result.variante}: palavra partida ${word}`),
   ...result.alvosPequenos.map(([label, height]) => `${result.variante}: alvo de ${height} px (${label})`),
   ...result.gravacao.map((key) => `${result.variante}: gravou ${key}`),

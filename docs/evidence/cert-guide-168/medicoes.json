@@ -1,6 +1,7 @@
 [
   {
     "variante": "1440-claro",
+    "fonteRaiz": 16,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -27,12 +28,14 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0
   },
   {
     "variante": "1440-escuro",
+    "fonteRaiz": 16,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -59,12 +62,14 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0
   },
   {
     "variante": "768-claro",
+    "fonteRaiz": 16,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -91,12 +96,14 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0
   },
   {
     "variante": "390-escuro",
+    "fonteRaiz": 16,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -123,12 +130,14 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0
   },
   {
     "variante": "320-claro",
+    "fonteRaiz": 16,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -155,12 +164,14 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0
   },
   {
     "variante": "320-texto-200-escuro",
+    "fonteRaiz": 32,
     "modulos": "exam,scheduling",
     "errosDePagina": [],
     "quiz": {
@@ -187,6 +198,75 @@
     },
     "gravacao": [],
     "rolagemHorizontal": 0,
+    "foraDaTela": [],
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "390-texto-200-claro",
+    "fonteRaiz": 32,
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "foraDaTela": [],
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "768-texto-200-escuro",
+    "fonteRaiz": 32,
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "foraDaTela": [],
     "palavrasPartidas": [],
     "alvosPequenos": [],
     "checklistAposRecarga": 0

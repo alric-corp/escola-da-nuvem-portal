@@ -55,11 +55,14 @@ function link(block, module, present) {
     block.anchor ? ` data-guide-anchor="${e(block.anchor)}"` : ""}>${e(block.label)}${icon("arrow", 14)}</button></p>`;
 }
 
+// Ícone de cada domínio (#169: nuvem, segurança, serviços, cobrança), do catálogo de pictogramas, decorativo.
+const domainIcons = { 1: "pictogram:globe", 2: "pictogram:lock", 3: "pictogram:server", 4: "pictogram:billing" };
+
 // Lista só de domínios ({domain:1}…{domain:4}) vira barras proporcionais aos pesos, com o valor escrito ao lado.
 function domainBars(items) {
   const domains = items.map((item) => guideDomains.find(({ id }) => `{domain:${id}}` === item));
   return `<ul class="cert-guide-domains">${domains.map(({ id, title, weight }) => `<li>
-    <span class="cert-guide-domain-name">${e(title)}</span><span class="cert-guide-domain-weight">${weight}%</span>
+    <span class="cert-guide-domain-name">${domainIcons[id] ? glyph(domainIcons[id], 20) : ""}<span>${e(title)}</span></span><span class="cert-guide-domain-weight">${weight}%</span>
     <span class="cert-guide-domain-bar" aria-hidden="true"><i data-domain="${e(id)}" style="inline-size:${weight}%"></i></span>
   </li>`).join("")}</ul>`;
 }
