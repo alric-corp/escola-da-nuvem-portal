@@ -40,7 +40,7 @@ async function resume(fixture) {
 const chosen = (page) => page.locator("[data-adaptive-field=answer]:checked").evaluateAll((xs) => xs.map((x) => x.value));
 const settled = (page) => page.locator('[data-adaptive-sync]:not([data-adaptive-sync="pending"])').waitFor();
 
-async function race(t, mode, sameSlot) {
+async function session(t, mode) {
   const { releases, registry, create } = await editorialReleases(t);
   const fixture = await learningFixture(t, { adaptive: { releases, registry, clock } });
   const exam = create(randomUUID(), randomUUID());
@@ -59,6 +59,11 @@ async function race(t, mode, sameSlot) {
   assert.equal(one.questionId, two.questionId);
   assert.notEqual(one.sourceExamId, two.sourceExamId);
 
+  return { fixture, read, initial };
+}
+
+async function race(t, mode, sameSlot) {
+  const { fixture, read, initial } = await session(t, mode);
   const a = await resume(fixture);
   assert.equal(await a.locator("#adaptive-v2-opt-C").getAttribute("type"), "checkbox");
   await a.locator("#adaptive-v2-flag").click();
@@ -78,11 +83,13 @@ async function race(t, mode, sameSlot) {
   await a.locator("#adaptive-v2-opt-B").check();
   await settled(a);
   assert.deepEqual((await read()).answers, { [slot]: ["B"] });
-  const conflict = b.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/progress") && r.status() === 409);
-  // Usa uma única ação de teclado. Um novo clique após a troca do DOM pode reenviar o delta.
+  // Uma única ação de teclado. Repetir o clique após a troca do DOM pode reenviar o delta.
   await b.locator("#adaptive-v2-opt-A").focus();
-  await b.keyboard.press("Space");
-  await conflict;
+  const [conflict] = await Promise.all([
+    b.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/progress")),
+    b.keyboard.press("Space"),
+  ]);
+  assert.equal(conflict.status(), 409);
   await settled(b);
   // O GET pode reposicionar o cursor. Confira o slot da intenção, não o rádio de outra questão.
   assert.match(await b.locator("#adaptive-v2-slot-2").getAttribute("data-state"), /answered/);
@@ -158,4 +165,70 @@ test("#106 · na prática, Verificar não pode corrigir a alternativa da outra a
   const after = await inspect();
   assert.deepEqual({ checked: after.checked, feedback: await b.locator(".adaptive-v2-feedback").allTextContents() },
     { checked: [], feedback: [] });
+});
+
+test("#106 · escolher a alternativa já confirmada resolve a divergência sem perder o treino", async (t) => {
+  const { b, inspect } = await race(t, "exam", true);
+  await b.locator("#adaptive-v2-opt-B").click();
+  await settled(b);
+  assert.deepEqual(await chosen(b), ["B"]);
+  assert.deepEqual((await inspect()).answers, { 2: ["B"] });
+  await tryFinish(b);
+  const remote = await inspect();
+  const notices = await b.locator(".adaptive-v2-warning").allTextContents();
+  assert.equal(remote.status, "completed", notices.join(" "));
+});
+
+test("#106 · duas escolhas antes do primeiro recibo pertencem à mesma edição", async (t) => {
+  const { fixture, read } = await session(t, "exam");
+  const page = await resume(fixture);
+  // Atrasa só a entrega do primeiro recibo HTTP. O servidor já confirmou a primeira opção.
+  let saved;
+  const ack = Promise.withResolvers();
+  await page.route("**/learning/clf-c02/progress", async (route) => {
+    const response = await route.fetch();
+    saved = response.status();
+    await ack.promise;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  try {
+    await page.locator("#adaptive-v2-opt-C").click();
+    await waitFor(() => saved);
+    assert.equal(saved, 200);
+    assert.deepEqual((await read()).answers[1], ["C"]);
+    await page.locator("#adaptive-v2-opt-D").click();
+    assert.deepEqual((await chosen(page)).sort(), ["C", "D"]);
+  } finally {
+    ack.resolve();
+  }
+  const status = page.locator("[data-adaptive-sync]");
+  await waitFor(async () => (await status.getAttribute("data-adaptive-sync")) === "conflict" ||
+    (await read()).answers[1].length === 2);
+  await settled(page);
+  const { requests } = await fixture.control();
+  assert.equal(requests.filter(({ status }) => status === 409).length, 0);
+  assert.deepEqual({ selection: (await read()).answers[1], state: await status.getAttribute("data-adaptive-sync") },
+    { selection: ["C", "D"], state: "confirmed" });
+});
+
+test("#106 · uma resposta verificada na prática não pode ganhar uma alternativa com o feedback anterior", async (t) => {
+  const { fixture, read } = await session(t, "study");
+  const page = await resume(fixture);
+  await page.locator("#adaptive-v2-slot-2").click();
+  await settled(page);
+  await page.locator("#adaptive-v2-opt-B").click();
+  await settled(page);
+  await page.locator("#adaptive-v2-check").click();
+  await page.locator('.adaptive-v2-feedback[data-correct="true"]').waitFor();
+  assert.deepEqual((await read()).checked, [2]);
+  const other = page.locator("#adaptive-v2-opt-A");
+  if (await other.isEnabled()) {
+    await other.click();
+    await settled(page);
+  }
+  const remote = await read();
+  assert.deepEqual(remote.answers[2], ["B"]);
+  const correct = page.locator('.adaptive-v2-feedback[data-correct="true"]');
+  assert.deepEqual({ visible: await chosen(page), correct: await correct.isVisible() },
+    { visible: remote.answers[2], correct: true });
 });
