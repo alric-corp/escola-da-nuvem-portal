@@ -148,8 +148,14 @@ test("o validador recusa estrutura fora do contrato: ícones, blocos, links, int
   has(broken((m) => { m.interactions[0].instruction = "Escolha duas respostas."; }), /não corresponde a 1/);
   has(broken((m) => { m.interactions[1].instruction = "Escolha as respostas corretas."; }), /não corresponde a 2/);
   has(broken((m) => { m.interactions[1].correct = ["A", "C", "E"]; }), /não corresponde a 3/);
+  const six = (m) => { m.interactions[1].options.push({ id: "F", text: "Opção F", feedback: "Por que F" }); m.interactions[1].correct = ["A", "B", "C", "D", "E"]; };
+  has(broken((m) => { six(m); }), /não corresponde a 5/);
+  assert.deepEqual(broken((m) => { six(m); m.interactions[1].instruction = quizInstruction(5); }), []);
   // Destinos do portal: só os canônicos, uma âncora prevista e um único alvo por link.
   has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Fora", destination: "turmas" }); }), /um de library, tasks, journey, practice, course-guide/);
+  // Parecer da Codex OP 5: chaves herdadas de Object não são destinos.
+  for (const inherited of ["toString", "constructor", "__proto__", "hasOwnProperty"])
+    has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Herdado", destination: inherited }); }), /um de library, tasks/);
   has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", destination: "course-guide", anchor: "cg-notas" }); }), /âncora não prevista/);
   has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", destination: "tasks", anchor: "cg-voucher" }); }), /âncora não prevista/);
   has(broken((m) => { m.sections[1].blocks.push({ type: "link", label: "Âncora", source: "exam-guide", anchor: "cg-voucher" }); }), /só com destination/);
@@ -173,7 +179,11 @@ test("destinos canônicos do portal e instrução gerada pela quantidade de corr
   // As âncoras do Guia do curso existem na página institucional.
   const page = readFileSync(new URL("../frontend/pages/course-guide.js", import.meta.url), "utf8");
   for (const anchor of guideDestinations["course-guide"].anchors) assert.match(page, new RegExp(`id="${anchor}"`));
-  for (const count of [1, 2, 3, 4]) assert.equal(instructionCount(quizInstruction(count)), count);
+  // Parecer da Codex OP 5: a instrução gerada vale para qualquer quantidade, inclusive 5 corretas entre 6.
+  for (const count of [1, 2, 3, 4, 5, 6, 7, 8, 9]) assert.equal(instructionCount(quizInstruction(count)), count);
+  assert.equal(instructionCount("Escolha três respostas."), 3);
+  assert.equal(instructionCount("Escolha 2 respostas."), 2);
+  assert.equal(instructionCount("Marque nenhuma das alternativas erradas."), null);
   assert.equal(quizInstruction(2), "Escolha duas respostas.");
   assert.equal(instructionCount("Escolha uma ou duas respostas."), null);
 });

@@ -148,7 +148,8 @@ function checkBlock(block, path, problems, ids) {
         ids.links.push(block.section);
       }
       if (block.destination !== undefined) {
-        const destination = guideDestinations[block.destination];
+        // Só chave própria da enumeração: "toString" e outras herdadas de Object não são destinos.
+        const destination = typeof block.destination === "string" && Object.hasOwn(guideDestinations, block.destination) ? guideDestinations[block.destination] : undefined;
         need("destination", Boolean(destination), `um de ${Object.keys(guideDestinations).join(", ")}`);
         if (block.anchor !== undefined) need("anchor", destination?.anchors?.includes(block.anchor), "âncora não prevista para o destino");
       } else if (block.anchor !== undefined) problems.push(`${path}.anchor: só com destination`);
@@ -196,13 +197,18 @@ function checkInteraction(item, path, problems) {
   else if (instructionCount(item.instruction) !== correct.length) problems.push(`${path}.instruction: "${item.instruction}" não corresponde a ${correct.length} resposta(s) correta(s)`);
 }
 
-const countWords = [[1, /\b(?:uma|um|1)\b/i], [2, /\b(?:duas|dois|2)\b/i], [3, /\b(?:três|3)\b/i], [4, /\b(?:quatro|4)\b/i]];
+// Quantidades por extenso (feminino, como em "respostas") e em algarismos, de 1 a 9. O \b do JavaScript não reconhece
+// letras acentuadas como parte da palavra, por isso as fronteiras usam classes explícitas.
+const countNames = ["", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+const word = (alternatives) => new RegExp(`(?:^|[^\\p{L}\\d])(?:${alternatives})(?=$|[^\\p{L}\\d])`, "iu");
+const countWords = countNames.slice(1).map((name, index) => [index + 1,
+  word([name, String(index + 1), index === 0 ? "um" : index === 1 ? "dois" : null].filter(Boolean).join("|"))]);
 // Quantas respostas a instrução pede; null quando não diz ou diz mais de uma quantidade.
 export function instructionCount(text) {
   const found = countWords.filter(([, pattern]) => pattern.test(text)).map(([count]) => count);
   return found.length === 1 ? found[0] : null;
 }
-export const quizInstruction = (correctCount) => correctCount === 1 ? "Escolha uma resposta." : `Escolha ${["", "", "duas", "três", "quatro"][correctCount] || correctCount} respostas.`;
+export const quizInstruction = (correctCount) => correctCount === 1 ? "Escolha uma resposta." : `Escolha ${countNames[correctCount] || correctCount} respostas.`;
 
 /** Valida um módulo do guia. Devolve a lista de problemas; vazia quando o módulo cumpre o contrato v0. */
 export function validateGuideModule(module) {
