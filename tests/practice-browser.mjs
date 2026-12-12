@@ -1674,7 +1674,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     const overview = library.locator(".aws-library-cert-card");
     assert.equal(await overview.count(), 4);
     assert.equal(await overview.filter({ hasText: "Em preparação" }).count(), 3);
-    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "28", "231"]);
+    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "29", "231"]);
     await library.getByRole("link", { name: "Ver detalhes para AIF-C01", exact: true }).press("Enter");
     assert.equal(studyRoute(), "aif-c01");
     assert.equal(await library.getByText("Em preparação · 0 conteúdos revisados", { exact: true }).count(), 1);

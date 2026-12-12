@@ -71,4 +71,9 @@ export const comparisonFlowVisuals = {
   "estrategias-de-migracao/rehost": ["system:pictogram/server", "action:pictogram/sync", "action:pictogram/route", "result:resources/instance"],
   "estrategias-de-migracao/replatform": ["system:pictogram/data", "action:pictogram/sync", "result:services/rds"],
   "estrategias-de-migracao/refactor": ["risk:pictogram/failure", "action:pictogram/split", "data:pictogram/queue", "result:pictogram/capacity-up"],
+  "ferramentas-de-transferencia/storage-gateway": ["system:pictogram/server", "service:services/storage-gateway", "result:pictogram/data"],
+  "ferramentas-de-transferencia/datasync": ["data:pictogram/data", "action:pictogram/sync", "result:pictogram/folder"],
+  "ferramentas-de-transferencia/transfer-family": ["actor:pictogram/users", "system:pictogram/network", "result:pictogram/data"],
+  "ferramentas-de-transferencia/snow-family": ["data:pictogram/package", "action:pictogram/route", "result:pictogram/upload"],
+  "ferramentas-de-transferencia/data-transfer-terminal": ["data:pictogram/data", "system:pictogram/building", "result:pictogram/upload"],
 };

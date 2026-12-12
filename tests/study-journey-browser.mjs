@@ -144,7 +144,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 28", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("0 de 29", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
@@ -709,7 +709,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   }
   await page.goto(journey());
   await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
-  await dashboard(page).getByText("1 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("1 de 29", { exact: true }).waitFor();
   await dashboard(page).getByRole("heading", { name: "Último conteúdo consultado" }).waitFor();
   const last = dashboard(page).locator(".study-journey-last a");
   await last.click();
@@ -717,7 +717,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await studied.click();
   await page.locator('[data-study-reading="studied"][aria-pressed="false"]').waitFor();
   await page.goBack();
-  await dashboard(page).getByText("0 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("0 de 29", { exact: true }).waitFor();
 });
 
 // #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,
