@@ -11,10 +11,13 @@ test("o guia de agendamento é um módulo de dados do CLF-C02 com fontes oficiai
   assert.equal(scheduling.certification, "clf-c02");
   assert.deepEqual(JSON.parse(JSON.stringify(scheduling)), scheduling);
   assert.match(scheduling.lastReviewed, /^\d{4}-\d{2}-\d{2}$/);
-  const sources = new Set(scheduling.sources.map(({ id }) => id));
+  const sources = new Set(scheduling.sources.map((source) => typeof source === "string" ? source : source.id));
   assert.equal(sources.size, scheduling.sources.length);
+  assert.deepEqual(scheduling.sources.filter((source) => typeof source === "string"), ["before-testing"]);
   for (const source of scheduling.sources) {
+    if (typeof source === "string") continue;
     const url = new URL(source.url);
+    assert.notEqual(url.href, "https://aws.amazon.com/certification/policies/before-testing/");
     assert.equal(url.protocol, "https:");
     assert.match(url.hostname, /^(aws\.amazon\.com|www\.aws\.training|www\.pearsonvue\.com)$/);
     assert.equal(source.reviewedAt, scheduling.lastReviewed);
@@ -35,6 +38,7 @@ test("a comparação diferencia estrutura, horários, supervisão e identificaç
   const [comparison] = section("modalidades").blocks;
   assert.equal(comparison.type, "comparison");
   assert.deepEqual(comparison.columns.map(({ title }) => title), ["Presencial", "Online com OnVUE"]);
+  assert.deepEqual(comparison.columns.map(({ icon }) => icon), ["pictogram:building", "pictogram:browser"]);
   assert.deepEqual(comparison.rows.map(({ label }) => label), ["Local e equipamento", "Horário", "Supervisão", "Identificação"]);
   assert.ok(comparison.rows.every(({ values }) => values.presencial && values.onvue && values.presencial !== values.onvue));
   const identification = comparison.rows.find(({ label }) => label === "Identificação");
@@ -53,9 +57,11 @@ test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do ben
   assert.match(flow[4], /e-mail da Pearson VUE/);
   const links = blocks.filter(({ type }) => type === "link");
   assert.ok(links.some(({ source }) => sourceById(source)?.url === "https://www.aws.training/Certification"));
-  assert.deepEqual(links.filter(({ section }) => section).map(({ section }) => section), [
-    "course-guide/cg-voucher", "policies/cancelamento-e-reagendamento",
+  assert.deepEqual(links.filter(({ destination }) => destination), [
+    { type: "link", label: "Consultar o Guia do curso", destination: "course-guide", anchor: "cg-voucher" },
   ]);
+  assert.deepEqual(links.filter(({ section }) => section).map(({ section }) => section),
+    ["policies/cancelamento-e-reagendamento"]);
   const vouchers = blocks.find(({ title }) => title === "Vouchers").text;
   assert.match(vouchers, /Escola.*Guia do curso.*benefícios da conta de certificação/);
 });
@@ -98,6 +104,7 @@ test("o checklist OnVUE diferencia requisitos, confirmação e recomendações s
 });
 
 test("o check-in orienta verificações no OnVUE e aponta suporte da Pearson VUE", () => {
+  assert.equal(section("check-in-onvue").icon, "pictogram:account");
   const blocks = section("check-in-onvue").blocks;
   const { items } = blocks.find(({ type }) => type === "steps");
   assert.match(items[0].title, /30 minutos antes/);

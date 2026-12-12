@@ -8,7 +8,7 @@ export const scheduling = {
   summary: "Compare as modalidades, organize sua inscrição e confira o que precisa estar pronto no dia do CLF-C02.",
   lastReviewed,
   sources: [
-    { id: "aws-agendamento", label: "AWS Certification — Antes do teste", url: "https://aws.amazon.com/certification/policies/before-testing/", reviewedAt: lastReviewed },
+    "before-testing",
     { id: "aws-identificacao", label: "AWS Certification — Durante o teste", url: "https://aws.amazon.com/certification/policies/during-testing/", reviewedAt: lastReviewed },
     { id: "aws-clf-c02", label: "AWS Certified Cloud Practitioner — Idiomas", url: "https://aws.amazon.com/pt/certification/certified-cloud-practitioner/", reviewedAt: lastReviewed },
     { id: "aws-beneficios", label: "Benefícios de AWS Certification", url: "https://aws.amazon.com/certification/benefits/", reviewedAt: lastReviewed },
@@ -25,7 +25,7 @@ export const scheduling = {
           type: "comparison", title: "Centro de testes ou online",
           columns: [
             { id: "presencial", title: "Presencial", icon: "pictogram:building" },
-            { id: "onvue", title: "Online com OnVUE", icon: "ui:network" },
+            { id: "onvue", title: "Online com OnVUE", icon: "pictogram:browser" },
           ],
           rows: [
             { label: "Local e equipamento", values: {
@@ -45,7 +45,7 @@ export const scheduling = {
               onvue: "Separe um documento principal e confira a regra do formato para o Brasil.",
             } },
           ],
-          sourceIds: ["aws-agendamento", "aws-identificacao", "onvue-aws"],
+          sourceIds: ["before-testing", "aws-identificacao", "onvue-aws"],
         },
       ],
     },
@@ -55,7 +55,7 @@ export const scheduling = {
         {
           type: "callout", tone: "info", title: "Antes de reservar",
           text: "Para saber se o OnVUE atende às suas necessidades, recomendamos fazer o teste do sistema antes de reservar. Solicite acomodações antes de agendar.",
-          sourceIds: ["onvue-aws", "aws-agendamento"],
+          sourceIds: ["onvue-aws", "before-testing"],
         },
         {
           type: "steps",
@@ -66,15 +66,15 @@ export const scheduling = {
             { title: "Confira o pagamento", icon: "pictogram:tag", text: "Aplique eventual voucher autorizado somente no checkout da Pearson VUE. Confira o valor final exibido antes de confirmar." },
             { title: "Leia a confirmação", icon: "ui:check", text: "Confira o e-mail da Pearson VUE com data, modalidade, instruções de identificação e orientações para o dia." },
           ],
-          sourceIds: ["aws-agendamento", "pearson-aws"],
+          sourceIds: ["before-testing", "pearson-aws"],
         },
         { type: "link", label: "Acessar a conta de certificação AWS", source: "aws-conta" },
         {
           type: "callout", tone: "note", title: "Vouchers",
           text: "Consulte as regras do voucher da Escola no Guia do curso. O desconto concedido pela AWS a pessoas certificadas fica na área de benefícios da conta de certificação.",
-          sourceIds: ["aws-agendamento", "aws-beneficios"],
+          sourceIds: ["before-testing", "aws-beneficios"],
         },
-        { type: "link", label: "Consultar o Guia do curso", section: "course-guide/cg-voucher" },
+        { type: "link", label: "Consultar o Guia do curso", destination: "course-guide", anchor: "cg-voucher" },
         { type: "link", label: "Consultar cancelamento e reagendamento", section: "policies/cancelamento-e-reagendamento" },
       ],
     },
@@ -88,7 +88,7 @@ export const scheduling = {
             "Presencial: leve dois documentos principais aceitos ou um principal e um secundário aceito. Online: separe um documento principal aceito.",
             "Português (Brasil) é um idioma da prova CLF-C02. A supervisão online tem idiomas e disponibilidade próprios. Confirme no agendamento em qual idioma você poderá falar com o fiscal.",
           ],
-          sourceIds: ["aws-identificacao", "aws-clf-c02", "aws-agendamento"],
+          sourceIds: ["aws-identificacao", "aws-clf-c02", "before-testing"],
         },
         {
           type: "callout", tone: "warning", title: "Documento em papel no Brasil",
@@ -98,7 +98,7 @@ export const scheduling = {
         {
           type: "callout", tone: "info", title: "ESL +30 para exame em inglês",
           text: "Quem tem outro idioma nativo e fará a prova em inglês pode pedir 30 minutos extras. Antes de se inscrever, acesse a área de acomodações do AWS Certification Account e selecione ESL +30 MINUTES. Basta solicitar uma vez para futuras inscrições elegíveis. Para outras acomodações, consulte o canal oficial antes de agendar.",
-          sourceIds: ["aws-agendamento", "pearson-aws"],
+          sourceIds: ["before-testing", "pearson-aws"],
         },
       ],
     },
@@ -114,7 +114,7 @@ export const scheduling = {
       ],
     },
     {
-      id: "check-in-onvue", title: "O que acontece no check-in online", icon: "ui:out", disclosure: "collapsed",
+      id: "check-in-onvue", title: "O que acontece no check-in online", icon: "pictogram:account", disclosure: "collapsed",
       blocks: [
         {
           type: "steps",
@@ -146,7 +146,7 @@ export const scheduling = {
         { id: "conexao", text: "Confira a estabilidade e a velocidade da rede. As exigências mínimas publicadas são 6 Mbps de download e 2 Mbps de upload. O OnVUE veta VPNs e redes corporativas, públicas ou compartilhadas.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
         { id: "ambiente", text: "Prepare um espaço privado, iluminado e com mesa livre. Fique sozinho durante a prova. Retire papéis, anotações e dispositivos conforme as regras do OnVUE.", level: "required", sourceIds: ["onvue-aws"] },
         { id: "documento", text: "Separe um documento principal vigente, com foto e nome correspondente ao cadastro. Confirme o formato para o Brasil com a Pearson VUE.", level: "confirm", sourceIds: ["aws-identificacao", "onvue-aws"] },
-        { id: "excecoes", text: "A Pearson VUE oferece um quadro digital no programa AWS online. Confirme as permissões para acessórios e itens de conforto, conforme sua situação.", level: "confirm", sourceIds: ["aws-agendamento", "onvue-aws"] },
+        { id: "excecoes", text: "A Pearson VUE oferece um quadro digital no programa AWS online. Confirme as permissões para acessórios e itens de conforto, conforme sua situação.", level: "confirm", sourceIds: ["before-testing", "onvue-aws"] },
         { id: "energia", text: "Prefira conectar o computador à tomada e fazer o teste com antecedência para ter tempo de ajustar problemas.", level: "recommended", sourceIds: ["onvue-aws"] },
       ],
     },
