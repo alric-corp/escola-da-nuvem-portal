@@ -503,6 +503,47 @@ test("S12d (#164): se o foco sai da gaveta antes do fechamento por largura, o ú
   }
 });
 
+// CI #349: um render chega com a gaveta aberta já na largura de desktop, antes de o shell fechá-la. O render a fecha e
+// não consegue reabri-la (o botão móvel some); o foco segue como no fechamento por largura. Ordem forçada: matchMedia
+// mantém o shell "móvel" depois da troca para 1280 px, e o módulo do Comparador, retido, provoca o render.
+test("S12e (#164): render com a gaveta aberta já no desktop leva o foco ao mesmo item na barra lateral", async () => {
+  for (const [name, start, expected, blur] of [
+    ["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]', false],
+    ["Fundamentos, foco já fora da gaveta", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]', true],
+    ["Fechar menu", "[data-library-menu-close]", '[aria-current="page"]', false]]) {
+    const id = `foco em ${name}`;
+    const { context, page, errors } = await openLibrary({ role: "student", width: 390, height: 800 });
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query) => window.__forceMobile && query === "(max-width: 760px)" ? { ...original(query), matches: true, media: query } : original(query);
+    });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await context.route("**/pages/aws-comparisons.js", async (route) => { await held; await route.fallback(); });
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+    await page.locator(".aws-library-page h1").waitFor();
+    await page.locator("#library-menu-toggle").focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+    await dialog.waitFor();
+    for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start), true, `${id}: foco inicial`);
+    if (blur) await page.evaluate(() => document.activeElement.blur());
+    await page.evaluate(() => { window.__forceMobile = true; document.querySelector(".sidebar").dataset.before = "1"; });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    assert.equal(await page.evaluate(() => document.querySelector("#library-navigation").open), true, `${id}: gaveta ainda aberta`);
+    const reply = page.waitForResponse((response) => response.url().endsWith("/pages/aws-comparisons.js"));
+    release();
+    await reply;
+    await page.waitForFunction(() => !document.querySelector(".sidebar")?.dataset.before);
+    await page.evaluate(() => { window.__forceMobile = false; });
+    await waitFocusBack(page, id);
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, `${id}: ${JSON.stringify(await drawerState(page))}`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro na área visível, com a página rolada e texto ampliado", async () => {
   const cases = [["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
     ["Desafios", '[data-aws-library-path="clf-c02/desafios"]', '[data-aws-library-path="clf-c02/desafios"]'],

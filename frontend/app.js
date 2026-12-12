@@ -447,6 +447,28 @@ function openLibraryDrawer(focusTarget) {
   (focusTarget && dialog.querySelector(focusTarget) || dialog.querySelector("[data-library-menu-close]")).focus({ preventScroll: true });
 }
 
+// A gaveta fechou e não volta (desktop): o foco que estava nela vai ao mesmo item na barra lateral, ou à área ativa.
+function focusSidebarFromDrawer(selector) {
+  const items = $(".sidebar [data-library-items]");
+  if (!selector || !items) return;
+  const same = selector !== "[data-library-menu-close]" && items.querySelector(selector);
+  const target = same || items.querySelector('[aria-current="page"]') || items.querySelector("[data-library-main-menu]");
+  target?.focus({ preventScroll: true });
+  // Com a página rolada, a barra lateral no fluxo (data-sidebar="rola") fica fora da área visível. O syncShell que a
+  // devolve ao fluxo roda depois (os itens voltam e a barra cresce), então ele também revela o item.
+  drawerRevealFocus = target ?? null;
+  revealDrawerFocus();
+  // Até dez quadros: cobre o syncShell que reposiciona a barra e a aplicação tardia da nova largura.
+  let frames = 0;
+  const settle = () => {
+    if (drawerRevealFocus !== target) return;
+    revealDrawerFocus();
+    if (++frames < 10) requestAnimationFrame(settle);
+    else drawerRevealFocus = null;
+  };
+  requestAnimationFrame(settle);
+}
+
 function mountLibraryDrawer() {
   const dialog = $("#library-navigation"), trigger = $("#library-menu-toggle");
   if (!dialog || !trigger) return;
@@ -456,26 +478,9 @@ function mountLibraryDrawer() {
     if (items && trigger.isConnected) trigger.after(items);
     trigger.setAttribute("aria-expanded", "false");
     if (dialog.returnValue === "resize") {
-      const items = $(".sidebar [data-library-items]"), selector = drawerResizeFocus;
+      const selector = drawerResizeFocus;
       drawerResizeFocus = null;
-      if (!selector || !items) return;
-      const same = selector !== "[data-library-menu-close]" && items.querySelector(selector);
-      const target = same || items.querySelector('[aria-current="page"]') || items.querySelector("[data-library-main-menu]");
-      target?.focus({ preventScroll: true });
-      // Com a página rolada, a barra lateral no fluxo (data-sidebar="rola") fica fora da área visível. O syncShell que a
-      // devolve ao fluxo roda depois (os itens voltam e a barra cresce), então ele também revela o item, até dois quadros.
-      drawerRevealFocus = target ?? null;
-      revealDrawerFocus();
-      // Até dez quadros: cobre o syncShell que reposiciona a barra e a aplicação tardia da nova largura.
-      let frames = 0;
-      const settle = () => {
-        if (drawerRevealFocus !== target) return;
-        revealDrawerFocus();
-        if (++frames < 10) requestAnimationFrame(settle);
-        else drawerRevealFocus = null;
-      };
-      requestAnimationFrame(settle);
-      return;
+      return focusSidebarFromDrawer(selector);
     }
     if (trigger.isConnected && dialog.returnValue !== "render" && trigger.getClientRects().length) trigger.focus({ preventScroll: true });
   });
@@ -562,7 +567,9 @@ function render(options) {
   const library = libraryContext(focusMode);
   const navigation = library ? libraryNavigation(library) : portalNavigation(compactStudentNav, flashRoute);
   const drawer = $("#library-navigation");
-  const restoreDrawer = drawer?.open && !changedLibraryPath() ? drawerFocus(drawer, focused) : null;
+  // Foco que já saiu da gaveta (o navegador o tira de um item que deixou de ser exibido): vale o último item focado nela.
+  const restoreDrawer = drawer?.open && !changedLibraryPath()
+    ? drawer.contains(focused) ? drawerFocus(drawer, focused) : drawerLastFocus ?? drawerFocus(drawer, focused) : null;
   drawer?.close("render");
   const selection = focused?.selectionStart;
   const changedView = renderedView !== state.view;
@@ -620,7 +627,12 @@ function render(options) {
     if (selection != null && ["search", "text"].includes(next.type)) next.setSelectionRange(selection, selection);
   } else if (lastFocusSelector && lost) $(lastFocusSelector)?.focus({ preventScroll: true });
   if (restoreSheet && !changedView) openStudentClassSheet(focused?.dataset.view || focusId);
-  if (restoreDrawer && !changedView) openLibraryDrawer(restoreDrawer);
+  if (restoreDrawer && !changedView) {
+    openLibraryDrawer(restoreDrawer);
+    // Um render durante a passagem ao desktop fecha a gaveta, que não volta sem o botão móvel: o foco segue como no
+    // fechamento por largura (CI #349: a gaveta foi substituída pelo render e o foco ficou no corpo da página).
+    if (!$("#library-navigation")?.open) focusSidebarFromDrawer(restoreDrawer);
+  }
   libraryDrawerPath = library ? awsLibraryPath(location.search) : null;
   if (state.studentView) persistStudentView();
   saveContext();
