@@ -42,13 +42,13 @@ export const encryptionMethods = [
     encrypts: "A aplicação do cliente, por exemplo com o Amazon S3 Encryption Client",
     key: "O cliente gerencia a chave. Ela pode ficar no AWS KMS ou em outro sistema do cliente.",
     layers: 1,
-    layersText: "Uma camada, aplicada antes do envio. O S3 recebe o objeto já cifrado e não participa da criptografia.",
+    layersText: "Uma camada da aplicação, aplicada antes do envio e decifrada só pela aplicação. O S3 recebe o objeto já cifrado e ainda acrescenta a própria criptografia do lado do servidor configurada no bucket (SSE-S3 por padrão). Na leitura, ele remove só essa camada do servidor.",
     nodes: ["Aplicação cifra", "HTTPS (TLS)", "Amazon S3 guarda"],
     visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
     steps: [
       "A aplicação cifra o objeto com uma chave que o cliente controla.",
       "O objeto já cifrado viaja por HTTPS até o S3.",
-      "O S3 guarda o objeto como recebeu. Para ler, a aplicação baixa o objeto e o decifra.",
+      "O S3 grava o objeto com a sua proteção em repouso. Na leitura, retira essa proteção e devolve o objeto ainda cifrado; a aplicação o decifra.",
     ],
     audit: "Depende da solução do cliente. Se a chave estiver no KMS, o CloudTrail registra o uso dela.",
     effort: "Maior: a aplicação cifra, decifra e controla qual chave protege cada objeto.",
@@ -86,8 +86,14 @@ export const encryptionMethods = [
     key: "Uma chave KMS gerenciada pela AWS (aws/s3) ou gerenciada pelo cliente. Na chave gerenciada pelo cliente, ele controla a política, a rotação e quem pode usá-la.",
     layers: 1,
     layersText: "Uma camada de criptografia dos dados. A chave KMS protege a chave de dados (criptografia por envelope), o que não é uma segunda camada sobre o objeto.",
-    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra", "AWS KMS"],
-    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3", "service:services/kms"],
+    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra"],
+    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
+    // O objeto termina no S3. O KMS fica fora do percurso: só gera e protege a chave de dados que o S3 usa.
+    keyService: {
+      label: "AWS KMS",
+      visual: "services/kms",
+      text: "Gera a chave de dados que o S3 usa e protege a cópia cifrada dela. O objeto não passa pelo KMS.",
+    },
     steps: [
       "O S3 pede ao KMS uma chave de dados para o objeto.",
       "O S3 cifra o objeto com a chave de dados e guarda junto dele a cópia cifrada dessa chave.",
@@ -114,7 +120,7 @@ export const encryptionMethods = [
       "O S3 cifra o objeto, grava o resultado e descarta a chave.",
       "Para ler, a aplicação envia de novo a mesma chave.",
     ],
-    note: "Desde abril de 2026, novos buckets de uso geral têm o SSE-C desabilitado para novas gravações, exceto nas Regiões Oriente Médio (Bahrein) e Oriente Médio (EAU). Em contas sem nenhum objeto SSE-C, a AWS também o desabilitou nos buckets existentes. Quem precisar do SSE-C precisa habilitá-lo explicitamente na configuração de criptografia do bucket.",
+    note: "Desde abril de 2026, novos buckets de uso geral têm o SSE-C desabilitado para novas gravações. A AWS concluiu essa mudança em 37 Regiões, inclusive China e AWS GovCloud (EUA). A FAQ registra Oriente Médio (Bahrein) e Oriente Médio (EAU) como exceções. Em contas sem nenhum objeto SSE-C, a AWS também o desabilitou nos buckets existentes. Onde estiver desabilitado, quem precisar do SSE-C deve habilitá-lo explicitamente na configuração de criptografia do bucket.",
     audit: "As chamadas ao S3 podem ser registradas pelo CloudTrail. A guarda da chave fica fora da AWS e é responsabilidade do cliente.",
     effort: "Alto: o cliente gera, envia, protege e associa a chave certa a cada objeto.",
     useCase: "A política exige que a chave fique fora da AWS, mas aceita que o S3 cifre os dados.",
@@ -129,8 +135,13 @@ export const encryptionMethods = [
     key: "Primeira camada: uma chave de dados exclusiva gerada pelo AWS KMS. Segunda camada: uma chave AES-256 separada, gerenciada pelo S3.",
     layers: 2,
     layersText: "Duas camadas reais: o dado já cifrado é cifrado de novo com uma chave independente.",
-    nodes: ["Aplicação", "HTTPS (TLS)", "1ª camada · AWS KMS", "2ª camada · Amazon S3"],
-    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/kms", "service:services/s3"],
+    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra duas vezes"],
+    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
+    keyService: {
+      label: "AWS KMS",
+      visual: "services/kms",
+      text: "Gera a chave de dados da 1ª camada e protege a cópia cifrada dela. A 2ª camada usa uma chave separada, gerenciada pelo S3. O objeto não passa pelo KMS.",
+    },
     steps: [
       "O S3 cifra o objeto com uma chave de dados exclusiva gerada pelo KMS.",
       "O S3 cifra de novo o resultado com uma segunda chave, separada e gerenciada por ele.",
@@ -138,13 +149,13 @@ export const encryptionMethods = [
     ],
     audit: "O CloudTrail registra o uso da chave KMS.",
     effort: "O mais alto entre as opções no servidor: mais processamento e mais operações do KMS. Não aceita S3 Bucket Keys.",
-    useCase: "Uma norma de conformidade exige criptografia em várias camadas.",
+    useCase: "Uma norma de conformidade exige que o próprio S3 aplique duas camadas de criptografia no servidor.",
   },
 ];
 
 // Responsabilidades que valem para todos os métodos.
 export const encryptionResponsibilities = [
-  "Em qualquer método, o cliente continua responsável por classificar os dados, escolher a opção de criptografia e conceder o acesso. O S3 decifra o objeto para quem tem permissão, por isso a criptografia não substitui uma política de acesso restrita.",
+  "Em qualquer método, o cliente continua responsável por classificar os dados, escolher a opção de criptografia e conceder o acesso. O S3 remove a sua criptografia do lado do servidor para quem tem permissão no bucket, por isso a criptografia em repouso não substitui uma política de acesso restrita. Na criptografia do lado do cliente, a camada da aplicação só é decifrada por quem tem a chave do cliente.",
   "No KMS, a política padrão de uma chave separa quem administra a chave de quem a usa. Administradores gerenciam a chave, mas não cifram nem decifram com ela. Como podem alterar a política, eles também podem conceder permissões a si mesmos, por isso esse papel deve ser restrito e auditado.",
   "Mudar a criptografia padrão do bucket vale para objetos novos. Para cifrar objetos existentes com outra opção, copie os objetos, por exemplo com CopyObject ou S3 Batch Operations.",
   "EBS e RDS também cifram em repouso com chaves do KMS, mas SSE-S3, SSE-C e DSSE-KMS são opções do S3. O AWS Certificate Manager (ACM) fornece os certificados TLS usados em serviços como CloudFront e Elastic Load Balancing.",
