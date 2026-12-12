@@ -6,7 +6,7 @@ As capturas mostram o renderizador `frontend/cert-guide-view.js` com os módulos
 node docs/evidence/cert-guide-168/medir.mjs --frontend frontend --modules <pasta com exam.js e scheduling.js> --out docs/evidence/cert-guide-168 --capture
 ```
 
-Variantes: 1440 Claro e Escuro, 768 Claro, 390 Escuro, 320 Claro e 320 Escuro com texto a 200%. Para cada uma:
+Variantes: 1440 Claro e Escuro, 768 Claro, 390 Escuro, 320 Claro, e três com texto a 200%: 320 Escuro, 390 Claro e 768 Escuro. O texto a 200% é aplicado pelas preferências de fonte do navegador (CDP), como no A11 do shell, e o script confere a fonte computada da raiz (32 px). Um estilo `html{font-size:200%}` injetado perderia para a regra `:root` do `styles.css`. Para cada uma:
 - `-inicio.jpg` mostra o primeiro carregamento, com só o primeiro cartão aberto;
 - `-completo.jpg` mostra todos os cartões e seções abertos, depois das interações.
 
