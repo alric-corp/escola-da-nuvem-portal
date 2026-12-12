@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import test from "node:test";
-import { questionContent } from "../frontend/practice-exams/localization.js";
-import { adaptiveCreateCommand, selectAdaptivePreview } from "../frontend/adaptive-selection.js";
-import { identity, realQuestionFixture } from "./fixtures/adaptive-selection-integration.mjs";
-import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
+import { questionContent } from "../../frontend/practice-exams/localization.js";
+import { adaptiveCreateCommand, selectAdaptivePreview } from "../../frontend/adaptive-selection.js";
+import { identity, realQuestionFixture } from "./adaptive-selection-integration.mjs";
+import { learningFixture, waitFor } from "./learning-browser.mjs";
 
 const kind = "adaptive-attempt";
 const releaseId = "aaaaaaaaaaaa-bbbbbbbbbbbb";
