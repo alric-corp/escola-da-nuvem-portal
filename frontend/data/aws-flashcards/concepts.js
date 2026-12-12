@@ -38,7 +38,7 @@ export default [
   ["concept-migration-relocate", "1.3", "cenario",
     "Nos 7 Rs, qual estratégia transfere máquinas virtuais para a versão em nuvem da mesma plataforma de virtualização, sem convertê-las?",
     "Relocate: muda o hospedeiro das VMs sem convertê-las nem alterar o sistema.",
-    "Relocate preserva as máquinas virtuais, a plataforma e a forma de operar. Rehost, por outro lado, converte cada servidor em uma instância na AWS.",
+    "Neste caso, Relocate preserva as máquinas virtuais, a plataforma e a forma de operar. Rehost preservaria a aplicação, mas a levaria para instâncias Amazon EC2. Relocate também vale para levar uma instância Amazon RDS a outra VPC ou conta.",
     ["f:estrategias-de-migracao", "c:estrategias-de-migracao"]],
   ["concept-migration-repurchase", "1.3", "cenario",
     "Nos 7 Rs, qual estratégia substitui uma aplicação mantida pela equipe por um produto pronto, como um SaaS?",

@@ -16,8 +16,9 @@ export function createChallengeLookup(ordered) {
     challengesForTask,
     challengeForReference: (ref) => challengesForReference(ref)[0],
     challengeForTask: (task) => challengesForTask(task)[0],
-    filterChallenges: ({ domainId, task } = {}) => ordered.filter((entry) =>
-      (!domainId || entry.domainId === domainId) && (!task || forTask(task)(entry))),
+    // Com tarefa, vale a associação 1:N de challengesForTask (inclui secundárias de outros domínios); o domínio da rota já
+    // é o da tarefa (parseChallengeFilter). Sem tarefa, filtra pelo domínio da tarefa principal do resumo.
+    filterChallenges: ({ domainId, task } = {}) => task ? challengesForTask(task) : ordered.filter((entry) => !domainId || entry.domainId === domainId),
   };
 }
 

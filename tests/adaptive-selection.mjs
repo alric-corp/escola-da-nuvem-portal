@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
-import { createLearningIndex } from "../frontend/aws-learning.js";
-import { buildLearningAnalytics } from "../frontend/learning-analytics.js";
-import { practiceExamsFor } from "../frontend/practice-content.js";
+import { completedBankResults } from "../frontend/practice-shortcuts.js";
 import { adaptiveItemHash, adaptiveManifestHash, indexAdaptiveCatalog } from "../frontend/adaptive-identity.js";
 import { readAdaptiveExposure } from "../frontend/adaptive-exposure.js";
 import { adaptiveCreateCommand, selectAdaptivePreview } from "../frontend/adaptive-selection.js";
@@ -11,6 +8,11 @@ import {
   adaptiveRecord, analysisQuestion, asOf, catalogEntry, certificationId, confirmed, keyFor,
   modelFor, ownerId, scenarioInput, theme, traditionalRecord, vectors,
 } from "./fixtures/adaptive-selection.mjs";
+import { createAdaptiveTestAdapter, identity, realQuestionFixture } from "./fixtures/adaptive-selection-integration.mjs";
+
+globalThis.location ??= new URL("http://localhost/");
+const { createController } = await import("../frontend/adaptive-learning-v2.js");
+const controller = (adapter, now = () => asOf) => createController({ adapter, certificationId, now });
 
 const { blocks } = vectors;
 const refsFor = (preview) => preview.createData.questionRefs;
@@ -358,53 +360,167 @@ test("S11 verifica todos os digests canônicos e conserva a referência fixada c
   assert.equal(await adaptiveManifestHash(normal), expected.normal);
 });
 
-test("o motor consome analytics V1 e referências principais dos 20 bancos atuais", async () => {
-  const index = buildLearningIndex();
-  const exams = practiceExamsFor(certificationId);
-  const learning = createLearningIndex(index, exams);
-  const entries = exams.flatMap((exam) => exam.questions.map(({ id }) => ({
-    sourceExamId: exam.id,
-    bankId: exam.id,
-    bankVersion: exam.bankId,
-    questionId: id,
-    editorialRevision: "a".repeat(64),
-    primaryRefs: learning.primaryReferences(exam.bankId, id).map(({ key }) => key),
-  })));
-  assert.equal(entries.length, 1300);
-  assert.equal(new Set(entries.map(({ bankId }) => bankId)).size, 20);
-  const support = new Map(Object.keys(index.content).map((key) => [key, []]));
-  for (const entry of entries) for (const key of entry.primaryRefs) support.get(key).push(entry);
-  const [, related] = [...support].sort((a, b) => b[1].length - a[1].length)
-    .find(([, list]) => new Set(list.map(({ bankId }) => bankId)).size >= 2);
-  const sample = [related[0], related.find(({ bankId }) => bankId !== related[0].bankId), related[0]];
-  const attempts = sample.map((entry, index) => {
-    const question = exams.find(({ id }) => id === entry.sourceExamId).questions.find(({ id }) => id === entry.questionId);
-    const wrong = question.options.find(({ id }) => !question.correct.includes(id)).id;
-    return {
-      id: "real-index-fixture-" + index, examId: entry.sourceExamId, bankVersion: entry.bankVersion, mode: "study",
-      status: "completed", completedAt: asOf - 3 * 86_400_000 + index, questionIds: [entry.questionId],
-      answers: { [entry.questionId]: [...question.correct.slice(0, -1), wrong] },
-    };
-  });
-  const history = { source: "confirmed", status: "ready", attempts };
-  const analytics = buildLearningAnalytics({ history, exams, learning, now: asOf, filters: { days: 30 } });
+test("a Product UI confirma 20 questões reais multibanco na ordem do motor e da mesma semente", async () => {
+  const { input, exams, learning, topic, questions } = realQuestionFixture();
+  assert.equal(input.catalog.entries.length, 1300);
+  assert.equal(exams.length, 20);
+  assert.ok(exams.every(({ questions }) => questions.length === 65));
+  const analytics = input.model.analytics;
   const original = structuredClone(analytics);
-  assert.equal(analytics.status, "ready");
   assert.equal(analytics.totals.answered, 3);
-  const input = {
-    ownerId, certificationId, model: { ...modelFor([]), analytics }, count: 20, asOf, seed: vectors.seed,
-    catalog: { catalogRevision: "fixture-of-current-index", entries },
-    reads: { traditional: confirmed(sample.map((entry, index) => ({
-      kind: "attempt", id: attempts[index].id, version: 1, data: attempts[index],
-    }))), adaptive: confirmed() },
-  };
-  const preview = await selectAdaptivePreview(input);
-  const questions = refsFor(preview);
-  assert.equal(questions.length, 20);
-  assert.ok(preview.banks >= 2);
-  assert.deepEqual(analytics, original);
-  for (const { sourceExamId, bankVersion, questionId, creditedTheme } of questions) {
-    assert.ok(exams.some((exam) => exam.id === sourceExamId && exam.bankId === bankVersion));
+  assert.equal(analytics.topics.find(({ key }) => key === topic).open.recurring, true);
+
+  const server = createAdaptiveTestAdapter({ questions, now: () => asOf });
+  const ui = controller(server.bind(input));
+  await ui.load();
+  await ui.dispatch("field", { field: "count", value: 20 });
+  await ui.dispatch("preview");
+  assert.equal(server.starts.length, 0);
+  const preview = ui.ui.preview;
+  const ordered = refsFor(preview);
+  assert.equal(preview.themes[0].key, topic);
+  assert.ok(preview.quotas.priority >= 14);
+  assert.equal(new Set(ordered.map(identity)).size, 20);
+  assert.ok(new Set(ordered.map(({ sourceExamId }) => sourceExamId)).size >= 2);
+  const catalog = indexAdaptiveCatalog(input.catalog);
+  const exposure = readAdaptiveExposure({ ...input, catalog });
+  const withoutEvidence = ordered.filter((ref) => exposure.classify(catalog.resolve(ref)) === "no-evidence");
+  assert.equal(withoutEvidence.length, preview.quotas.priority + preview.quotas.consolidation);
+  assert.match(ui.html(), /Sem evidência de exposição no histórico disponível.*não garante que a questão seja inédita/);
+
+  const shuffledCatalog = { ...input.catalog, entries: input.catalog.entries.toReversed() };
+  const samePreview = await selectAdaptivePreview({ ...input, catalog: shuffledCatalog });
+  assert.deepEqual(preview.createData, samePreview.createData);
+  await ui.dispatch("start");
+  assert.equal(ui.ui.stage, "session");
+  assert.equal(server.starts.length, 1);
+  assert.deepEqual(server.starts[0].data.questionRefs, ordered);
+  assert.equal(server.starts[0].data.selection.seed, input.seed);
+  ordered.forEach((ref, i) => {
+    const { sourceExamId, bankVersion, questionId, creditedTheme } = ref;
+    const question = exams.find(({ id, bankId }) => id === sourceExamId && bankId === bankVersion)
+      .questions.find(({ id }) => id === questionId);
+    const slot = ui.ui.session.slots[i];
+    assert.equal(slot.stem.pt, question.prompt);
+    assert.deepEqual(slot.options.map(({ id }) => id), question.options.map(({ id }) => id));
     assert.ok(learning.primaryReferences(bankVersion, questionId).some(({ key }) => key === creditedTheme));
-  }
+  });
+  const answer = questions.get(identity(ordered[0])).correct.slice();
+  await ui.dispatch("field", { field: "answer", values: answer });
+  await ui.dispatch("flag");
+  await ui.dispatch("check");
+  assert.equal(ui.ui.checks[1].correct, true);
+  assert.equal(ui.ui.session.deadline, null);
+  assert.deepEqual(analytics, original);
+});
+
+test("a prévia usa a disponibilidade real e exige nova confirmação para 20 → 10", async () => {
+  const { input, related, questions } = realQuestionFixture();
+  const catalog = indexAdaptiveCatalog(input.catalog);
+  const exposure = readAdaptiveExposure({ ...input, catalog });
+  const fresh = related.filter((entry) => exposure.classify(catalog.resolve(entry)) === "no-evidence");
+  const otherBank = fresh.findIndex(({ bankId }) => bankId !== fresh[0].bankId);
+  assert.ok(otherBank > 0);
+  const entries = [fresh[otherBank], ...fresh.filter((_, index) => index !== otherBank).slice(0, 11)];
+  const limited = (available) => ({ ...input, catalog: { ...input.catalog, entries: available } });
+  const server = createAdaptiveTestAdapter({ questions, now: () => asOf });
+  const ui = controller(server.bind(limited(entries)));
+  await ui.dispatch("field", { field: "count", value: 20 });
+  await ui.dispatch("preview");
+  assert.deepEqual([ui.ui.preview.eligible, ui.ui.preview.offer, ui.ui.preview.createData], [12, "preview-10", null]);
+  assert.match(ui.html(), /Encontramos 12 questões elegíveis/);
+  assert.doesNotMatch(ui.html(), /data-adaptive-action="start"/);
+  await ui.dispatch("preview-10");
+  assert.equal(server.starts.length, 0);
+  assert.deepEqual([ui.ui.preview.requestedCount, ui.ui.preview.effectiveCount], [10, 10]);
+  assert.match(ui.html(), /data-adaptive-action="start"/);
+  await ui.dispatch("start");
+  assert.equal(ui.ui.session.total, 10);
+  assert.equal(server.starts.length, 1);
+
+  const scarce = controller(server.bind(limited(entries.slice(0, 9))));
+  await scarce.dispatch("preview");
+  assert.deepEqual([scarce.ui.preview.eligible, scarce.ui.preview.offer], [9, "existing-training"]);
+  assert.match(scarce.html(), /Abrir o treino existente/);
+  assert.doesNotMatch(scarce.html(), /data-adaptive-action="(?:start|preview-10)"/);
+  assert.equal(server.starts.length, 1);
+});
+
+test("a UI retoma exame multibanco e expira no prazo original; o adapter sintético isola contas e rejeita versão antiga", async () => {
+  const { input, questions, exams, history, analyticsFor } = realQuestionFixture();
+  const traditional = completedBankResults(exams[0], history.attempts);
+  assert.equal(traditional.latest.result.correct, 1);
+  assert.equal(traditional.latest.result.total, 65);
+  const original = structuredClone(traditional);
+  let stamp = asOf;
+  const now = () => stamp;
+  const server = createAdaptiveTestAdapter({ questions, now });
+  const adapter = server.bind(input);
+  const first = controller(adapter, now);
+  await first.dispatch("field", { field: "mode", value: "exam" });
+  await first.dispatch("preview");
+  await first.dispatch("start");
+  const { id, deadline } = first.ui.session;
+  const { questionRefs } = server.starts[0].data;
+  const choice = questions.get(identity(questionRefs[0])).correct.slice();
+  assert.equal(deadline, asOf + 90 * 60_000);
+  assert.doesNotMatch(first.html(), /data-adaptive-action="check"/);
+
+  const stale = controller(server.bind(input), now);
+  await stale.dispatch("resume", { id });
+  await first.dispatch("field", { field: "answer", values: choice });
+  await first.dispatch("next");
+  await first.dispatch("flag");
+
+  // A segunda gravação após este conflito está rastreada na #106. Aqui verificamos a rejeição da primeira.
+  await stale.dispatch("flag");
+  assert.equal(stale.ui.session.sync.status, "conflict");
+  assert.deepEqual(stale.ui.session.flagged, [1]);
+  assert.deepEqual((await adapter.read(id)).answers, { 1: choice });
+  assert.deepEqual((await adapter.read(id)).flagged, [2]);
+
+  stamp += 10 * 60_000;
+  const reopened = controller(server.bind(input), now);
+  await reopened.dispatch("resume", { id });
+  assert.deepEqual({ index: reopened.ui.session.index, flagged: reopened.ui.session.flagged,
+    answers: reopened.ui.session.answers, deadline: reopened.ui.session.deadline },
+  { index: 1, flagged: [2], answers: { 1: choice }, deadline });
+  assert.equal(reopened.tick(), "1:20:00");
+
+  const otherAdapter = server.bind({ ...input, ownerId: "other-fixture-learner" });
+  const other = controller(otherAdapter, now);
+  await other.load();
+  assert.deepEqual(other.ui.readiness.sessions, []);
+  await other.dispatch("resume", { id });
+  assert.equal(other.ui.session, null);
+  assert.equal(await otherAdapter.read(id), null);
+  const foreign = await otherAdapter.preview({ count: 10, mode: "study", timeLimitMinutes: null });
+  assert.equal(foreign.reason, "analysis-scope");
+
+  stamp = deadline;
+  const expired = controller(server.bind(input), now);
+  await expired.dispatch("resume", { id });
+  assert.equal(expired.ui.stage, "result");
+  assert.deepEqual([expired.ui.result.correct, expired.ui.result.omitted, expired.ui.result.practicedAt], [1, 9, deadline]);
+  const terminal = await adapter.read(id);
+  const late = await adapter.patch(id, { answers: {} }, terminal.version);
+  assert.equal(late.status, "expired");
+  assert.deepEqual(late.session.answers, { 1: choice });
+  assert.deepEqual((await adapter.finalize(id)).result, expired.ui.result);
+
+  const adaptive = confirmed([{ kind: "adaptive-attempt", id, version: terminal.version, data: {
+    status: "expired", questionRefs, answers: terminal.answers,
+  } }]);
+  const reads = { ...input.reads, adaptive };
+  const catalog = indexAdaptiveCatalog(input.catalog);
+  const before = readAdaptiveExposure({ ...input, catalog });
+  const after = readAdaptiveExposure({ ...input, catalog, reads });
+  const newEvidence = questionRefs.filter((ref) => before.classify(catalog.resolve(ref)) === "no-evidence");
+  assert.ok(newEvidence.length > 0);
+  for (const ref of newEvidence) assert.notEqual(after.classify(catalog.resolve(ref)), "no-evidence");
+  const next = await selectAdaptivePreview({ ...input, reads, count: 10 });
+  const previouslyAssigned = new Set(newEvidence.map(identity));
+  assert.ok(refsFor(next).every((ref) => !previouslyAssigned.has(identity(ref))));
+  assert.deepEqual(completedBankResults(exams[0], history.attempts), original);
+  assert.deepEqual(analyticsFor(), input.model.analytics);
 });

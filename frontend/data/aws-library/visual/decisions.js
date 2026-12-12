@@ -47,7 +47,7 @@ export const decisionScenarios = {
         answer: "relocate",
         explanation: "A plataforma de virtualização continua a mesma. Muda só a infraestrutura por baixo dela, sem converter as máquinas virtuais.",
         others: {
-          rehost: "Rehost converteria cada servidor em uma instância EC2, e a equipe passaria a operar instâncias em vez da mesma plataforma.",
+          rehost: "Neste cenário, Rehost levaria as máquinas para instâncias Amazon EC2, e a equipe deixaria de operar a mesma plataforma de virtualização, que ela quer manter.",
           replatform: "Replatform troca um componente da plataforma, e aqui a plataforma é justamente o que se quer preservar.",
         },
       },

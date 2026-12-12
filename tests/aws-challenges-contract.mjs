@@ -141,7 +141,7 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   assert.equal(lookup.challengeForTask("1.1"), undefined);
   assert.deepEqual(lookup.filterChallenges({ domainId: "cobranca-suporte" }).map(({ id }) => id), ["clf-novo-a"]);
   assert.deepEqual(lookup.filterChallenges({ domainId: "tecnologia-servicos", task: "3.8" }).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-novo-b"]);
-  // Com o catálogo real (só V1) o resultado é o de antes.
+  // No catálogo real, os V1 continuam como primeiro resultado.
   assert.equal(challengeForReference("s:sqs").id, "clf-integracao-aplicacoes");
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
   assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
@@ -177,6 +177,51 @@ test("a rota do catálogo aceita filtros de domínio e tarefa e rejeita os inexi
     assert.equal(resolveAwsLibraryRoute(path).challenge, undefined, path);
   }
   assert.equal(resolveAwsLibraryRoute(challengeCatalogPath).challenge, "");
+});
+
+test("QA-138-01: o validador rejeita paletteOrder e scenarioRequirements com ID inexistente", () => {
+  const palette = { ...modelDefinition, layout: { ...modelDefinition.layout, paletteOrder: ["inexistente"] } };
+  assert.match(validateChallengeDefinition(palette, context).join("\n"), /paletteOrder/);
+  const scenario = { ...modelDefinition, scenarioRequirements: ["inexistente"] };
+  assert.match(validateChallengeDefinition(scenario, context).join("\n"), /scenarioRequirements/);
+  assert.deepEqual(validateChallengeDefinition({ ...modelDefinition, scenarioRequirements: Object.keys(modelDefinition.requirements) }, context), []);
+});
+
+test("QA-138-02: o registro valida o resumo do catálogo e as definições editoriais", () => {
+  const registryErrors = (summaryPatch, definitionPatch = {}) => {
+    const defs = new Map([[modelDefinition.id, { ...modelDefinition, ...definitionPatch }]]);
+    return validateChallengeRegistry([{ ...modelSummary, ...summaryPatch }], defs, context).join("\n");
+  };
+  assert.equal(registryErrors({}), "");
+  assert.match(registryErrors({ icon: ["services", "nao-existe"] }), /ícone/);
+  assert.match(registryErrors({ secondaryTasks: ["9.9"] }), /secondaryTasks/);
+  assert.match(registryErrors({ related: ["s:nao-existe"] }), /related/);
+  for (const ref of ["x:classes-do-s3", "s:s3:sobra"]) assert.match(registryErrors({ related: [ref] }), /related/, ref);
+  assert.match(registryErrors({}, { factsCheckedAt: "2026-06-31" }), /AAAA-MM-DD/);
+  for (const url of ["https://example.com/x", "https://evil.com?a.aws.amazon.com/x", "https://aws.amazon.com.evil.com/x", "http://docs.aws.amazon.com/x", "https://u@docs.aws.amazon.com/x"]) {
+    assert.match(registryErrors({}, { references: [["Fonte", url]] }), /URL oficial/, url);
+  }
+  assert.equal(registryErrors({}, { references: [["Fonte", "https://docs.aws.amazon.com/x"]] }), "");
+});
+
+test("QA-138-03: o filtro por tarefa inclui secundárias de outros domínios", () => {
+  const ids = (filter) => lookup.filterChallenges(filter).map(({ id }) => id);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos", task: "3.6" }), ["clf-armazenamento-custos", "clf-novo-a", "clf-novo-b"]);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos", task: "3.6" }), lookup.challengesForTask("3.6").map(({ id }) => id));
+  // O domínio do resumo continua o da tarefa principal.
+  assert.deepEqual(ids({ domainId: "cobranca-suporte" }), ["clf-novo-a"]);
+  assert.deepEqual(ids({ domainId: "tecnologia-servicos" }), ["clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-novo-b"]);
+});
+
+test("QA-138-02: data inexistente devolve diagnóstico sem lançar; dia 29/02 de ano bissexto é aceito", () => {
+  const errorsFor = (factsCheckedAt) => validateChallengeDefinition({ ...modelDefinition, factsCheckedAt }, { today: "2026-12-11" });
+  for (const date of ["2026-13-01", "2026-02-32", "2026-00-01", "2026-06-31"]) {
+    let errors;
+    assert.doesNotThrow(() => { errors = errorsFor(date); }, date);
+    assert.match(errors.join("\n"), /factsCheckedAt deve ser uma data AAAA-MM-DD/, date);
+  }
+  assert.doesNotMatch(errorsFor("2024-02-29").join("\n"), /factsCheckedAt/);
+  assert.match(errorsFor("2026-02-29").join("\n"), /AAAA-MM-DD/);
 });
 
 test("a participação local isola conta, certificação, ID e versão também para os desafios novos", async () => {

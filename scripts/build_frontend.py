@@ -18,7 +18,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",
           "study-journey.js", "study-journey-navigation.js", "study-journey-resources.js",
-          "study-journey-storage.js", "study-journey.css", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js",
+          "study-journey-storage.js", "study-journey.css", "recovery-contract.js", "recovery-content.js", "recovery-track.js", "recovery-track.css", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js",
           "adaptive-learning-v2.js", "adaptive-learning-v2.css", "adaptive-ui-model.js", "adaptive-ui-view.js",
           "adaptive-ui-adapter.js", "adaptive-ui-fixtures.js",
           "adaptive-identity.js", "adaptive-exposure.js", "adaptive-selection.js",
