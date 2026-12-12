@@ -408,8 +408,11 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
   assert.match(byId["sse-s3"].note, /5 de janeiro de 2023.*sem custo adicional/);
   assert.match(byId["sse-c"].key, /não a armazena/);
   assert.match(byId["sse-c"].steps[0], /recusa SSE-C por HTTP/);
-  assert.match(byId["sse-c"].note, /abril de 2026.*Bahrein.*EAU.*sem nenhum objeto SSE-C.*habilitá-lo explicitamente/);
-  assert.match(byId["client-side"].layersText, /não participa da criptografia/);
+  // Corretivo da Codex OP 5 (7627318008): as 37 Regiões e a exceção Bahrein/EAU conciliadas na nota do SSE-C.
+  assert.match(byId["sse-c"].note, /abril de 2026.*37 Regiões.*Bahrein.*EAU.*sem nenhum objeto SSE-C.*Onde estiver desabilitado.*habilitá-lo explicitamente/);
+  // Lado do cliente: a camada da aplicação é cifrada e decifrada só pela aplicação; o S3 mantém e remove só a sua camada.
+  assert.match(byId["client-side"].layersText, /decifrada só pela aplicação.*acrescenta a própria criptografia do lado do servidor.*remove só essa camada do servidor/);
+  assert.doesNotMatch(byId["client-side"].layersText + byId["client-side"].steps.join(" "), /não participa da criptografia|como recebeu/);
   // Essenciais e aprofundamento.
   assert.deepEqual(encryptionMethods.filter(({ level }) => level === "deepen").map(({ id }) => id), ["sse-c", "dsse-kms"]);
   // TLS e repouso como controles complementares; endpoints de website sem HTTPS; administradores de chave sem promessa absoluta.
@@ -417,8 +420,76 @@ test("#108: cinco métodos do S3 com responsabilidades, camadas e nível na prov
   assert.match(encryptionLayers.notes.join(" "), /aws:SecureTransport.*website estático do S3 não aceitam HTTPS/);
   const responsibilities = encryptionResponsibilities.join(" ");
   assert.match(responsibilities, /podem conceder permissões a si mesmos/);
+  assert.doesNotMatch(responsibilities, /O S3 decifra o objeto para quem tem permissão/);
+  assert.match(responsibilities, /remove a sua criptografia do lado do servidor.*camada da aplicação só é decifrada por quem tem a chave do cliente/);
+  // Cenários 3 e 6: o feedback não contradiz o painel sobre quem decifra nem generaliza a regra regional do SSE-C.
+  const { decisionScenarios: scenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const byScenario = Object.fromEntries(scenarios.criptografia.items.map((item) => [item.id, item]));
+  assert.match(byScenario["ilegivel-para-a-aws"].explanation, /só ela decifra essa camada.*pode acrescentar a própria criptografia em repouso/);
+  assert.match(byScenario["chave-fora-da-aws"].explanation, /Nas Regiões em que novos buckets de uso geral vêm com o SSE-C desabilitado.*Bahrein e EAU como exceções/);
+  assert.equal(byScenario["chave-fora-da-aws"].answer, "sse-c");
+  assert.equal(byScenario["ilegivel-para-a-aws"].answer, "client-side");
   assert.match(responsibilities, /objetos novos.*CopyObject ou S3 Batch Operations/);
   assert.match(responsibilities, /SSE-S3, SSE-C e DSSE-KMS são opções do S3/);
+});
+
+test("#108 corretivo residual: o cenário DSSE-KMS exige as duas camadas aplicadas pelo próprio S3", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { encryptionMethods } = await import("../frontend/data/aws-library/visual/encryption-methods.js");
+  const items = decisionScenarios.criptografia.items;
+  const index = items.findIndex(({ id }) => id === "norma-de-camadas");
+  const scenario = items[index];
+  // Posição, ID, opções e resposta preservados.
+  assert.equal(index, 4);
+  assert.deepEqual(scenario.options, ["sse-kms", "client-side", "dsse-kms"]);
+  assert.equal(scenario.answer, "dsse-kms");
+  // Parecer da Codex OP 5: a leitura "criptografia do lado do cliente + SSE-S3 do bucket" não pode satisfazer o requisito.
+  assert.match(scenario.situation, /o próprio S3 aplique duas camadas/);
+  assert.match(scenario.situation, /A aplicação envia os dados sem cifrá-los/);
+  const byId = Object.fromEntries(encryptionMethods.map((method) => [method.id, method]));
+  // Leitura alternativa: o cliente cifra (1 camada na aplicação) e o bucket soma SSE-S3 (1 camada no S3).
+  const appliedByS3 = (ids) => ids.reduce((sum, id) => sum + (/^Amazon S3/.test(byId[id].encrypts) ? byId[id].layers : 0), 0);
+  const appEncrypts = (ids) => ids.some((id) => !/^Amazon S3/.test(byId[id].encrypts));
+  assert.equal(appliedByS3(["client-side", "sse-s3"]), 1);
+  assert.equal(appEncrypts(["client-side", "sse-s3"]), true);
+  assert.equal(appliedByS3(["dsse-kms"]), 2);
+  assert.equal(appEncrypts(["dsse-kms"]), false);
+  assert.match(scenario.others["client-side"], /aplicação envie os dados sem cifrá-los.*somada à SSE-S3.*só uma das duas camadas seria aplicada pelo S3/);
+  assert.match(scenario.explanation, /o próprio S3 cifra os dados duas vezes.*A aplicação não cifra nada/);
+  assert.match(byId["dsse-kms"].useCase, /o próprio S3 aplique duas camadas/);
+  // Os corretivos dos cenários 3 e 6 continuam intactos.
+  assert.match(items[2].explanation, /O S3 recebe o objeto já cifrado e pode acrescentar a própria criptografia em repouso, mas nunca vê o conteúdo legível/);
+  assert.match(items[5].explanation, /habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções/);
+});
+
+test("#108 corretivo residual: o percurso do objeto termina no S3 e o KMS fica fora dele, só como serviço de chaves", async () => {
+  const { encryptionMethods } = await import("../frontend/data/aws-library/visual/encryption-methods.js");
+  const { encryptionExplorer } = await import("../frontend/aws-encryption-explorer.js");
+  const html = encryptionExplorer();
+  for (const method of encryptionMethods) {
+    // Percurso: nenhum nó nem ícone do KMS; o último nó é o S3, com o ícone do S3.
+    assert.equal(method.nodes.length, method.visual.length, method.id);
+    assert.ok(method.nodes.every((node) => !/KMS/.test(node)), `${method.id}: nó do KMS no percurso`);
+    assert.ok(method.visual.every((ref) => !/kms/.test(ref)), `${method.id}: ícone do KMS no percurso`);
+    assert.match(method.nodes.at(-1), /^Amazon S3/, method.id);
+    assert.equal(method.visual.at(-1), "service:services/s3", method.id);
+    // Quem cifra no percurso é coerente com o campo "Quem cifra".
+    assert.equal(/cifra/.test(method.nodes.at(-1)), /^Amazon S3/.test(method.encrypts), method.id);
+    const panel = html.match(new RegExp(`<section class="aws-crypto-panel" data-method="${method.id}"[\\s\\S]*?</section>`))[0];
+    const path = panel.match(/<ol class="aws-library-flow[^"]*"[\s\S]*?<\/ol>/)[0];
+    assert.doesNotMatch(path, /KMS|kms/, `${method.id}: KMS dentro do percurso renderizado`);
+    const kms = /KMS/.test(method.label);
+    assert.equal(Boolean(method.keyService), kms, method.id);
+    if (!kms) continue;
+    assert.equal(method.keyService.visual, "services/kms");
+    assert.match(method.keyService.text, /O objeto não passa pelo KMS/);
+    // O quadro do KMS vem depois do percurso, fora da lista de nós.
+    const aside = panel.indexOf('<aside class="aws-crypto-key"');
+    assert.ok(aside > panel.indexOf(path) + path.length, `${method.id}: quadro do KMS fora do percurso`);
+    assert.match(panel.slice(aside), /fora do percurso do objeto/);
+  }
+  assert.match(encryptionMethods.find(({ id }) => id === "dsse-kms").nodes.at(-1), /duas vezes/);
+  assert.match(encryptionMethods.find(({ id }) => id === "dsse-kms").keyService.text, /1ª camada.*2ª camada usa uma chave separada, gerenciada pelo S3/);
 });
 
 test("#108: f:criptografia ganha a exploração e os cenários sem revelar respostas; o conteúdo anterior e os 7 Rs ficam intactos", async () => {
