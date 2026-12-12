@@ -588,6 +588,8 @@ test("aluno, instrutor e administrador encontram Desafios na navegação da Bibl
     await page.locator(".aws-library-category-card").first().waitFor();
     assert.equal(await page.locator(".aws-library-category-card").count(), 19, role);
     assert.equal(await page.locator('#aws-library-results [data-aws-discovery-ref^="s:"]').count(), 0, role);
+    // #164: a barra lateral contextual da Biblioteca também leva ao catálogo de Desafios.
+    assert.equal(await page.locator(".sidebar [data-library-items] a[data-aws-library-path=\"clf-c02/desafios\"]").count(), 1, role);
     if (options.zoom) {
       const areas = nav.getByText("Áreas", { exact: true });
       assert.ok(await areas.isVisible());
