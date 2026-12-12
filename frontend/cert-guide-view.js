@@ -38,6 +38,17 @@ export function destinationHref(destination) {
   return target?.query ? `./?${new URLSearchParams(target.query)}` : null;
 }
 
+// Atributos que o portal já trata como navegação interna (sem recarregar): Biblioteca e Tarefas pela rota da Biblioteca,
+// Simulados pela rota dos simulados; Jornada e Guia do curso são telas do menu (data-view).
+function destinationLink(destination, label, anchor) {
+  const target = guideDestinations[destination];
+  const arrow = icon("arrow", 14);
+  if (target.query?.biblioteca) return `<a href="${e(destinationHref(destination))}" data-aws-library-path="${e(target.query.biblioteca)}" data-guide-destination="${e(destination)}">${e(label)}${arrow}</a>`;
+  if (target.query?.simulados) return `<a href="${e(destinationHref(destination))}" data-practice-route="${e(target.query.simulados)}" data-guide-destination="${e(destination)}">${e(label)}${arrow}</a>`;
+  const view = target.view ?? (destination === "journey" ? "study-journey" : destination);
+  return `<button type="button" class="text-link" data-view="${e(view)}" data-guide-destination="${e(destination)}"${anchor ? ` data-guide-anchor="${e(anchor)}"` : ""}>${e(label)}${arrow}</button>`;
+}
+
 function link(block, module, present) {
   if (block.source) {
     const source = sourceOf(module, block.source);
@@ -49,10 +60,7 @@ function link(block, module, present) {
     if (!present.has(block.section)) return "";
     return `<p class="cert-guide-link"><a href="#${sectionId(target, id)}" data-guide-section="${e(block.section)}">${e(block.label)}</a></p>`;
   }
-  const href = destinationHref(block.destination);
-  if (href) return `<p class="cert-guide-link"><a href="${e(href)}" data-guide-destination="${e(block.destination)}">${e(block.label)}${icon("arrow", 14)}</a></p>`;
-  return `<p class="cert-guide-link"><button type="button" class="text-link" data-view="${e(guideDestinations[block.destination].view)}"${
-    block.anchor ? ` data-guide-anchor="${e(block.anchor)}"` : ""}>${e(block.label)}${icon("arrow", 14)}</button></p>`;
+  return `<p class="cert-guide-link">${destinationLink(block.destination, block.label, block.anchor)}</p>`;
 }
 
 // Ícone de cada domínio (#169: nuvem, segurança, serviços, cobrança), do catálogo de pictogramas, decorativo.
@@ -79,9 +87,10 @@ function comparison(block) {
 function quiz(item, moduleId) {
   const id = `${moduleId}-${item.id}`;
   const type = item.cardinality === "single" ? "radio" : "checkbox";
-  return `<form class="cert-guide-quiz" data-guide-quiz="${e(id)}" data-correct="${e(item.correct.join(","))}" novalidate>
+  // Sem <form>: o portal trata todo envio de formulário pelo id; o quiz usa botões próprios e não envia nada.
+  return `<div class="cert-guide-quiz" role="group" aria-labelledby="${e(id)}-prompt" data-guide-quiz="${e(id)}" data-correct="${e(item.correct.join(","))}">
     <fieldset>
-      <legend>${text(item.prompt)} <span class="cert-guide-quiz-instruction">${e(item.instruction)}</span></legend>
+      <legend id="${e(id)}-prompt">${text(item.prompt)} <span class="cert-guide-quiz-instruction">${e(item.instruction)}</span></legend>
       ${item.options.map((option) => `<label class="cert-guide-option" data-option="${e(option.id)}">
         <input type="${type}" name="${e(id)}" value="${e(option.id)}"><span><strong>${e(option.id)}.</strong> ${text(option.text)}</span>
         <span class="cert-guide-feedback" data-feedback hidden>${text(option.feedback)}</span>
@@ -89,10 +98,10 @@ function quiz(item, moduleId) {
     </fieldset>
     <p class="cert-guide-quiz-result" role="status" aria-live="polite"></p>
     <div class="cert-guide-quiz-actions">
-      <button type="submit" class="button">Confirmar</button>
-      <button type="reset" class="button secondary" hidden>Recomeçar</button>
+      <button type="button" class="button" data-guide-confirm>Confirmar</button>
+      <button type="button" class="button secondary" data-guide-restart hidden>Recomeçar</button>
     </div>
-  </form>`;
+  </div>`;
 }
 
 const levels = { required: "Obrigatório", recommended: "Recomendado", confirm: "Confirme na fonte oficial" };
@@ -172,53 +181,82 @@ export function certGuidePage(modules) {
 }
 
 // Interações: quiz mostra o feedback só depois de Confirmar; Recomeçar limpa. Checklist só conta. Nada é gravado.
-export function mountCertGuide(root) {
-  if (!root || root.dataset.certGuideMounted) return;
-  root.dataset.certGuideMounted = "true";
-  root.addEventListener("submit", (event) => {
-    const form = event.target.closest("[data-guide-quiz]");
-    if (!form) return;
-    event.preventDefault();
-    const chosen = [...form.querySelectorAll("input:checked")].map((input) => input.value);
-    const result = form.querySelector(".cert-guide-quiz-result");
-    if (!chosen.length) { result.textContent = "Escolha uma opção antes de confirmar."; return; }
-    const correct = form.dataset.correct.split(",");
-    // Múltipla resposta com quantidade diferente da pedida: avisa sem revelar a resposta, e a seleção continua.
-    if (correct.length > 1 && chosen.length !== correct.length) {
-      result.textContent = `Esta questão pede ${correct.length} respostas e você escolheu ${chosen.length}. Ajuste a seleção e confirme.`;
-      return;
-    }
-    const right = chosen.length === correct.length && chosen.every((id) => correct.includes(id));
-    for (const label of form.querySelectorAll("[data-option]")) {
-      const id = label.dataset.option;
-      label.dataset.state = correct.includes(id) ? "correct" : chosen.includes(id) ? "incorrect" : "neutral";
-      label.querySelector("[data-feedback]").hidden = false;
-      label.querySelector("input").disabled = true;
-    }
-    result.textContent = right ? "Resposta correta. Leia a explicação de cada opção." : `Resposta incorreta. ${correct.length === 1 ? "A correta é" : "As corretas são"} ${correct.join(" e ")}. Leia a explicação de cada opção.`;
-    form.querySelector('[type="submit"]').hidden = true;
-    const reset = form.querySelector('[type="reset"]');
-    reset.hidden = false;
-    reset.focus();
-  });
-  root.addEventListener("reset", (event) => {
-    const form = event.target.closest("[data-guide-quiz]");
-    if (!form) return;
-    for (const label of form.querySelectorAll("[data-option]")) {
-      delete label.dataset.state;
-      label.querySelector("[data-feedback]").hidden = true;
-      label.querySelector("input").disabled = false;
-    }
-    form.querySelector(".cert-guide-quiz-result").textContent = "";
-    form.querySelector('[type="reset"]').hidden = true;
-    form.querySelector('[type="submit"]').hidden = false;
-    queueMicrotask(() => form.querySelector("input")?.focus());
-  });
-  root.addEventListener("change", (event) => {
-    const list = event.target.closest("[data-guide-checklist]");
-    if (!list) return;
-    const boxes = list.querySelectorAll('input[type="checkbox"]');
-    const done = [...boxes].filter((box) => box.checked).length;
-    list.querySelector(".cert-guide-checklist-count").textContent = `${done} de ${boxes.length} itens conferidos`;
-  });
+function confirmQuiz(quiz) {
+  const chosen = [...quiz.querySelectorAll("input:checked")].map((input) => input.value);
+  const result = quiz.querySelector(".cert-guide-quiz-result");
+  if (!chosen.length) { result.textContent = "Escolha uma opção antes de confirmar."; return; }
+  const correct = quiz.dataset.correct.split(",");
+  // Múltipla resposta com quantidade diferente da pedida: avisa sem revelar a resposta, e a seleção continua.
+  if (correct.length > 1 && chosen.length !== correct.length) {
+    result.textContent = `Esta questão pede ${correct.length} respostas e você escolheu ${chosen.length}. Ajuste a seleção e confirme.`;
+    return;
+  }
+  const right = chosen.length === correct.length && chosen.every((id) => correct.includes(id));
+  for (const label of quiz.querySelectorAll("[data-option]")) {
+    const id = label.dataset.option;
+    label.dataset.state = correct.includes(id) ? "correct" : chosen.includes(id) ? "incorrect" : "neutral";
+    label.querySelector("[data-feedback]").hidden = false;
+    label.querySelector("input").disabled = true;
+  }
+  result.textContent = right ? "Resposta correta. Leia a explicação de cada opção." : `Resposta incorreta. ${correct.length === 1 ? "A correta é" : "As corretas são"} ${correct.join(" e ")}. Leia a explicação de cada opção.`;
+  quiz.querySelector("[data-guide-confirm]").hidden = true;
+  const restart = quiz.querySelector("[data-guide-restart]");
+  restart.hidden = false;
+  restart.focus();
+}
+
+function restartQuiz(quiz) {
+  for (const label of quiz.querySelectorAll("[data-option]")) {
+    delete label.dataset.state;
+    label.querySelector("[data-feedback]").hidden = true;
+    const input = label.querySelector("input");
+    input.disabled = false;
+    input.checked = false;
+  }
+  quiz.querySelector(".cert-guide-quiz-result").textContent = "";
+  quiz.querySelector("[data-guide-restart]").hidden = true;
+  quiz.querySelector("[data-guide-confirm]").hidden = false;
+  quiz.querySelector("input")?.focus();
+}
+
+// Âncora no Guia do curso: depois que o portal abre a tela, seleciona a aba que contém a âncora, dá foco ao título e o
+// centraliza (sem isso, o título fica fora da tela no celular).
+function revealAnchor(anchor, attempts = 20) {
+  const heading = document.getElementById(anchor);
+  const panel = heading?.closest('[role="tabpanel"]');
+  if (panel?.hidden) document.getElementById(panel.getAttribute("aria-labelledby"))?.click();
+  const visible = document.getElementById(anchor);
+  if (!visible || visible.closest('[role="tabpanel"]')?.hidden) {
+    if (attempts > 0) requestAnimationFrame(() => revealAnchor(anchor, attempts - 1));
+    return;
+  }
+  visible.tabIndex = -1;
+  visible.focus({ preventScroll: true });
+  visible.scrollIntoView({ block: "center" });
+}
+
+function onClick(event) {
+  const confirm = event.target.closest?.("[data-guide-confirm]");
+  if (confirm) return confirmQuiz(confirm.closest("[data-guide-quiz]"));
+  const restart = event.target.closest?.("[data-guide-restart]");
+  if (restart) return restartQuiz(restart.closest("[data-guide-quiz]"));
+  const anchor = event.target.closest?.("[data-guide-anchor]");
+  if (anchor) requestAnimationFrame(() => revealAnchor(anchor.dataset.guideAnchor));
+}
+
+function onChange(event) {
+  const list = event.target.closest?.("[data-guide-checklist]");
+  if (!list) return;
+  const boxes = list.querySelectorAll('input[type="checkbox"]');
+  const done = [...boxes].filter((box) => box.checked).length;
+  list.querySelector(".cert-guide-checklist-count").textContent = `${done} de ${boxes.length} itens conferidos`;
+}
+
+/** Liga as interações uma vez por documento (delegação): o portal redesenha a página sem precisar remontar o guia. */
+export function mountCertGuide(root = globalThis.document) {
+  const doc = root?.ownerDocument ?? root;
+  if (!doc?.addEventListener || doc.certGuideMounted) return;
+  doc.certGuideMounted = true;
+  doc.addEventListener("click", onClick);
+  doc.addEventListener("change", onChange);
 }

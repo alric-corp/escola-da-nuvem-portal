@@ -77,8 +77,9 @@ test("fatos resolvidos, barras dos quatro domínios e comparação com o nome da
 test("links: fonte oficial em nova aba, destinos canônicos do portal, seção existente e nenhum link vazio", () => {
   const html = certGuidePage([exam(), scheduling()]);
   assert.match(html, /<a href="https:\/\/docs\.aws\.amazon\.com\/[^"]+" target="_blank" rel="noopener noreferrer">Guia oficial/);
-  assert.match(html, /<a href="\.\/\?biblioteca=clf-c02%2Ftarefas" data-guide-destination="tasks">Tarefas/);
-  assert.match(html, /<button type="button" class="text-link" data-view="course-guide" data-guide-anchor="cg-voucher">Voucher/);
+  // Destinos pelos atributos que o portal já trata como navegação interna.
+  assert.match(html, /<a href="\.\/\?biblioteca=clf-c02%2Ftarefas" data-aws-library-path="clf-c02\/tarefas" data-guide-destination="tasks">Tarefas/);
+  assert.match(html, /<button type="button" class="text-link" data-view="course-guide" data-guide-destination="course-guide" data-guide-anchor="cg-voucher">Voucher/);
   assert.match(html, /<a href="#guia-scheduling-agenda" data-guide-section="scheduling\/agenda">Agendar/);
   // policies ainda não integrado: o link "Cancelamento" não aparece.
   assert.doesNotMatch(html, /Cancelamento/);
@@ -93,7 +94,10 @@ test("quiz: controles nativos, instrução visível, feedback oculto até confir
   assert.equal([...html.matchAll(/type="checkbox" name="exam-dois"/g)].length, 5);
   assert.match(html, /Escolha duas respostas\./);
   assert.equal([...html.matchAll(/class="cert-guide-feedback" data-feedback hidden>/g)].length, 9);
-  assert.match(html, /<button type="submit" class="button">Confirmar<\/button>\s*<button type="reset" class="button secondary" hidden>Recomeçar<\/button>/);
+  // Sem <form>: o envio de formulários do portal não alcança o quiz.
+  assert.doesNotMatch(html, /<form/);
+  assert.match(html, /<div class="cert-guide-quiz" role="group" aria-labelledby="exam-um-prompt"/);
+  assert.match(html, /<button type="button" class="button" data-guide-confirm>Confirmar<\/button>\s*<button type="button" class="button secondary" data-guide-restart hidden>Recomeçar<\/button>/);
   // A seção "collapsed" fica recolhida.
   assert.match(html, /<details><summary><h4 id="guia-exam-exemplos-title">/);
   assert.deepEqual([...html.matchAll(/data-level="(\w+)">([^<]+)</g)].map(([, level, label]) => `${level}: ${label}`),
