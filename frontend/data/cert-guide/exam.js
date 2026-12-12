@@ -74,7 +74,7 @@ const interactions = [
 
 export default {
   id: "exam",
-  version: "0.1.0",
+  version: "0.2.0",
   certification: "clf-c02",
   title: "Como funciona o exame",
   summary: "Conheça os domínios, experimente os dois formatos de questão e organize seu tempo na prova CLF-C02.",
@@ -131,6 +131,7 @@ export default {
         { type: "text", text: "Os pesos indicam a participação de cada domínio no conteúdo pontuado." },
         { type: "list", items: guideDomains.map(({ id }) => `{domain:${id}}`) },
         { type: "link", label: "Ver as tarefas de cada domínio no guia oficial", source: "exam-guide" },
+        { type: "link", label: "Estudar por tarefa na Biblioteca AWS", destination: "tasks" },
       ],
     },
     {
@@ -167,6 +168,7 @@ export default {
         },
         { type: "text", text: "As questões que não pontuam aparecem junto com as demais. Dê a todas a mesma atenção." },
         { type: "link", label: "Experimentar os dois formatos", section: "exam/formatos" },
+        { type: "link", label: "Praticar com os simulados CLF-C02", destination: "practice" },
       ],
     },
     {

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fundamentalDomains } from "../frontend/data/aws-library/clf-c02/fundamentals/domains.js";
-import { resolveFacts, validateGuideModule } from "../frontend/data/cert-guide/contract.js";
+import {
+  guideDestinations, quizInstruction, resolveFacts, validateGuideModule, validateGuideRegistry,
+} from "../frontend/data/cert-guide/contract.js";
 import exam from "../frontend/data/cert-guide/exam.js";
 import { guideDomains, guideFactById } from "../frontend/data/cert-guide/facts.js";
 
@@ -10,8 +12,19 @@ const block = (id, type) => section(id).blocks.find((entry) => entry.type === ty
 
 test("#169 cumpre o validador publicado do guia e fornece somente dados serializáveis", () => {
   assert.deepEqual(validateGuideModule(exam), []);
+  assert.deepEqual(validateGuideRegistry([exam]), []);
   assert.deepEqual(JSON.parse(JSON.stringify(exam)), exam);
   assert.equal(exam.certification, "clf-c02");
+});
+
+test("#169 liga domínios às tarefas e a estratégia aos simulados pelos destinos do guia", () => {
+  const links = exam.sections.flatMap(({ id, blocks }) => blocks
+    .filter((entry) => entry.type === "link" && entry.destination)
+    .map((entry) => [id, entry.destination, guideDestinations[entry.destination].query]));
+  assert.deepEqual(links, [
+    ["dominios", "tasks", { biblioteca: "clf-c02/tarefas" }],
+    ["estrategia", "practice", { simulados: "clf-c02" }],
+  ]);
 });
 
 test("#169 usa IDs e pesos da Biblioteca para o conteúdo pontuado", () => {
@@ -65,6 +78,8 @@ test("#169 posiciona um exemplo 1 de 4 e outro 2 de 5, com feedback por opção"
   assert.deepEqual(quizBlocks.map(({ id }) => id), exam.interactions.map(({ id }) => id));
 
   for (const quiz of exam.interactions) {
+    assert.equal(quiz.instruction, quizInstruction(quiz.correct.length));
+    assert.equal(new Set(quiz.options.map(({ feedback }) => feedback)).size, quiz.options.length);
     assert.ok(quiz.options.every(({ text, feedback }) => text.trim() && feedback.trim()));
     assert.equal(Object.hasOwn(quiz, "persist"), false);
     assert.equal(Object.hasOwn(quiz, "storageKey"), false);
