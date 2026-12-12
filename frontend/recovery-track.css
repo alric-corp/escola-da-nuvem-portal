@@ -1,0 +1,74 @@
+/* Cartão da trilha de recuperação (#165). Só variáveis de tema; sem cores fixas. */
+.recovery-track {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.recovery-track h2,
+.recovery-track h3,
+.recovery-track h4,
+.recovery-track p,
+.recovery-track ol {
+  margin: 0;
+}
+
+.recovery-study,
+.recovery-evidence {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
+}
+
+.recovery-evidence {
+  border-style: dashed;
+}
+
+.recovery-topics,
+.recovery-steps {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.recovery-topic {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-line-soft);
+}
+
+.recovery-reason,
+.recovery-estimate,
+.recovery-gap {
+  color: var(--color-text-muted);
+}
+
+.recovery-steps li[data-state="next"] {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 3px solid var(--color-action);
+}
+
+.recovery-steps li[data-state="done"] .recovery-link {
+  color: var(--color-text-muted);
+}
+
+.recovery-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  color: var(--color-action);
+}
+
+.recovery-link:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
