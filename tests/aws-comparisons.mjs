@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import transferTools from "../frontend/aws-comparisons/transfer-tools.js";
 import { awsLibraryService } from "../frontend/data/aws-library/index.js";
+import { clfEdition } from "../frontend/data/aws-library/certifications.js";
 import { getFundamental } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
 import { awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import {
   comparisonCatalog, comparisonCategories, comparisonPath, comparisonReference, comparisons,
   comparisonsForReference, filterComparisons, getComparison, selectedParticipants, toggleParticipant,
+  minSelected, maxSelected,
 } from "../frontend/aws-comparisons/index.js";
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -176,5 +178,30 @@ test("cada ferramenta é a resposta de um cenário e as três alternativas têm 
     const explanations = scenario.options.map((option) => option.feedback);
     assert.ok(explanations.every(hasText), scenario.id);
     assert.equal(new Set(explanations).size, explanations.length, scenario.id);
+  }
+});
+
+test("A4: a comparação expande as siglas sem depender das ferramentas selecionadas", async (t) => {
+  const previousLocation = globalThis.location;
+  globalThis.location = new URL("https://portal.test/");
+  t.after(() => {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  });
+  const { comparisonsPage } = await import("../frontend/pages/aws-comparisons.js");
+  const fullS3 = "Amazon Simple Storage Service (Amazon S3)";
+  let selections = [[]];
+  for (const { id } of transferTools.participants) {
+    selections = selections.concat(selections.map((selection) => [...selection, id]));
+  }
+  for (const selection of [undefined, ...selections.filter((ids) => ids.length >= minSelected && ids.length <= maxSelected)]) {
+    const label = selection?.join(", ") ?? "seleção padrão";
+    const html = comparisonsPage(clfEdition, transferTools.id, selection, {});
+    const text = html.replace(/<[^>]*>/g, "");
+    const expanded = text.indexOf(fullS3);
+    assert.ok(expanded >= 0, `nome completo do Amazon S3 em ${label}`);
+    assert.equal(text.search(/\bS3\b/), expanded + fullS3.indexOf("S3"), label);
+    assert.match(html, /<h3>[^<]*Server Message Block \(SMB\)[^<]*<\/h3>/, label);
+    assert.match(html, /<h3>[^<]*SSH File Transfer Protocol \(SFTP\)[^<]*<\/h3>/, label);
   }
 });
