@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { adaptiveManifestHash } from "../../frontend/adaptive-identity.js";
-import { selectAdaptivePreview } from "../../frontend/adaptive-selection.js";
+import { adaptiveCreateCommand, selectAdaptivePreview } from "../../frontend/adaptive-selection.js";
+import { finishPractice, freshPractice, startPractice } from "../../frontend/practice.js";
 import { importPracticeData } from "../../frontend/practice-sync.js";
 import { createAdaptiveTestAdapter, identity, realQuestionFixture } from "./adaptive-selection-integration.mjs";
 import { learningFixture, waitFor } from "./learning-browser.mjs";
@@ -57,6 +58,90 @@ async function browser(fixture, subject, { id, kind }) {
     }
   }, { subject, id, kind, command });
 }
+
+// Materializa na Lambda as mesmas tentativas que alimentam o oráculo local do #162.
+async function importHistory(fixture, owner, attempts) {
+  for (const attempt of attempts) {
+    const { examId, mode, questionIds, completedAt, answers } = attempt;
+    let data;
+    if (attempt.startedAt) data = importPracticeData(attempt);
+    else {
+      const model = freshPractice(examId);
+      assert.ok(startPractice(model, { mode, questionIds, timeLimitMinutes: null, preserveQuestionOrder: true }, completedAt - 60_000));
+      model.current.answers = structuredClone(answers);
+      assert.ok(finishPractice(model, completedAt));
+      data = importPracticeData(model.current);
+    }
+    const ack = await fixture.api(owner, null, { kind: "attempt", id: attempt.id, action: "import",
+      expectedVersion: 0, operationId: randomUUID(), data });
+    assert.equal(ack.status, 200);
+  }
+}
+
+async function previewFromHistory(fixture, { ownerId, certificationId, seed, asOf, catalog }) {
+  const { page } = await fixture.open(ownerId);
+  await waitFor(() => page.evaluate(async (owner) => {
+    const sync = (await import("/learning-sync.js")).learningSession(owner);
+    return sync?.hasLoaded("attempt") && sync.status() === "synced";
+  }, ownerId));
+  return page.evaluate(async (input) => {
+    const { learningSession } = await import("/learning-sync.js");
+    const { readLearningAnalyticsHistory, buildLearningAnalytics } = await import("/learning-analytics.js");
+    const { createLearningIndex } = await import("/aws-learning.js");
+    const { practiceExamsFor } = await import("/practice-content.js");
+    const { learning: api } = await import("/api.js");
+    const { selectAdaptivePreview } = await import("/adaptive-selection.js");
+    const { ownerId, certificationId, asOf } = input;
+    const exams = practiceExamsFor(certificationId);
+    const learning = createLearningIndex(await (await fetch("/data/aws-learning/learning-index.json")).json(), exams);
+    const sync = learningSession(ownerId);
+    const history = readLearningAnalyticsHistory({ ownerId, certificationId, sync });
+    const analytics = buildLearningAnalytics({ history, filters: { days: 30 }, exams, learning, now: asOf });
+    const { items, nextCursor, capabilities } = await api.list("adaptive-attempt", null, { subject: ownerId });
+    const ready = { ownerId, certificationId, status: "ready" };
+    const reads = { traditional: { ...ready, records: sync.records("attempt") },
+      adaptive: { ...ready, records: items, nextCursor } };
+    const model = { ownerId, certification: { id: certificationId }, analytics };
+    const preview = await selectAdaptivePreview({ ...input, model, reads, count: 10, mode: "exam" });
+    return { preview, analytics, capabilities, traditionalCount: reads.traditional.records.length, adaptiveCount: items.length };
+  }, { ownerId, certificationId, seed, asOf, catalog });
+}
+
+test("#106 · a exposição da V1 paginada e da V2 confirmada preserva o ranking e exclui novidades já atribuídas", async (t) => {
+  const source = realQuestionFixture();
+  const { input, history } = source;
+  const expected = await selectAdaptivePreview({ ...input, count: 10, mode: "exam" });
+  const registry = registryFor(source, expected.createData);
+  const fixture = await learningFixture(t, { adaptive: { clock: input.asOf, registry } });
+  await importHistory(fixture, input.ownerId, history.attempts);
+  const first = await previewFromHistory(fixture, input);
+  assert.equal(first.traditionalCount, 4);
+  assert.equal(first.adaptiveCount, 0);
+  assert.ok((await fixture.control()).requests.some(({ kind, cursor }) => kind === "attempt" && cursor));
+  assert.equal(first.analytics.totals.attempts, 3);
+  assert.equal(first.analytics.topics[0].open.recurring, true);
+  assert.deepEqual(first.preview.createData.questionRefs, expected.createData.questionRefs);
+  assert.equal(first.preview.coverage.possible, expected.coverage.possible);
+  assert.ok(first.preview.coverage.possible > 0, "o simulado fora dos 30 dias também conta para exposição");
+
+  const start = adaptiveCreateCommand(first.preview, { id: randomUUID(), operationId: randomUUID(),
+    expectedStartGeneration: first.capabilities.startGeneration });
+  assert.equal((await fixture.api(input.ownerId, null, start)).status, 200);
+  const second = await previewFromHistory(fixture, input);
+  assert.equal(second.adaptiveCount, 1);
+  assert.deepEqual(second.analytics, first.analytics);
+  const seen = new Set(start.data.questionRefs.map(identity));
+  const repeated = second.preview.createData.questionRefs.map(identity).filter((key) => seen.has(key));
+  const priorErrors = history.attempts.filter(({ mode }) => mode === "study").map(({ examId, bankVersion, questionIds }) =>
+    identity({ sourceExamId: examId, bankVersion, questionId: questionIds[0] }));
+  assert.deepEqual(repeated.sort(), [...new Set(priorErrors)].sort());
+  assert.equal(second.preview.quotas.review, repeated.length);
+
+  const other = await previewFromHistory(fixture, { ...input, ownerId: "other-fixture" });
+  assert.deepEqual([other.traditionalCount, other.adaptiveCount], [0, 0]);
+  assert.equal(other.analytics.status, "no-history");
+  assert.equal(other.preview.createData, null);
+});
 
 test("#106 · após dois conflitos, o delta compatível preserva respostas e desmarcações até a expiração", async (t) => {
   const source = realQuestionFixture();
