@@ -37,17 +37,19 @@ async function client(fixture, expectedRelease, preview) {
   return { page, reply };
 }
 
-async function resumeAfterRollback(t, initialAnswers) {
+async function resumeAfterRollback(t, initialAnswers, mode = "exam") {
   const { releases, registry, previous, current, pointTo, create } = await editorialReleases(t);
   const fixture = await learningFixture(t, { adaptive: { registry, releases, clock } });
-  const preview = { status: "ready", offer: null, createData: create(randomUUID(), randomUUID()).data };
+  const data = create(randomUUID(), randomUUID()).data;
+  const createData = mode === "study" ? { ...data, mode, timeLimitMinutes: null } : data;
+  const preview = { status: "ready", offer: null, createData };
   const { reply } = await client(fixture, current, preview);
   assert.equal(reply.status, "confirmed");
   const id = reply.session.id;
   const read = async () => (await fixture.api(subject, { kind: "adaptive-attempt", id })).body.record;
   const before = await read();
   assert.equal(before.version, 1);
-  assert.equal(before.data.deadline, clock + 90 * 60_000);
+  assert.equal(before.data.deadline, mode === "exam" ? clock + 90 * 60_000 : null);
   const peer = (action, expectedVersion, data) => fixture.api(subject, null, {
     kind: "adaptive-attempt", id, action, operationId: randomUUID(), expectedVersion, data,
   });
@@ -210,4 +212,75 @@ test("the controller applies the server deadline even when its browser clock sti
   assert.equal(replay.status, 200);
   assert.equal(replay.body.version, 3);
   assert.deepEqual(await read(), expired);
+});
+
+test("a delayed verification read cannot undo a later confirmed edit in another slot", async (t) => {
+  const { fixture, page, read, before } = await resumeAfterRollback(t, { 2: ["B"] }, "study");
+  const slot3 = page.locator("#adaptive-v2-slot-3");
+  const chosen = () => page.locator("[data-adaptive-field=answer]:checked").evaluateAll((nodes) => nodes.map((node) => node.value));
+  const settled = () => page.locator('[data-adaptive-sync]:not([data-adaptive-sync="pending"])').waitFor();
+  await page.locator("#adaptive-v2-slot-2").click();
+  await settled();
+  assert.deepEqual(await chosen(), ["B"]);
+
+  let verified = false;
+  let retaining = false;
+  let heldRecord;
+  const release = Promise.withResolvers();
+  await page.route(/\/learning\/clf-c02\/progress(?:\?|$)/, async (route) => {
+    const request = route.request();
+    const command = request.method() === "POST" ? request.postDataJSON() : null;
+    if (command?.action === "patch" && command.data.checked?.includes(2) && Object.keys(command.data).length === 1) {
+      const response = await route.fetch();
+      verified = response.status() === 200;
+      return route.fulfill({ response });
+    }
+    const query = new URL(request.url()).searchParams;
+    if (verified && !retaining && request.method() === "GET" && query.get("id") === before.id) {
+      retaining = true;
+      const response = await route.fetch();
+      heldRecord = (await response.json()).record;
+      await release.promise;
+      return route.fulfill({ response });
+    }
+    return route.continue();
+  });
+
+  let saved;
+  try {
+    await page.locator("#adaptive-v2-check").click();
+    const earlier = await waitFor(() => heldRecord, "the verification did not read a confirmed revision");
+    assert.deepEqual(earlier.data.answers, { 2: ["B"] });
+    assert.deepEqual(earlier.data.checked, [2]);
+    assert.equal(earlier.data.index, 1);
+    await slot3.click();
+    await settled();
+    assert.equal(await slot3.getAttribute("aria-current"), "step");
+    await page.locator("#adaptive-v2-opt-C").focus();
+    await page.keyboard.press("Space");
+    saved = await waitFor(async () => {
+      const current = await read();
+      return current.data.index === 2 && current.data.answers[3]?.includes("C") ? current : null;
+    }, "a later edit was not persisted before releasing the older GET");
+    await settled();
+    assert.ok(saved.version > earlier.version);
+    assert.deepEqual(await chosen(), ["C"]);
+    await page.evaluate(() => {
+      const root = document.querySelector("[data-adaptive-slot]");
+      window.__verificationRender = 0;
+      new MutationObserver(() => { window.__verificationRender++; }).observe(root, { childList: true });
+    });
+  } finally {
+    release.resolve();
+  }
+
+  await page.waitForFunction(() => window.__verificationRender > 0);
+  assert.deepEqual(await read(), saved, "the server must retain the later edit");
+  assert.deepEqual({
+    activeSlot3: await slot3.getAttribute("aria-current"),
+    answeredSlot3: (await slot3.getAttribute("data-state")).split(" ").includes("answered"),
+    visibleAnswer: await chosen(),
+    feedbackVisible: await page.locator(".adaptive-v2-feedback").isVisible(),
+  }, { activeSlot3: "step", answeredSlot3: true, visibleAnswer: ["C"], feedbackVisible: false },
+  `A late check GET at version ${heldRecord.version} must not replace confirmed version ${saved.version}.`);
 });
