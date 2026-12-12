@@ -1176,3 +1176,61 @@ test("conflito: remoteSession mais antiga que a revisão confirmada é ignorada"
   assert.ok(old.version < confirmedVersion);
   assert.deepEqual(stale.ui.session.flagged, [1], "a revisão antiga não apaga a marca confirmada");
 });
+
+// ---- Reteste #176 em 23572c91 (Codex OP 3 7655251351, A1): cursor remoto com a confirmação aberta -----------------------
+async function examWithOpenConfirmation(openIndex = 0) {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  if (openIndex) await act(a, "goto", { index: openIndex });
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "finish");
+  return { f, a, b, id, refs: slotRefs(f, id) };
+}
+
+test("A1: a outra sessão abre a questão 2 e troca a resposta; o cursor remoto não conta como revisão", async () => {
+  const { f, a, b, id, refs } = await examWithOpenConfirmation();
+  const [first, other] = wrongFor(f, refs[1]);
+  await act(b, "goto", { index: 1 });
+  await act(b, "field", { field: "answer", values: [first] });
+  await act(b, "field", { field: "answer", values: [other] });
+  assert.equal(f.server.records.get(id).data.index, 1);
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.equal(a.ui.confirmFinish, false, "a confirmação anterior não vale mais");
+  assert.equal(a.ui.session.index, 1);
+  assert.equal(a.ui.focus, "adaptive-v2-question-title");
+  assert.match(a.ui.notice, /questão 2 foi alterada em outra sessão/);
+  assert.doesNotMatch(a.html(), /adaptive-v2-finish-confirm/);
+  await act(a, "finish");
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+  assert.deepEqual(f.server.records.get(id).data.answers, { 2: [other] });
+});
+
+test("A1: mudanças acima e abaixo da questão aberta são nomeadas, a primeira é aberta e a outra fica marcada", async () => {
+  const { f, a, b, id, refs } = await examWithOpenConfirmation(2);
+  await act(b, "goto", { index: 4 });
+  await act(b, "field", { field: "answer", values: [wrongFor(f, refs[4])[0]] });
+  await act(b, "goto", { index: 0 });
+  await act(b, "field", { field: "answer", values: [wrongFor(f, refs[0])[0]] });
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.match(a.ui.notice, /As questões 1, 5 foram alteradas em outra sessão/);
+  assert.equal(a.ui.session.index, 0);
+  assert.deepEqual(a.ui.changed, [5]);
+  assert.match(a.html(), /Questão 5, [^"]*alterada em outra sessão, revisar/);
+  assert.match(a.html(), /role="status">As questões 1, 5 foram alteradas/);
+});
+
+test("A1: mudança só na questão aberta, com o cursor remoto parado nela, reabre a confirmação como antes", async () => {
+  const { f, a, b, id, refs } = await examWithOpenConfirmation();
+  await act(b, "field", { field: "answer", values: [wrongFor(f, refs[0])[0]] });
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.equal(a.ui.confirmFinish, true);
+  assert.equal(a.ui.session.index, 0);
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+});

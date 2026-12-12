@@ -245,8 +245,9 @@ export function createController({ adapter, certificationId, now = () => Date.no
     return ui.session?.id === session.id && !st.blocked && !divergent(st).length && !pendingCount(st);
   }
 
+  // O que a pessoa tem na tela: respostas, marcações e a questão aberta (capturada antes de qualquer cursor remoto).
   const displayed = (session) => ({ answers: Object.fromEntries(Object.entries(session.answers).filter(([, v]) => v?.length)),
-    flagged: [...session.flagged] });
+    flagged: [...session.flagged], open: session.slots[session.index]?.slot });
 
   async function finish() {
     const session = ui.session;
@@ -260,7 +261,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
       const review = () => {
         const slots = changedSlots(shown, displayed(session));
         if (!slots.length) return false;
-        const open = session.slots[session.index].slot;
+        // A questão aberta é a que estava na tela quando a confirmação foi aberta, não a do cursor adotado de outra sessão.
+        const open = shown.open ?? session.slots[session.index].slot;
         // Mudança só na questão aberta: a pessoa a vê na tela, e a confirmação reaberta pede uma nova decisão.
         if (slots.every((slot) => slot === open)) {
           set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
