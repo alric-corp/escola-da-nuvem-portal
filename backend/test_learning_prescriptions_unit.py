@@ -101,6 +101,8 @@ class AdminClaimTests(unittest.TestCase):
         self.assertTrue(admin_claim({"cognito:groups": '["admin"]'}))
         for value in (None, [], ["instructor"], ["student"], "administrator", "[administrators]", 1, {"admin": 1}):
             self.assertFalse(admin_claim({"cognito:groups": value}), value)
+        for value in ("[a,admin]", "[[admin]", "[admin]]", "viewer,admin", "admin", "[student, admin]"):
+            self.assertFalse(admin_claim({"cognito:groups": value}), value)
         self.assertFalse(admin_claim({}))
         self.assertFalse(admin_claim({"groups": ["admin"], "custom:role": "admin"}))
 

@@ -101,7 +101,7 @@ export function recoveryProgress(plan, contents = {}, versions = {}) {
 // Estados sem plano (#165): só carregando e erro aparecem, em uma linha discreta; ausente e exame não mostram nada.
 const recoveryNotices = {
   loading: '<p class="study-journey-note" role="status">Verificando sua trilha de recuperação…</p>',
-  error: '<p class="study-journey-note">A trilha de recuperação está indisponível agora. O restante da Jornada continua igual.</p>',
+  error: '<p class="study-journey-note" role="status" data-recovery-error>A trilha de recuperação está indisponível agora. O restante da Jornada continua igual.</p>',
 };
 
 export function recoveryPanel(plan, { contents, exams, versions, state }) {

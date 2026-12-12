@@ -41,7 +41,9 @@ def admin_claim(claims):
         try:
             value = json.loads(value)
         except ValueError:
-            value = re.split(r"[\s,]+", value.strip("[]"))
+            # HTTP API: "[a b]" separado por espaço. Colchete extra ou vírgula não é grupo: nega.
+            inner = re.fullmatch(r"\[([^\[\],]*)\]", value.strip())
+            value = inner.group(1).split() if inner else []
     return isinstance(value, list) and ADMIN_GROUP in [g for g in value if isinstance(g, str)]
 
 

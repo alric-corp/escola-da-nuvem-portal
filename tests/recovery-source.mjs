@@ -134,3 +134,106 @@ test("o plano não vai a storage, cache nem ao bundle; o handler não cria rota 
   assert.doesNotMatch(handler, /learning\.(list|mutate)|fetch\(|recovery-synthetic|fixtures\//);
   assert.doesNotMatch(read("scripts/build_frontend.py"), /recovery-synthetic/);
 });
+
+// --- Correções das revisões do head 2e3ef3b5 (#165): revogação, guarda do histórico, anúncio do erro ---
+
+const revocation = (extra = {}) => ({ schemaVersion: 1, certification: "clf-c02", planId: "plan-sint-01", revision: 2, topics: [], ...extra });
+const wire = (data, extra = {}) => ({ record: { kind: "prescription", id: "current", version: 2, updatedAt: 1, data, ...extra }, serverTime: 1 });
+
+test("revogação válida (200 com topics vazio) vira ausente, sem erro e sem nada na tela", async () => {
+  const { source, calls } = harness(wire(revocation()));
+  mount(source);
+  await tick();
+  assert.deepEqual([source.view().status, source.view().plan], ["absent", null]);
+  assert.equal(recoveryPanel(source.view().plan, { contents: {}, exams: { active: [] }, state: source.view().status }), "");
+  mount(source);
+  await tick();
+  assert.equal(calls.length, 1);
+});
+
+test("registro malformado continua erro: kind errado com topics vazio, topics nulo, ausente ou de outro tipo, campo extra", async () => {
+  const { topics, ...semTopics } = revocation();
+  for (const reply of [wire(revocation(), { kind: "journey" }), wire(revocation(), { id: "other" }), wire(revocation({ topics: null })), wire(semTopics),
+    wire(revocation({ topics: {} })), wire(revocation({ topics: "" })), wire(revocation({ extra: 1 })), wire(revocation({ revision: 0 })),
+    wire(revocation({ schemaVersion: 2 })), wire(revocation({ certification: "saa" })), wire(revocation({ planId: "" })), wire([])]) {
+    const { source } = harness(reply);
+    mount(source);
+    await tick();
+    assert.equal(source.view().status, "error", JSON.stringify(reply.record).slice(0, 90));
+    assert.equal(source.view().plan, null);
+  }
+});
+
+test("reatribuição depois da revogação: remontagens com revisões 1, 2 e 3 dão trilha, ausente, trilha", async () => {
+  const replies = [record(syntheticPlans[0]), wire(revocation()), record({ ...syntheticPlans[1], revision: 3 })];
+  let index = 0;
+  const { source } = harness(() => replies[index++]);
+  const seen = [];
+  for (let round = 0; round < 3; round += 1) {
+    mount(source);
+    await tick();
+    seen.push(source.view().status);
+    source.reset();
+  }
+  assert.deepEqual(seen, ["ready", "absent", "ready"]);
+});
+
+test("histórico pendente: só carregando e nenhuma leitura; confirmado: lê e mostra; falha: sem recomendações e sem leitura", async () => {
+  const { source, calls } = harness(record(syntheticPlans[0]));
+  mount(source, { history: "pending" });
+  await tick();
+  assert.deepEqual([source.view().status, source.view().plan, calls.length], ["loading", null, 0]);
+  mount(source, { history: "ready" });
+  assert.equal(source.view().status, "loading");
+  await tick();
+  assert.deepEqual([source.view().status, calls.length], ["ready", 1]);
+
+  const failed = harness(record(syntheticPlans[0]));
+  mount(failed.source, { history: "failed" });
+  await tick();
+  assert.deepEqual([failed.source.view().status, failed.source.view().plan, failed.calls.length], ["absent", null, 0]);
+  mount(failed.source, { history: "ready" }); // a leitura de tentativas voltou: a trilha segue
+  await tick();
+  assert.equal(failed.source.view().status, "ready");
+});
+
+test("tentativas lentas com prescrição rápida: o plano lido nunca aparece antes do histórico", async () => {
+  const { source } = harness(record(syntheticPlans[0]));
+  mount(source, { history: "ready" });
+  await tick();
+  assert.equal(source.view().status, "ready");
+  mount(source, { history: "pending" }); // a leitura de tentativas voltou a ficar pendente
+  assert.deepEqual([source.view().status, source.view().plan], ["loading", null]);
+  mount(source, { history: "failed" });
+  assert.deepEqual([source.view().status, source.view().plan], ["absent", null]);
+});
+
+test("exame confirmado mostra só a pausa; exame iniciado depois de a trilha aparecer tira os passos", async () => {
+  const { source } = harness(record(syntheticPlans[0]));
+  mount(source, { history: "ready" });
+  await tick();
+  assert.equal(source.view().status, "ready");
+  mount(source, { history: "ready", examActive: true });
+  const html = recoveryPanel(source.view().plan, { contents: {}, exams: { active: [{ mode: "exam", path: "clf-c02/basico/simulado-1" }] }, state: source.view().status });
+  assert.equal(source.view().status, "exam");
+  assert.doesNotMatch(html, /data-recovery-step/);
+  assert.match(html, /data-recovery-return/);
+});
+
+test("troca de conta com tentativas pendentes descarta o plano e não lê antes do histórico da nova conta", async () => {
+  const { source, calls } = harness(record(syntheticPlans[0]));
+  mount(source, { history: "ready" });
+  await tick();
+  assert.equal(source.view().status, "ready");
+  source.sync({ owner: "sub-b", active: true, examActive: false, history: "pending" });
+  assert.deepEqual([source.view().status, source.view().plan, calls.length], ["loading", null, 1]);
+  source.sync({ owner: "sub-b", active: true, examActive: false, history: "ready" });
+  await tick();
+  assert.deepEqual([calls.length, calls[1].options.subject], [2, "sub-b"]);
+});
+
+test("a linha de erro anuncia (role=status) e a de carregando também; ausente e exame não mostram nada", () => {
+  const exams = { active: [] };
+  assert.match(recoveryPanel(undefined, { contents: {}, exams, state: "error" }), /<p [^>]*role="status"[^>]*data-recovery-error/);
+  assert.match(recoveryPanel(undefined, { contents: {}, exams, state: "loading" }), /role="status"/);
+});

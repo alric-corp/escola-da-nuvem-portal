@@ -34,7 +34,7 @@ after(async () => {
 });
 
 // `reply` decide a resposta do GET de prescrição; por padrão, o repositório sintético por token.
-async function open(t, identity, { store = createPrescriptionStore(), reply } = {}) {
+async function open(t, identity, { store = createPrescriptionStore(), reply, attempts } = {}) {
   const context = await browser.newContext({ locale: "pt-BR", viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [], outside = [], reads = [];
@@ -60,6 +60,7 @@ async function open(t, identity, { store = createPrescriptionStore(), reply } = 
         return intercept.fulfill({ status, json: body });
       }
       if (target.pathname === "/api/learning/clf-c02/progress" && request.method() === "GET") {
+        if (attempts && target.searchParams.get("kind") === "attempt") return intercept.fulfill(await attempts());
         return intercept.fulfill({ json: { items: [], nextCursor: null, serverTime: Date.now() } });
       }
       return intercept.fulfill({ status: 404, json: { error: "not_found" } });
@@ -104,4 +105,55 @@ test("falha 500 vira estado discreto sem trilha", async (t) => {
   await page.waitForTimeout(500);
   assert.equal(await page.locator(".recovery-topic").count(), 0);
   assert.equal(reads.length, 1, "sem retry em laço");
+});
+
+const gate = () => { let open; const promise = new Promise((resolve) => { open = resolve; }); return { promise, open }; };
+const empty = () => ({ json: { items: [], nextCursor: null, serverTime: Date.now() } });
+const steps = (page) => page.locator("[data-recovery-step]").count();
+const notice = (page) => page.getByText("A trilha de recuperação está indisponível agora", { exact: false }).count();
+
+test("revogação como o handler faz (200, topics vazio): nada na tela e sem erro; reatribuição volta a trilha", async (t) => {
+  const store = createPrescriptionStore();
+  store.revoke(identities[0].sub);
+  const first = await open(t, identities[0], { store });
+  await first.page.goto(journey());
+  await until(() => first.reads.length === 1);
+  await first.page.waitForTimeout(400);
+  assert.deepEqual([await steps(first.page), await notice(first.page)], [0, 0]);
+  store.assign(identities[0].sub, identities[1].plan);
+  const second = await open(t, identities[0], { store });
+  await second.page.goto(journey());
+  await second.page.locator(".recovery-topic").first().waitFor();
+});
+
+test("nenhum passo antes do histórico de tentativas: lento libera depois; falha segue sem recomendações e sem erro", async (t) => {
+  const hold = gate();
+  const slow = await open(t, identities[2], { attempts: async () => { await hold.promise; return empty(); } });
+  await slow.page.goto(journey());
+  await slow.page.locator(".study-journey").waitFor();
+  await slow.page.waitForTimeout(700);
+  assert.equal(await steps(slow.page), 0, "tentativas pendentes");
+  assert.equal(slow.reads.length, 0, "sem leitura antes do histórico");
+  hold.open();
+  await slow.page.locator(".recovery-topic").first().waitFor();
+
+  const failing = await open(t, identities[3], { attempts: () => ({ status: 500, json: { error: "internal" } }) });
+  await failing.page.goto(journey());
+  await failing.page.locator(".study-journey").waitFor();
+  await failing.page.waitForTimeout(900);
+  assert.deepEqual([await steps(failing.page), await notice(failing.page)], [0, 0]);
+});
+
+test("a linha de erro anuncia e o redesenho da página não a recria", async (t) => {
+  const { page } = await open(t, identities[4], { reply: () => ({ status: 500, json: { error: "internal" } }) });
+  await page.goto(journey());
+  const line = page.locator("[data-recovery-error]");
+  await line.waitFor();
+  assert.equal(await line.getAttribute("role"), "status");
+  await line.evaluate((node) => { node.dataset.probe = "mesmo-no"; });
+  // O filtro fica em bloco recolhido: dispara a mudança direto para forçar o redesenho completo da Jornada.
+  await page.locator('select[data-study-filter="mode"]').evaluate((select) => { select.value = "study"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("[data-recovery-error]").count(), 1);
+  assert.equal(await page.locator("[data-recovery-error]").getAttribute("data-probe"), "mesmo-no");
 });

@@ -23,6 +23,17 @@ export function createPrescriptionStore() {
       const record = records.get(sub);
       return record ? { status: 200, body: { record, serverTime: 1 } } : { status: 404, body: { error: "not_found" } };
     },
-    revoke: (sub) => records.delete(sub),
+    // Como o handler real (A): a revogação grava a próxima revisão com `topics: []` e o GET segue devolvendo 200.
+    revoke(sub) {
+      const record = records.get(sub);
+      if (!record) return;
+      records.set(sub, { ...record, version: record.version + 1, data: { ...record.data, revision: record.data.revision + 1, topics: [] } });
+    },
+    // Reatribuição depois da revogação: nova revisão com o plano de uma identidade.
+    assign(sub, plan) {
+      const record = records.get(sub);
+      records.set(sub, { kind: "prescription", id: "current", version: (record?.version ?? 0) + 1, updatedAt: 1,
+        data: { ...plan, revision: (record?.data.revision ?? 0) + 1 } });
+    },
   };
 }

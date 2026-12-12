@@ -41,13 +41,25 @@ test("matriz 8x8: cada identidade vê só o próprio plano", async () => {
   }
 });
 
-test("leitura com sub desconhecido ou plano revogado vira 'sem plano' sem vazar outro", async () => {
+test("sub desconhecido vira 'sem plano'; revogação válida (200, topics vazio) também, sem vazar outro", async () => {
   const store = createPrescriptionStore();
   assert.equal((await viewFor(store, "sint-sub-99")).status, "absent");
   store.revoke(identities[2].sub);
+  assert.equal(store.read(identities[2].sub, { kind: "prescription", id: "current" }).status, 200);
   const revoked = await viewFor(store, identities[2].sub);
   assert.deepEqual([revoked.status, revoked.plan], ["absent", null]);
   assert.equal((await viewFor(store, identities[3].sub)).status, "ready");
+});
+
+test("reatribuição depois da revogação: revisões 1, 2 e 3 dão trilha, ausente, trilha", async () => {
+  const store = createPrescriptionStore();
+  const [sub, other] = [identities[0].sub, identities[1]];
+  assert.equal((await viewFor(store, sub)).status, "ready");
+  store.revoke(sub);
+  assert.equal((await viewFor(store, sub)).status, "absent");
+  store.assign(sub, other.plan);
+  const third = await viewFor(store, sub);
+  assert.deepEqual([third.status, third.plan.planId, third.plan.revision], ["ready", other.plan.planId, 3]);
 });
 
 test("troca de conta na mesma instância descarta o plano anterior", async () => {

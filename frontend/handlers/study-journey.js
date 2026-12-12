@@ -70,6 +70,7 @@ function context() {
 
 export function reset() {
   recovery?.reset();
+  errorNote = null;
   account = null;
   adaptive.module?.reset();
 }
@@ -226,7 +227,21 @@ function syncRecovery() {
   const current = active() && context();
   const source = recoverySource();
   const ready = Boolean(current?.sync && state.me.userId);
-  if (source) source.sync({ owner: ready ? state.me.userId : null, active: ready, examActive: current?.examActive });
+  // Nenhum passo antes do histórico de tentativas confirmado: pendente mostra só o carregando, falha segue sem recomendações.
+  const attempts = !current?.sync ? "pending" : current.sync.hasLoaded("attempt") ? "ready"
+    : ["unavailable", "offline"].includes(current.sync.status()) ? "failed" : "pending";
+  if (source) source.sync({ owner: ready ? state.me.userId : null, active: ready, examActive: current?.examActive, history: attempts });
+  keepRecoveryErrorNote(current);
+}
+
+// A linha de erro é um role="status": se a página for redesenhada com o mesmo erro, reaproveita o nó já anunciado
+// (um nó novo seria lido de novo). Some quando o estado deixa de ser erro.
+let errorNote = null;
+function keepRecoveryErrorNote(current) {
+  const note = current && $("[data-recovery-error]");
+  if (!note) { errorNote = null; return; }
+  if (errorNote && errorNote !== note) note.replaceWith(errorNote);
+  else errorNote = note;
 }
 
 function readingSlot() {
