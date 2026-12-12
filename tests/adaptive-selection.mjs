@@ -909,3 +909,85 @@ test("D: asset sem `multi` booleano não vira escolha única; a questão fica in
   assert.ok(tab2.ui.session.slots.every((slot, index) =>
     slot.multi === (g.questions.get(identity(slotRefs(g, tab2.ui.session.id)[index])).correct.length > 1)));
 });
+
+// ---- Reteste #176 em 9d74efb2 (Codex OP 1 7647474079, OP 2 7647493278, OP 3 7647531405) -------------------------------
+test("resolução manual: escolher a alternativa já confirmada encerra a divergência e permite concluir", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[0];
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "field", { field: "answer", values: correctFor(f, ref) });
+  await act(b, "field", { field: "answer", values: [wrongFor(f, ref)[0]] });
+  assert.equal(b.ui.session.sync.status, "conflict");
+  await act(b, "field", { field: "answer", values: correctFor(f, ref) });
+  assert.equal(b.ui.session.sync.status, "confirmed");
+  await act(b, "finish");
+  await act(b, "finish-confirm");
+  assert.equal(b.ui.stage, "result");
+  assert.equal(b.ui.result.correct, 1);
+});
+
+test("recibo em trânsito: a segunda escolha feita antes do primeiro 200 é publicada sem conflito", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const [first, second] = wrongFor(f, slotRefs(f, id)[0]);
+  const original = f.server.learning.mutate;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let hold = true;
+  f.server.learning.mutate = async (command) => {
+    const ack = await original(command);
+    if (hold && command.action === "patch") { hold = false; await held; }
+    return ack;
+  };
+  const writing = a.dispatch("field", { field: "answer", values: [first] });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(f.server.records.get(id).data.answers[1], [first]);
+  await a.dispatch("field", { field: "answer", values: [first, second] });
+  release();
+  await writing;
+  await act(a, "field", { field: "lang", value: "pt" });
+  assert.deepEqual([...f.server.records.get(id).data.answers[1]].sort(), [first, second].sort());
+  assert.equal(a.ui.session.sync.status, "confirmed");
+  assert.equal(f.server.requests.filter(([action]) => action === "patch").length >= 2, true);
+});
+
+test("conclusão: troca remota com a mesma contagem de omitidas reabre a confirmação e não fecha outra revisão", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[0];
+  await act(a, "field", { field: "answer", values: correctFor(f, ref) });
+  await act(a, "finish");
+  // Outro dispositivo substitui a resposta do slot 1 depois que a confirmação foi aberta.
+  const record = f.server.records.get(id);
+  await f.server.learning.mutate({ kind: "adaptive-attempt", id, action: "patch", operationId: "33333333-3333-4333-8333-333333333333",
+    expectedVersion: record.version, data: { answers: { 1: [wrongFor(f, ref)[0]] } } });
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active", "a revisão não apresentada não é concluída");
+  assert.equal(a.ui.confirmFinish, true);
+  assert.deepEqual(a.ui.session.answers[1], [wrongFor(f, ref)[0]], "a tela mostra a resposta confirmada nova");
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+  assert.equal(a.ui.result.incorrect, 1);
+});
+
+test("prática: questão verificada não aceita outra alternativa e o feedback continua da resposta confirmada", async () => {
+  const f = await httpFixture();
+  const s = controller(f.adapterFor(), f.now);
+  await s.load();
+  await s.dispatch("preview");
+  await s.dispatch("start");
+  const { id } = s.ui.session;
+  const ref = slotRefs(f, id)[0];
+  await act(s, "field", { field: "answer", values: correctFor(f, ref) });
+  await act(s, "check");
+  assert.equal(s.ui.checks[1].correct, true);
+  await act(s, "field", { field: "answer", values: [wrongFor(f, ref)[0]] });
+  assert.deepEqual(s.ui.session.answers[1], correctFor(f, ref));
+  assert.deepEqual(f.server.records.get(id).data.answers[1], correctFor(f, ref));
+  assert.match(s.html(), /<fieldset class="adaptive-v2-question" disabled>/);
+});

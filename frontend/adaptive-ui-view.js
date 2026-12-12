@@ -113,7 +113,8 @@ function question(ui) {
   const { session } = ui;
   const item = session.slots[session.index];
   const lang = session.lang === "en" ? "en" : "pt";
-  const blocked = session.assetState === "unavailable" || session.terminal;
+  // Questão já verificada na prática fica fechada: o feedback vale para a alternativa confirmada.
+  const blocked = session.assetState === "unavailable" || session.terminal || (session.mode === "study" && session.checked.includes(item.slot));
   if (session.assetState === "unavailable") {
     return `<div class="adaptive-v2-empty" role="alert"><p>O conteúdo exato desta questão não está disponível nesta versão do portal. A edição visual está bloqueada.</p>
       <p>Suas respostas confirmadas foram mantidas. Você pode concluir o treino com elas. O prazo original continua valendo.</p></div>`;

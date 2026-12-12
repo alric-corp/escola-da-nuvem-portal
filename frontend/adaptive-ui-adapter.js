@@ -15,7 +15,8 @@
 //     terminal?, slots: [{ slot, theme, multi, stem: { pt, en }, options: [{ id, pt, en }] }] }
 // patch(id, changes, expectedVersion) -> { status: "saved" | "pending" | "offline" | "conflict" | "expired" | "unavailable", session }
 // check(id, slot) -> { slot, correct, explanation? }   (somente prática)
-// finalize(id) -> { status: "completed" | "unavailable-recoverable", result? }
+// finalize(id, { version }?) -> { status: "completed" | "changed" | "unavailable-recoverable", result?, session? }
+// check(id, slot, { version, answer }?) -> também { stale: true, session } quando o servidor tem outra resposta no slot
 // expire(id) -> { status: "completed", result }
 // result: { id, mode, total, correct, incorrect, partial, omitted, percent, origin: { label }, practicedAt }
 const methods = ["readiness", "preview", "confirm", "read", "patch", "check", "finalize", "expire"];
@@ -135,12 +136,19 @@ export function createHttpAdapter({
   const mutation = (id, action, expectedVersion, data) =>
     ({ kind, id, action, operationId: newId(), expectedVersion, data });
 
-  async function closeAttempt(id, action) {
+  // `expected.version` (conclusão voluntária) é a versão cujas respostas a pessoa confirmou; outra versão devolve "changed".
+  // A expiração não usa versão esperada: o prazo do servidor vale independentemente do que a tela mostra.
+  async function closeAttempt(id, action, expected) {
     let rec = await record(id);
     if (rec.data.status === "active") {
+      if (expected && rec.version !== expected.version) return { status: "changed", session: progress(rec) };
       try { await learning.mutate(mutation(id, action, rec.version, {}), options); }
+      catch (error) {
+        if (error?.status !== 409) throw error;
+        rec = await record(id);
+        if (expected && rec.data.status === "active") return { status: "changed", session: progress(rec) };
+      }
       // O prazo ou outro dispositivo já encerrou: a leitura seguinte traz o resultado confirmado.
-      catch (error) { if (error?.status !== 409) throw error; }
       rec = await record(id);
     }
     if (rec.data.status === "active" || !rec.data.result) throw new Error("adaptive_result_unavailable");
@@ -236,7 +244,7 @@ export function createHttpAdapter({
       return { slot, correct: after.data.checks?.[slot]?.correct ?? null, session: progress(after) };
     },
 
-    finalize: (id) => closeAttempt(id, "finalize").catch(() => ({ status: "unavailable-recoverable" })),
+    finalize: (id, expected) => closeAttempt(id, "finalize", expected).catch(() => ({ status: "unavailable-recoverable" })),
     expire: (id) => closeAttempt(id, "expire"),
   };
 

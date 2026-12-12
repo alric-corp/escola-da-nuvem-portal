@@ -84,6 +84,11 @@ export function createController({ adapter, certificationId, now = () => Date.no
   // Adota o estado confirmado e descarta da intenção o que ele já contém.
   function adopt(st, remote) {
     st.confirmed = confirmedOf(remote);
+    prune(st);
+  }
+
+  // Descarta da intenção o que o estado confirmado já contém (inclusive uma escolha manual que passou a concordar com ele).
+  function prune(st) {
     const { intent, confirmed } = st;
     for (const slot of Object.keys(intent.answers)) {
       if (same(confirmed.answers[slot] ?? [], intent.answers[slot])) { delete intent.answers[slot]; delete intent.seen[slot]; }
@@ -124,6 +129,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
     if (ui.session?.id !== session.id) return;
     // Sem a leitura canônica depois de um conflito não há versão confiável: nenhuma gravação até reabrir o treino.
     if (st.blocked) return settle(session, st, "conflict");
+    prune(st);
+    const held = new Set(divergent(st));
     const sent = outgoing(st);
     // Só a divergência ficou pendente: nada a publicar, e uma gravação vazia só avançaria a versão.
     if (JSON.stringify(sent) === JSON.stringify(confirmedProgress(st))) return settle(session, st, "confirmed");
@@ -146,7 +153,11 @@ export function createController({ adapter, certificationId, now = () => Date.no
       const sentIntent = st.intent;
       st.confirmed = confirmedOf({ ...sent, version });
       // Só sai da intenção o que foi enviado; uma edição feita durante a gravação continua pendente.
-      for (const slot of Object.keys(sentIntent.answers)) if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) { delete sentIntent.answers[slot]; delete sentIntent.seen[slot]; }
+      for (const slot of Object.keys(sentIntent.answers)) {
+        if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) { delete sentIntent.answers[slot]; delete sentIntent.seen[slot]; }
+        // Uma edição feita durante a gravação parte do valor que esta aba acabou de confirmar.
+        else if (!held.has(slot)) sentIntent.seen[slot] = sent.answers[slot] ?? [];
+      }
       for (const [slot, on] of Object.entries(sentIntent.flags)) if (sent.flagged.includes(Number(slot)) === on) delete sentIntent.flags[slot];
       sentIntent.checked = sentIntent.checked.filter((slot) => !sent.checked.includes(slot));
       if (sentIntent.index === sent.index) delete sentIntent.index;
@@ -217,16 +228,25 @@ export function createController({ adapter, certificationId, now = () => Date.no
     return ui.session?.id === session.id && !st.blocked && !divergent(st).length && !pendingCount(st);
   }
 
+  const displayed = (session) => JSON.stringify([Object.entries(session.answers).filter(([, v]) => v?.length)
+    .map(([slot, v]) => [slot, [...v].sort()]).sort(), session.flagged]);
+
   async function finish() {
     const session = ui.session;
     const id = session.id;
     set({ busy: "finish" });
     try {
-      // A confirmação vale para o que a pessoa viu. Se a reconciliação mudar as respostas, ela confirma de novo.
-      const seen = unanswered(session);
+      // A confirmação vale para as respostas exibidas quando a pessoa abriu a confirmação, na versão que as confirmou.
+      const shown = ui.finishBasis ?? displayed(session);
       if (!(await confirmIntent(session))) return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
-      if (unanswered(session) !== seen) return set({ busy: null, confirmFinish: true, notice: messages.changed, focus: "adaptive-v2-confirm-title" });
-      const reply = await adapter.finalize(id);
+      const changedSince = () => set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
+      if (displayed(session) !== shown) return changedSince();
+      const reply = await adapter.finalize(id, { version: stateOf(session).confirmed.version });
+      if (reply.status === "changed") {
+        if (reply.session) adopt(stateOf(session), reply.session);
+        project(session);
+        return changedSince();
+      }
       if (reply.status !== "completed") return set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" });
       await showResult(reply.result);
     } catch { set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" }); }
@@ -250,7 +270,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
         else if (field === "mode") ui.form.mode = value === "exam" ? "exam" : "study";
         else if (field === "minutes") ui.form.minutes = Number(value);
         else if (field === "lang" && session) { intentOf(session).lang = value === "en" ? "en" : "pt"; save(); }
-        else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable") {
+        else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable" &&
+          !(session.mode === "study" && session.checked.includes(session.slots[session.index].slot))) {
           const { intent, confirmed } = stateOf(session);
           const slot = session.slots[session.index].slot;
           intent.seen[slot] ??= confirmed.answers[slot] ?? [];
@@ -297,7 +318,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
           return set({ checks: { ...ui.checks, [slot]: reply }, focus: "adaptive-v2-check" });
         } catch { return set({ notice: messages.unavailable }); }
       }
-      case "finish": return set({ confirmFinish: true, focus: "adaptive-v2-confirm-title" });
+      case "finish": return set({ confirmFinish: true, finishBasis: displayed(session), focus: "adaptive-v2-confirm-title" });
       case "finish-cancel": return set({ confirmFinish: false, focus: "adaptive-v2-finish" });
       case "finish-confirm": return finish();
       default: return undefined;
