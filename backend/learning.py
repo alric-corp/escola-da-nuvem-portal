@@ -115,13 +115,16 @@ def read_progress(event, store):
         after = cursor[len(prefix):]
         require(valid_id(kind, after), "invalid_cursor")
     items, cursor = store.page(kind, int(limit), after)
-    return {"items": items, "nextCursor": cursor, "serverTime": clock_ms()}
+    page = {"items": items, "nextCursor": cursor}
+    if kind == "adaptive-attempt":
+        page["capabilities"] = store.adaptive_capabilities()
+    return {**page, "serverTime": clock_ms()}
 
 
 def write_progress(event, store):
-    generation = store.write_generation()
+    control = store.write_control()
     require(not event.get("queryStringParameters"), "invalid_data")
-    return store.mutate(command_from(event), clock_ms, generation)
+    return store.mutate(command_from(event), clock_ms, control)
 
 
 def handler(event, context):

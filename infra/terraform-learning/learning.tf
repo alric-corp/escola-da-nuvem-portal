@@ -3,6 +3,7 @@ locals {
   backend_dir   = "${path.module}/../../backend"
   learning_package_files = toset([
     "learning.py",
+    "learning_adaptive.py",
     "learning_attempts.py",
     "learning_exam_catalog.json",
     "learning_records.py",

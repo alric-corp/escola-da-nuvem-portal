@@ -1,9 +1,12 @@
 LearningKind:
   type: string
-  enum: [attempt, flashcard, favorite, reading, journey]
+  enum: [attempt, flashcard, favorite, reading, journey, adaptive-attempt]
 LearningId:
   type: string
   pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$'
+LearningAdaptiveId:
+  type: string
+  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
 LearningFlashcardId:
   type: string
   description: Identificador estável do cartão seguido de .v e sua versão editorial.
@@ -72,6 +75,27 @@ LearningCommand:
             action: { type: string, enum: [import] }
             expectedVersion: { $ref: '#/LearningZero' }
             data: { $ref: '#/LearningAttemptImport' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [adaptive-attempt] }
+            id: { $ref: '#/LearningAdaptiveId' }
+            action: { type: string, enum: [create] }
+            expectedVersion: { $ref: '#/LearningZero' }
+            data: { $ref: '#/LearningAdaptiveCreate' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [adaptive-attempt] }
+            id: { $ref: '#/LearningAdaptiveId' }
+            action: { type: string, enum: [patch] }
+            expectedVersion: { $ref: '#/LearningVersion' }
+            data: { $ref: '#/LearningAdaptivePatch' }
+        - type: object
+          properties:
+            kind: { type: string, enum: [adaptive-attempt] }
+            id: { $ref: '#/LearningAdaptiveId' }
+            action: { type: string, enum: [finalize, expire, discard] }
+            expectedVersion: { $ref: '#/LearningVersion' }
+            data: { $ref: '#/LearningEmpty' }
         - type: object
           properties:
             kind: { type: string, enum: [flashcard] }
@@ -159,6 +183,10 @@ LearningRecord:
             kind: { type: string, enum: [attempt] }
             data: { $ref: '#/LearningAttemptState' }
         - properties:
+            kind: { type: string, enum: [adaptive-attempt] }
+            id: { $ref: '#/LearningAdaptiveId' }
+            data: { $ref: '#/LearningAdaptiveState' }
+        - properties:
             kind: { type: string, enum: [flashcard] }
             id: { $ref: '#/LearningFlashcardId' }
             data: { $ref: '#/LearningFlashcardState' }
@@ -192,9 +220,39 @@ LearningPage:
     items:
       type: array
       maxItems: 50
-      items: { $ref: '#/LearningRecord' }
+      items:
+        allOf:
+          - $ref: '#/LearningRecord'
+          - type: object
+            properties:
+              kind: { type: string, enum: [attempt, flashcard, favorite, reading, journey] }
     nextCursor: { type: string, nullable: true, maxLength: 144 }
     serverTime: { $ref: '#/LearningTime' }
+LearningAdaptivePage:
+  type: object
+  description: Página exclusiva de adaptive-attempt, inclusive quando não há tentativas.
+  additionalProperties: false
+  required: [items, nextCursor, serverTime, capabilities]
+  properties:
+    items:
+      type: array
+      maxItems: 50
+      items:
+        allOf:
+          - $ref: '#/LearningRecord'
+          - type: object
+            properties:
+              kind: { type: string, enum: [adaptive-attempt] }
+    nextCursor: { type: string, nullable: true, maxLength: 144 }
+    serverTime: { $ref: '#/LearningTime' }
+    capabilities:
+      type: object
+      description: Indicação para a interface. A decisão de início é transacional.
+      additionalProperties: false
+      required: [canStart, startGeneration]
+      properties:
+        canStart: { type: boolean }
+        startGeneration: { type: integer, nullable: true, minimum: 1, maximum: 9007199254740991 }
 LearningError:
   type: object
   additionalProperties: false
@@ -462,3 +520,236 @@ LearningAttemptResult:
           correct: { type: integer, minimum: 0, maximum: 65 }
           percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
     wrongIds: { $ref: '#/LearningQuestions' }
+LearningAdaptiveCount:
+  type: integer
+  enum: [10, 20]
+LearningAdaptiveHash:
+  type: string
+  pattern: '^[0-9a-f]{64}$'
+LearningAdaptiveTheme:
+  type: string
+  maxLength: 128
+  pattern: '^[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*$'
+LearningAdaptiveSelection:
+  type: object
+  description: Origem declarada da seleção local. O período usa início inclusivo e fim exclusivo, com from menor que until.
+  additionalProperties: false
+  required: [source, from, until, filters, catalogRevision, policyVersion]
+  properties:
+    source: { type: string, enum: [local-analytics] }
+    from: { $ref: '#/LearningTime' }
+    until: { $ref: '#/LearningTime' }
+    filters:
+      type: object
+      additionalProperties: false
+      required: [mode, difficulty, type]
+      properties:
+        mode: { type: string, enum: [all, study, exam] }
+        difficulty: { type: string, enum: [all, easy, intermediate, hard, very-hard] }
+        type: { type: string, enum: [all, complete, training] }
+    catalogRevision: { $ref: '#/LearningId' }
+    policyVersion: { type: string, enum: [clf-adaptive-selection/1] }
+    seed: { type: string, pattern: '^[0-9a-f]{32}$' }
+LearningAdaptiveQuestionRef:
+  type: object
+  additionalProperties: false
+  required: [sourceExamId, bankVersion, questionId, editorialRevision]
+  properties:
+    sourceExamId: { $ref: '#/LearningId' }
+    bankVersion: { $ref: '#/LearningId' }
+    questionId: { $ref: '#/LearningVersion' }
+    editorialRevision: { $ref: '#/LearningAdaptiveHash' }
+    creditedTheme: { $ref: '#/LearningAdaptiveTheme' }
+LearningAdaptiveOptionIds:
+  type: array
+  maxItems: 6
+  uniqueItems: true
+  items: { type: string, enum: [A, B, C, D, E, F] }
+LearningAdaptivePermutation:
+  description: Permutação completa das alternativas da revisão editorial.
+  allOf:
+    - $ref: '#/LearningAdaptiveOptionIds'
+    - { type: array, minItems: 1, items: { type: string } }
+LearningAdaptiveCreate:
+  type: object
+  description: >
+    A criação requer confirmação da prévia e a geração anunciada naquela confirmação.
+    O servidor conserva a ordem de questionRefs, exige unicidade editorial e pelo menos
+    dois bancos canônicos e atribui os localizadores da revisão. A duração de estudo é
+    null. Em exame, é 90, 135 ou 180 minutos.
+  additionalProperties: false
+  required: [manifestVersion, expectedStartGeneration, mode, timeLimitMinutes, requestedCount, questionRefs, selection]
+  properties:
+    manifestVersion: { type: integer, enum: [1] }
+    expectedStartGeneration: { $ref: '#/LearningVersion' }
+    mode: { $ref: '#/LearningExamMode' }
+    timeLimitMinutes: { $ref: '#/LearningExamDuration' }
+    requestedCount: { $ref: '#/LearningAdaptiveCount' }
+    questionRefs:
+      type: array
+      minItems: 10
+      maxItems: 20
+      items: { $ref: '#/LearningAdaptiveQuestionRef' }
+    selection: { $ref: '#/LearningAdaptiveSelection' }
+    optionOrder:
+      type: object
+      maxProperties: 20
+      description: Chaves decimais dos slots do manifesto, a partir de 1.
+      additionalProperties: { $ref: '#/LearningAdaptivePermutation' }
+    timerVisible: { type: boolean, default: true }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+  allOf:
+    - oneOf:
+        - properties:
+            mode: { type: string, enum: [study] }
+            timeLimitMinutes: { type: integer, nullable: true, enum: [null] }
+        - properties:
+            mode: { type: string, enum: [exam] }
+            timeLimitMinutes: { type: integer, enum: [90, 135, 180] }
+    - oneOf:
+        - properties:
+            requestedCount: { type: integer, enum: [10] }
+            questionRefs: { type: array, minItems: 10, maxItems: 10, items: { type: object } }
+        - properties:
+            requestedCount: { type: integer, enum: [20] }
+            questionRefs: { type: array, minItems: 20, maxItems: 20, items: { type: object } }
+LearningAdaptiveSlotNumber:
+  type: integer
+  minimum: 1
+  maximum: 20
+LearningAdaptiveSlotNumbers:
+  type: array
+  maxItems: 20
+  uniqueItems: true
+  items: { $ref: '#/LearningAdaptiveSlotNumber' }
+LearningAdaptiveIndex:
+  type: integer
+  minimum: 0
+  maximum: 19
+LearningAdaptiveAnswers:
+  type: object
+  maxProperties: 20
+  description: Chaves decimais dos slots do manifesto. Uma lista vazia limpa a resposta do slot.
+  additionalProperties: { $ref: '#/LearningAdaptiveOptionIds' }
+LearningAdaptivePatch:
+  type: object
+  description: >
+    answers altera apenas os slots enviados. checked e flagged, quando enviados, contêm
+    a lista completa. Uma checagem exige resposta completa e só existe em estudo.
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    index: { $ref: '#/LearningAdaptiveIndex' }
+    answers: { $ref: '#/LearningAdaptiveAnswers' }
+    checked: { $ref: '#/LearningAdaptiveSlotNumbers' }
+    flagged: { $ref: '#/LearningAdaptiveSlotNumbers' }
+    timerVisible: { type: boolean }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+LearningAdaptiveSlot:
+  type: object
+  additionalProperties: false
+  required: [slot, sourceExamId, bankVersion, questionId, editorialRevision, optionOrder, editorialAsset]
+  properties:
+    slot: { $ref: '#/LearningAdaptiveSlotNumber' }
+    sourceExamId: { $ref: '#/LearningId' }
+    bankVersion: { $ref: '#/LearningId' }
+    questionId: { $ref: '#/LearningVersion' }
+    editorialRevision: { $ref: '#/LearningAdaptiveHash' }
+    creditedTheme: { $ref: '#/LearningAdaptiveTheme' }
+    optionOrder: { $ref: '#/LearningAdaptivePermutation' }
+    editorialAsset:
+      type: object
+      description: Localizador atribuído pelo servidor na release de conteúdo.
+      additionalProperties: false
+      required: [releaseId, sha256]
+      properties:
+        releaseId: { type: string, pattern: '^[0-9a-f]{12}-[0-9a-f]{12}$' }
+        sha256: { $ref: '#/LearningAdaptiveHash' }
+LearningAdaptiveState:
+  type: object
+  additionalProperties: false
+  required: [manifestVersion, gradingVersion, manifestHash, mode, timeLimitMinutes, requestedCount, effectiveCount, selection, questionRefs, optionOrder, index, answers, checked, flagged, checks, timerVisible, contentLanguage, startedAt, deadline, completedAt, timedOut, status, result]
+  properties:
+    manifestVersion: { type: integer, enum: [1] }
+    gradingVersion: { type: integer, enum: [1] }
+    manifestHash: { $ref: '#/LearningAdaptiveHash' }
+    mode: { $ref: '#/LearningExamMode' }
+    timeLimitMinutes: { $ref: '#/LearningExamDuration' }
+    requestedCount: { $ref: '#/LearningAdaptiveCount' }
+    effectiveCount: { $ref: '#/LearningAdaptiveCount' }
+    selection: { $ref: '#/LearningAdaptiveSelection' }
+    questionRefs:
+      type: array
+      minItems: 10
+      maxItems: 20
+      description: Manifesto imutável em ordem de apresentação. O slot começa em 1, enquanto index começa em 0.
+      items: { $ref: '#/LearningAdaptiveSlot' }
+    optionOrder:
+      type: object
+      minProperties: 10
+      maxProperties: 20
+      description: Ordem efetiva por chave decimal de slot.
+      additionalProperties: { $ref: '#/LearningAdaptivePermutation' }
+    index: { $ref: '#/LearningAdaptiveIndex' }
+    answers: { $ref: '#/LearningAdaptiveAnswers' }
+    checked: { $ref: '#/LearningAdaptiveSlotNumbers' }
+    flagged: { $ref: '#/LearningAdaptiveSlotNumbers' }
+    checks:
+      type: object
+      maxProperties: 20
+      description: Correções por chave decimal, somente para slots explicitamente checados durante estudo.
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        required: [correct]
+        properties:
+          correct: { type: boolean }
+    timerVisible: { type: boolean }
+    contentLanguage: { $ref: '#/LearningExamLanguage' }
+    startedAt: { $ref: '#/LearningTime' }
+    deadline: { $ref: '#/LearningNullableTime' }
+    completedAt: { $ref: '#/LearningNullableTime' }
+    timedOut: { type: boolean }
+    status: { type: string, enum: [active, completed, expired, discarded] }
+    result: { $ref: '#/LearningAdaptiveResult' }
+LearningAdaptiveResult:
+  type: object
+  nullable: true
+  description: >
+    Resultado consolidado pelo servidor. answered soma acertos e erros completos.
+    incomplete soma respostas parciais e omitidas. O percentual considera todas as questões.
+  additionalProperties: false
+  required: [total, answered, incomplete, correct, incorrect, partial, omitted, percent, domains, slots]
+  properties:
+    total: { $ref: '#/LearningAdaptiveCount' }
+    answered: { type: integer, minimum: 0, maximum: 20 }
+    incomplete: { type: integer, minimum: 0, maximum: 20 }
+    correct: { type: integer, minimum: 0, maximum: 20 }
+    incorrect: { type: integer, minimum: 0, maximum: 20 }
+    partial: { type: integer, minimum: 0, maximum: 20 }
+    omitted: { type: integer, minimum: 0, maximum: 20 }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    domains:
+      type: array
+      minItems: 4
+      maxItems: 4
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, total, correct, percent]
+        properties:
+          id: { type: string, enum: ['1', '2', '3', '4'] }
+          total: { type: integer, minimum: 0, maximum: 20 }
+          correct: { type: integer, minimum: 0, maximum: 20 }
+          percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+    slots:
+      type: array
+      minItems: 10
+      maxItems: 20
+      items:
+        type: object
+        additionalProperties: false
+        required: [slot, outcome]
+        properties:
+          slot: { $ref: '#/LearningAdaptiveSlotNumber' }
+          outcome: { type: string, enum: [correct, incorrect, partial, omitted] }

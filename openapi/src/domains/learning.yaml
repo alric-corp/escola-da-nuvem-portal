@@ -7,6 +7,9 @@ paths:
         Consultas usam a partição do sub autenticado. Com id, retorna o registro individual.
         Sem id, lista registros de um tipo em ordem de chave. Inclui remoções sincronizáveis.
         O cursor é posicional e não representa um snapshot ou um feed de alterações.
+        Use kind=adaptive-attempt para consultar tentativas adaptativas e UUID v4 ao pedir
+        um registro individual. Somente as páginas desse tipo incluem capabilities.
+        Elas permanecem disponíveis quando novos inícios estão suspensos.
       tags: [learning]
       security: [{ PortalJwt: [] }]
       x-portal-authorization-scopes: [portal/access]
@@ -40,6 +43,7 @@ paths:
                 oneOf:
                   - $ref: ../components/learning.yaml#/LearningSingle
                   - $ref: ../components/learning.yaml#/LearningPage
+                  - $ref: ../components/learning.yaml#/LearningAdaptivePage
         '400': { $ref: '#/responses/InvalidLearningRequest' }
         '401': { $ref: ../components/responses.yaml#/Unauthorized }
         '403': { $ref: ../components/responses.yaml#/Forbidden }
@@ -62,6 +66,11 @@ paths:
         resposta perdida. A ordem de chegada das respostas não determina a revisão atual.
         A pausa operacional mantém as leituras disponíveis. Durante a pausa ou se o controle
         mudar antes da transação, preserve a operação pendente e reenvie o mesmo UUID e conteúdo.
+        A tentativa adaptativa começa somente após a confirmação explícita da prévia.
+        Consulte o mesmo ID após o recibo para confirmar manifesto e revisão. O prazo,
+        a correção e o manifesto da tentativa são definidos pelo servidor. Após um conflito
+        de revisão, mantenha a intenção local separada do estado confirmado por GET consistente.
+        Após expirar a retenção do recibo, consulte o ID original antes de decidir como prosseguir.
       tags: [learning]
       security: [{ PortalJwt: [] }]
       x-portal-authorization-scopes: [portal/access]
@@ -89,7 +98,10 @@ paths:
             version_conflict ou import_conflict inclui currentVersion. operation_id_reused
             indica mudança no conteúdo de um UUID já utilizado. Outros conflitos incluem
             attempt_closed, attempt_expired, attempt_not_expired, journey_schema_conflict,
-            version_limit e review_limit.
+            version_limit e review_limit. Para adaptive-attempt, adaptive_start_suspended
+            significa que novos inícios estão fechados ou que a geração confirmada deixou
+            de ser válida. adaptive_catalog_conflict indica que a composição precisa de
+            nova prévia. Em ambos os casos, um novo início exige nova confirmação.
           content:
             application/json:
               schema:
@@ -107,7 +119,9 @@ paths:
         '504': { $ref: ../components/responses.yaml#/GatewayTimeout }
 responses:
   InvalidLearningRequest:
-    description: JSON, parâmetros ou dados incompatíveis com a operação, o catálogo ou a agenda.
+    description: >
+      JSON, parâmetros ou dados incompatíveis com a operação, o catálogo ou a agenda.
+      invalid_adaptive_attempt indica que data não atende ao formato da operação adaptativa.
     content:
       application/json:
         schema:
@@ -129,6 +143,8 @@ responses:
       Gravações temporariamente pausadas ou controle alterado durante a operação
       (learning_writes_paused), ou falha transitória de persistência (storage_unavailable).
       A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando.
+      adaptive_grading_unavailable indica que falta a revisão exata do perfil de correção.
+      A tentativa mantém seu progresso, prazo e resultado confirmado, se houver.
     content:
       application/json:
         schema:
@@ -138,4 +154,4 @@ responses:
           properties:
             error:
               type: string
-              enum: [learning_writes_paused, storage_unavailable]
+              enum: [learning_writes_paused, storage_unavailable, adaptive_grading_unavailable]

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { resolve, extname, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ import { chromium } from "playwright";
 const project = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(project, "frontend/dist");
 const path = "/learning/clf-c02/progress";
+const editorialPath = /^\/releases\/[a-f0-9]{12}-[a-f0-9]{12}\/learning-editorial\/v1\/[a-f0-9]{64}\.json$/;
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
   ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
 
@@ -19,10 +21,20 @@ export const learner = (subject) => ({ userId: subject, email: subject + "@examp
 export const token = (sub) => "fixture." +
   Buffer.from(JSON.stringify({ sub, token_use: "access", scope: "portal/access" })).toString("base64url") + ".fixture";
 
-export async function learningFixture(t, { enabled = true } = {}) {
+export async function learningFixture(t, { enabled = true, adaptive } = {}) {
   const localPython = resolve(project, ".venv/bin/python");
   const python = process.env.LEARNING_TEST_PYTHON || (existsSync(localPython) ? localPython : "python3");
-  const app = spawn(python, ["-B", resolve(project, "tests/fixtures/learning-server.py")], { cwd: project });
+  const args = ["-B", resolve(project, "tests/fixtures/learning-server.py")];
+  const assets = adaptive?.assets;
+  if (adaptive) {
+    const directory = await mkdtemp(resolve(tmpdir(), "learning-adaptive-fixture-"));
+    t.after(() => rm(directory, { force: true, recursive: true }));
+    const fixturePath = resolve(directory, "adaptive.json");
+    const { registry, clock, enabled: startsEnabled, generation } = adaptive;
+    await writeFile(fixturePath, JSON.stringify({ registry, clock, enabled: startsEnabled, generation }), { mode: 0o600 });
+    args.push("--adaptive-fixture", fixturePath);
+  }
+  const app = spawn(python, args, { cwd: project });
   let stderr = "";
   app.stderr.on("data", (data) => { stderr += data; });
   const lines = createInterface({ input: app.stdout });
@@ -47,7 +59,12 @@ export async function learningFixture(t, { enabled = true } = {}) {
           body,
         });
         return res.writeHead(upstream.status, { "content-type": "application/json" }).end(await upstream.text());
-      } catch { return res.destroy(); }
+      } catch {
+        // Return a gateway error once the upstream response is lost. Leaving
+        // the browser connection open avoids a transparent Chromium retry.
+        if (adaptive) return res.writeHead(502).end();
+        return res.destroy();
+      }
     }
     if (url.pathname === "/me") {
       const encoded = req.headers.authorization?.split(".")[1];
@@ -56,6 +73,10 @@ export async function learningFixture(t, { enabled = true } = {}) {
     }
     if (url.pathname === "/cohorts") return json({ cohorts: [] });
     if (url.pathname === "/config.json") return json({ apiUrl: origin, learningSync: enabled });
+    if (editorialPath.test(url.pathname) && assets?.has(url.pathname)) {
+      return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+        .end(assets.get(url.pathname));
+    }
     const file = resolve(root, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
     if (!file.startsWith(root + sep)) return res.writeHead(403).end();
     try { res.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream" }).end(await readFile(file)); }

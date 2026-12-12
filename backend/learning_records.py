@@ -9,6 +9,7 @@ from learning_validation import (
 
 ACTIONS = {
     "attempt": ("create", "patch", "finalize", "expire", "discard", "import"),
+    "adaptive-attempt": ("create", "patch", "finalize", "expire", "discard"),
     "flashcard": ("review", "import"),
     "favorite": ("set", "import"),
     "reading": ("set", "import"),
@@ -21,9 +22,12 @@ DAY = 86_400_000
 GOALS_ID = "study-goals"
 GOAL_TARGETS = ("flashcardsPerDay", "contentsPerWeek", "examsPerWeek")
 EDITORIAL_VERSION = r"[a-zA-Z0-9_.-]{1,80}"
+UUID_V4 = r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
 
 
 def valid_id(kind, value):
+    if kind == "adaptive-attempt":
+        return token(value, UUID_V4)
     return token(value) and (kind != "flashcard" or token(value, FLASHCARD_KEY))
 
 
@@ -104,6 +108,9 @@ def validate_journey(data, record_id):
 
 
 def validate(kind, action, data, record_id=None):
+    if kind == "adaptive-attempt":
+        import learning_adaptive
+        return learning_adaptive.validate(action, data)
     if kind == "attempt":
         import learning_attempts
         return learning_attempts.validate(action, data)
@@ -120,6 +127,9 @@ def validate(kind, action, data, record_id=None):
 
 
 def transition(kind, action, data, current, now):
+    if kind == "adaptive-attempt":
+        import learning_adaptive
+        return learning_adaptive.transition(action, data, current, now)
     if kind == "attempt":
         import learning_attempts
         return learning_attempts.transition(action, data, current, now)
