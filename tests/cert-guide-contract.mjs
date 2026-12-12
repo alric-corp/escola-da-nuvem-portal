@@ -208,3 +208,59 @@ test("registro dos módulos: ordem, links entre módulos, fontes canônicas cita
   assert.match(validateGuideRegistry([exam, exam]).join("\n"), /exam: módulo repetido/);
   assert.match(validateGuideRegistry([module("outro")]).join("\n"), /outro: fora de guideModuleRegistry/);
 });
+
+// QA-168-01 e QA-168-02 (Codex OP 1): entradas malformadas viram diagnóstico, nunca exceção; comparação, fontes e
+// referências do checklist mantêm a integridade.
+test("entradas malformadas devolvem diagnósticos sem lançar exceção, no módulo e no registro", () => {
+  const cases = [
+    (m) => { m.sections[0].blocks.find((block) => block.type === "link").source = null; },
+    (m) => { m.sections[1].blocks.find((block) => block.section).section = null; },
+    (m) => { m.sections[1].blocks.find((block) => block.section).section = 42; },
+    (m) => { m.sections = [null]; },
+    (m) => { m.sections = [null, ...m.sections]; },
+    (m) => { m.sources = [null]; },
+    (m) => { m.sources = [42, ...m.sources]; },
+    (m) => { m.sections[0].blocks = [null]; },
+    (m) => { m.interactions = [null]; },
+    (m) => { m.sections[1].blocks.push({ type: "interaction", id: { id: "x" } }); },
+  ];
+  for (const [index, change] of cases.entries()) {
+    const module = { ...sample(), id: "exam" };
+    change(module);
+    let single, registry;
+    assert.doesNotThrow(() => { single = validateGuideModule(module); }, `caso ${index}`);
+    assert.doesNotThrow(() => { registry = validateGuideRegistry([module]); }, `caso ${index}`);
+    assert.ok(single.length > 0 && registry.length > 0, `caso ${index}: diagnóstico esperado`);
+  }
+  assert.deepEqual(validateGuideRegistry(null), ["o registro recebe uma lista de módulos"]);
+  assert.doesNotThrow(() => validateGuideRegistry([null, undefined, 42]));
+});
+
+test("comparação com ids de coluna únicos e as mesmas chaves em cada linha; fontes canônicas reservadas; referências do checklist", () => {
+  const broken = (change) => { const module = sample(); change(module); return validateGuideModule(module); };
+  const has = (problems, pattern) => assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("\n"));
+  const compare = (m) => m.sections[1].blocks.find((block) => block.type === "comparison");
+  has(broken((m) => { compare(m).columns[1].id = "escolha"; }), /ids de coluna únicos/);
+  has(broken((m) => { compare(m).rows[0].values.extra = "Órfão"; }), /mesmas chaves/);
+  has(broken((m) => { delete compare(m).rows[0].values.resposta; compare(m).rows[0].values.outra = "x"; }), /mesmas chaves/);
+  has(broken((m) => { compare(m).rows[0].values = ["Uma", "Duas"]; }), /mesmas chaves/);
+  has(broken((m) => { m.sources[0] = { id: "exam-guide", label: "Outra", url: "https://aws.amazon.com/pt/", reviewedAt: "2026-12-12" }; }), /"exam-guide" é canônico/);
+  const checklist = (m) => m.interactions.find((item) => item.type === "checklist");
+  assert.deepEqual(broken((m) => { checklist(m).items[0].sourceIds = ["exam-guide", "beneficios"]; }), []);
+  has(broken((m) => { checklist(m).items[0].sourceIds = ["nao-declarada"]; }), /sourceIds: ids de fontes declaradas/);
+  has(broken((m) => { checklist(m).items[0].sourceIds = []; }), /sourceIds/);
+  has(broken((m) => { checklist(m).items[0].sourceIds = "exam-guide"; }), /sourceIds/);
+});
+
+test("tokens malformados e instruções ambíguas são recusados", () => {
+  const broken = (change) => { const module = sample(); change(module); return validateGuideModule(module); };
+  const has = (problems, pattern) => assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("\n"));
+  has(broken((m) => { m.title = "{fact:}"; }), /malformado/);
+  has(broken((m) => { m.title = "Prova de {fact:duration"; }), /malformado/);
+  has(broken((m) => { m.title = "{ fact:duration }"; }), /malformado/);
+  has(broken((m) => { m.title = "{fact:Duration}"; }), /malformado/);
+  has(broken((m) => { m.interactions[1].instruction = "Escolha 2 ou 10 respostas."; }), /não corresponde a 2/);
+  has(broken((m) => { m.interactions[1].instruction = "Escolha 2 de 5 respostas."; }), /não corresponde a 2/);
+  assert.equal(instructionCount("Escolha 2 ou 10 respostas."), null);
+  assert.equal(instructionCount(null), null);
+});

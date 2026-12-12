@@ -1,0 +1,112 @@
+// #168: renderizador do guia da certificação CLF-C02 (HTML gerado a partir de módulos sintéticos válidos).
+import assert from "node:assert/strict";
+import test from "node:test";
+
+globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/" };
+const { certGuidePage, destinationHref } = await import("../frontend/cert-guide-view.js");
+const { validateGuideModule } = await import("../frontend/data/cert-guide/contract.js");
+
+const options = (ids) => ids.map((id) => ({ id, text: `Opção ${id}`, feedback: `Explicação ${id}` }));
+const exam = () => ({
+  id: "exam", version: "0.1.0", certification: "clf-c02", title: "Como funciona o exame", summary: "Formato e pontuação.",
+  lastReviewed: "2026-12-12", sources: ["exam-guide"],
+  sections: [
+    { id: "formato", title: "Formato", icon: "ui:clock", disclosure: "open", blocks: [
+      { type: "text", text: "A prova tem {fact:questions} em {fact:duration}." },
+      { type: "list", items: ["{domain:1}", "{domain:2}", "{domain:3}", "{domain:4}"] },
+      { type: "link", label: "Guia oficial", source: "exam-guide" },
+      { type: "link", label: "Tarefas", destination: "tasks" },
+      { type: "link", label: "Voucher", destination: "course-guide", anchor: "cg-voucher" },
+      { type: "link", label: "Cancelamento", section: "policies/cancelamento" },
+      { type: "link", label: "Agendar", section: "scheduling/agenda" },
+    ] },
+    { id: "exemplos", title: "Exemplos", icon: "pictogram:decision", disclosure: "collapsed", blocks: [
+      { type: "interaction", id: "um" }, { type: "interaction", id: "dois" },
+    ] },
+  ],
+  interactions: [
+    { type: "quiz", id: "um", cardinality: "single", instruction: "Escolha uma resposta.", prompt: "Qual?", options: options(["A", "B", "C", "D"]), correct: ["B"] },
+    { type: "quiz", id: "dois", cardinality: "multiple", instruction: "Escolha duas respostas.", prompt: "Quais?", options: options(["A", "B", "C", "D", "E"]), correct: ["A", "C"] },
+  ],
+});
+const scheduling = () => ({
+  id: "scheduling", version: "0.1.0", certification: "clf-c02", title: "Agende", summary: "Modalidades e checklist.",
+  lastReviewed: "2026-12-12", sources: ["before-testing"],
+  sections: [{ id: "agenda", title: "Onde fazer", icon: "ui:globe", disclosure: "open", blocks: [
+    { type: "comparison", columns: [{ id: "local", title: "Presencial" }, { id: "online", title: "Online" }], rows: [{ label: "Local", values: { local: "Centro", online: "Casa" } }] },
+    { type: "interaction", id: "dia" },
+  ] }],
+  interactions: [{ type: "checklist", id: "dia", title: "No dia", disclaimer: "Concluir a lista não garante aprovação.", items: [
+    { id: "doc", text: "Documento", level: "required" }, { id: "teste", text: "Teste do sistema", level: "recommended" }, { id: "papel", text: "Documento em papel", level: "confirm" }] }],
+});
+
+test("os módulos sintéticos cumprem o contrato", () => {
+  assert.deepEqual(validateGuideModule(exam()), []);
+  assert.deepEqual(validateGuideModule(scheduling()), []);
+});
+
+test("a página tem identidade, seis indicadores e os módulos na ordem do registro", () => {
+  const html = certGuidePage([scheduling(), exam()]);
+  assert.match(html, /<h2 id="cert-guide-title">AWS Certified Cloud Practitioner<\/h2>/);
+  assert.match(html, /class="cert-guide-badge" src="[^"]*assets\/practitioner\.png" alt=""/);
+  const indicators = [...html.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(([, term, value]) => `${term}: ${value}`);
+  assert.deepEqual(indicators, ["Nível: Foundational", "Duração: 90 min", "Questões: 65", "Preço de referência: USD 100", "Aprovação: 700 de 1.000", "Validade: 3 anos"]);
+  assert.doesNotMatch(html, /70\s*%/);
+  assert.ok(html.indexOf('id="guia-exam"') < html.indexOf('id="guia-scheduling"'));
+  // Só o primeiro cartão começa aberto; uma única etapa não mostra trilha.
+  assert.equal([...html.matchAll(/<details class="cert-guide-module"[^>]* open>/g)].length, 1);
+  assert.doesNotMatch(html, /cert-guide-trail/);
+  // Ids únicos.
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, ids.length, ids.join(" "));
+});
+
+test("fatos resolvidos, barras dos quatro domínios e comparação com o nome da coluna em cada valor", () => {
+  const html = certGuidePage([exam(), scheduling()]);
+  assert.match(html, /A prova tem 65 questões em 90 minutos\./);
+  assert.doesNotMatch(html, /\{(fact|domain):/);
+  const bars = [...html.matchAll(/data-domain="(\d)" style="inline-size:(\d+)%"/g)].map(([, id, weight]) => [id, Number(weight)]);
+  assert.deepEqual(bars, [["1", 24], ["2", 30], ["3", 34], ["4", 12]]);
+  assert.match(html, /<span role="cell" data-column="Presencial">Centro<\/span><span role="cell" data-column="Online">Casa<\/span>/);
+  assert.match(html, /style="--columns:2"/);
+});
+
+test("links: fonte oficial em nova aba, destinos canônicos do portal, seção existente e nenhum link vazio", () => {
+  const html = certGuidePage([exam(), scheduling()]);
+  assert.match(html, /<a href="https:\/\/docs\.aws\.amazon\.com\/[^"]+" target="_blank" rel="noopener noreferrer">Guia oficial/);
+  assert.match(html, /<a href="\.\/\?biblioteca=clf-c02%2Ftarefas" data-guide-destination="tasks">Tarefas/);
+  assert.match(html, /<button type="button" class="text-link" data-view="course-guide" data-guide-anchor="cg-voucher">Voucher/);
+  assert.match(html, /<a href="#guia-scheduling-agenda" data-guide-section="scheduling\/agenda">Agendar/);
+  // policies ainda não integrado: o link "Cancelamento" não aparece.
+  assert.doesNotMatch(html, /Cancelamento/);
+  assert.deepEqual(["library", "tasks", "journey", "practice"].map(destinationHref),
+    ["./?biblioteca=clf-c02", "./?biblioteca=clf-c02%2Ftarefas", "./?jornada=clf-c02", "./?simulados=clf-c02"]);
+  assert.equal(destinationHref("course-guide"), null);
+});
+
+test("quiz: controles nativos, instrução visível, feedback oculto até confirmar; checklist com níveis e sem gravação", () => {
+  const html = certGuidePage([exam(), scheduling()]);
+  assert.equal([...html.matchAll(/type="radio" name="exam-um"/g)].length, 4);
+  assert.equal([...html.matchAll(/type="checkbox" name="exam-dois"/g)].length, 5);
+  assert.match(html, /Escolha duas respostas\./);
+  assert.equal([...html.matchAll(/class="cert-guide-feedback" data-feedback hidden>/g)].length, 9);
+  assert.match(html, /<button type="submit" class="button">Confirmar<\/button>\s*<button type="reset" class="button secondary" hidden>Recomeçar<\/button>/);
+  // A seção "collapsed" fica recolhida.
+  assert.match(html, /<details><summary><h4 id="guia-exam-exemplos-title">/);
+  assert.deepEqual([...html.matchAll(/data-level="(\w+)">([^<]+)</g)].map(([, level, label]) => `${level}: ${label}`),
+    ["required: Obrigatório", "recommended: Recomendado", "confirm: Confirme na fonte oficial"]);
+  assert.match(html, /Concluir a lista não garante aprovação\. Nada é salvo/);
+  assert.match(html, /0 de 3 itens conferidos/);
+  assert.doesNotMatch(html, /localStorage|sessionStorage/);
+});
+
+test("módulo inválido ou fora do registro não aparece; sem módulos válidos, não há página", () => {
+  const broken = exam();
+  broken.sections[0].blocks[0].text = "<b>65</b>";
+  assert.equal(certGuidePage([broken]), "");
+  assert.equal(certGuidePage([{ ...scheduling(), id: "outro" }]), "");
+  assert.equal(certGuidePage([]), "");
+  const html = certGuidePage([broken, scheduling()]);
+  assert.doesNotMatch(html, /guia-exam/);
+  assert.match(html, /guia-scheduling/);
+});

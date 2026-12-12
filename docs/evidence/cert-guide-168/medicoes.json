@@ -1,0 +1,194 @@
+[
+  {
+    "variante": "1440-claro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "1440-escuro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "768-claro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "390-escuro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "320-claro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  },
+  {
+    "variante": "320-texto-200-escuro",
+    "modulos": "exam,scheduling",
+    "errosDePagina": [],
+    "quiz": {
+      "unica": [
+        "B"
+      ],
+      "feedbackAntes": 0,
+      "feedbackDepois": 4,
+      "focoNoRecomecar": true,
+      "incompleta": "Esta questão pede 2 respostas e você escolheu 1. Ajuste a seleção e confirme.",
+      "incompletaSemRevelar": true,
+      "daOrdem": "Resposta correta. Leia a explicação de cada opção.",
+      "segundoLimpo": true,
+      "primeiroPreservado": true
+    },
+    "checklist": {
+      "marcado": true,
+      "contagem": "1 de 9 itens conferidos",
+      "niveis": [
+        "Obrigatório",
+        "Confirme na fonte oficial",
+        "Recomendado"
+      ]
+    },
+    "gravacao": [],
+    "rolagemHorizontal": 0,
+    "palavrasPartidas": [],
+    "alvosPequenos": [],
+    "checklistAposRecarga": 0
+  }
+]

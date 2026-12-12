@@ -17,7 +17,7 @@ import { pictogramNames } from "../../aws-visual-pictograms.js";
 import { guideDomains, guideFactById } from "./facts.js";
 import { guideSourceById, guideSources } from "./sources.js";
 
-export const guideContractVersion = "0.2.1";
+export const guideContractVersion = "0.2.2";
 export const guideCertification = "clf-c02";
 
 // Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
@@ -103,7 +103,11 @@ function walk(value, path, problems, visit) {
 
 function checkText(text, path, problems) {
   if (markup.test(text)) problems.push(`${path}: HTML não é permitido`);
+  // Token malformado ({fact:}, {domain: 1}, "{fact:x" sem fechar) não seria resolvido e apareceria cru na página.
+  const loose = text.replace(token, "");
+  if (/\{\s*(?:fact|domain)\s*:/.test(loose)) problems.push(`${path}: token {fact:…}/{domain:…} malformado`);
   for (const [, kind, id] of text.matchAll(token)) {
+    if (!/^[a-z0-9-]+$/.test(id)) { problems.push(`${path}: {${kind}:${id}} malformado`); continue; }
     const known = kind === "fact" ? guideFactById(id) : guideDomains.some((item) => item.id === id);
     if (!known) problems.push(`${path}: {${kind}:${id}} não existe`);
   }
@@ -126,11 +130,15 @@ function checkBlock(block, path, problems, ids) {
       break;
     case "comparison": {
       const columns = Array.isArray(block.columns) ? block.columns : [];
-      need("columns", columns.length >= 2 && columns.every((column) => slug.test(column?.id ?? "") && nonEmpty(column.title) &&
+      const columnIds = columns.map((column) => column?.id);
+      need("columns", columns.length >= 2 && columns.every((column) => typeof column?.id === "string" && slug.test(column.id) && nonEmpty(column.title) &&
         (column.icon === undefined || guideIcons.includes(column.icon))), "duas ou mais colunas com id, título e ícone do catálogo");
-      need("rows", Array.isArray(block.rows) && block.rows.length > 0 && block.rows.every((row) => nonEmpty(row?.label) &&
-        columns.every((column) => nonEmpty(row.values?.[column.id])) && Object.keys(row.values ?? {}).length === columns.length),
-      "cada linha tem rótulo e um valor por coluna");
+      need("columns", new Set(columnIds).size === columnIds.length, "ids de coluna únicos");
+      // Cada linha tem exatamente as chaves das colunas: nenhum valor órfão nem coluna sem valor.
+      const sameKeys = (values) => values && typeof values === "object" && !Array.isArray(values) &&
+        Object.keys(values).length === columnIds.length && columnIds.every((id) => Object.hasOwn(values, id) && nonEmpty(values[id]));
+      need("rows", Array.isArray(block.rows) && block.rows.length > 0 && block.rows.every((row) => nonEmpty(row?.label) && sameKeys(row.values)),
+        "cada linha tem rótulo e exatamente um valor por coluna, com as mesmas chaves");
       break;
     }
     case "callout":
@@ -141,11 +149,14 @@ function checkBlock(block, path, problems, ids) {
       need("label", nonEmpty(block.label), "rótulo obrigatório");
       need("target", ["source", "section", "destination"].filter((key) => block[key] !== undefined).length === 1,
         "exatamente um alvo: source (fonte oficial), section (seção do guia) ou destination (área do portal)");
-      if (block.source !== undefined) need("source", ids.sources.has(block.source), "fonte não declarada no módulo");
+      if (block.source !== undefined) need("source", typeof block.source === "string" && ids.sources.has(block.source), "fonte não declarada no módulo");
       if (block.section !== undefined) {
-        need("section", /^[a-z0-9-]+\/[a-z0-9-]+$/.test(block.section), "formato módulo/seção");
-        need("section", guideModuleRegistry.some(({ id }) => id === block.section.split("/")[0]), "módulo fora de guideModuleRegistry; para o portal, use destination");
-        ids.links.push(block.section);
+        const valid = typeof block.section === "string" && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(block.section);
+        need("section", valid, "formato módulo/seção");
+        if (valid) {
+          need("section", guideModuleRegistry.some(({ id }) => id === block.section.split("/")[0]), "módulo fora de guideModuleRegistry; para o portal, use destination");
+          ids.links.push(block.section);
+        }
       }
       if (block.destination !== undefined) {
         // Só chave própria da enumeração: "toString" e outras herdadas de Object não são destinos.
@@ -154,11 +165,11 @@ function checkBlock(block, path, problems, ids) {
         if (block.anchor !== undefined) need("anchor", destination?.anchors?.includes(block.anchor), "âncora não prevista para o destino");
       } else if (block.anchor !== undefined) problems.push(`${path}.anchor: só com destination`);
       break;
-    case "interaction": need("id", ids.interactions.has(block.id), "interação não declarada"); ids.placed.push(block.id); break;
+    case "interaction": need("id", typeof block.id === "string" && ids.interactions.has(block.id), "interação não declarada"); ids.placed.push(block.id); break;
   }
 }
 
-function checkInteraction(item, path, problems) {
+function checkInteraction(item, path, problems, sourceIds) {
   if (!interactionTypes.includes(item?.type)) return problems.push(`${path}: tipo de interação inválido (${item?.type})`);
   if (!slug.test(item.id ?? "")) problems.push(`${path}.id: id em minúsculas com hífens`);
   if (item.type === "checklist") {
@@ -171,6 +182,9 @@ function checkInteraction(item, path, problems) {
       seen.add(entry?.id);
       if (!nonEmpty(entry?.text)) problems.push(`${path}.items[${index}].text: texto obrigatório`);
       if (!checklistLevels.includes(entry?.level)) problems.push(`${path}.items[${index}].level: um de ${checklistLevels.join(", ")}`);
+      // Referências declaradas no item apontam para fontes do módulo.
+      if (entry?.sourceIds !== undefined && !(Array.isArray(entry.sourceIds) && entry.sourceIds.length && entry.sourceIds.every((id) => typeof id === "string" && sourceIds.has(id))))
+        problems.push(`${path}.items[${index}].sourceIds: ids de fontes declaradas no módulo`);
     });
     // Concluir o checklist não é aprovação nem admissão: o aviso é obrigatório.
     if (!nonEmpty(item.disclaimer)) problems.push(`${path}.disclaimer: aviso de que o checklist não garante aprovação nem admissão`);
@@ -205,8 +219,11 @@ const countWords = countNames.slice(1).map((name, index) => [index + 1,
   word([name, String(index + 1), index === 0 ? "um" : index === 1 ? "dois" : null].filter(Boolean).join("|"))]);
 // Quantas respostas a instrução pede; null quando não diz ou diz mais de uma quantidade.
 export function instructionCount(text) {
-  const found = countWords.filter(([, pattern]) => pattern.test(text)).map(([count]) => count);
-  return found.length === 1 ? found[0] : null;
+  if (typeof text !== "string") return null;
+  const found = new Set(countWords.filter(([, pattern]) => pattern.test(text)).map(([count]) => count));
+  // Qualquer outro número escrito ("2 ou 10") torna a instrução ambígua.
+  for (const [number] of text.matchAll(/\d+/g)) found.add(Number(number));
+  return found.size === 1 ? [...found][0] : null;
 }
 export const quizInstruction = (correctCount) => correctCount === 1 ? "Escolha uma resposta." : `Escolha ${countNames[correctCount] || correctCount} respostas.`;
 
@@ -233,6 +250,8 @@ export function validateGuideModule(module) {
     if (!officialUrl(resolved.url)) problems.push(`sources[${index}].url: https de domínio oficial (${officialHosts.join(", ")})`);
     if (!isDate(resolved.reviewedAt)) problems.push(`sources[${index}].reviewedAt: data AAAA-MM-DD`);
     else if (isDate(module.lastReviewed) && resolved.reviewedAt > module.lastReviewed) problems.push(`sources[${index}].reviewedAt: depois de lastReviewed`);
+    // Ids canônicos são reservados: uma fonte local não pode reaproveitá-los com outro rótulo ou URL.
+    if (typeof source !== "string" && guideSourceById(resolved.id)) problems.push(`sources[${index}].id: "${resolved.id}" é canônico; cite-o pelo id`);
     sourceIds.add(resolved.id);
   });
 
@@ -240,7 +259,7 @@ export function validateGuideModule(module) {
   if (!Array.isArray(module.interactions)) problems.push("interactions: lista (pode ser vazia)");
   const interactionIds = new Set();
   interactions.forEach((item, index) => {
-    checkInteraction(item, `interactions[${index}]`, problems);
+    checkInteraction(item, `interactions[${index}]`, problems, sourceIds);
     if (interactionIds.has(item?.id)) problems.push(`interactions[${index}].id: repetido`);
     interactionIds.add(item?.id);
   });
@@ -267,9 +286,11 @@ export function validateGuideModule(module) {
   return problems;
 }
 
-const moduleSections = (module) => (Array.isArray(module?.sections) ? module.sections : []).map(({ id }) => `${module.id}/${id}`);
-const sectionLinks = (module) => (module?.sections ?? []).flatMap(({ blocks = [] }) => blocks)
-  .filter((block) => block?.type === "link" && block.section !== undefined).map(({ section }) => section);
+// O registro percorre só valores bem formados; os malformados já aparecem nos diagnósticos de validateGuideModule.
+const objects = (value) => (Array.isArray(value) ? value : []).filter((item) => item && typeof item === "object" && !Array.isArray(item));
+const moduleSections = (module) => objects(module?.sections).filter(({ id }) => typeof id === "string").map(({ id }) => `${module.id}/${id}`);
+const sectionLinks = (module) => objects(module?.sections).flatMap(({ blocks }) => objects(blocks))
+  .filter((block) => block.type === "link" && typeof block.section === "string" && block.section.includes("/")).map(({ section }) => section);
 
 /**
  * Valida o conjunto de módulos do guia: cada módulo cumpre o contrato e está em guideModuleRegistry, sem repetição;
@@ -277,6 +298,7 @@ const sectionLinks = (module) => (module?.sections ?? []).flatMap(({ blocks = []
  * (sources.js), que deve ser citada pelo id. Devolve os problemas com o id do módulo.
  */
 export function validateGuideRegistry(modules) {
+  if (!Array.isArray(modules)) return ["o registro recebe uma lista de módulos"];
   const problems = [];
   const ids = modules.map((module) => module?.id);
   ids.forEach((id, index) => {
@@ -291,8 +313,7 @@ export function validateGuideRegistry(modules) {
       // Seção de um módulo ainda não integrado não é erro aqui: a página não mostra o link (sem link vazio).
       if (present.has(link.split("/")[0]) && !sections.has(link)) problems.push(`${module.id}: link para ${link}, seção inexistente`);
     }
-    for (const source of module?.sources ?? []) {
-      if (typeof source === "string") continue;
+    for (const source of objects(module?.sources)) {
       const canonical = guideSources.find(({ url }) => url === source.url);
       if (canonical) problems.push(`${module.id}: a fonte ${source.id} repete ${canonical.id}; cite "${canonical.id}"`);
     }
