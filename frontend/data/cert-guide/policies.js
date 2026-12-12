@@ -69,7 +69,10 @@ export const policies = {
       icon: "ui:book",
       disclosure: "collapsed",
       blocks: [
-        { type: "text", text: "Use a classificação do seu relatório para escolher um tema para reforçar. Revise esse tema na Biblioteca AWS, pratique nos Simulados e confira sua evolução em Minha jornada." },
+        { type: "text", text: "Use a classificação por domínio do seu relatório oficial para escolher um tema que deseja reforçar." },
+        { type: "link", label: "Revisar na Biblioteca AWS", destination: "library" },
+        { type: "link", label: "Praticar nos Simulados AWS", destination: "practice" },
+        { type: "link", label: "Acompanhar na Minha jornada de estudos", destination: "journey" },
         { type: "text", text: "Para tentar novamente, aguarde 14 dias corridos e faça uma nova inscrição com a taxa aplicável. Confira separadamente as condições de qualquer voucher que pretenda usar." },
         { type: "link", label: "Conferir a política de nova tentativa", source: "faqs" },
       ],

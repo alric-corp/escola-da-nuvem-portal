@@ -55,9 +55,10 @@ test("o resultado oficial e os caminhos dos dois resultados ficam disponíveis",
   assert.match(text("resultado-aprovado"), /Credly/);
   assert.match(text("resultado-aprovado"), /50%/);
   assert.match(text("resultado-aprovado"), /regras próprias/);
-  for (const resource of ["Biblioteca AWS", "Simulados", "Minha jornada"]) {
-    assert.ok(text("resultado-nao-aprovado").includes(resource));
-  }
+  const destinations = section("resultado-nao-aprovado").blocks
+    .filter(({ type, destination }) => type === "link" && destination)
+    .map(({ destination }) => destination);
+  assert.deepEqual(destinations, ["library", "practice", "journey"]);
 });
 
 test("a renovação distingue Cloud Quest de uma nova prova e pede certificação ativa", () => {
