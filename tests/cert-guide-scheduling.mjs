@@ -1,26 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { schedulingGuide } from "../frontend/data/cert-guide/scheduling.js";
+import { scheduling } from "../frontend/data/cert-guide/scheduling.js";
 
-const section = (id) => schedulingGuide.sections.find((entry) => entry.id === id);
-const checklist = schedulingGuide.interactions.find(({ id }) => id === "checklist-onvue");
+const section = (id) => scheduling.sections.find((entry) => entry.id === id);
+const sourceById = (id) => scheduling.sources.find((source) => source.id === id);
+const checklist = scheduling.interactions.find(({ id }) => id === "checklist-onvue");
 const checkItem = (id) => checklist.items.find((entry) => entry.id === id);
 
 test("o guia de agendamento é um módulo de dados do CLF-C02 com fontes oficiais datadas", () => {
-  assert.equal(schedulingGuide.certification, "clf-c02");
-  assert.deepEqual(JSON.parse(JSON.stringify(schedulingGuide)), schedulingGuide);
-  assert.match(schedulingGuide.lastReviewed, /^\d{4}-\d{2}-\d{2}$/);
-  const sources = new Set(schedulingGuide.sources.map(({ id }) => id));
-  assert.equal(sources.size, schedulingGuide.sources.length);
-  for (const source of schedulingGuide.sources) {
+  assert.equal(scheduling.certification, "clf-c02");
+  assert.deepEqual(JSON.parse(JSON.stringify(scheduling)), scheduling);
+  assert.match(scheduling.lastReviewed, /^\d{4}-\d{2}-\d{2}$/);
+  const sources = new Set(scheduling.sources.map(({ id }) => id));
+  assert.equal(sources.size, scheduling.sources.length);
+  for (const source of scheduling.sources) {
     const url = new URL(source.url);
     assert.equal(url.protocol, "https:");
-    assert.match(url.hostname, /^(aws\.amazon\.com|www\.pearsonvue\.com)$/);
-    assert.equal(source.reviewedAt, schedulingGuide.lastReviewed);
+    assert.match(url.hostname, /^(aws\.amazon\.com|www\.aws\.training|www\.pearsonvue\.com)$/);
+    assert.equal(source.reviewedAt, scheduling.lastReviewed);
   }
-  const sourced = [...schedulingGuide.sections.flatMap(({ blocks }) => blocks), ...checklist.items];
+  const sourced = [...scheduling.sections.flatMap(({ blocks }) => blocks), ...checklist.items];
   for (const entry of sourced) {
-    if (entry.type === "link" && entry.targetId) continue;
+    if (entry.type === "link") {
+      if (entry.source) assert.ok(sources.has(entry.source), entry.source);
+      continue;
+    }
+    if (entry.type === "interaction") continue;
     assert.ok(entry.sourceIds.length > 0);
     for (const id of entry.sourceIds) assert.ok(sources.has(id), id);
   }
@@ -29,16 +34,17 @@ test("o guia de agendamento é um módulo de dados do CLF-C02 com fontes oficiai
 test("a comparação diferencia estrutura, horários, supervisão e identificação nas duas modalidades", () => {
   const [comparison] = section("modalidades").blocks;
   assert.equal(comparison.type, "comparison");
-  assert.deepEqual(comparison.columns, ["Presencial", "Online com OnVUE"]);
+  assert.deepEqual(comparison.columns.map(({ title }) => title), ["Presencial", "Online com OnVUE"]);
   assert.deepEqual(comparison.rows.map(({ label }) => label), ["Local e equipamento", "Horário", "Supervisão", "Identificação"]);
-  assert.ok(comparison.rows.every(({ values }) => values.length === 2 && values[0] !== values[1]));
+  assert.ok(comparison.rows.every(({ values }) => values.presencial && values.onvue && values.presencial !== values.onvue));
   const identification = comparison.rows.find(({ label }) => label === "Identificação");
-  assert.match(identification.values[0], /dois documentos principais.*um principal e um secundário/);
-  assert.match(identification.values[1], /um documento principal/);
+  assert.match(identification.values.presencial, /dois documentos principais.*um principal e um secundário/);
+  assert.match(identification.values.onvue, /um documento principal/);
 });
 
 test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do benefício AWS", () => {
   const blocks = section("agendamento").blocks;
+  assert.match(blocks[0].text, /teste do sistema primeiro.*acomodação.*antes de agendar/);
   const flow = blocks.find(({ type }) => type === "steps").items.map(({ text }) => text);
   assert.match(flow[0], /AWS Builder ID.*AWS Certification Account/);
   assert.match(flow[1], /CLF-C02.*Pearson VUE/);
@@ -46,8 +52,10 @@ test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do ben
   assert.match(flow[3], /voucher autorizado somente no checkout da Pearson VUE.*valor final exibido/);
   assert.match(flow[4], /e-mail da Pearson VUE/);
   const links = blocks.filter(({ type }) => type === "link");
-  assert.ok(links.some(({ url }) => url === "https://www.aws.training/Certification"));
-  assert.deepEqual(links.filter(({ targetId }) => targetId).map(({ targetId }) => targetId), ["course-guide", "cancelamento-e-reagendamento"]);
+  assert.ok(links.some(({ source }) => sourceById(source)?.url === "https://www.aws.training/Certification"));
+  assert.deepEqual(links.filter(({ section }) => section).map(({ section }) => section), [
+    "course-guide/cg-voucher", "policies/cancelamento-e-reagendamento",
+  ]);
   const vouchers = blocks.find(({ title }) => title === "Vouchers").text;
   assert.match(vouchers, /Escola.*Guia do curso.*benefícios da conta de certificação/);
 });
@@ -65,18 +73,25 @@ test("documentação brasileira remete à confirmação e ESL +30 tem as duas co
 });
 
 test("o checklist OnVUE diferencia requisitos, confirmação e recomendações sem gravação", () => {
-  assert.equal(checklist.sectionId, "preparo-onvue");
-  assert.equal(checklist.persistence, "none");
+  const placements = scheduling.sections.flatMap(({ id, blocks }) =>
+    blocks.filter((block) => block.type === "interaction" && block.id === checklist.id).map(() => id));
+  assert.deepEqual(placements, ["preparo-onvue"]);
+  assert.equal("persist" in checklist || "storageKey" in checklist, false);
+  assert.match(checklist.disclaimer, /admissão depende.*Pearson VUE.*aprovação depende.*resultado/);
   assert.deepEqual(new Set(checklist.items.map(({ level }) => level)), new Set(["required", "confirm", "recommended"]));
   assert.equal(new Set(checklist.items.map(({ id }) => id)).size, checklist.items.length);
-  assert.match(checkItem("teste-de-sistema").detail, /mesmo computador e a mesma rede/);
-  assert.match(checkItem("computador").detail, /Windows 10 ou macOS 14.*Confirme a versão/);
-  assert.match(checkItem("tela").label, /única tela/);
-  assert.match(checkItem("audio-e-video").label, /câmera, microfone e alto-falante/);
-  assert.match(checkItem("conexao").detail, /6 Mbps de download e 2 Mbps de upload/);
+  assert.match(checkItem("teste-de-sistema").text, /mesmo computador e a mesma rede/);
+  assert.match(checkItem("computador").text, /Windows 10 ou macOS 14.*Confirme a versão/);
+  assert.match(checkItem("tela").text, /única tela/);
+  assert.match(checkItem("audio-e-video").text, /câmera, microfone e alto-falante/);
+  assert.match(checkItem("conexao").text, /6 Mbps de download e 2 Mbps de upload/);
+  assert.match(checkItem("conexao").text, /veta VPNs e redes corporativas, públicas ou compartilhadas/);
+  assert.match(checkItem("ambiente").text, /Retire papéis, anotações e dispositivos/);
+  assert.match(checkItem("excecoes").text, /quadro digital.*Confirme as permissões/);
   assert.equal(checkItem("documento").level, "confirm");
   assert.equal(checkItem("energia").level, "recommended");
-  assert.ok(section(checklist.sectionId).blocks.some(({ url }) => url === "https://www.pearsonvue.com/us/en/aws/onvue.html"));
+  assert.ok(section("preparo-onvue").blocks.some(({ source }) =>
+    sourceById(source)?.url === "https://www.pearsonvue.com/us/en/aws/onvue.html"));
 });
 
 test("o check-in orienta verificações no OnVUE e aponta suporte da Pearson VUE", () => {
