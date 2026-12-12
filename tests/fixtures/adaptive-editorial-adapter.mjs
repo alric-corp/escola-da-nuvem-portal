@@ -37,7 +37,7 @@ async function client(fixture, expectedRelease, preview) {
   return { page, reply };
 }
 
-test("HTTP adapter resumes a multi-answer item after rollback and grades the answers visible in the UI", async (t) => {
+async function resumeAfterRollback(t, initialAnswers) {
   const { releases, registry, previous, current, pointTo, create } = await editorialReleases(t);
   const fixture = await learningFixture(t, { adaptive: { registry, releases, clock } });
   const preview = { status: "ready", offer: null, createData: create(randomUUID(), randomUUID()).data };
@@ -48,6 +48,10 @@ test("HTTP adapter resumes a multi-answer item after rollback and grades the ans
   const before = await read();
   assert.equal(before.version, 1);
   assert.equal(before.data.deadline, clock + 90 * 60_000);
+  const peer = (action, expectedVersion, data) => fixture.api(subject, null, {
+    kind: "adaptive-attempt", id, action, operationId: randomUUID(), expectedVersion, data,
+  });
+  if (initialAnswers) assert.equal((await peer("patch", 1, { answers: initialAnswers })).body.version, 2);
 
   await fixture.control({ adaptiveStartEnabled: false });
   pointTo(previous);
@@ -55,6 +59,11 @@ test("HTTP adapter resumes a multi-answer item after rollback and grades the ans
   await page.locator('[data-adaptive-action="resume"]').click();
   const title = page.locator("#adaptive-v2-question-title");
   assert.match(await title.innerText(), /Enunciado n2/);
+  return { fixture, page, read, before, title, peer };
+}
+
+test("HTTP adapter resumes a multi-answer item after rollback and grades the answers visible in the UI", async (t) => {
+  const { fixture, page, read, before, title } = await resumeAfterRollback(t);
   assert.equal(await page.locator("[data-adaptive-field=answer]").first().getAttribute("type"), "checkbox");
   const settled = page.locator('[data-adaptive-sync]:not([data-adaptive-sync="pending"])');
   const act = async (locator, command) => {
@@ -100,4 +109,36 @@ test("HTTP adapter resumes a multi-answer item after rollback and grades the ans
   assert.deepEqual(answered.data.answers["1"], visible);
   assert.deepEqual(terminal.answers, { 1: ["C", "D"], 2: ["B"] });
   assert.equal(terminal.result.correct, 2);
+});
+
+test("manual confirmation cannot close an unseen revision after another device clears an answer", async (t) => {
+  const { page, read, peer, before } = await resumeAfterRollback(t, { 1: ["C", "D"] });
+  assert.equal(await page.locator("[data-adaptive-field=answer]:checked").count(), 2);
+  await page.locator("#adaptive-v2-finish").click();
+  assert.match(await page.locator("#adaptive-v2-confirm-title").innerText(), /^9 questões estão sem resposta/);
+
+  // No local edit or queued patch. Only the other device changes the reviewed state.
+  assert.equal((await peer("patch", 2, { answers: { 1: [] } })).body.version, 3);
+  const stale = await peer("finalize", 2, {});
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, "version_conflict");
+  const changed = await read();
+  assert.equal(changed.data.status, "active");
+  assert.equal(changed.version, 3);
+  assert.equal(changed.data.deadline, before.data.deadline);
+
+  const finalVersions = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || !request.url().endsWith("/progress")) return;
+    const command = request.postDataJSON();
+    if (command.action === "finalize") finalVersions.push(command.expectedVersion);
+  });
+  await page.locator("#adaptive-v2-finish-confirm").click();
+  await page.waitForFunction(() => !document.querySelector("#adaptive-v2-confirm-title")?.textContent.includes("9 questões"));
+  const after = await read();
+  assert.deepEqual({
+    finalizedUnseenVersion: finalVersions.includes(changed.version),
+    status: after.data.status, version: after.version, omitted: after.data.result?.omitted,
+  }, { finalizedUnseenVersion: false, status: "active", version: 3, omitted: undefined });
+  assert.deepEqual(after, changed);
 });
