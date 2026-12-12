@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { portalMenu } from "./fixtures/student-navigation.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -148,7 +149,8 @@ test("interação por teclado, controles de cenário, visualização estática, 
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 1);
 
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Minha jornada de estudos" }).click();
+  // #164: na Biblioteca, a seta da barra lateral devolve o menu do perfil, de onde se abre a Jornada.
+  await (await portalMenu(page)).getByRole("button", { name: "Minha jornada de estudos" }).click();
   await wb.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, "a navegação deve preservar o documento da aplicação");
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 0);
