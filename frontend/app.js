@@ -529,7 +529,10 @@ function render(options) {
     const attr = ["data-action", "data-view", "data-filter", "data-student-pending", "data-practice-action"].find((name) => focused.hasAttribute(name));
     if (attr) lastFocusSelector = `button[${attr}="${CSS.escape(focused.getAttribute(attr))}"]`;
     if (attr === "data-practice-action") lastFocusSelector += `[data-practice-value="${CSS.escape(focused.dataset.practiceValue || "")}"]`;
-  }
+    else if (!attr && focused.hasAttribute("data-library-main-menu")) lastFocusSelector = "[data-library-items] [data-library-main-menu]";
+  } else if (focused?.matches("[data-library-items] a[data-aws-library-path]"))
+    // #164: um render no meio da navegação pelo teclado (a sincronização que responde, por exemplo) devolve o foco ao link.
+    lastFocusSelector = `[data-library-items] a[data-aws-library-path="${CSS.escape(focused.dataset.awsLibraryPath)}"]`;
   renderedView = state.view;
   const name =
     state.report?.student?.name?.split(" ")[0] || state.me.email.split("@")[0];

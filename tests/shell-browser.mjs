@@ -428,3 +428,25 @@ test("S12 (#164): a gaveta aberta fecha ao passar para o desktop e as áreas vol
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Comparador que chega depois) mantém o foco na seta e no link da Biblioteca", async () => {
+  for (const selector of ["[data-library-main-menu]", '[aria-current="page"]']) {
+    const { context, page, errors } = await openLibrary({ role: "instructor" });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await context.route("**/pages/aws-comparisons.js", async (route) => { await held; await route.fallback(); });
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+    await page.locator(".aws-library-page h1").waitFor();
+    const target = page.locator(`.sidebar [data-library-items] ${selector}`);
+    await target.focus();
+    await page.evaluate(() => { document.querySelector(".sidebar").dataset.before = "1"; });
+    const reply = page.waitForResponse((response) => response.url().endsWith("/pages/aws-comparisons.js"));
+    release();
+    await reply;
+    await page.waitForFunction(() => !document.querySelector(".sidebar")?.dataset.before);
+    assert.equal(await page.evaluate((s) => document.activeElement.matches(`.sidebar [data-library-items] ${s}`), selector), true,
+      `${selector}: o foco continua no mesmo item depois do render`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
