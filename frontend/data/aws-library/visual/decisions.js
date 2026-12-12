@@ -2,6 +2,98 @@
 // uma opção e pede a verificação. Cada cenário tem uma única resposta defensável no nível CLF-C02, e as outras opções
 // são as estratégias mais confundíveis com ela.
 export const decisionScenarios = {
+  "classes-do-s3": {
+    title: "Qual classe você usaria?",
+    intro: "Abra um caso, escolha a classe e verifique o que pesa na decisão.",
+    empty: "Escolha uma classe antes de verificar.",
+    labels: {
+      standard: "S3 Standard", ia: "S3 Standard-IA", one: "S3 One Zone-IA", express: "S3 Express One Zone",
+      auto: "S3 Intelligent-Tiering", instant: "S3 Glacier Instant Retrieval",
+      flexible: "S3 Glacier Flexible Retrieval", deep: "S3 Glacier Deep Archive",
+    },
+    items: [
+      {
+        id: "aulas", title: "Aulas do semestre",
+        situation: "Milhares de alunos abrem os mesmos vídeos todos os dias. A escola precisa de várias zonas e quer evitar cobrança por GB recuperado.",
+        options: ["ia", "standard", "instant"], answer: "standard",
+        explanation: "As leituras frequentes combinam com a classe de uso geral, sem tarifa de recuperação por volume.",
+        others: {
+          ia: "Cada leitura pode gerar custo de recuperação, que pesa com uso diário.",
+          instant: "A leitura é rápida, mas há cobrança por volume recuperado. É uma opção para arquivos raros.",
+        },
+      },
+      {
+        id: "acervo", title: "Acervo de notícias",
+        situation: "Uma notícia antiga pode voltar à capa a qualquer hora. Os vídeos têm mais de 1 MB. Qual classe adapta a camada ao uso de cada vídeo e mantém leitura imediata por padrão?",
+        options: ["auto", "standard", "flexible"], answer: "auto",
+        explanation: "Os vídeos têm tamanho elegível. As três camadas automáticas têm acesso direto. Deixe os níveis opcionais de arquivo desligados neste caso.",
+        others: {
+          standard: "O vídeo abre na hora, mas a classe não ajusta a camada conforme o uso.",
+          flexible: "Seria preciso restaurar o vídeo antes de servi-lo ao público.",
+        },
+      },
+      {
+        id: "previas", title: "Prévias de fotos",
+        situation: "As prévias de um catálogo antigo são pouco vistas e precisam abrir na hora. A equipe mantém os originais em outra região. Qual opção de uso infrequente aceita uma só zona para as cópias?",
+        options: ["ia", "express", "one"], answer: "one",
+        explanation: "Se perder a zona, a equipe gera novas prévias a partir dos originais.",
+        others: {
+          ia: "Distribui os dados entre zonas, uma proteção extra que as cópias não exigem.",
+          express: "Também usa uma zona, mas prioriza alto desempenho em um bucket de diretório.",
+        },
+      },
+      {
+        id: "extratos", title: "Extratos mensais",
+        situation: "A cada dois meses há uma consulta aos extratos. A equipe quer uma classe de acesso infrequente com leitura em milissegundos, várias zonas e mínimo faturável de 30 dias.",
+        options: ["one", "ia", "instant"], answer: "ia",
+        explanation: "A classe combina redundância entre zonas e leitura direta com esse mínimo de cobrança.",
+        others: {
+          one: "O mínimo é de 30 dias, mas a perda da única zona pode levar os dados junto.",
+          instant: "A leitura é direta em várias zonas, mas o mínimo é de 90 dias.",
+        },
+      },
+      {
+        id: "quadros", title: "Edição de vídeo",
+        situation: "Um estúdio processa quadros milhares de vezes na mesma zona das instâncias EC2. Pode usar um bucket de diretório. Qual classe prioriza latência baixa e estável para esse trabalho?",
+        options: ["express", "one", "standard"], answer: "express",
+        explanation: "A equipe escolhe a zona do bucket perto das instâncias e obtém acesso em poucos milissegundos.",
+        others: {
+          one: "Uma única zona também atende ao local, mas a classe é voltada a leituras raras.",
+          standard: "Aceita leituras frequentes, mas não posiciona o bucket de uso geral em uma zona escolhida.",
+        },
+      },
+      {
+        id: "mapas", title: "Mapas históricos",
+        situation: "Um museu guarda mapas por anos. Cada mapa é lido uma vez por ano, mas o visitante deve abri-lo na hora. Qual classe da família S3 Glacier atende?",
+        options: ["deep", "flexible", "instant"], answer: "instant",
+        explanation: "O mapa continua acessível em milissegundos, sem pedido prévio de restauração.",
+        others: {
+          deep: "A espera típica para restaurar o mapa é de horas.",
+          flexible: "Mesmo a opção acelerada exige uma restauração.",
+        },
+      },
+      {
+        id: "radio", title: "Arquivo da rádio",
+        situation: "A rádio aceita restaurar uma gravação de 20 MB antes da leitura. Entre as classes de arquivo, qual oferece a opção Expedited para pedidos urgentes em poucos minutos?",
+        options: ["instant", "deep", "flexible"], answer: "flexible",
+        explanation: "Com capacidade disponível, a recuperação acelerada costuma levar de 1 a 5 minutos para esse tamanho. O prazo pode variar.",
+        others: {
+          instant: "A gravação já teria acesso direto. Não há pedido de restauração nessa classe.",
+          deep: "Só há as opções Standard e Bulk, com espera de horas.",
+        },
+      },
+      {
+        id: "auditoria", title: "Arquivo fiscal",
+        situation: "Uma empresa guarda recibos por sete anos. As auditorias são raras e aceitam esperar até dois dias em condições típicas. Qual classe de arquivo tem mínimo de cobrança de 180 dias?",
+        options: ["deep", "flexible", "ia"], answer: "deep",
+        explanation: "A classe atende à guarda longa. A opção Bulk costuma levar até 48 horas. A política de retenção dos recibos é uma decisão separada.",
+        others: {
+          flexible: "A restauração pode ser mais rápida e o mínimo de cobrança é de 90 dias.",
+          ia: "A leitura é direta e o mínimo de cobrança é de 30 dias.",
+        },
+      },
+    ],
+  },
   "estrategias-de-migracao": {
     title: "Pratique a decisão",
     intro: "Escolha uma estratégia em cada cenário e depois verifique. A explicação só aparece depois da sua tentativa.",
