@@ -622,12 +622,14 @@ test("A11 (#164): com texto a 200%, as áreas da Biblioteca ficam inteiras, sem 
         return nodes.length === 6 && [...nodes].every((node) => node.getBoundingClientRect().height > 0);
       }, scope);
       assert.deepEqual(await page.evaluate(split, scope), [], `${label(o)}: palavras partidas`);
-      const items = await page.locator(`${scope} [data-library-items] :is(a, button)`).evaluateAll((nodes) => nodes.map((node) => {
+      // Consulta e medição na mesma avaliação: com evaluateAll, um render tardio (a sincronização que responde) entre a
+      // consulta e a função deixava nós já desconectados, medidos com altura 0 (CI #320 e #338).
+      const items = await page.evaluate((selector) => [...document.querySelectorAll(`${selector} [data-library-items] :is(a, button)`)].map((node) => {
         const rect = node.getBoundingClientRect();
-        return { text: node.textContent.trim(), inside: rect.left >= 0 && rect.right <= innerWidth, whole: node.scrollWidth <= node.clientWidth + 1, height: rect.height };
-      }));
+        return { text: node.textContent.trim(), inside: rect.left >= 0 && rect.right <= innerWidth, whole: node.scrollWidth <= node.clientWidth + 1, height: rect.height, connected: node.isConnected };
+      }), scope);
       assert.equal(items.length, 6, label(o));
-      for (const item of items) assert.ok(item.inside && item.whole && item.height >= 44, `${label(o)}: ${JSON.stringify(item)}`);
+      for (const item of items) assert.ok(item.connected && item.inside && item.whole && item.height >= 44, `${label(o)}: ${JSON.stringify(item)}`);
       // Contorno de foco inteiro na seta e no item ativo, pelo teclado.
       for (const selector of ["[data-library-main-menu]", '[aria-current="page"]']) {
         await page.locator(`${scope} ${selector}`).focus();
