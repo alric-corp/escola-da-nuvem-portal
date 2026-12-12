@@ -168,7 +168,7 @@ export function certGuidePage(modules) {
   return `<article class="cert-guide" aria-labelledby="cert-guide-title">
     <header class="cert-guide-hero">
       <img class="cert-guide-badge" src="${e(badge)}" alt="" width="96" height="96">
-      <div><p class="cert-guide-eyebrow">Guia da certificação · CLF-C02</p>
+      <div><p class="cert-guide-eyebrow">Certificação AWS · Foundational</p>
         <h2 id="cert-guide-title">AWS Certified Cloud Practitioner</h2>
         <p>Como funciona a prova, como agendar, o que levar no dia e o que vem depois. Informações oficiais revisadas em ${dateText(reviewed)}.</p></div>
     </header>

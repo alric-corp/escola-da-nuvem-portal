@@ -134,3 +134,8 @@
 }
 @media (min-width: 75rem) { .cert-guide-indicators { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .cert-guide-module > summary::after { transition: none; } }
+
+/* Entrada do guia na página da certificação dos Simulados. */
+.practice-guide-entry { display: grid; gap: var(--space-2); justify-items: start; margin-block: var(--space-5); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
+.practice-guide-entry h2 { margin: 0; font-size: var(--type-h3); }
+.practice-guide-entry p { margin: 0; color: var(--color-text-muted); }
