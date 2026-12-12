@@ -385,7 +385,14 @@ let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null,
 // Item focado depois do fechamento da gaveta por largura: rola só o necessário para aparecer inteiro.
 function revealDrawerFocus() {
   const target = drawerRevealFocus;
-  if (!target?.isConnected || document.activeElement !== target) return;
+  if (!target?.isConnected) return;
+  // O item pode ainda não aceitar foco no instante do fechamento (a nova largura não foi aplicada): enquanto o foco
+  // estiver no corpo da página, tenta de novo. Foco que o usuário levou a outro lugar não é tocado.
+  if (document.activeElement !== target) {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    target.focus({ preventScroll: true });
+    if (document.activeElement !== target) return;
+  }
   const rect = target.getBoundingClientRect();
   if (rect.top < 0 || rect.bottom > innerHeight) target.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
@@ -459,7 +466,15 @@ function mountLibraryDrawer() {
       // devolve ao fluxo roda depois (os itens voltam e a barra cresce), então ele também revela o item, até dois quadros.
       drawerRevealFocus = target ?? null;
       revealDrawerFocus();
-      requestAnimationFrame(() => requestAnimationFrame(() => { revealDrawerFocus(); drawerRevealFocus = null; }));
+      // Até dez quadros: cobre o syncShell que reposiciona a barra e a aplicação tardia da nova largura.
+      let frames = 0;
+      const settle = () => {
+        if (drawerRevealFocus !== target) return;
+        revealDrawerFocus();
+        if (++frames < 10) requestAnimationFrame(settle);
+        else drawerRevealFocus = null;
+      };
+      requestAnimationFrame(settle);
       return;
     }
     if (trigger.isConnected && dialog.returnValue !== "render" && trigger.getClientRects().length) trigger.focus({ preventScroll: true });

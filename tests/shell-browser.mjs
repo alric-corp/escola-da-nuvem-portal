@@ -437,6 +437,17 @@ test("S12 (#164): a gaveta aberta fecha ao passar para o desktop e as áreas vol
 
 // QA-164-01 (Codex OP 1): ao fechar a gaveta pela mudança de largura, o foco vai ao mesmo item na barra lateral; se
 // estava no "Fechar menu", vai à área ativa. Nunca fica no corpo da página.
+// Estado da gaveta e do foco, para o diagnóstico quando o foco não volta depois do fechamento por largura.
+const drawerState = (page) => page.evaluate(() => {
+  const dialog = document.querySelector("#library-navigation"), items = document.querySelector("[data-library-items]");
+  return { active: document.activeElement?.tagName, open: dialog?.open, returnValue: dialog?.returnValue, itemsIn: items?.closest("dialog") ? "gaveta" : items?.closest(".sidebar") ? "barra" : "fora",
+    display: items && getComputedStyle(items).display, width: innerWidth, expanded: document.querySelector("#library-menu-toggle")?.getAttribute("aria-expanded") };
+});
+async function waitFocusBack(page, id, timeout = 5000) {
+  const ok = await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout }).then(() => true, () => false);
+  assert.ok(ok, `${id}: foco no corpo da página; ${JSON.stringify(await drawerState(page))}`);
+}
+
 test("S12b (#164): a gaveta fechada por mudança de largura leva o foco ao mesmo item na barra lateral", async () => {
   const cases = [["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
     ["Voltar ao menu principal", "[data-library-main-menu]", "[data-library-main-menu]"],
@@ -454,7 +465,7 @@ test("S12b (#164): a gaveta fechada por mudança de largura leva o foco ao mesmo
     assert.equal(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start), true, `${id}: foco inicial`);
     await page.setViewportSize({ width, height: 800 });
     await dialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(() => document.activeElement !== document.body);
+    await waitFocusBack(page, id);
     assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, id);
     assert.equal(await page.evaluate(() => document.activeElement.getClientRects().length > 0), true, `${id}: item visível`);
     assert.equal(await page.locator("#library-menu-toggle").getAttribute("aria-expanded"), "false", id);
@@ -485,7 +496,7 @@ test("S12d (#164): se o foco sai da gaveta antes do fechamento por largura, o ú
     assert.equal(await page.evaluate(() => document.activeElement === document.body), true, `${id}: foco fora da gaveta`);
     await page.setViewportSize({ width: 1280, height: 800 });
     await dialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
+    await waitFocusBack(page, id);
     assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, id);
     assert.deepEqual(errors, []);
     await context.close();
