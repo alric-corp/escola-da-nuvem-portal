@@ -106,6 +106,46 @@ Nunca colar logs integrais. Citar o trecho mínimo sanitizado e o link ou hash d
 4. Registrar na issue a release ou o deploy verificados, com link e data.
 5. **Rerun parcial não certifica merge publicável.** Checks verdes obtidos depois de um rerun parcial ("Re-run failed jobs") não são certificação válida para o merge de uma entrega publicável. Antes de recomendar o merge, conferir a proveniência dos jobs: todos os jobs obrigatórios devem ter sido executados na mesma tentativa do mesmo run, sobre a árvore a integrar. Se a tentativa não for integral, usar "Re-run all jobs" e esperar a conclusão. O rerun parcial serve apenas para diagnóstico.
 
+## Integração sequencial de PRs
+
+Política decidida pelo Owner em 12/12/2026 (registro em #65). O desenvolvimento continua paralelo; a integração e a certificação final seguem uma fila sequencial. Vale para Kiro, Codex e Claude Code. O objetivo é eliminar retrabalho de integração (atualizações repetidas de branch, novas execuções de CI e recertificações desnecessárias) sem reduzir a qualidade ou a segurança das entregas.
+
+### Política
+
+1. Manter `strict_required_status_checks_policy=true`.
+2. Preservar todos os checks obrigatórios, gates e critérios de aceite.
+3. Definir uma ordem explícita de integração baseada em dependências, prioridade e maturidade das entregas.
+4. Manter apenas um PR na janela efetiva de integração e certificação final.
+5. Os demais PRs continuam em desenvolvimento ou revisão preliminar, sem atualizar suas branches a cada merge da `main`.
+6. Quando chegar a vez do PR, o agente responsável incorpora a `main` vigente à sua branch por merge, preferencialmente com `git pull --no-rebase origin main` ou `git fetch origin` seguido de `git merge origin/main` (ver "Remoto do comando de atualização").
+7. Antes da atualização, conferir branch, worktree, alterações locais e head remoto, preservando o trabalho de outras operações.
+8. Executar o CI integral sobre o candidato atualizado.
+9. Reaproveitar os pareceres anteriores como evidência e executar somente os retestes independentes exigidos pelo delta real.
+10. Não considerar pareceres de árvores antigas como certificação automática da nova árvore.
+11. Encaminhar o candidato certificado ao Owner.
+12. Após o merge autorizado e a confirmação da publicação, liberar o próximo PR da fila.
+13. Não exigir que o Owner execute manualmente "Update branch". Essa responsabilidade pertence ao agente responsável pelo PR.
+
+### Exceções
+
+Atualizações antecipadas são permitidas quando necessárias para desenvolvimento, resolução de dependência real ou correção de conflito, desde que justificadas e coordenadas.
+
+### Regras de processo associadas
+
+Complementam a política e não a substituem. Não implicam Merge Queue nativa, mudança de workflow, de ruleset ou de gate, nem merge sem autorização.
+
+- **Base na `main`.** A branch nasce da `main` lida por GET no INÍCIO, com o campo "Base: main@sha". Não empilhar PRs: base diferente da `main` só com dependência de código comprovada (item seguinte).
+- **Dependência de código.** Uma base dependente só é aceita quando o PR B importa, chama ou testa um símbolo ou contrato que existe somente no diff do PR A, e isso está registrado na issue. Dependência de decisão e colisão de arquivo não bastam: a primeira se resolve fatiando a parte independente a partir da `main`; a segunda, pela ordem da fila.
+- **Conflito.** Resolver por `git merge` da `main` na branch, preservando os SHAs já revisados. Sem rebase, reset ou force-push depois de parecer. Conflito em arquivo reservado por outra issue: parar e coordenar na issue.
+- **Parecer por SHA e árvore.** Cada parecer cita o SHA e a árvore revisados. Depois do merge da `main`, o revisor declara o delta que reteste ou revisa de novo. Uma composição local é só prova de compatibilidade: o candidato à integração é o head revisado ou o merge produzido na atualização da vez do PR.
+- **Reservas.** A reserva de arquivos na issue informa a Base. Reservar não autoriza merge fora da ordem da fila.
+- **Ordem declarada.** A ordem da fila é registrada na issue, com o critério usado (dependência, prioridade, maturidade). Se o PR da vez ainda estiver em desenvolvimento quando a janela abrir, assume o próximo pronto da lista, com registro na issue.
+- **CI verde de head antigo não cobre o novo head.** Cada head novo exige run integral próprio, e o rerun parcial continua sem valor de certificação (ver "Fluxo de revisão e publicação", item 5).
+
+### Remoto do comando de atualização
+
+Os comandos acima usam `origin` por convenção. Em alguns checkouts locais o remoto que aponta para `alric-corp/escola-da-nuvem-portal` tem outro nome, e `origin` pode apontar para outro repositório. Antes de atualizar, conferir com `git remote -v` e usar o remoto que aponta para `alric-corp/escola-da-nuvem-portal` em `git pull --no-rebase <remoto> main` ou `git fetch <remoto>` e `git merge <remoto>/main`. O mesmo vale para `gh`, com `-R alric-corp/escola-da-nuvem-portal`.
+
 ## Definition of Ready
 
 Uma issue está pronta para começar quando:
