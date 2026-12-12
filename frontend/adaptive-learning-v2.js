@@ -263,8 +263,9 @@ export function createController({ adapter, certificationId, now = () => Date.no
         if (!slots.length) return false;
         // A questão aberta é a que estava na tela quando a confirmação foi aberta, não a do cursor adotado de outra sessão.
         const open = shown.open ?? session.slots[session.index].slot;
-        // Mudança só na questão aberta: a pessoa a vê na tela, e a confirmação reaberta pede uma nova decisão.
-        if (slots.every((slot) => slot === open)) {
+        // Mudança só na questão aberta e ela continua na tela (o cursor remoto não a tirou): a pessoa a vê, e a
+        // confirmação reaberta pede uma nova decisão. Se o cursor saiu dela, a questão volta à tela pelo caminho abaixo.
+        if (slots.every((slot) => slot === open) && session.slots[session.index].slot === open) {
           set({ busy: null, confirmFinish: true, finishBasis: displayed(session), notice: messages.changed, focus: "adaptive-v2-confirm-title" });
           return true;
         }

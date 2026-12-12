@@ -1234,3 +1234,58 @@ test("A1: mudança só na questão aberta, com o cursor remoto parado nela, reab
   await act(a, "finish-confirm");
   assert.equal(a.ui.stage, "result");
 });
+
+// ---- Reteste #176 em 3124ff0a (Codex OP 3 7656579163, A1 na ordem inversa): a outra sessão muda a questão aberta e sai dela ----
+async function confirmationOnSlot2(f) {
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const refs = slotRefs(f, id);
+  const [b, other] = wrongFor(f, refs[1]);
+  await act(a, "goto", { index: 1 });
+  await act(a, "field", { field: "answer", values: [b] });
+  const peer = controller(f.adapterFor(), f.now);
+  await act(peer, "resume", { id });
+  assert.equal(peer.ui.session.index, 1);
+  await act(a, "finish");
+  return { a, peer, id, refs, other };
+}
+
+test("A1 inverso: a outra sessão troca a resposta da questão aberta e vai à 4; a questão 2 volta a ser apresentada", async () => {
+  const f = await httpFixture();
+  const { a, peer, id, other } = await confirmationOnSlot2(f);
+  await act(peer, "field", { field: "answer", values: [other] });
+  await act(peer, "goto", { index: 3 });
+  assert.equal(f.server.records.get(id).data.index, 3);
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.equal(a.ui.confirmFinish, false, "a confirmação anterior não vale mais");
+  assert.equal(a.ui.session.index, 1, "a questão alterada volta à tela");
+  assert.deepEqual(a.ui.session.answers[2], [other]);
+  assert.equal(a.ui.focus, "adaptive-v2-question-title");
+  assert.match(a.ui.notice, /questão 2 foi alterada em outra sessão/);
+  assert.doesNotMatch(a.html(), /adaptive-v2-finish-confirm/);
+  await act(a, "finish");
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+  assert.deepEqual(f.server.records.get(id).data.answers, { 2: [other] });
+});
+
+test("A1 inverso: a outra sessão troca a resposta da questão aberta e volta à 1 (cursor para trás)", async () => {
+  const f = await httpFixture();
+  const { a, peer, id, other } = await confirmationOnSlot2(f);
+  await act(peer, "field", { field: "answer", values: [other] });
+  await act(peer, "goto", { index: 0 });
+  await act(a, "finish-confirm");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.deepEqual([a.ui.confirmFinish, a.ui.session.index], [false, 1]);
+  assert.match(a.ui.notice, /questão 2 foi alterada em outra sessão/);
+});
+
+test("A1 inverso: só o cursor remoto muda, sem mudança de resposta; a conclusão segue a mesma apresentação", async () => {
+  const f = await httpFixture();
+  const { a, peer, id } = await confirmationOnSlot2(f);
+  await act(peer, "goto", { index: 3 });
+  await act(a, "finish-confirm");
+  assert.equal(a.ui.stage, "result");
+  assert.equal(f.server.records.get(id).data.status, "completed");
+});
