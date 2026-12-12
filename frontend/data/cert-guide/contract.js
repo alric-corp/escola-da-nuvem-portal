@@ -17,7 +17,7 @@ import { pictogramNames } from "../../aws-visual-pictograms.js";
 import { guideDomains, guideFactById } from "./facts.js";
 import { guideSourceById, guideSources } from "./sources.js";
 
-export const guideContractVersion = "0.2.0";
+export const guideContractVersion = "0.2.1";
 export const guideCertification = "clf-c02";
 
 // Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
