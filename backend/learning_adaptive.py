@@ -183,12 +183,22 @@ def _catalog(catalog_revision):
     return revision.get("available") is True, profiles
 
 
+def _grading_question(profile):
+    return profile["domain"], profile["optionOrder"], sorted(profile["correct"])
+
+
+def _grading_fingerprint(questions):
+    profile = [[domain, sorted(options), correct] for domain, options, correct in questions]
+    return hashlib.sha256(json.dumps(profile, separators=(",", ":")).encode()).hexdigest()
+
+
 def _create(data, now):
     available, profiles = _catalog(data["selection"]["catalogRevision"])
     if not available:
         raise LearningError(409, "adaptive_catalog_conflict")
 
     slots, orders = [], {}
+    questions = []
     banks, identities, lineages = set(), set(), set()
     for slot, ref in enumerate(data["questionRefs"], 1):
         profile = profiles.get(_profile_key(ref))
@@ -209,6 +219,7 @@ def _create(data, now):
         banks.add(profile.get("bankLineage", profile["bankId"]))
         orders[str(slot)] = list(order)
         slots.append(dict(ref, slot=slot, optionOrder=list(order), editorialAsset=dict(profile["editorialAsset"])))
+        questions.append(_grading_question(profile))
     if len(banks) < 2:
         raise LearningError(409, "adaptive_catalog_conflict")
 
@@ -221,6 +232,7 @@ def _create(data, now):
         "timerVisible": data.get("timerVisible", True), "contentLanguage": data.get("contentLanguage", "pt-BR"),
         "startedAt": now, "deadline": _deadline(now, data["timeLimitMinutes"]),
         "status": "active", "completedAt": None, "timedOut": False, "result": None,
+        "_gradingFingerprint": _grading_fingerprint(questions),
     }
     return dict(attempt, manifestHash=manifest_hash(attempt))
 
@@ -236,7 +248,9 @@ def _grading_questions(attempt):
             or set(profile["optionOrder"]) != set(slot["optionOrder"])
         ):
             raise LearningError(503, "adaptive_grading_unavailable")
-        questions[str(slot["slot"])] = (profile["domain"], profile["optionOrder"], sorted(profile["correct"]))
+        questions[str(slot["slot"])] = _grading_question(profile)
+    if _grading_fingerprint(questions.values()) != attempt.get("_gradingFingerprint"):
+        raise LearningError(503, "adaptive_grading_unavailable")
     return questions
 
 

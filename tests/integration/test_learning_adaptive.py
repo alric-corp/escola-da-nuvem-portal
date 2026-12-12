@@ -397,6 +397,38 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
         del self.editorial_registry["revisions"][CATALOG_REVISION]
         self.assertEqual(self.get(KIND, start["id"])["record"]["data"], terminal)
 
+    def test_divergent_grading_profile_cannot_change_a_checked_result_under_same_manifest(self):
+        first, second = (self.create(mode="study", minutes=None) for _ in range(2))
+        for start in (first, second):
+            self.post(start)
+            self.post(self.change(start, "patch", {"answers": {"1": ["A", "B"]}, "checked": [1]}))
+        checked = self.get(KIND, second["id"])["record"]
+        self.assertEqual(checked["data"]["checks"], {"1": {"correct": True}})
+
+        retained = {"available": False, "questions": copy.deepcopy(self.rows)}
+        latest = {"available": True, "questions": [dict(row, bankVersion="v2") for row in self.rows]}
+        next_registry = {"revisions": {CATALOG_REVISION: retained, "catalog-n2": latest}}
+        finalize = self.change(second, "finalize", {}, 2)
+        with patch.object(learning_adaptive, "REGISTRY", next_registry):
+            self.post(self.change(first, "finalize", {}, 2))
+            first_result = self.get(KIND, first["id"])["record"]["data"]
+            self.assertEqual(first_result["manifestHash"], checked["data"]["manifestHash"])
+            self.assertEqual(first_result["result"]["correct"], 1)
+            with patch.dict(retained["questions"][0], correct=["C", "D"]):
+                self.assertEqual(self.post(finalize, 503)["error"], "adaptive_grading_unavailable")
+                detail = self.get(KIND, second["id"])
+                self.assertEqual(detail["record"], checked)
+                self.assertEqual(detail["record"]["version"], 2)
+                self.assertNotIn('"_gradingFingerprint"', json.dumps(detail))
+                self.assertNotIn('"_gradingFingerprint"', json.dumps(self.page()))
+
+        # Roll back to the exact original registry and retry the same command.
+        finalized = self.post(finalize)
+        self.assertEqual(finalized["version"], 3)
+        self.assertEqual(self.post(finalize), finalized)
+        second_result = self.get(KIND, second["id"])["record"]["data"]
+        self.assertEqual(second_result, first_result)
+
 
 if __name__ == "__main__":
     unittest.main()

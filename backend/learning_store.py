@@ -36,7 +36,11 @@ def decode(item):
 
 
 def public(record):
-    return {key: record[key] for key in ("kind", "id", "version", "updatedAt", "data")}
+    result = {key: record[key] for key in ("kind", "id", "version", "updatedAt", "data")}
+    if result["kind"] == "adaptive-attempt":
+        # The private fingerprint is derived from the answer key.
+        result["data"] = {key: value for key, value in record["data"].items() if key != "_gradingFingerprint"}
+    return result
 
 
 def adaptive_generation(control):
