@@ -174,3 +174,41 @@ test("A2 · leitura retardada de Verificar preserva outra edição que já receb
   assert.deepEqual([view.slot, view.answer, view.flagged], ["4", ["B"], true],
     "O GET anterior de Verificar não deve substituir uma edição já confirmada.");
 });
+
+test("#106 · alteração na questão aberta continua revisável quando a outra aba navega para longe", async (t) => {
+  const { fixture, id } = await session(t, "exam");
+  await seed(fixture, id, { index: 1, answers: { 2: ["B"] }, flagged: [1] });
+  const a = await resume(fixture);
+  const b = await resume(fixture);
+  const visibleAtStart = await uiProgress(a);
+  assert.deepEqual([visibleAtStart.slot, visibleAtStart.answer], ["2", ["B"]]);
+  await a.locator("#adaptive-v2-finish").press("Enter");
+  const prompt = a.locator("#adaptive-v2-confirm-title");
+  assert.match(await prompt.innerText(), /^9 questões/);
+  assert.equal(await prompt.evaluate((element) => element === document.activeElement), true);
+
+  await b.locator("#adaptive-v2-opt-A").press("Space");
+  await settled(b);
+  await b.locator("#adaptive-v2-slot-4").press("Enter");
+  await settled(b);
+  const peer = await recordOf(fixture, id);
+  assert.deepEqual([peer.data.index, peer.data.answers], [3, { 2: ["A"] }]);
+
+  const confirm = a.locator("#adaptive-v2-finish-confirm");
+  await confirm.press("Enter");
+  await a.locator(".adaptive-v2-warning").waitFor();
+  const reviewed = await uiProgress(a);
+  const after = await recordOf(fixture, id);
+  assert.equal(after.data.status, "active");
+  assert.equal(after.data.deadline, peer.data.deadline);
+  assert.deepEqual([reviewed.slot, reviewed.answer], ["2", ["A"]],
+    "A nova confirmação precisa deixar a resposta alterada disponível na questão que estava aberta.");
+
+  if (!(await confirm.isVisible())) await a.locator("#adaptive-v2-finish").press("Enter");
+  await confirm.press("Enter");
+  await a.locator('[data-adaptive-stage="result"]').waitFor();
+  const { data } = await recordOf(fixture, id);
+  assert.deepEqual([data.status, data.answers, data.flagged], ["completed", { 2: ["A"] }, [1]]);
+  assert.equal(data.deadline, peer.data.deadline);
+  assert.equal(data.manifestHash, peer.data.manifestHash);
+});
