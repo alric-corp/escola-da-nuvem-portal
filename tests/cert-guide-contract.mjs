@@ -256,6 +256,8 @@ test("tokens malformados e instruções ambíguas são recusados", () => {
   const broken = (change) => { const module = sample(); change(module); return validateGuideModule(module); };
   const has = (problems, pattern) => assert.ok(problems.some((problem) => pattern.test(problem)), problems.join("\n"));
   has(broken((m) => { m.title = "{fact:}"; }), /malformado/);
+  has(broken((m) => { m.sections[0].blocks.find((block) => block.type === "callout").title = " "; }), /título opcional, não vazio/);
+  assert.deepEqual(broken((m) => { m.sections[0].blocks.find((block) => block.type === "callout").title = "Atenção"; }), []);
   has(broken((m) => { m.title = "Prova de {fact:duration"; }), /malformado/);
   has(broken((m) => { m.title = "{ fact:duration }"; }), /malformado/);
   has(broken((m) => { m.title = "{fact:Duration}"; }), /malformado/);

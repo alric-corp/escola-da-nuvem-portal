@@ -5,7 +5,7 @@
 // Módulo: { id, version, certification: "clf-c02", title, summary, lastReviewed, sources[], sections[], interactions[] }
 // - sources[]: ids de guideSources (sources.js) ou { id, label, url, reviewedAt } com URL https de um domínio oficial.
 // - sections[]: { id, title, icon, disclosure: "open" | "collapsed", blocks[] }.
-// - blocks: text, list, steps, comparison, callout, link e interaction (posiciona uma interação na seção).
+// - blocks: text, list, steps, comparison, callout (com title opcional), link e interaction (posiciona uma interação).
 // - link: um único alvo, entre source (fonte oficial do módulo), section ("módulo/seção" do guia) e destination (área do
 //   portal, de guideDestinations; o integrador resolve a rota canônica CLF-C02, sem URL escrita no módulo).
 // - interactions[]: checklist (sem gravação; cada item é obrigatório, recomendado ou a confirmar na fonte oficial) e
@@ -17,7 +17,7 @@ import { pictogramNames } from "../../aws-visual-pictograms.js";
 import { guideDomains, guideFactById } from "./facts.js";
 import { guideSourceById, guideSources } from "./sources.js";
 
-export const guideContractVersion = "0.2.2";
+export const guideContractVersion = "0.2.3";
 export const guideCertification = "clf-c02";
 
 // Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
@@ -144,6 +144,7 @@ function checkBlock(block, path, problems, ids) {
     case "callout":
       need("tone", calloutTones.includes(block.tone), `um de ${calloutTones.join(", ")}`);
       need("text", nonEmpty(block.text), "texto obrigatório");
+      if (block.title !== undefined) need("title", nonEmpty(block.title), "título opcional, não vazio");
       break;
     case "link":
       need("label", nonEmpty(block.label), "rótulo obrigatório");

@@ -133,7 +133,7 @@ function block(item, module, present) {
     case "steps":
       return `<ol class="cert-guide-steps">${item.items.map((step) => `<li>${step.icon ? glyph(step.icon, 18) : ""}<span><strong>${text(step.title)}</strong> ${text(step.text)}</span></li>`).join("")}</ol>`;
     case "comparison": return comparison(item);
-    case "callout": return `<p class="cert-guide-callout" data-tone="${e(item.tone)}">${text(item.text)}</p>`;
+    case "callout": return `<p class="cert-guide-callout" data-tone="${e(item.tone)}">${item.title ? `<strong class="cert-guide-callout-title">${text(item.title)}</strong> ` : ""}${text(item.text)}</p>`;
     case "link": return link(item, module, present);
     case "interaction": {
       const interaction = module.interactions.find(({ id }) => id === item.id);

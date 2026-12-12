@@ -13,6 +13,7 @@ const exam = () => ({
   sections: [
     { id: "formato", title: "Formato", icon: "ui:clock", disclosure: "open", blocks: [
       { type: "text", text: "A prova tem {fact:questions} em {fact:duration}." },
+      { type: "callout", tone: "warning", title: "Se faltar", text: "Consulte a política oficial." },
       { type: "list", items: ["{domain:1}", "{domain:2}", "{domain:3}", "{domain:4}"] },
       { type: "link", label: "Guia oficial", source: "exam-guide" },
       { type: "link", label: "Tarefas", destination: "tasks" },
@@ -67,6 +68,7 @@ test("a página tem identidade, seis indicadores e os módulos na ordem do regis
 test("fatos resolvidos, barras dos quatro domínios e comparação com o nome da coluna em cada valor", () => {
   const html = certGuidePage([exam(), scheduling()]);
   assert.match(html, /A prova tem 65 questões em 90 minutos\./);
+  assert.match(html, /<p class="cert-guide-callout" data-tone="warning"><strong class="cert-guide-callout-title">Se faltar<\/strong> Consulte a política oficial\.<\/p>/);
   assert.doesNotMatch(html, /\{(fact|domain):/);
   const bars = [...html.matchAll(/data-domain="(\d)" style="inline-size:(\d+)%"/g)].map(([, id, weight]) => [id, Number(weight)]);
   assert.deepEqual(bars, [["1", 24], ["2", 30], ["3", 34], ["4", 12]]);

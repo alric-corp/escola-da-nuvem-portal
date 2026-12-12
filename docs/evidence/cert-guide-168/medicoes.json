@@ -2,7 +2,7 @@
   {
     "variante": "1440-claro",
     "fonteRaiz": 16,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -36,7 +36,7 @@
   {
     "variante": "1440-escuro",
     "fonteRaiz": 16,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -70,7 +70,7 @@
   {
     "variante": "768-claro",
     "fonteRaiz": 16,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -104,7 +104,7 @@
   {
     "variante": "390-escuro",
     "fonteRaiz": 16,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -138,7 +138,7 @@
   {
     "variante": "320-claro",
     "fonteRaiz": 16,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -172,7 +172,7 @@
   {
     "variante": "320-texto-200-escuro",
     "fonteRaiz": 32,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -206,7 +206,7 @@
   {
     "variante": "390-texto-200-claro",
     "fonteRaiz": 32,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
@@ -240,7 +240,7 @@
   {
     "variante": "768-texto-200-escuro",
     "fonteRaiz": 32,
-    "modulos": "exam,scheduling",
+    "modulos": "exam,scheduling,policies",
     "errosDePagina": [],
     "quiz": {
       "unica": [
