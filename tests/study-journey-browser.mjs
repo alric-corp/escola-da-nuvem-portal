@@ -144,7 +144,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 28", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("0 de 29", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
@@ -473,7 +473,10 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   await menu.getByRole("button", { name: "Flashcards", exact: true }).click();
   await page.getByRole("heading", { name: "Flashcards AWS", exact: true }).waitFor();
   assert.match(page.url(), /biblioteca=clf-c02(?:%2F|\/)flashcards/);
-  assert.equal(await menu.getByRole("button", { name: "Flashcards", exact: true }).getAttribute("aria-current"), "page");
+  // #164: na Biblioteca, a barra inferior abre o menu contextual, que marca Flashcards como a área atual.
+  await page.getByRole("button", { name: /Menu da Biblioteca/ }).click();
+  const area = page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Flashcards", exact: true });
+  assert.equal(await area.getAttribute("aria-current"), "page");
 });
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
@@ -706,7 +709,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   }
   await page.goto(journey());
   await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
-  await dashboard(page).getByText("1 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("1 de 29", { exact: true }).waitFor();
   await dashboard(page).getByRole("heading", { name: "Último conteúdo consultado" }).waitFor();
   const last = dashboard(page).locator(".study-journey-last a");
   await last.click();
@@ -714,7 +717,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await studied.click();
   await page.locator('[data-study-reading="studied"][aria-pressed="false"]').waitFor();
   await page.goBack();
-  await dashboard(page).getByText("0 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("0 de 29", { exact: true }).waitFor();
 });
 
 // #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,

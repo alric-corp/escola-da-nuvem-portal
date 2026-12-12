@@ -5,6 +5,7 @@ import { day, minute, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { leaveLibrary } from "./fixtures/student-navigation.mjs";
 
 // #115: os outros modos ficam recolhidos em "Outras formas de estudar".
 async function openMode(page, name) {
@@ -23,7 +24,11 @@ const review = (fixture, owner, id) => fixture.api(owner, { kind: "flashcard", i
 const reviewCalls = async (fixture, subject) => (await fixture.control()).requests.filter(({ kind, action, sub }) =>
   kind === "flashcard" && action === "review" && sub === subject);
 const journeyAgenda = (page) => page.getByRole("region", { name: "Revisões de Flashcards", exact: true });
-const openJourney = (page) => page.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+// #164: dos Flashcards, a seta da Biblioteca devolve o menu do perfil antes de abrir a Jornada.
+const openJourney = async (page) => {
+  await leaveLibrary(page);
+  await page.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+};
 const openFlashcards = (page) => page.getByRole("button", { name: "Flashcards", exact: true }).click();
 const rateCard = (page, rating) => page.locator(`[data-flashcard-rating="${rating}"]`).click();
 async function rateReentry(page, rating, attempt = 1) {
