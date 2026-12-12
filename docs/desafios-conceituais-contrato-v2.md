@@ -1,0 +1,66 @@
+# Desafios conceituais CLF-C02: contrato de autoria V2
+
+Base da expansão dos Desafios (issue #138). Este contrato não cria desafios novos e não altera os dois V1 (`clf-armazenamento-custos`, 3.6, e `clf-integracao-aplicacoes`, 3.8). Sem backend, persistência nova, sincronização ou recursos AWS.
+
+## Arquivos
+
+| Arquivo | Papel |
+| --- | --- |
+| `frontend/data/aws-challenges/catalog.js` | Só metadados: domínios, as 19 tarefas, resumos e ordem. Não importa módulos. |
+| `frontend/data/aws-challenges/registry.js` | Único ponto que importa catálogo e módulos. A página usa só o registro. Elimina o ciclo catálogo ↔ módulo. |
+| `frontend/data/aws-challenges/modules/<slug>.js` | Um módulo por desafio. Importa só `challengeSummary` de `catalog.js`. |
+| `frontend/data/aws-challenges/contract.js` | Validador, validador do registro e helper de matriz. Ferramenta de teste, fora do build. |
+| `tests/fixtures/aws-challenges/modelo.mjs` | Módulo-modelo e fixture válidos. Copie, não importe, ao criar um módulo. |
+| `tests/aws-challenges-contract.mjs` | Testes do contrato, do registro, da ordem e das consultas 1:N. |
+
+## Resumo do catálogo
+
+Cada desafio tem uma entrada em `catalog.js`:
+
+- `id`: `clf-<slug>` (minúsculas, números e hífens), estável para sempre. A rota é `clf-c02/desafios/<id>`.
+- `version`: inteiro a partir de 1. O histórico local usa conta, certificação, ID e versão; mudar o sentido de um requisito exige nova versão.
+- `task`: tarefa principal (uma das 19: 1.1–1.4, 2.1–2.4, 3.1–3.8, 4.1–4.3). `secondaryTasks`: demais tarefas tocadas, sem repetir a principal.
+- `domainId`: `conceitos-da-nuvem`, `seguranca-conformidade`, `tecnologia-servicos` ou `cobranca-suporte`. Deve ser o domínio da tarefa principal. O texto `domain` acompanha.
+- `title`, `description`, `icon` (`[família, slug]` de um ícone que já exista) e `related` (`s:`, `f:` ou `c:` que resolvam na Biblioteca).
+- `legacy: true` só nos dois V1. Define a ordem.
+
+## Definição (módulo)
+
+O módulo estende o resumo (`...challengeSummary("clf-<slug>")`) com: `factsCheckedAt` (AAAA-MM-DD, não futura; é a data da fonte por módulo), `taskDescription`, `scenario`, `assumptions`, `layout`, `options`, `slots`, `requirements`, `hints`, `explanations`, `references` (somente `https://*.aws.amazon.com/`) e, quando houver, `advanced`.
+
+Regras verificadas por `validateChallengeDefinition`:
+
+- Cada requisito usado tem critério determinístico: `checks` sobre `facts` da opção ou `assessments` por posição, nunca texto livre.
+- Toda posição tem pelo menos uma opção que atende. Requisitos sem uso e referências a requisitos ou opções inexistentes falham.
+- O cenário é original, com premissas explícitas, alternativas plausíveis e todas as soluções válidas aceitas pelo motor (o resultado lista as opções que atendem).
+- A matriz requisito × escolha de cada módulo é testada com `challengeMatrix(definition)` (mesmo formato das matrizes dos V1 em `tests/aws-challenges.mjs`). `challengeSolutions` lista as opções válidas por posição.
+
+## Mecânicas
+
+- `layout.kind: "cards"`: conjuntos de itens, cada um com uma posição.
+- `layout.kind: "diagram"`: fluxo ou diagrama com posições nos passos (`layout.steps`, `diagramLabel`); cobre fluxo linear e ramificado.
+- Lista: todo desafio tem "Responder por lista" (um `select` por posição). É a alternativa a arrastar e ao toque.
+- Um `layout.kind` novo exige reserva na #138 e mudança em `pages/aws-challenges.js` e no CSS.
+- Ícones: use os existentes em `assets/aws-icons/catalog.js` ou só texto. Ícone novo exige reserva compartilhada (catálogo de ícones, build e pacote).
+
+## Filtros do catálogo
+
+- Domínio e tarefa são links da própria rota: `clf-c02/desafios/dominio/<domainId>[/<tarefa>]`. Domínio ou tarefa inexistente, ou tarefa de outro domínio, mostra a página "indisponível".
+- Estado de URL: o filtro está no endereço; recarregar e voltar o preservam.
+- Foco: como toda navegação da Biblioteca, o foco vai ao título da página. A opção atual leva `aria-current`.
+- Contagem: o parágrafo com `role="status"` informa quantos desafios o filtro mostra; "Todos" mostra o catálogo completo.
+- Estado vazio: domínio ou tarefa sem desafio mostra o aviso e o link "Ver todos os desafios".
+- O catálogo mostra participação e última validação por desafio. Não mostra porcentagem de domínio nem nota do exame.
+
+## Consultas 1:N
+
+`challengeForReference` e `challengeForTask` continuam no singular e devolvem o primeiro resultado na ordem determinística (V1 primeiro, depois ID). `challengesForReference`, `challengesForTask` e `filterChallenges` devolvem todos. A consulta por tarefa inclui desafios com a tarefa como secundária. As funções não aceitam parâmetro extra, porque `study-journey.js` as usa em `.map(...)`.
+
+## Dicas e recomendações durante o exame
+
+- V1: nada muda. A página mostra "Ver dicas" e os links de sugestão seguem `hasActiveChallengeExam`.
+- Módulos novos: dicas e recomendações ficam ocultas durante exame ativo; os links de sugestão seguem a regra vigente. A implementação entra com o primeiro módulo novo que a exija, sem tocar nos V1.
+
+## Acessibilidade e limites
+
+Teclado, toque sem arrastar, foco, `aria-live`, 1440/390/320 px, texto a 200%, Claro/Escuro, troca de conta e armazenamento indisponível são cobertos por `tests/aws-challenges-browser.mjs`, que o integrador estende com o registro. Os desafios são simulações educacionais, sem equivalência com arquitetura real nem promessa de aprovação.
