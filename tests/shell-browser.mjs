@@ -429,6 +429,35 @@ test("S12 (#164): a gaveta aberta fecha ao passar para o desktop e as áreas vol
   await context.close();
 });
 
+// QA-164-01 (Codex OP 1): ao fechar a gaveta pela mudança de largura, o foco vai ao mesmo item na barra lateral; se
+// estava no "Fechar menu", vai à área ativa. Nunca fica no corpo da página.
+test("S12b (#164): a gaveta fechada por mudança de largura leva o foco ao mesmo item na barra lateral", async () => {
+  const cases = [["Fundamentos", '[data-aws-library-path="clf-c02/fundamentos"]', '[data-aws-library-path="clf-c02/fundamentos"]'],
+    ["Voltar ao menu principal", "[data-library-main-menu]", "[data-library-main-menu]"],
+    ["Fechar menu", "[data-library-menu-close]", '[aria-current="page"]']];
+  for (const role of ["student", "instructor"]) for (const width of [768, 1280]) for (const [name, start, expected] of cases) {
+    const id = `${role} 390 → ${width}, foco em ${name}`;
+    const { context, page, errors } = await openLibrary({ role, width: 390, height: 800 });
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+    await page.locator(".aws-library-page h1").waitFor();
+    await page.locator("#library-menu-toggle").focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+    await dialog.waitFor();
+    for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start), true, `${id}: foco inicial`);
+    await page.setViewportSize({ width, height: 800 });
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement !== document.body);
+    assert.equal(await page.evaluate((s) => document.activeElement?.matches(`.sidebar [data-library-items] ${s}`), expected), true, id);
+    assert.equal(await page.evaluate(() => document.activeElement.getClientRects().length > 0), true, `${id}: item visível`);
+    assert.equal(await page.locator("#library-menu-toggle").getAttribute("aria-expanded"), "false", id);
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.search).get("biblioteca")), "clf-c02/comparador", id);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Comparador que chega depois) mantém o foco na seta e no link da Biblioteca", async () => {
   for (const selector of ["[data-library-main-menu]", '[aria-current="page"]']) {
     const { context, page, errors } = await openLibrary({ role: "instructor" });

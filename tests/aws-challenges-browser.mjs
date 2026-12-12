@@ -629,7 +629,8 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
   await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
-  assert.equal(await page.locator(".sidebar").getByRole("link", { name: /Desafios/ }).count(), 0);
+  // #164: a barra lateral contextual tem exatamente um link de navegação explícita para Desafios.
+  assert.equal(await page.locator(".sidebar").getByRole("link", { name: /Desafios/ }).count(), 1);
   for (const [route, definition] of [
     ["clf-c02/s3", storage], ["clf-c02/fundamentos/classes-do-s3", storage], ["clf-c02/comparador/classes-do-s3", storage],
     ["clf-c02/sqs", integration], ["clf-c02/fundamentos/integracao-e-eventos", integration], ["clf-c02/comparador/mensageria-e-eventos", integration],
@@ -659,7 +660,10 @@ test("exame em andamento suprime recomendações de desafios nos pontos de entra
   } });
   await page.goto(prefix + "jornada=clf-c02");
   await page.getByRole("link", { name: "Retomar simulado" }).waitFor();
-  const recommendations = page.locator('a[data-aws-library-path*="/desafios"]:visible');
+  // #164: recomendação é qualquer link para Desafios fora do menu contextual da Biblioteca (navegação explícita, com
+  // asserção própria). O localizador continua valendo para a página inteira na Jornada e no modo foco.
+  const recommendations = page.locator('a[data-aws-library-path*="/desafios"]:visible:not([data-library-items] a)');
+  const sidebarChallenges = page.locator('.sidebar a[data-aws-library-path*="/desafios"]:visible');
   assert.equal(await recommendations.count(), 0);
   await page.goto(prefix + new URLSearchParams({ simulados: practiceExamPath(exam) }));
   await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
@@ -676,6 +680,8 @@ test("exame em andamento suprime recomendações de desafios nos pontos de entra
     const catalogTab = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true });
     assert.ok(await catalogTab.isVisible());
     assert.equal(await recommendations.count(), 1, "a navegação explícita permanece como único link disponível");
+    assert.deepEqual(await sidebarChallenges.evaluateAll((links) => links.map((link) => link.dataset.awsLibraryPath)), ["clf-c02/desafios"],
+      "a barra lateral mantém só o link explícito ao catálogo de Desafios");
   }
   await page.goto(catalogUrl(prefix));
   await heading(page, "Desafios conceituais AWS").waitFor();

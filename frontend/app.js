@@ -242,7 +242,16 @@ function syncShell() {
   const sidebar = $(".sidebar"), nav = sidebar?.querySelector("nav"), bottom = sidebar?.querySelector(".sidebar-bottom");
   if (!nav || !bottom) return;
   const root = document.documentElement, mobile = matchMedia("(max-width: 760px)").matches;
-  if (!mobile) { $("#student-class-sheet")?.close(); $("#library-navigation")?.close(); }
+  if (!mobile) {
+    $("#student-class-sheet")?.close();
+    // QA-164-01: a gaveta fecha ao passar para o desktop, onde o botão que a abre some. O foco que estava nela vai ao
+    // mesmo item na barra lateral (ou à área ativa), e não ao corpo da página.
+    const drawer = $("#library-navigation");
+    if (drawer?.open) {
+      drawerResizeFocus = drawer.contains(document.activeElement) ? drawerFocus(drawer, document.activeElement) : null;
+      drawer.close("resize");
+    }
+  }
   if ($(".layout.practice-focus")) {
     root.dataset.bottomNav = "fluxo"; root.dataset.sidebar = "rola"; root.dataset.header = "linha";
     root.style.setProperty("--bottom-nav-height", "0px");
@@ -370,7 +379,7 @@ const libraryAreas = [
   { id: "challenges", label: "Desafios", path: () => challengeCatalogPath,
     symbol: libraryNavIcon('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>') },
 ];
-let libraryMainMenu = false, libraryDrawerPath = null;
+let libraryMainMenu = false, libraryDrawerPath = null, drawerResizeFocus = null;
 const changedLibraryPath = () => awsLibraryPath(location.search) !== libraryDrawerPath;
 // Foco dentro da gaveta aberta durante um redesenho (sincronização, carga): volta ao mesmo controle.
 function drawerFocus(dialog, focused) {
@@ -429,6 +438,14 @@ function mountLibraryDrawer() {
     const items = dialog.querySelector("[data-library-items]");
     if (items && trigger.isConnected) trigger.after(items);
     trigger.setAttribute("aria-expanded", "false");
+    if (dialog.returnValue === "resize") {
+      const items = $(".sidebar [data-library-items]"), selector = drawerResizeFocus;
+      drawerResizeFocus = null;
+      if (!selector || !items) return;
+      const same = selector !== "[data-library-menu-close]" && items.querySelector(selector);
+      (same || items.querySelector('[aria-current="page"]') || items.querySelector("[data-library-main-menu]"))?.focus({ preventScroll: true });
+      return;
+    }
     if (trigger.isConnected && dialog.returnValue !== "render" && trigger.getClientRects().length) trigger.focus({ preventScroll: true });
   });
   // O painel é modal: circular entre os controles evita que Tab leve o foco à barra do navegador.
