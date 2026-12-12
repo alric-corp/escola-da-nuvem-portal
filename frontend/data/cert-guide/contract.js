@@ -1,0 +1,221 @@
+// Guia da certificação CLF-C02 (#168): contrato v0 dos módulos de conteúdo (#169, #170, #171) e validador puro.
+// Um módulo é um objeto de dados, sem HTML, funções, DOM, rede ou armazenamento. O validador devolve a lista de
+// problemas (vazia quando o módulo cumpre o contrato); o integrador recusa o módulo se a lista não estiver vazia.
+//
+// Módulo: { id, version, certification: "clf-c02", title, summary, lastReviewed, sources[], sections[], interactions[] }
+// - sources[]: ids de guideSources (sources.js) ou { id, label, url, reviewedAt } com URL https de um domínio oficial.
+// - sections[]: { id, title, icon, disclosure: "open" | "collapsed", blocks[] }.
+// - blocks: text, list, steps, comparison, callout, link e interaction (posiciona uma interação na seção).
+// - interactions[]: checklist (sem gravação; cada item é obrigatório, recomendado ou a confirmar na fonte oficial) e
+//   quiz (múltipla escolha: 4 opções, 1 correta; múltipla resposta: 5 ou mais opções, 2 ou mais corretas; feedback por
+//   opção, mostrado só depois da confirmação).
+// - Fatos canônicos não se repetem: o texto cita {fact:<id>} ou {domain:<id>}, resolvidos por resolveFacts.
+// - Ícones: nomes do catálogo existente, "ui:<nome>" (ui.js) ou "pictogram:<nome>" (aws-visual-pictograms.js).
+import { pictogramNames } from "../../aws-visual-pictograms.js";
+import { guideDomains, guideFactById } from "./facts.js";
+import { guideSourceById } from "./sources.js";
+
+export const guideContractVersion = "0.1.0";
+export const guideCertification = "clf-c02";
+
+// Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
+export const guideUiIcons = Object.freeze(["grid", "book", "library", "clock", "upload", "users", "arrow", "bulb", "globe",
+  "flag", "external", "check", "network", "out", "message", "inbox"]);
+export const guideIcons = Object.freeze([...guideUiIcons.map((name) => `ui:${name}`), ...pictogramNames.map((name) => `pictogram:${name}`)]);
+
+export const officialHosts = Object.freeze(["aws.amazon.com", "docs.aws.amazon.com", "skillbuilder.aws", "www.aws.training",
+  "home.pearsonvue.com", "www.pearsonvue.com", "www.credly.com", "info.credly.com"]);
+
+export const blockTypes = Object.freeze(["text", "list", "steps", "comparison", "callout", "link", "interaction"]);
+export const interactionTypes = Object.freeze(["checklist", "quiz"]);
+export const checklistLevels = Object.freeze(["required", "recommended", "confirm"]);
+const calloutTones = ["info", "warning", "note"];
+const disclosures = ["open", "collapsed"];
+
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const date = /^\d{4}-\d{2}-\d{2}$/;
+const semver = /^\d+\.\d+\.\d+$/;
+const markup = /<\/?[a-z!][^>]*>|&[a-z]+;|&#\d+;/i;
+const token = /\{(fact|domain):([^}]+)\}/g;
+// Números canônicos escritos por extenso no texto, em vez de citados pelo id. "700 = 70%" nunca aparece.
+const literalFacts = [
+  [/\b90\s*min/i, "duration"], [/\b65\s*quest/i, "questions"], [/\b50\s*(?:questões\s*)?pontuad/i, "scored"],
+  [/\b15\s*(?:questões\s*)?não\s*pontuad/i, "unscored"], [/\b700\b/, "passing"], [/\b1\.?000\b/, "scale"],
+  [/(?:USD|US\$)\s*100\b|\b100\s*(?:USD|dólares)/i, "price"], [/\b3\s*anos\b/i, "validity-years"],
+  [/\b(?:24|30|34|12)\s*%/, "domain"], [/\b70\s*%/, "70%"],
+];
+
+const isDate = (value) => typeof value === "string" && date.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
+
+function officialUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && officialHosts.includes(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+/** Troca {fact:id} pelo texto canônico e {domain:id} por "Título (peso%)". Token desconhecido fica como está. */
+export function resolveFacts(text) {
+  return text.replace(token, (whole, kind, id) => {
+    if (kind === "fact") return guideFactById(id)?.text ?? whole;
+    const domain = guideDomains.find((item) => item.id === id);
+    return domain ? `${domain.title} (${domain.weight}%)` : whole;
+  });
+}
+
+// Percorre todo o módulo: nenhuma função, nenhum valor fora de JSON e nenhum HTML em texto.
+function walk(value, path, problems, visit) {
+  if (typeof value === "function") return problems.push(`${path}: função não é permitida`);
+  if (typeof value === "string") return visit(value, path);
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "number") return Number.isFinite(value) || problems.push(`${path}: número inválido`);
+  if (Array.isArray(value)) return value.forEach((item, index) => walk(item, `${path}[${index}]`, problems, visit));
+  if (typeof value === "object") {
+    if (Object.getPrototypeOf(value) !== Object.prototype) return problems.push(`${path}: só objetos simples`);
+    return Object.entries(value).forEach(([key, item]) => walk(item, `${path}.${key}`, problems, visit));
+  }
+  problems.push(`${path}: tipo ${typeof value} não é permitido`);
+}
+
+function checkText(text, path, problems) {
+  if (markup.test(text)) problems.push(`${path}: HTML não é permitido`);
+  for (const [, kind, id] of text.matchAll(token)) {
+    const known = kind === "fact" ? guideFactById(id) : guideDomains.some((item) => item.id === id);
+    if (!known) problems.push(`${path}: {${kind}:${id}} não existe`);
+  }
+  if (path.endsWith(".url")) return;
+  const plain = text.replace(token, "");
+  for (const [pattern, id] of literalFacts) {
+    if (pattern.test(plain)) problems.push(`${path}: número canônico escrito no texto (${id}); use {fact:…} ou {domain:…}`);
+  }
+}
+
+function checkBlock(block, path, problems, ids) {
+  if (!blockTypes.includes(block?.type)) return problems.push(`${path}: tipo de bloco inválido (${block?.type})`);
+  const need = (field, ok, message) => ok || problems.push(`${path}.${field}: ${message}`);
+  switch (block.type) {
+    case "text": need("text", nonEmpty(block.text), "texto obrigatório"); break;
+    case "list": need("items", Array.isArray(block.items) && block.items.length > 0 && block.items.every(nonEmpty), "lista de textos"); break;
+    case "steps":
+      need("items", Array.isArray(block.items) && block.items.length > 1 && block.items.every((step) =>
+        nonEmpty(step?.title) && nonEmpty(step?.text) && (step.icon === undefined || guideIcons.includes(step.icon))), "dois ou mais passos com título, texto e ícone do catálogo");
+      break;
+    case "comparison": {
+      const columns = Array.isArray(block.columns) ? block.columns : [];
+      need("columns", columns.length >= 2 && columns.every((column) => slug.test(column?.id ?? "") && nonEmpty(column.title) &&
+        (column.icon === undefined || guideIcons.includes(column.icon))), "duas ou mais colunas com id, título e ícone do catálogo");
+      need("rows", Array.isArray(block.rows) && block.rows.length > 0 && block.rows.every((row) => nonEmpty(row?.label) &&
+        columns.every((column) => nonEmpty(row.values?.[column.id])) && Object.keys(row.values ?? {}).length === columns.length),
+      "cada linha tem rótulo e um valor por coluna");
+      break;
+    }
+    case "callout":
+      need("tone", calloutTones.includes(block.tone), `um de ${calloutTones.join(", ")}`);
+      need("text", nonEmpty(block.text), "texto obrigatório");
+      break;
+    case "link":
+      need("label", nonEmpty(block.label), "rótulo obrigatório");
+      need("target", (block.source !== undefined) !== (block.section !== undefined), "source (fonte oficial) ou section (outra seção), um dos dois");
+      if (block.source !== undefined) need("source", ids.sources.has(block.source), "fonte não declarada no módulo");
+      if (block.section !== undefined) need("section", /^[a-z0-9-]+\/[a-z0-9-]+$/.test(block.section), "formato módulo/seção");
+      break;
+    case "interaction": need("id", ids.interactions.has(block.id), "interação não declarada"); ids.placed.push(block.id); break;
+  }
+}
+
+function checkInteraction(item, path, problems) {
+  if (!interactionTypes.includes(item?.type)) return problems.push(`${path}: tipo de interação inválido (${item?.type})`);
+  if (!slug.test(item.id ?? "")) problems.push(`${path}.id: id em minúsculas com hífens`);
+  if (item.type === "checklist") {
+    if (!nonEmpty(item.title)) problems.push(`${path}.title: título obrigatório`);
+    const items = Array.isArray(item.items) ? item.items : [];
+    if (!items.length) problems.push(`${path}.items: um ou mais itens`);
+    const seen = new Set();
+    items.forEach((entry, index) => {
+      if (!slug.test(entry?.id ?? "") || seen.has(entry.id)) problems.push(`${path}.items[${index}].id: id único`);
+      seen.add(entry?.id);
+      if (!nonEmpty(entry?.text)) problems.push(`${path}.items[${index}].text: texto obrigatório`);
+      if (!checklistLevels.includes(entry?.level)) problems.push(`${path}.items[${index}].level: um de ${checklistLevels.join(", ")}`);
+    });
+    // Concluir o checklist não é aprovação nem admissão: o aviso é obrigatório.
+    if (!nonEmpty(item.disclaimer)) problems.push(`${path}.disclaimer: aviso de que o checklist não garante aprovação nem admissão`);
+    if ("persist" in item || "storageKey" in item) problems.push(`${path}: o checklist não grava estado`);
+    return;
+  }
+  if (!nonEmpty(item.prompt)) problems.push(`${path}.prompt: enunciado obrigatório`);
+  const options = Array.isArray(item.options) ? item.options : [];
+  const correct = Array.isArray(item.correct) ? item.correct : [];
+  const optionIds = options.map((option) => option?.id);
+  if (new Set(optionIds).size !== options.length || !optionIds.every((id) => /^[A-Z]$/.test(id ?? ""))) problems.push(`${path}.options: ids A, B, C… únicos`);
+  options.forEach((option, index) => {
+    if (!nonEmpty(option?.text)) problems.push(`${path}.options[${index}].text: texto obrigatório`);
+    if (!nonEmpty(option?.feedback)) problems.push(`${path}.options[${index}].feedback: explicação obrigatória por opção`);
+  });
+  if (!correct.every((id) => optionIds.includes(id)) || new Set(correct).size !== correct.length) problems.push(`${path}.correct: ids das opções, sem repetição`);
+  if (item.cardinality === "single") {
+    if (options.length !== 4 || correct.length !== 1) problems.push(`${path}: múltipla escolha tem 4 opções e 1 correta`);
+  } else if (item.cardinality === "multiple") {
+    if (options.length < 5 || correct.length < 2 || correct.length >= options.length) problems.push(`${path}: múltipla resposta tem 5 ou mais opções e 2 ou mais corretas`);
+    if (!nonEmpty(item.instruction)) problems.push(`${path}.instruction: diga quantas opções escolher`);
+  } else problems.push(`${path}.cardinality: single ou multiple`);
+}
+
+/** Valida um módulo do guia. Devolve a lista de problemas; vazia quando o módulo cumpre o contrato v0. */
+export function validateGuideModule(module) {
+  const problems = [];
+  if (!module || typeof module !== "object" || Array.isArray(module)) return ["o módulo é um objeto"];
+  walk(module, "módulo", problems, (text, path) => checkText(text, path, problems));
+  if (!slug.test(module.id ?? "")) problems.push("id: minúsculas com hífens");
+  if (!semver.test(module.version ?? "")) problems.push("version: x.y.z");
+  if (module.certification !== guideCertification) problems.push(`certification: "${guideCertification}"`);
+  if (!nonEmpty(module.title)) problems.push("title: obrigatório");
+  if (!nonEmpty(module.summary)) problems.push("summary: obrigatório");
+  if (!isDate(module.lastReviewed)) problems.push("lastReviewed: data AAAA-MM-DD");
+
+  const sources = Array.isArray(module.sources) ? module.sources : [];
+  if (!sources.length) problems.push("sources: uma ou mais fontes oficiais");
+  const sourceIds = new Set();
+  sources.forEach((source, index) => {
+    const resolved = typeof source === "string" ? guideSourceById(source) : source;
+    if (!resolved) return problems.push(`sources[${index}]: fonte ${source} não existe em sources.js`);
+    if (!slug.test(resolved.id ?? "") || sourceIds.has(resolved.id)) problems.push(`sources[${index}].id: id único`);
+    if (!nonEmpty(resolved.label)) problems.push(`sources[${index}].label: obrigatório`);
+    if (!officialUrl(resolved.url)) problems.push(`sources[${index}].url: https de domínio oficial (${officialHosts.join(", ")})`);
+    if (!isDate(resolved.reviewedAt)) problems.push(`sources[${index}].reviewedAt: data AAAA-MM-DD`);
+    else if (isDate(module.lastReviewed) && resolved.reviewedAt > module.lastReviewed) problems.push(`sources[${index}].reviewedAt: depois de lastReviewed`);
+    sourceIds.add(resolved.id);
+  });
+
+  const interactions = Array.isArray(module.interactions) ? module.interactions : [];
+  if (!Array.isArray(module.interactions)) problems.push("interactions: lista (pode ser vazia)");
+  const interactionIds = new Set();
+  interactions.forEach((item, index) => {
+    checkInteraction(item, `interactions[${index}]`, problems);
+    if (interactionIds.has(item?.id)) problems.push(`interactions[${index}].id: repetido`);
+    interactionIds.add(item?.id);
+  });
+
+  const sections = Array.isArray(module.sections) ? module.sections : [];
+  if (!sections.length) problems.push("sections: uma ou mais seções");
+  const sectionIds = new Set();
+  const ids = { sources: sourceIds, interactions: interactionIds, placed: [] };
+  sections.forEach((section, index) => {
+    const path = `sections[${index}]`;
+    if (!slug.test(section?.id ?? "") || sectionIds.has(section.id)) problems.push(`${path}.id: id único em minúsculas com hífens`);
+    sectionIds.add(section?.id);
+    if (!nonEmpty(section?.title)) problems.push(`${path}.title: obrigatório`);
+    if (!guideIcons.includes(section?.icon)) problems.push(`${path}.icon: ${section?.icon} não está no catálogo (informe no handoff)`);
+    if (!disclosures.includes(section?.disclosure)) problems.push(`${path}.disclosure: open ou collapsed`);
+    const blocks = Array.isArray(section?.blocks) ? section.blocks : [];
+    if (!blocks.length) problems.push(`${path}.blocks: um ou mais blocos`);
+    blocks.forEach((block, position) => checkBlock(block, `${path}.blocks[${position}]`, problems, ids));
+  });
+  for (const id of interactionIds) {
+    const count = ids.placed.filter((placed) => placed === id).length;
+    if (count !== 1) problems.push(`interactions: ${id} aparece ${count} vezes nas seções (exatamente 1)`);
+  }
+  return problems;
+}
