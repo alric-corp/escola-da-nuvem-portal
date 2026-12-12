@@ -98,8 +98,14 @@ export function recoveryProgress(plan, contents = {}, versions = {}) {
   return { studyProgress: { doneSteps }, reassessmentEvidence: null };
 }
 
-export function recoveryPanel(plan, { contents, exams, versions }) {
-  if (!plan) return "";
+// Estados sem plano (#165): só carregando e erro aparecem, em uma linha discreta; ausente e exame não mostram nada.
+const recoveryNotices = {
+  loading: '<p class="study-journey-note" role="status">Verificando sua trilha de recuperação…</p>',
+  error: '<p class="study-journey-note">A trilha de recuperação está indisponível agora. O restante da Jornada continua igual.</p>',
+};
+
+export function recoveryPanel(plan, { contents, exams, versions, state }) {
+  if (!plan) return recoveryNotices[state] ?? "";
   const active = exams.active?.find(({ mode }) => mode === "exam");
   return renderRecoveryTrack({ plan, progress: recoveryProgress(plan, contents, versions), resolveHref: recoveryHref, resolveLabel: ({ kind, ref }) => resolveStep({ kind, ref })?.title ?? null,
     activeAttempt: active ? { path: active.path } : undefined });
@@ -523,7 +529,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
   attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, adaptive = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
-  recoveryPlan, recoveryContents, recoveryVersions } = {}) {
+  recoveryPlan, recoveryContents, recoveryVersions, recoveryState } = {}) {
   const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
@@ -537,7 +543,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
-    ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions })}
+    ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
       expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive }) : ""}
