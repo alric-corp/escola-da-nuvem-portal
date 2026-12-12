@@ -478,8 +478,10 @@ test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro 
     const { context, page, errors } = await openLibrary({ role, width: 390, height: 844, text });
     await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
     await page.locator(".aws-library-page h1").waitFor();
+    // O conteúdo da área chega depois: rola só quando a página já tem altura para isso, e confirma a rolagem.
+    await page.waitForFunction(() => document.documentElement.scrollHeight > innerHeight * 2);
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    assert.ok(await page.evaluate(() => scrollY > 0), `${id}: página rolada`);
+    await page.waitForFunction(() => scrollY > 0);
     await page.locator("#library-menu-toggle").focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
