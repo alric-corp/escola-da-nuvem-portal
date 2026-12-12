@@ -242,7 +242,7 @@ def main():
                 if guard:
                     body += "  expect_failures = [aws_apigatewayv2_route.me, aws_apigatewayv2_route.portal]\n"
                 else:
-                    body += assertion("length(local.routes) == " + str(count + 2) + " && length(" + academic_keys + ") == " + str(count - 1), "Unexpected route count")
+                    body += assertion("length(local.routes) == " + str(count + 3) + " && length(" + academic_keys + ") == " + str(count - 1), "Unexpected route count")
                     body += assertion(condition, "Mutation was not reflected in evaluated resources")
                     body += assertion('aws_apigatewayv2_route.me.route_key == "GET /me" && !contains(keys(aws_apigatewayv2_route.portal), "GET /me")', "Historical me address changed")
                     body += assertion('alltrue([for route in concat([aws_apigatewayv2_route.me], values(aws_apigatewayv2_route.portal)) : route.target == "integrations/integration-test" && route.api_id == "api-test" && (route.authorization_type == "JWT" ? route.authorizer_id == "authorizer-test" : route.authorizer_id == null)])', "Environment integration or authorizer changed")
