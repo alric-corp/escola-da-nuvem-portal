@@ -84,6 +84,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
   // Adota o estado confirmado e descarta da intenção o que ele já contém.
   function adopt(st, remote) {
     const before = st.confirmed;
+    // Uma resposta atrasada (GET de Verificar, leitura após 409) nunca substitui uma revisão confirmada mais nova.
+    if (Number.isSafeInteger(remote?.version) && Number.isSafeInteger(before.version) && remote.version < before.version) return false;
     st.confirmed = confirmedOf(remote);
     prune(st);
     // Respostas ou marcações que outra sessão mudou fora da questão que fica aberta são identificadas até a pessoa abri-la.

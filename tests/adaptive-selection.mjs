@@ -1094,3 +1094,85 @@ test("A2: intenção de outra aba numa questão que o servidor já verificou é 
   assert.equal(other.ui.stage, "result");
   assert.equal(other.ui.result.correct, 1);
 });
+
+// ---- Reteste #176 em 23572c91 (Codex OP 2 7655358153): leitura atrasada não regride a revisão confirmada --------------
+async function studyWithHeldCheckRead() {
+  const f = await httpFixture();
+  const s = controller(f.adapterFor(), f.now);
+  await s.load();
+  await s.dispatch("preview");
+  await s.dispatch("start");
+  const { id } = s.ui.session;
+  const refs = slotRefs(f, id);
+  await act(s, "goto", { index: 1 });
+  await act(s, "field", { field: "answer", values: correctFor(f, refs[1]) });
+  // Retém só a entrega do GET que vem depois do patch de Verificar; o servidor já confirmou a verificação.
+  const get = f.server.learning.get;
+  const mutate = f.server.learning.mutate;
+  let armed = false, release, reached;
+  const held = new Promise((resolve) => { release = resolve; });
+  const atGet = new Promise((resolve) => { reached = resolve; });
+  f.server.learning.mutate = async (command) => {
+    const ack = await mutate(command);
+    if (command.data?.checked?.includes(2)) armed = true;
+    return ack;
+  };
+  f.server.learning.get = async (kind, recordId) => {
+    const reply = await get(kind, recordId);
+    if (armed) { armed = false; reached(); await held; }
+    return reply;
+  };
+  const checking = s.dispatch("check");
+  await atGet;
+  return { f, s, id, refs, checking, release };
+}
+
+test("leitura atrasada de Verificar não volta à questão anterior nem apaga a resposta confirmada depois", async () => {
+  const { f, s, id, refs, checking, release } = await studyWithHeldCheckRead();
+  const verified = f.server.records.get(id).version;
+  await act(s, "goto", { index: 2 });
+  await act(s, "field", { field: "answer", values: correctFor(f, refs[2]) });
+  assert.ok(f.server.records.get(id).version > verified);
+  assert.deepEqual([s.ui.session.index, s.ui.session.answers[3]], [2, correctFor(f, refs[2])]);
+  release();
+  await checking;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const data = f.server.records.get(id).data;
+  assert.deepEqual([data.index, data.answers[3], data.answers[2], data.checked], [2, correctFor(f, refs[2]), correctFor(f, refs[1]), [2]]);
+  assert.equal(s.ui.session.index, 2, "a posição mais recente continua na tela");
+  assert.deepEqual(s.ui.session.answers[3], correctFor(f, refs[2]), "a resposta confirmada depois continua projetada");
+  assert.deepEqual(s.ui.session.answers[2], correctFor(f, refs[1]));
+  assert.ok(s.ui.session.checked.includes(2));
+  assert.equal(s.ui.checks[2].correct, true, "o feedback é o da alternativa verificada");
+  assert.equal(s.ui.session.sync.status, "confirmed");
+  await act(s, "field", { field: "lang", value: "en" });
+  assert.deepEqual(f.server.records.get(id).data.answers[3], correctFor(f, refs[2]), "a gravação seguinte parte da revisão mais nova");
+});
+
+test("leitura atrasada de Verificar sem edição posterior ainda é adotada", async () => {
+  const { s, checking, release } = await studyWithHeldCheckRead();
+  release();
+  await checking;
+  assert.equal(s.ui.checks[2].correct, true);
+  assert.ok(s.ui.session.checked.includes(2));
+  assert.equal(s.ui.session.index, 1);
+});
+
+test("conflito: remoteSession mais antiga que a revisão confirmada é ignorada", async () => {
+  const { input, questions } = realQuestionFixture();
+  const server = createAdaptiveTestAdapter({ questions, now: () => asOf });
+  const adapter = server.bind(input);
+  const tab = controller(adapter);
+  await tab.dispatch("field", { field: "mode", value: "exam" });
+  await tab.dispatch("preview");
+  await tab.dispatch("start");
+  const { id } = tab.ui.session;
+  const old = await adapter.read(id);
+  await act(tab, "flag");
+  const stale = controller({ ...adapter, patch: async () => ({ status: "conflict", remoteSession: old }) });
+  await act(stale, "resume", { id });
+  const confirmedVersion = stale.ui.session.version;
+  await act(stale, "goto", { index: 1 });
+  assert.ok(old.version < confirmedVersion);
+  assert.deepEqual(stale.ui.session.flagged, [1], "a revisão antiga não apaga a marca confirmada");
+});
