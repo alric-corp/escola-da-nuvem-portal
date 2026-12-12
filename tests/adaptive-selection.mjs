@@ -787,3 +787,125 @@ test("conflito: prazo vencido encerra no prazo original e resposta atrasada de o
   assert.equal(a.ui.result.practicedAt, asOf + 90 * 60_000);
   assert.equal(f.server.records.get(id).data.status, "expired");
 });
+
+// ---- Reteste #176 (achados A–D da Codex OP 3 e da Codex OP 2) -------------------------------------------------------------
+const slotRefs = (f, id) => f.server.records.get(id).data.questionRefs;
+const correctFor = (f, ref) => f.questions.get(identity(ref)).correct.slice();
+const wrongFor = (f, ref) => f.questions.get(identity(ref)).options.map(({ id }) => id).filter((id) => !correctFor(f, ref).includes(id));
+
+test("A: uma aba troca a própria resposta confirmada, inclusive limpar e escolher a segunda opção, sem conflito", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[0];
+  const [first, second] = wrongFor(f, ref);
+  await act(a, "field", { field: "answer", values: [first] });
+  assert.equal(a.ui.session.sync.status, "confirmed");
+  await act(a, "field", { field: "answer", values: [second] });
+  assert.deepEqual(f.server.records.get(id).data.answers[1], [second]);
+  assert.equal(a.ui.session.sync.status, "confirmed");
+  await act(a, "field", { field: "answer", values: [first, second] });
+  assert.deepEqual([...f.server.records.get(id).data.answers[1]].sort(), [first, second].sort(), "a segunda seleção é publicada");
+  await act(a, "field", { field: "answer", values: [] });
+  assert.deepEqual(f.server.records.get(id).data.answers[1], [], "limpar a resposta é publicado");
+  assert.equal(a.ui.session.sync.status, "confirmed");
+  assert.equal(patches(f).length, 4);
+});
+
+test("A: após retomada, trocar a resposta confirmada em outra aba antes continua sendo edição própria", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[0];
+  const [first, second] = wrongFor(f, ref);
+  await act(a, "field", { field: "answer", values: [first] });
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(b, "field", { field: "answer", values: [second] });
+  assert.deepEqual(f.server.records.get(id).data.answers[1], [second]);
+  assert.equal(b.ui.session.sync.status, "confirmed");
+});
+
+test("B: concluir envia a intenção compatível pendente depois do 409 e o resultado conta essa resposta", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const refs = slotRefs(f, id);
+  await act(a, "goto", { index: 1 });
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "goto", { index: 3 });
+  await act(a, "field", { field: "answer", values: correctFor(f, refs[3]) });
+  await act(b, "field", { field: "answer", values: correctFor(f, refs[1]) });
+  assert.equal(b.ui.session.sync.status, "conflict");
+  await act(b, "finish");
+  await act(b, "finish-confirm");
+  assert.equal(b.ui.stage, "result");
+  assert.deepEqual([b.ui.result.correct, b.ui.result.omitted], [2, 8]);
+});
+
+test("B: concluir com divergência real no mesmo slot não encerra e não descarta a escolha local", async () => {
+  const f = await httpFixture();
+  const a = await startHttp(f);
+  const { id } = a.ui.session;
+  const ref = slotRefs(f, id)[0];
+  const b = controller(f.adapterFor(), f.now);
+  await act(b, "resume", { id });
+  await act(a, "field", { field: "answer", values: correctFor(f, ref) });
+  await act(b, "field", { field: "answer", values: [wrongFor(f, ref)[0]] });
+  await act(b, "finish");
+  await act(b, "finish-confirm");
+  assert.equal(b.ui.stage, "session");
+  assert.equal(f.server.records.get(id).data.status, "active");
+  assert.deepEqual(b.ui.session.answers[1], [wrongFor(f, ref)[0]]);
+  assert.match(b.ui.notice, /Nada foi concluído/);
+});
+
+test("C: verificar com divergência ou resposta de outra aba não mostra feedback de outra seleção", async () => {
+  // Modo prática (sem prazo), onde a checagem existe.
+  const study = await httpFixture();
+  const s = controller(study.adapterFor(), study.now);
+  await s.load();
+  await s.dispatch("preview");
+  await s.dispatch("start");
+  const sid = s.ui.session.id;
+  const ref = slotRefs(study, sid)[0];
+  const other = controller(study.adapterFor(), study.now);
+  await act(other, "resume", { id: sid });
+  await act(s, "field", { field: "answer", values: correctFor(study, ref) });
+  await act(other, "field", { field: "answer", values: [wrongFor(study, ref)[0]] });
+  await act(other, "check");
+  assert.equal(other.ui.checks[1], undefined, "sem feedback para a resposta divergente");
+  assert.deepEqual(study.server.records.get(sid).data.checked, []);
+  // Na própria aba, a checagem vale para a resposta vista e confirmada.
+  await act(s, "check");
+  assert.equal(s.ui.checks[1].correct, true);
+  assert.deepEqual(study.server.records.get(sid).data.checked, [1]);
+});
+
+test("D: asset sem `multi` booleano não vira escolha única; a questão fica indisponível", async () => {
+  const f = await httpFixture();
+  const tab = await startHttp(f);
+  const { id } = tab.ui.session;
+  // Reemite os assets sem `multi`, com hashes e manifesto coerentes: só a cardinalidade falta.
+  const { data } = f.server.records.get(id);
+  for (const slot of data.questionRefs) {
+    const url = `/releases/${releaseId}/learning-editorial/v1/${slot.editorialAsset.sha256}.json`;
+    const parsed = JSON.parse(f.server.assets.get(url));
+    delete parsed.multi;
+    const body = JSON.stringify(parsed);
+    slot.editorialAsset = { releaseId, sha256: createHash("sha256").update(body).digest("hex") };
+    f.server.assets.set(`/releases/${releaseId}/learning-editorial/v1/${slot.editorialAsset.sha256}.json`, body);
+  }
+  data.manifestHash = await adaptiveManifestHash({ ...data, slots: data.questionRefs });
+  const reopened = controller(f.adapterFor(), f.now);
+  await act(reopened, "resume", { id });
+  assert.equal(reopened.ui.session.assetState, "unavailable");
+  // Com `multi` no asset, questões de múltipla resposta aparecem com caixas de seleção.
+  const g = await httpFixture();
+  const tab2 = await startHttp(g);
+  const multiSlot = slotRefs(g, tab2.ui.session.id).findIndex((ref) => g.questions.get(identity(ref)).correct.length > 1);
+  if (multiSlot >= 0) assert.equal(tab2.ui.session.slots[multiSlot].multi, true);
+  assert.ok(tab2.ui.session.slots.every((slot, index) =>
+    slot.multi === (g.questions.get(identity(slotRefs(g, tab2.ui.session.id)[index])).correct.length > 1)));
+});

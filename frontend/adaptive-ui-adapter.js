@@ -94,7 +94,8 @@ export function createHttpAdapter({
     const question = JSON.parse(new TextDecoder().decode(bytes));
     const fields = ["sourceExamId", "bankVersion", "questionId", "editorialRevision"];
     const options = new Map((question.options ?? []).map((option) => [option.id, option]));
-    if (!fields.every((field) => question[field] === slot[field]) || options.size !== slot.optionOrder.length ||
+    // Sem `multi` booleano a cardinalidade é desconhecida: não se infere escolha única.
+    if (typeof question.multi !== "boolean" || !fields.every((field) => question[field] === slot[field]) || options.size !== slot.optionOrder.length ||
         !slot.optionOrder.every((id) => options.has(id))) return null;
     return { question, options };
   }
@@ -108,7 +109,7 @@ export function createHttpAdapter({
       const asset = intact ? assets[index] : null;
       return {
         slot: slot.slot, theme: slot.creditedTheme ?? "",
-        // shortcut: o servidor não informa quantas alternativas corretas há; o asset precisa trazer `multi` para exibir caixas de seleção.
+        // O servidor não informa a cardinalidade; ela vem do asset editorial (`multi`), exigido em verifiedAsset.
         multi: Boolean(asset?.question.multi),
         stem: asset?.question.stem ?? { pt: "", en: "" },
         options: slot.optionOrder.map((id) => ({ id, pt: asset?.options.get(id).pt ?? "", en: asset?.options.get(id).en ?? asset?.options.get(id).pt ?? "" })),
@@ -216,11 +217,22 @@ export function createHttpAdapter({
       }
     },
 
-    async check(id, slot) {
+    // `expected.answer` é a resposta que a pessoa vê. Se o servidor tiver outra no slot, não há feedback (stale).
+    async check(id, slot, expected) {
+      const sameAnswer = (a = [], b = []) => [...a].sort().join() === [...b].sort().join();
       const rec = await record(id);
+      // Outra versão com a mesma resposta no slot não muda o feedback; a gravação abaixo usa CAS na versão lida.
+      if (expected && !sameAnswer(rec.data.answers[slot], expected.answer)) {
+        return { slot, correct: null, stale: true, session: progress(rec) };
+      }
       const checked = [...new Set([...rec.data.checked, slot])];
-      await learning.mutate(mutation(id, "patch", rec.version, { checked }), options);
+      try { await learning.mutate(mutation(id, "patch", rec.version, { checked }), options); }
+      catch (error) {
+        if (error?.code !== "version_conflict") throw error;
+        return { slot, correct: null, stale: true, session: progress(await record(id)) };
+      }
       const after = await record(id);
+      if (expected && !sameAnswer(after.data.answers[slot], expected.answer)) return { slot, correct: null, stale: true, session: progress(after) };
       return { slot, correct: after.data.checks?.[slot]?.correct ?? null, session: progress(after) };
     },
 

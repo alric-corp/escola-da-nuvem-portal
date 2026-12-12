@@ -3,7 +3,7 @@
 // sincronização são do adapter (adaptive-ui-adapter.js). Sem adapter registrado e sem fixture de desenvolvimento, nada é exibido.
 import { adaptivePanel } from "./adaptive-ui-view.js";
 import { isAdapter } from "./adaptive-ui-adapter.js";
-import { clock, defaultForm, remaining, timeLimitFor, validForm } from "./adaptive-ui-model.js";
+import { clock, defaultForm, remaining, timeLimitFor, unanswered, validForm } from "./adaptive-ui-model.js";
 
 const stageTitle = "adaptive-v2-stage-title";
 const messages = {
@@ -15,6 +15,8 @@ const messages = {
   preview: "Não foi possível montar a prévia agora. Isso não indica desempenho. Tente novamente.",
   read: "Não foi possível abrir este treino agora. Tente novamente.",
   finish: "Não foi possível concluir agora. Suas respostas confirmadas foram mantidas. Tente novamente.",
+  unconfirmed_changes: "Há respostas desta aba ainda não confirmadas ou em conflito. Nada foi concluído. Reabra o treino para ver o estado confirmado.",
+  changed: "As respostas confirmadas mudaram em outra aba. Confira a questão antes de continuar.",
   expired: "O tempo do exame terminou. Estas são as respostas confirmadas até o prazo.",
 };
 
@@ -58,7 +60,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
     checked: [...(s.checked ?? [])], index: s.index, lang: s.lang });
 
   function stateOf(session) {
-    if (!states.has(session)) states.set(session, { confirmed: confirmedOf(session), intent: { answers: {}, flags: {}, checked: [] }, blocked: false });
+    if (!states.has(session)) states.set(session, { confirmed: confirmedOf(session), intent: { answers: {}, seen: {}, flags: {}, checked: [] }, blocked: false });
     return states.get(session);
   }
 
@@ -72,16 +74,19 @@ export function createController({ adapter, certificationId, now = () => Date.no
     });
   }
 
-  // Slots em que a intenção local difere de uma resposta já confirmada.
-  const divergent = ({ confirmed, intent }) => Object.keys(intent.answers)
-    .filter((slot) => confirmed.answers[slot]?.length && !same(confirmed.answers[slot], intent.answers[slot]));
+  // Divergência real: o slot mudou no servidor para um valor diferente do que esta aba viu ao editar (`seen`) e da intenção.
+  // Uma troca ordinária da própria resposta (inclusive limpar ou trocar a alternativa) parte do confirmado visto e é publicada.
+  const divergent = ({ confirmed, intent }) => Object.keys(intent.answers).filter((slot) => {
+    const current = confirmed.answers[slot] ?? [];
+    return !same(current, intent.answers[slot]) && !same(current, intent.seen[slot] ?? []);
+  });
 
   // Adota o estado confirmado e descarta da intenção o que ele já contém.
   function adopt(st, remote) {
     st.confirmed = confirmedOf(remote);
     const { intent, confirmed } = st;
     for (const slot of Object.keys(intent.answers)) {
-      if (same(confirmed.answers[slot] ?? [], intent.answers[slot])) delete intent.answers[slot];
+      if (same(confirmed.answers[slot] ?? [], intent.answers[slot])) { delete intent.answers[slot]; delete intent.seen[slot]; }
     }
     for (const [slot, on] of Object.entries(intent.flags)) if (confirmed.flagged.includes(Number(slot)) === on) delete intent.flags[slot];
     intent.checked = intent.checked.filter((slot) => !confirmed.checked.includes(slot));
@@ -101,6 +106,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
       index: intent.index ?? confirmed.index, lang: intent.lang ?? confirmed.lang };
   }
 
+  const confirmedProgress = ({ confirmed: { answers, flagged, checked, index, lang } }) => ({ answers, flagged, checked, index, lang });
+
   const pendingCount = (st) => Object.keys(st.intent.answers).length + Object.keys(st.intent.flags).length + st.intent.checked.length +
     Number("index" in st.intent) + Number("lang" in st.intent);
 
@@ -118,6 +125,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
     // Sem a leitura canônica depois de um conflito não há versão confiável: nenhuma gravação até reabrir o treino.
     if (st.blocked) return settle(session, st, "conflict");
     const sent = outgoing(st);
+    // Só a divergência ficou pendente: nada a publicar, e uma gravação vazia só avançaria a versão.
+    if (JSON.stringify(sent) === JSON.stringify(confirmedProgress(st))) return settle(session, st, "confirmed");
     let reply;
     try { reply = await adapter.patch(session.id, sent, st.confirmed.version); }
     catch { return settle(session, st, "unavailable"); }
@@ -137,7 +146,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
       const sentIntent = st.intent;
       st.confirmed = confirmedOf({ ...sent, version });
       // Só sai da intenção o que foi enviado; uma edição feita durante a gravação continua pendente.
-      for (const slot of Object.keys(sentIntent.answers)) if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) delete sentIntent.answers[slot];
+      for (const slot of Object.keys(sentIntent.answers)) if (same(sent.answers[slot] ?? [], sentIntent.answers[slot])) { delete sentIntent.answers[slot]; delete sentIntent.seen[slot]; }
       for (const [slot, on] of Object.entries(sentIntent.flags)) if (sent.flagged.includes(Number(slot)) === on) delete sentIntent.flags[slot];
       sentIntent.checked = sentIntent.checked.filter((slot) => !sent.checked.includes(slot));
       if (sentIntent.index === sent.index) delete sentIntent.index;
@@ -200,11 +209,23 @@ export function createController({ adapter, certificationId, now = () => Date.no
     } catch { set({ busy: null, notice: messages.unavailable, focus: "adaptive-v2-start" }); }
   }
 
+  // Envia a intenção compatível que ainda estiver pendente e informa se algo continua sem confirmação.
+  async function confirmIntent(session) {
+    await queue;
+    const st = stateOf(session);
+    if (!st.blocked && pendingCount(st)) { queue = queue.then(() => flush(session)); await queue; }
+    return ui.session?.id === session.id && !st.blocked && !divergent(st).length && !pendingCount(st);
+  }
+
   async function finish() {
-    const id = ui.session.id;
+    const session = ui.session;
+    const id = session.id;
     set({ busy: "finish" });
     try {
-      await queue;
+      // A confirmação vale para o que a pessoa viu. Se a reconciliação mudar as respostas, ela confirma de novo.
+      const seen = unanswered(session);
+      if (!(await confirmIntent(session))) return set({ busy: null, confirmFinish: false, notice: messages.unconfirmed_changes, focus: "adaptive-v2-finish" });
+      if (unanswered(session) !== seen) return set({ busy: null, confirmFinish: true, notice: messages.changed, focus: "adaptive-v2-confirm-title" });
       const reply = await adapter.finalize(id);
       if (reply.status !== "completed") return set({ busy: null, confirmFinish: false, notice: messages.finish, focus: "adaptive-v2-finish" });
       await showResult(reply.result);
@@ -230,7 +251,10 @@ export function createController({ adapter, certificationId, now = () => Date.no
         else if (field === "minutes") ui.form.minutes = Number(value);
         else if (field === "lang" && session) { intentOf(session).lang = value === "en" ? "en" : "pt"; save(); }
         else if (field === "answer" && session && !session.terminal && session.assetState !== "unavailable") {
-          intentOf(session).answers[session.slots[session.index].slot] = payload.values;
+          const { intent, confirmed } = stateOf(session);
+          const slot = session.slots[session.index].slot;
+          intent.seen[slot] ??= confirmed.answers[slot] ?? [];
+          intent.answers[slot] = payload.values;
           save();
         }
         return set({});
@@ -256,9 +280,17 @@ export function createController({ adapter, certificationId, now = () => Date.no
       case "check": {
         const slot = session.slots[session.index].slot;
         try {
-          await queue; // as respostas pendentes seguem antes da checagem
-          const reply = await adapter.check(session.id, slot);
+          // O feedback só vale para a resposta que a pessoa vê e que o servidor confirmou, na mesma versão.
+          if (!(await confirmIntent(session)) || ui.session?.id !== session.id || !session.answers[slot]?.length) {
+            return set({ notice: messages.unconfirmed_changes, focus: "adaptive-v2-check" });
+          }
           const st = stateOf(session);
+          const reply = await adapter.check(session.id, slot, { version: st.confirmed.version, answer: session.answers[slot] });
+          if (reply.stale) {
+            if (reply.session) adopt(st, reply.session);
+            project(session);
+            return set({ notice: messages.changed, focus: "adaptive-v2-check" });
+          }
           if (reply.session) adopt(st, reply.session);
           else if (!session.checked.includes(slot)) st.intent.checked.push(slot);
           project(session);
