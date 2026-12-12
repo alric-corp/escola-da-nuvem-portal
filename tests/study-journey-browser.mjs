@@ -473,7 +473,10 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   await menu.getByRole("button", { name: "Flashcards", exact: true }).click();
   await page.getByRole("heading", { name: "Flashcards AWS", exact: true }).waitFor();
   assert.match(page.url(), /biblioteca=clf-c02(?:%2F|\/)flashcards/);
-  assert.equal(await menu.getByRole("button", { name: "Flashcards", exact: true }).getAttribute("aria-current"), "page");
+  // #164: na Biblioteca, a barra inferior abre o menu contextual, que marca Flashcards como a área atual.
+  await page.getByRole("button", { name: /Menu da Biblioteca/ }).click();
+  const area = page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Flashcards", exact: true });
+  assert.equal(await area.getAttribute("aria-current"), "page");
 });
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {

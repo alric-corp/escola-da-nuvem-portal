@@ -184,7 +184,8 @@ async function choosePracticeAnswer(page, answers) {
 test("Revisão diária é finita e avaliações explícitas programam os intervalos exibidos", async (t) => {
   const { page, requests } = await open(t, { height: 900 });
   await page.goto(libraryUrl("clf-c02"));
-  const flashcards = page.getByRole("link", { name: "Flashcards", exact: true });
+  // #164: a barra lateral também mostra Flashcards; o teste segue pela navegação de áreas da página.
+  const flashcards = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Flashcards", exact: true });
   await flashcards.waitFor();
   assert.equal(requests.includes(release + "data/aws-flashcards/deck.json"), false);
   await flashcards.click();
