@@ -86,8 +86,14 @@ export const encryptionMethods = [
     key: "Uma chave KMS gerenciada pela AWS (aws/s3) ou gerenciada pelo cliente. Na chave gerenciada pelo cliente, ele controla a política, a rotação e quem pode usá-la.",
     layers: 1,
     layersText: "Uma camada de criptografia dos dados. A chave KMS protege a chave de dados (criptografia por envelope), o que não é uma segunda camada sobre o objeto.",
-    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra", "AWS KMS"],
-    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3", "service:services/kms"],
+    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra"],
+    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
+    // O objeto termina no S3. O KMS fica fora do percurso: só gera e protege a chave de dados que o S3 usa.
+    keyService: {
+      label: "AWS KMS",
+      visual: "services/kms",
+      text: "Gera a chave de dados que o S3 usa e protege a cópia cifrada dela. O objeto não passa pelo KMS.",
+    },
     steps: [
       "O S3 pede ao KMS uma chave de dados para o objeto.",
       "O S3 cifra o objeto com a chave de dados e guarda junto dele a cópia cifrada dessa chave.",
@@ -129,8 +135,13 @@ export const encryptionMethods = [
     key: "Primeira camada: uma chave de dados exclusiva gerada pelo AWS KMS. Segunda camada: uma chave AES-256 separada, gerenciada pelo S3.",
     layers: 2,
     layersText: "Duas camadas reais: o dado já cifrado é cifrado de novo com uma chave independente.",
-    nodes: ["Aplicação", "HTTPS (TLS)", "1ª camada · AWS KMS", "2ª camada · Amazon S3"],
-    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/kms", "service:services/s3"],
+    nodes: ["Aplicação", "HTTPS (TLS)", "Amazon S3 cifra duas vezes"],
+    visual: ["system:pictogram/app", "action:pictogram/lock", "service:services/s3"],
+    keyService: {
+      label: "AWS KMS",
+      visual: "services/kms",
+      text: "Gera a chave de dados da 1ª camada e protege a cópia cifrada dela. A 2ª camada usa uma chave separada, gerenciada pelo S3. O objeto não passa pelo KMS.",
+    },
     steps: [
       "O S3 cifra o objeto com uma chave de dados exclusiva gerada pelo KMS.",
       "O S3 cifra de novo o resultado com uma segunda chave, separada e gerenciada por ele.",

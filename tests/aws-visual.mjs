@@ -462,6 +462,36 @@ test("#108 corretivo residual: o cenário DSSE-KMS exige as duas camadas aplicad
   assert.match(items[5].explanation, /habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções/);
 });
 
+test("#108 corretivo residual: o percurso do objeto termina no S3 e o KMS fica fora dele, só como serviço de chaves", async () => {
+  const { encryptionMethods } = await import("../frontend/data/aws-library/visual/encryption-methods.js");
+  const { encryptionExplorer } = await import("../frontend/aws-encryption-explorer.js");
+  const html = encryptionExplorer();
+  for (const method of encryptionMethods) {
+    // Percurso: nenhum nó nem ícone do KMS; o último nó é o S3, com o ícone do S3.
+    assert.equal(method.nodes.length, method.visual.length, method.id);
+    assert.ok(method.nodes.every((node) => !/KMS/.test(node)), `${method.id}: nó do KMS no percurso`);
+    assert.ok(method.visual.every((ref) => !/kms/.test(ref)), `${method.id}: ícone do KMS no percurso`);
+    assert.match(method.nodes.at(-1), /^Amazon S3/, method.id);
+    assert.equal(method.visual.at(-1), "service:services/s3", method.id);
+    // Quem cifra no percurso é coerente com o campo "Quem cifra".
+    assert.equal(/cifra/.test(method.nodes.at(-1)), /^Amazon S3/.test(method.encrypts), method.id);
+    const panel = html.match(new RegExp(`<section class="aws-crypto-panel" data-method="${method.id}"[\\s\\S]*?</section>`))[0];
+    const path = panel.match(/<ol class="aws-library-flow[^"]*"[\s\S]*?<\/ol>/)[0];
+    assert.doesNotMatch(path, /KMS|kms/, `${method.id}: KMS dentro do percurso renderizado`);
+    const kms = /KMS/.test(method.label);
+    assert.equal(Boolean(method.keyService), kms, method.id);
+    if (!kms) continue;
+    assert.equal(method.keyService.visual, "services/kms");
+    assert.match(method.keyService.text, /O objeto não passa pelo KMS/);
+    // O quadro do KMS vem depois do percurso, fora da lista de nós.
+    const aside = panel.indexOf('<aside class="aws-crypto-key"');
+    assert.ok(aside > panel.indexOf(path) + path.length, `${method.id}: quadro do KMS fora do percurso`);
+    assert.match(panel.slice(aside), /fora do percurso do objeto/);
+  }
+  assert.match(encryptionMethods.find(({ id }) => id === "dsse-kms").nodes.at(-1), /duas vezes/);
+  assert.match(encryptionMethods.find(({ id }) => id === "dsse-kms").keyService.text, /1ª camada.*2ª camada usa uma chave separada, gerenciada pelo S3/);
+});
+
 test("#108: f:criptografia ganha a exploração e os cenários sem revelar respostas; o conteúdo anterior e os 7 Rs ficam intactos", async () => {
   const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
   const { getFundamental } = await import("../frontend/data/aws-library/clf-c02/fundamentals/index.js");
