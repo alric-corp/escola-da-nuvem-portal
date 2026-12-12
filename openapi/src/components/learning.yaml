@@ -1,6 +1,10 @@
 LearningKind:
   type: string
   enum: [attempt, flashcard, favorite, reading, journey]
+LearningReadKind:
+  type: string
+  description: Tipos legíveis por GET. prescription é somente leitura para a conta e só existe com id current.
+  enum: [attempt, flashcard, favorite, reading, journey, prescription]
 LearningId:
   type: string
   pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$'
@@ -149,7 +153,7 @@ LearningRecord:
       additionalProperties: false
       required: [kind, id, version, updatedAt, data]
       properties:
-        kind: { $ref: '#/LearningKind' }
+        kind: { $ref: '#/LearningReadKind' }
         id: { $ref: '#/LearningId' }
         version: { $ref: '#/LearningVersion' }
         updatedAt: { $ref: '#/LearningTime' }
@@ -177,6 +181,10 @@ LearningRecord:
             kind: { type: string, enum: [journey] }
             id: { type: string, enum: [study-goals] }
             data: { $ref: '#/LearningStudyGoals' }
+        - properties:
+            kind: { type: string, enum: [prescription] }
+            id: { type: string, enum: [current] }
+            data: { $ref: '#/LearningPrescriptionPlan' }
 LearningSingle:
   type: object
   additionalProperties: false
@@ -462,3 +470,72 @@ LearningAttemptResult:
           correct: { type: integer, minimum: 0, maximum: 65 }
           percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
     wrongIds: { $ref: '#/LearningQuestions' }
+LearningPrescriptionStep:
+  type: object
+  additionalProperties: false
+  required: [kind, ref, gap]
+  properties:
+    kind: { type: string, enum: [read, compare, flashcards, challenge, training] }
+    ref: { type: string, nullable: true, maxLength: 160 }
+    gap:
+      type: object
+      nullable: true
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, enum: [no-challenge, no-theme-filter, no-reference] }
+LearningPrescriptionTopic:
+  type: object
+  additionalProperties: false
+  required: [topicId, title, reason, estimateMinutes, steps]
+  properties:
+    topicId: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }
+    title: { type: string, minLength: 1, maxLength: 80 }
+    reason: { type: string, minLength: 1, maxLength: 280 }
+    estimateMinutes: { type: integer, minimum: 1, maximum: 240 }
+    steps:
+      type: array
+      minItems: 1
+      maxItems: 8
+      items: { $ref: '#/LearningPrescriptionStep' }
+LearningPrescriptionPlan:
+  type: object
+  description: Plano pedagógico sem identidade. topics vazio indica revogação.
+  additionalProperties: false
+  required: [schemaVersion, certification, planId, revision, topics]
+  properties:
+    schemaVersion: { type: integer, enum: [1] }
+    certification: { type: string, enum: [clf-c02] }
+    planId: { type: string, pattern: '^plan-[a-z0-9-]{1,48}$' }
+    revision: { type: integer, minimum: 1, maximum: 2147483647 }
+    topics:
+      type: array
+      maxItems: 12
+      items: { $ref: '#/LearningPrescriptionTopic' }
+LearningPrescriptionCommand:
+  type: object
+  additionalProperties: false
+  required: [operationId, studentSub, expectedVersion, plan]
+  properties:
+    operationId: { $ref: '#/LearningOperationId' }
+    studentSub:
+      type: string
+      description: Subject Cognito do aluno, informado pelo Owner. Nunca derivado de e-mail.
+      pattern: '^[a-zA-Z0-9-]{1,128}$'
+    expectedVersion:
+      type: integer
+      description: Versão atual da prescrição do aluno (0 para criar). plan.revision é expectedVersion + 1.
+      minimum: 0
+      maximum: 9007199254740990
+    plan: { $ref: '#/LearningPrescriptionPlan' }
+LearningPrescriptionAck:
+  type: object
+  additionalProperties: false
+  required: [operationId, kind, id, version, updatedAt, outcome]
+  properties:
+    operationId: { $ref: '#/LearningOperationId' }
+    kind: { type: string, enum: [prescription] }
+    id: { type: string, enum: [current] }
+    version: { $ref: '#/LearningVersion' }
+    updatedAt: { $ref: '#/LearningTime' }
+    outcome: { type: string, enum: [applied] }

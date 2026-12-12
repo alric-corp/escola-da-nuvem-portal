@@ -1718,12 +1718,72 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+  /learning/clf-c02/prescriptions:
+    post:
+      operationId: prescribeLearningRecovery
+      summary: Gravar a prescrição pedagógica de um aluno (somente grupo admin)
+      description: |
+        Somente o grupo Cognito admin grava, e nunca para o próprio sub. O sub do aluno vem do Owner. A gravação exige o controle operacional de prescrições habilitado (ausente nega). A revisão é expectedVersion + 1. Revogar é gravar nova revisão com topics vazio. O recibo fica fora da partição do aluno. A resposta não contém sub nem autor. O aluno lê a prescrição por GET /learning/clf-c02/progress com kind prescription e id current.
+      tags:
+        - learning
+      security:
+        - PortalJwt: []
+      x-portal-authorization-scopes:
+        - portal/access
+      x-portal-integration: learning
+      x-portal-backend-operation: learning.write_prescription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningPrescriptionCommand'
+      responses:
+        '200':
+          description: Recibo persistido, inclusive para replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPrescriptionAck'
+        '400':
+          $ref: '#/components/responses/InvalidLearningRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            Sem o grupo admin (forbidden), prescrição para o próprio sub (self_prescription_denied) ou controle de prescrições desabilitado ou ausente (prescriptions_disabled).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '409':
+          description: version_conflict (inclui currentVersion) ou operation_id_reused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '413':
+          description: Corpo acima do limite de 32768 bytes após decodificação.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/LearningFailure'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/LearningWriteRetry'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /learning/clf-c02/progress:
     get:
       operationId: readLearningProgress
       summary: Consultar o progresso CLF-C02 da conta autenticada
       description: |
-        Consultas usam a partição do sub autenticado. Com id, retorna o registro individual. Sem id, lista registros de um tipo em ordem de chave. Inclui remoções sincronizáveis. O cursor é posicional e não representa um snapshot ou um feed de alterações.
+        Consultas usam a partição do sub autenticado. Com id, retorna o registro individual. Sem id, lista registros de um tipo em ordem de chave. O tipo prescription é somente leitura, exige id current e não aceita listagem nem paginação. Inclui remoções sincronizáveis. O cursor é posicional e não representa um snapshot ou um feed de alterações.
       tags:
         - learning
       security:
@@ -1737,7 +1797,7 @@ paths:
           name: kind
           required: true
           schema:
-            $ref: '#/components/schemas/LearningKind'
+            $ref: '#/components/schemas/LearningReadKind'
         - in: query
           name: id
           description: Chave do registro. Mutuamente exclusiva com limit e cursor.
@@ -2047,12 +2107,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/LearningError'
-    LearningRetry:
-      description: Persistência temporariamente indisponível. Reenvie a mesma operação.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/LearningError'
     LearningWriteRetry:
       description: |
         Gravações temporariamente pausadas ou controle alterado durante a operação (learning_writes_paused), ou falha transitória de persistência (storage_unavailable). A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando.
@@ -2069,6 +2123,12 @@ components:
                 enum:
                   - learning_writes_paused
                   - storage_unavailable
+    LearningRetry:
+      description: Persistência temporariamente indisponível. Reenvie a mesma operação.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LearningError'
   schemas:
     ErrorResponse:
       type: object
@@ -3182,17 +3242,127 @@ components:
               - canvasEngagement
             properties:
               canvasEngagement: {}
-    LearningKind:
+    LearningOperationId:
       type: string
-      enum:
-        - attempt
-        - flashcard
-        - favorite
-        - reading
-        - journey
-    LearningId:
-      type: string
-      pattern: ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$
+      description: UUID v4 ou v5 canônico, em minúsculas. Persistir antes do primeiro envio.
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    LearningPrescriptionStep:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - ref
+        - gap
+      properties:
+        kind:
+          type: string
+          enum:
+            - read
+            - compare
+            - flashcards
+            - challenge
+            - training
+        ref:
+          type: string
+          nullable: true
+          maxLength: 160
+        gap:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required:
+            - code
+          properties:
+            code:
+              type: string
+              enum:
+                - no-challenge
+                - no-theme-filter
+                - no-reference
+    LearningPrescriptionTopic:
+      type: object
+      additionalProperties: false
+      required:
+        - topicId
+        - title
+        - reason
+        - estimateMinutes
+        - steps
+      properties:
+        topicId:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        estimateMinutes:
+          type: integer
+          minimum: 1
+          maximum: 240
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/LearningPrescriptionStep'
+    LearningPrescriptionPlan:
+      type: object
+      description: Plano pedagógico sem identidade. topics vazio indica revogação.
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - certification
+        - planId
+        - revision
+        - topics
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        certification:
+          type: string
+          enum:
+            - clf-c02
+        planId:
+          type: string
+          pattern: ^plan-[a-z0-9-]{1,48}$
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        topics:
+          type: array
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/LearningPrescriptionTopic'
+    LearningPrescriptionCommand:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - studentSub
+        - expectedVersion
+        - plan
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LearningOperationId'
+        studentSub:
+          type: string
+          description: Subject Cognito do aluno, informado pelo Owner. Nunca derivado de e-mail.
+          pattern: ^[a-zA-Z0-9-]{1,128}$
+        expectedVersion:
+          type: integer
+          description: Versão atual da prescrição do aluno (0 para criar). plan.revision é expectedVersion + 1.
+          minimum: 0
+          maximum: 9007199254740990
+        plan:
+          $ref: '#/components/schemas/LearningPrescriptionPlan'
     LearningVersion:
       type: integer
       minimum: 1
@@ -3201,6 +3371,62 @@ components:
       type: integer
       minimum: 1
       maximum: 8640000000000000
+    LearningPrescriptionAck:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - kind
+        - id
+        - version
+        - updatedAt
+        - outcome
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LearningOperationId'
+        kind:
+          type: string
+          enum:
+            - prescription
+        id:
+          type: string
+          enum:
+            - current
+        version:
+          $ref: '#/components/schemas/LearningVersion'
+        updatedAt:
+          $ref: '#/components/schemas/LearningTime'
+        outcome:
+          type: string
+          enum:
+            - applied
+    LearningExpectedVersion:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    LearningError:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        currentVersion:
+          $ref: '#/components/schemas/LearningExpectedVersion'
+    LearningReadKind:
+      type: string
+      description: Tipos legíveis por GET. prescription é somente leitura para a conta e só existe com id current.
+      enum:
+        - attempt
+        - flashcard
+        - favorite
+        - reading
+        - journey
+        - prescription
+    LearningId:
+      type: string
+      pattern: ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$
     LearningExamVersion:
       type: string
       description: ID publicado no catálogo imutável de bancos CLF-C02.
@@ -3548,7 +3774,7 @@ components:
             - data
           properties:
             kind:
-              $ref: '#/components/schemas/LearningKind'
+              $ref: '#/components/schemas/LearningReadKind'
             id:
               $ref: '#/components/schemas/LearningId'
             version:
@@ -3611,6 +3837,17 @@ components:
                     - study-goals
                 data:
                   $ref: '#/components/schemas/LearningStudyGoals'
+            - properties:
+                kind:
+                  type: string
+                  enum:
+                    - prescription
+                id:
+                  type: string
+                  enum:
+                    - current
+                data:
+                  $ref: '#/components/schemas/LearningPrescriptionPlan'
     LearningSingle:
       type: object
       additionalProperties: false
@@ -3641,24 +3878,14 @@ components:
           maxLength: 144
         serverTime:
           $ref: '#/components/schemas/LearningTime'
-    LearningExpectedVersion:
-      type: integer
-      minimum: 0
-      maximum: 9007199254740991
-    LearningError:
-      type: object
-      additionalProperties: false
-      required:
-        - error
-      properties:
-        error:
-          type: string
-        currentVersion:
-          $ref: '#/components/schemas/LearningExpectedVersion'
-    LearningOperationId:
+    LearningKind:
       type: string
-      description: UUID v4 ou v5 canônico, em minúsculas. Persistir antes do primeiro envio.
-      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      enum:
+        - attempt
+        - flashcard
+        - favorite
+        - reading
+        - journey
     LearningZero:
       type: integer
       enum:

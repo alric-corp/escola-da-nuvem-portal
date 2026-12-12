@@ -1,3 +1,4 @@
+import { learning } from "../api.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
@@ -7,10 +8,13 @@ import { studyJourneyCertification as certificationId } from "../study-journey-n
 import { isStudyPracticeStorageKey, studyPracticeModels } from "./practice.js";
 
 const defaults = { mode: "all", type: "all", difficulty: "all", days: 0 };
+// #165: a fonte da trilha é opcional. Se o módulo ou o contrato faltarem, a Jornada abre sem a trilha.
 const reader = { load: async () => {
-  const [page, storage] = await Promise.all([import("../pages/study-journey.js"), import("../study-journey-storage.js")]);
-  return { ...page, ...storage };
+  const [page, storage, source, contract] = await Promise.all([import("../pages/study-journey.js"), import("../study-journey-storage.js"),
+    import("../recovery-source.js").catch(() => null), import("../recovery-contract.js").catch(() => null)]);
+  return { ...page, ...storage, source, contract };
 } };
+let recovery;
 const panel = { load: async () => {
   const [data, resources] = await Promise.all([import("../study-journey.js"), import("../study-journey-resources.js")]);
   return { ...data, ...resources };
@@ -65,6 +69,8 @@ function context() {
 }
 
 export function reset() {
+  recovery?.reset();
+  errorNote = null;
   account = null;
   adaptive.module?.reset();
 }
@@ -192,7 +198,10 @@ export function content() {
     ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now })
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
+  current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
+    ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
     goalsExpanded: $("#study-journey-edit-goals")?.open,
@@ -204,6 +213,35 @@ export function content() {
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     adaptive: Boolean(adaptiveFixture && adaptive.module),
   });
+}
+
+function recoverySource() {
+  const { source, contract } = reader.module ?? {};
+  if (!source || !contract) return null;
+  recovery ??= source.createRecoverySource({ get: learning.get, validate: contract.validateRecoveryPlan, onChange: () => refresh() });
+  return recovery;
+}
+
+// Uma leitura por montagem: só com a Jornada visível e conta com sincronização (a mesma que a Jornada já usa).
+function syncRecovery() {
+  const current = active() && context();
+  const source = recoverySource();
+  const ready = Boolean(current?.sync && state.me.userId);
+  // Nenhum passo antes do histórico de tentativas confirmado: pendente mostra só o carregando, falha segue sem recomendações.
+  const attempts = !current?.sync ? "pending" : current.sync.hasLoaded("attempt") ? "ready"
+    : ["unavailable", "offline"].includes(current.sync.status()) ? "failed" : "pending";
+  if (source) source.sync({ owner: ready ? state.me.userId : null, active: ready, examActive: current?.examActive, history: attempts });
+  keepRecoveryErrorNote(current);
+}
+
+// A linha de erro é um role="status": se a página for redesenhada com o mesmo erro, reaproveita o nó já anunciado
+// (um nó novo seria lido de novo). Some quando o estado deixa de ser erro.
+let errorNote = null;
+function keepRecoveryErrorNote(current) {
+  const note = current && $("[data-recovery-error]");
+  if (!note) { errorNote = null; return; }
+  if (errorNote && errorNote !== note) note.replaceWith(errorNote);
+  else errorNote = note;
 }
 
 function readingSlot() {
@@ -229,6 +267,7 @@ function paintReading(slot, current) {
 
 export function syncDom() {
   restoreAttentionFocus();
+  syncRecovery();
   if (active() && adaptive.module && context()) {
     adaptive.module.mount($("[data-adaptive-slot]"), { owner: account.owner, certificationId, fixture: adaptiveFixture });
   }
