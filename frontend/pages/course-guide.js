@@ -6,7 +6,7 @@ import { e, heading, icon } from "../ui.js";
 // do curso só lê state, ui e o conteúdo; a rota canônica dos Simulados vai escrita aqui, e o portal a trata como
 // navegação interna (data-practice-route). tests/cert-guide-browser.mjs confere que ela abre o guia.
 const certificationGuideRoute = "clf-c02/guia-da-certificacao";
-const certificationGuideLink = () => state.studentView ? "" : `<p class="small cg-certification-guide"><a class="text-link" href="./?simulados=${encodeURIComponent(certificationGuideRoute)}" data-practice-route="${certificationGuideRoute}">Guia da certificação CLF-C02: prova, agendamento e o dia do exame</a></p>`;
+const certificationGuideLink = () => state.studentView ? "" : `<p class="small cg-certification-guide"><a class="text-link" href="?simulados=${encodeURIComponent(certificationGuideRoute)}" data-practice-route="${certificationGuideRoute}">Guia da certificação CLF-C02: prova, agendamento e o dia do exame</a></p>`;
 
 const external = (url, label, className = "text-link", descriptionId = "") =>
   `<a class="${className}" href="${e(url)}" target="_blank" rel="noopener noreferrer" aria-label="${e(label)} (abre em nova aba)"${descriptionId ? ` aria-describedby="${e(descriptionId)}"` : ""}>${e(label)} ${icon("external", 16)}</a>`;
