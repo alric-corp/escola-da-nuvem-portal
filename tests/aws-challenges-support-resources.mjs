@@ -47,7 +47,8 @@ test("matriz requisito × escolha", () => {
   const others = (failure, valid) => ids.map((id) => valid.includes(id) ? "" : failure);
   assert.deepEqual(matrix, {
     cobranca: others("billing", ["support-center"]),
-    documentacao: others("noCase published", ["documentation", "repost", "knowledge-center"]),
+    documentacao: ids.map((id) => ["documentation", "repost", "knowledge-center"].includes(id) ? "" :
+      ["health-dashboard", "trusted-advisor"].includes(id) ? "published" : "noCase published"),
     urgente: others("technical severity", ["support-center"]),
     evento: others("accountEvents scheduled", ["health-dashboard"]),
     otimizacao: others("practices inspects", ["trusted-advisor"]),
@@ -195,4 +196,42 @@ test("as premissas não associam recursos a papéis nem listam as respostas acei
   assert.match(after, /Support Center registra/);
   assert.match(after, /qualquer uma atende/);
   assert.match(after, /aceita ambos/);
+});
+
+// Revisão factual da Claude Code OP 2 (#157/7667597630).
+test("P1: o requisito de cobrança mira o caso aberto no Support Center, e o retorno do Basic Support não o contradiz", () => {
+  const billing = definition.requirements.billing;
+  assert.match(billing.text, /Abrir e acompanhar, no console de suporte, um caso individual/);
+  assert.doesNotMatch(billing.text, /sem depender de um plano pago/);
+  const basic = evaluateChallengeChoice(definition, slot("cobranca"), option("basic-support"));
+  assert.deepEqual(basic.failures, ["billing"]);
+  // O retorno exibido reconhece o direito do plano e explica por que ele não é o console do caso.
+  const detail = basic.rows[0].detail;
+  assert.match(detail, /respostas individuais sobre conta e cobrança/);
+  assert.match(detail, /é o plano, não o console em que o caso é aberto/);
+  assert.equal(answer({ ...correct, cobranca: "basic-support" }).complete, false);
+  assert.deepEqual(challengeSolutions(definition).cobranca, ["support-center"]);
+});
+
+test("P2: o texto do Trusted Advisor não diz que todas as verificações exigem plano pago", () => {
+  const ta = option("trusted-advisor").facts.what;
+  assert.doesNotMatch(ta, /Todas as verificações exigem plano pago/);
+  assert.match(ta, /O conjunto completo de verificações exige plano pago/);
+  assert.match(ta, /no Basic, o console mostra as verificações de limites de serviço e algumas de segurança e tolerância a falhas/);
+  // O Business Support+ continua com acesso a todas as verificações, e o Basic não aparece como plano sem verificações.
+  assert.match(option("business-support-plus").facts.what, /todas as verificações do Trusted Advisor/);
+});
+
+test("P2: Health Dashboard e Trusted Advisor são consultados sem caso e só falham em 'resposta já publicada'", () => {
+  for (const id of ["health-dashboard", "trusted-advisor"]) {
+    const result = evaluateChallengeChoice(definition, slot("documentacao"), option(id));
+    assert.deepEqual(result.failures, ["published"], id);
+    assert.equal(result.rows.find(({ id: row }) => row === "noCase").ok, true, id);
+    assert.doesNotMatch(result.rows.find(({ id: row }) => row === "published").detail, /Não abre casos/, id);
+  }
+  // O Support Center abre casos, então segue falhando nos dois requisitos; o gabarito não muda.
+  assert.deepEqual(evaluateChallengeChoice(definition, slot("documentacao"), option("support-center")).failures, ["noCase", "published"]);
+  assert.deepEqual(challengeSolutions(definition).documentacao, ["documentation", "repost", "knowledge-center"]);
+  assert.equal(answer({ ...correct, documentacao: "health-dashboard" }).complete, false);
+  assert.equal(answer({ ...correct, documentacao: "trusted-advisor" }).complete, false);
 });

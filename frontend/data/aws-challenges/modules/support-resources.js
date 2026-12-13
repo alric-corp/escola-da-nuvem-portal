@@ -6,20 +6,20 @@ import { challengeSummary } from "../catalog.js";
 // - o guia CLF-C02 lista como opções de suporte Basic, Business Support+, Enterprise Support e Unified Operations;
 // - Developer Support, Business Support e Enterprise On-Ramp têm encerramento anunciado para 2027-01-01;
 // - caso técnico não existe no Basic Support; caso de conta e cobrança vale para todos os clientes;
-// - todas as verificações do Trusted Advisor exigem plano pago (o Basic acessa só um subconjunto);
+// - o conjunto completo de verificações do Trusted Advisor exige plano pago; no Basic, o console mostra as verificações de limites de serviço e algumas de segurança e tolerância a falhas;
 // - gerente técnico designado (TAM) consta nos benefícios do Enterprise Support e do Unified Operations.
 // shortcut: planos mudam; ao rever o desafio, releia as páginas de planos antes de alterar `options` ou `assumptions`.
 
 const requirements = {
   billing: {
     label: "Caso de conta e cobrança",
-    text: "Obter ajuda individual da AWS sobre uma dúvida na fatura, sem depender de um plano pago.",
+    text: "Abrir e acompanhar, no console de suporte, um caso individual sobre uma dúvida na fatura. Esse tipo de caso está disponível a todos os clientes.",
     checks: [["billingCase", "eq", true]],
     explain: (facts, ok) => ok ? "Casos de conta e cobrança são abertos no Support Center e estão disponíveis a todos os clientes." : facts.what,
   },
   noCase: {
     label: "Sem abrir caso",
-    text: "Resolver sozinho, a qualquer hora, sem abrir um caso de suporte.",
+    text: "Resolver sozinho, consultando um recurso, sem abrir um caso de suporte.",
     checks: [["selfService", "eq", true]],
     explain: (facts, ok) => ok ? "É um recurso de consulta: não depende de caso nem de resposta de um atendente." : facts.what,
   },
@@ -96,11 +96,11 @@ const options = [
     facts: facts("Console onde se abrem e acompanham casos de conta e cobrança, aumento de limite e casos técnicos. Não mostra eventos da conta nem recomendações de boas práticas.",
       { billingCase: true, technicalCase: true, choosesSeverity: true }) },
   { id: "health-dashboard", name: "AWS Health Dashboard", icon: ["services", "health-dashboard"],
-    facts: facts("Informa eventos de serviço e eventos específicos da conta. Não abre casos e não recomenda boas práticas.",
-      { accountEvents: true, scheduledChanges: true }) },
+    facts: facts("Informa eventos de serviço e eventos específicos da conta, consultados sem abrir caso. Não é um guia de configuração e não recomenda boas práticas.",
+      { selfService: true, accountEvents: true, scheduledChanges: true }) },
   { id: "trusted-advisor", name: "AWS Trusted Advisor", icon: ["services", "trusted-advisor"],
-    facts: facts("Inspeciona o ambiente e recomenda ações em custo, desempenho, disponibilidade, segurança e limites de serviço. Não avisa sobre eventos da AWS nem abre casos. Todas as verificações exigem plano pago.",
-      { bestPractices: true, inspectsAccount: true }) },
+    facts: facts("Inspeciona o ambiente e recomenda ações em custo, desempenho, disponibilidade, segurança e limites de serviço. É consultado no console, sem abrir caso, mas não é um guia de configuração e não avisa sobre eventos da AWS. O conjunto completo de verificações exige plano pago; no Basic, o console mostra as verificações de limites de serviço e algumas de segurança e tolerância a falhas.",
+      { selfService: true, bestPractices: true, inspectsAccount: true }) },
   { id: "documentation", name: "Documentação da AWS", icon: ["categories", "support"],
     facts: facts("Guias, referências e documentos técnicos oficiais, abertos a todos. Explicam como usar os serviços e trazem orientação geral de boas práticas, mas não analisam a conta nem fazem recomendações para ela.",
       { selfService: true, publishedAnswer: true }) },
@@ -117,7 +117,7 @@ const options = [
     facts: facts("Catálogo de software, dados e serviços de terceiros, com cobrança na fatura AWS. Não abre casos nem avalia o ambiente da conta.",
       { externalExpert: true, billedOnAwsBill: true }) },
   { id: "basic-support", name: "Basic Support", icon: ["services", "aws-support"],
-    facts: facts("Plano de todas as contas: ajuda de conta e cobrança, fóruns, verificações de integridade e documentação. Não permite caso técnico e não inclui gerente técnico designado.") },
+    facts: facts("Plano de todas as contas. Dá direito a respostas individuais sobre conta e cobrança, mas é o plano, não o console em que o caso é aberto. Inclui também fóruns, verificações de integridade e documentação, não permite caso técnico e não inclui gerente técnico designado.") },
   { id: "business-support-plus", name: "Business Support+", icon: ["services", "aws-support"],
     facts: facts("Plano pago com acesso contínuo a engenheiros de suporte e todas as verificações do Trusted Advisor. A lista oficial de benefícios não inclui um gerente técnico designado.") },
   { id: "enterprise-support", name: "Enterprise Support", icon: ["services", "aws-support"],
