@@ -736,7 +736,7 @@ test("#108: o seletor de métodos funciona pelo teclado, com foco visível e o p
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   assert.ok(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").isVisible());
-  assert.match(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").textContent(), /2 camadas de criptografia sobre os dados/);
+  assert.match(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").textContent(), /2 camadas de criptografia aplicadas por este método/);
   assert.match(await page.locator(".aws-crypto-panel[data-method=dsse-kms]").textContent(), /chave AES-256 separada, gerenciada pelo S3/);
 });
 
@@ -775,4 +775,28 @@ test("#108: os cenários de criptografia só revelam a resposta depois da tentat
     assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px depois do retorno`);
     assert.deepEqual(await unbrokenNames(page, ".aws-decision-options [lang=en]"), []);
   }
+});
+
+test("#108 corretivo OP 5: os feedbacks dos cenários 3 e 6 e o painel do lado do cliente não se contradizem e cabem a 320 px com 200%", async (t) => {
+  const page = await open(t, { width: 320, height: 844, colorScheme: "dark", zoom: 2 });
+  await page.goto(libraryUrl("clf-c02/fundamentos/criptografia"));
+  await page.locator(".aws-decision").first().waitFor();
+  await zoomed(page, 2);
+  const panel = page.locator(".aws-crypto-panel[data-method=client-side]");
+  await page.locator("input[name=aws-crypto-method][value=client-side]").check();
+  assert.match(await panel.textContent(), /decifrada só pela aplicação/);
+  assert.match(await panel.locator(".aws-crypto-count").textContent(), /1 camada de criptografia aplicada por este método/);
+  for (const [index, answer, expected] of [[2, "Client-Side Encryption", /só ela decifra essa camada/], [5, "SSE-C", /Nas Regiões em que novos buckets/]]) {
+    const scenario = page.locator(".aws-decision").nth(index);
+    await scenario.getByLabel(answer).check();
+    await scenario.getByRole("button", { name: "Verificar resposta" }).click();
+    const feedback = scenario.locator(".aws-decision-feedback");
+    assert.equal(await feedback.getAttribute("data-result"), "correct");
+    assert.match(await feedback.textContent(), expected);
+    assert.deepEqual(await cryptoSplitWords(feedback), [], `cenário ${index + 1}: palavras partidas`);
+  }
+  assert.doesNotMatch(await page.locator(".aws-crypto-responsibilities").textContent(), /O S3 decifra o objeto para quem tem permissão/);
+  assert.deepEqual(await cryptoSplitWords(page.locator(".aws-crypto-responsibilities")), []);
+  assert.deepEqual(await cryptoSplitWords(panel), []);
+  assert.ok(await fits(page));
 });

@@ -59,6 +59,38 @@
 [data-aws-challenge-suggestion] { max-inline-size: 100%; }
 [data-aws-challenge-suggestion][hidden] { display: none; }
 
+.aws-challenge-filters {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.aws-challenge-filters ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aws-challenge-filter {
+  display: inline-block;
+  min-block-size: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.aws-challenge-filter:hover { background: var(--color-surface-hover); }
+.aws-challenge-filter[aria-current] { background: var(--color-surface-selected); border-color: var(--color-action); font-weight: 600; }
+.aws-challenge-filter-count { margin: 0; }
+
 .aws-challenge-catalog-card {
   display: flex;
   align-items: start;
