@@ -186,12 +186,12 @@ export default [
         limits: "Para acessar somente uma API de um fornecedor, uma conexão por endpoint expõe um alcance menor e dispensa roteamento amplo.",
         keywords: ["hub regional", "attachments", "roteamento transitivo", "segmentação"],
         scenario: {
-          situation: "Uma empresa precisa rotear quinze VPCs, com produção e testes em segmentos diferentes.",
+          situation: "Uma empresa precisa rotear quinze VPCs, com produção e testes em segmentos diferentes, e quer administrar todo o roteamento num ponto central.",
           reason: "O Transit Gateway concentra os attachments e oferece tabelas de rotas para controlar a comunicação entre segmentos.",
           clue: "Muitas redes ligadas por um ponto central, com rotas por segmento.",
           whyNot: {
             privatelink: "O PrivateLink expõe um serviço por um endpoint e não roteia o tráfego entre redes inteiras.",
-            "vpc-peering": "Com quinze VPCs, o peering exigiria uma conexão para cada par, e ele não é transitivo.",
+            "vpc-peering": "O peering exigiria conexões diretas para cada par de VPCs que precisa se comunicar, e o cenário pede um ponto central.",
           },
         },
         flow: ["VPC de origem", "Attachment", "Transit Gateway e rotas", "VPC de destino"],
