@@ -167,3 +167,11 @@ test("O5 · 4.1 segue o parecer da Codex OP 5: On-Demand pela restrição de int
   assert.match(onDemand.answer, /sem compromisso de prazo/);
   assert.doesNotMatch([onDemand.answer, onDemand.explanation].join(" "), /prazo mínimo|por segundo/, "sem misturar compromisso e unidade de cobrança");
 });
+
+test("O5 · 4.3 segue o parecer da Codex OP 5: a consulta direta distingue a AWS Health API do EventBridge", () => {
+  const health = fresh.find((entry) => entry.id === "recall-health-api-chamados");
+  assert.match(health.question, /consulte diretamente, por uma Application Programming Interface \(API\), o histórico de eventos/);
+  assert.match(health.question, /em intervalos escolhidos/);
+  assert.doesNotMatch(health.question, /levar ao sistema/, "sem o envio de eventos, que o EventBridge também atende");
+  assert.match(health.explanation, /No Amazon EventBridge, uma regra detecta os eventos do AWS Health e aciona destinos/);
+});
