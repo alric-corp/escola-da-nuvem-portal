@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
 import { comparisonReference, getComparison } from "../frontend/aws-comparisons/index.js";
-import { validateChallenge } from "../frontend/aws-challenges.js";
+import { evaluateChallengeChoice, validateChallenge } from "../frontend/aws-challenges.js";
 import { challengeMatrix, challengeSolutions, validateChallengeDefinition, validateChallengeSummary } from "../frontend/data/aws-challenges/contract.js";
 import { financialManagement } from "../frontend/data/aws-challenges/modules/financial-management.js";
 
@@ -40,7 +40,7 @@ test("matriz requisito × escolha", () => {
     estimativa: ["", "estimate", "estimate", "estimate", "estimate", "estimate"],
     historico: ["observed visual", "visual", "", "visual", "observed visual", "observed visual"],
     desvio: ["alert", "", "alert", "alert", "alert", "alert"],
-    equipes: ["team", "team", "", "", "", "team"],
+    equipes: ["team", "team", "", "", "team", "team"],
     detalhe: ["lineItems s3", "lineItems s3", "lineItems s3", "", "lineItems s3", "lineItems s3"],
     contas: ["consolidate", "consolidate", "consolidate", "consolidate", "consolidate", ""],
   });
@@ -51,7 +51,7 @@ test("soluções válidas: múltiplas só onde o requisito admite", () => {
     estimativa: ["pricing-calculator"],
     historico: ["cost-explorer"],
     desvio: ["budgets"],
-    equipes: ["cost-explorer", "data-exports", "cost-allocation-tags"],
+    equipes: ["cost-explorer", "data-exports"],
     detalhe: ["data-exports"],
     contas: ["organizations"],
   });
@@ -59,9 +59,11 @@ test("soluções válidas: múltiplas só onde o requisito admite", () => {
 
 test("o motor valida respostas completas e incompletas", () => {
   const answer = (map) => validateChallenge(definition, new Map(Object.entries(map)));
-  const correct = { estimativa: "pricing-calculator", historico: "cost-explorer", desvio: "budgets", equipes: "cost-allocation-tags", detalhe: "data-exports", contas: "organizations" };
+  const correct = { estimativa: "pricing-calculator", historico: "cost-explorer", desvio: "budgets", equipes: "cost-explorer", detalhe: "data-exports", contas: "organizations" };
   assert.equal(answer(correct).complete, true);
-  assert.equal(answer({ ...correct, equipes: "cost-explorer" }).complete, true);
+  assert.equal(answer({ ...correct, equipes: "data-exports" }).complete, true);
+  // A tag fornece a dimensão, mas não analisa o custo (OP 5): sozinha, não completa a posição de equipes.
+  assert.equal(answer({ ...correct, equipes: "cost-allocation-tags" }).complete, false);
   assert.equal(answer({ ...correct, desvio: "cost-explorer" }).complete, false);
   assert.equal(answer({ ...correct, contas: "cost-allocation-tags" }).complete, false);
   assert.equal(answer({}).complete, false);
@@ -80,4 +82,11 @@ test("fontes oficiais e data da conferência", () => {
   assert.equal(definition.factsCheckedAt, "2026-12-11");
   assert.equal(definition.references.every(([, url]) => /^https:\/\/docs\.aws\.amazon\.com\//.test(url)), true);
   assert.equal(new Set(definition.references.map(([, url]) => url)).size, definition.references.length);
+});
+
+test("OP 5: a tag sozinha não conta como análise por equipe", () => {
+  const slot = financialManagement.slots.find(({ id }) => id === "equipes");
+  const tags = financialManagement.options.find(({ id }) => id === "cost-allocation-tags");
+  assert.equal(evaluateChallengeChoice(definition, slot, tags).ok, false);
+  assert.match(tags.facts.what, /não analisam o custo/);
 });

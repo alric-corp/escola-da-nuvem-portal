@@ -99,3 +99,9 @@ test("as referências são oficiais, únicas e datadas", () => {
   for (const url of urls) assert.match(url, /^https:\/\/docs\.aws\.amazon\.com\//);
   assert.equal(computeChoice.factsCheckedAt, "2026-12-11");
 });
+
+test("OP 5: a distribuição explicita alvos saudáveis e verificações de saúde", () => {
+  const slot = computeChoice.slots.find(({ id }) => id === "balanceamento");
+  assert.match(slot.description, /saudável/);
+  assert.match(computeChoice.requirements.R6.text, /verificações de saúde/);
+});

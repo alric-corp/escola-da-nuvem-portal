@@ -123,3 +123,13 @@ test("o módulo só usa ícones e referências oficiais permitidos e a fonte tem
   for (const { icon } of definition.options) assert.ok(Object.hasOwn(awsIconCatalog[icon[0]], icon[1]), icon.join("/"));
   assert.ok(Object.hasOwn(awsIconCatalog[summary.icon[0]], summary.icon[1]));
 });
+
+test("OP 5: nenhum modelo é garantia de continuidade e o aviso do Spot é de melhor esforço", () => {
+  for (const id of ["A2", "B3"]) assert.match(definition.requirements[id].text, /reaproveitar a capacidade/);
+  const body = JSON.stringify(definition);
+  assert.doesNotMatch(body, /com aviso de dois minutos\./);
+  assert.match(body, /melhor esforço/);
+  assert.match(body, /aposentada por falha irreparável do hardware/);
+  const spot = definition.slots.find(({ id }) => id === "tarefas-interrompiveis").assessments.spot.explanation;
+  assert.match(spot, /melhor esforço/);
+});

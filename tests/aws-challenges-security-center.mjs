@@ -98,3 +98,10 @@ test("o desafio é conceitual: referências oficiais, data de fonte e dicas pres
   assert.equal(Object.keys(securityCenter.requirements).length, 7);
   assert.ok(securityCenter.hints.length >= 1);
 });
+
+test("OP 5: as premissas não antecipam a escolha e o ECR é expandido na primeira menção", () => {
+  const premises = securityCenter.assumptions.map(([, text]) => text).join(" ");
+  assert.doesNotMatch(premises, /WAF|Inspector|Shield|GuardDuty|Security Hub|Firewall Manager|Trusted Advisor/);
+  assert.match(securityCenter.requirements.R4.text, /Amazon Elastic Container Registry \(Amazon ECR\)/);
+  assert.equal(securityCenter.layout.choiceLabel, "Escolher serviço");
+});

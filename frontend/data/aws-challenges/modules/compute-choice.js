@@ -21,7 +21,7 @@ const requirements = {
   R3: { label: "R3", text: "Um serviço gerenciado coordena as tarefas dos contêineres da API: quais executam, quantas réplicas e o reinício em caso de falha." },
   R4: { label: "R4", text: "A equipe não usa Kubernetes e não quer adotá-lo agora." },
   R5: { label: "R5", text: "A equipe não escolhe tipo de servidor, não aplica patches no sistema dos servidores nem dimensiona o cluster dos contêineres." },
-  R6: { label: "R6", text: "As requisições da campanha são repartidas entre as instâncias saudáveis do site." },
+  R6: { label: "R6", text: "As requisições da campanha são repartidas entre as instâncias saudáveis do site. A instância que falha nas verificações de saúde deixa de recebê-las." },
   R7: { label: "R7", text: "O número de instâncias sobe na campanha e baixa depois, sem intervenção manual." },
   R8: { label: "R8", text: "O relatório noturno usa a CPU de forma intensa e pouca memória. A família de instância deve ser otimizada para esse perfil." },
   R9: { label: "R9", text: "A consulta analítica mantém um grande conjunto de dados em memória. A família de instância deve ser otimizada para esse perfil." },
@@ -95,7 +95,7 @@ const slots = [
   },
   {
     id: "balanceamento", title: "Distribuição das requisições",
-    description: "Na campanha, milhares de visitantes acessam o site ao mesmo tempo. Escolha quem decide para qual instância cada requisição vai.", requirements: ["R6"],
+    description: "Na campanha, milhares de visitantes acessam o site ao mesmo tempo. Escolha quem decide para qual instância saudável cada requisição vai. Algumas instâncias podem estar falhando nas verificações de saúde.", requirements: ["R6"],
     assessments: {
       elb: { fails: [], explanation: "O Elastic Load Balancing reparte as requisições entre alvos saudáveis, em uma ou mais Zonas de Disponibilidade, e deixa de enviar a alvos que falham nas verificações de saúde." },
       "auto-scaling": { fails: ["R6"], explanation: "O EC2 Auto Scaling muda quantas instâncias existem. Quem reparte as requisições entre elas é o Elastic Load Balancing." },
@@ -149,7 +149,7 @@ export const computeChoice = {
     ["Custos", "O exercício não compara preços. Ele compara quem administra o quê."],
   ],
   layout: {
-    kind: "diagram", title: "Escolha a computação da loja", diagramLabel: "Cargas da loja e tráfego da campanha", paletteTitle: "Serviços e famílias de instância",
+    kind: "diagram", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma posição.", title: "Escolha a computação da loja", diagramLabel: "Cargas da loja e tráfego da campanha", paletteTitle: "Serviços e famílias de instância",
     paletteOrder: ["fargate", "elb", "ec2", "familia-memoria", "ecs", "auto-scaling", "lambda", "familia-geral", "eks", "familia-computacao", "familia-armazenamento"],
     steps: [
       { title: "Cargas da loja", description: "Duas cargas com necessidades diferentes", branches: [{ slot: "legado" }, { slot: "evento" }] },

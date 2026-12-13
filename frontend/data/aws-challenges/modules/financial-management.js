@@ -40,9 +40,9 @@ const requirements = {
   },
   team: {
     label: "Custo por equipe",
-    text: "Atribuir e analisar os custos por equipe, usando a chave de equipe que já foi aplicada aos recursos e ativada para alocação de custos.",
-    checks: [["groupsByTag", "eq", true]],
-    explain: (facts, ok) => ok ? "Usa a chave de alocação ativada como dimensão para agrupar os custos. Recursos sem etiqueta ficam sem equipe." :
+    text: "Analisar os custos de cada equipe, agrupando-os pela chave de equipe que já foi aplicada aos recursos e ativada para alocação de custos.",
+    checks: [["analyzesByTag", "eq", true]],
+    explain: (facts, ok) => ok ? "Analisa os custos agrupados pela chave de alocação ativada. Recursos sem etiqueta ficam sem equipe." :
       facts.what,
   },
   lineItems: {
@@ -68,7 +68,7 @@ const requirements = {
 
 const facts = (what, on) => ({
   what, estimatesBeforeUse: false, observesSpend: false, visualizes: false, alertsOnThreshold: false, enforcesHardLimit: false,
-  groupsByTag: false, lineItemDetail: false, deliversToS3: false, consolidatesAccounts: false, ...on,
+  analyzesByTag: false, lineItemDetail: false, deliversToS3: false, consolidatesAccounts: false, ...on,
 });
 
 const options = [
@@ -79,13 +79,12 @@ const options = [
       { observesSpend: true, alertsOnThreshold: true }) },
   { id: "cost-explorer", name: "AWS Cost Explorer", icon: ["services", "cost-explorer"],
     facts: facts("Mostra o gasto passado em gráficos com filtros e agrupamentos. Não envia alertas de orçamento nem entrega o detalhamento por item.",
-      { observesSpend: true, visualizes: true, groupsByTag: true }) },
+      { observesSpend: true, visualizes: true, analyzesByTag: true }) },
   { id: "data-exports", name: "AWS Data Exports (CUR 2.0)", icon: ["services", "cost-and-usage-reports"],
     facts: facts("Entrega dados detalhados de custo e uso para o seu bucket. Não é uma visualização pronta nem um alerta.",
-      { observesSpend: true, lineItemDetail: true, deliversToS3: true, groupsByTag: true }) },
+      { observesSpend: true, lineItemDetail: true, deliversToS3: true, analyzesByTag: true }) },
   { id: "cost-allocation-tags", name: "Tags de alocação de custos", icon: ["categories", "management"],
-    facts: facts("Marcam os recursos, mas só aparecem nos relatórios depois de ativadas. Sozinhas, não estimam, não avisam e não consolidam.",
-      { groupsByTag: true }) },
+    facts: facts("Fornecem a chave de equipe, que já foi aplicada e ativada, mas não analisam o custo. A análise acontece em outra ferramenta. Sozinhas, também não estimam, não avisam e não consolidam.", {}) },
   { id: "organizations", name: "AWS Organizations (cobrança consolidada)", icon: ["services", "organizations"],
     facts: facts("Agrupa contas em uma fatura. Não estima custos nem atribui o custo a equipes.", { consolidatesAccounts: true }) },
 ];
@@ -103,14 +102,14 @@ export const financialManagement = {
     ["Tags e contas", "Tags de alocação precisam ser aplicadas aos recursos e ativadas no console de cobrança. Cobrança consolidada une contas e não distribui custos por equipe."],
     ["Mais de uma solução", "Quando mais de uma ferramenta atende ao requisito, o resultado aceita todas. Nenhuma ferramenta garante economia."],
   ],
-  layout: { kind: "cards", title: "Atribua uma ferramenta a cada solicitação", paletteTitle: "Ferramentas e recursos de custos",
+  layout: { kind: "cards", choiceLabel: "Escolher ferramenta", reuseNote: "Uma ferramenta pode ser usada em mais de uma solicitação.", title: "Atribua uma ferramenta a cada solicitação", paletteTitle: "Ferramentas e recursos de custos",
     paletteOrder: ["budgets", "organizations", "pricing-calculator", "cost-allocation-tags", "data-exports", "cost-explorer"] },
   options,
   slots: [
     { id: "estimativa", title: "Estimar um projeto novo", description: "A equipe quer prever o custo mensal antes de lançar os recursos.", requirements: ["estimate"] },
     { id: "historico", title: "Analisar o consumo histórico", description: "A área financeira quer ver, em gráficos, como o gasto dos últimos meses variou por serviço.", requirements: ["observed", "visual"] },
     { id: "desvio", title: "Detectar desvio de orçamento", description: "A gerência quer ser avisada quando o gasto passar do planejado no mês.", requirements: ["alert", "noHardLimit"] },
-    { id: "equipes", title: "Dividir custos por equipe", description: "Os recursos já têm a chave de equipe. Falta analisar o custo de cada equipe.", requirements: ["team"] },
+    { id: "equipes", title: "Dividir custos por equipe", description: "Os recursos já têm a chave de equipe, aplicada e ativada. Falta analisar o custo de cada equipe.", requirements: ["team"] },
     { id: "detalhe", title: "Detalhar custos para auditoria", description: "A auditoria quer o detalhamento por item de cobrança, em um bucket, para consultar com SQL.", requirements: ["lineItems", "s3"] },
     { id: "contas", title: "Consolidar as contas da empresa", description: "A empresa tem várias contas e quer uma fatura única.", requirements: ["consolidate"] },
   ],
@@ -122,7 +121,7 @@ export const financialManagement = {
   explanations: [
     ["Estimar e acompanhar", "O Pricing Calculator estima custos futuros. O Cost Explorer analisa o gasto passado. O Budgets compara o gasto com um valor planejado e avisa. Um alerta de orçamento não bloqueia cobranças por si só."],
     ["Relatório detalhado e visualização", "O Cost Explorer é uma visualização. O Data Exports (CUR 2.0) entrega o detalhamento por item para consulta externa."],
-    ["Custo por equipe", "As tags de alocação de custos precisam ser aplicadas e ativadas. Depois disso, o Cost Explorer e as exportações podem agrupar por elas. Aceitam-se essas três escolhas para a posição de equipes."],
+    ["Custo por equipe", "As tags de alocação de custos precisam ser aplicadas e ativadas. Elas fornecem a dimensão, mas não analisam o custo. Depois de ativadas, o Cost Explorer e as exportações detalhadas podem agrupar por elas. Para a posição de equipes, que já tem a chave aplicada e ativada, aceitam-se essas duas ferramentas de análise."],
     ["Consolidar contas", "O AWS Organizations oferece cobrança consolidada com uma fatura para várias contas. A atribuição de custos a equipes continua dependendo de tags ou de outra forma de agrupamento."],
   ],
   references: [

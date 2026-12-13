@@ -8,7 +8,7 @@ const requirements = {
   R5: { label: "Saída sem IP público", text: "Uma carga em sub-rede privada inicia conexões com a internet sem ter endereço IP público." },
   R6: { label: "Sem entrada iniciada de fora", text: "Conexões iniciadas pela internet não chegam à carga por esse caminho." },
   R7: { label: "Caminho dos pacotes", text: "Cada sub-rede tem regras que dizem para onde enviar o tráfego conforme o destino, por exemplo para a internet ou para a saída controlada." },
-  R8: { label: "Nome para endereço", text: "O nome da loja é traduzido em um endereço, com política de roteamento de DNS, sem transportar o tráfego da aplicação." },
+  R8: { label: "Nome para endereço", text: "O nome da loja é traduzido em um endereço, com política de roteamento de DNS (sistema de nomes de domínio), sem transportar o tráfego da aplicação." },
   R9: { label: "Filtro com estado", text: "O filtro fica junto ao recurso, aplica regras de entrada e de saída e libera automaticamente a resposta ao tráfego permitido." },
   R10: { label: "Filtro sem estado", text: "O filtro fica no limite da sub-rede, avalia regras de entrada e de saída separadamente e não libera a resposta automaticamente." },
   R11: { label: "Escritório na rede privada", text: "A rede do escritório alcança os recursos privados da VPC por uma conexão privada, sem expor a aplicação à internet." },
@@ -22,7 +22,7 @@ const options = [
   { id: "internet-gateway", name: "Internet Gateway", icon: ["resources", "internet-gateway"] },
   { id: "nat-gateway", name: "NAT Gateway", icon: ["resources", "nat-gateway"] },
   { id: "security-group", name: "Security Group", icon: ["services", "vpc"] },
-  { id: "network-acl", name: "Network ACL", icon: ["resources", "network-acls"] },
+  { id: "network-acl", name: "Network ACL (lista de controle de acesso de rede)", icon: ["resources", "network-acls"] },
   { id: "route-53", name: "Amazon Route 53", icon: ["services", "route-53"] },
   { id: "site-to-site-vpn", name: "AWS Site-to-Site VPN", icon: ["services", "site-to-site-vpn"] },
   { id: "direct-connect", name: "AWS Direct Connect", icon: ["services", "direct-connect"] },
@@ -100,7 +100,7 @@ const slots = [
   {
     id: "sg", title: "Filtro junto ao recurso", description: "Libera só as portas necessárias do servidor e deixa a resposta voltar sem regra extra.", requirements: ["R9"],
     assessments: {
-      "security-group": { fails: [], explanation: "O Security Group é com estado. Se uma regra permite a entrada de uma requisição, a resposta sai sem depender das regras de saída. Ele só tem regras de permissão." },
+      "security-group": { fails: [], explanation: "O Security Group é com estado. Se uma regra permite a entrada de uma requisição, a resposta sai sem depender das regras de saída. Ele só tem regras de permissão, sem regras de negação: o tráfego que nenhuma regra permite não passa." },
       "network-acl": { fails: ["R9"], explanation: "A Network ACL não tem estado. Uma regra de entrada não libera a resposta, que precisa de regra de saída própria. Ela atua na sub-rede, não no recurso." },
     },
     wrongRole: "Esse componente não é um filtro de tráfego com estado junto ao recurso.",
@@ -134,9 +134,9 @@ export const networkConnectivity = {
   assumptions: [
     ["Escopo", "Use um componente por posição. O exercício é conceitual: não há endereços, comandos nem configuração de firewall, e uma peça sozinha não torna a rede segura."],
     ["Tráfego IPv4", "Considere tráfego IPv4 e uma única VPC. O acesso de saída por IPv6 usa outro componente, fora deste exercício."],
-    ["Conexão do escritório", "A VPN e o Direct Connect atendem à posição. A escolha real depende de prazo, banda, custo e exigências de conformidade, que o exercício não fixa."],
+    ["Conexão do escritório", "A posição pede uma conexão privada entre a rede do escritório e a VPC. A escolha real depende de prazo, banda, custo e exigências de conformidade, que o exercício não fixa."],
   ],
-  layout: { kind: "cards", title: "Associe cada função a um componente de rede", paletteTitle: "Componentes de rede" },
+  layout: { kind: "cards", choiceLabel: "Escolher componente", reuseNote: "Um componente pode ser usado em mais de uma função.", title: "Associe cada função a um componente de rede", paletteTitle: "Componentes de rede" },
   options, slots, requirements,
   hints: [
     "Separe três perguntas: onde o recurso fica, por onde o tráfego passa e quem decide o que pode entrar ou sair.",

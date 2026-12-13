@@ -99,7 +99,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? '<p>Uma classe pode ser usada em mais de um conjunto.</p>' : ""}
+      ${!scenarioRequirements ? `<p>${e(definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.")}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>

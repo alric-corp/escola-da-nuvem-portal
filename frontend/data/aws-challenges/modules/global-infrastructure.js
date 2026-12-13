@@ -87,7 +87,7 @@ export const globalInfrastructure = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4"],
   layout: {
-    kind: "diagram", title: "Monte o mapa de localização da loja", diagramLabel: "Caminho do cliente até os dados", paletteTitle: "Cartas de localização",
+    kind: "diagram", choiceLabel: "Escolher localização", title: "Monte o mapa de localização da loja", diagramLabel: "Caminho do cliente até os dados", paletteTitle: "Cartas de localização",
     paletteOrder: [
       "regiao-virginia", "multi-region-dados", "cloudfront", "banco-uma-az-backup", "uma-az", "route-53", "pontos-presenca", "banco-multi-az",
       "catalogo-europa", "so-cloudfront", "global-accelerator", "replica-europa", "multi-az", "s3-sp", "banco-backup-europa", "regiao-sp",

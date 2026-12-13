@@ -722,6 +722,55 @@ for (const scheme of ["light", "dark"]) {
   });
 }
 
+// OP 5 (#138, 7665416697) e OP 4 (#152, 7665429796): a 320 px com texto a 200%, nenhuma palavra visível depende de
+// quebra no meio. Sem a quebra de emergência, cada palavra precisa caber na linha do seu bloco: no enunciado, com a
+// lista aberta e no retorno. Também confere o substantivo próprio do rótulo vazio nos desafios novos e o V1 preservado.
+const unbrokenWords = (page) => page.evaluate(() => {
+  const style = document.createElement("style");
+  style.textContent = ".aws-challenge-detail, .aws-challenge-detail * { overflow-wrap: normal !important; word-break: normal !important; }";
+  document.head.append(style);
+  const root = document.querySelector("[data-challenge-root]");
+  const overflow = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const host = text.parentElement;
+    if (!host || host.closest("[hidden], .sr-only, option, select, .aws-challenge-facts") || host.closest("details:not([open]) > :not(summary)")) continue;
+    let block = host;
+    while (block && getComputedStyle(block).display === "inline") block = block.parentElement;
+    const limit = block.getBoundingClientRect().right;
+    for (const word of text.data.matchAll(/\S{5,}/g)) {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      if ([...range.getClientRects()].some((rect) => rect.right > limit + 1)) overflow.push(word[0]);
+    }
+  }
+  style.remove();
+  return overflow;
+});
+
+for (const scheme of ["light", "dark"]) {
+  test(`a 320 px com texto a 200%, nenhuma palavra dos onze desafios é partida no meio (${scheme})`, async (t) => {
+    const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, scheme });
+    for (const definition of challengeDefinitions.values()) {
+      await openChallenge(page, prefix, definition);
+      const empty = await page.locator(".aws-challenge-empty-label").first().textContent();
+      assert.equal(empty, definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço"), definition.id);
+      if (!definition.scenarioRequirements) {
+        const note = definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.";
+        assert.equal(await page.locator(".aws-challenge-scenario").getByText(note, { exact: true }).count(), 1, definition.id);
+      }
+      assert.deepEqual(await unbrokenWords(page), [], `${definition.id}: enunciado`);
+      await page.getByText("Responder por lista", { exact: true }).click();
+      assert.deepEqual(await unbrokenWords(page), [], `${definition.id}: lista aberta`);
+      await setWithList(page, firstSolutions(definition));
+      await validate(page).click();
+      await heading(page, doneTitle).waitFor();
+      assert.deepEqual(await unbrokenWords(page), [], `${definition.id}: retorno`);
+    }
+  });
+}
+
 // Desafios novos (não V1): teclado, foco, aria-live e dicas durante exame ativo.
 const newDefinitions = [...challengeDefinitions.values()].filter(({ legacy }) => !legacy);
 

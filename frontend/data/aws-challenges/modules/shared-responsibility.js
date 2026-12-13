@@ -68,11 +68,11 @@ const tasks = [
   {
     id: "rds-manutencao", code: "T05", service: "Amazon RDS", title: "Executar a manutenção do motor",
     description: "Aplicar na instância as correções do motor de banco de dados dentro da janela de manutenção que a equipe já configurou.",
-    layer: "manutenção do motor de banco de dados", accepted: ["aws", "compartilhada"],
+    layer: "manutenção do motor de banco de dados", accepted: ["aws"],
     why: {
-      aws: "A AWS executa a manutenção do motor na janela escolhida. A escolha da janela já foi feita pela equipe (T06). Resposta válida: o foco é quem executa.",
+      aws: "A AWS executa a manutenção do motor dentro da janela que a equipe já configurou (T06). Aqui o foco é quem executa.",
       cliente: "A execução da manutenção é da AWS. A parte do cliente é configurar a janela e a atualização automática (T06).",
-      compartilhada: "Também válida, lendo a tarefa como um ciclo completo. Parte da AWS: executa a manutenção do motor. Parte do cliente: definiu a janela e a opção de atualização automática.",
+      compartilhada: "A parte do cliente, escolher a janela e a atualização automática, já foi feita e está em T06. O que resta nesta tarefa é executar a manutenção, e isso é da AWS.",
     },
   },
   {
@@ -173,7 +173,7 @@ export const sharedResponsibility = {
     ["Escopo", "É uma simulação conceitual do CLF-C02. Não é auditoria, teste de segurança nem implementação real."],
   ],
   layout: {
-    kind: "cards", title: "Atribua quem responde a cada tarefa", paletteTitle: "Quem responde?",
+    kind: "cards", choiceLabel: "Escolher quem responde", reuseNote: "Uma resposta pode ser usada em mais de uma tarefa.", title: "Atribua quem responde a cada tarefa", paletteTitle: "Quem responde?",
     paletteOrder: ["cliente", "compartilhada", "aws"],
   },
   slots, options, requirements,

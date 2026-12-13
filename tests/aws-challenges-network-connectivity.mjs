@@ -104,3 +104,11 @@ test("usa só ícones existentes e fontes oficiais", () => {
   for (const [, url] of definition.references) assert.match(url, /^https:\/\/docs\.aws\.amazon\.com\//);
   assert.ok(definition.references.length >= 10);
 });
+
+test("OP 5: a premissa do escritório não nomeia as respostas, siglas expandidas e Security Group com bloqueio implícito", () => {
+  const premises = definition.assumptions.map(([, text]) => text).join(" ");
+  assert.doesNotMatch(premises, /VPN|Direct Connect/);
+  assert.match(definition.requirements.R8.text, /DNS \(sistema de nomes de domínio\)/);
+  assert.equal(definition.options.find(({ id }) => id === "network-acl").name, "Network ACL (lista de controle de acesso de rede)");
+  assert.match(definition.slots.find(({ id }) => id === "sg").assessments["security-group"].explanation, /sem regras de negação/);
+});

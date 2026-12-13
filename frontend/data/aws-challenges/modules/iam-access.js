@@ -104,7 +104,7 @@ export const iamAccess = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
   layout: {
-    kind: "cards", title: "Atribua um mecanismo a cada necessidade", paletteTitle: "Mecanismos e proteções",
+    kind: "cards", choiceLabel: "Escolher mecanismo", title: "Atribua um mecanismo a cada necessidade", paletteTitle: "Mecanismos e proteções",
     paletteOrder: ["access-key", "role-cross-account", "root-daily", "secrets-manager", "full-admin", "identity-center", "parameter-store",
       "role-instance", "minimum-permissions", "iam-users", "root-mfa"],
   },

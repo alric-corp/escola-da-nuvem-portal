@@ -17,7 +17,7 @@ const context = {
 // Respostas aceitas por tarefa (preparação #142, seções 4 e 7). Ordem das opções: aws, cliente, compartilhada.
 const accepted = {
   "ec2-fisico": ["aws"], "ec2-so-convidado": ["cliente"], "ec2-correcoes": ["compartilhada"],
-  "rds-so-host": ["aws"], "rds-manutencao": ["aws", "compartilhada"], "rds-janela": ["cliente"],
+  "rds-so-host": ["aws"], "rds-manutencao": ["aws"], "rds-janela": ["cliente"],
   "lambda-runtime": ["aws"], "lambda-dependencias": ["cliente"], "lambda-codigo-role": ["cliente"],
   "s3-infra": ["aws"], "s3-acesso": ["cliente"], "s3-criptografia": ["compartilhada"],
 };
@@ -44,10 +44,10 @@ test("a matriz requisito × escolha tem as 36 combinações e só as respostas a
   assert.deepEqual(challengeSolutions(definition), accepted);
 });
 
-test("a matriz distribui as respostas: 4 serviços, 5 AWS, 5 cliente, 2 compartilhadas e uma tarefa com duas respostas válidas", () => {
+test("a matriz distribui as respostas: 4 serviços, 5 AWS, 5 cliente, 2 compartilhadas, cada tarefa com uma resposta (OP 5: T05 alinhada a T06)", () => {
   const primary = Object.values(accepted).map(([first]) => first);
   assert.deepEqual(["aws", "cliente", "compartilhada"].map((id) => primary.filter((answer) => answer === id).length), [5, 5, 2]);
-  assert.deepEqual(Object.values(accepted).filter((list) => list.length > 1), [["aws", "compartilhada"]]);
+  assert.deepEqual(Object.values(accepted).filter((list) => list.length > 1), []);
   const services = new Set(definition.slots.map(({ title }) => title.split(":")[0]));
   assert.deepEqual([...services], ["Amazon EC2", "Amazon RDS", "AWS Lambda", "Amazon S3"]);
   // Cada serviço gerenciado tem ao menos uma tarefa do cliente (nada de "a AWS faz tudo").
@@ -69,7 +69,8 @@ test("EC2: o cliente cuida do sistema convidado e a AWS do host; Lambda: depend�
 test("a validação do motor aceita o gabarito, aceita a alternativa válida e rejeita respostas erradas", () => {
   const answers = (overrides = {}) => new Map(Object.entries({ ...Object.fromEntries(Object.entries(accepted).map(([slot, [first]]) => [slot, first])), ...overrides }));
   assert.equal(validateChallenge(definition, answers()).complete, true);
-  assert.equal(validateChallenge(definition, answers({ "rds-manutencao": "compartilhada" })).complete, true);
+  // T05 trata só da execução, depois da janela já configurada em T06: "Compartilhada" deixou de ser válida.
+  assert.equal(validateChallenge(definition, answers({ "rds-manutencao": "compartilhada" })).complete, false);
   assert.equal(validateChallenge(definition, answers({ "ec2-so-convidado": "aws" })).complete, false);
   assert.equal(validateChallenge(definition, new Map()).complete, false);
 });
@@ -97,4 +98,11 @@ test("o módulo só usa ícones e referências permitidos e as fontes têm data"
   for (const [, url] of definition.references) assert.match(url, /^https:\/\/([^/]+\.)?aws\.amazon\.com\//);
   for (const { icon } of definition.options) assert.ok(Object.hasOwn(awsIconCatalog[icon[0]], icon[1]), icon.join("/"));
   assert.ok(Object.hasOwn(awsIconCatalog[summary.icon[0]], summary.icon[1]));
+});
+
+test("OP 5: T05 trata da execução, T06 da configuração, e o substantivo da peça é próprio", () => {
+  const slot = (id) => definition.slots.find((item) => item.id === id);
+  assert.match(slot("rds-manutencao").assessments.compartilhada.explanation, /T06/);
+  assert.equal(definition.layout.choiceLabel, "Escolher quem responde");
+  assert.match(definition.layout.reuseNote, /tarefa/);
 });
