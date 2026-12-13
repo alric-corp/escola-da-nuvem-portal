@@ -208,3 +208,15 @@ test("despesa operacional e comportamento fixo ou variável são critérios dife
   assert.match(ideal, /mínimos configurados, tempo de reação da política e margem de segurança/);
   assert.match(definition.explanations[1][1], /caso ideal do quadro/);
 });
+
+test("a premissa de disponibilidade descreve redundância real entre zonas (P2 da OP 2)", () => {
+  const disponibilidade = slot("disponibilidade");
+  assert.match(disponibilidade.description, /aplicação roda em instâncias em duas Zonas de Disponibilidade da mesma Região, atrás de um balanceador de carga/);
+  assert.match(disponibilidade.description, /banco mantém uma cópia de espera em outra zona/);
+  assert.doesNotMatch(disponibilidade.description, /aplicação e o banco ficam em Zonas de Disponibilidade diferentes/);
+  const fit = disponibilidade.assessments["alta-disponibilidade"].explanation;
+  assert.match(fit, /^Atende: /);
+  assert.match(fit, /aplicação e o banco têm cópias em zonas diferentes/);
+  assert.match(fit, /zona restante tenha capacidade/);
+  assert.ok(definition.references.some(([, url]) => url.endsWith("/aws-fault-isolation-boundaries/availability-zones.html")));
+});
