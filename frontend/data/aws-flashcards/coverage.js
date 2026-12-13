@@ -14,7 +14,7 @@ export default [
     "Um plano para retomar a operação em outra Região.",
     "Esse é o papel da recuperação de desastres. Várias Zonas de Disponibilidade (AZs) protegem contra a falha de uma zona dentro da Região. Para retomar depois da perda da Região inteira, prepare cópias e ambiente em outra Região, com metas de perda de dados e de tempo de retomada definidas e testadas.",
     ["f:multi-az-e-recuperacao", "c:disponibilidade-e-recuperacao", "f:infraestrutura-global"],
-    "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html"],
+    "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
   ["recall-residencia-de-dados", "3.2", "cenario",
     "Uma lei exige que os dados dos clientes fiquem armazenados no país, onde a AWS tem infraestrutura disponível. Que escolha atende a esse requisito de localização?",
     "Guardar os dados numa Região da AWS localizada nesse país.",
