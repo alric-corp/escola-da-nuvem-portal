@@ -321,3 +321,13 @@ test("correção #187: platform.js diz que o Instance Store persiste em reboot",
   assert.match(platform, /Os dados persistem em um reboot, mas não persistem ao parar, hibernar ou terminar a instância/);
   assert.doesNotMatch(platform, /podem sobreviver a um reboot/);
 });
+
+test("correção #187: RTO/RPO aponta para REL13-BP01 e Identity Center cita a conta de gerenciamento", () => {
+  const read = (path) => readFileSync(new URL(`../frontend/${path}`, import.meta.url), "utf8");
+  const domain3 = read("data/aws-library/clf-c02/fundamentals/domain-3.js");
+  assert.match(domain3, /label: "Definição de RTO e RPO", url: "https:\/\/docs\.aws\.amazon\.com\/wellarchitected\/latest\/framework\/rel13-bp01\.html"/);
+  assert.doesNotMatch(domain3, /rel_planning_for_recovery_objective_defined_recovery/);
+  const network = read("aws-comparisons/network-security.js");
+  assert.match(network, /instância de organização, habilitada na conta de gerenciamento do AWS Organizations/);
+  assert.doesNotMatch(network, /criada no AWS Organizations/);
+});

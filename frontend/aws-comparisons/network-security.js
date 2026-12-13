@@ -548,7 +548,7 @@ export default [
           "Pessoas da organização que acessam contas e aplicações autorizadas.",
           "Acesso centralizado a várias contas AWS e a aplicações compatíveis.",
           "Pode usar diretório próprio ou provedor externo. Conjuntos de permissões definem o acesso por conta com sessões temporárias.",
-          "Provisiona roles IAM nas contas vinculadas a atribuições. O acesso a várias contas AWS exige uma instância de organização, criada no AWS Organizations.",
+          "Provisiona roles IAM nas contas vinculadas a atribuições. O acesso a várias contas AWS exige uma instância de organização, habilitada na conta de gerenciamento do AWS Organizations.",
         ],
         when: "Dê a equipes acesso a várias contas AWS conforme função e ambiente, usando um portal central.",
         limits: "Use uma role para permissões de uma carga de trabalho. Para cadastro de clientes de um aplicativo, use Cognito ou outro provedor adequado.",

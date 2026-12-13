@@ -94,7 +94,7 @@ export const domain3Topics = [
     related: ["infraestrutura-global", "elasticidade-e-resiliencia", "bancos-e-cache", "tipos-de-armazenamento"],
     references: [
       { label: "Planejamento de recuperação de desastres", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html" },
-      { label: "Definição de RTO e RPO", url: "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_objective_defined_recovery.html" },
+      { label: "Definição de RTO e RPO", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html" },
       { label: "AWS Elastic Disaster Recovery", url: "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html" },
     ],
   },
