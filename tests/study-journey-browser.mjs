@@ -443,6 +443,9 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
   await trigger.waitFor();
+  // #165: o fim do carregamento de study-journey-resources.js redesenha a página e recria a folha. Espera a Jornada
+  // completa antes de abrir, para que :modal, aria-expanded e foco sejam medidos na folha que fica na tela.
+  await plan(page).waitFor();
   assert.deepEqual(await menu.getByRole("button").evaluateAll((buttons) => buttons.map((item) => item.getAttribute("aria-label") || item.querySelector(".nav-label")?.textContent)),
     ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards", "Minha turma"]);
   const rows = await menu.getByRole("button").evaluateAll((buttons) => new Set(buttons.map((item) => Math.round(item.getBoundingClientRect().top))).size);

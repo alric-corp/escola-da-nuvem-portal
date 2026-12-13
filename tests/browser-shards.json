@@ -61,7 +61,8 @@
     "tests/aws-visual-v4-browser.mjs": 94.7,
     "tests/aws-animations-browser.mjs": 90.4,
     "tests/adaptive-ui-browser.mjs": 15.0,
-    "tests/recovery-journey-browser.mjs": 4.0
+    "tests/recovery-journey-browser.mjs": 4.0,
+    "tests/recovery-prescription-browser.mjs": 5.0
   },
   "shards": [
     [
@@ -81,6 +82,7 @@
       "tests/mobile-ux-browser.mjs",
       "tests/participation-actions-browser.mjs",
       "tests/recovery-journey-browser.mjs",
+      "tests/recovery-prescription-browser.mjs",
       "tests/release-cache-browser.mjs",
       "tests/session-reliability-browser.mjs",
       "tests/shell-a11y-browser.mjs",

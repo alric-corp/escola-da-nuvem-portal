@@ -1,5 +1,6 @@
 // Oito planos SINTÉTICOS de recuperação (#165, parte C). Nenhum dado real: IDs genéricos,
 // sem nome, e-mail, nota ou resposta. Só para teste e demonstração; não entra no bundle.
+// O desafio de armazenamento (classes do S3) só aparece na etapa 'classes-s3'; em 'armazenamento' a lacuna é explícita.
 // As referências são escritas à mão; os testes as comparam com o resolvedor real.
 
 const gap = (code) => ({ code });
@@ -9,8 +10,8 @@ const themes = {
   responsabilidade: { title: "Responsabilidade compartilhada", minutes: 25, read: "f:responsabilidade-compartilhada", compare: null, flash: "f:responsabilidade-compartilhada", challenge: "clf-responsabilidade-compartilhada",
     reason: "Separar o que é da AWS e o que é do cliente evita escolher o controle errado em cenários de segurança." },
   "sg-nacl-waf": { title: "Security Group, Network ACL e WAF", minutes: 40, read: "f:seguranca-de-redes", compare: "c:security-groups-network-acls", flash: "s:waf", challenge: null,
-    reason: "A confusão entre filtros de rede e de aplicação é recorrente; comparar o nível de atuação de cada um resolve a escolha." },
-  identidade: { title: "IAM, Cognito e Identity Center", minutes: 35, read: "f:identidades-e-permissoes", compare: "c:iam-cognito-identity-center", flash: "c:iam-cognito-identity-center", challenge: null,
+    reason: "Security Group e Network ACL filtram o tráfego de rede e o AWS WAF inspeciona requisições HTTP e HTTPS; comparar o nível de atuação de cada um resolve a escolha." },
+  identidade: { title: "IAM, Cognito e Identity Center", minutes: 35, read: "f:identidades-e-permissoes", compare: "c:iam-cognito-identity-center", flash: "f:identidades-e-permissoes", challenge: "clf-identidades-menor-privilegio",
     reason: "Distinguir identidade de equipe, de aplicação e de usuário final define qual serviço atende cada cenário." },
   "protecao-deteccao": { title: "Proteção e detecção de ameaças", minutes: 35, read: "f:protecao-e-deteccao", compare: "c:guardduty-inspector-macie-security-hub", flash: "f:protecao-e-deteccao", challenge: "clf-central-seguranca",
     reason: "Cada serviço de detecção olha um tipo de risco diferente; o foco é associar o risco ao serviço." },
@@ -36,8 +37,8 @@ const themes = {
     reason: "Associar cada pilar ao tipo de decisão que ele orienta ajuda a eliminar alternativas em questões de arquitetura." },
   "infra-global": { title: "Infraestrutura global", minutes: 20, read: "f:infraestrutura-global", compare: null, flash: "f:infraestrutura-global", challenge: "clf-infraestrutura-global",
     reason: "Regiões, zonas de disponibilidade e pontos de presença são a base para raciocinar sobre resiliência e latência." },
-  armazenamento: { title: "Armazenamento: objeto, bloco e arquivo", minutes: 40, read: "f:tipos-de-armazenamento", compare: "c:armazenamento-aws", flash: "c:armazenamento-aws", challenge: null,
-    reason: "Escolha o armazenamento pela interface de acesso. Pratique S3, EBS e EFS nos Flashcards. O desafio de classes aplica a decisão depois de escolher S3." },
+  armazenamento: { title: "Armazenamento: objeto, bloco e arquivo", minutes: 40, read: "f:tipos-de-armazenamento", compare: "c:armazenamento-aws", flash: "f:tipos-de-armazenamento", challenge: null,
+    reason: "O formato de acesso (objeto, bloco ou arquivo) decide o serviço. O desafio publicado parte do S3 já escolhido e treina classes do S3, por isso a prática desta etapa fica como lacuna explícita." },
   "classes-s3": { title: "Classes de armazenamento do S3", minutes: 30, read: "s:s3", compare: "c:classes-do-s3", flash: "f:classes-do-s3", challenge: "clf-armazenamento-custos",
     reason: "Frequência de acesso e custo de recuperação determinam a classe; o desafio existente treina a escolha." },
   mensageria: { title: "Mensageria e eventos", minutes: 35, read: "f:integracao-e-eventos", compare: "c:mensageria-e-eventos", flash: "c:mensageria-e-eventos", challenge: "clf-integracao-aplicacoes",
