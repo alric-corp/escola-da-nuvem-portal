@@ -147,7 +147,7 @@ export const domain2Topics = [
     summary: "Distinga a proteção dos dados em trânsito e em repouso e saiba quem aplica a criptografia e gerencia a chave.",
     tasks: ["2.2"],
     explanation: [
-      "A criptografia em trânsito protege dados enquanto trafegam, como em uma conexão HTTPS com TLS. A criptografia em repouso protege dados gravados, como objetos, volumes e backups. Uma mesma solução pode precisar dos dois controles.",
+      "A criptografia em trânsito protege dados enquanto trafegam, como em uma conexão HTTPS com TLS (Transport Layer Security). A criptografia em repouso protege dados gravados, como objetos, volumes e backups. Uma mesma solução pode precisar dos dois controles.",
       "Na criptografia do lado do cliente, a aplicação cifra os dados antes de enviá-los. Na criptografia do lado do servidor, o serviço cifra antes de gravar. No S3, o SSE-S3 é a criptografia padrão de todo objeto novo. O SSE-KMS entra quando o projeto precisa controlar e auditar o uso da chave no AWS Key Management Service (AWS KMS). O SSE-C e o DSSE-KMS atendem exigências mais específicas.",
       "No KMS, quem administra a chave é uma classificação diferente do algoritmo utilizado. Uma chave simétrica de criptografia usa o mesmo material para cifrar e decifrar. Uma chave assimétrica tem material público e privado e pode ter finalidade configurada de criptografia ou assinatura, conforme o tipo."
     ],
