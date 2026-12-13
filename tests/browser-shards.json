@@ -60,6 +60,7 @@
     "tests/aws-visual-browser.mjs": 46.0,
     "tests/aws-visual-v4-browser.mjs": 94.7,
     "tests/aws-animations-browser.mjs": 90.4,
+    "tests/aws-animations-predict-browser.mjs": 12.0,
     "tests/adaptive-ui-browser.mjs": 15.0,
     "tests/recovery-journey-browser.mjs": 4.0,
     "tests/recovery-prescription-browser.mjs": 5.0
@@ -91,6 +92,7 @@
     ],
     [
       "tests/admin-feedback-page-browser.mjs",
+      "tests/aws-animations-predict-browser.mjs",
       "tests/aws-flashcards-browser.mjs",
       "tests/c2-robustness-browser.mjs",
       "tests/feedback-attachments-browser.mjs",
