@@ -187,7 +187,10 @@ export function withStudyConfirmation({ recommendations, topics, activeExam, pre
   const plan = recommendations.filter(({ kind }) => !["study-confirmation", "study-confirmation-practice"].includes(kind)).slice(0, 3);
   if (activeExam || ["loading", "unavailable", "error"].includes(prescription?.status)) return plan;
   const covered = new Set([...(prescription?.topicRefs ?? []), ...plan.flatMap(({ topicRef, key }) => [topicRef, key])]);
-  const actions = topics.map(({ action }) => action).filter((action) => action && !covered.has(action.topicRef));
+  const actions = topics.map(({ action }) => action)
+    .filter((action) => action && !covered.has(action.topicRef))
+    .filter((action) => action.kind !== "study-confirmation-practice" ||
+      !plan.some(({ area, path }) => area === action.area && path === action.path));
   const action = actions.find(({ kind }) => kind === "study-confirmation") ?? actions[0];
   if (!action) return plan;
   if (plan.length < 3) return [...plan, action];

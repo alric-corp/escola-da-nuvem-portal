@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { practiceModePath } from "../frontend/practice-navigation.js";
 import {
   deriveStudyConfirmation, provisionalStudyConfirmationPolicy, withStudyConfirmation,
 } from "../frontend/study-confirmation.js";
@@ -41,11 +42,16 @@ test("O4 começa só com erro avaliável e estudo datado, confirmado e da versã
 });
 
 test("O4 aplica o intervalo no relógio e no começo efetivo da tentativa", () => {
-  assert.equal(evaluate({ observed: 25 }).state, "estudado");
-  assert.equal(evaluate().eligibleAt, hour(26));
-  assert.equal(evaluate().state, "elegivel");
-  const premature = attempt("premature", 25, 27, ["correct", "correct", "correct", "correct", "correct"]);
+  const boundary = hour(26);
+  assert.equal(evaluate({ now: boundary - 1 }).reason, "spacing");
+  const eligible = evaluate({ now: boundary, candidates: stock(3) });
+  assert.equal(eligible.eligibleAt, boundary);
+  assert.equal(eligible.state, "elegivel");
+  assert.deepEqual(eligible.action.questionIds, [1, 2, 3]);
+  const grades = ["correct", "correct", "correct"];
+  const premature = newAttempt(grades, { startedAt: boundary - 1 });
   assert.equal(evaluate({ attempts: [premature], observed: 27 }).result, null);
+  assert.equal(evaluate({ attempts: [newAttempt(grades, { startedAt: boundary })], observed: 27 }).result.passed, true);
   assert.equal(evaluate({ attempts: [{ ...premature, startedAt: null }], observed: 27 }).result, null);
   assert.equal(evaluate({ attempts: [newAttempt(Array(5).fill("correct"), { status: "expired" })], observed: 27 }).result, null);
   assert.equal(evaluate({ attempts: [newAttempt(Array(5).fill("correct"), { confirmed: false })], observed: 27 }).result, null);
@@ -95,6 +101,7 @@ test("O4 aplica 3/3, 4/4 e 4/5 sem usar questões posteriores para corrigir a am
     [["correct", "correct", "correct", "correct"], [4, 4, true]],
     [["correct", "correct", "correct", "error"], [3, 4, false]],
     [["error", "correct", "correct", "correct", "correct", "correct"], [4, 5, true]],
+    [["error", "error", "correct", "correct", "correct", "correct"], [3, 5, false]],
   ]) {
     const outcome = evaluate({ attempts: [newAttempt(grades)], observed: 27 });
     assert.equal(outcome.state, "resultado-posterior");
@@ -181,6 +188,19 @@ test("O4 respeita a prescrição, exame ativo e até uma ação em um plano de t
   assert.deepEqual(plan({ recommendations: [resume, topic.action], topics: [fallback, topic] }), [resume, topic.action]);
 });
 
+test("O4 preserva o Treino rápido quando o plano já oferece o mesmo destino", () => {
+  const fallback = evaluate({ candidates: stock(2) });
+  assert.equal(fallback.action.kind, "study-confirmation-practice");
+  const quick = { key: "quick", kind: "quick", area: "practice", path: practiceModePath(scope.certificationId, "quick") };
+  const resume = { key: "resume", kind: "resume" }, review = { key: "flashcards", kind: "review" };
+  for (const recommendations of [[quick], [resume, review, quick]]) {
+    assert.deepEqual(withStudyConfirmation({ recommendations, topics: [fallback] }), recommendations);
+  }
+  assert.deepEqual(withStudyConfirmation({ recommendations: [resume], topics: [fallback] }), [resume, fallback.action]);
+  const eligible = evaluate();
+  assert.deepEqual(withStudyConfirmation({ recommendations: [resume, review, quick], topics: [fallback, eligible] }),
+    [resume, review, eligible.action]);
+});
 
 test("O4 exige que a política seja fornecida explicitamente", () => {
   const params = { ...scope, topicRef, now: hour(26), readings: read(), contentVersion: version,
