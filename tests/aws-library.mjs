@@ -315,3 +315,9 @@ test("correções factuais da curadoria #187 permanecem no conteúdo publicado",
   assert.match(integration, /wellarchitected\/latest\/framework\/rel13\.html/);
   assert.doesNotMatch(integration, /reliability-pillar\/plan-for-disaster-recovery-dr/);
 });
+
+test("correção #187: platform.js diz que o Instance Store persiste em reboot", () => {
+  const platform = readFileSync(new URL("../frontend/data/aws-library/clf-c02/platform.js", import.meta.url), "utf8");
+  assert.match(platform, /Os dados persistem em um reboot, mas não persistem ao parar, hibernar ou terminar a instância/);
+  assert.doesNotMatch(platform, /podem sobreviver a um reboot/);
+});
