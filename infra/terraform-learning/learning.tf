@@ -5,6 +5,7 @@ locals {
     "learning.py",
     "learning_attempts.py",
     "learning_exam_catalog.json",
+    "learning_prescriptions.py",
     "learning_records.py",
     "learning_store.py",
     "learning_validation.py",
@@ -135,7 +136,7 @@ resource "aws_apigatewayv2_integration" "learning" {
   lifecycle {
     precondition {
       condition     = local.learning_contract_valid
-      error_message = "OpenAPI: as rotas de aprendizagem devem ser exatamente GET e POST de progresso CLF-C02 com integração learning e JWT portal/access."
+      error_message = "OpenAPI: as rotas de aprendizagem devem ser exatamente GET e POST de progresso e POST de prescrição CLF-C02 com integração learning e JWT portal/access."
     }
   }
 
