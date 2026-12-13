@@ -160,3 +160,10 @@ test("O5 · 3.2 segue o parecer da Codex OP 5: borda delimitada ao caso, limites
   assert.match(residency.question, /onde a AWS tem infraestrutura disponível/);
   assert.match(residency.explanation, /as demais exigências da lei continuam com o cliente/);
 });
+
+test("O5 · 4.1 segue o parecer da Codex OP 5: On-Demand pela restrição de interrupção, sem confundir compromisso e tarifa", () => {
+  const onDemand = fresh.find((entry) => entry.id === "recall-on-demand-teste-curto");
+  assert.match(onDemand.question, /A AWS não pode interromper as instâncias para retomar capacidade/, "a restrição que exclui o Spot vem antes da revelação");
+  assert.match(onDemand.answer, /sem compromisso de prazo/);
+  assert.doesNotMatch([onDemand.answer, onDemand.explanation].join(" "), /prazo mínimo|por segundo/, "sem misturar compromisso e unidade de cobrança");
+});
