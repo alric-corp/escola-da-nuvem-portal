@@ -487,13 +487,18 @@ test("S12d (#164): se o foco sai da gaveta antes do fechamento por largura, o ú
     const { context, page, errors } = await openLibrary({ role, width: 390, height: 800 });
     await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
     await page.locator(".aws-library-page h1").waitFor();
+    // Corrida do teste (achado 7656521554): o módulo do Comparador chega depois da primeira pintura e redesenha a página.
+    // Se o render cair entre o blur() e a leitura da pré-condição, ele reabre a gaveta e devolve o foco ao último item —
+    // comportamento correto do produto, que S13 e S12e cobrem. A gaveta só abre depois do módulo renderizado e da rede
+    // ociosa, e o blur() e a pré-condição são lidos na mesma avaliação.
+    await page.locator(".aws-compare-catalog-section").first().waitFor();
+    await page.waitForLoadState("networkidle");
     await page.locator("#library-menu-toggle").focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
     await dialog.waitFor();
     for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
-    await page.evaluate(() => document.activeElement.blur());
-    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, `${id}: foco fora da gaveta`);
+    assert.equal(await page.evaluate(() => { document.activeElement.blur(); return document.activeElement === document.body; }), true, `${id}: foco fora da gaveta`);
     await page.setViewportSize({ width: 1280, height: 800 });
     await dialog.waitFor({ state: "hidden" });
     await waitFocusBack(page, id);
