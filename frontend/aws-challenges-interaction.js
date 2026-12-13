@@ -17,7 +17,8 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   const live = find("[data-challenge-live]");
   const selected = find("[data-challenge-selection]");
   const feedback = find("[data-challenge-result]");
-  const empty = definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço";
+  // V1 mantém "classe" nos cartões e "serviço" nos diagramas; os desafios novos declaram o substantivo em `layout.choiceLabel`.
+  const empty = definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço");
   let placements = new Map();
   let selection = null;
   let result;

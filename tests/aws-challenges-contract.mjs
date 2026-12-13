@@ -14,6 +14,7 @@ import {
 import {
   challengeMatrix, challengeSolutions, validateChallengeDefinition, validateChallengeRegistry, validateChallengeSummary,
 } from "../frontend/data/aws-challenges/contract.js";
+import { challengeProgressKey, createChallengeProgress } from "../frontend/aws-challenges-storage.js";
 import { challengeDefinitions, challengeModules } from "../frontend/data/aws-challenges/registry.js";
 import { modelDefinition, modelSummary } from "./fixtures/aws-challenges/modelo.mjs";
 
@@ -32,8 +33,13 @@ const v1 = [
   ["clf-integracao-aplicacoes", "3.8", ["categories", "integration"], ["s:sns", "s:sqs", "s:eventbridge", "s:step-functions", "s:lambda", "f:integracao-e-eventos", "c:mensageria-e-eventos"]],
 ];
 
+// Primeira onda (#142, #143, #144, #148, #149, #150, #151, #155, #156): registrada depois dos V1 e ordenada por ID.
+const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao",
+  "clf-escolha-bancos-de-dados", "clf-redes-conectividade", "clf-modelos-de-preco", "clf-gerenciamento-financeiro"];
+
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
-  assert.deepEqual(challengeCatalog.map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalog.filter(({ legacy }) => legacy).map(({ id }) => id), v1.map(([id]) => id));
   for (const [id, task, icon, related] of v1) {
     const entry = challengeSummary(id);
     assert.equal(entry.version, 1);
@@ -114,13 +120,13 @@ test("a ordem é determinística: V1 primeiro, depois ID", () => {
   const extra = (id, task, extraProps = {}) => ({ ...modelSummary, id, task, related: ["s:ec2"], ...extraProps });
   const shuffled = [extra("clf-zeta", "3.3"), challengeCatalog[1], extra("clf-alfa", "3.3"), challengeCatalog[0]];
   assert.deepEqual(orderChallenges(shuffled).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-armazenamento-custos", "clf-alfa", "clf-zeta"]);
-  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), v1.map(([id]) => id));
+  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...wave1.sort()]);
 });
 
 // 1:N. As quatro rotas de uso (app.js, aws-library.js, study-journey.js e aws-library-discovery.js) chamam as funções no
 // singular, e `.map(challengeForReference)` exige que a função ignore argumentos extras.
 const synthetic = orderChallenges([
-  ...challengeCatalog,
+  ...challengeCatalog.filter(({ legacy }) => legacy),
   { ...modelSummary, id: "clf-novo-b", task: "3.6", secondaryTasks: ["3.8"], domainId: "tecnologia-servicos", related: ["s:s3"] },
   { ...modelSummary, id: "clf-novo-a", task: "4.1", secondaryTasks: ["3.6"], domainId: "cobranca-suporte", related: ["s:sqs", "s:s3"] },
 ]);
@@ -135,12 +141,12 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   assert.equal(lookup.challengeForTask("1.1"), undefined);
   assert.deepEqual(lookup.filterChallenges({ domainId: "cobranca-suporte" }).map(({ id }) => id), ["clf-novo-a"]);
   assert.deepEqual(lookup.filterChallenges({ domainId: "tecnologia-servicos", task: "3.8" }).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-novo-b"]);
-  // Com o catálogo real (só V1) o resultado é o de antes.
+  // No catálogo real, os V1 continuam como primeiro resultado.
   assert.equal(challengeForReference("s:sqs").id, "clf-integracao-aplicacoes");
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
-  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos"]);
+  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
   assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes"]);
-  assert.equal(filterChallenges().length, 2);
+  assert.equal(filterChallenges().length, 11);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {
@@ -216,4 +222,28 @@ test("QA-138-02: data inexistente devolve diagnóstico sem lançar; dia 29/02 de
   }
   assert.doesNotMatch(errorsFor("2024-02-29").join("\n"), /factsCheckedAt/);
   assert.match(errorsFor("2026-02-29").join("\n"), /AAAA-MM-DD/);
+});
+
+test("a participação local isola conta, certificação, ID e versão também para os desafios novos", async () => {
+  const keys = new Map();
+  const disk = { getItem: (key) => keys.get(key), setItem: (key, value) => keys.set(key, value) };
+  const scope = { ownerId: "aluna.a", certification: "clf-c02", storage: disk, now: () => Date.parse("2026-12-11T12:00Z") };
+  const definitions = [...challengeDefinitions.values()];
+  const progress = createChallengeProgress(scope);
+  for (const definition of definitions) assert.equal(await progress.record(definition, [`${definition.slots[0].id}:${definition.slots[0].requirements[0]}`]), true);
+  assert.equal(new Set(keys.keys()).size, definitions.length, "uma chave por desafio");
+  const other = createChallengeProgress({ ...scope, ownerId: "aluna.b" });
+  const otherCertification = createChallengeProgress({ ...scope, certification: "outra" });
+  const reopened = createChallengeProgress(scope);
+  for (const definition of definitions) {
+    assert.deepEqual(Object.keys(JSON.parse(keys.get(challengeProgressKey("aluna.a", "clf-c02", definition)))).sort(),
+      ["attempts", "id", "lastValidatedAt", "metRequirements", "version"]);
+    assert.equal(reopened.read(definition).id, definition.id);
+    assert.equal(reopened.read({ ...definition, version: definition.version + 1 }), null, `${definition.id}: versão nova começa vazia`);
+    assert.equal(other.read(definition), null, `${definition.id}: outra conta`);
+    assert.equal(otherCertification.read(definition), null, `${definition.id}: outra certificação`);
+    for (const sibling of definitions.filter(({ id }) => id !== definition.id)) {
+      assert.notEqual(challengeProgressKey("aluna.a", "clf-c02", definition), challengeProgressKey("aluna.a", "clf-c02", sibling));
+    }
+  }
 });
