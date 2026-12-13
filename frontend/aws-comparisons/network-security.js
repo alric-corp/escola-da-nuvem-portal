@@ -490,7 +490,13 @@ export default [
         keywords: ["ameaça", "atividade anômala", "credencial comprometida", "finding"],
         scenario: {
           situation: "Uma conta que normalmente opera em um conjunto restrito de locais passa a apresentar atividade incomum.",
-          reason: "GuardDuty analisa os sinais disponíveis e gera um achado quando o comportamento corresponde a uma ameaça detectada.",
+          reason: "O GuardDuty analisa os registros da conta e gera um achado quando a atividade parece suspeita.",
+          clue: "Atividade suspeita ou incomum nas contas.",
+          whyNot: {
+            inspector: "O Inspector procura falhas de software e exposição de rede, e não atividade incomum na conta.",
+            macie: "O Macie procura dados sensíveis no S3, e não atividade incomum na conta.",
+            "security-hub": "O Security Hub reúne achados, mas a detecção da atividade incomum vem do GuardDuty.",
+          },
         },
         flow: ["Atividade da conta", "Análise do GuardDuty", "Achado de ameaça"],
       },
@@ -508,6 +514,12 @@ export default [
         scenario: {
           situation: "Uma equipe precisa localizar quais imagens de contêiner usam uma dependência afetada por uma falha conhecida.",
           reason: "A verificação de imagens ECR do Inspector identifica pacotes afetados e oferece achados para organizar a correção.",
+          clue: "Software com falha conhecida nas imagens.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita nas contas e cargas, e não pacotes com falhas nas imagens.",
+            macie: "O Macie procura dados pessoais e sensíveis no S3, e não falhas de software.",
+            "security-hub": "O Security Hub reúne achados de vários serviços, mas quem examina as imagens em busca de falhas é o Inspector.",
+          },
         },
         flow: ["Imagem no ECR", "Varredura do Inspector", "Achado de vulnerabilidade"],
       },
@@ -525,6 +537,12 @@ export default [
         scenario: {
           situation: "Uma empresa quer identificar exportações que contêm informações pessoais em seu data lake no S3.",
           reason: "Macie procura padrões de dados sensíveis nos objetos elegíveis e aponta quais achados devem ser revisados.",
+          clue: "Dados pessoais guardados no S3.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita, e não classifica dados pessoais nos objetos.",
+            inspector: "O Inspector procura falhas de software, e não dados pessoais.",
+            "security-hub": "O Security Hub reúne achados, mas quem procura dados pessoais nos objetos é o Macie.",
+          },
         },
         flow: ["Objetos no S3", "Descoberta do Macie", "Achado de dado sensível"],
       },
@@ -540,12 +558,20 @@ export default [
         limits: "A visão depende da cobertura e das integrações habilitadas. Mantenha ativos os serviços que produzem os sinais necessários.",
         keywords: ["triagem", "correlação", "achados de exposição", "postura"],
         scenario: {
-          situation: "A equipe precisa identificar uma carga vulnerável que também apresenta exposição de rede e outros sinais preocupantes.",
-          reason: "Security Hub correlaciona sinais disponíveis para priorizar a investigação desse recurso com mais contexto.",
+          situation: "A equipe recebe achados de vários serviços de segurança, em formatos diferentes, e quer reuni-los numa visão única para priorizar a investigação.",
+          reason: "O Security Hub reúne e correlaciona os achados de vários serviços de segurança da AWS e de parceiros numa visão única, para priorizar.",
+          clue: "Uma visão única dos achados de vários serviços.",
+          whyNot: {
+            guardduty: "O GuardDuty gera achados de ameaças, mas não é a visão que reúne os achados dos outros serviços.",
+            inspector: "O Inspector gera achados de falhas de software, mas não reúne os achados dos outros serviços.",
+            macie: "O Macie gera achados sobre dados sensíveis, mas não reúne os achados dos outros serviços.",
+          },
         },
         flow: ["Achados dos serviços", "Correlação no Security Hub", "Triagem de riscos"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["inspector", "security-hub", "guardduty", "macie"],
     analogy: {
       comparison: "Em uma inspeção de instalações, GuardDuty observa ocorrências suspeitas, Inspector lista defeitos que exigem reparo, Macie localiza documentos sensíveis e Security Hub reúne sinais para montar a fila de atendimento.",
       limit: "Um achado é evidência para investigar ou corrigir. O tipo de dado examinado e a cobertura dependem do serviço e do que foi habilitado.",
@@ -722,6 +748,11 @@ export default [
         scenario: {
           situation: "Uma equipe precisa criptografar objetos de um bucket e restringir o uso da chave à equipe de dados.",
           reason: "Uma chave KMS gerenciada pelo cliente permite definir permissões de uso e integrá-la ao S3.",
+          clue: "Chave gerenciada, integrada ao S3, com permissões de uso.",
+          whyNot: {
+            cloudhsm: "O CloudHSM exigiria operar hardware dedicado, e o cenário só pede controlar quem usa a chave.",
+            "secrets-manager": "O Secrets Manager guarda segredos, e não é a chave que cifra os objetos.",
+          },
         },
         flow: ["Gravação no S3", "Solicitação de chave de dados ao KMS", "Objeto criptografado"],
       },
@@ -737,8 +768,13 @@ export default [
         limits: "Para criptografar recursos AWS com gerenciamento operacional mais simples, comece pelo KMS padrão. CloudHSM exige operação planejada do cluster.",
         keywords: ["HSM dedicado", "single-tenant", "cluster", "PKCS #11"],
         scenario: {
-          situation: "Uma instituição precisa levar para a AWS sua aplicação de assinatura que já opera com uma interface PKCS #11.",
-          reason: "CloudHSM fornece o hardware dedicado e a interface criptográfica exigida pelo sistema.",
+          situation: "A política de uma instituição exige que as chaves de assinatura fiquem em equipamento de uso exclusivo dela, sob controle total da equipe. A aplicação deve continuar com a mesma interface padrão de criptografia.",
+          reason: "O CloudHSM entrega módulos de hardware de uso exclusivo do cliente, sob controle total da equipe, com interfaces padrão como PKCS #11.",
+          clue: "Hardware de chaves de uso exclusivo, sob controle total do cliente.",
+          whyNot: {
+            kms: "O KMS também usa hardware validado, mas é um serviço gerenciado que atende muitos clientes. O cenário pede equipamento de uso exclusivo.",
+            "secrets-manager": "O Secrets Manager guarda e troca segredos, e não oferece hardware de chaves de uso exclusivo.",
+          },
         },
         flow: ["Aplicação de assinatura", "Interface PKCS #11", "HSM executa a assinatura"],
       },
@@ -754,12 +790,19 @@ export default [
         limits: "Para acesso de cargas de trabalho às APIs AWS, prefira credenciais temporárias de IAM roles quando aplicável. Guardar uma senha sem configurar rotação deixa a troca a cargo da equipe.",
         keywords: ["segredo", "senha de banco", "rotação", "versões", "token de API"],
         scenario: {
-          situation: "Um backend usa uma senha de banco que a equipe precisa mudar periodicamente sem colocá-la no código.",
-          reason: "Secrets Manager disponibiliza o segredo pela API e, quando a rotação está configurada, coordena a troca da senha com o destino.",
+          situation: "Um backend usa uma senha de banco que a equipe precisa trocar de tempos em tempos, sem colocá-la no código.",
+          reason: "O Secrets Manager entrega o segredo pela API e pode trocar a senha de forma automática, em conjunto com o banco.",
+          clue: "Guardar a senha fora do código e trocá-la de tempos em tempos.",
+          whyNot: {
+            kms: "O KMS protege chaves de criptografia, mas não guarda nem troca a senha do banco.",
+            cloudhsm: "O CloudHSM guarda chaves em hardware dedicado, e não senhas de banco com troca automática.",
+          },
         },
         flow: ["Aplicação autorizada", "Secrets Manager", "Versão atual do segredo", "Conexão ao banco"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudhsm", "secrets-manager", "kms"],
     analogy: {
       comparison: "Em um laboratório, KMS oferece um serviço que usa chaves sob regras. CloudHSM é a máquina criptográfica dedicada do laboratório. Secrets Manager é o cofre de senhas de acesso aos equipamentos.",
       limit: "O cofre pode proteger seu conteúdo com uma chave do KMS. Trocar a senha do equipamento e mudar o material criptográfico são operações independentes.",
