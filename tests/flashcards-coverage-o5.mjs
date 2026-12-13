@@ -7,7 +7,7 @@ import depth from "../frontend/data/aws-flashcards/depth.js";
 import coverage from "../frontend/data/aws-flashcards/coverage.js";
 
 // O5 (#188): cartões complementares por fatia admitida. Cada fatia entra num PR próprio (3.2, depois 4.1, depois 4.3).
-const admitted = ["3.2"];
+const admitted = ["3.2", "4.1"];
 const base = [...services, ...concepts, ...depth];
 const before = buildFlashcards(base);
 const deck = buildFlashcards([...base, ...coverage]);
@@ -24,6 +24,18 @@ const gaps = {
     "benefícios dos pontos de presença": "recall-arquivos-pontos-de-presenca",
     "várias Regiões para baixa latência de usuários distantes": "recall-processamento-outra-regiao",
   },
+  "4.1": {
+    "Dedicated Hosts: licenças por soquete ou núcleo e visibilidade do servidor": "recall-licenca-por-nucleo-fisico",
+    "Dedicated Instances: isolamento de hardware por conta": "recall-isolamento-sem-host",
+    "flexibilidade das Reserved Instances": "concept-ri-regional-zonal",
+    "Reserved Instances no AWS Organizations": "recall-desconto-entre-contas",
+    "transferência de dados de entrada e de saída": "recall-saida-para-internet",
+    "transferência de uma Região para outra": "recall-copia-entre-regioes",
+    "transferência dentro da mesma Região": "concept-trafego-entre-zonas",
+    "quando não usar Spot": "recall-spot-sem-interrupcao",
+    "quando usar On-Demand": "recall-on-demand-teste-curto",
+    "preços por opção e camada de armazenamento": "recall-cobrancas-standard-ia",
+  },
 };
 
 // O que a pergunta não pode trazer, para não entregar a resposta.
@@ -33,6 +45,16 @@ const clues = {
   "recall-residencia-de-dados": /Região/i,
   "recall-arquivos-pontos-de-presenca": /CloudFront|pontos? de presença|borda|cache/i,
   "recall-processamento-outra-regiao": /próxim|perto|outra Região|segunda Região/i,
+  "recall-licenca-por-nucleo-fisico": /Dedicated|dedicad|\bhost\b/i,
+  "recall-isolamento-sem-host": /Dedicated Instance/i,
+  "concept-ri-regional-zonal": /desconto|capacidade reservada/i,
+  "recall-desconto-entre-contas": /compartilh|consolidad/i,
+  "recall-saida-para-internet": /transferência|saída|sai da/i,
+  "recall-copia-entre-regioes": /origem|saída|destino não/i,
+  "concept-trafego-entre-zonas": /dois sentidos|cobrad/i,
+  "recall-spot-sem-interrupcao": /interrompida pela AWS|capacidade não utilizada/i,
+  "recall-on-demand-teste-curto": /On-Demand|sob demanda/i,
+  "recall-cobrancas-standard-ia": /recupera|duração|mínim/i,
 };
 
 const words = (text) => text.trim().split(/\s+/).length;
@@ -86,8 +108,9 @@ test("O5 · perguntas não entregam a resposta nem repetem um cartão existente"
 test("O5 · siglas expandidas na primeira menção de cada cartão", () => {
   for (const card of fresh) {
     const text = [card.question, card.answer, card.explanation].join(" ");
+    // A primeira menção precisa estar entre parênteses, logo após a forma por extenso: "(AZ)" ou "(Amazon S3)".
     const first = /\b(AZs?|RPO|RTO|VPC|EC2|S3|API|IAM|CDN|DNS|TAM)\b/.exec(text);
-    if (first) assert.equal(text[first.index - 1], "(", `${card.id}: ${first[1]} sem expansão antes`);
+    if (first) assert.ok(text.lastIndexOf("(", first.index) > text.lastIndexOf(")", first.index), `${card.id}: ${first[1]} sem expansão antes`);
   }
 });
 
