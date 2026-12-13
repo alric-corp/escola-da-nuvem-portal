@@ -217,7 +217,7 @@ export default [
       },
       {
         id: "instance-store", label: "EC2 Instance Store", ref: ["fundamental", "tipos-de-armazenamento"], feature: true,
-        values: ["Dispositivo de blocos local à máquina hospedeira.", "Temporário. Um reboot comum preserva os dados, mas parada, hibernação, terminação ou falha do disco pode apagá-los.", "Dispositivo local exposto à instância, frequentemente NVMe em tipos compatíveis.", "Vinculado à instância de origem. Não pode ser transferido para outra instância.", "Local ao host físico da instância.", "Acesso local rápido para tipos compatíveis, sem trajeto de armazenamento pela rede.", "Capacidade local incluída nos tipos de instância que oferecem o recurso."],
+        values: ["Dispositivo de blocos local à máquina hospedeira.", "Temporário. Os dados persistem num reboot, mas se perdem quando a instância é parada, hibernada ou encerrada, ou quando o disco falha.", "Dispositivo local exposto à instância, frequentemente NVMe em tipos compatíveis.", "Vinculado à instância de origem. Não pode ser transferido para outra instância.", "Local ao host físico da instância.", "Acesso local rápido para tipos compatíveis, sem trajeto de armazenamento pela rede.", "Capacidade local incluída nos tipos de instância que oferecem o recurso."],
         when: "Processar dados que podem ser recriados ou descartados, como cache e arquivos intermediários.",
         limits: "Guarde entradas e resultados que precisam sobreviver ao host em armazenamento persistente.",
         keywords: ["disco local", "efêmero", "dados reconstruíveis", "scratch"],
