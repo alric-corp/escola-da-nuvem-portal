@@ -107,3 +107,15 @@ test("O5 · conteúdo conceitual, sem comandos nem promessas sem fonte", () => {
     assert.doesNotMatch(text, /garant(e|ia|ido)|sempre disponível|nunca (falha|cai)|100%/i, card.id);
   }
 });
+
+test("O5 · 3.2 segue o parecer da Codex OP 5: borda delimitada ao caso, limites da proteção e da escolha da Região", () => {
+  const card = (id) => fresh.find((entry) => entry.id === id);
+  const latency = card("recall-processamento-outra-regiao");
+  assert.match(latency.question, /aplicação processa consultando dados guardados numa Região distante/);
+  assert.match(latency.explanation, /Neste caso, cada resposta depende de a aplicação consultar os dados/);
+  assert.doesNotMatch(latency.explanation, /mas o processamento e os dados ficam na Região de origem/, "sem generalizar a borda");
+  assert.match(card("recall-subredes-mesma-az").explanation, /desde que as dependências e o encaminhamento do tráfego também tolerem/);
+  const residency = card("recall-residencia-de-dados");
+  assert.match(residency.question, /onde a AWS tem infraestrutura disponível/);
+  assert.match(residency.explanation, /as demais exigências da lei continuam com o cliente/);
+});
