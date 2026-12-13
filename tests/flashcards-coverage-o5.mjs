@@ -146,6 +146,8 @@ test("O5 · 3.2 segue o parecer da Codex OP 5: borda delimitada ao caso, limites
 test("O5 · 4.1 segue o parecer da Codex OP 5: On-Demand pela restrição de interrupção, sem confundir compromisso e tarifa", () => {
   const onDemand = fresh.find((entry) => entry.id === "recall-on-demand-teste-curto");
   assert.match(onDemand.question, /A AWS não pode interromper as instâncias para retomar capacidade/, "a restrição que exclui o Spot vem antes da revelação");
-  assert.match(onDemand.answer, /sem compromisso de prazo/);
+  // "compromisso" pede 280 px no título da resposta, que tem 260 px a 320 px com texto a 200%: o termo fica na explicação.
+  assert.match(onDemand.answer, /sem prazo contratado/);
+  assert.match(onDemand.explanation, /não há compromisso de prazo/);
   assert.doesNotMatch([onDemand.answer, onDemand.explanation].join(" "), /prazo mínimo|por segundo/, "sem misturar compromisso e unidade de cobrança");
 });

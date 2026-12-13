@@ -84,7 +84,7 @@ export default [
     "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html"],
   ["recall-on-demand-teste-curto", "4.1", "cenario",
     "Uma equipe vai testar por poucos dias uma carga de uso imprevisível. A AWS não pode interromper as instâncias para retomar capacidade, e a equipe não quer assumir compromisso de uso. Que opção de compra usar?",
-    "On-Demand: paga pelo uso, sem compromisso de prazo.",
+    "On-Demand: paga pelo uso, sem prazo contratado.",
     "O Spot fica de fora porque a AWS pode interromper essas instâncias para retomar capacidade. Savings Plans e Reserved Instances pedem compromisso de 1 ou 3 anos. No On-Demand, não há compromisso de prazo, e a equipe decide quando iniciar e encerrar as instâncias.",
     ["s:ec2", "f:modelos-de-compra", "c:modelos-de-compra"],
     "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html"],
