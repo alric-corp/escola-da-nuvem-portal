@@ -51,6 +51,7 @@
     "tests/flashcards-legibility-v2-browser.mjs": 6.0,
     "tests/appearance-browser.mjs": 8.3,
     "tests/study-journey-browser.mjs": 30.0,
+    "tests/o3-confusions-journey-browser.mjs": 20.0,
     "tests/study-journey-storage-browser.mjs": 11.8,
     "tests/learning-sync-browser.mjs": 35.0,
     "tests/learning-journey-browser.mjs": 41.0,
@@ -109,7 +110,8 @@
       "tests/student-home-browser.mjs",
       "tests/student-view-browser.mjs",
       "tests/teacher-home-browser.mjs",
-      "tests/teacher-import-browser.mjs"
+      "tests/teacher-import-browser.mjs",
+      "tests/o3-confusions-journey-browser.mjs"
     ],
     [
       "tests/adaptive-ui-browser.mjs",

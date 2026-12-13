@@ -46,6 +46,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-challenges/modules/compute-choice.js", "data/aws-challenges/modules/database-choice.js",
           "data/aws-challenges/modules/network-connectivity.js", "data/aws-challenges/modules/pricing-models.js",
           "data/aws-challenges/modules/financial-management.js",
+          "data/clf-confusion-choices.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
           "aws-comparisons/transfer-tools.js", "aws-comparisons/transfer-decisions.js",
