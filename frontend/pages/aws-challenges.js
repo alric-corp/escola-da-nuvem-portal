@@ -99,7 +99,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? '<p>Uma classe pode ser usada em mais de um conjunto.</p>' : ""}
+      ${!scenarioRequirements ? `<p>${e(definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.")}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>
@@ -156,7 +156,7 @@ function diagram(definition) {
   </ol>`;
 }
 
-function workspace(definition) {
+function workspace(definition, hintsVisible) {
   const { layout, options, slots, hints } = definition;
   const palette = (layout.paletteOrder ?? options.map(({ id }) => id)).map((id) => options.find((option) => option.id === id));
   return `<section class="aws-challenge-workspace" aria-labelledby="aws-challenge-workspace-title">
@@ -186,7 +186,7 @@ function workspace(definition) {
           <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(option.name)}</option>`).join("")}
         </select></label>`).join("")}</div>
     </details>
-    <details class="aws-challenge-disclosure">
+    <details class="aws-challenge-disclosure"${definition.legacy ? "" : ` data-challenge-hints${hintsVisible ? "" : " hidden"}`}>
       <summary>Ver dicas</summary>
       <ol class="aws-challenge-criteria">${hints.map((hint) => `<li>${e(hint)}</li>`).join("")}</ol>
     </details>
@@ -249,7 +249,7 @@ function resultContent(definition, { complete, metRequirements, slots }) {
     </div>`;
 }
 
-export function challengesPage(certification, id, me, filter) {
+export function challengesPage(certification, id, me, filter, hintsVisible = true) {
   if (!id) return catalog(certification, me, filter);
   const definition = definitions.get(id);
   const title = definition?.title ?? "Desafio indisponível";
@@ -268,7 +268,7 @@ export function challengesPage(certification, id, me, filter) {
       ${tile(definition, 64)}
     </header>
     ${briefing(definition)}
-    ${workspace(definition)}
+    ${workspace(definition, hintsVisible)}
     <section class="aws-challenge-result" data-challenge-result aria-labelledby="aws-challenge-result-title" hidden></section>
     <p class="sr-only" data-challenge-live role="status" aria-live="polite" aria-atomic="true"></p>
   </article>`;
@@ -279,6 +279,9 @@ export function mountChallengePage(root, previous, me) {
   const id = root.dataset.challengeRoot;
   const owner = me.userId || me.email;
   if (mounted.get(previous) === owner && previous.dataset.challengeRoot === id) {
+    // A página mantém o desafio em andamento; só o estado das dicas (exame ativo) vem da renderização nova.
+    const hints = previous.querySelector("[data-challenge-hints]");
+    if (hints) hints.hidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
     root.replaceWith(previous);
     return;
   }
