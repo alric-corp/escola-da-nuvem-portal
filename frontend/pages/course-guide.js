@@ -2,6 +2,12 @@ import { courseGuideContent as content } from "../course-guide-content.js";
 import { state } from "../state.js";
 import { e, heading, icon } from "../ui.js";
 
+// #168: atalho discreto para o guia da certificação, junto das regras do voucher (o guia não repete essas regras). O Guia
+// do curso só lê state, ui e o conteúdo; a rota canônica dos Simulados vai escrita aqui, e o portal a trata como
+// navegação interna (data-practice-route). tests/cert-guide-browser.mjs confere que ela abre o guia.
+const certificationGuideRoute = "clf-c02/guia-da-certificacao";
+const certificationGuideLink = () => state.studentView ? "" : `<p class="small cg-certification-guide"><a class="text-link" href="./?simulados=${encodeURIComponent(certificationGuideRoute)}" data-practice-route="${certificationGuideRoute}">Guia da certificação CLF-C02: prova, agendamento e o dia do exame</a></p>`;
+
 const external = (url, label, className = "text-link", descriptionId = "") =>
   `<a class="${className}" href="${e(url)}" target="_blank" rel="noopener noreferrer" aria-label="${e(label)} (abre em nova aba)"${descriptionId ? ` aria-describedby="${e(descriptionId)}"` : ""}>${e(label)} ${icon("external", 16)}</a>`;
 const paragraphs = (items) => items.map((text) => `<p>${e(text)}</p>`).join("");
@@ -14,7 +20,7 @@ function rules() {
       <p class="cg-emphasis">${e(content.kcReminder)}</p>
       <p class="small">${e(content.graduationContext)}</p>
     </section>
-    <section class="cg-section" aria-labelledby="cg-voucher"><h2 id="cg-voucher">Requisitos para o voucher AWS</h2><ul class="cg-list">${content.voucher.map((text) => `<li>${e(text)}</li>`).join("")}</ul><p class="small">${e(content.voucherNote)}</p></section>
+    <section class="cg-section" aria-labelledby="cg-voucher"><h2 id="cg-voucher">Requisitos para o voucher AWS</h2><ul class="cg-list">${content.voucher.map((text) => `<li>${e(text)}</li>`).join("")}</ul><p class="small">${e(content.voucherNote)}</p>${certificationGuideLink()}</section>
     <section class="cg-section" aria-labelledby="cg-orientations"><h2 id="cg-orientations">Orientações complementares</h2>${disclosures(content.orientations)}</section>`;
 }
 

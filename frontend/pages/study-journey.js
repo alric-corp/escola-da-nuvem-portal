@@ -1,7 +1,7 @@
 import { recallLabels } from "../aws-flashcards.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
 import { flashcardRoute } from "../aws-flashcards-navigation.js";
-import { practiceHref, practiceModePath } from "../practice-navigation.js";
+import { practiceGuideCertifications, practiceGuidePath, practiceHref, practiceModePath } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
@@ -541,6 +541,8 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <header class="study-journey-header">
       <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
       <h1 tabindex="-1">Minha jornada de estudos</h1>
+      ${practiceGuideCertifications.includes(certification.id) && !examActive
+    ? `<p class="study-journey-guide-link"><a class="text-link" href="${e(practiceHref(practiceGuidePath(certification.id)))}" data-practice-route="${e(practiceGuidePath(certification.id))}">Guia da certificação: prova, agendamento e o dia do exame</a></p>` : ""}
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
     ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}

@@ -243,7 +243,62 @@ function revealAnchor(anchor, attempts = 20) {
   visible.scrollIntoView({ block: "center" });
 }
 
+// Link interno do guia (etapas e "Consultar …"): abre o módulo e o detalhe de destino, dá foco ao sumário visível e registra
+// no histórico o ponto de partida, para que Voltar reabra o caminho até o link acionado e devolva o foco a ele. Sem isso,
+// o navegador só abria os <details> ancestrais do alvo: o detalhe interno ficava fechado e o foco, no corpo da página.
+const openAncestors = (element) => {
+  for (let details = element.parentElement?.closest("details"); details; details = details.parentElement?.closest("details")) details.open = true;
+};
+
+function revealGuideTarget(target) {
+  openAncestors(target);
+  const details = target.matches("details") ? target : target.querySelector(":scope > details");
+  if (details) details.open = true;
+  const focusable = details?.querySelector(":scope > summary") ?? target.querySelector("h4") ?? target;
+  if (!focusable.matches("summary")) focusable.tabIndex = -1;
+  focusable.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+
+function revealGuideOrigin({ container, href }) {
+  const origin = container ? document.getElementById(container) : document.querySelector(".cert-guide");
+  const trigger = origin && [...origin.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === href);
+  if (!trigger) return false;
+  openAncestors(trigger);
+  trigger.focus({ preventScroll: true });
+  trigger.scrollIntoView({ block: "center" });
+  return true;
+}
+
+function followGuideLink(event, link) {
+  const target = document.getElementById(link.hash.slice(1));
+  if (!target || !target.closest(".cert-guide")) return false;
+  event.preventDefault();
+  // Etapas do topo não têm contêiner com id: a origem é procurada no guia inteiro.
+  const container = link.parentElement?.closest(".cert-guide-section[id], .cert-guide-module[id]");
+  const { guideTarget, guideReturn, ...rest } = history.state ?? {};
+  history.replaceState({ ...rest, guideReturn: { container: container?.id ?? null, href: link.getAttribute("href") } }, "", location.href);
+  history.pushState({ ...rest, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  revealGuideTarget(target);
+  return true;
+}
+
+// O portal redesenha a página no popstate (mesma rota) e põe o foco no título; o guia reaplica o destino ou a origem logo depois.
+function onPopState() {
+  const { guideTarget, guideReturn } = history.state ?? {};
+  if (!guideTarget && !guideReturn) return;
+  requestAnimationFrame(() => {
+    if (!document.querySelector(".cert-guide")) return;
+    const target = guideTarget && document.getElementById(guideTarget);
+    if (target) revealGuideTarget(target);
+    else if (guideReturn) revealGuideOrigin(guideReturn);
+  });
+}
+
 function onClick(event) {
+  const internal = event.target.closest?.('.cert-guide a[href^="#guia-"]');
+  if (internal && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
+      followGuideLink(event, internal)) return;
   const confirm = event.target.closest?.("[data-guide-confirm]");
   if (confirm) return confirmQuiz(confirm.closest("[data-guide-quiz]"));
   const restart = event.target.closest?.("[data-guide-restart]");
@@ -267,4 +322,5 @@ export function mountCertGuide(root = globalThis.document) {
   doc.certGuideMounted = true;
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
+  doc.defaultView?.addEventListener("popstate", onPopState);
 }

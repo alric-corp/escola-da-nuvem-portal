@@ -2,7 +2,9 @@ import { state } from "../state.js";
 import { demo, e, heading, icon } from "../ui.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { practiceBreadcrumbs, practiceCatalogPage, practiceLink, practicePreparationNote } from "../practice-catalog.js";
-import { practiceModePath } from "../practice-navigation.js";
+import { practiceExamPath, practiceModePath } from "../practice-navigation.js";
+import { certGuidePage, mountCertGuide } from "../cert-guide-view.js";
+import { guideModules } from "../data/cert-guide/index.js";
 import { practiceModesPage } from "./practice-modes.js";
 import { practiceAttemptKind } from "../practice-shortcuts.js";
 import { formatRemaining, practiceOptions, practiceResult, practiceTimeLimits, questionById, remainingSeconds, sameAnswers } from "../practice.js";
@@ -451,10 +453,31 @@ function waitingPage(ui) {
     <p role="status" data-practice-sync-wait>Aguardando o servidor confirmar o início e o prazo da tentativa.</p>`;
 }
 
+// #168: guia da certificação. Com um simulado em condições de prova em andamento, o guia não aparece: a página só
+// oferece continuar a tentativa (nada de ajuda durante a avaliação, nem pela URL direta).
+function guidePage(ui, modes) {
+  const { certification } = ui.route;
+  const exam = (modes?.history.active ?? []).map((attempt) => [attempt, practiceExamById(attempt.examId)])
+    .find(([attempt, item]) => item && practiceAttemptKind(attempt, item).examConditions);
+  if (exam) {
+    const [attempt, item] = exam;
+    return `${heading(e(certification.code), "Guia da certificação", "")}
+      <section class="practice-catalog-notice" role="status"><h2>Simulado em andamento</h2>
+        <p>Você tem um simulado em condições de prova em andamento. O guia fica disponível quando a tentativa terminar.</p>
+        <p>${practiceLink(practiceExamPath(item), "Continuar simulado", "button primary", ` data-practice-entry="resume" data-practice-result="${e(attempt.id)}"`)}</p>
+      </section>`;
+  }
+  const page = certGuidePage(guideModules);
+  if (!page) return `${heading(e(certification.code), "Guia da certificação", "")}<p class="practice-catalog-notice" role="status">O guia não está disponível no momento.</p>`;
+  mountCertGuide();
+  return `${heading(e(certification.code), "Guia da certificação", "")}${page}`;
+}
+
 export function practicePage(ui, learning, modes) {
   if (!ui || !state.me || state.studentView) return "";
   const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado", waiting: "Início" }[ui.screen];
-  const content = ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
+  const content = ui.screen === "guide" ? practiceBreadcrumbs(ui.route, "Guia da certificação") + guidePage(ui, modes) :
+    ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
     practiceModesPage(ui.route, modes) : !ui.route.exam ? practiceCatalogPage(ui, modes) :
     ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui, modes?.history) :
