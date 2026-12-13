@@ -161,8 +161,8 @@ test("nenhum valor é apresentado como preço da AWS e CapEx/OpEx não são afir
   assert.doesNotMatch(all, /US\$ ?\d|R\$ ?\d|\$ ?\d/);
   assert.doesNotMatch(all, /(?<!nem )todo gasto (na|da) nuvem é (OpEx|variável)/i);
   assert.doesNotMatch(all, /(?<!não )torna todo gasto (OpEx|variável)/i);
-  assert.match(slot("comprometido").assessments.opex.explanation, /Estar na nuvem não torna todo gasto OpEx/);
-  assert.match(slot("comprometido").assessments.comprometido.explanation, /depende da política dela/);
+  assert.match(slot("comprometido").assessments.opex.explanation, /Estar na nuvem não torna todo gasto variável/);
+  assert.match(slot("comprometido").assessments.comprometido.explanation, /depende da política da empresa e das regras contábeis/);
   assert.match(definition.explanations.find(([title]) => title.startsWith("Custo fixo"))[1], /nem todo gasto na nuvem é variável/);
   assert.match(slot("decisao").assessments["migrar-sem-comparar"].explanation, /precisa ser estimada/);
 });
@@ -180,4 +180,31 @@ test("o módulo só usa ícones e referências oficiais permitidos, e a fonte te
   for (const { icon } of definition.options) assert.ok(Object.hasOwn(awsIconCatalog[icon[0]], icon[1]), icon.join("/"));
   assert.ok(Object.hasOwn(awsIconCatalog[summary.icon[0]], summary.icon[1]));
   assert.ok(definition.hints.length >= 3);
+});
+
+test("despesa operacional e comportamento fixo ou variável são critérios diferentes (FAIL pedagógico da OP 5)", () => {
+  const card = definition.options.find(({ id }) => id === "opex");
+  assert.equal(card.name, "Despesa operacional variável neste cenário");
+  const all = JSON.stringify(definition);
+  assert.doesNotMatch(all, /OpEx \(gasto por uso\)/);
+  assert.doesNotMatch(all, /cai a zero|o gasto some|gasto para quando/i);
+  const fit = slot("opex").assessments.opex.explanation;
+  assert.match(fit, /^Atende: /);
+  assert.match(fit, /despesas operacionais fixas, como uma assinatura mensal/);
+  assert.match(fit, /cobrança pelas horas das instâncias[^.]*no exemplo/);
+  // O compromisso não tem a classificação deduzida de ser fixo ou pago antes.
+  const commitment = ["opex", "capex"].map((id) => slot("comprometido").assessments[id].explanation).concat(slot("comprometido").assessments.comprometido.explanation).join(" ");
+  assert.match(commitment, /não se deduz de o valor ser fixo ou pago antes/);
+  assert.match(commitment, /Isso não decide a classificação contábil do compromisso/);
+  assert.doesNotMatch(commitment, /(não é|nunca é|é sempre) (OpEx|despesa operacional)/i);
+  assert.match(slot("comprometido").assessments.opex.explanation, /^Não atende: /);
+  const note = definition.explanations.find(([title]) => title.startsWith("Custo fixo"))[1];
+  assert.match(note, /Uma coisa não decide a outra/);
+  assert.match(note, /fixa, como uma assinatura/);
+  // "Zero capacidade ociosa" é caso ideal do quadro, não garantia.
+  assert.match(definition.factTable.columns[4], /caso ideal/);
+  assert.match(definition.layout.steps[0].branches[0].description, /Capacidade ajustável ideal: 0 UC ociosas/);
+  const ideal = definition.assumptions.find(([title]) => title === "Hipótese idealizada")[1];
+  assert.match(ideal, /mínimos configurados, tempo de reação da política e margem de segurança/);
+  assert.match(definition.explanations[1][1], /caso ideal do quadro/);
 });

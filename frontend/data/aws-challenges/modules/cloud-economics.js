@@ -36,7 +36,7 @@ const pct = (part, whole) => `${Math.round((part / whole) * 100)}%`;
 const bar = (used) => `${"■".repeat(used / 5)}${"□".repeat((fixedCapacity - used) / 5)}`;
 const period = (title, used) => ({
   title: `${title}: demanda de ${used} UC`,
-  description: `Capacidade fixa de ${fixedCapacity} UC: ${fixedCapacity - used} UC ociosas (${pct(fixedCapacity - used, fixedCapacity)}). Capacidade ajustável: 0 UC ociosas. ${bar(used)}`,
+  description: `Capacidade fixa de ${fixedCapacity} UC: ${fixedCapacity - used} UC ociosas (${pct(fixedCapacity - used, fixedCapacity)}). Capacidade ajustável ideal: 0 UC ociosas. ${bar(used)}`,
 });
 
 const requirements = {
@@ -53,8 +53,8 @@ const requirements = {
   R11: { label: "Licença no preço", text: "A licença do software já está paga dentro do preço do serviço." },
   R12: { label: "Reaproveitar licença", text: "A empresa reaproveita licenças que já comprou, quando os termos do fornecedor permitem." },
   R13: { label: "Investimento antecipado", text: "O gasto é um investimento antecipado em ativos, feito antes de saber o uso." },
-  R14: { label: "Gasto por uso", text: "O gasto acompanha o uso e para quando o recurso é desligado." },
-  R15: { label: "Não varia com o uso", text: "O gasto é fixo pelo prazo e não varia com o uso, mesmo estando na nuvem." },
+  R14: { label: "Gasto por uso", text: "A cobrança pelas horas das instâncias acompanha o uso e, no exemplo, deixa de existir quando elas são desligadas." },
+  R15: { label: "Não varia com o uso", text: "O valor é combinado por prazo e não varia com o uso, mesmo estando na nuvem." },
   R16: { label: "Custo total", text: "A decisão se baseia no custo total estimado, não na suposição de que a nuvem é sempre mais barata." },
   R17: { label: "Outro benefício", text: "Só migra se aceitar que a nuvem sob demanda não reduz o custo desta carga e houver outro benefício declarado." },
 };
@@ -80,8 +80,8 @@ const practices = [
   card("licenca-incluida", "Licença incluída", ["services", "license-manager"], "Licença incluída é o modelo em que o preço do serviço já paga o software e a AWS cuida do licenciamento."),
   card("byol", "BYOL (traga sua própria licença)", ["resources", "document"], "BYOL reaproveita licenças já compradas, quando os termos do fornecedor permitem. O custo da licença sai do preço do serviço e a empresa gerencia as licenças."),
   card("capex", "CapEx (investimento antecipado)", ["resources", "data-center"], "CapEx é o investimento antecipado em ativos, como servidores e data center, feito antes de saber o uso."),
-  card("opex", "OpEx (gasto por uso)", ["services", "budgets"], "OpEx é o gasto operacional que acompanha o consumo, pago conforme o uso."),
-  card("comprometido", "Gasto fixo comprometido", ["categories", "financial"], "Gasto fixo comprometido é um valor combinado por prazo que não varia com o uso, mesmo na nuvem."),
+  card("opex", "Despesa operacional variável neste cenário", ["services", "budgets"], "Despesa operacional é o gasto de operar o negócio, em vez de comprar ativos duradouros. Pode ser variável, quando acompanha o consumo, ou fixa, como uma assinatura mensal. Neste cenário, a cobrança por hora de instância é uma despesa operacional variável (OpEx variável)."),
+  card("comprometido", "Gasto fixo comprometido", ["categories", "financial"], "Gasto fixo comprometido é um valor combinado por prazo que não varia com o uso, mesmo na nuvem. Descreve o comportamento do custo, e não a sua classificação contábil."),
 ];
 const decisions = [
   card("manter-e-estimar", "Manter nos servidores próprios e estimar o custo total", ["services", "migration-evaluator"]),
@@ -186,23 +186,23 @@ const matching = [
     asks: "um investimento antecipado em ativos, feito antes do uso",
     fit: "É o que a necessidade descreve: a empresa paga os ativos antes de usá-los, e o gasto não diminui se o uso for menor que o previsto.",
     contrast: {
-      opex: "OpEx acompanha o consumo. Servidores comprados antes do uso são um investimento antecipado.",
+      opex: "A despesa operacional variável acompanha o consumo. Servidores comprados antes do uso são um investimento antecipado em ativos.",
     } },
   { id: "opex", role: "practices", req: "R14", answer: "opex", title: "Instâncias pagas por hora de uso",
     description: "O Auto Scaling liga instâncias nas campanhas e as desliga depois. A loja paga só pelas horas em que elas ficam ligadas.",
-    asks: "um gasto que acompanha o uso e para quando o recurso é desligado",
-    fit: "É o que a necessidade descreve: o gasto cresce com o uso e cai a zero quando as instâncias são desligadas.",
+    asks: "uma cobrança que acompanha o uso das instâncias",
+    fit: "É o que a necessidade descreve: a cobrança pelas horas das instâncias acompanha o uso e, no exemplo, deixa de existir quando elas são desligadas. Aqui é uma despesa operacional variável. Existem também despesas operacionais fixas, como uma assinatura mensal: operacional descreve a natureza do gasto, e fixo ou variável descreve como ele se comporta.",
     contrast: {
-      capex: "CapEx é pago antes do uso e não cai quando o uso cai.",
-      comprometido: "Um valor combinado por prazo não acompanha o uso. Aqui o gasto some quando as instâncias são desligadas.",
+      capex: "CapEx é um investimento em ativos feito antes do uso: o valor já foi gasto, mesmo que o uso seja menor que o previsto.",
+      comprometido: "Um valor combinado por prazo não acompanha o uso. Aqui a cobrança pelas horas das instâncias deixa de existir quando elas são desligadas.",
     } },
   { id: "comprometido", role: "practices", req: "R15", answer: "comprometido", title: "Compromisso de três anos pago antecipadamente",
     description: "Para uma carga estável, a empresa fecha na nuvem um compromisso de três anos e paga tudo antes (valor fictício).",
     asks: "reconhecer um gasto que está na nuvem, mas não varia com o uso",
-    fit: "É o que a necessidade descreve. Estar na nuvem não torna todo gasto variável: o valor é fixo pelo prazo, usado ou não. Como a empresa o classifica na contabilidade depende da política dela.",
+    fit: "É o que a necessidade descreve. Estar na nuvem não torna todo gasto variável: o valor é fixo pelo prazo, usado ou não. Isso descreve o comportamento do custo. A classificação contábil (por exemplo, despesa operacional, ativo ou pagamento antecipado) depende da política da empresa e das regras contábeis, e não se deduz de o valor ser fixo ou pago antes.",
     contrast: {
-      opex: "Estar na nuvem não torna todo gasto OpEx. Este valor foi combinado por prazo e não acompanha o uso.",
-      capex: "CapEx, como definido aqui, é a compra de ativos próprios. Este gasto não compra ativos, e a classificação contábil de um compromisso depende da política da empresa. O que o exercício pede é reconhecer que ele não varia com o uso.",
+      opex: "A despesa operacional variável acompanha o consumo. Este valor foi combinado por prazo e não varia com o uso, então não é variável. Estar na nuvem não torna todo gasto variável. Isso não decide a classificação contábil do compromisso.",
+      capex: "CapEx, como definido aqui, é a compra de ativos próprios. Se este compromisso é ou não um ativo depende da política contábil da empresa, e não de ele ser fixo ou pago antes. O que o exercício pede é reconhecer que o valor não varia com o uso.",
     } },
 ];
 
@@ -264,6 +264,7 @@ export const cloudEconomics = {
     ["Demanda da loja em 12 meses", `${months.normal} meses normais com ${demand.normal} UC, ${months.campaign} meses de campanha com ${demand.campaign} UC e ${months.peak} mês de pico com ${demand.peak} UC. Média de 17,5 UC por mês.`],
     ["Custo da loja", `Servidores próprios: ${economics.fixedCostPerUcMonth} UD por UC por mês, pago também quando a capacidade está parada. Capacidade ajustável na nuvem: ${economics.elasticCostPerUcMonth.toString().replace(".", ",")} UD por UC por mês, só pelas UC em uso. Resultado no ano: ${fixedAnnual} UD com capacidade fixa de 60 UC e ${elasticAnnual} UD com capacidade ajustável. Aqui a capacidade ajustável custa menos porque a média de uso (${pct(average, fixedCapacity)} da capacidade) é baixa.`],
     ["Carga estável", `A folha de pagamento interna usa ${economics.steady.demand} UC o ano todo, sem picos, em servidores próprios já pagos. Restam energia, espaço e operação: ${economics.steady.ownedCostPerUcMonth.toString().replace(".", ",")} UD por UC por mês, ${steadyOwned} UD por ano. Na nuvem sob demanda, ${economics.steady.cloudCostPerUcMonth.toString().replace(".", ",")} UD por UC por mês, ${steadyCloud} UD por ano.`],
+    ["Hipótese idealizada", "Nos quadros, a capacidade ajustável acompanha a demanda sem sobra (0 UC ociosas). Na prática há mínimos configurados, tempo de reação da política e margem de segurança, que ficam fora das contas."],
     ["Fora das contas", "Migração, treinamento, impostos, descontos por compromisso, transferência de dados e valor de benefícios que não são financeiros, como disponibilidade e agilidade. Numa decisão real, estime o custo total com dados reais."],
     ["Escopo", "Simulação conceitual do CLF-C02. Não é recomendação de compra, de migração nem de arquitetura. Use uma carta por posição."],
   ],
@@ -271,7 +272,7 @@ export const cloudEconomics = {
   factTable: {
     title: "Capacidade fixa e capacidade ajustável, mês a mês",
     caption: "Demanda, capacidade comprada e capacidade ociosa da Loja Nascente em UC (valores fictícios)",
-    columns: ["Período", "Demanda (UC)", "Capacidade fixa (UC)", "Ociosa na fixa (UC)", "Ociosa na ajustável (UC)"],
+    columns: ["Período", "Demanda (UC)", "Capacidade fixa (UC)", "Ociosa na fixa (UC)", "Ociosa na ajustável, caso ideal (UC)"],
     rows: [
       [`Meses normais (${months.normal})`, `${demand.normal}`, `${fixedCapacity}`, `${fixedCapacity - demand.normal} (${pct(fixedCapacity - demand.normal, fixedCapacity)})`, "0"],
       [`Campanhas (${months.campaign})`, `${demand.campaign}`, `${fixedCapacity}`, `${fixedCapacity - demand.campaign} (${pct(fixedCapacity - demand.campaign, fixedCapacity)})`, "0"],
@@ -309,9 +310,9 @@ export const cloudEconomics = {
   ],
   explanations: [
     ["Elasticidade, escalabilidade e disponibilidade", "Elasticidade ajusta a capacidade para cima e para baixo conforme a demanda. Escalabilidade é a capacidade de crescer adicionando recursos sem refazer a arquitetura. Alta disponibilidade mantém o serviço no ar durante falhas, com redundância entre Zonas de Disponibilidade. Uma não implica as outras: uma frota que escala, mas roda numa só zona, não é altamente disponível."],
-    ["Por que a capacidade do pico fica ociosa", `Comprar para o pico significa pagar o ano todo por 60 UC. Na média, a loja usa 17,5 UC (${pct(average, fixedCapacity)}) e deixa 42,5 UC (${pct(42.5, fixedCapacity)}) paradas. Com capacidade ajustável, a loja paga pelas UC em uso, mas depende de definir limites, políticas e tempo de reação.`],
+    ["Por que a capacidade do pico fica ociosa", `Comprar para o pico significa pagar o ano todo por 60 UC. Na média, a loja usa 17,5 UC (${pct(average, fixedCapacity)}) e deixa 42,5 UC (${pct(42.5, fixedCapacity)}) paradas. Com capacidade ajustável no caso ideal do quadro, a loja paga pelas UC em uso, mas depende de definir limites, políticas e tempo de reação.`],
     ["A nuvem não é automaticamente mais barata", `Na carga estável, sem picos e com hardware já pago, a nuvem sob demanda custa ${steadyCloud} UD contra ${steadyOwned} UD no exemplo. A economia depende da variação da demanda, da utilização, do modelo de preço e da operação. Migração pode ser justificada por disponibilidade, agilidade ou alcance global, mas então o benefício deve ser declarado e o custo, estimado.`],
-    ["Custo fixo, CapEx e OpEx", "Trocar custo fixo por custo variável é um benefício da nuvem, mas nem todo gasto na nuvem é variável: um compromisso por prazo é fixo pelo prazo. CapEx e OpEx são classificações de gasto: investimento antecipado em ativos e gasto que acompanha o consumo. A classificação contábil depende da política de cada empresa."],
+    ["Custo fixo, CapEx e OpEx", "Trocar custo fixo por custo variável é um benefício da nuvem, mas nem todo gasto na nuvem é variável: um compromisso por prazo é fixo pelo prazo. CapEx é o investimento em ativos duradouros. Despesa operacional (OpEx) é o gasto de operar o negócio, e pode ser variável, como as horas de instância, ou fixa, como uma assinatura. Fixo ou variável descreve o comportamento do custo; CapEx ou OpEx descreve a natureza do gasto. Uma coisa não decide a outra: um valor fixo ou pago antes não é, por isso, CapEx. A classificação contábil depende da política de cada empresa."],
     ["Licença incluída e BYOL", "Com licença incluída, o preço do serviço paga o software e a AWS cuida do licenciamento. Com BYOL, a empresa reaproveita licenças que já comprou, se os termos do fornecedor permitirem, deixa de pagar a licença no preço do serviço e passa a gerenciá-las."],
     ["Dimensionamento correto e automação", "Dimensionamento correto ajusta o recurso ao uso medido, e ferramentas como o AWS Compute Optimizer recomendam tamanhos. Automação reduz o trabalho manual e os erros, e ajuda a manter o ambiente ajustado ao longo do tempo."],
     ["Economias de escala", "A AWS soma o uso de muitos clientes e consegue preços por unidade menores do que uma empresa conseguiria sozinha. Isso reduz o preço da unidade, mas não elimina a ociosidade de capacidade que a empresa mantém parada."],
