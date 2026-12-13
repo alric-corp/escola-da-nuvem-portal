@@ -54,13 +54,28 @@ const curated = {
   "bancos-gerenciados/rds": ["SQL Server", "Oracle", "Db2", "MariaDB"],
   "bancos-gerenciados/aurora": ["armazenamento compartilhado", "volume do cluster", "volume compartilhado", "Aurora Replica"],
   "bancos-gerenciados/dynamodb": ["NoSQL", "chave-valor", "partition key", "chave de partição", "tabela global"],
+  "direct-connect-vpn/direct-connect": ["conexão dedicada", "enlace dedicado", "circuito dedicado"],
+  "direct-connect-vpn/site-to-site-vpn": ["VPN", "IPsec", "túnel", "túneis"],
+  "privatelink-transit-gateway-peering/privatelink": ["endpoint de serviço", "endpoint service", "interface endpoint"],
+  "privatelink-transit-gateway-peering/transit-gateway": ["hub", "anexo", "anexos", "attachment"],
+  "privatelink-transit-gateway-peering/vpc-peering": ["peering", "emparelhamento"],
+  "route-53-cloudfront-global-accelerator/route-53": ["DNS", "resolução de nome", "resoluções de nome", "zona hospedada"],
+  "route-53-cloudfront-global-accelerator/cloudfront": ["CDN", "cache", "borda", "edge"],
+  "route-53-cloudfront-global-accelerator/global-accelerator": ["anycast", "IP estático", "IPs estáticos"],
+  "nat-internet-gateway/nat-gateway": ["NAT", "tradução de endereços"],
+  "nat-internet-gateway/internet-gateway": ["gateway de internet"],
+  "gateway-interface-endpoint/gateway-endpoint": ["tabela de rotas", "lista de prefixos", "prefix list"],
+  "gateway-interface-endpoint/interface-endpoint": ["PrivateLink", "interface de rede", "ENI"],
 };
 
-test("a primeira fatia admitida tem cinco grupos e 17 situações completas", () => {
+// Fatias admitidas na #189: 1 (cinco grupos, 17 situações) e 2 · Redes (cinco grupos, 15 situações).
+test("as fatias admitidas têm dez grupos e 32 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
-    "armazenamento-aws", "bancos-gerenciados", "computacao-elastica", "security-groups-network-acls", "shield-waf",
+    "armazenamento-aws", "bancos-gerenciados", "computacao-elastica", "direct-connect-vpn", "gateway-interface-endpoint",
+    "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
+    "security-groups-network-acls", "shield-waf",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 17);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 32);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
@@ -128,11 +143,10 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
 const pendingGroups = [
   "analytics-aws", "backup-e-recuperacao", "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray", "containers-na-aws",
-  "direct-connect-vpn", "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
-  "escala-vertical-e-horizontal", "estrategias-de-migracao", "ferramentas-de-custos", "gateway-interface-endpoint",
+  "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
+  "escala-vertical-e-horizontal", "estrategias-de-migracao", "ferramentas-de-custos",
   "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center", "kms-cloudhsm-secrets-manager",
-  "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico", "nat-internet-gateway",
-  "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "texto-fala-e-traducao",
+  "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico", "texto-fala-e-traducao",
 ];
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
   const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();

@@ -19,8 +19,12 @@ export default [
         limits: "Considere prazos de contratação e instalação, custos do circuito e caminhos redundantes.",
         keywords: ["circuito dedicado", "capacidade previsível", "local de conexão"],
         scenario: {
-          situation: "Uma indústria sincroniza continuamente dados de produção com a AWS e precisa de um enlace previsível.",
-          reason: "O Direct Connect atende ao requisito de capacidade contratada. A equipe também planeja um enlace de contingência.",
+          situation: "Uma indústria envia dados de produção à AWS o dia todo e quer um enlace privado que não passe pelos provedores de internet.",
+          reason: "O Direct Connect liga a rede da empresa à AWS sem passar pelos provedores de internet. A equipe também planeja um enlace de contingência.",
+          clue: "Enlace privado, fora dos provedores de internet.",
+          whyNot: {
+            "site-to-site-vpn": "A VPN cifra o tráfego, mas os túneis passam pela internet.",
+          },
         },
         flow: ["Rede da indústria", "Circuito Direct Connect", "Interface virtual privada", "Gateway da VPC"],
       },
@@ -37,11 +41,26 @@ export default [
         keywords: ["IPsec", "dois túneis", "customer gateway", "rede local"],
         scenario: {
           situation: "Uma equipe precisa conectar um escritório temporário à VPC durante um piloto de duas semanas.",
-          reason: "Site-to-Site VPN reutiliza a internet do escritório e oferece túneis criptografados sem esperar pela instalação de um circuito.",
+          reason: "A Site-to-Site VPN usa a internet do escritório e cria túneis cifrados, sem esperar a instalação de um circuito.",
+          clue: "Conexão rápida, pela internet que já existe, para um uso curto.",
+          whyNot: {
+            "direct-connect": "Uma conexão do Direct Connect é criada num local do Direct Connect ou com um parceiro, o que não combina com um piloto de duas semanas.",
+          },
         },
         flow: ["Rede do escritório", "Customer gateway", "Túneis IPsec", "Gateway AWS", "VPC"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["site-to-site-vpn", "direct-connect", {
+      id: "reserva-cifrada",
+      answer: "site-to-site-vpn",
+      situation: "Uma empresa já usa um enlace privado com a AWS e quer uma conexão de reserva, cifrada e pela internet, para o caso de esse enlace cair.",
+      reason: "Uma Site-to-Site VPN pode servir de reserva para o enlace privado: os túneis cifrados usam a internet quando o enlace principal cai.",
+      clue: "Reserva cifrada, pela internet, para um enlace privado.",
+      whyNot: {
+        "direct-connect": "Uma segunda conexão do Direct Connect também daria redundância, mas não passa pela internet, como o cenário pede.",
+      },
+    }],
     analogy: {
       comparison: "Direct Connect se parece com uma pista contratada entre dois centros de distribuição. A VPN se parece com um veículo lacrado que pode usar rodovias públicas.",
       limit: "A pista não protege sozinha o conteúdo da carga. A VPN pode passar pela pista contratada, e os dois caminhos podem coexistir.",
@@ -147,6 +166,11 @@ export default [
         scenario: {
           situation: "Um fornecedor oferece uma API de notas fiscais a clientes cujas VPCs podem repetir faixas de IP.",
           reason: "Com PrivateLink, cada cliente acessa a API por um endpoint em sua própria rede e o acesso se limita ao serviço.",
+          clue: "Expor um único serviço a muitas redes, mesmo com faixas de IP repetidas.",
+          whyNot: {
+            "transit-gateway": "O Transit Gateway liga redes inteiras por rotas. O cenário pede expor só a API a cada cliente.",
+            "vpc-peering": "O peering não aceita faixas de IP que se sobreponham e liga as redes inteiras, e não só a API.",
+          },
         },
         flow: ["VPC do cliente", "Endpoint privado", "Serviço do fornecedor"],
       },
@@ -162,8 +186,13 @@ export default [
         limits: "Para acessar somente uma API de um fornecedor, uma conexão por endpoint expõe um alcance menor e dispensa roteamento amplo.",
         keywords: ["hub regional", "attachments", "roteamento transitivo", "segmentação"],
         scenario: {
-          situation: "Uma empresa precisa rotear quinze VPCs, com produção e desenvolvimento em segmentos diferentes.",
+          situation: "Uma empresa precisa rotear quinze VPCs, com produção e testes em segmentos diferentes.",
           reason: "O Transit Gateway concentra os attachments e oferece tabelas de rotas para controlar a comunicação entre segmentos.",
+          clue: "Muitas redes ligadas por um ponto central, com rotas por segmento.",
+          whyNot: {
+            privatelink: "O PrivateLink expõe um serviço por um endpoint e não roteia o tráfego entre redes inteiras.",
+            "vpc-peering": "Com quinze VPCs, o peering exigiria uma conexão para cada par, e ele não é transitivo.",
+          },
         },
         flow: ["VPC de origem", "Attachment", "Transit Gateway e rotas", "VPC de destino"],
       },
@@ -179,12 +208,19 @@ export default [
         limits: "Uma malha de pares aumenta a manutenção conforme as redes crescem. Peering não resolve sobreposição de endereços.",
         keywords: ["ponto a ponto", "duas VPCs", "rotas de ida e volta", "sem trânsito"],
         scenario: {
-          situation: "Duas equipes precisam permitir comunicação privada direta entre seus backends e usam faixas de IP distintas.",
+          situation: "Duas equipes querem ligar diretamente só duas VPCs, com faixas de IP distintas, sem um componente central no meio.",
           reason: "Um peering com rotas e regras de segurança adequadas conecta as duas redes sem criar um hub.",
+          clue: "Só duas redes, ligadas diretamente, sem ponto central.",
+          whyNot: {
+            privatelink: "O PrivateLink expõe um serviço por um endpoint, e não liga as duas redes por inteiro.",
+            "transit-gateway": "O Transit Gateway também ligaria as duas VPCs, mas é o ponto central que as equipes querem evitar.",
+          },
         },
         flow: ["VPC A", "Rotas para o peering", "Conexão de peering", "VPC B"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["transit-gateway", "vpc-peering", "privatelink"],
     analogy: {
       comparison: "Em um condomínio, PrivateLink é um guichê que atende um pedido específico. Transit Gateway é um terminal que interliga vários prédios. Peering é uma passarela entre dois prédios.",
       limit: "Chegar a um prédio pela passarela não dá direito de atravessar outra passarela por ele. O acesso pelo terminal depende das rotas autorizadas.",
@@ -216,8 +252,13 @@ export default [
         limits: "Para armazenar respostas da aplicação em cache próximo aos usuários, use uma CDN. O TTL influencia a reação a mudanças de DNS.",
         keywords: ["DNS", "domínio", "alias", "TTL", "failover por DNS"],
         scenario: {
-          situation: "Uma empresa tem duas páginas de status e quer direcionar novas resoluções de nome à página secundária quando a principal falhar.",
-          reason: "Route 53 pode retornar o destino saudável com política de failover e verificação de integridade configuradas.",
+          situation: "Uma empresa quer registrar o nome do site da marca e apontar esse nome para um balanceador de carga na AWS.",
+          reason: "O Route 53 registra domínios e responde às consultas do nome com o destino configurado, como o balanceador.",
+          clue: "Registrar o nome do site e escolher para onde ele aponta.",
+          whyNot: {
+            cloudfront: "O CloudFront entrega conteúdo pelas localizações de borda, mas não registra nomes de domínio.",
+            "global-accelerator": "O Global Accelerator oferece endereços IP fixos para aplicações, mas não registra nomes de domínio.",
+          },
         },
         flow: ["Consulta de domínio", "Route 53 e política DNS", "Resposta com destino"],
       },
@@ -233,8 +274,13 @@ export default [
         limits: "Para acelerar um protocolo de jogo UDP, o serviço é de outra camada. Planeje as políticas de cache para respostas que variam entre usuários.",
         keywords: ["CDN", "borda", "cache HTTP", "origem", "distribuição"],
         scenario: {
-          situation: "Usuários em vários países baixam repetidamente os mesmos vídeos de treinamento.",
+          situation: "Usuários em vários países baixam muitas vezes os mesmos vídeos de treinamento. A equipe quer servir cópias perto deles e aliviar a origem.",
           reason: "CloudFront pode servir conteúdo reutilizável próximo aos usuários, reduzindo latência e solicitações à origem.",
+          clue: "Conteúdo repetido, guardado perto dos usuários.",
+          whyNot: {
+            "route-53": "O Route 53 responde ao nome do site, mas não guarda nem entrega os vídeos.",
+            "global-accelerator": "O Global Accelerator leva as conexões pela rede da AWS, mas não guarda cópias do conteúdo.",
+          },
         },
         flow: ["GET do vídeo", "Cache do CloudFront", "Origem se necessário"],
       },
@@ -252,10 +298,17 @@ export default [
         scenario: {
           situation: "Um jogo multijogador usa UDP e precisa oferecer endereços de entrada estáveis para jogadores em vários países.",
           reason: "Global Accelerator recebe as conexões na borda e usa a rede AWS para chegar aos endpoints regionais definidos.",
+          clue: "Endereços IP fixos na entrada, para tráfego UDP.",
+          whyNot: {
+            "route-53": "O Route 53 responde com o destino do nome, mas não oferece endereços fixos de entrada nem carrega o tráfego do jogo.",
+            cloudfront: "O CloudFront entrega conteúdo web pelas localizações de borda. O cenário pede endereços fixos de entrada para tráfego UDP.",
+          },
         },
         flow: ["Cliente UDP", "IP anycast na borda", "Rede global AWS", "Endpoint regional"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudfront", "global-accelerator", "route-53"],
     analogy: {
       comparison: "Para receber uma encomenda, Route 53 indica o endereço do depósito. CloudFront mantém produtos procurados em centros locais. Global Accelerator oferece pontos de entrada fixos para uma rede de transporte até o depósito.",
       limit: "DNS retorna informações, sem transportar a encomenda. A rota acelerada continua levando ao destino, enquanto o cache pode responder antes de chegar à origem.",
@@ -290,6 +343,10 @@ export default [
         scenario: {
           situation: "Um backend em sub-rede privada precisa baixar atualizações, preservando a configuração sem IP público nas instâncias.",
           reason: "O NAT público encaminha chamadas iniciadas no backend e as respostas. A rota do NAT à internet passa pelo Internet Gateway.",
+          clue: "Saída para a internet sem IP público nas instâncias.",
+          whyNot: {
+            "internet-gateway": "Sozinho, o Internet Gateway só atende recursos com IP público. Instâncias sem IP público precisam de tradução de endereços para sair.",
+          },
         },
         flow: ["Backend privado", "Rota para NAT público", "Internet Gateway", "Repositório"],
       },
@@ -307,10 +364,25 @@ export default [
         scenario: {
           situation: "Um portal público precisa receber requisições HTTPS em seu balanceador.",
           reason: "O Internet Gateway faz parte da rota pública para o balanceador. As instâncias por trás dele podem permanecer privadas.",
+          clue: "Conexões que começam na internet e chegam à VPC.",
+          whyNot: {
+            "nat-gateway": "O NAT Gateway só leva para fora as conexões iniciadas dentro da VPC. Ele não recebe conexões que começam na internet.",
+          },
         },
         flow: ["Cliente na internet", "Internet Gateway", "Balanceador público", "Aplicação privada"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["internet-gateway", "nat-gateway", {
+      id: "ip-de-origem-fixo",
+      answer: "nat-gateway",
+      situation: "Servidores em sub-redes privadas chamam a API de um parceiro, que só aceita um endereço IP de origem fixo.",
+      reason: "O NAT Gateway público usa o próprio IP elástico como origem das chamadas que saem das sub-redes privadas.",
+      clue: "Saída das sub-redes privadas com um único IP de origem.",
+      whyNot: {
+        "internet-gateway": "O Internet Gateway não dá um IP de origem comum às instâncias privadas. Cada uma precisaria de IP público próprio.",
+      },
+    }],
     analogy: {
       comparison: "O Internet Gateway é a ligação da rua do prédio com a avenida. Um NAT público é a central que despacha pedidos de salas internas sob um endereço compartilhado e devolve as respostas à sala que fez o pedido.",
       limit: "A avenida não torna todas as salas públicas. Endereços, rotas e regras de segurança determinam quem pode se comunicar.",
@@ -342,8 +414,12 @@ export default [
         limits: "Um serviço diferente de S3 ou DynamoDB exige outro tipo de acesso. Para acesso direto a partir da rede local, avalie um Interface Endpoint compatível.",
         keywords: ["S3 e DynamoDB", "route table", "prefix list", "sem PrivateLink"],
         scenario: {
-          situation: "Um processamento em EC2 acessa objetos em um bucket na mesma Região sem saída pública.",
+          situation: "Uma rotina em instâncias EC2 lê objetos de um bucket da mesma Região, sem saída pública, e a equipe quer a opção sem custo pelo endpoint.",
           reason: "Um Gateway Endpoint leva as chamadas ao S3 por uma rota das sub-redes envolvidas, sem NAT ou Internet Gateway.",
+          clue: "Acesso privado ao S3 por rota, sem custo pelo endpoint.",
+          whyNot: {
+            "interface-endpoint": "Um interface endpoint também acessa o S3 de forma privada, mas é cobrado por hora e por dados processados.",
+          },
         },
         flow: ["EC2 privada", "Tabela de rotas", "Gateway Endpoint", "Amazon S3"],
       },
@@ -361,10 +437,25 @@ export default [
         scenario: {
           situation: "Aplicações em um centro de dados conectado precisam consultar o Secrets Manager sem sair para a internet.",
           reason: "Um Interface Endpoint oferece IPs privados para o serviço, alcançáveis pela conexão híbrida com rotas e DNS adequados.",
+          clue: "Serviço sem opção de gateway, alcançado por IPs privados.",
+          whyNot: {
+            "gateway-endpoint": "Gateway endpoints existem só para S3 e DynamoDB, e o cenário pede o Secrets Manager.",
+          },
         },
         flow: ["Rede corporativa", "Conexão híbrida", "Interface privada do endpoint", "Secrets Manager"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["interface-endpoint", "gateway-endpoint", {
+      id: "servico-de-parceiro",
+      answer: "interface-endpoint",
+      situation: "Uma VPC consome um serviço oferecido por outra empresa e quer acessá-lo por endereços IP privados dentro das próprias sub-redes.",
+      reason: "Um interface endpoint cria interfaces de rede com IPs privados na sub-rede e alcança serviços de outras empresas oferecidos pelo PrivateLink.",
+      clue: "IPs privados na sub-rede para o serviço de outra empresa.",
+      whyNot: {
+        "gateway-endpoint": "Gateway endpoints existem só para S3 e DynamoDB e usam rotas, e não IPs na sub-rede.",
+      },
+    }],
     analogy: {
       comparison: "O Gateway Endpoint funciona como uma rota interna sinalizada para dois depósitos conhecidos. O Interface Endpoint oferece um balcão com endereço local para um serviço específico.",
       limit: "A rota interna só vale no contexto da VPC e das tabelas selecionadas. O balcão continua sujeito às regras de rede, identidade e acesso do serviço.",

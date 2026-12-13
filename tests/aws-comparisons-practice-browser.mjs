@@ -195,9 +195,12 @@ test("Armazenamento: outra resposta aceita aparece como \"Também atende\", com 
 
 // Todas as escolhas, válidas ou não, em todos os grupos: o retorno diz o resultado em texto e não parte palavras.
 const verdicts = { correct: "Atende ao requisito.", also: "Também atende.", incorrect: "Não atende ao requisito." };
-test("Os cinco grupos a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
+const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-elastica", "armazenamento-aws", "bancos-gerenciados",
+  "direct-connect-vpn", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "nat-internet-gateway",
+  "gateway-interface-endpoint"];
+test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
-  for (const id of ["shield-waf", "security-groups-network-acls", "computacao-elastica", "armazenamento-aws", "bancos-gerenciados"]) {
+  for (const id of practiceIds) {
     const { page, calls, practice, situations } = await openGroup(t, profile, id);
     for (const [index, situation] of situations.entries()) {
       const item = situationItem(practice, index);
