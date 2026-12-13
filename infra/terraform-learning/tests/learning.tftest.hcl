@@ -74,12 +74,12 @@ run "learning_routes" {
 
   assert {
     condition = (
-      toset(keys(aws_apigatewayv2_route.learning)) == toset(["GET /learning/clf-c02/progress", "POST /learning/clf-c02/progress"])
+      toset(keys(aws_apigatewayv2_route.learning)) == toset(["GET /learning/clf-c02/progress", "POST /learning/clf-c02/progress", "POST /learning/clf-c02/prescriptions"])
       && aws_apigatewayv2_integration.learning.api_id == data.aws_apigatewayv2_api.portal.id
       && aws_apigatewayv2_integration.learning.payload_format_version == "2.0"
-      && alltrue([for method in ["GET", "POST"] : (
-        aws_lambda_permission.learning["${method} /learning/clf-c02/progress"].source_arn == "${data.aws_apigatewayv2_api.portal.execution_arn}/$default/${method}/learning/clf-c02/progress"
-        && aws_lambda_permission.learning["${method} /learning/clf-c02/progress"].principal == "apigateway.amazonaws.com"
+      && alltrue([for route in ["GET /learning/clf-c02/progress", "POST /learning/clf-c02/progress", "POST /learning/clf-c02/prescriptions"] : (
+        aws_lambda_permission.learning[route].source_arn == "${data.aws_apigatewayv2_api.portal.execution_arn}/$default/${replace(route, " /", "/")}"
+        && aws_lambda_permission.learning[route].principal == "apigateway.amazonaws.com"
       )])
       && alltrue([for key, route in aws_apigatewayv2_route.learning :
         key == route.route_key && route.target == "integrations/learning-integration-test" && route.api_id == "api-test"
@@ -87,7 +87,7 @@ run "learning_routes" {
         && route.authorizer_id == "authorizer-test"
       ])
     )
-    error_message = "Somente as duas rotas JWT de aprendizagem na API existente podem invocar a Lambda."
+    error_message = "Somente as três rotas JWT de aprendizagem na API existente podem invocar a Lambda."
   }
 
   assert {
