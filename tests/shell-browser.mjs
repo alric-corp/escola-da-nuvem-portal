@@ -487,13 +487,18 @@ test("S12d (#164): se o foco sai da gaveta antes do fechamento por largura, o ú
     const { context, page, errors } = await openLibrary({ role, width: 390, height: 800 });
     await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
     await page.locator(".aws-library-page h1").waitFor();
+    // Corrida do teste (achado 7656521554): o módulo do Comparador chega depois da primeira pintura e redesenha a página.
+    // Se o render cair entre o blur() e a leitura da pré-condição, ele reabre a gaveta e devolve o foco ao último item —
+    // comportamento correto do produto, que S13 e S12e cobrem. A gaveta só abre depois do módulo renderizado e da rede
+    // ociosa, e o blur() e a pré-condição são lidos na mesma avaliação.
+    await page.locator(".aws-compare-catalog-section").first().waitFor();
+    await page.waitForLoadState("networkidle");
     await page.locator("#library-menu-toggle").focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
     await dialog.waitFor();
     for (let i = 0; i < 12 && !(await page.evaluate((s) => document.activeElement?.matches(`#library-navigation ${s}`), start)); i++) await page.keyboard.press("Tab");
-    await page.evaluate(() => document.activeElement.blur());
-    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, `${id}: foco fora da gaveta`);
+    assert.equal(await page.evaluate(() => { document.activeElement.blur(); return document.activeElement === document.body; }), true, `${id}: foco fora da gaveta`);
     await page.setViewportSize({ width: 1280, height: 800 });
     await dialog.waitFor({ state: "hidden" });
     await waitFocusBack(page, id);
@@ -583,6 +588,51 @@ test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro 
     assert.deepEqual(errors, []);
     await context.close();
   }
+});
+
+// #164 fatia 2: a barra horizontal "Áreas do …" saiu das páginas da Biblioteca. As cinco opções ficam só no menu
+// contextual, com a área ativa pela rota, a seta de retorno, breadcrumbs, busca e filtros preservados.
+test("S14 (#164): sem barra horizontal de áreas; as cinco opções, a área ativa, a seta, breadcrumbs, busca e filtros continuam", async () => {
+  const { context, page, errors } = await openLibrary({ role: "student" });
+  const routes = [
+    ["clf-c02/categorias", "Serviços", { search: true, filters: true, ready: "#aws-library-search" }],
+    ["clf-c02/s3", "Serviços", { breadcrumbs: true }],
+    ["clf-c02/fundamentos", "Fundamentos", { search: true, ready: "#aws-foundations-search" }],
+    ["clf-c02/fundamentos/classes-do-s3", "Fundamentos", { breadcrumbs: true }],
+    ["clf-c02/comparador", "Comparador", { ready: ".aws-compare-catalog-section" }],
+    ["clf-c02/flashcards", "Flashcards", {}],
+    ["clf-c02/desafios", "Desafios", { ready: ".aws-challenge-catalog article" }],
+  ];
+  for (const [route, active, expect] of routes) {
+    await page.goto(`${origin}/?biblioteca=${encodeURIComponent(route)}`);
+    await page.locator(".aws-library-page h1").first().waitFor();
+    // Os módulos da página chegam depois da primeira pintura (import dinâmico); a leitura vale para o render final.
+    await page.waitForLoadState("networkidle");
+    if (expect.ready) await page.locator(expect.ready).first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll(".sidebar [data-library-items] a.nav-item").length === 5);
+    const state = await page.evaluate(() => ({
+      horizontal: document.querySelectorAll(".aws-library-study-nav, .aws-library-page nav[aria-label^='Áreas do']").length,
+      // Nenhum outro conjunto de links para as cinco áreas no conteúdo da página.
+      contentAreas: [...document.querySelectorAll("#main-content nav")].filter((nav) =>
+        ["/categorias", "/fundamentos", "/comparador", "/flashcards", "/desafios"].every((suffix) => nav.querySelector(`a[data-aws-library-path$="${suffix}"]`))).length,
+      sidebar: [...document.querySelectorAll(".sidebar [data-library-items] a.nav-item")].map((link) => link.textContent.trim()),
+      current: document.querySelector('.sidebar [data-library-items] [aria-current="page"]')?.textContent.trim(),
+      back: !!document.querySelector(".sidebar [data-library-items] [data-library-main-menu]"),
+      breadcrumbs: !!document.querySelector(".aws-library-page .aws-library-breadcrumbs"),
+      search: !!document.querySelector('.aws-library-page input[type="search"]'),
+      filters: !!document.querySelector(".aws-library-page [data-aws-discovery-filter], .aws-library-page .aws-library-filters"),
+    }));
+    assert.equal(state.horizontal, 0, `${route}: barra horizontal`);
+    assert.equal(state.contentAreas, 0, `${route}: áreas repetidas no conteúdo`);
+    assert.deepEqual(state.sidebar, ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"], route);
+    assert.equal(state.current, active, `${route}: área ativa`);
+    assert.equal(state.back, true, `${route}: seta de retorno`);
+    if (expect.breadcrumbs) assert.equal(state.breadcrumbs, true, `${route}: breadcrumbs`);
+    if (expect.search) assert.equal(state.search, true, `${route}: busca`);
+    if (expect.filters) assert.equal(state.filters, true, `${route}: filtros`);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Comparador que chega depois) mantém o foco na seta e no link da Biblioteca", async () => {

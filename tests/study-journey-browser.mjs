@@ -443,6 +443,9 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
   await trigger.waitFor();
+  // #165: o fim do carregamento de study-journey-resources.js redesenha a página e recria a folha. Espera a Jornada
+  // completa antes de abrir, para que :modal, aria-expanded e foco sejam medidos na folha que fica na tela.
+  await plan(page).waitFor();
   assert.deepEqual(await menu.getByRole("button").evaluateAll((buttons) => buttons.map((item) => item.getAttribute("aria-label") || item.querySelector(".nav-label")?.textContent)),
     ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards", "Minha turma"]);
   const rows = await menu.getByRole("button").evaluateAll((buttons) => new Set(buttons.map((item) => Math.round(item.getBoundingClientRect().top))).size);
@@ -574,7 +577,8 @@ test("os atalhos da Biblioteca ficam disponíveis se o catálogo falhar ao carre
   await page.route("**/pages/aws-library-discovery.js", (route) => route.abort());
   await page.goto(origin + prefix + "?biblioteca=clf-c02");
   await page.getByRole("alert").getByText("O catálogo não carregou.", { exact: true }).waitFor();
-  const related = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  // #164 fatia 2: as áreas ficam no menu contextual da barra lateral, que não depende do catálogo.
+  const related = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
   for (const name of ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"])
     assert.ok(await related.getByRole("link", { name, exact: true }).isVisible());
   assert.ok(await page.getByRole("link", { name: "Guia oficial do exame (abre em nova aba)", exact: true }).isVisible());
