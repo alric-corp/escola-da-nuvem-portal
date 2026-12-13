@@ -1,5 +1,5 @@
 Tipo	ID	Conteúdo	Quantidade	Cartões
-Serviço	ec2	Amazon EC2	17	svc-ec2-controle-do-sistema concept-cloud-on-demand concept-region-availability-zones concept-ec2-boot-image concept-capacity-discount-dimensions concept-compare-compute-execution concept-compare-storage-interfaces concept-compare-ec2-pricing-tradeoffs concept-compare-larger-vs-more-instances recall-sessao-frota-ec2 recall-ec2-sistema-convidado recall-iam-role-ec2-s3 recall-ebs-single-az-vinculo recall-instancia-store-parada recall-reserva-capacidade-az recall-plano-compute-fargate recall-spot-lote-checkpoint
+Serviço	ec2	Amazon EC2	19	svc-ec2-controle-do-sistema concept-cloud-on-demand concept-region-availability-zones concept-ec2-boot-image concept-capacity-discount-dimensions concept-compare-compute-execution concept-compare-storage-interfaces concept-compare-ec2-pricing-tradeoffs concept-compare-larger-vs-more-instances concept-patch-shared-control concept-automation-schedule-scenario recall-sessao-frota-ec2 recall-ec2-sistema-convidado recall-iam-role-ec2-s3 recall-ebs-single-az-vinculo recall-instancia-store-parada recall-reserva-capacidade-az recall-plano-compute-fargate recall-spot-lote-checkpoint
 Serviço	lightsail	Amazon Lightsail	1	svc-lightsail-pacote-simples
 Serviço	batch	AWS Batch	2	svc-batch-fila-de-trabalhos recall-spot-lote-checkpoint
 Serviço	elastic-beanstalk	AWS Elastic Beanstalk	2	svc-elastic-beanstalk-ambiente-web concept-compare-compute-execution
@@ -7,7 +7,7 @@ Serviço	outposts	AWS Outposts	1	svc-outposts-instalacoes-do-cliente
 Serviço	ebs	Amazon EBS	4	svc-ebs-persistencia-ao-parar concept-storage-ebs-volume concept-compare-storage-interfaces recall-ebs-single-az-vinculo
 Serviço	efs	Amazon EFS	3	svc-efs-arquivos-nfs concept-compare-storage-interfaces recall-efs-clientes-em-azs
 Serviço	fsx	Amazon FSx	1	svc-fsx-smb-windows
-Serviço	s3	Amazon S3	13	svc-s3-chave-de-objeto svc-storage-gateway-smb-local concept-s3-bucket-access-owner concept-s3-age-based-transition concept-compare-storage-interfaces recall-s3-politica-acesso recall-iam-role-ec2-s3 recall-s3-glacier-acesso-urgente recall-s3-tiering-acesso-incerto recall-s3-versionamento-exclusao recall-s3-endpoint-gateway-privado recall-lambda-temporario recall-cloudtrail-leitura-objeto
+Serviço	s3	Amazon S3	14	svc-s3-chave-de-objeto svc-storage-gateway-smb-local concept-s3-bucket-access-owner concept-s3-age-based-transition concept-compare-storage-interfaces concept-variable-cost-storage-scenario recall-s3-politica-acesso recall-iam-role-ec2-s3 recall-s3-glacier-acesso-urgente recall-s3-tiering-acesso-incerto recall-s3-versionamento-exclusao recall-s3-endpoint-gateway-privado recall-lambda-temporario recall-cloudtrail-leitura-objeto
 Serviço	s3-glacier	Amazon S3 Glacier	3	svc-s3-glacier-restauracao concept-compare-glacier-restore recall-s3-glacier-acesso-urgente
 Serviço	backup	AWS Backup	3	svc-backup-politicas-centralizadas concept-compare-backup-replication recall-backup-recuperacao-teste
 Serviço	elastic-disaster-recovery	AWS Elastic Disaster Recovery	2	svc-elastic-disaster-recovery-retomada concept-compare-backup-replication
@@ -48,19 +48,19 @@ Serviço	shield	AWS Shield	3	svc-shield-protecao-padrao concept-compare-ddos-vs-
 Serviço	waf	AWS WAF	4	svc-waf-regras-da-aplicacao concept-protection-central-web-acls concept-compare-ddos-vs-http-rules recall-waf-padrao-http
 Serviço	iam	IAM	7	svc-iam-menor-privilegio concept-s3-bucket-access-owner concept-iam-group-role-boundary concept-federated-temporary-access concept-compare-identity-audiences recall-iam-role-ec2-s3 recall-scp-permissoes
 Serviço	fargate	AWS Fargate	6	svc-fargate-capacidade-de-conteineres concept-compare-compute-execution concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis recall-eks-fargate-nos recall-plano-compute-fargate
-Serviço	lambda	AWS Lambda	5	svc-api-gateway-publicar-api svc-inspector-dependencias-de-funcoes svc-lambda-execucao-por-evento concept-compare-compute-execution recall-lambda-temporario
+Serviço	lambda	AWS Lambda	6	svc-api-gateway-publicar-api svc-inspector-dependencias-de-funcoes svc-lambda-execucao-por-evento concept-compare-compute-execution concept-lambda-execution-role-owner recall-lambda-temporario
 Serviço	ecr	Amazon ECR	5	svc-ecr-imagem-versionada concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-inspector-imagem-ecr recall-ecs-ecr-fargate-papeis
 Serviço	ecs	Amazon ECS	4	svc-ecs-quantidade-de-tarefas concept-container-image-vs-task concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis
 Serviço	eks	Amazon EKS	3	svc-eks-controle-do-kubernetes concept-compare-container-orchestrator-choice recall-eks-fargate-nos
 Serviço	cloudwatch	Amazon CloudWatch	4	svc-cloudwatch-metrica-alarme concept-compare-four-operational-signals recall-cloudwatch-alarmes-metrica recall-xray-latencia-requisicao
 Serviço	auto-scaling	AWS Auto Scaling	3	svc-auto-scaling-capacidade-variavel concept-compare-larger-vs-more-instances recall-escala-apos-pico
-Serviço	cloudformation	AWS CloudFormation	2	svc-cloudformation-stack concept-infrastructure-repeatable
+Serviço	cloudformation	AWS CloudFormation	3	svc-cloudformation-stack concept-infrastructure-repeatable concept-automation-benefit-definition
 Serviço	cloudtrail	AWS CloudTrail	4	svc-cloudtrail-autor-da-acao concept-compare-four-operational-signals recall-cloudtrail-leitura-objeto recall-config-mudanca-quem
-Serviço	compute-optimizer	AWS Compute Optimizer	2	svc-compute-optimizer-dimensionamento concept-rightsizing-evidence
+Serviço	compute-optimizer	AWS Compute Optimizer	3	svc-compute-optimizer-dimensionamento concept-rightsizing-evidence concept-rightsizing-cpu-only-limit
 Serviço	config	AWS Config	4	svc-config-historico-de-configuracao concept-config-baseline-evaluation concept-compare-four-operational-signals recall-config-mudanca-quem
 Serviço	control-tower	AWS Control Tower	1	svc-control-tower-landing-zone
 Serviço	health-dashboard	AWS Health Dashboard	1	svc-health-dashboard-impacto-na-conta
-Serviço	license-manager	AWS License Manager	1	svc-license-manager-inventario-de-licencas
+Serviço	license-manager	AWS License Manager	3	svc-license-manager-inventario-de-licencas concept-licensing-byol-definition concept-licensing-eligibility-scenario
 Serviço	management-console	AWS Management Console	1	svc-management-console-interface-web
 Serviço	organizations	AWS Organizations	4	svc-firewall-manager-escopo-da-politica svc-control-tower-landing-zone svc-organizations-scp-limites recall-scp-permissoes
 Serviço	service-catalog	AWS Service Catalog	1	svc-service-catalog-produtos-aprovados
@@ -110,14 +110,14 @@ Serviço	workspaces	Amazon WorkSpaces	1	svc-workspaces-desktop-virtual
 Serviço	workspaces-applications	Amazon WorkSpaces Applications	1	svc-workspaces-applications-transmissao-de-app
 Serviço	workspaces-secure-browser	Amazon WorkSpaces Secure Browser	1	svc-workspaces-secure-browser-isolamento
 Serviço	aws-support	AWS Support	5	svc-aws-support-caso-de-cobranca concept-support-domain-engineer concept-support-provider-abuse recall-suporte-business-plus-acesso recall-suporte-tam-planos
-Fundamento	beneficios-da-nuvem	O que é computação em nuvem	1	concept-cloud-on-demand
-Fundamento	elasticidade-e-resiliencia	Escalabilidade, elasticidade e resiliência	6	svc-auto-scaling-capacidade-variavel concept-resilient-rollback concept-compare-keep-serving-restore concept-compare-growth-demand-speed recall-escala-apos-pico recall-sessao-frota-ec2
+Fundamento	beneficios-da-nuvem	O que é computação em nuvem	5	concept-cloud-on-demand concept-cloud-definition concept-global-reach-scenario concept-fixed-variable-definition concept-economies-of-scale-definition
+Fundamento	elasticidade-e-resiliencia	Escalabilidade, elasticidade e resiliência	7	svc-auto-scaling-capacidade-variavel concept-resilient-rollback concept-compare-keep-serving-restore concept-compare-growth-demand-speed concept-high-availability-benefit recall-escala-apos-pico recall-sessao-frota-ec2
 Fundamento	modelos-de-nuvem	Modelos de implantação e de serviço	2	concept-hybrid-workload-boundary concept-compare-service-management-layers
 Fundamento	well-architected	Seis pilares do AWS Well-Architected	5	svc-well-architected-tool-revisao concept-resilient-rollback concept-well-architected-tradeoff recall-sessao-frota-ec2 recall-pilar-consumo-recursos
 Fundamento	aws-caf	AWS CAF e suas seis perspectivas	2	concept-caf-perspectives recall-caf-pessoas-governanca
 Fundamento	estrategias-de-migracao	Estratégias de migração e os 7 Rs	11	svc-application-discovery-service-inventario-legado svc-dms-replicacao-entre-bancos svc-migration-hub-visao-do-portfolio concept-migration-retain concept-migration-rehost concept-migration-relocate concept-migration-repurchase concept-migration-replatform concept-migration-refactor concept-compare-migration-change-depth recall-migracao-remover-legado
-Fundamento	economia-da-nuvem	Economia da nuvem e dimensionamento	3	svc-license-manager-inventario-de-licencas svc-migration-evaluator-estimativa concept-rightsizing-evidence
-Fundamento	responsabilidade-compartilhada	Responsabilidade compartilhada	4	concept-s3-bucket-access-owner recall-ec2-sistema-convidado recall-s3-politica-acesso recall-rds-permissoes-dados
+Fundamento	economia-da-nuvem	Economia da nuvem e dimensionamento	14	svc-license-manager-inventario-de-licencas svc-migration-evaluator-estimativa concept-rightsizing-evidence concept-fixed-variable-definition concept-variable-cost-storage-scenario concept-tco-definition concept-tco-comparable-basis-scenario concept-licensing-byol-definition concept-licensing-eligibility-scenario concept-rightsizing-cpu-only-limit concept-automation-benefit-definition concept-automation-schedule-scenario concept-economies-of-scale-definition concept-economies-of-scale-scenario
+Fundamento	responsabilidade-compartilhada	Responsabilidade compartilhada	9	concept-s3-bucket-access-owner concept-security-of-in-cloud-definition concept-inherited-physical-access concept-control-types-definition concept-lambda-execution-role-owner concept-patch-shared-control recall-ec2-sistema-convidado recall-s3-politica-acesso recall-rds-permissoes-dados
 Fundamento	identidades-e-permissoes	Identidades e permissões no IAM	5	svc-iam-menor-privilegio concept-iam-group-role-boundary recall-s3-politica-acesso recall-scp-permissoes recall-identidade-funcionarios-clientes
 Fundamento	credenciais-e-federacao	Credenciais, federação e MFA	3	svc-directory-service-ativos-de-diretorio concept-federated-temporary-access recall-iam-role-ec2-s3
 Fundamento	criptografia	Criptografia e gestão de chaves	4	svc-acm-certificado-https svc-kms-chaves-de-criptografia concept-encryption-on-the-wire recall-segredo-senha-kms
@@ -125,8 +125,8 @@ Fundamento	governanca-e-conformidade	Governança e conformidade na nuvem	5	svc-a
 Fundamento	auditoria-e-observabilidade	Auditoria, configuração e monitoramento	5	concept-config-baseline-evaluation recall-cloudtrail-leitura-objeto recall-config-mudanca-quem recall-cloudwatch-alarmes-metrica recall-xray-latencia-requisicao
 Fundamento	protecao-e-deteccao	Proteção, detecção e resposta	4	svc-detective-investigacao concept-protection-central-web-acls recall-waf-padrao-http recall-guardduty-apos-deteccao
 Fundamento	operacao-da-aws	Acesso, provisionamento e operação	5	svc-cloudformation-stack svc-management-console-interface-web svc-systems-manager-session-manager svc-cli-operacao-por-terminal concept-infrastructure-repeatable
-Fundamento	infraestrutura-global	Regiões, zonas e pontos de presença	2	svc-outposts-instalacoes-do-cliente concept-region-availability-zones
-Fundamento	multi-az-e-recuperacao	Multi-AZ, Multi-Region e recuperação	6	svc-elastic-disaster-recovery-retomada concept-recovery-loss-vs-time concept-compare-keep-serving-restore recall-limites-rpo-rto recall-efs-clientes-em-azs recall-backup-recuperacao-teste
+Fundamento	infraestrutura-global	Regiões, zonas e pontos de presença	3	svc-outposts-instalacoes-do-cliente concept-region-availability-zones concept-global-reach-scenario
+Fundamento	multi-az-e-recuperacao	Multi-AZ, Multi-Region e recuperação	7	svc-elastic-disaster-recovery-retomada concept-recovery-loss-vs-time concept-compare-keep-serving-restore concept-high-availability-benefit recall-limites-rpo-rto recall-efs-clientes-em-azs recall-backup-recuperacao-teste
 Fundamento	computacao-na-aws	Máquinas virtuais e capacidade de computação	2	svc-ec2-controle-do-sistema concept-ec2-boot-image
 Fundamento	containers-e-serverless	Contêineres, orquestração e serverless	6	svc-fargate-capacidade-de-conteineres svc-eks-controle-do-kubernetes concept-container-image-vs-task recall-lambda-temporario recall-ecs-ecr-fargate-papeis recall-eks-fargate-nos
 Fundamento	bancos-e-cache	Bancos de dados, cache e réplicas	8	svc-dynamodb-valor-da-chave svc-elasticache-cache-compartilhado svc-rds-restauracao-pontual concept-in-memory-cache-role recall-rds-permissoes-dados recall-rds-standby-relatorios recall-rds-atraso-replica recall-dynamodb-padrao-acesso

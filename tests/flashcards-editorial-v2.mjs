@@ -10,10 +10,10 @@ const words = (text) => text.trim().split(/\s+/).length;
 const scenarios = deck.cards.filter(({ type }) => type === "cenario");
 
 test("o catálogo preserva IDs e versões editoriais da baseline", () => {
-  // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a. Nenhum cartão novo, removido ou com versão alterada.
+  // SHA-256 de "id:versão" ordenado. Os 231 cartões da baseline d657132a ficam iguais; os 19 cartões da #118 (v3) entram em 250.
   const fingerprint = createHash("sha256").update(deck.cards.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex");
-  assert.equal(fingerprint, "d5bee92f7838f4d7d19abe96cee93e3369719f89d9e459e839dc8c80fe04f704");
-  assert.equal(deck.cards.length, 231);
+  assert.equal(fingerprint, "5a41906469c8af7cc6dfa33f6e3b560f9f3050cd501a0476046fca19c98654a6");
+  assert.equal(deck.cards.length, 250);
 });
 
 const strip = (name) => name.replace(/^(aws|amazon)\s+/iu, "");
@@ -47,7 +47,7 @@ test("o detector reconhece o nome canônico e quatro variantes equivalentes, inc
 });
 
 test("nenhum cenário responde apenas com o nome do serviço ou conceito", () => {
-  assert.equal(scenarios.length, 107);
+  assert.equal(scenarios.length, 113);
   for (const card of scenarios) assert.equal(isNameOnly(card, deck.references), false, `${card.id}: só o nome (${card.answer})`);
   for (const { id, answer } of scenarios) assert.ok(words(answer) >= 5, `${id}: resposta curta demais (${answer})`);
 });
@@ -175,7 +175,7 @@ test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", ()
 test("a cobertura por domínio documentada coincide com o baralho", () => {
   const doc = readFileSync(new URL("../docs/flashcards-clf-c02.md", import.meta.url), "utf8");
   const counts = Object.fromEntries(["1", "2", "3", "4"].map((domain) => [domain, deck.cards.filter((card) => card.domain === domain).length]));
-  assert.deepEqual(counts, { 1: 27, 2: 50, 3: 130, 4: 24 });
+  assert.deepEqual(counts, { 1: 41, 2: 55, 3: 130, 4: 24 });
   assert.match(doc, new RegExp(`\\*\\*${deck.cards.length} cartões\\*\\*`, "u"));
   for (const [name, domain] of [["Conceitos da nuvem", "1"], ["Segurança e conformidade", "2"], ["Tecnologia e serviços da nuvem", "3"], ["Cobrança, preços e suporte", "4"]])
     assert.match(doc, new RegExp(`\\| ${name} \\| ${counts[domain]} \\|`, "u"));
