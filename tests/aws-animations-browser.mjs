@@ -5,11 +5,13 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { portalMenu } from "./fixtures/student-navigation.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -148,7 +150,8 @@ test("interação por teclado, controles de cenário, visualização estática, 
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 1);
 
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Minha jornada de estudos" }).click();
+  // #164: na Biblioteca, a seta da barra lateral devolve o menu do perfil, de onde se abre a Jornada.
+  await (await portalMenu(page)).getByRole("button", { name: "Minha jornada de estudos" }).click();
   await wb.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, "a navegação deve preservar o documento da aplicação");
   assert.equal(await page.evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 0);
@@ -498,10 +501,11 @@ test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200
 
   await page.keyboard.press("Escape");
   await nat.waitFor({ state: "detached" });
-  const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
-  await nav.getByRole("link", { name: "Desafios", exact: true }).press("Enter");
+  // #164 fatia 2: no celular, as áreas ficam na gaveta do "Menu da Biblioteca".
+  await page.locator("#library-menu-toggle").press("Enter");
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Desafios", exact: true }).press("Enter");
   await page.locator(".aws-challenge-catalog article").first().waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), challengeCatalog.length);
   assert.equal(currentPath(), "clf-c02/desafios");
 });
 
