@@ -83,8 +83,13 @@ function domainBars(items) {
   </li>`).join("")}</ul>`;
 }
 
+// O título opcional (ex.: "Centro de testes ou online", #170) aparece antes da tabela e dá nome a ela; sem título, o nome é
+// genérico. O id vem das colunas, únicas por comparação na página.
 function comparison(block) {
-  return `<div class="cert-guide-compare" role="table" aria-label="Comparação" style="--columns:${block.columns.length}">
+  const titleId = `cert-guide-compare-${block.columns.map(({ id }) => id).join("-")}`;
+  const name = block.title ? `aria-labelledby="${e(titleId)}"` : 'aria-label="Comparação"';
+  return `${block.title ? `<p class="cert-guide-compare-title" id="${e(titleId)}"><strong>${text(block.title)}</strong></p>` : ""}
+  <div class="cert-guide-compare" role="table" ${name} style="--columns:${block.columns.length}">
     <div class="cert-guide-compare-head" role="row"><span role="columnheader"><span class="sr-only">Critério</span></span>${block.columns.map((column) =>
       `<span role="columnheader">${column.icon ? glyph(column.icon, 18) : ""}${e(column.title)}</span>`).join("")}</div>
     ${block.rows.map((row) => `<div class="cert-guide-compare-row" role="row"><span role="rowheader">${text(row.label)}</span>${block.columns.map((column) =>

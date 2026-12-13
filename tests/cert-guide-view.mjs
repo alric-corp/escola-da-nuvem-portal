@@ -79,6 +79,15 @@ test("fatos resolvidos, barras dos quatro domínios e comparação com o nome da
   assert.match(html, /style="--columns:2"/);
 });
 
+test("comparação com título mostra o título e o usa como nome da tabela; sem título, o nome é genérico", () => {
+  const titled = scheduling();
+  titled.sections[0].blocks[0].title = "Centro de testes ou online";
+  const html = certGuidePage([exam(), titled]);
+  assert.match(html, /<p class="cert-guide-compare-title" id="cert-guide-compare-local-online"><strong>Centro de testes ou online<\/strong><\/p>/);
+  assert.match(html, /<div class="cert-guide-compare" role="table" aria-labelledby="cert-guide-compare-local-online"/);
+  assert.match(certGuidePage([exam(), scheduling()]), /<div class="cert-guide-compare" role="table" aria-label="Comparação"/);
+});
+
 test("links: fonte oficial em nova aba, destinos canônicos do portal, seção existente e nenhum link vazio", () => {
   const html = certGuidePage([exam(), scheduling()]);
   assert.match(html, /<a href="https:\/\/docs\.aws\.amazon\.com\/[^"]+" target="_blank" rel="noopener noreferrer">Guia oficial/);
