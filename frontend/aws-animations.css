@@ -185,6 +185,92 @@
   min-inline-size: 0;
 }
 
+/* Previsão opcional. A mesma área acolhe a observação, inclusive na leitura estática. */
+[data-anim-prediction],
+[data-anim-introduction] {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.aws-anim-forecast {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.aws-anim-forecast legend {
+  max-inline-size: min(68ch, 100%);
+  padding: 0;
+  margin-block-end: var(--space-2);
+  line-height: var(--leading-reading);
+}
+
+.aws-anim-forecast legend span,
+[data-prediction-result] dt {
+  display: block;
+  color: var(--anim-active);
+  font-weight: 650;
+}
+
+.aws-anim-forecast label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: var(--space-1);
+  cursor: pointer;
+}
+
+.aws-anim-forecast input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--anim-active);
+}
+
+.aws-anim-forecast label:has(:checked) {
+  font-weight: 650;
+}
+
+.aws-anim-forecast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+[data-prediction-result] {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+[data-prediction-result] :is(h4, dl, dd, p) {
+  margin: 0;
+  max-inline-size: 68ch;
+}
+
+[data-prediction-result] dl {
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+}
+
+[data-prediction-result] dl > div {
+  border-block-start: 1px solid var(--color-line);
+  padding-block-start: var(--space-1);
+}
+
+[data-anim-prediction] :focus-visible {
+  outline: 3px solid var(--anim-active);
+  outline-offset: 3px;
+}
+
 /* Alternador de sequências (ex.: Route 53 DNS vs Failover) */
 .aws-anim-sequences {
   display: flex;
@@ -890,21 +976,25 @@
 }
 
 @container (max-width: 20rem) {
-  [data-aws-anim-workbench="vpc-nat-gateway"] :is(.aws-anim-step-panel, .aws-anim-experiment,
-      .aws-anim-ip-widget, .aws-anim-transport, .aws-anim-alert, .aws-anim-outcome, .aws-anim-restart-confirmation) {
+  .aws-anim-step-panel,
+  .aws-anim-experiment,
+  .aws-anim-alert,
+  .aws-anim-outcome,
+  [data-aws-anim-workbench="vpc-nat-gateway"] :is(.aws-anim-transport, .aws-anim-restart-confirmation) {
     padding-inline: var(--space-1);
   }
 
-  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-grid {
+  /* O cache DNS e o IGW também exibem IPv4 inteiros após testar a previsão. */
+  .aws-anim-ip-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-widget {
+  .aws-anim-widget:has(.aws-anim-ip-grid) {
     padding-inline: 0;
     border-inline-width: 0;
   }
 
-  [data-aws-anim-workbench="vpc-nat-gateway"] .aws-anim-ip-grid > div {
+  .aws-anim-ip-grid > div {
     padding-inline: 0;
     border-width: 1px 0 0;
     border-radius: 0;
@@ -1041,6 +1131,7 @@
     padding-inline: var(--space-1);
   }
   .aws-anim-workbench[data-aws-anim-workbench="vpc-nat-gateway"],
+  .aws-anim-workbench:has(.aws-anim-ip-grid),
   .aws-anim-workbench:has([data-anim-static-equivalent]) {
     padding-inline: 4px;
   }

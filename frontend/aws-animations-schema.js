@@ -68,6 +68,46 @@ export function isOfficialAwsDocUrl(rawUrl) {
   }
 }
 
+function validatePrediction(prediction, sequences, id) {
+  const sequence = sequences.find((seq) => seq.id === prediction?.sequenceId);
+  if (!sequence || typeof sequence.reduceEvent !== "function"
+      || (prediction.stepId !== undefined && !sequence.steps.some((step) => step.id === prediction.stepId))) {
+    throw new Error(`Experiência ${id}: sequência ou etapa de previsão inválida.`);
+  }
+
+  function validateRound(round, field) {
+    assertNonEmptyString(round?.question, `${field}.question`, id);
+    assertNonEmptyString(round.explanation, `${field}.explanation`, id);
+    assertArray(round.options, `${field}.options`, id, 2);
+    for (const option of round.options) assertNonEmptyString(option, `${field}.options`, id);
+    if (round.options.length > 3 || new Set(round.options.map((s) => s.trim())).size !== round.options.length
+        || !Number.isInteger(round.correct) || round.correct < 0 || round.correct >= round.options.length) {
+      throw new Error(`Experiência ${id}: alternativas inválidas em ${field}.`);
+    }
+    assertArray(round.events, `${field}.events`, id);
+    for (const eventId of round.events) {
+      if (eventId === "reset-scenario" || !sequence.events.some((event) => event.id === eventId)) {
+        throw new Error(`Experiência ${id}: evento inválido em ${field}.`);
+      }
+    }
+    const expected = Object.entries(round.observed ?? {});
+    if (!expected.length || expected.some(([key, value]) => !Object.hasOwn(sequence.initialParams, key)
+        || !["boolean", "number", "string"].includes(typeof value)
+        || typeof value !== typeof sequence.initialParams[key])) {
+      throw new Error(`Experiência ${id}: observação inválida em ${field}.`);
+    }
+  }
+
+  validateRound(prediction, "prediction");
+  if (prediction.variation !== undefined) {
+    const variation = prediction.variation;
+    if (variation?.stepId !== undefined || variation?.sequenceId !== undefined || variation?.variation !== undefined) {
+      throw new Error(`Experiência ${id}: a variação deve partir do resultado da primeira previsão.`);
+    }
+    validateRound(variation, "prediction.variation");
+  }
+}
+
 export function validateExperienceModel(model) {
   if (!model || typeof model !== "object") {
     throw new Error("Modelo de animação interativa inválido.");
@@ -184,6 +224,7 @@ export function validateExperienceModel(model) {
     }
   }
 
+  if (model.prediction !== undefined) validatePrediction(model.prediction, sequences, id);
   assertNonEmptyString(model.conceptSummary, "conceptSummary", id);
   assertArray(model.distinctions, "distinctions", id, 2);
   assertArray(model.references, "references", id, 1);
