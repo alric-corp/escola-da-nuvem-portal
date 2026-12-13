@@ -394,11 +394,11 @@ export default [
         limits: "Se o requisito é lançar rapidamente servidores prontos em resposta a um desastre, avalie replicação contínua e um plano de recuperação.",
         keywords: ["plano de backup", "vault", "retenção", "ponto de recuperação", "restaurar"],
         scenario: {
-          situation: "Um erro apagou dados de um volume, e a equipe precisa retornar a uma versão anterior.",
+          situation: "Um erro apagou dados de um volume, e a equipe precisa restaurar só esse volume a uma versão anterior.",
           reason: "Os pontos de recuperação retidos permitem restaurar o volume conforme a política configurada.",
           clue: "Voltar a uma cópia anterior dos dados.",
           whyNot: {
-            "elastic-disaster-recovery": "O Elastic Disaster Recovery serve para subir servidores na AWS depois de um desastre. Para voltar os dados de um volume a uma versão anterior, o caminho é restaurar uma cópia.",
+            "elastic-disaster-recovery": "O Elastic Disaster Recovery também volta a um ponto anterior, mas sobe o servidor inteiro numa instância de recuperação.",
           },
         },
         flow: ["Recursos protegidos", "Plano cria backups", "Cofre mantém pontos de recuperação", "Equipe restaura ponto escolhido"],
@@ -410,11 +410,11 @@ export default [
         limits: "Se o requisito principal é arquivar versões de muitos serviços por anos, mantenha políticas de backup e retenção adequadas.",
         keywords: ["replicação contínua em blocos", "staging area", "drill", "failover", "RTO"],
         scenario: {
-          situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center.",
+          situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center e precisa ligá-los em minutos, a partir do estado mais recente dos servidores.",
           reason: "A réplica preparada reduz o trabalho necessário para iniciar instâncias recuperadas durante a contingência.",
-          clue: "Ligar os servidores na AWS em minutos depois de perder o local.",
+          clue: "Ligar os servidores na AWS em minutos, a partir do estado mais recente.",
           whyNot: {
-            backup: "O AWS Backup guarda e restaura cópias, mas não mantém os servidores replicados para subir em minutos na AWS.",
+            backup: "O AWS Backup também restaura VMs como instâncias EC2, mas a partir do último ponto de recuperação, sem uma réplica pronta para subir em minutos.",
           },
         },
         flow: ["Servidores de origem", "Agente replica alterações em blocos", "Área de preparação AWS", "Lançamento de instâncias de recuperação"],
@@ -670,7 +670,7 @@ export default [
         keywords: ["pague pelo uso", "variável", "sem compromisso"],
         scenario: {
           situation: "Uma equipe vai testar um produto novo por duas semanas, sem interrupções, e não conhece a demanda.",
-          reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem compromisso plurianual.",
+          reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem nenhum compromisso de prazo.",
           clue: "Uso curto e incerto, sem compromisso e sem interrupção.",
           whyNot: {
             "reserved-instances": "Uma Reserved Instance pede compromisso de um ou três anos, o que não combina com um teste de duas semanas.",
@@ -692,7 +692,7 @@ export default [
           whyNot: {
             "on-demand": "O modelo sob demanda não dá desconto por compromisso para um uso estável e contínuo.",
             spot: "Spot usa capacidade ociosa que pode ser interrompida e não reserva capacidade.",
-            "savings-plans": "Um Savings Plan dá desconto pelo compromisso, mas não reserva capacidade numa zona.",
+            "savings-plans": "Um Savings Plan dá desconto pelo compromisso, mas não reserva capacidade. Só chega lá combinado com uma reserva de capacidade sob demanda; sozinha, só a RI zonal entrega as duas coisas.",
           },
         },
       },
@@ -761,11 +761,11 @@ export default [
         limits: "Para muitos usuários com consultas BI complexas ou repetidas, avalie a modelagem e desempenho de um data warehouse.",
         keywords: ["SQL no S3", "consulta ad hoc", "serverless", "dados escaneados"],
         scenario: {
-          situation: "Uma engenheira quer consultar com SQL arquivos de log guardados no S3, sem carregar os dados em outro lugar e pagando só pelas consultas.",
+          situation: "Uma engenheira quer fazer uma consulta pontual com SQL em arquivos de log no S3, sem carregar os dados nem criar um armazém de dados, e pagar só pelas consultas.",
           reason: "Athena consulta as partições relevantes sem preparar um cluster nem importar todo o acervo.",
           clue: "SQL direto nos arquivos do S3, pago por consulta.",
           whyNot: {
-            redshift: "O Redshift é um armazém de dados para análises frequentes, com os dados carregados nele ou consultados a partir dele.",
+            redshift: "O Redshift Spectrum também consulta o S3 sem carregar os dados, mas exige um armazém de dados, que o cenário dispensa.",
             glue: "O Glue prepara e transforma dados, e não é uma ferramenta de consulta interativa.",
             emr: "O EMR roda frameworks de big data em clusters, o que é mais do que uma consulta pontual pede.",
           },
@@ -797,14 +797,14 @@ export default [
         limits: "Se os dados já estão preparados e a meta é uma consulta ad hoc, um mecanismo de consulta pode bastar.",
         keywords: ["ETL", "crawler", "Data Catalog", "transformação", "metadados"],
         scenario: {
-          situation: "Eventos JSON de vários produtores precisam virar tabelas em Parquet, com esquema catalogado, e a equipe não quer administrar cluster.",
-          reason: "O Glue transforma os eventos e registra o esquema no catálogo, sem cluster para a equipe administrar.",
-          clue: "Transformar e catalogar dados sem administrar cluster.",
+          situation: "Eventos JSON de vários produtores, com formatos que mudam, precisam virar tabelas em Parquet. O esquema deve ser descoberto nos próprios eventos, e a equipe não quer administrar cluster.",
+          reason: "O Glue descobre o esquema dos eventos com um crawler, transforma em Parquet e registra as tabelas no catálogo, sem cluster para administrar.",
+          clue: "Descobrir o esquema nos dados e transformar, sem administrar cluster.",
           alsoValid: {
-            emr: "Com o EMR Serverless, o Spark também roda sem cluster para administrar, e o esquema pode ser registrado no catálogo do Glue.",
+            emr: "Com o EMR Serverless, o Spark também infere o esquema dos eventos e roda sem cluster para administrar, e as tabelas podem ir para o catálogo do Glue.",
           },
           whyNot: {
-            athena: "O Athena consulta os dados, mas a preparação e o catálogo das tabelas ficam com o Glue.",
+            athena: "O Athena converte para Parquet com CTAS, mas a tabela de origem precisa ter o esquema definido antes.",
             redshift: "O Redshift guarda dados para análise, e não é a ferramenta de ETL sem servidor.",
           },
         },
