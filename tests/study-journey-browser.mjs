@@ -577,7 +577,8 @@ test("os atalhos da Biblioteca ficam disponíveis se o catálogo falhar ao carre
   await page.route("**/pages/aws-library-discovery.js", (route) => route.abort());
   await page.goto(origin + prefix + "?biblioteca=clf-c02");
   await page.getByRole("alert").getByText("O catálogo não carregou.", { exact: true }).waitFor();
-  const related = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  // #164 fatia 2: as áreas ficam no menu contextual da barra lateral, que não depende do catálogo.
+  const related = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
   for (const name of ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"])
     assert.ok(await related.getByRole("link", { name, exact: true }).isVisible());
   assert.ok(await page.getByRole("link", { name: "Guia oficial do exame (abre em nova aba)", exact: true }).isVisible());
