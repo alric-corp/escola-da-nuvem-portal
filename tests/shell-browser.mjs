@@ -590,17 +590,20 @@ test("S12c (#164): depois do fechamento por largura, o item focado fica inteiro 
 test("S14 (#164): sem barra horizontal de áreas; as cinco opções, a área ativa, a seta, breadcrumbs, busca e filtros continuam", async () => {
   const { context, page, errors } = await openLibrary({ role: "student" });
   const routes = [
-    ["clf-c02/categorias", "Serviços", { search: true, filters: true }],
+    ["clf-c02/categorias", "Serviços", { search: true, filters: true, ready: "#aws-library-search" }],
     ["clf-c02/s3", "Serviços", { breadcrumbs: true }],
-    ["clf-c02/fundamentos", "Fundamentos", { search: true }],
+    ["clf-c02/fundamentos", "Fundamentos", { search: true, ready: "#aws-foundations-search" }],
     ["clf-c02/fundamentos/classes-do-s3", "Fundamentos", { breadcrumbs: true }],
-    ["clf-c02/comparador", "Comparador", {}],
+    ["clf-c02/comparador", "Comparador", { ready: ".aws-compare-catalog-section" }],
     ["clf-c02/flashcards", "Flashcards", {}],
-    ["clf-c02/desafios", "Desafios", {}],
+    ["clf-c02/desafios", "Desafios", { ready: ".aws-challenge-catalog article" }],
   ];
   for (const [route, active, expect] of routes) {
     await page.goto(`${origin}/?biblioteca=${encodeURIComponent(route)}`);
     await page.locator(".aws-library-page h1").first().waitFor();
+    // Os módulos da página chegam depois da primeira pintura (import dinâmico); a leitura vale para o render final.
+    await page.waitForLoadState("networkidle");
+    if (expect.ready) await page.locator(expect.ready).first().waitFor();
     await page.waitForFunction(() => document.querySelectorAll(".sidebar [data-library-items] a.nav-item").length === 5);
     const state = await page.evaluate(() => ({
       horizontal: document.querySelectorAll(".aws-library-study-nav, .aws-library-page nav[aria-label^='Áreas do']").length,
