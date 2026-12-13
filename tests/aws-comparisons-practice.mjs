@@ -158,6 +158,11 @@ test("o HTML da prática mantém justificativas, pistas e retornos recolhidos at
     assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/, group.id);
     assert.equal((html.match(/<details\b/g) ?? []).length, situations.length * group.participants.length, group.id);
     const outside = html.replace(detailsBlocks, "");
+    // A premissa do grupo, quando existe, fica antes da primeira situação e fora das opções.
+    if (group.practicePremise) {
+      assert.ok(hasText(group.practicePremise), group.id);
+      assert.ok(outside.indexOf(escape(group.practicePremise)) < outside.indexOf('<h3 id="aws-library-compare-practice-1"'), group.id);
+    }
     situations.forEach((situation, index) => {
       assert.ok(outside.includes(escape(situation.situation)), `${group.id}/${situation.id}`);
       assert.match(outside, new RegExp(`<h3 id="aws-library-compare-practice-${index + 1}"><span class="aws-decision-count">Situação ${index + 1} de ${situations.length}</span>`));

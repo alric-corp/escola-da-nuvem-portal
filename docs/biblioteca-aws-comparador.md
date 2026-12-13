@@ -27,6 +27,7 @@ Nos grupos com `practice`, a seção **Pratique a escolha** substitui **Cenário
 
 - `practice` lista as situações na ordem de apresentação. O ID de um participante usa o `scenario` dele. Um objeto com `id` e `answer` traz uma situação extra.
 - No cenário, `clue` é a pista decisiva e `whyNot[id]` explica por que cada alternativa não atende. `alsoValid[id]` aceita outra resposta e explica por quê.
+- `practicePremise`, opcional no grupo, fixa uma premissa que vale para todas as situações e aparece antes delas. Exemplo: o Lambda no modelo padrão.
 - A situação não cita o nome de nenhum participante nem o jargão curado da resposta. A ordem das situações não repete a das opções. Grupos com dois participantes têm uma terceira situação, para a segunda resposta não sair por eliminação.
 - `node --test tests/aws-comparisons-practice.mjs` verifica:
   - o contrato e o vazamento por nome ou por jargão curado;

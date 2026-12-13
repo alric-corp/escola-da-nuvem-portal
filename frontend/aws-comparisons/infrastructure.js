@@ -57,7 +57,7 @@ export default [
           reason: "O Fargate fornece a capacidade para as tarefas do ECS, e a equipe não provisiona nem escala instâncias.",
           clue: "Capacidade para contêineres já orquestrados, sem instâncias para gerenciar.",
           whyNot: {
-            ec2: "Instâncias EC2 também executam tarefas do ECS, mas a equipe teria de provisionar e escalar essas instâncias.",
+            ec2: "Instâncias EC2 geridas pela equipe também executam tarefas do ECS, mas ela teria de provisionar e escalar essas instâncias.",
             lambda: "O Lambda executa funções, e não as tarefas que o ECS orquestra.",
             "elastic-beanstalk": "O Elastic Beanstalk monta um ambiente próprio a partir do código ou da imagem. O cenário pede só capacidade para as tarefas que o ECS já orquestra.",
           },
@@ -72,11 +72,11 @@ export default [
         keywords: ["plataforma gerenciada", "ambiente web", "publicar código", "health do ambiente"],
         scenario: {
           situation: "Uma escola quer publicar um portal web em Python enviando só o código. A AWS deve criar as instâncias, o balanceador de carga e a escala automática do ambiente.",
-          reason: "O Elastic Beanstalk recebe o código, cria as instâncias, o balanceador de carga e a escala automática, e monitora a saúde do ambiente.",
+          reason: "No modo Standard, o Elastic Beanstalk recebe o código, cria as instâncias, o balanceador de carga e a escala automática, e monitora a saúde do ambiente.",
           clue: "Enviar o código e receber um ambiente web montado pela AWS.",
           whyNot: {
             ec2: "Na EC2, a própria equipe cria as instâncias, instala o Python e configura o balanceador e a escala.",
-            lambda: "O Lambda executa o código sem instâncias para a equipe ver ou gerenciar. O cenário pede que a AWS crie as instâncias e o balanceador do ambiente.",
+            lambda: "No modelo padrão, o Lambda executa funções sem instâncias para a equipe gerenciar. O cenário pede um ambiente web da plataforma Python, criado a partir do código, com instâncias, balanceador de carga e escala do ambiente.",
             fargate: "O Fargate executa imagens de contêiner, sem instâncias. O cenário pede enviar só o código e receber um ambiente com instâncias e balanceador.",
           },
         },
@@ -85,6 +85,9 @@ export default [
     ],
     // #189: ordem das situações da prática, diferente da ordem das opções.
     practice: ["fargate", "ec2", "elastic-beanstalk", "lambda"],
+    // Premissa da prática (revisão factual da #189): o Lambda Managed Instances e o ECS Managed Instances mudam quem opera
+    // as instâncias. As situações consideram o modelo padrão.
+    practicePremise: "Considere o Lambda no modelo padrão, sem Lambda Managed Instances, e instâncias EC2 geridas pela própria equipe.",
     analogy: {
       comparison: "Em uma feira, EC2 é um espaço onde você monta e opera toda a banca. Lambda é um serviço chamado quando chega um pedido pontual. Fargate é um posto preparado para receber sua própria cozinha móvel. Beanstalk monta a banca seguindo um modelo de operação e recebe seu cardápio.",
       limit: "A analogia não descreve limites, escalabilidade nem cobrança. Fargate fornece capacidade, enquanto o orquestrador continua responsável por manter as tarefas desejadas.",

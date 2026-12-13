@@ -26,6 +26,7 @@ export function transferDecisions(group) {
 // participante usa o cenário dele; um objeto traz uma situação extra com `answer`. Cada situação oferece todos os
 // participantes do grupo como opções e explica cada uma: a resposta pelo `reason`, outra resposta aceita por
 // `alsoValid[id]` e as demais por `whyNot[id]`. A pista decisiva (`clue`) aparece depois de qualquer escolha.
+// `group.practicePremise`, opcional, fixa uma premissa que vale para todas as situações e aparece antes delas.
 export function practiceSituations(group) {
   const participants = new Map(group.participants.map((participant) => [participant.id, participant]));
   return group.practice.map((entry) => {
@@ -65,6 +66,7 @@ export function comparisonPractice(group) {
   const situations = practiceSituations(group);
   const total = situations.length;
   return section("compare-scenarios", "Pratique a escolha", `<p>Escolha uma opção em cada situação. A prática usa o grupo inteiro, e não só a seleção da tabela. A justificativa aparece depois da escolha, e você pode abrir as outras opções para comparar.</p>
+    ${group.practicePremise ? `<p><strong>Premissa:</strong> ${e(group.practicePremise)}</p>` : ""}
     <ol class="aws-decisions aws-decisions-compare">${situations.map((situation, index) => {
       const next = index + 1 < total
         ? `<a class="text-link" href="#${practiceAnchor(index + 1)}" data-aws-library-section="${practiceAnchor(index + 1)}">Próxima situação <span aria-hidden="true">→</span></a>`
