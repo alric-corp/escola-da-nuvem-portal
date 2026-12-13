@@ -114,7 +114,16 @@ export default [
         when: "Organizar serviços em contêineres com a API e as integrações nativas da AWS.",
         limits: "Se o time precisa de compatibilidade com manifests e ferramentas Kubernetes, considere EKS.",
         keywords: ["orquestração", "task definition", "task", "ECS service"],
-        scenario: { situation: "Uma API deve manter três cópias em execução e substituir tarefas com falha.", reason: "Um serviço ECS mantém a contagem de tarefas desejada sobre a capacidade escolhida." },
+        scenario: {
+          situation: "Uma equipe pequena precisa manter três cópias de uma API em contêineres sempre no ar e trocar sozinha qualquer cópia que falhar. Ninguém ali usa Kubernetes, e a equipe quer o orquestrador mais simples da AWS.",
+          reason: "Um serviço do ECS mantém o número desejado de cópias da tarefa e lança outra quando uma falha, sem a API do Kubernetes.",
+          clue: "Orquestrador próprio da AWS, sem Kubernetes, que mantém as cópias no ar.",
+          whyNot: {
+            eks: "O EKS também mantém réplicas, mas é Kubernetes gerenciado. A equipe não usa Kubernetes e quer o caminho mais simples.",
+            fargate: "O Fargate fornece a capacidade para rodar os contêineres, mas quem mantém as cópias e troca as que falham é o orquestrador.",
+            ecr: "O ECR guarda as imagens dos contêineres, mas não executa nem mantém cópias em execução.",
+          },
+        },
       },
       {
         id: "eks", label: "Amazon EKS", ref: ["service", "eks"],
@@ -122,7 +131,16 @@ export default [
         when: "O time já trabalha com ferramentas, manifests e práticas do ecossistema Kubernetes.",
         limits: "Se a aplicação exige apenas orquestração simples e integração nativa AWS, compare a carga operacional com ECS.",
         keywords: ["Kubernetes", "pod", "deployment", "plano de controle"],
-        scenario: { situation: "Uma equipe já publica serviços com Helm e precisa operar seu cluster na AWS.", reason: "O EKS mantém a API Kubernetes que os manifests e ferramentas esperam." },
+        scenario: {
+          situation: "Uma empresa já descreve dezenas de serviços em arquivos e ferramentas de código aberto para contêineres e quer levá-los à AWS sem reescrever, com a mesma API de gestão do cluster.",
+          reason: "O EKS é Kubernetes gerenciado e certificado, e as aplicações compatíveis com Kubernetes rodam sem ser refeitas.",
+          clue: "Manter a API e as ferramentas de cluster que a empresa já usa.",
+          whyNot: {
+            ecs: "O ECS usa a própria API de orquestração. Os arquivos e as ferramentas atuais teriam de ser refeitos.",
+            fargate: "O Fargate fornece capacidade para contêineres, mas não é a API de gestão do cluster que a empresa usa.",
+            ecr: "O ECR guarda imagens e não oferece a API de gestão do cluster.",
+          },
+        },
       },
       {
         id: "fargate", label: "AWS Fargate", ref: ["service", "fargate"],
@@ -130,7 +148,16 @@ export default [
         when: "Rodar um contêiner elegível delegando a administração dos hosts à AWS.",
         limits: "Quando o workload precisa de controle do host ou de recursos incompatíveis, use uma opção de capacidade apropriada.",
         keywords: ["capacidade serverless", "ECS ou EKS", "sem gerenciar hosts"],
-        scenario: { situation: "Uma aplicação em ECS roda tarefas sob demanda e o time não tem equipe de operação de hosts.", reason: "O Fargate executa as tarefas sobre capacidade operada pela AWS." },
+        scenario: {
+          situation: "Uma aplicação já orquestrada em contêineres roda tarefas sob demanda, e o time não tem ninguém para operar servidores.",
+          reason: "O Fargate executa os contêineres sem servidores para o time operar, e o orquestrador continua decidindo o que rodar.",
+          clue: "Capacidade para contêineres sem servidores para operar.",
+          whyNot: {
+            ecs: "O ECS orquestra, mas a aplicação já está orquestrada. O que falta é capacidade sem servidores para operar.",
+            eks: "O EKS também é um orquestrador. A aplicação já está orquestrada, e falta capacidade sem servidores.",
+            ecr: "O ECR guarda imagens, e não executa contêineres.",
+          },
+        },
       },
       {
         id: "ecr", label: "Amazon ECR", ref: ["service", "ecr"],
@@ -138,9 +165,20 @@ export default [
         when: "Distribuir imagens versionadas para pipelines de publicação e ambientes de contêineres.",
         limits: "Para manter réplicas ativas, associe o registro a um orquestrador e a uma opção de computação.",
         keywords: ["container registry", "imagem", "repositório", "pull", "digest"],
-        scenario: { situation: "O pipeline precisa disponibilizar a mesma imagem testada a dois ambientes.", reason: "O ECR guarda a imagem por digest, de onde cada ambiente pode baixá-la com permissão." },
+        scenario: {
+          situation: "O pipeline precisa entregar a mesma imagem testada a dois ambientes, com controle de acesso.",
+          reason: "O ECR guarda a imagem por digest, de onde cada ambiente pode baixá-la com permissão.",
+          clue: "Um registro privado de imagens de contêiner.",
+          whyNot: {
+            ecs: "O ECS executa contêineres a partir de imagens, mas não é o registro que as guarda.",
+            eks: "O EKS executa contêineres a partir de imagens, mas não é o registro que as guarda.",
+            fargate: "O Fargate executa contêineres, mas não guarda as imagens.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["eks", "ecr", "ecs", "fargate"],
     analogy: {
       comparison: "Em uma gráfica, ECR guarda matrizes prontas. ECS e EKS coordenam os pedidos com procedimentos diferentes. Fargate fornece as máquinas operadas para executar cada pedido.",
       limit: "Uma equipe pode combinar o mesmo registro e o mesmo tipo de capacidade com orquestradores diferentes, sujeito a compatibilidade e configuração.",
@@ -355,7 +393,14 @@ export default [
         when: "Manter cópias recuperáveis com retenção definida e supervisionar backup de diferentes recursos.",
         limits: "Se o requisito é lançar rapidamente servidores prontos em resposta a um desastre, avalie replicação contínua e um plano de recuperação.",
         keywords: ["plano de backup", "vault", "retenção", "ponto de recuperação", "restaurar"],
-        scenario: { situation: "Um erro apagou dados de um volume, e a equipe precisa retornar a uma versão anterior.", reason: "Os pontos de recuperação retidos permitem restaurar o volume conforme a política configurada." },
+        scenario: {
+          situation: "Um erro apagou dados de um volume, e a equipe precisa retornar a uma versão anterior.",
+          reason: "Os pontos de recuperação retidos permitem restaurar o volume conforme a política configurada.",
+          clue: "Voltar a uma cópia anterior dos dados.",
+          whyNot: {
+            "elastic-disaster-recovery": "O Elastic Disaster Recovery serve para subir servidores na AWS depois de um desastre. Para voltar os dados de um volume a uma versão anterior, o caminho é restaurar uma cópia.",
+          },
+        },
         flow: ["Recursos protegidos", "Plano cria backups", "Cofre mantém pontos de recuperação", "Equipe restaura ponto escolhido"],
       },
       {
@@ -364,10 +409,28 @@ export default [
         when: "Recuperar rapidamente um conjunto de servidores com pouco atraso em relação ao que rodava na origem.",
         limits: "Se o requisito principal é arquivar versões de muitos serviços por anos, mantenha políticas de backup e retenção adequadas.",
         keywords: ["replicação contínua em blocos", "staging area", "drill", "failover", "RTO"],
-        scenario: { situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center.", reason: "A réplica preparada reduz o trabalho necessário para iniciar instâncias recuperadas durante a contingência." },
+        scenario: {
+          situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center.",
+          reason: "A réplica preparada reduz o trabalho necessário para iniciar instâncias recuperadas durante a contingência.",
+          clue: "Ligar os servidores na AWS em minutos depois de perder o local.",
+          whyNot: {
+            backup: "O AWS Backup guarda e restaura cópias, mas não mantém os servidores replicados para subir em minutos na AWS.",
+          },
+        },
         flow: ["Servidores de origem", "Agente replica alterações em blocos", "Área de preparação AWS", "Lançamento de instâncias de recuperação"],
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["elastic-disaster-recovery", "backup", {
+      id: "politica-central",
+      answer: "backup",
+      situation: "Uma empresa quer uma política única que faça cópias diárias de bancos, volumes e arquivos de vários serviços e guarde cada cópia por 35 dias.",
+      reason: "O AWS Backup centraliza planos de cópia para vários serviços da AWS, com frequência e retenção definidas.",
+      clue: "Uma política central de cópias para vários serviços.",
+      whyNot: {
+        "elastic-disaster-recovery": "O Elastic Disaster Recovery replica servidores para recuperação, e não define uma política de cópias para vários serviços.",
+      },
+    }],
     analogy: {
       comparison: "Para retomar uma loja, backup é guardar versões datadas do inventário e das receitas. Disaster Recovery mantém uma unidade de contingência preparada para remontar a operação a partir de cópias atualizadas.",
       limit: "A replicação não substitui a retenção histórica. A retomada também depende de recuperar acessos, integrações e rotas e de testar esses procedimentos.",
@@ -510,7 +573,16 @@ export default [
         when: "Receber aviso quando um orçamento definido estiver perto de ser superado.",
         limits: "Um orçamento não é um teto rígido de cobrança. Relatórios e notificações podem ter atraso.",
         keywords: ["limite", "alerta", "orçamento", "gasto previsto"],
-        scenario: { situation: "Uma equipe quer ser avisada ao chegar a 80% do orçamento mensal de desenvolvimento.", reason: "O Budgets compara o gasto monitorado com o limite e envia a notificação configurada." },
+        scenario: {
+          situation: "A equipe de produto definiu um valor mensal para gastar e quer um aviso quando o gasto, real ou previsto, chegar a 80% desse valor.",
+          reason: "O AWS Budgets avisa quando o gasto real ou previsto chega ao limite que a equipe definiu.",
+          clue: "Aviso sobre um limite de gasto definido pela equipe.",
+          whyNot: {
+            "cost-explorer": "O Cost Explorer analisa e projeta o gasto, mas não envia o aviso sobre um limite definido.",
+            "pricing-calculator": "A Pricing Calculator estima custos antes do uso, e não acompanha o gasto real.",
+            "cost-and-usage-reports": "Os relatórios de custo e uso entregam os dados detalhados, mas não avisam quando um limite é atingido.",
+          },
+        },
       },
       {
         id: "cost-explorer", label: "AWS Cost Explorer", ref: ["service", "cost-explorer"],
@@ -518,7 +590,16 @@ export default [
         when: "Descobrir onde o custo mudou e quais dimensões explicam a diferença.",
         limits: "Quando a auditoria precisa de linhas exportáveis com detalhes de faturamento, use Data Exports ou CUR.",
         keywords: ["histórico", "tendências", "forecast", "agrupar por serviço"],
-        scenario: { situation: "A conta ficou mais cara e a equipe precisa descobrir qual serviço e conta contribuíram para a alta.", reason: "O Cost Explorer compara períodos e agrupa o consumo por dimensões de faturamento." },
+        scenario: {
+          situation: "A conta ficou mais cara, e a equipe quer descobrir em gráficos prontos qual serviço e qual conta puxaram a alta.",
+          reason: "O Cost Explorer compara períodos e agrupa o consumo por dimensões de faturamento.",
+          clue: "Analisar o histórico de custos em gráficos prontos.",
+          whyNot: {
+            budgets: "O AWS Budgets avisa sobre limites, mas não mostra de onde veio a alta.",
+            "pricing-calculator": "A Pricing Calculator estima custos futuros e não analisa o que já foi cobrado.",
+            "cost-and-usage-reports": "Os relatórios detalhados exigem montar a própria análise. Os gráficos prontos são do Cost Explorer.",
+          },
+        },
       },
       {
         id: "pricing-calculator", label: "AWS Pricing Calculator", ref: ["fundamental", "ferramentas-de-custos"], feature: true,
@@ -526,7 +607,16 @@ export default [
         when: "Comparar custos previstos de duas arquiteturas antes de provisionar os recursos.",
         limits: "A estimativa não equivale a uma fatura nem substitui uma previsão baseada no histórico.",
         keywords: ["estimativa antes de usar", "arquitetura futura", "simulação de custo"],
-        scenario: { situation: "Compras precisa de uma estimativa mensal para um novo portal com tráfego e armazenamento esperados.", reason: "A calculadora modela esses itens e permite revisar o impacto das premissas." },
+        scenario: {
+          situation: "Compras precisa estimar o custo mensal de um portal novo, antes de criar qualquer recurso, a partir do tráfego e dos dados esperados.",
+          reason: "A Pricing Calculator cria estimativas de custo para serviços que ainda não estão em uso.",
+          clue: "Estimar o custo antes de usar.",
+          whyNot: {
+            budgets: "O AWS Budgets acompanha o gasto de recursos que já estão em uso.",
+            "cost-explorer": "O Cost Explorer analisa e projeta o gasto de recursos já em uso, e não estima um portal que não existe.",
+            "cost-and-usage-reports": "Os relatórios de custo e uso trazem o que já foi cobrado, e não uma estimativa.",
+          },
+        },
       },
       {
         id: "cost-and-usage-reports", label: "AWS Cost and Usage Reports", ref: ["service", "cost-and-usage-reports"],
@@ -534,9 +624,20 @@ export default [
         when: "Alimentar um processo de rateio ou auditoria com dados detalhados em um bucket S3.",
         limits: "Se a dúvida é rápida e agregada, uma visualização do Cost Explorer evita montar a ingestão de dados.",
         keywords: ["itens de linha", "exportação para S3", "CUR", "CUR 2.0", "Data Exports"],
-        scenario: { situation: "Finanças precisa distribuir o custo por projeto mensalmente com tags de alocação ativadas.", reason: "A exportação fornece os detalhes a partir dos quais o time gera as regras de rateio." },
+        scenario: {
+          situation: "Finanças precisa receber todo mês, num bucket próprio, os dados de custo linha a linha, com as tags de alocação, para aplicar as próprias regras de rateio.",
+          reason: "Os relatórios de custo e uso entregam no S3 os dados mais detalhados de custo e uso. Hoje, a forma recomendada é o CUR 2.0, pelo AWS Data Exports.",
+          clue: "Dados de custo linha a linha, entregues num bucket.",
+          whyNot: {
+            budgets: "O AWS Budgets avisa sobre limites e não entrega os dados detalhados.",
+            "cost-explorer": "O Cost Explorer agrupa custos para análise, mas não entrega os dados linha a linha num bucket.",
+            "pricing-calculator": "A Pricing Calculator estima custos futuros e não traz os dados cobrados.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cost-explorer", "cost-and-usage-reports", "budgets", "pricing-calculator"],
     analogy: {
       comparison: "Numa viagem, a calculadora simula o roteiro antes da compra, o orçamento toca quando as despesas se aproximam do teto, o explorador agrupa os gastos por tipo e o relatório fornece as linhas da prestação de contas.",
       limit: "A analogia separa os objetivos. Relatórios, alertas e previsões usam dados com janelas de atualização que variam por recurso.",
@@ -567,7 +668,16 @@ export default [
         when: "Lançar capacidade sob demanda sem comprometer gasto futuro.",
         limits: "Com uso base estável, compare o custo da flexibilidade com um desconto por compromisso.",
         keywords: ["pague pelo uso", "variável", "sem compromisso"],
-        scenario: { situation: "Uma equipe vai testar um novo produto por duas semanas e não conhece a demanda.", reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem compromisso plurianual." },
+        scenario: {
+          situation: "Uma equipe vai testar um produto novo por duas semanas, sem interrupções, e não conhece a demanda.",
+          reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem compromisso plurianual.",
+          clue: "Uso curto e incerto, sem compromisso e sem interrupção.",
+          whyNot: {
+            "reserved-instances": "Uma Reserved Instance pede compromisso de um ou três anos, o que não combina com um teste de duas semanas.",
+            spot: "Instâncias Spot podem parar com dois minutos de aviso, e o teste não admite interrupção.",
+            "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos.",
+          },
+        },
       },
       {
         id: "reserved-instances", label: "EC2 Reserved Instances", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -575,7 +685,16 @@ export default [
         when: "Cobrir utilização previsível para configuração compatível. Se a AZ também for requisito, compare a RI zonal com uma Capacity Reservation.",
         limits: "Mudanças de família, plataforma, zona ou outros atributos podem afetar a aplicação do desconto, dependendo da oferta e do escopo.",
         keywords: ["RI regional", "RI zonal", "configuração elegível", "prazo"],
-        scenario: { situation: "Um serviço estável usa a mesma configuração e precisa de capacidade para ela em uma AZ específica.", reason: "Uma RI zonal pode fornecer o desconto e reservar a capacidade dos atributos contratados nessa zona." },
+        scenario: {
+          situation: "Um serviço estável usa sempre a mesma configuração, quer desconto por um compromisso de um ano e capacidade reservada numa zona (AZ) específica.",
+          reason: "Uma RI zonal pode fornecer o desconto e reservar a capacidade dos atributos contratados nessa zona.",
+          clue: "Desconto por compromisso e capacidade reservada numa zona.",
+          whyNot: {
+            "on-demand": "O modelo sob demanda não dá desconto por compromisso para um uso estável e contínuo.",
+            spot: "Spot usa capacidade ociosa que pode ser interrompida e não reserva capacidade.",
+            "savings-plans": "Um Savings Plan dá desconto pelo compromisso, mas não reserva capacidade numa zona.",
+          },
+        },
       },
       {
         id: "spot", label: "EC2 Spot", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -583,7 +702,16 @@ export default [
         when: "Executar lotes, testes ou workers retomáveis, com redistribuição de tarefas ou checkpoints.",
         limits: "Uma operação sem redundância que precisa sobreviver a qualquer retomada de capacidade não deve depender exclusivamente de Spot.",
         keywords: ["capacidade excedente", "interrupção", "checkpoint", "lote"],
-        scenario: { situation: "Centenas de tarefas de renderização são independentes e podem ser reenfileiradas.", reason: "A carga aproveita capacidade Spot e repete apenas as tarefas interrompidas." },
+        scenario: {
+          situation: "Centenas de tarefas de renderização não dependem umas das outras, podem ser refeitas se pararem no meio, e a equipe quer o menor custo possível.",
+          reason: "Spot usa capacidade ociosa com desconto. Se uma tarefa parar, ela volta para a fila.",
+          clue: "Trabalho flexível que tolera interrupção, pelo menor preço.",
+          whyNot: {
+            "on-demand": "O modelo sob demanda atende sem interrupção, mas custa mais do que a capacidade Spot para um trabalho que tolera parar.",
+            "reserved-instances": "Uma Reserved Instance pede compromisso longo para um uso que é pontual.",
+            "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos, e o trabalho é pontual.",
+          },
+        },
       },
       {
         id: "savings-plans", label: "Compute Savings Plans", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -591,9 +719,20 @@ export default [
         when: "A base de gasto é previsível, mas serviços, famílias ou regiões de computação podem mudar.",
         limits: "O compromisso é devido mesmo quando há menos uso elegível. EC2 Instance Savings Plans tem escopo mais restrito que Compute Savings Plans.",
         keywords: ["dólares por hora", "compromisso de uso", "desconto", "Compute Savings Plans"],
-        scenario: { situation: "Um produto migrará parte dos serviços de EC2 para Fargate sem grande variação de gasto base.", reason: "Um Compute Savings Plan pode continuar incidindo sobre uso elegível durante a mudança." },
+        scenario: {
+          situation: "Um produto migrará parte dos serviços de EC2 para Fargate sem grande variação de gasto base.",
+          reason: "Um Compute Savings Plan pode continuar incidindo sobre uso elegível durante a mudança.",
+          clue: "Desconto por compromisso que acompanha a troca de EC2 para Fargate.",
+          whyNot: {
+            "on-demand": "O modelo sob demanda não dá desconto por compromisso para um gasto base estável.",
+            "reserved-instances": "Uma Reserved Instance vale para instâncias EC2, e não para o Fargate.",
+            spot: "Spot pode ser interrompido e não é um desconto sobre o gasto base dos serviços.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["reserved-instances", "savings-plans", "on-demand", "spot"],
     analogy: {
       comparison: "Num estúdio compartilhado, On-Demand paga pela hora usada, uma RI aplica o acordo para uma configuração específica, Spot ocupa um espaço ocioso que pode ser retomado, e um Compute Savings Plan compromete parte do gasto por hora entre opções elegíveis.",
       limit: "O acordo de preço e a garantia de espaço são independentes. A RI zonal também reserva capacidade compatível, e outras estratégias usam uma Capacity Reservation separada.",
@@ -621,7 +760,16 @@ export default [
         when: "Responder perguntas ocasionais sobre dados já armazenados em S3 sem carregar tudo em outro banco.",
         limits: "Para muitos usuários com consultas BI complexas ou repetidas, avalie a modelagem e desempenho de um data warehouse.",
         keywords: ["SQL no S3", "consulta ad hoc", "serverless", "dados escaneados"],
-        scenario: { situation: "Uma engenheira precisa verificar incidentes em arquivos de log particionados no S3.", reason: "Athena consulta as partições relevantes sem preparar um cluster nem importar todo o acervo." },
+        scenario: {
+          situation: "Uma engenheira quer consultar com SQL arquivos de log guardados no S3, sem carregar os dados em outro lugar e pagando só pelas consultas.",
+          reason: "Athena consulta as partições relevantes sem preparar um cluster nem importar todo o acervo.",
+          clue: "SQL direto nos arquivos do S3, pago por consulta.",
+          whyNot: {
+            redshift: "O Redshift é um armazém de dados para análises frequentes, com os dados carregados nele ou consultados a partir dele.",
+            glue: "O Glue prepara e transforma dados, e não é uma ferramenta de consulta interativa.",
+            emr: "O EMR roda frameworks de big data em clusters, o que é mais do que uma consulta pontual pede.",
+          },
+        },
         flow: ["Logs em S3", "Tabelas no Data Catalog", "Consulta SQL no Athena", "Resultado para investigação"],
       },
       {
@@ -630,7 +778,16 @@ export default [
         when: "Servir relatórios recorrentes e análises que combinam fatos e dimensões de múltiplas fontes.",
         limits: "Para processamento transacional com muitas escritas pequenas, use um banco orientado à operação.",
         keywords: ["data warehouse", "BI", "SQL analítico", "OLAP", "Spectrum"],
-        scenario: { situation: "A diretoria cruza vendas, estoques e metas com uma sequência de dashboards diários.", reason: "Os dados integrados no Redshift sustentam as junções e a carga analítica recorrente." },
+        scenario: {
+          situation: "A diretoria cruza vendas, estoques e metas com uma sequência de dashboards diários.",
+          reason: "Os dados integrados no Redshift sustentam as junções e a carga analítica recorrente.",
+          clue: "Armazém de dados para painéis de BI com consultas frequentes.",
+          whyNot: {
+            athena: "O Athena consulta arquivos sob demanda. Painéis diários sobre dados de várias áreas pedem um armazém de dados.",
+            glue: "O Glue prepara os dados, mas não é o armazém que atende os painéis.",
+            emr: "O EMR processa dados em clusters, e não é um armazém para painéis de BI.",
+          },
+        },
         flow: ["Dados de várias áreas", "Carga de fatos e dimensões", "Redshift executa SQL", "Dashboards de BI"],
       },
       {
@@ -639,7 +796,18 @@ export default [
         when: "Preparar dados brutos e manter metadados reutilizados por ferramentas de análise.",
         limits: "Se os dados já estão preparados e a meta é uma consulta ad hoc, um mecanismo de consulta pode bastar.",
         keywords: ["ETL", "crawler", "Data Catalog", "transformação", "metadados"],
-        scenario: { situation: "Eventos JSON de vários produtores precisam virar tabelas consistentes em Parquet.", reason: "Glue transforma e particiona os objetos, disponibilizando esquemas para consulta." },
+        scenario: {
+          situation: "Eventos JSON de vários produtores precisam virar tabelas em Parquet, com esquema catalogado, e a equipe não quer administrar cluster.",
+          reason: "O Glue transforma os eventos e registra o esquema no catálogo, sem cluster para a equipe administrar.",
+          clue: "Transformar e catalogar dados sem administrar cluster.",
+          alsoValid: {
+            emr: "Com o EMR Serverless, o Spark também roda sem cluster para administrar, e o esquema pode ser registrado no catálogo do Glue.",
+          },
+          whyNot: {
+            athena: "O Athena consulta os dados, mas a preparação e o catálogo das tabelas ficam com o Glue.",
+            redshift: "O Redshift guarda dados para análise, e não é a ferramenta de ETL sem servidor.",
+          },
+        },
         flow: ["Dados brutos", "Job Glue transforma", "Parquet no S3", "Metadados no Data Catalog"],
       },
       {
@@ -648,10 +816,21 @@ export default [
         when: "Executar código distribuído que depende de frameworks do ecossistema de big data.",
         limits: "Para uma consulta pontual em SQL ou para um pipeline ETL simples, compare a operação e o custo com Athena ou Glue.",
         keywords: ["Apache Spark", "Hadoop", "big data", "EMR Serverless", "processamento distribuído"],
-        scenario: { situation: "Uma equipe precisa rodar um pipeline Spark já existente para processar terabytes de telemetria.", reason: "O EMR executa o framework, e a equipe escolhe entre administrar a configuração da capacidade ou usar EMR Serverless quando compatível." },
+        scenario: {
+          situation: "A equipe de dados mantém um pipeline com várias ferramentas de código aberto, como Spark e Hive, e precisa escolher a versão e ajustar a configuração do cluster.",
+          reason: "O EMR executa o framework, e a equipe escolhe entre administrar a configuração da capacidade ou usar EMR Serverless quando compatível.",
+          clue: "Controlar versões e configuração de um cluster de big data.",
+          whyNot: {
+            athena: "O Athena consulta dados com SQL e não oferece um cluster configurável.",
+            redshift: "O Redshift é um armazém de dados, e não uma plataforma para Spark e Hive.",
+            glue: "O Glue também roda Spark, mas sem cluster para a equipe escolher versão e configuração.",
+          },
+        },
         flow: ["Arquivos de telemetria", "Aplicação Spark no EMR", "Processamento distribuído", "Agregados em S3"],
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["redshift", "emr", "athena", "glue"],
     analogy: {
       comparison: "Numa editora, Athena investiga documentos já arquivados, Redshift mantém a coleção organizada para relatórios frequentes, Glue prepara e cataloga novos documentos, e EMR executa o trabalho pesado com ferramentas de processamento escolhidas pela equipe.",
       limit: "Vários serviços compartilham recursos, como consultar o data lake ou executar Spark. Compare finalidade, capacidade e operação do modo de uso.",
