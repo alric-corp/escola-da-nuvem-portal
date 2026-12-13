@@ -2,7 +2,10 @@
 // Separa atualizações leves de quadro (tick) de transições discretas de estado.
 
 import { createAnimationMachine } from "./aws-animations-machine.js";
-import { renderPacketsMarkup, renderWorkbenchBodyMarkup, renderWorkbenchShell } from "./aws-animations-renderer.js";
+import {
+  renderPacketsMarkup, renderPredictionQuestion, renderPredictionResult,
+  renderWorkbenchBodyMarkup, renderWorkbenchShell,
+} from "./aws-animations-renderer.js";
 import { createTimelineController } from "./aws-animations-timeline.js";
 
 function prefersReducedMotionNow() {
@@ -53,6 +56,11 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   const workbench = slot.querySelector("[data-aws-anim-workbench]");
   const bodyEl = workbench.querySelector("[data-anim-body]");
   const liveEl = workbench.querySelector("[data-anim-live]");
+  // Esta região não participa das trocas de quadro. A escolha pertence só a esta montagem.
+  const predictionEl = workbench.querySelector("[data-anim-prediction]");
+  const introduction = workbench.querySelector("[data-anim-introduction]");
+  let round = predictionEl.hidden ? null : model.prediction;
+  let testing = false;
   let renderedVisualState = visualStateWithoutPackets(initial.visual);
   let scenarioEvent = null;
   let confirmingRestart = false;
@@ -71,7 +79,44 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     mediaQuery.addEventListener?.("change", handleMotionPreference);
   }
 
+  function showPrediction(next) {
+    round = next;
+    if (round) liveEl.textContent = "";
+    predictionEl.hidden = !round;
+    introduction.hidden = Boolean(round);
+    predictionEl.innerHTML = round ? renderPredictionQuestion(model.id, round, round !== model.prediction) : "";
+  }
+
+  function reveal(target) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView(nearest);
+  }
+
+  function testPrediction() {
+    const choice = predictionEl.querySelector("input:checked");
+    if (!choice || !round) return;
+    const current = machine.getSnapshot();
+    // Só o último estado é apresentado e anunciado. A variação parte dele, sem reinício.
+    testing = true;
+    let result;
+    try {
+      if (round.stepId) machine.goToStep(current.sequence.steps.findIndex((step) => step.id === round.stepId));
+      for (const eventId of round.events) {
+        result = machine.dispatch(eventId);
+        if (result.validationError) break;
+      }
+    } finally {
+      testing = false;
+    }
+    predictionEl.innerHTML = renderPredictionResult(round, Number(choice.value), result);
+    introduction.hidden = false;
+    round = null;
+    render(result, "prediction");
+    reveal(predictionEl.querySelector("[tabindex]"));
+  }
+
   function render(snapshot, reason) {
+    if (testing) return;
     if (!workbench.isConnected) {
       destroy({ returnFocus: false });
       return;
@@ -87,6 +132,15 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
 
     let focusSelector = captureFocusedControl(bodyEl);
     const restarted = reason === "restart";
+    // Usar diretamente os controles inicia a exploração livre. Nenhum ajuste manual
+    // pode ser sobrescrito mais tarde por uma previsão baseada em outras premissas.
+    const exploring = !predictionEl.hidden && (reason === "play" || reason === "step"
+      || reason === "validation-error" || reason.startsWith("event:"));
+    if (restarted || reason === "sequence") {
+      showPrediction(model.prediction?.sequenceId === snapshot.sequenceId ? model.prediction : null);
+    } else if (exploring) {
+      showPrediction(null);
+    }
     const restartFocus = restarted || reason === "cancel-restart" || reason === "request-restart";
     if (restartFocus) {
       focusSelector = confirmingRestart ? '[data-anim-cmd="cancel-restart"]' : restartSelector;
@@ -97,7 +151,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     const diagram = bodyEl.querySelector(".aws-anim-svg-scroll");
     if (diagram) diagram.scrollLeft = diagramScroll;
     const announcement = restarted ? "Demonstração reiniciada. " + snapshot.announcement : snapshot.announcement;
-    if (liveEl && liveEl.textContent !== announcement) {
+    if ((!round || restarted) && liveEl.textContent !== announcement) {
       liveEl.textContent = announcement;
     }
     if (focusSelector) {
@@ -106,7 +160,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
         restored.focus({ preventScroll: true });
         const scenarioChange = restored.hasAttribute("data-anim-event")
           && (reason.startsWith("event:") || reason === "validation-error");
-        if (restartFocus || reason === "view-mode" || scenarioChange) {
+        if (restartFocus || reason === "view-mode" || scenarioChange || exploring || reason === "sequence") {
           restored.scrollIntoView(nearest);
         }
         if (scenarioChange) {
@@ -164,8 +218,26 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       }
       return;
     }
-    confirmingRestart = false;
+    if (predictionEl.contains(button)) {
+      event.preventDefault();
+      if (confirmingRestart) {
+        confirmingRestart = false;
+        render(machine.getSnapshot(), "keep-configuration");
+      }
+      if (button.hasAttribute("data-prediction-test")) testPrediction();
+      if (button.hasAttribute("data-prediction-vary")) {
+        showPrediction(model.prediction.variation);
+        reveal(predictionEl.querySelector("input"));
+      }
+      if (button.hasAttribute("data-prediction-skip")) {
+        showPrediction(null);
+        liveEl.textContent = machine.getSnapshot().announcement;
+        reveal(bodyEl.querySelector(".aws-anim-transport button:not(:disabled)"));
+      }
+      return;
+    }
 
+    confirmingRestart = false;
     if (cmd === "toggle-play") {
       event.preventDefault();
       machine.togglePlay();
@@ -210,6 +282,10 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   }
 
   function handleChange(event) {
+    if (predictionEl.contains(event.target) && event.target.matches('input[type="radio"]')) {
+      predictionEl.querySelector("[data-prediction-test]").disabled = false;
+      return;
+    }
     const select = event.target.closest("[data-anim-speed]");
     if (!select || !workbench.contains(select)) return;
     confirmingRestart = false;
@@ -224,7 +300,8 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       else destroy({ returnFocus: true });
       return;
     }
-    if (confirmingRestart || event.target.matches?.(".aws-anim-svg-scroll") || bodyEl.querySelector("[data-anim-static-equivalent]")) return;
+    if (confirmingRestart || predictionEl.contains(event.target)
+      || event.target.matches?.(".aws-anim-svg-scroll") || bodyEl.querySelector("[data-anim-static-equivalent]")) return;
     const tag = event.target.tagName;
     if (tag === "SELECT" || tag === "INPUT" || tag === "SUMMARY") return;
 
