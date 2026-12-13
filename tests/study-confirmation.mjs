@@ -80,6 +80,33 @@ test("O4 orienta treino comum quando falta estoque no banco ou certeza sobre exp
   assert.equal(evaluate({ candidates: stock(2) }, { ...provisionalStudyConfirmationPolicy, practiceFallback: false }).action, null);
 });
 
+test("O4 oferece treino comum após estudo por prática se a leitura da conta estiver indisponível", () => {
+  const study = attempt("study", 1, 2, ["correct"], { mode: "study" });
+  const unavailable = read(null, { status: "unavailable" });
+  const input = { observed: 27, attempts: [study], readings: unavailable, candidates: [],
+    exposureAt: () => assert.fail("A leitura indisponível impede avaliar a exposição para confirmação") };
+  const outcome = evaluate(input);
+  assert.deepEqual([outcome.state, outcome.reason, outcome.studiedAt, outcome.eligibleAt, outcome.result],
+    ["estudado", "reading-unavailable", hour(2), hour(26), null]);
+  assert.deepEqual([outcome.action?.kind, outcome.action?.path],
+    ["study-confirmation-practice", practiceModePath(scope.certificationId, "quick")]);
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome] }), [outcome.action]);
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome], activeExam: true }), []);
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome],
+    prescription: { status: "ready", topicRefs: [topicRef] } }), []);
+
+  for (const overrides of [{ now: hour(26) - 1 }, { practiceAvailable: false }, { attempts: [] },
+    { readings: { ...unavailable, status: "loading" } }, { readings: { ...unavailable, ownerId: "other-account" } },
+    { readings: { ...unavailable, certificationId: "other-cert" } }, { history: { status: "unavailable" } }]) {
+    assert.equal(evaluate({ ...input, ...overrides }).action, null, JSON.stringify(overrides));
+  }
+  assert.equal(evaluate(input, { ...provisionalStudyConfirmationPolicy, practiceFallback: false }).action, null);
+  const followUp = newAttempt(["correct", "correct", "correct"]);
+  const stillUnverified = evaluate({ ...input, attempts: [study, followUp] });
+  assert.equal(stillUnverified.result, null);
+  assert.deepEqual(stillUnverified.action, outcome.action);
+});
+
 test("O4 ordena um banco e preserva grupos, versões e IDs exclusivos", () => {
   const items = [...stock(5, bankB, 20), ...stock(6).reverse(),
     question(1, undefined, { group: "alias-do-mesmo-id" }),

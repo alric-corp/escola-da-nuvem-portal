@@ -116,7 +116,8 @@ export function deriveStudyConfirmation({
 
   if (!validPolicy(policy)) return { ...empty, reason: "policy-unavailable" };
 
-  const readingReady = matchesScope(scope, readings) && readings.status === "ready";
+  const readingsInScope = matchesScope(scope, readings);
+  const readingReady = readingsInScope && readings.status === "ready";
   const readingAt = currentReading(scope, readings, topicRef, contentVersion, now);
   let errorAt = null, practicedAt = null, result = null;
   const studyAt = () => {
@@ -162,18 +163,22 @@ export function deriveStudyConfirmation({
     return { ...derived, state: "resultado-posterior", reason: result.passed ? null : "reestudo" };
   }
   if (studiedAt === null) return { ...derived, state: "erro-recente", reason: readingReady ? "need-study" : "reading-unavailable" };
-  if (!readingReady) return { ...derived, state: "estudado", reason: "reading-unavailable" };
+  const practiceAction = now >= eligibleAt && policy.practiceFallback && practiceAvailable
+    ? { key: "study-confirmation:practice", kind: "study-confirmation-practice", topicRef,
+      area: "practice", path: practiceModePath(certificationId, "quick") }
+    : null;
+  if (!readingReady) {
+    const action = readingsInScope && readings.status === "unavailable" ? practiceAction : null;
+    return { ...derived, state: "estudado", reason: "reading-unavailable", action };
+  }
   if (now < eligibleAt) return { ...derived, state: "estudado", reason: "spacing" };
 
   const exposure = exposureAt?.({ before: now, excludeAttempt: null });
   const hasExposure = exposureKnown(exposure);
   const stock = hasExposure ? selectStock(candidates, certificationId, topicRef, exposure, policy) : [];
   if (!stock.length) {
-    const action = policy.practiceFallback && practiceAvailable
-      ? { key: "study-confirmation:practice", kind: "study-confirmation-practice", topicRef,
-        area: "practice", path: practiceModePath(certificationId, "quick") }
-      : null;
-    return { ...derived, state: "estudado", reason: hasExposure ? "insufficient-stock" : "exposure-unavailable", action };
+    const reason = hasExposure ? "insufficient-stock" : "exposure-unavailable";
+    return { ...derived, state: "estudado", reason, action: practiceAction };
   }
   const { examId, bankId, bankVersion } = stock[0];
   return { ...derived, state: "elegivel", reason: null, action: {
