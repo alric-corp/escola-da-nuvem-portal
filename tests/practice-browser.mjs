@@ -9,6 +9,7 @@ import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js"
 import { practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 import { practiceExamPath, practiceModePath, practicePath } from "../frontend/practice-navigation.js";
+import { portalMenu } from "./fixtures/student-navigation.mjs";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
 const easyExam = practiceExams.find(({ difficultyId }) => difficultyId === "easy");
@@ -1673,7 +1674,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     const overview = library.locator(".aws-library-cert-card");
     assert.equal(await overview.count(), 4);
     assert.equal(await overview.filter({ hasText: "Em preparação" }).count(), 3);
-    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "28", "231"]);
+    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "29", "231"]);
     await library.getByRole("link", { name: "Ver detalhes para AIF-C01", exact: true }).press("Enter");
     assert.equal(studyRoute(), "aif-c01");
     assert.equal(await library.getByText("Em preparação · 0 conteúdos revisados", { exact: true }).count(), 1);
@@ -1776,7 +1777,8 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     assert.equal(await essentials.isChecked(), true);
     assert.ok(await filters.getByText("1 ativo", { exact: true }).isVisible());
     assert.equal(await ec2.count(), 1);
-    await navigation.getByRole("button", { name: "Simulados AWS", exact: true }).click();
+    // #164: na Biblioteca, a seta da barra lateral devolve o menu do perfil.
+    await (await portalMenu(page)).getByRole("button", { name: "Simulados AWS", exact: true }).click();
     assert.equal(studyRoute(), null);
     assert.equal(practicePath(new URL(page.url()).search), "");
     assert.deepEqual(c.errors, []);
@@ -1847,7 +1849,8 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     const library = page.locator(".aws-library-page");
     await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
     await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
-    const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+    // #164 fatia 2: as áreas da Biblioteca ficam no menu contextual da barra lateral.
+    const areas = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
     await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await library.locator(".aws-library-domain-card").first().waitFor();
     assert.deepEqual(await library.locator(".aws-library-domain-meta > span:last-child").allTextContents(), ["24%", "30%", "34%", "12%"]);

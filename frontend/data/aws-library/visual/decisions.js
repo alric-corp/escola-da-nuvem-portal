@@ -106,7 +106,7 @@ export const decisionScenarios = {
         explanation: "O SSE-S3 já é a criptografia padrão de todo objeto novo, sem custo adicional, e o S3 gerencia a chave.",
         others: {
           "sse-kms": "SSE-KMS acrescenta controle e auditoria da chave no KMS, com custo de requisições, sem que o cenário exija isso.",
-          "dsse-kms": "DSSE-KMS aplica duas camadas e tem o custo mais alto. Só se justifica quando uma norma exige várias camadas.",
+          "dsse-kms": "DSSE-KMS aplica duas camadas e tem o custo mais alto. Só se justifica quando uma norma exige que o próprio S3 aplique duas camadas.",
         },
       },
       {
@@ -125,7 +125,7 @@ export const decisionScenarios = {
         situation: "Um laboratório exige que os laudos já saiam cifrados dos próprios servidores. Nenhum serviço da AWS pode receber o conteúdo legível.",
         options: ["client-side", "sse-kms", "sse-c"],
         answer: "client-side",
-        explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio. O S3 recebe e guarda o objeto já cifrado e não participa da criptografia.",
+        explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio e só ela decifra essa camada. O S3 recebe o objeto já cifrado e pode acrescentar a própria criptografia em repouso, mas nunca vê o conteúdo legível.",
         others: {
           "sse-kms": "No SSE-KMS, o S3 recebe o objeto legível, protegido apenas pelo TLS durante o envio, e cifra antes de gravar.",
           "sse-c": "No SSE-C, o cliente fornece a chave, mas quem cifra é o S3. O objeto chega legível ao serviço, protegido apenas pelo TLS.",
@@ -144,14 +144,14 @@ export const decisionScenarios = {
       },
       {
         id: "norma-de-camadas",
-        situation: "Uma norma de conformidade exige que os dados em repouso no S3 recebam duas camadas de criptografia, com chaves gerenciadas na AWS.",
+        situation: "Uma norma de conformidade exige que o próprio S3 aplique duas camadas de criptografia aos dados em repouso, com chaves gerenciadas na AWS. A aplicação envia os dados sem cifrá-los.",
         options: ["sse-kms", "client-side", "dsse-kms"],
         answer: "dsse-kms",
         deepen: true,
-        explanation: "O DSSE-KMS cifra os dados duas vezes: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3.",
+        explanation: "No DSSE-KMS, o próprio S3 cifra os dados duas vezes ao gravá-los: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3. A aplicação não cifra nada.",
         others: {
           "sse-kms": "No SSE-KMS, os dados recebem uma camada. A chave KMS protege a chave de dados, mas isso não é uma segunda camada sobre o objeto.",
-          "client-side": "A criptografia do lado do cliente aplica uma camada na aplicação, com a chave gerenciada pelo cliente.",
+          "client-side": "A criptografia do lado do cliente cifra na aplicação, e a norma pede que a aplicação envie os dados sem cifrá-los. Mesmo somada à SSE-S3 do bucket, só uma das duas camadas seria aplicada pelo S3.",
         },
       },
       {
@@ -160,7 +160,7 @@ export const decisionScenarios = {
         options: ["sse-kms", "sse-c", "client-side"],
         answer: "sse-c",
         deepen: true,
-        explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Em novos buckets de uso geral, o SSE-C precisa ser habilitado explicitamente.",
+        explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Nas Regiões em que novos buckets de uso geral vêm com o SSE-C desabilitado desde abril de 2026, é preciso habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções.",
         others: {
           "sse-kms": "No SSE-KMS, a chave fica no AWS KMS, contra a exigência da política.",
           "client-side": "Na criptografia do lado do cliente, a chave também fica com a empresa, mas é a aplicação que cifra, e o cenário pede que o S3 cifre.",
