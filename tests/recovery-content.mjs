@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
-import { challengesForReference } from "../frontend/aws-challenges-navigation.js";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { resolveFlashcardFilter } from "../frontend/aws-flashcards-navigation.js";
 import { resolvePracticeRoute } from "../frontend/practice-navigation.js";
@@ -29,9 +28,9 @@ test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda e 
   assert.equal(resolveStep({ kind: "challenge", ref: "clf-inventado" }), null);
   assert.ok(resolveRef("s:cloudwatch"));
   assert.equal(challengeFor("s:kms"), null);
-  // Segunda onda: CloudWatch e EC2 passam a ter outros desafios relacionados. O destino de recuperação de Computação segue pelo ID do plano.
+  assert.equal(challengeFor("s:ec2").id, "clf-escolha-computacao");
+  // Segunda onda: um desafio novo só é o primeiro onde a referência não tinha nenhum.
   assert.equal(challengeFor("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
-  assert.equal(challengeFor("s:ec2").id, "clf-armazenamento-objetos-blocos-arquivos");
   assert.equal(challengeFor("s:s3").id, "clf-armazenamento-custos");
 });
 
@@ -107,8 +106,7 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     } else {
       assert.equal(challenge.ref === null, excluded || !refs.some(challengeFor), `desafio ${topic.topicId}`);
     }
-    // Segunda onda: um tema pode ter vários desafios relacionados; o do plano precisa estar entre os que a referência resolve.
-    if (challenge.ref) assert.ok([read.ref, flash.ref, compare.ref].some((ref) => challengesForReference(ref).some(({ id }) => id === challenge.ref)), topic.topicId);
+    if (challenge.ref) assert.equal(challengeFor(read.ref)?.id ?? challengeFor(flash.ref)?.id ?? challengeFor(compare.ref)?.id, challenge.ref);
     else assert.deepEqual(challenge.gap, { code: "no-challenge" });
     assert.deepEqual(compare.gap, compare.ref === null ? { code: "no-reference" } : null);
     assert.deepEqual(training.gap, { code: "no-theme-filter" }, "não existe treino por tema");

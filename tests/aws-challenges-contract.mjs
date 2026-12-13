@@ -249,3 +249,16 @@ test("a participação local isola conta, certificação, ID e versão também p
     }
   }
 });
+
+// Segunda onda: o aluno não perde o primeiro destino que já tinha na main d4d51ea6; um desafio novo só é o primeiro onde não havia nenhum.
+test("o primeiro destino de cada referência e tarefa da main não muda com a segunda onda", async () => {
+  const { firstDestinationsOnMain: main } = await import("./fixtures/aws-challenges/first-destinations-main.mjs");
+  assert.ok(Object.keys(main.refs).length > 40);
+  for (const [ref, id] of Object.entries(main.refs)) assert.equal(challengeForReference(ref).id, id, ref);
+  for (const [task, id] of Object.entries(main.tasks)) assert.equal(challengeForTask(task).id, id, task);
+  assert.equal(challengeForReference("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
+  assert.equal(challengeForTask("1.1").id, "clf-economia-da-nuvem");
+  assert.equal(challengeForTask("4.3").id, "clf-suporte-recursos");
+  // A lista completa mantém a ordem do catálogo: os desafios novos continuam alcançáveis.
+  assert.ok(challengesForReference("s:ec2").some(({ id }) => id === "clf-armazenamento-objetos-blocos-arquivos"));
+});

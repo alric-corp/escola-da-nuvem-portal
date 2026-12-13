@@ -208,6 +208,12 @@ export const challengeCatalog = [
   },
 ];
 
+// Desafios publicados antes da segunda onda. Nas consultas no singular, o aluno não perde o primeiro destino que já tinha:
+// um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha nenhum.
+export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => ![
+  "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
+].includes(id)));
+
 export const challengeCatalogOrdered = orderChallenges(challengeCatalog);
 
 export const challengeSummary = (id) => challengeCatalog.find((item) => item.id === id);
