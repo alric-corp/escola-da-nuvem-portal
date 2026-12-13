@@ -772,7 +772,7 @@ export default [
           reason: "O CloudHSM entrega módulos de hardware de uso exclusivo do cliente, sob controle total da equipe, com interfaces padrão como PKCS #11.",
           clue: "Hardware de chaves de uso exclusivo, sob controle total do cliente.",
           whyNot: {
-            kms: "O KMS também usa hardware validado, mas é um serviço gerenciado que atende muitos clientes. O cenário pede equipamento de uso exclusivo.",
+            kms: "O KMS também usa hardware validado, mas é um serviço gerenciado que atende muitos clientes, e a aplicação passaria a usar a API do KMS, e não a interface padrão que já usa.",
             "secrets-manager": "O Secrets Manager guarda e troca segredos, e não oferece hardware de chaves de uso exclusivo.",
           },
         },
