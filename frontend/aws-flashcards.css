@@ -233,6 +233,13 @@
   .flashcard-surface { padding-inline: 0; }
   .flashcard-answer { padding-inline-end: 0; }
 }
+@container flash-session (max-width: 12.5rem) {
+  /* #118: com texto ampliado em tela estreita (a 200% e 320 px o contêiner mede cerca de 9 rem), termos oficiais longos
+     como "responsabilidade" e "disponibilidade" não cabem no título. A redução é em rem e só vale nesta largura,
+     então acompanha o tamanho de texto do aluno e a 100% nada muda. Os termos não são trocados nem hifenizados. */
+  #flashcard-question { font-size: 1.0625rem; }
+  .flashcard-answer h3 { font-size: 1rem; }
+}
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
 }
