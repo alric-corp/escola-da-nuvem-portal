@@ -281,3 +281,37 @@ test("percursos comparativos respeitam a seleção e a matriz reflete o catálog
   assert.equal(awsLibraryVisualMatrix(),
     readFileSync(new URL("../docs/matriz-biblioteca-aws-visual-v2.tsv", import.meta.url), "utf8"));
 });
+
+test("correções factuais da curadoria #187 permanecem no conteúdo publicado", () => {
+  const read = (path) => readFileSync(new URL(`../frontend/${path}`, import.meta.url), "utf8");
+  const fundamentals = "data/aws-library/clf-c02/fundamentals/";
+  const hard02 = read("practice-exams/clf-c02-hard-02.js");
+  const hard02En = read("practice-exams/clf-c02-hard-02-locales.js");
+  assert.match(hard02, /limite configurável de trinta minutos do Lambda/);
+  assert.match(hard02En, /configurable maximum of thirty minutes/);
+  assert.doesNotMatch(hard02 + hard02En, /quinze minutos do Lambda|maximum of fifteen minutes/);
+
+  const domain2 = read(`${fundamentals}domain-2.js`);
+  assert.match(domain2, /crie uma trilha/);
+  assert.match(domain2, /não aceita novos clientes desde 31\/05\/2026/);
+  assert.match(domain2, /só são registradas quando você habilita eventos de dados/);
+
+  const network = read("aws-comparisons/network-security.js");
+  assert.match(network, /acesso a várias contas AWS exige uma instância de organização/);
+  assert.match(network, /Desde 25\/02\/2026, os SDKs do X-Ray e o daemon só recebem correções de segurança/);
+
+  const domain3 = read(`${fundamentals}domain-3.js`);
+  assert.match(domain3, /Os dados persistem em uma reinicialização, mas não persistem/);
+  assert.match(domain3, /Security Groups só têm regras de permissão\. Network ACLs têm regras de permissão e de negação/);
+  assert.match(domain3, /defina verificações de integridade/);
+  assert.doesNotMatch(domain3, /reliability-pillar\/plan-for-disaster-recovery-dr/);
+
+  const domain4 = read(`${fundamentals}domain-4.js`);
+  assert.match(domain4, /Tanto as Standard quanto as Convertible admitem certas modificações/);
+  assert.match(domain4, /Todos os clientes recebem esses eventos pelo Amazon EventBridge/);
+
+  const integration = read("aws-comparisons/concepts-integration.js");
+  assert.match(integration, /pilot light, warm standby ou multi-site active\/active/);
+  assert.match(integration, /wellarchitected\/latest\/framework\/rel13\.html/);
+  assert.doesNotMatch(integration, /reliability-pillar\/plan-for-disaster-recovery-dr/);
+});
