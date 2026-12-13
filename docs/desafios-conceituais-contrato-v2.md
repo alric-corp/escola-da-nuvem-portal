@@ -59,8 +59,8 @@ Regras verificadas por `validateChallengeDefinition`:
 ## Dicas e recomendações durante o exame
 
 - V1: nada muda. A página mostra "Ver dicas" e os links de sugestão seguem `hasActiveChallengeExam`.
-- Módulos novos: dicas e recomendações ficam ocultas durante exame ativo; os links de sugestão seguem a regra vigente. A implementação entra com o primeiro módulo novo que a exija, sem tocar nos V1.
+- Módulos novos (sem `legacy`): o "Ver dicas" fica oculto (`hidden`, `data-challenge-hints`) durante exame ativo ou enquanto o histórico de tentativas não carregou, e volta quando o exame termina; o conteúdo das dicas não muda. A atualização vale também se o exame começa em outra aba. Os links de sugestão seguem a regra vigente.
 
 ## Acessibilidade e limites
 
-Teclado, toque sem arrastar, foco, `aria-live`, 1440/390/320 px, texto a 200%, Claro/Escuro, troca de conta e armazenamento indisponível são cobertos por `tests/aws-challenges-browser.mjs`, que o integrador estende com o registro. Os desafios são simulações educacionais, sem equivalência com arquitetura real nem promessa de aprovação.
+`tests/aws-challenges-browser.mjs` cobre, para todo desafio registrado: abertura e resolução pela lista a 320 px com texto a 200% em Claro e Escuro, e (para os novos) teclado com Tab e Enter, foco no título, `aria-live` e dicas durante exame ativo. O teste de axe é opt-in (`AWS_CHALLENGES_AXE` com o caminho do `axe.min.js`) e também percorre todo o registro. Arrastar e toque seguem cobertos só nos V1, porque os componentes são os mesmos. Teclado, toque, 1440/390 px, troca de conta e armazenamento indisponível dos V1 continuam nos testes existentes. Os desafios são simulações educacionais, sem equivalência com arquitetura real nem promessa de aprovação.
