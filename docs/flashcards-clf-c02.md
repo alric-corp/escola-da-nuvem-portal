@@ -104,14 +104,14 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **246 cartões** e **597 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 29 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
+O baralho tem **254 cartões** e **610 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 29 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
 
 | Domínio | Cartões |
 | --- | ---: |
 | Conceitos da nuvem | 27 |
 | Segurança e conformidade | 50 |
 | Tecnologia e serviços da nuvem | 135 |
-| Cobrança, preços e suporte | 34 |
+| Cobrança, preços e suporte | 42 |
 
 | Categoria | Cartões |
 | --- | ---: |

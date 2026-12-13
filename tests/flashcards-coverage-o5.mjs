@@ -7,7 +7,7 @@ import depth from "../frontend/data/aws-flashcards/depth.js";
 import coverage from "../frontend/data/aws-flashcards/coverage.js";
 
 // O5 (#188): cartões complementares por fatia admitida. Cada fatia entra num PR próprio (3.2, depois 4.1, depois 4.3).
-const admitted = ["3.2", "4.1"];
+const admitted = ["3.2", "4.1", "4.3"];
 const base = [...services, ...concepts, ...depth];
 const before = buildFlashcards(base);
 const deck = buildFlashcards([...base, ...coverage]);
@@ -36,6 +36,16 @@ const gaps = {
     "quando usar On-Demand": "recall-on-demand-teste-curto",
     "preços por opção e camada de armazenamento": "recall-cobrancas-standard-ia",
   },
+  "4.3": {
+    "AWS Knowledge Center e AWS re:Post": "recall-knowledge-center-erro-comum",
+    "AWS Prescriptive Guidance": "concept-prescriptive-guidance",
+    "papel da AWS Partner Network: ISVs e integradores": "concept-isv-e-parceiro-de-servicos",
+    "benefícios de ser parceiro da AWS": "concept-beneficios-de-parceiro",
+    "AWS Professional Services e solutions architects": "concept-professional-services-e-arquitetos",
+    "AWS Health API": "recall-health-api-chamados",
+    "serviços do AWS Marketplace para governança": "recall-catalogo-privado-marketplace",
+    "documentação, whitepapers e blogs oficiais": "recall-documentacao-limite-atual",
+  },
 };
 
 // O que a pergunta não pode trazer, para não entregar a resposta.
@@ -55,6 +65,14 @@ const clues = {
   "recall-spot-sem-interrupcao": /interrompida pela AWS|capacidade não utilizada/i,
   "recall-on-demand-teste-curto": /On-Demand|sob demanda/i,
   "recall-cobrancas-standard-ia": /recupera|duração|mínim/i,
+  "recall-knowledge-center-erro-comum": /Knowledge|re:Post|artigo/i,
+  "concept-prescriptive-guidance": /guias|padrões/i,
+  "concept-isv-e-parceiro-de-servicos": /ISV|integrador|produtos/i,
+  "concept-beneficios-de-parceiro": /curso|evento|programa/i,
+  "concept-professional-services-e-arquitetos": /executa|orienta/i,
+  "recall-health-api-chamados": /Health/i,
+  "recall-catalogo-privado-marketplace": /catálogo|privado|Private/i,
+  "recall-documentacao-limite-atual": /documenta|documentos/i,
 };
 
 const words = (text) => text.trim().split(/\s+/).length;
