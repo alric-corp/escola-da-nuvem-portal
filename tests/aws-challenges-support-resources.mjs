@@ -147,10 +147,10 @@ test("não há chamado real nem contratação: nenhuma opção ou texto manda ab
 });
 
 test("fontes oficiais, datadas e sem repetição; resumo aponta para a Biblioteca", () => {
-  assert.equal(definition.factsCheckedAt, "2026-12-12");
+  assert.equal(definition.factsCheckedAt, "2026-12-13");
   assert.equal(definition.references.every(([, url]) => /^https:\/\/(docs\.)?aws\.amazon\.com\//.test(url)), true);
   assert.equal(new Set(definition.references.map(([, url]) => url)).size, definition.references.length);
-  for (const name of ["support-plans-eos", "aws-support-plans", "case-management", "trusted-advisor", "health", "marketplace", "partners", "knowledge-center", "cloud-practitioner-02-domain4"]) {
+  for (const name of ["support-plans-eos", "aws-support-plans", "case-management", "trusted-advisor", "health", "marketplace", "partners", "troubleshooting", "cloud-practitioner-02-domain4"]) {
     assert.equal(definition.references.some(([, url]) => url.includes(name)), true, name);
   }
 });
@@ -162,4 +162,37 @@ test("a definição cobre os conceitos obrigatórios do desafio", () => {
   }
   assert.equal(definition.layout.kind, "cards");
   assert.equal(definition.task, "4.3");
+});
+
+// QA-157-01 (Codex OP 1): a referência direta ao Knowledge Center redireciona para repost.aws e terminou em HTTP 403.
+test("nenhuma referência aponta para o Knowledge Center ou o re:Post diretamente; a página oficial de solução de problemas o descreve", () => {
+  assert.equal(definition.references.some(([, url]) => /knowledge-center|repost\.aws/.test(url)), false);
+  assert.equal(definition.references.some(([, url]) => url === "https://docs.aws.amazon.com/awssupport/latest/user/troubleshooting.html"), true);
+});
+
+// QA-157-02 (Codex OP 1): o aviso de encerramento precisa do recorte comercial da própria fonte.
+test("o aviso de encerramento dos planos registra a exceção do GovCloud (US) e mantém os quatro planos atuais", () => {
+  const plans = definition.assumptions.find(([title]) => title === "Planos vigentes")[1];
+  assert.match(plans, /1º de janeiro de 2027/);
+  assert.match(plans, /GovCloud \(US\)/);
+  assert.match(plans, /continuam disponíveis/);
+  assert.match(plans, /fora das escolhas/);
+  assert.deepEqual(definition.options.filter(({ id }) => /support|operations/.test(id)).map(({ id }) => id),
+    ["support-center", "basic-support", "business-support-plus", "enterprise-support", "unified-operations"]);
+});
+
+// Parecer pedagógico da Codex OP 5: antes da escolha, as premissas só trazem fatos neutros.
+test("as premissas não associam recursos a papéis nem listam as respostas aceitas antes da escolha", () => {
+  const before = JSON.stringify([definition.scenario, definition.assumptions, definition.hints]);
+  assert.doesNotMatch(before, /Health Dashboard informa|Trusted Advisor recomenda|Support Center registra|se complementam/);
+  assert.doesNotMatch(before, /as três são aceitas|aceita ambos|qualquer uma das três/);
+  assert.deepEqual(definition.assumptions.map(([title]) => title),
+    ["Exercício conceitual", "Plano da empresa", "Planos vigentes", "Tipos de pedido", "Condições de consulta", "Condições e disponibilidade"]);
+  // Os nomes associados e as equivalências aparecem só no retorno depois da validação.
+  const after = definition.explanations.map(([, text]) => text).join(" ");
+  assert.match(after, /Health Dashboard informa/);
+  assert.match(after, /Trusted Advisor inspeciona/);
+  assert.match(after, /Support Center registra/);
+  assert.match(after, /qualquer uma atende/);
+  assert.match(after, /aceita ambos/);
 });

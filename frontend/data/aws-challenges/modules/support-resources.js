@@ -2,7 +2,7 @@ import { challengeSummary } from "../catalog.js";
 
 // Desafio CH-D4-03 (#157): recursos técnicos e opções de suporte da AWS, tarefa 4.3. Exercício conceitual: não abre chamados,
 // não contrata plano e não usa preços, prazos de resposta ou condições contratuais. O resumo vem do catálogo, registrado pelo
-// integrador (id `clf-suporte-recursos`). Fontes e condições conferidas em 2026-12-12 (veja `references`):
+// integrador (id `clf-suporte-recursos`). Fontes e condições conferidas em 2026-12-13 (veja `references`):
 // - o guia CLF-C02 lista como opções de suporte Basic, Business Support+, Enterprise Support e Unified Operations;
 // - Developer Support, Business Support e Enterprise On-Ramp têm encerramento anunciado para 2027-01-01;
 // - caso técnico não existe no Basic Support; caso de conta e cobrança vale para todos os clientes;
@@ -128,16 +128,16 @@ const options = [
 
 export const supportResources = {
   ...challengeSummary("clf-suporte-recursos"),
-  factsCheckedAt: "2026-12-12",
+  factsCheckedAt: "2026-12-13",
   taskDescription: "Identificar recursos técnicos e opções de suporte da AWS",
   scenario: "Uma empresa fictícia de logística usa a AWS e tem oito pedidos diferentes de ajuda: uma dúvida na fatura, uma dúvida de configuração, uma falha urgente em produção, um evento da AWS, recomendações para a conta, especialistas externos, um software de terceiros e um acompanhamento próximo. Para cada pedido, escolha o recurso ou a opção de suporte mais adequada.",
   assumptions: [
     ["Exercício conceitual", "Ninguém abre chamado real nem contrata plano. O desafio distingue a finalidade de cada recurso, sem preços, prazos de resposta ou condições contratuais."],
-    ["Plano da empresa", "A empresa já tem um plano pago que inclui casos técnicos e todas as verificações do Trusted Advisor. Sem plano pago, o Basic Support não permite casos técnicos."],
-    ["Planos vigentes", "O guia do exame lista Basic, Business Support+, Enterprise Support e Unified Operations. Developer Support, Business Support e Enterprise On-Ramp têm encerramento anunciado pela AWS para 1º de janeiro de 2027 e não entram nas escolhas."],
-    ["Saúde, boas práticas e atendimento", "O Health Dashboard informa eventos. O Trusted Advisor recomenda ações. O Support Center registra casos. Eles se complementam e não se substituem."],
-    ["Autoatendimento", "Documentação, Knowledge Center e re:Post são consultas abertas a todos. Quando o pedido não diz qual delas, as três são aceitas."],
-    ["Mais de uma solução", "Quando o cenário não diferencia dois recursos, o resultado aceita ambos. Condições e disponibilidade de planos mudam: confira sempre as páginas oficiais antes de decidir."],
+    ["Plano da empresa", "A empresa já tem um plano pago que inclui casos técnicos e acesso completo às verificações de boas práticas da AWS. Sem plano pago, o Basic Support não permite casos técnicos."],
+    ["Planos vigentes", "O guia do exame lista Basic, Business Support+, Enterprise Support e Unified Operations. Developer Support, Business Support e Enterprise On-Ramp têm encerramento anunciado pela AWS para 1º de janeiro de 2027. A própria AWS informa que os três continuam disponíveis na Região AWS GovCloud (US). O cenário não usa o GovCloud (US) e esses planos ficam fora das escolhas."],
+    ["Tipos de pedido", "Os pedidos misturam atendimento por caso, informação sobre a situação dos serviços da AWS e recomendações sobre a conta. A descrição de cada pedido diz o que a equipe precisa e se pode ou não abrir um caso."],
+    ["Condições de consulta", "Há conteúdo de consulta aberto a todos e conteúdo que depende de plano ou de caso. Leia, em cada pedido, quando a equipe precisa de uma resposta já publicada ou de um atendimento."],
+    ["Condições e disponibilidade", "Condições e disponibilidade de planos mudam: confira sempre as páginas oficiais antes de decidir."],
   ],
   layout: { kind: "cards", title: "Atribua um recurso a cada pedido de ajuda", paletteTitle: "Recursos de ajuda e opções de suporte",
     paletteOrder: ["trusted-advisor", "support-center", "marketplace", "enterprise-support", "documentation", "health-dashboard", "partner-network",
@@ -161,7 +161,7 @@ export const supportResources = {
   ],
   explanations: [
     ["Atendimento, saúde e boas práticas", "O Support Center registra casos: conta e cobrança para todos e técnicos para planos que os incluem. O Health Dashboard informa eventos que podem afetar a conta. O Trusted Advisor inspeciona a conta e recomenda ações. Nenhum dos três substitui os outros."],
-    ["Autoatendimento", "Documentação, Knowledge Center e re:Post são formas de procurar uma resposta sem abrir um caso. Se o cenário só pede uma resposta publicada, qualquer uma das três atende. Para um problema urgente em produção, a escolha é um caso técnico."],
+    ["Autoatendimento", "Documentação, Knowledge Center e re:Post são formas de procurar uma resposta sem abrir um caso. Se o cenário só pede uma resposta publicada e não diferencia as três, qualquer uma atende. Quando o cenário não diferencia dois recursos, o resultado aceita ambos. Para um problema urgente em produção, a escolha é um caso técnico."],
     ["Especialistas e software de terceiros", "O AWS Partner Network reúne organizações parceiras, como integradoras e fornecedores de software. O AWS Marketplace é o catálogo de software, dados e serviços de terceiros com cobrança na fatura AWS. Para só encontrar especialistas, ambos servem. Para comprar um software pela fatura da conta, a escolha é o Marketplace."],
     ["Opções de suporte", "A comparação de planos usa critérios explícitos. O Basic é para todas as contas. Os planos pagos incluem casos técnicos. A lista oficial atribui gerente técnico designado ao Enterprise Support e ao Unified Operations. Preços, prazos e condições mudam: consulte as páginas oficiais."],
   ],
@@ -172,7 +172,6 @@ export const supportResources = {
     ["Gerenciamento de casos no Support Center", "https://docs.aws.amazon.com/awssupport/latest/user/case-management.html"],
     ["AWS Trusted Advisor", "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor.html"],
     ["Recursos de solução de problemas e Knowledge Center", "https://docs.aws.amazon.com/awssupport/latest/user/troubleshooting.html"],
-    ["Knowledge Center no AWS re:Post", "https://aws.amazon.com/premiumsupport/knowledge-center"],
     ["Começando com o AWS Health Dashboard", "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html"],
     ["AWS Health Dashboard: saúde dos serviços", "https://docs.aws.amazon.com/health/latest/ug/aws-health-dashboard-status.html"],
     ["AWS Partner Network", "https://aws.amazon.com/partners/"],
