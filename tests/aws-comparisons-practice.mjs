@@ -1,0 +1,205 @@
+// #189 (O1 · Pratique a diferença): contrato dos dados da prática no Comparador e HTML do componente.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/", pathname: "/", origin: "https://portal.test" };
+const { comparisons, getComparison } = await import("../frontend/aws-comparisons/index.js");
+const { comparisonPractice, practiceSituations } = await import("../frontend/aws-comparisons/transfer-decisions.js");
+const { awsLibraryCertifications, awsLibraryService, awsServiceNames } = await import("../frontend/data/aws-library/index.js");
+const { comparisonsPage } = await import("../frontend/pages/aws-comparisons.js");
+
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const hasText = (value) => typeof value === "string" && value.trim().length > 0;
+const escape = (value) => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const practiceGroups = comparisons.filter((group) => group.practice);
+const certification = awsLibraryCertifications.find(({ id }) => id === "clf-c02");
+const detailsBlocks = /<details\b[^>]*>[\s\S]*?<\/details>/g;
+
+// Critério de vazamento (#189, complemento do Kiro Conductor). Normaliza acentos, caixa, hífen e espaço sem quebra.
+const normalize = (text) => String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  .replace(/[\u00a0\u2011-]/g, " ").replace(/\s+/g, " ").trim();
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Fronteira de palavra própria, porque \b falha com acentos. Os dois lados já estão normalizados.
+const mentions = (text, term) => new RegExp(`(^|[^a-z0-9])${escapeRe(normalize(term))}($|[^a-z0-9])`).test(normalize(text));
+const vendor = /^(?:amazon|aws|ec2)\s+/;
+// Nomes que nenhuma situação nem pista pode citar, de nenhum participante do grupo: rótulo, identificador, nome do
+// serviço por extenso e as formas curtas sem o fornecedor ("WAF", "Lambda", "EBS"). Recursos sem ficha própria
+// recebem também os nomes em português.
+const portugueseNames = {
+  "security-groups": ["grupo de segurança", "grupos de segurança"],
+  "network-acls": ["NACL", "ACL de rede", "ACLs de rede"],
+  "instance-store": ["armazenamento de instância"],
+};
+function participantNames(participant) {
+  const names = [participant.label, participant.id, ...(portugueseNames[participant.id] ?? [])];
+  if (participant.ref[0] === "service" && !participant.feature) names.push(...awsServiceNames(awsLibraryService(participant.ref[1])));
+  return [...new Set(names.flatMap((name) => [normalize(name), normalize(name).replace(vendor, "")]))].filter((name) => name.length >= 2);
+}
+// Lista curada de sinônimos e jargão exclusivo da resposta, conferida na situação da própria resposta. Revisão: Codex OP 5.
+// Não usa os apelidos de busca da Biblioteca, que valem para a categoria inteira e gerariam falsos positivos.
+const curated = {
+  "shield-waf/shield": ["DDoS", "negação de serviço", "Shield Advanced"],
+  "shield-waf/waf": ["web ACL", "firewall", "rate-based", "regra baseada em taxa", "SQL injection", "injeção de SQL", "camada 7"],
+  "security-groups-network-acls/security-groups": ["stateful", "com estado"],
+  "security-groups-network-acls/network-acls": ["stateless", "sem estado", "ACL"],
+  "computacao-elastica/ec2": ["AMI", "Auto Scaling group"],
+  "computacao-elastica/lambda": ["função", "funções", "serverless", "FaaS", "invocação"],
+  "computacao-elastica/fargate": ["serverless", "sem servidor"],
+  "computacao-elastica/elastic-beanstalk": ["PaaS", "plataforma gerenciada", "registros de saúde", "monitoramento de saúde", "health"],
+  "armazenamento-aws/s3": ["bucket", "objeto", "objetos", "armazenamento de objetos"],
+  "armazenamento-aws/ebs": ["volume", "snapshot", "Multi-Attach"],
+  "armazenamento-aws/efs": ["NFS", "POSIX", "sistema de arquivos compartilhado"],
+  "armazenamento-aws/instance-store": ["efêmero", "scratch", "disco local"],
+  "bancos-gerenciados/rds": ["SQL Server", "Oracle", "Db2", "MariaDB"],
+  "bancos-gerenciados/aurora": ["armazenamento compartilhado", "volume do cluster", "volume compartilhado", "Aurora Replica"],
+  "bancos-gerenciados/dynamodb": ["NoSQL", "chave-valor", "partition key", "chave de partição", "tabela global"],
+};
+
+test("a primeira fatia admitida tem cinco grupos e 17 situações completas", () => {
+  assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
+    "armazenamento-aws", "bancos-gerenciados", "computacao-elastica", "security-groups-network-acls", "shield-waf",
+  ]);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 17);
+  // A transferência mantém a própria prática, e nenhum grupo tem as duas.
+  assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
+  assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
+  for (const group of practiceGroups) {
+    const ids = group.participants.map(({ id }) => id);
+    const own = group.practice.filter((entry) => typeof entry === "string");
+    assert.equal(new Set(own).size, own.length, `${group.id}: cenário próprio repetido`);
+    assert.ok(own.every((id) => ids.includes(id)), group.id);
+    const situations = practiceSituations(group);
+    assert.equal(new Set(situations.map(({ id }) => id)).size, situations.length, `${group.id}: IDs repetidos`);
+    for (const entry of group.practice.filter((item) => typeof item === "object")) {
+      assert.match(entry.id, slug);
+      assert.ok(!ids.includes(entry.id), `${group.id}/${entry.id}: o ID de uma situação extra não pode ser o de um participante`);
+      assert.ok(ids.includes(entry.answer), `${group.id}/${entry.id}`);
+    }
+    for (const situation of situations) {
+      const entry = group.practice.find((item) => (typeof item === "string" ? item : item.id) === situation.id);
+      const scenario = typeof entry === "string" ? group.participants.find(({ id }) => id === entry).scenario : entry;
+      const label = `${group.id}/${situation.id}`;
+      assert.ok([situation.situation, situation.clue, scenario.reason].every(hasText), label);
+      // Cada alternativa tem exatamente uma explicação: outra resposta aceita ou o motivo de não atender.
+      const explained = [...Object.keys(scenario.whyNot ?? {}), ...Object.keys(scenario.alsoValid ?? {})];
+      assert.deepEqual(explained.sort(), ids.filter((id) => id !== situation.answer).sort(), label);
+      assert.equal(situation.options.length, ids.length, label);
+      assert.equal(situation.options.filter(({ result }) => result === "correct").length, 1, label);
+      const result = (id) => situation.options.find(({ participant }) => participant.id === id).result;
+      assert.equal(result(situation.answer), "correct", label);
+      for (const id of Object.keys(scenario.alsoValid ?? {})) assert.equal(result(id), "also", `${label} → ${id}`);
+      for (const id of Object.keys(scenario.whyNot ?? {})) assert.equal(result(id), "incorrect", `${label} → ${id}`);
+      assert.ok(situation.options.every(({ feedback }) => hasText(feedback)), label);
+    }
+  }
+});
+
+test("a situação e a pista não entregam a resposta por nome, forma curta ou jargão curado", () => {
+  // Casos sintéticos antes da varredura: se o detector não se comportar assim, o teste falha sem proteger nada.
+  assert.ok(mentions("A equipe usa o DataSync toda noite.", "AWS DataSync".replace(/^AWS /, "")));
+  assert.ok(mentions("Os dados ficam no Standard IA.", "S3 Standard-IA".replace(/^S3 /, "")), "forma curta com espaço no lugar do hífen");
+  assert.ok(mentions("Um grupo de segurança referencia outro.", "grupo de seguranca"), "acentos e caixa");
+  assert.ok(mentions("O banco usa SQL Server.", curated["bancos-gerenciados/rds"][0]), "jargão curado");
+  assert.ok(!mentions("Uma foto enviada exige uma miniatura.", "Lambda"), "situação neutra");
+  assert.ok(!mentions("Uma instância grava quadros temporários.", "Instance Store"), "palavra parcial não conta");
+  assert.ok(participantNames(getComparison("armazenamento-aws").participants[0]).includes("s3"), "forma curta do serviço");
+
+  for (const group of practiceGroups) {
+    for (const situation of practiceSituations(group)) {
+      const label = `${group.id}/${situation.id}`;
+      for (const participant of group.participants) {
+        for (const name of participantNames(participant)) {
+          assert.ok(!mentions(situation.situation, name), `${label}: a situação cita "${name}"`);
+          assert.ok(!mentions(situation.clue, name), `${label}: a pista cita "${name}"`);
+        }
+      }
+      for (const term of curated[`${group.id}/${situation.answer}`] ?? []) {
+        assert.ok(!mentions(situation.situation, term), `${label}: a situação usa o jargão "${term}"`);
+      }
+    }
+  }
+  // Fora do alcance deste teste, e por isso com a revisão editorial (Codex OP 5), a curadoria factual (#187) e a matriz
+  // situação × opção da fatia: sinônimo que ninguém listou, paráfrase da característica exclusiva, situação com duas
+  // respostas válidas e resposta que sai por eliminação.
+});
+
+// Aceite global da fase 1 (#189): a lista dos grupos que ainda mostram "Cenários concretos" só diminui. A fase 1 fecha
+// quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
+const pendingGroups = [
+  "analytics-aws", "backup-e-recuperacao", "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray", "containers-na-aws",
+  "direct-connect-vpn", "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
+  "escala-vertical-e-horizontal", "estrategias-de-migracao", "ferramentas-de-custos", "gateway-interface-endpoint",
+  "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center", "kms-cloudhsm-secrets-manager",
+  "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico", "nat-internet-gateway",
+  "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "texto-fala-e-traducao",
+];
+test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
+  const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
+  assert.deepEqual(pending, pendingGroups);
+  assert.equal(pending.length + practiceGroups.length + 1, comparisons.length);
+});
+
+test("a ordem das situações não coincide com a ordem das opções", () => {
+  for (const group of practiceGroups) {
+    const ids = group.participants.map(({ id }) => id);
+    const answers = practiceSituations(group).map(({ answer }) => ids.indexOf(answer));
+    // Situação n nunca tem a opção n como resposta, enquanto houver opções para comparar.
+    answers.slice(0, ids.length).forEach((answer, index) => assert.notEqual(answer, index, `${group.id}: situação ${index + 1}`));
+    // Nos pares, a terceira situação impede que a segunda resposta saia por eliminação.
+    if (ids.length === 2) assert.ok(answers.length >= 3, group.id);
+  }
+});
+
+test("o HTML da prática mantém justificativas, pistas e retornos recolhidos até a escolha", () => {
+  for (const group of practiceGroups) {
+    const situations = practiceSituations(group);
+    const html = comparisonPractice(group);
+    assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/, group.id);
+    assert.equal((html.match(/<details\b/g) ?? []).length, situations.length * group.participants.length, group.id);
+    const outside = html.replace(detailsBlocks, "");
+    situations.forEach((situation, index) => {
+      assert.ok(outside.includes(escape(situation.situation)), `${group.id}/${situation.id}`);
+      assert.match(outside, new RegExp(`<h3 id="aws-library-compare-practice-${index + 1}"><span class="aws-decision-count">Situação ${index + 1} de ${situations.length}</span>`));
+      for (const { feedback } of situation.options) assert.ok(!outside.includes(escape(feedback)), `${group.id}/${situation.id}: retorno visível antes da escolha`);
+      assert.ok(!outside.includes(escape(situation.clue)), `${group.id}/${situation.id}: pista visível antes da escolha`);
+    });
+    // Uma opção aberta por situação; cada retorno leva à próxima situação ou, no fim, de volta à tabela.
+    const names = [...html.matchAll(/<details name="([^"]+)" data-practice-option="([^"]+)">/g)].map(([, name]) => name);
+    assert.equal(new Set(names).size, situations.length, group.id);
+    const blocks = html.match(detailsBlocks);
+    blocks.forEach((block, position) => {
+      const index = Math.floor(position / group.participants.length);
+      const target = index + 1 < situations.length ? `aws-library-compare-practice-${index + 2}` : "aws-library-compare-table";
+      assert.ok(block.includes(`href="#${target}" data-aws-library-section="${target}"`), `${group.id}: vínculo da situação ${index + 1}`);
+      assert.match(block, /<p class="aws-decision-verdict"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><strong>(?:Atende ao requisito\.|Também atende\.|Não atende ao requisito\.)<\/strong><\/p>/);
+    });
+  }
+});
+
+test("a página troca Cenários concretos pela prática só nos grupos da fatia", () => {
+  for (const group of comparisons) {
+    const html = comparisonsPage(certification, group.id, group.initial, {});
+    const practice = html.includes('class="aws-decisions aws-decisions-compare"');
+    assert.equal(practice, Boolean(group.practice), group.id);
+    if (group.practice) {
+      assert.doesNotMatch(html, /Cenários concretos/, group.id);
+      assert.match(html, /<h2 id="aws-library-compare-scenarios">Pratique a escolha<\/h2>/, group.id);
+      assert.match(html, /data-aws-library-section="aws-library-compare-scenarios">Pratique a escolha<\/a>/, group.id);
+      // A prática cobre todos os participantes, inclusive os que estão fora da seleção da tabela.
+      for (const participant of group.participants) assert.ok(html.includes(`data-practice-option="${participant.id}"`), `${group.id}/${participant.id}`);
+      if (group.participants.length > 2) assert.match(html, /A analogia e a prática cobrem todos os participantes\./, group.id);
+    } else if (group.decisionScenarios) {
+      assert.match(html, /data-transfer-choice=/);
+      assert.doesNotMatch(html, /Cenários concretos/);
+    } else {
+      assert.match(html, /<h2 id="aws-library-compare-scenarios">Cenários concretos<\/h2>/, group.id);
+      assert.match(html, /data-aws-library-section="aws-library-compare-scenarios">Cenários<\/a>/, group.id);
+    }
+  }
+});
+
+test("o componente não grava nem envia nada", async () => {
+  const source = await readFile(new URL("../frontend/aws-comparisons/transfer-decisions.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\bfetch\(|localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|document\.cookie|addEventListener/);
+});

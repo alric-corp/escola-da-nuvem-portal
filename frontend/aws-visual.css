@@ -640,9 +640,28 @@
 .aws-decision-feedback[data-result="correct"] { border-color: var(--color-success); background: var(--success-bg); }
 .aws-decision-feedback[data-result="incorrect"] { border-color: var(--color-warning); background: var(--warning-bg); }
 .aws-decision-feedback ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; }
+/* #189 · Pratique a escolha no Comparador. Cada opção é um <details> com ícone e nome, empilhado numa coluna. A opção
+   aberta ganha a borda de ação, e o retorno ocupa a largura da situação, logo abaixo dela. "Também atende" usa o tom
+   de acerto. O resultado é escrito em texto e marcado por ícone. */
+.aws-decisions-compare .aws-decision-options { display: grid; grid-template-columns: minmax(0, 1fr); }
+.aws-decision-choice { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 600; list-style: none; }
+.aws-decision-choice::-webkit-details-marker { display: none; }
+.aws-decision-choice > span:last-child { min-inline-size: 0; }
+details[open] > .aws-decision-choice { border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-decisions-compare details > .aws-decision-feedback { margin-block-start: var(--space-2); }
+.aws-decision-feedback[data-result="also"] { border-color: var(--color-success); background: var(--success-bg); }
+.aws-decisions-compare .aws-decision-feedback > p { margin: 0; }
+.aws-decisions-compare .aws-decision-feedback > .text-link { justify-self: start; }
+.aws-decision-verdict { display: flex; align-items: center; gap: var(--space-1); }
+.aws-decision-verdict > svg { flex: none; }
 @container (max-width: 20rem) {
   .aws-decision { padding: var(--space-2); }
   .aws-decision-options label { padding-inline: var(--space-2); }
+  .aws-decision-choice { padding-inline: var(--space-2); }
+  /* #189: em 320 px com texto a 200%, a situação e o retorno usam a largura toda da seção. */
+  .aws-decisions-compare > .aws-decision { padding-inline: 0; border-inline: 0; border-radius: 0; background: none; }
+  .aws-decisions-compare h3 { font-size: var(--type-body); }
+  .aws-decisions-compare .aws-decision-feedback { padding-inline: var(--space-2) 0; }
   .aws-decision-feedback { padding-inline: var(--space-2); border-inline-start-width: 3px; }
   .aws-decision-feedback ul { padding-inline-start: 0.9em; }
 }

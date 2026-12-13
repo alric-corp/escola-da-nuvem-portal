@@ -74,6 +74,10 @@ export default [
         scenario: {
           situation: "Um banco deve aceitar conexões somente dos servidores de backend, que mudam de endereço ao escalar.",
           reason: "A regra do Security Group pode referenciar o grupo do backend, mantendo a intenção sem listar cada IP de servidor.",
+          clue: "A regra precisa acompanhar os servidores, e não endereços fixos.",
+          whyNot: {
+            "network-acls": "As regras de uma Network ACL usam intervalos de endereços IP. Como os servidores mudam de endereço, a lista teria de ser refeita a cada mudança.",
+          },
         },
         flow: ["Conexão do backend", "Regra de entrada do banco", "Banco", "Resposta rastreada"],
       },
@@ -89,12 +93,27 @@ export default [
         limits: "O filtro vale para a sub-rede inteira. Para políticas distintas entre recursos da mesma sub-rede, prefira Security Groups.",
         keywords: ["stateless", "sub-rede", "allow e deny", "ordem de regras"],
         scenario: {
-          situation: "A equipe de rede precisa aplicar o mesmo bloqueio de origem a todos os recursos em duas sub-redes.",
-          reason: "A NACL compartilhada aplica o bloqueio na fronteira de ambas. A equipe revisa as regras de retorno para o tráfego legítimo.",
+          situation: "A equipe de rede precisa negar um intervalo de endereços IP de origem para todos os recursos de duas sub-redes, com uma única regra.",
+          reason: "Uma Network ACL associada às duas sub-redes nega o intervalo na fronteira de ambas. Como ela é stateless, a equipe confere também as regras de saída do tráfego legítimo.",
+          clue: "Uma regra que nega uma origem na fronteira de várias sub-redes.",
+          whyNot: {
+            "security-groups": "Security Groups só têm regras de permissão e valem para cada recurso associado. Não existe regra para negar um intervalo de endereços.",
+          },
         },
         flow: ["Origem", "NACL de entrada", "Sub-rede", "NACL de saída", "Resposta permitida"],
       },
     ],
+    // #189: ordem das situações da prática. A terceira repete Security Groups para a resposta não sair por eliminação.
+    practice: ["network-acls", "security-groups", {
+      id: "retorno-automatico",
+      answer: "security-groups",
+      situation: "Servidores web recebem acessos HTTPS da internet. A equipe quer permitir só a entrada na porta 443, sem criar regras de saída para as respostas.",
+      reason: "Security Groups são stateful: a resposta a uma conexão permitida na entrada sai sozinha, sem regra de saída para ela.",
+      clue: "Respostas liberadas sem regra própria indicam um filtro stateful.",
+      whyNot: {
+        "network-acls": "Network ACLs são stateless. A resposta a uma entrada permitida não é liberada sozinha e precisa de uma regra de saída para as portas temporárias do cliente.",
+      },
+    }],
     analogy: {
       comparison: "Em um prédio, a NACL é a portaria do andar, que verifica entradas e saídas separadamente. O Security Group é a regra da sala, que reconhece o retorno de uma visita autorizada.",
       limit: "Os filtros aplicam regras a tráfego de rede. A portaria do andar e a regra da sala ainda precisam permitir a passagem.",
@@ -468,8 +487,12 @@ export default [
         limits: "Para definir regras que leem campos da requisição web, use o WAF no recurso compatível.",
         keywords: ["DDoS", "disponibilidade", "Shield Standard", "Shield Advanced"],
         scenario: {
-          situation: "Um serviço público tem risco elevado de ataques volumétricos e precisa de mais visibilidade dos eventos.",
+          situation: "Um serviço público tem risco elevado de ataques volumétricos de rede e precisa de mais visibilidade dos eventos.",
           reason: "Shield Advanced pode ampliar a proteção de recursos compatíveis e dar visibilidade adicional, conforme a configuração.",
+          clue: "Ataques volumétricos tentam esgotar a rede, abaixo das requisições HTTP.",
+          whyNot: {
+            waf: "O AWS WAF inspeciona requisições HTTP e HTTPS na camada de aplicação. Ataques volumétricos de rede e de transporte são o alvo do AWS Shield.",
+          },
         },
       },
       {
@@ -484,12 +507,27 @@ export default [
         limits: "Proteja também a rede quando o risco envolve ataques abaixo da camada HTTP. Filtragem web complementa correções feitas no código.",
         keywords: ["web ACL", "camada 7", "HTTP", "rate-based rules", "SQL injection"],
         scenario: {
-          situation: "Uma aplicação pública quer barrar padrões conhecidos de injeção em requisições antes de elas chegarem ao backend.",
+          situation: "Uma aplicação pública quer barrar, nas requisições HTTP, padrões conhecidos de injeção antes que cheguem ao backend.",
           reason: "AWS WAF pode inspecionar as requisições e aplicar regras gerenciadas no ponto de entrada compatível.",
+          clue: "Regras sobre o conteúdo das requisições HTTP, como padrões de injeção de SQL.",
+          whyNot: {
+            shield: "O AWS Shield protege o serviço contra ataques de negação de serviço. Ler o conteúdo de cada requisição cabe ao AWS WAF, mesmo para quem assina o Shield Advanced.",
+          },
         },
         flow: ["Requisição HTTP", "Web ACL do WAF", "Requisição permitida segue à aplicação"],
       },
     ],
+    // #189: a terceira situação repete o WAF, agora com limite de taxa por endereço IP.
+    practice: ["waf", "shield", {
+      id: "limite-por-ip",
+      answer: "waf",
+      situation: "Um formulário de login recebe milhares de tentativas por minuto vindas de poucos endereços IP. A equipe quer limitar quantas requisições cada endereço pode enviar em um intervalo de tempo.",
+      reason: "Uma regra baseada em taxa do AWS WAF conta as requisições de cada endereço IP e aplica a ação escolhida quando o limite é ultrapassado.",
+      clue: "Um limite de requisições por endereço IP, definido pela equipe.",
+      whyNot: {
+        shield: "O Shield Standard atua contra ataques comuns de rede e de transporte. O Shield Advanced pode criar regras no WAF durante um ataque detectado, mas o limite por endereço que a equipe define é uma regra baseada em taxa do AWS WAF.",
+      },
+    }],
     analogy: {
       comparison: "Em um estádio, Shield ajuda a manter as vias de acesso operacionais quando há uma multidão tentando interromper a entrada. WAF examina ingressos e aplica regras no portão.",
       limit: "Um pico de requisições HTTP pode exigir as duas proteções. O filtro de ingressos pode limitar a taxa e o Shield Advanced pode atuar por meio dele.",

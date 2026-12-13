@@ -21,6 +21,19 @@ Abra **Biblioteca AWS → Comparador**. A busca aceita nomes, siglas e termos em
 
 As recomendações do catálogo seguem prioridades de ensino. Aprofundamentos sobre recursos, modalidades e conceitos têm rótulos próprios. Cada grupo inclui fontes oficiais e a data de revisão. O [guia CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) publica objetivos e listas de serviços e funcionalidades.
 
+## Pratique a escolha
+
+Nos grupos com `practice`, a seção **Pratique a escolha** substitui **Cenários concretos**. Cada situação oferece todos os participantes do grupo como opções, inclusive os que estão fora da seleção da tabela. Cada opção é um `<details>` nativo. A justificativa, a pista decisiva e o vínculo para a próxima situação ficam recolhidos até a escolha e abrem sem depender de script. O retorno diz em texto se a opção atende, também atende ou não atende ao requisito. Não há nota, e nada é gravado nem enviado.
+
+- `practice` lista as situações na ordem de apresentação. O ID de um participante usa o `scenario` dele. Um objeto com `id` e `answer` traz uma situação extra.
+- No cenário, `clue` é a pista decisiva e `whyNot[id]` explica por que cada alternativa não atende. `alsoValid[id]` aceita outra resposta e explica por quê.
+- A situação não cita o nome de nenhum participante nem o jargão curado da resposta. A ordem das situações não repete a das opções. Grupos com dois participantes têm uma terceira situação, para a segunda resposta não sair por eliminação.
+- `node --test tests/aws-comparisons-practice.mjs` verifica:
+  - o contrato e o vazamento por nome ou por jargão curado;
+  - a ordem das situações e o HTML recolhido;
+  - a lista dos grupos que ainda mostram **Cenários concretos**, que só pode diminuir.
+- `tests/aws-comparisons-practice-browser.mjs` cobre teclado, toque, 320 px com texto a 200%, os dois temas, movimento reduzido e a leitura sem o script da página.
+
 ## Manutenção
 
 - Os três módulos editoriais em `frontend/aws-comparisons/` registram grupos, opções, dimensões, cenários, analogias e fontes. Preserve os IDs do grupo e dos participantes ao revisar textos.

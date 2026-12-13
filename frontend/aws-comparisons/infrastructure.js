@@ -16,7 +16,16 @@ export default [
         when: "Uma aplicação requer controle do sistema, software residente ou configuração de máquina específica.",
         limits: "Se o trabalho for uma função breve acionada por evento, operar uma frota de VMs pode ser desnecessário.",
         keywords: ["AMI", "sistema operacional convidado", "VM", "Auto Scaling group"],
-        scenario: { situation: "Um ERP exige um agente instalado no Linux e um processo ativo o dia todo.", reason: "A instância permite instalar o agente, controlar o sistema e manter o processo em execução." },
+        scenario: {
+          situation: "Um sistema de gestão empresarial (ERP) exige instalar um agente no próprio sistema operacional Linux, sob controle da equipe, e manter um processo ativo o dia todo.",
+          reason: "Na instância EC2, a equipe controla o sistema operacional, instala o agente e mantém o processo em execução.",
+          clue: "Controle do sistema operacional e do software instalado nele.",
+          whyNot: {
+            lambda: "O Lambda executa funções sob demanda, por invocação. Ele não mantém um processo ativo o dia todo nem coloca o sistema operacional sob controle da equipe.",
+            fargate: "O Fargate executa contêineres sem servidores para a equipe gerenciar. Não há um sistema operacional de servidor sob controle dela para instalar o agente.",
+            "elastic-beanstalk": "O Elastic Beanstalk provisiona e atualiza as instâncias do ambiente, inclusive as correções do sistema operacional, para a equipe cuidar só da aplicação. O cenário pede o sistema operacional sob controle da equipe.",
+          },
+        },
         flow: ["Requisição web", "Load balancer", "Aplicação em instâncias EC2", "Resposta"],
       },
       {
@@ -25,7 +34,16 @@ export default [
         when: "Uma transformação curta deve ocorrer sempre que um objeto ou mensagem chega.",
         limits: "Para um processo residente sem interrupção, avalie um serviço de contêineres ou VM.",
         keywords: ["função", "invocação", "gatilho", "concorrência"],
-        scenario: { situation: "Cada foto enviada precisa de uma miniatura em poucos segundos.", reason: "O evento de criação do objeto invoca o código apenas quando há uma foto para tratar." },
+        scenario: {
+          situation: "Cada foto enviada a um bucket precisa gerar uma miniatura em poucos segundos. Entre um envio e outro, nada deve ficar em execução.",
+          reason: "O evento de criação do objeto invoca a função só quando chega uma foto, e a cobrança acompanha o uso.",
+          clue: "Código curto, acionado por evento, sem nada em execução entre os envios.",
+          whyNot: {
+            ec2: "Uma instância EC2 ficaria ligada à espera das fotos, e a equipe ainda cuidaria do servidor.",
+            fargate: "O Fargate executa contêineres e, pelo guia de decisão da AWS, serve a aplicações de longa duração, serviços e trabalhos em lote. Um trecho curto invocado pelo próprio envio é o modelo do Lambda.",
+            "elastic-beanstalk": "O Elastic Beanstalk mantém um ambiente web com instâncias em execução. Aqui nada deve ficar ligado entre os envios.",
+          },
+        },
         flow: ["Upload no S3", "Evento de objeto", "Função Lambda", "Miniatura em bucket de destino"],
       },
       {
@@ -34,7 +52,16 @@ export default [
         when: "Uma aplicação já está em um contêiner e a equipe quer executar o serviço sem manter hosts.",
         limits: "Se for preciso configurar o kernel, anexar hardware especializado ou operar hosts, avalie nós EC2 compatíveis.",
         keywords: ["capacidade serverless", "imagem de contêiner", "tarefa ECS", "pod EKS"],
-        scenario: { situation: "Uma API Docker precisa ficar disponível enquanto o site estiver no ar.", reason: "O ECS mantém as tarefas desejadas e o Fargate oferece a capacidade para executá-las." },
+        scenario: {
+          situation: "A equipe já orquestra uma API em contêineres com o Amazon ECS. Agora precisa de capacidade para executar as tarefas sem provisionar, atualizar nem escalar instâncias.",
+          reason: "O Fargate fornece a capacidade para as tarefas do ECS, e a equipe não provisiona nem escala instâncias.",
+          clue: "Capacidade para contêineres já orquestrados, sem instâncias para gerenciar.",
+          whyNot: {
+            ec2: "Instâncias EC2 também executam tarefas do ECS, mas a equipe teria de provisionar e escalar essas instâncias.",
+            lambda: "O Lambda executa funções, e não as tarefas que o ECS orquestra.",
+            "elastic-beanstalk": "O Elastic Beanstalk monta um ambiente próprio a partir do código ou da imagem. O cenário pede só capacidade para as tarefas que o ECS já orquestra.",
+          },
+        },
         flow: ["Imagem do serviço", "Orquestrador inicia tarefa", "Fargate executa contêiner", "API responde"],
       },
       {
@@ -43,10 +70,21 @@ export default [
         when: "Uma equipe quer publicar uma aplicação web compatível e receber um ambiente operacional com menos configuração manual.",
         limits: "Para um job breve por evento ou para administrar workloads por meio da API Kubernetes, avalie Lambda ou um cluster EKS sob seu controle.",
         keywords: ["plataforma gerenciada", "ambiente web", "publicar código", "health do ambiente"],
-        scenario: { situation: "Uma escola precisa colocar no ar um portal Python com balanceamento e registros de saúde.", reason: "O modo Standard provisiona um ambiente Python, e a equipe acompanha as versões publicadas." },
+        scenario: {
+          situation: "Uma escola quer publicar um portal web em Python enviando só o código. A AWS deve criar as instâncias, o balanceador de carga e a escala automática do ambiente.",
+          reason: "O Elastic Beanstalk recebe o código, cria as instâncias, o balanceador de carga e a escala automática, e monitora a saúde do ambiente.",
+          clue: "Enviar o código e receber um ambiente web montado pela AWS.",
+          whyNot: {
+            ec2: "Na EC2, a própria equipe cria as instâncias, instala o Python e configura o balanceador e a escala.",
+            lambda: "O Lambda executa o código sem instâncias para a equipe ver ou gerenciar. O cenário pede que a AWS crie as instâncias e o balanceador do ambiente.",
+            fargate: "O Fargate executa imagens de contêiner, sem instâncias. O cenário pede enviar só o código e receber um ambiente com instâncias e balanceador.",
+          },
+        },
         flow: ["Código e plataforma", "Beanstalk cria o ambiente", "Recursos hospedam a aplicação", "Equipe monitora a saúde"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["fargate", "ec2", "elastic-beanstalk", "lambda"],
     analogy: {
       comparison: "Em uma feira, EC2 é um espaço onde você monta e opera toda a banca. Lambda é um serviço chamado quando chega um pedido pontual. Fargate é um posto preparado para receber sua própria cozinha móvel. Beanstalk monta a banca seguindo um modelo de operação e recebe seu cardápio.",
       limit: "A analogia não descreve limites, escalabilidade nem cobrança. Fargate fornece capacidade, enquanto o orquestrador continua responsável por manter as tarefas desejadas.",
@@ -127,7 +165,16 @@ export default [
         when: "Guardar uploads, logs, mídia e conjuntos de dados acessados como objetos por aplicações e equipes.",
         limits: "Use EBS para um dispositivo de blocos e avalie EFS para arquivos compartilhados independentes de um bucket. Para objetos muito grandes, o upload em partes tem limite de cerca de 48,8 TiB por objeto.",
         keywords: ["bucket", "chave", "objeto", "durabilidade", "API HTTPS"],
-        scenario: { situation: "Usuários carregam documentos e várias aplicações precisam buscá-los pelo mesmo identificador.", reason: "O bucket mantém os objetos independentemente das aplicações e autoriza acesso pela API." },
+        scenario: {
+          situation: "Usuários enviam documentos por um aplicativo web. Várias aplicações, em servidores diferentes, buscam cada documento por uma chave única, por meio de uma API HTTPS.",
+          reason: "O bucket guarda cada documento como um objeto identificado por chave, e as aplicações autorizadas o acessam pela API.",
+          clue: "Objetos com chave única, lidos por API.",
+          whyNot: {
+            ebs: "Um volume EBS é um disco de blocos anexado a uma instância. Ele não oferece uma API para várias aplicações buscarem documentos.",
+            efs: "O EFS é um sistema de arquivos montado por NFS, e não uma API HTTPS de objetos com chave.",
+            "instance-store": "O Instance Store é temporário e fica preso a uma única máquina.",
+          },
+        },
         flow: ["Aplicação envia objeto", "API do S3", "Bucket guarda o objeto", "Outro cliente autorizado lê pela chave"],
       },
       {
@@ -136,7 +183,16 @@ export default [
         when: "Anexar disco persistente à EC2, por exemplo para o sistema operacional ou para um banco autogerenciado.",
         limits: "Para compartilhar arquivos entre instâncias em zonas diferentes, avalie EFS. Multi-Attach e Multi-AZ atendem objetivos distintos.",
         keywords: ["volume", "dispositivo de blocos", "snapshot", "IOPS", "Multi-Attach"],
-        scenario: { situation: "Um banco instalado na EC2 precisa manter os dados após parar e reiniciar a máquina.", reason: "O EBS oferece um dispositivo persistente que pode permanecer disponível após a parada da instância." },
+        scenario: {
+          situation: "Um banco de dados instalado numa instância precisa de um disco de blocos que mantenha os dados quando a instância for parada e iniciada de novo.",
+          reason: "O volume EBS é um disco de blocos anexado à instância, e os dados continuam nele depois que a instância para.",
+          clue: "Disco de blocos persistente para um banco instalado na instância.",
+          whyNot: {
+            s3: "O S3 guarda objetos acessados por API. Um banco instalado na instância precisa de um disco de blocos.",
+            efs: "O EFS é um sistema de arquivos de rede, e não um disco de blocos anexado à instância.",
+            "instance-store": "Os dados do Instance Store se perdem quando a instância é parada, hibernada ou encerrada.",
+          },
+        },
         flow: ["Banco na EC2 grava", "Sistema envia operações de blocos", "Volume EBS persiste os dados", "Aplicação retoma após reinício"],
       },
       {
@@ -145,7 +201,18 @@ export default [
         when: "Compartilhar uma árvore de diretórios entre vários clientes Linux compatíveis.",
         limits: "Para um disco raiz persistente de VM, use EBS. Para um catálogo de objetos acessado por API, considere S3.",
         keywords: ["NFS", "montagem", "arquivos compartilhados", "POSIX"],
-        scenario: { situation: "Vários servidores Linux de um CMS precisam ler e atualizar o mesmo diretório de mídia.", reason: "Cada servidor monta o mesmo sistema NFS e enxerga a estrutura de arquivos compartilhada." },
+        scenario: {
+          situation: "Vários servidores Linux de um portal de notícias montam o mesmo diretório de mídia e atualizam os arquivos ao mesmo tempo.",
+          reason: "Cada servidor monta o mesmo sistema de arquivos EFS por NFS e trabalha sobre a mesma árvore de diretórios.",
+          clue: "Um sistema de arquivos de rede, montado por vários servidores.",
+          alsoValid: {
+            s3: "Com o S3 Files, vários servidores podem montar um bucket por NFS como sistema de arquivos, e os dados continuam como objetos no bucket.",
+          },
+          whyNot: {
+            ebs: "Em geral, um volume EBS fica anexado a uma única instância. O Multi-Attach vale só para alguns tipos de volume, na mesma zona, e a AWS recomenda um sistema de arquivos em cluster para escritas ao mesmo tempo.",
+            "instance-store": "O Instance Store é local a uma máquina e não pode ser usado por outros servidores.",
+          },
+        },
         flow: ["Servidores Linux", "Montagem NFS", "Sistema de arquivos EFS", "Diretório compartilhado"],
       },
       {
@@ -154,10 +221,21 @@ export default [
         when: "Processar dados que podem ser recriados ou descartados, como cache e arquivos intermediários.",
         limits: "Guarde entradas e resultados que precisam sobreviver ao host em armazenamento persistente.",
         keywords: ["disco local", "efêmero", "dados reconstruíveis", "scratch"],
-        scenario: { situation: "Um lote de vídeo precisa de espaço rápido para quadros intermediários regeneráveis.", reason: "Os arquivos temporários ficam no disco local e os vídeos finais seguem para o S3." },
+        scenario: {
+          situation: "Uma conversão de vídeo grava quadros temporários que podem ser recriados a qualquer momento. A equipe quer usar o disco que já vem com a máquina, sem custo de volume à parte, e aceita perder esses arquivos se ela parar.",
+          reason: "Os quadros temporários ficam no disco local da instância, e só os vídeos finais seguem para um destino durável.",
+          clue: "Dados temporários e recriáveis, no disco local da máquina.",
+          whyNot: {
+            s3: "O S3 guarda objetos duráveis acessados por API, e não é o disco da máquina.",
+            ebs: "O EBS é um volume persistente, cobrado à parte, e não o disco local da própria máquina.",
+            efs: "O EFS é um sistema de arquivos de rede, durável e usado por vários servidores, e não o disco da máquina.",
+          },
+        },
         flow: ["Processador EC2 extrai quadros", "Disco local guarda temporários", "Resultado final vai para o S3"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["efs", "instance-store", "s3", "ebs"],
     analogy: {
       comparison: "Em um escritório, S3 é um arquivo de itens identificados por etiqueta, EBS é o disco entregue a uma estação, EFS é a pasta de trabalho comum e Instance Store é o espaço de rascunho local.",
       limit: "A API nativa de objetos difere da interface de arquivos. S3 Files acrescenta uma interface vinculada ao bucket. Discos com Multi-Attach ainda exigem coordenação para escritas simultâneas.",
@@ -311,7 +389,15 @@ export default [
         when: "Executar uma aplicação relacional que exige uma engine, versão compatível ou consultas com junções.",
         limits: "Se a aplicação lê itens por chave em escala variável e o modelo relacional é dispensável, examine DynamoDB.",
         keywords: ["SQL", "engine gerenciada", "backups gerenciados", "Multi-AZ"],
-        scenario: { situation: "O sistema financeiro existente exige SQL Server e migra sem reescrever seus relacionamentos.", reason: "RDS permite manter a engine requerida enquanto a AWS assume tarefas de infraestrutura e manutenção suportadas." },
+        scenario: {
+          situation: "O sistema financeiro existente usa um banco relacional comercial de um fornecedor específico e depende de recursos dessa engine. A equipe quer que a AWS cuide de backups e patches, sem reescrever as consultas.",
+          reason: "O RDS mantém a engine comercial exigida, e a AWS cuida de tarefas como backups e patches.",
+          clue: "Uma engine comercial, como SQL Server ou Oracle, que precisa continuar a mesma.",
+          whyNot: {
+            aurora: "O Aurora é compatível com MySQL e PostgreSQL, e não com engines comerciais como SQL Server ou Oracle.",
+            dynamodb: "O DynamoDB é um banco NoSQL de chave-valor e documentos, sem operação de JOIN. As tabelas relacionais teriam de ser remodeladas.",
+          },
+        },
       },
       {
         id: "aurora", label: "Amazon Aurora", ref: ["service", "aurora"],
@@ -319,7 +405,15 @@ export default [
         when: "Adotar a arquitetura de cluster Aurora mantendo compatibilidade com MySQL ou PostgreSQL.",
         limits: "Se a aplicação depende de uma engine diferente ou de uma extensão ausente, verifique a compatibilidade antes de migrar.",
         keywords: ["cluster", "armazenamento distribuído", "MySQL", "PostgreSQL", "Aurora Serverless"],
-        scenario: { situation: "Uma plataforma PostgreSQL quer leitores em zonas diferentes e um armazenamento compartilhado pelas instâncias.", reason: "Aurora mantém leitores e escritor sobre o armazenamento distribuído do cluster." },
+        scenario: {
+          situation: "Uma plataforma em PostgreSQL precisa de cinco leitores em zonas diferentes e quer que um deles seja promovido sozinho se a instância principal falhar.",
+          reason: "No Aurora, até 15 réplicas leem o mesmo volume do cluster, e uma delas assume se a principal falhar.",
+          clue: "Vários leitores e promoção automática de um deles na falha.",
+          whyNot: {
+            rds: "No RDS para PostgreSQL, as réplicas de leitura não são promovidas sozinhas na falha, e o cluster Multi-AZ tem só dois leitores.",
+            dynamodb: "O DynamoDB é NoSQL e não é compatível com PostgreSQL.",
+          },
+        },
       },
       {
         id: "dynamodb", label: "Amazon DynamoDB", ref: ["service", "dynamodb"],
@@ -327,9 +421,19 @@ export default [
         when: "Buscar carrinhos, perfis ou outros itens por chave com volume de tráfego variável.",
         limits: "Relatórios transacionais com junções variáveis entre várias entidades geralmente pedem um banco relacional.",
         keywords: ["NoSQL", "chave de partição", "documentos", "Global Tables"],
-        scenario: { situation: "A página lê o carrinho pelo identificador da sessão, com pico durante campanhas.", reason: "A chave atende ao padrão conhecido de acesso e o modo sob demanda acompanha o tráfego." },
+        scenario: {
+          situation: "O carrinho de compras é sempre lido e gravado pela chave da sessão, sem junções entre tabelas. Nas campanhas, o tráfego cresce de repente, e a equipe não quer planejar capacidade.",
+          reason: "O acesso por chave combina com o DynamoDB, e o modo sob demanda escala com o tráfego sem planejamento de capacidade.",
+          clue: "Acesso por chave, sem junções, com picos de tráfego.",
+          whyNot: {
+            rds: "O RDS atende consultas relacionais, mas a equipe teria de escolher e dimensionar a instância de banco para os picos.",
+            aurora: "O Aurora é um banco relacional com instâncias cuja capacidade a equipe define. Para itens lidos por chave e sem planejar capacidade, o DynamoDB sob demanda é o encaixe.",
+          },
+        },
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["dynamodb", "rds", "aurora"],
     analogy: {
       comparison: "Um almoxarifado pode cruzar tabelas de peças, fornecedores e pedidos em um sistema relacional. Aurora mantém essa lógica sobre um estoque de dados compartilhado por suas estações. DynamoDB entrega rapidamente a ficha que a equipe identifica pela chave.",
       limit: "Aurora também é oferecido pela família RDS. A analogia não determina a velocidade de uma consulta ou o custo, que dependem da carga e da modelagem.",
