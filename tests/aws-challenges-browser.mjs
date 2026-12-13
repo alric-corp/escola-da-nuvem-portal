@@ -675,20 +675,22 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   await page.waitForURL(/biblioteca=clf-c02%2Fdesafios%2Fdominio%2Ftecnologia-servicos$/);
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
   assert.ok(await page.locator("h1").evaluate((node) => node === document.activeElement));
-  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).count(), 1);
-  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).click();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
-  assert.match(await count.textContent(), /^1 desafio neste filtro\./);
+  // Segunda onda: a tarefa 3.6 tem os dois desafios de armazenamento, o V1 primeiro.
+  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).count(), 1);
+  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).click();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.match(await count.textContent(), /^2 desafios neste filtro\./);
   await page.locator(".aws-challenge-catalog-card h2", { hasText: storage.title }).waitFor();
+  await page.locator(".aws-challenge-catalog-card h2", { hasText: "Onde guardar os dados da loja?" }).waitFor();
   // Recarregar e voltar preservam o filtro.
   await page.reload();
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
   await page.goBack();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
-  // Domínio sem desafio: estado vazio com saída.
-  await filters.getByRole("link", { name: /^Conceitos da nuvem \(0\)$/ }).click();
+  // Tarefa sem desafio: estado vazio com saída.
+  await filters.getByRole("link", { name: /^Tarefa 3\.1 \(0\)$/ }).click();
   await page.getByText("Nenhum desafio publicado para este filtro ainda.").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 0);
   assert.match(await count.textContent(), /^0 desafios neste filtro\./);
@@ -1094,4 +1096,38 @@ test("capturas dos cinco estados em desktop e celular", { skip: !evidence }, asy
       await capture(`${name}-05-validacao-correta`, result(page));
     }
   }
+});
+
+// Segunda onda (#152, HANDOFF 7676863738, pontos 1 e 2): o integrador trata o foco depois do Esc com rolagem e a escolha da lista
+// que o seletor fechado corta.
+const storageChoice = challengeDefinitions.get("clf-armazenamento-objetos-blocos-arquivos");
+const inView = (locator) => locator.evaluate((node) => {
+  const { top, bottom } = node.getBoundingClientRect();
+  return top >= 0 && bottom <= innerHeight && node === document.activeElement;
+});
+
+for (const definition of [storage, storageChoice]) {
+  test(`${definition.title}: Esc durante o arrasto, depois de rolar, devolve o foco a uma peça visível`, async (t) => {
+    const { page, prefix, cdp } = await open(t, { width: 390, height: 844 });
+    await openChallenge(page, prefix, definition);
+    const [slot, choice] = Object.entries(firstSolutions(definition))[0];
+    const source = option(page, choice);
+    await pointer(false, page, cdp, source, target(page, Object.keys(firstSolutions(definition)).at(-1)), () => page.keyboard.press("Escape"));
+    const info = await source.evaluate((node) => ({ active: node === document.activeElement, top: node.getBoundingClientRect().top, h: innerHeight, y: scrollY }));
+    assert.equal(await inView(source), true, `${definition.id}: ${slot} ${JSON.stringify(info)}`);
+  });
+}
+
+test("a escolha da lista aparece completa e sem corte junto ao seletor, a 320 px com texto a 200%", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true });
+  await openChallenge(page, prefix, storageChoice);
+  const name = storageChoice.options.find(({ id }) => id === "instance-store").name;
+  const slot = storageChoice.slots[0].id;
+  await setWithList(page, { [slot]: "instance-store" });
+  const choice = page.locator(`[data-challenge-list-choice="${slot}"]`);
+  assert.equal(await choice.textContent(), name);
+  assert.equal(await choice.isVisible(), true);
+  assert.equal(await choice.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true);
+  await list(page, slot).selectOption("");
+  assert.equal(await choice.isVisible(), false);
 });

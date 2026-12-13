@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
+import { challengesForReference } from "../frontend/aws-challenges-navigation.js";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { resolveFlashcardFilter } from "../frontend/aws-flashcards-navigation.js";
 import { resolvePracticeRoute } from "../frontend/practice-navigation.js";
@@ -12,12 +13,13 @@ const deck = buildFlashcards(); // mesmo gerador do build; nada é escrito em di
 const stepsOf = (plan) => plan.topics.flatMap((topic) => topic.steps);
 const clone = (value) => structuredClone(value);
 
-test("o mapa resolve exatamente os dois desafios V1 e os nove da primeira onda", () => {
+test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda e os quatro da segunda", () => {
   const expected = [
     "clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-responsabilidade-compartilhada",
     "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global",
     "clf-escolha-computacao", "clf-escolha-bancos-de-dados", "clf-redes-conectividade",
     "clf-modelos-de-preco", "clf-gerenciamento-financeiro",
+    "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
   ];
   assert.deepEqual(challengeCatalog.map(({ id }) => id), expected);
   for (const ref of expected) {
@@ -26,8 +28,10 @@ test("o mapa resolve exatamente os dois desafios V1 e os nove da primeira onda",
   }
   assert.equal(resolveStep({ kind: "challenge", ref: "clf-inventado" }), null);
   assert.ok(resolveRef("s:cloudwatch"));
-  assert.equal(challengeFor("s:cloudwatch"), null);
-  assert.equal(challengeFor("s:ec2").id, "clf-escolha-computacao");
+  assert.equal(challengeFor("s:kms"), null);
+  // Segunda onda: CloudWatch e EC2 passam a ter outros desafios relacionados. O destino de recuperação de Computação segue pelo ID do plano.
+  assert.equal(challengeFor("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
+  assert.equal(challengeFor("s:ec2").id, "clf-armazenamento-objetos-blocos-arquivos");
   assert.equal(challengeFor("s:s3").id, "clf-armazenamento-custos");
 });
 
@@ -84,6 +88,8 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     ["elb-autoscaling", "clf-escolha-computacao"],
     ["classes-s3", "clf-armazenamento-custos"],
     ["mensageria", "clf-integracao-aplicacoes"],
+    ["observabilidade", "clf-auditoria-governanca-conformidade"],
+    ["suporte", "clf-suporte-recursos"],
   ]);
   const seen = new Set();
   for (const plan of syntheticPlans) for (const topic of plan.topics) {
@@ -91,7 +97,8 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     seen.add(topic.topicId);
     const refs = [read.ref, compare.ref, flash.ref].filter(Boolean);
     // Exceção editorial da #177: o desafio de classes do S3 não é prática de "tipos de armazenamento" (ver vínculos abaixo).
-    const excluded = topic.topicId === "armazenamento";
+    // Exceção editorial da segunda onda: o desafio de suporte só lista o AWS Marketplace como opção, não treina compras nele.
+    const excluded = topic.topicId === "armazenamento" || topic.topicId === "marketplace";
     assert.equal(challenge.ref, covered.get(topic.topicId) ?? null, topic.topicId);
     if (partial.has(topic.topicId)) {
       assert.equal(flash.ref, partial.get(topic.topicId));
@@ -100,7 +107,8 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     } else {
       assert.equal(challenge.ref === null, excluded || !refs.some(challengeFor), `desafio ${topic.topicId}`);
     }
-    if (challenge.ref) assert.equal(challengeFor(read.ref)?.id ?? challengeFor(flash.ref)?.id ?? challengeFor(compare.ref)?.id, challenge.ref);
+    // Segunda onda: um tema pode ter vários desafios relacionados; o do plano precisa estar entre os que a referência resolve.
+    if (challenge.ref) assert.ok([read.ref, flash.ref, compare.ref].some((ref) => challengesForReference(ref).some(({ id }) => id === challenge.ref)), topic.topicId);
     else assert.deepEqual(challenge.gap, { code: "no-challenge" });
     assert.deepEqual(compare.gap, compare.ref === null ? { code: "no-reference" } : null);
     assert.deepEqual(training.gap, { code: "no-theme-filter" }, "não existe treino por tema");

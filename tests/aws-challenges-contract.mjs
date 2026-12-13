@@ -36,6 +36,8 @@ const v1 = [
 // Primeira onda (#142, #143, #144, #148, #149, #150, #151, #155, #156): registrada depois dos V1 e ordenada por ID.
 const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao",
   "clf-escolha-bancos-de-dados", "clf-redes-conectividade", "clf-modelos-de-preco", "clf-gerenciamento-financeiro"];
+// Segunda onda (#139, #145, #152, #157): os quatro entram sem mudar os 11 anteriores.
+const wave2 = ["clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos"];
 
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
   assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
@@ -120,7 +122,7 @@ test("a ordem é determinística: V1 primeiro, depois ID", () => {
   const extra = (id, task, extraProps = {}) => ({ ...modelSummary, id, task, related: ["s:ec2"], ...extraProps });
   const shuffled = [extra("clf-zeta", "3.3"), challengeCatalog[1], extra("clf-alfa", "3.3"), challengeCatalog[0]];
   assert.deepEqual(orderChallenges(shuffled).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-armazenamento-custos", "clf-alfa", "clf-zeta"]);
-  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...wave1.sort()]);
+  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...[...wave1, ...wave2].sort()]);
 });
 
 // 1:N. As quatro rotas de uso (app.js, aws-library.js, study-journey.js e aws-library-discovery.js) chamam as funções no
@@ -144,9 +146,9 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   // No catálogo real, os V1 continuam como primeiro resultado.
   assert.equal(challengeForReference("s:sqs").id, "clf-integracao-aplicacoes");
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
-  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
+  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-armazenamento-objetos-blocos-arquivos", "clf-responsabilidade-compartilhada"]);
   assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes"]);
-  assert.equal(filterChallenges().length, 11);
+  assert.equal(filterChallenges().length, 15);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {
