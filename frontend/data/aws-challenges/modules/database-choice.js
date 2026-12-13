@@ -125,7 +125,7 @@ export const databaseChoice = {
     "Uma ferramenta de migração não guarda os dados da loja. Um cache não substitui o banco principal.",
   ],
   explanations: [
-    ["Relacional e NoSQL", "RDS e Aurora guardam dados em tabelas relacionadas, com SQL e transações. O DynamoDB é NoSQL e atende a acesso por chave e a itens com atributos variáveis."],
+    ["Relacional e NoSQL", "RDS e Aurora guardam dados em tabelas relacionadas, consultadas com SQL e junções. O DynamoDB é NoSQL, não faz junções e atende a acesso por chave e a itens com atributos variáveis."],
     ["Cache e armazenamento durável", "O ElastiCache mantém dados em memória para responder rápido e aliviar o banco. A fonte dos dados continua em um banco durável."],
     ["Gerenciado e autogerenciado", "Nos serviços gerenciados a AWS cuida de servidor, correções e backups. Um banco no EC2 dá controle do sistema operacional e transfere essas tarefas à equipe."],
     ["Replicação e conversão", "O AWS DMS copia e replica dados e também oferece o recurso DMS Schema Conversion para converter o esquema. O AWS SCT converte esquema e código quando o motor de destino é outro, mas não copia os dados. Nenhum dos dois guarda os dados da loja."],

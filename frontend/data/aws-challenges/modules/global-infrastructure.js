@@ -59,7 +59,7 @@ const slots = [
       "banco-multi-az": { fails: [], explanation: "O RDS mantém uma réplica síncrona em outra AZ e troca para ela se a AZ falhar. Dados e backups ficam em São Paulo." },
       "banco-uma-az-backup": { fails: ["R2"], explanation: "O backup protege os dados, mas restaurá-lo leva tempo e exige ação. Backup, sozinho, não mantém a loja no ar quando a AZ falha." },
       "banco-backup-europa": { fails: ["R4"], explanation: "Cumpre R2 e R3, mas a cópia de segurança de dados pessoais sai do Brasil, contra R4." },
-      "replica-europa": { fails: ["R3", "R4"], explanation: "O banco principal continua Multi-AZ em São Paulo. A réplica de leitura copia cadastros e pedidos para a Europa, fora do Brasil. Replicar entre Regiões só vale quando a política permite." },
+      "replica-europa": { fails: ["R3"], explanation: "O banco principal continua Multi-AZ em São Paulo. A réplica de leitura copia cadastros e pedidos para a Europa, contra R3. Replicação não é backup: os backups do banco continuam em São Paulo. Replicar entre Regiões só vale quando a política permite." },
     },
   },
   {
@@ -119,7 +119,7 @@ export const globalInfrastructure = {
     ["O que é o Amazon CloudFront", "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html"],
     ["O que é o AWS Global Accelerator", "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"],
     ["Implantações Multi-AZ do Amazon RDS", "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"],
-    ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html"],
+    ["Planejamento de recuperação de desastres (REL 13)", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
   ],
 };
 

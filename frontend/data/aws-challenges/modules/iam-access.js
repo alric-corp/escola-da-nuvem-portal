@@ -8,7 +8,7 @@ const requirements = {
   R3: { label: "R3", text: "A aplicação em EC2 recebe o acesso pela própria instância, sem chave guardada no código ou no servidor." },
   R4: { label: "R4", text: "A equipe de análise, que tem conta própria, lê os relatórios da loja sem receber usuário permanente na conta da loja." },
   R5: { label: "R5", text: "O usuário raiz fica protegido com um segundo fator e fora do uso do dia a dia." },
-  R6: { label: "R6", text: "A senha do banco de dados fica fora do código e pode ser trocada sem alterar a aplicação." },
+  R6: { label: "R6", text: "A senha do banco de dados fica fora do código e é trocada periodicamente por rotação automática, sem alterar a aplicação." },
   R7: { label: "R7", text: "Cada função de trabalho recebe somente as permissões de que precisa, sem acesso total por conveniência." },
 };
 
@@ -75,7 +75,7 @@ const slots = [
     description: "A aplicação precisa da senha do banco e a equipe quer trocá-la periodicamente.", requirements: ["R6"],
     assessments: {
       "secrets-manager": { fails: [], explanation: "O Secrets Manager guarda o segredo fora do código, controla quem o lê e oferece rotação gerenciada. A aplicação busca o valor atual quando precisa." },
-      "parameter-store": { fails: ["R6"], explanation: "O Parameter Store guarda configuração e pode cifrar valores. A rotação gerenciada de segredos é um recurso do Secrets Manager. Para um valor que não é segredo ou não precisa de rotação, ele é uma opção adequada." },
+      "parameter-store": { fails: ["R6"], explanation: "O Parameter Store guarda configuração e pode cifrar valores, mas não faz rotação de credenciais. Para senhas de banco, a AWS recomenda o Secrets Manager, que tem rotação automática. Para um valor que não é segredo ou não precisa de rotação, ele é uma opção adequada." },
       "access-key": { fails: ["R6"], explanation: "Uma chave de acesso identifica quem chama a AWS. Ela não é o lugar para guardar a senha de um banco de dados." },
     },
     wrongRole: "Esse mecanismo não guarda a senha do banco de forma que ela possa ser trocada sem alterar o código.",
@@ -97,7 +97,7 @@ export const iamAccess = {
   taskDescription: "Identificar os recursos de gerenciamento de acesso da AWS",
   scenario: "Uma loja virtual fictícia contratou pessoas, roda a aplicação de pedidos em uma instância Amazon EC2 e vai deixar uma equipe de outra conta AWS ler seus relatórios. Escolha o mecanismo de identidade ou a proteção adequada para cada necessidade.",
   assumptions: [
-    ["Escopo", "A loja tem mais de uma conta AWS e ainda não usa provedor de identidade externo. O exercício é conceitual: não pede credenciais, políticas nem comandos."],
+    ["Escopo", "A loja tem várias contas AWS reunidas em uma organização do AWS Organizations e ainda não usa provedor de identidade externo. O exercício é conceitual: não pede credenciais, políticas nem comandos."],
     ["Pessoas e aplicações", "Pessoas são identidades humanas e entram pelo navegador. A aplicação em EC2 é uma workload e não tem pessoa por trás."],
     ["Outra equipe", "A equipe de análise tem conta AWS própria e não deve ganhar usuário permanente na conta da loja."],
     ["Uma resposta por posição", "Use um mecanismo por posição. Com contas únicas, poucas pessoas ou valores sem rotação, outras escolhas podem fazer sentido. Aqui valem as premissas acima."],

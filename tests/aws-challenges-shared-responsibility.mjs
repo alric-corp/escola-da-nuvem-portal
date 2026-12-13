@@ -19,7 +19,7 @@ const accepted = {
   "ec2-fisico": ["aws"], "ec2-so-convidado": ["cliente"], "ec2-correcoes": ["compartilhada"],
   "rds-so-host": ["aws"], "rds-manutencao": ["aws"], "rds-janela": ["cliente"],
   "lambda-runtime": ["aws"], "lambda-dependencias": ["cliente"], "lambda-codigo-role": ["cliente"],
-  "s3-infra": ["aws"], "s3-acesso": ["cliente"], "s3-criptografia": ["compartilhada"],
+  "s3-infra": ["aws"], "s3-acesso": ["cliente"], "s3-criptografia": ["cliente", "compartilhada"],
 };
 const codes = ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12"];
 
@@ -44,10 +44,11 @@ test("a matriz requisito × escolha tem as 36 combinações e só as respostas a
   assert.deepEqual(challengeSolutions(definition), accepted);
 });
 
-test("a matriz distribui as respostas: 4 serviços, 5 AWS, 5 cliente, 2 compartilhadas, cada tarefa com uma resposta (OP 5: T05 alinhada a T06)", () => {
-  const primary = Object.values(accepted).map(([first]) => first);
+test("a matriz distribui as respostas: 4 serviços, 5 AWS, 5 cliente, 2 compartilhadas; T05 alinhada a T06 (OP 5) e T12 com duas respostas (OP 2)", () => {
+  // Em T12 a resposta principal continua "Compartilhada"; "Cliente" passou a ser aceita também (OP 2).
+  const primary = Object.entries(accepted).map(([slot, [first]]) => slot === "s3-criptografia" ? "compartilhada" : first);
   assert.deepEqual(["aws", "cliente", "compartilhada"].map((id) => primary.filter((answer) => answer === id).length), [5, 5, 2]);
-  assert.deepEqual(Object.values(accepted).filter((list) => list.length > 1), []);
+  assert.deepEqual(Object.values(accepted).filter((list) => list.length > 1), [["cliente", "compartilhada"]]);
   const services = new Set(definition.slots.map(({ title }) => title.split(":")[0]));
   assert.deepEqual([...services], ["Amazon EC2", "Amazon RDS", "AWS Lambda", "Amazon S3"]);
   // Cada serviço gerenciado tem ao menos uma tarefa do cliente (nada de "a AWS faz tudo").

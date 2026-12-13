@@ -608,23 +608,30 @@
 
 .aws-challenge-disclosure[hidden] { display: none; }
 
-/* Telas estreitas com texto muito ampliado (320 px a 200%, cerca de 10 rem de largura): devolve largura útil ao texto,
-   hifeniza em vez de partir palavras no meio e tira o recuo das ramificações do diagrama. */
+/* Telas estreitas com texto muito ampliado (320 px a 200%, cerca de 10 rem de largura). OP 5 (#138, 7665416697 e 7667553352):
+   devolve largura útil ao texto, sem reduzir a fonte. Os painéis aninhados (área, tela do diagrama e cartões) perdem recuos
+   e bordas internas, as listas perdem o recuo do marcador, e a palavra que ainda não cabe na linha é hifenizada (pt-BR) em vez
+   de partida no meio. A quebra em qualquer ponto continua só como último recurso. */
 @media (max-width: 12rem) {
+  .aws-challenges-page .aws-challenge-hero,
   .aws-challenge-briefing,
   .aws-challenge-workspace,
   .aws-challenge-result,
-  .aws-challenge-canvas,
+  .aws-challenge-catalog-card { padding: var(--space-1); }
+  .aws-challenges-page .aws-challenge-hero { border-inline-start-width: 2px; }
+  .aws-challenge-canvas { padding: 0; border: 0; background: none; }
   .aws-challenge-slot-card,
-  .aws-challenge-fixed-node { padding: var(--space-2); }
-  .aws-challenge-branches { margin-inline-start: 0; padding-inline-start: var(--space-2); }
+  .aws-challenge-fixed-node,
+  .aws-challenge-result-card { padding: var(--space-1); }
+  .aws-challenge-branches { margin-inline-start: 0; padding-inline-start: var(--space-1); }
   .aws-challenge-slot-card { gap: var(--space-2); }
-  /* Peças da paleta e peça alocada empilham ícone e nome, para o nome usar a largura inteira do botão. Nos rótulos curtos
-     (peças, botões e resumos), uma palavra mais longa que a linha é hifenizada em vez de partida no meio. */
+  .aws-challenge-detail :is(ol, ul) { padding-inline-start: 0; list-style-position: inside; }
+  .aws-challenge-detail,
+  .aws-challenge-detail *,
+  .aws-challenges-page .aws-challenge-hero * { hyphens: auto; }
+  /* A lista de requisitos do cenário já cabe sem hifenizar com a largura devolvida; sem hífen, cada requisito lê de uma vez. */
+  .aws-challenge-briefing-split .aws-challenge-requirements .aws-challenge-criteria * { hyphens: manual; }
+  /* Peças da paleta e peça alocada empilham ícone e nome, para o nome usar a largura inteira do botão. */
   .aws-challenge-option > span:last-child,
   .aws-challenge-target > span:last-child { flex-basis: 100%; }
-  .aws-challenge-option,
-  .aws-challenge-target,
-  .aws-challenge-fixed-node,
-  .aws-challenge-disclosure > summary { hyphens: auto; }
 }

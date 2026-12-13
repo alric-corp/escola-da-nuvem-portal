@@ -110,9 +110,12 @@ test("os valores são didáticos, identificados e consistentes, e não há preç
   assert.equal(hours * 1 + fixed, 820);
   assert.equal(hours * 0.65 + fixed, 564.5);
   assert.equal(hours * 0.35 + fixed, 345.5);
-  assert.match(text, /820 UD/);
-  assert.match(text, /564,5 UD/);
-  assert.match(text, /345,5 UD/);
+  // OP 5: a conta resolvida saiu das premissas e foi para o retorno; as premissas guardam só os valores de entrada.
+  const feedback = definition.explanations.map(([, body]) => body).join(" ");
+  assert.doesNotMatch(text, /820 UD|564,5 UD|345,5 UD/);
+  assert.match(feedback, /820 UD/);
+  assert.match(feedback, /564,5 UD/);
+  assert.match(feedback, /345,5 UD/);
   assert.doesNotMatch(JSON.stringify(definition), /US\$ ?\d|\$ ?\d|R\$ ?\d/);
 });
 

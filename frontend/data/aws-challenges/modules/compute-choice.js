@@ -21,7 +21,7 @@ const requirements = {
   R3: { label: "R3", text: "Um serviço gerenciado coordena as tarefas dos contêineres da API: quais executam, quantas réplicas e o reinício em caso de falha." },
   R4: { label: "R4", text: "A equipe não usa Kubernetes e não quer adotá-lo agora." },
   R5: { label: "R5", text: "A equipe não escolhe tipo de servidor, não aplica patches no sistema dos servidores nem dimensiona o cluster dos contêineres." },
-  R6: { label: "R6", text: "As requisições da campanha são repartidas entre as instâncias saudáveis do site. A instância que falha nas verificações de saúde deixa de recebê-las." },
+  R6: { label: "R6", text: "As requisições da campanha são repartidas entre as instâncias saudáveis do site. A instância que falha nas verificações de integridade deixa de recebê-las." },
   R7: { label: "R7", text: "O número de instâncias sobe na campanha e baixa depois, sem intervenção manual." },
   R8: { label: "R8", text: "O relatório noturno usa a CPU de forma intensa e pouca memória. A família de instância deve ser otimizada para esse perfil." },
   R9: { label: "R9", text: "A consulta analítica mantém um grande conjunto de dados em memória. A família de instância deve ser otimizada para esse perfil." },
@@ -54,11 +54,11 @@ const slots = [
     assessments: {
       ec2: { fails: [], explanation: "O EC2 entrega um servidor virtual. A equipe controla o sistema operacional, instala o agente e faz os ajustes. Em contrapartida, administra patches, capacidade e escala." },
       lambda: { fails: ["R1"], explanation: "O Lambda executa o seu código sem servidor para administrar. A equipe não instala agentes nem ajusta o sistema operacional." },
-      ecs: { fails: ["R1"], explanation: "O ECS coordena contêineres. A aplicação precisaria ser empacotada em contêiner, e a equipe deixaria de controlar o sistema operacional do servidor da forma que o legado exige." },
+      ecs: { fails: ["R1"], explanation: "O ECS coordena tarefas de contêiner. O legado teria de ser reempacotado em imagem, e o exercício pede o servidor onde a equipe instala o agente." },
       eks: { fails: ["R1"], explanation: "O EKS coordena contêineres com Kubernetes. Ele não entrega o controle do sistema operacional que o sistema legado exige." },
       fargate: { fails: ["R1"], explanation: "O Fargate fornece capacidade para contêineres sem a equipe administrar servidores. Por isso, a equipe não controla o sistema operacional." },
     },
-    wrongRole: "Esse serviço não executa a aplicação legada.",
+    wrongRole: "Nesta posição, escolha o serviço que entrega o servidor. Famílias de instância, balanceamento e escala têm outros papéis no desafio.",
   },
   {
     id: "evento", title: "Geração de miniaturas",
@@ -70,7 +70,7 @@ const slots = [
       eks: { fails: ["R2"], explanation: "O EKS traz um cluster Kubernetes. Isso é mais do que uma função curta disparada por evento exige." },
       fargate: { fails: ["R2"], explanation: "O Fargate fornece capacidade para contêineres. A equipe ainda teria de empacotar o código e definir a tarefa, sem ganhar o modelo de função por evento." },
     },
-    wrongRole: "Esse serviço não executa o código das miniaturas.",
+    wrongRole: "Nesta posição, escolha o serviço que executa só a função, sem servidores para a equipe. Famílias de instância, balanceamento e escala têm outros papéis no desafio.",
   },
   {
     id: "orquestracao", title: "Orquestração dos contêineres da API",
@@ -89,15 +89,15 @@ const slots = [
     description: "As tarefas da API precisam de infraestrutura para executar.", requirements: ["R5"],
     assessments: {
       fargate: { fails: [], explanation: "O Fargate fornece a capacidade sem servidor para os contêineres. A equipe define a CPU e a memória da tarefa. Não escolhe tipo de servidor nem dimensiona o cluster." },
-      ec2: { fails: ["R5"], explanation: "Instâncias EC2 funcionam como capacidade dos contêineres. A equipe escolhe o tipo de instância, aplica patches e dimensiona o cluster, o que conflita com R5." },
+      ec2: { fails: ["R5"], explanation: "Instâncias EC2 autogerenciadas funcionam como capacidade dos contêineres. A equipe escolhe o tipo de instância, aplica patches e dimensiona o cluster, o que conflita com R5." },
     },
-    wrongRole: "Esse serviço não fornece capacidade de execução para contêineres.",
+    wrongRole: "Nesta posição, compare a capacidade sem servidor com instâncias EC2 autogerenciadas. Famílias de instância, balanceamento e escala têm outros papéis no desafio.",
   },
   {
     id: "balanceamento", title: "Distribuição das requisições",
-    description: "Na campanha, milhares de visitantes acessam o site ao mesmo tempo. Escolha quem decide para qual instância saudável cada requisição vai. Algumas instâncias podem estar falhando nas verificações de saúde.", requirements: ["R6"],
+    description: "Na campanha, milhares de visitantes acessam o site ao mesmo tempo. Escolha quem decide para qual instância saudável cada requisição vai. Algumas instâncias podem estar falhando nas verificações de integridade.", requirements: ["R6"],
     assessments: {
-      elb: { fails: [], explanation: "O Elastic Load Balancing reparte as requisições entre alvos saudáveis, em uma ou mais Zonas de Disponibilidade, e deixa de enviar a alvos que falham nas verificações de saúde." },
+      elb: { fails: [], explanation: "O Elastic Load Balancing reparte as requisições entre alvos saudáveis, em uma ou mais Zonas de Disponibilidade, e deixa de enviar a alvos que falham nas verificações de integridade." },
       "auto-scaling": { fails: ["R6"], explanation: "O EC2 Auto Scaling muda quantas instâncias existem. Quem reparte as requisições entre elas é o Elastic Load Balancing." },
     },
     wrongRole: "Esse serviço não reparte requisições entre instâncias.",
@@ -146,6 +146,7 @@ export const computeChoice = {
     ["Contêineres: duas camadas", "Orquestração define o que executa, quantas réplicas e como atualizar. Capacidade é a infraestrutura em que as tarefas executam. A API de catálogo precisa das duas, e a equipe não usa Kubernetes."],
     ["Tráfego variável: duas funções", "Distribuir requisições e ajustar o número de instâncias são papéis diferentes. Na campanha, o site usa instâncias EC2 com os dois mecanismos funcionando juntos."],
     ["Sistema legado", "A aplicação legada não será reescrita agora e exige acesso ao sistema operacional. A equipe aceita administrá-lo."],
+    ["Capacidade dos contêineres", "Na capacidade, compare o Fargate com instâncias EC2 administradas pela própria equipe. Opções em que a AWS administra as instâncias, como ECS Managed Instances e EKS Auto Mode, ficam fora do exercício."],
     ["Custos", "O exercício não compara preços. Ele compara quem administra o quê."],
   ],
   layout: {
@@ -164,7 +165,7 @@ export const computeChoice = {
     "Separe os papéis: orquestrar tarefas, fornecer capacidade, repartir requisições e ajustar o número de instâncias.",
   ],
   explanations: [
-    ["Orquestração e capacidade dos contêineres", "ECS e EKS orquestram: decidem quais tarefas executam e quantas réplicas manter. Fargate e instâncias EC2 são capacidade. O Fargate retira da equipe a escolha de servidores. Com instâncias EC2, a equipe escolhe o tipo, aplica patches e dimensiona."],
+    ["Orquestração e capacidade dos contêineres", "ECS e EKS orquestram: decidem quais tarefas executam e quantas réplicas manter. Fargate e instâncias EC2 autogerenciadas são capacidade. O Fargate retira da equipe a escolha de servidores. Com instâncias EC2, a equipe escolhe o tipo, aplica patches e dimensiona."],
     ["Balanceamento e elasticidade", "O Elastic Load Balancing reparte as requisições entre alvos saudáveis. O EC2 Auto Scaling ajusta quantas instâncias existem. Os dois trabalham juntos: as instâncias que o Auto Scaling cria entram no balanceador e as encerradas saem dele."],
     ["Função ou servidor", "No Lambda, a equipe entrega o código e a AWS administra a infraestrutura. No EC2, a equipe controla o servidor e o sistema operacional, o que o sistema legado exige. O Lambda não substitui o EC2 nesse caso."],
     ["Famílias de instância", "Cada família combina CPU, memória, armazenamento e rede para um perfil de carga. Uso geral equilibra os recursos. Computação favorece CPU, memória favorece conjuntos de dados em memória e armazenamento favorece leitura e gravação em disco."],

@@ -28,7 +28,7 @@ const requirements = {
 
 const options = [
   ["waf", "AWS WAF"], ["shield", "AWS Shield"], ["guardduty", "Amazon GuardDuty"], ["inspector", "Amazon Inspector"],
-  ["security-hub", "AWS Security Hub"], ["firewall-manager", "AWS Firewall Manager"], ["trusted-advisor", "AWS Trusted Advisor"],
+  ["security-hub", "AWS Security Hub (com Security Hub CSPM)"], ["firewall-manager", "AWS Firewall Manager"], ["trusted-advisor", "AWS Trusted Advisor"],
 ].map(([id, name]) => ({ id, name, icon: ["services", id] }));
 
 // Uma avaliação por posição e por serviço: `valid` lista os serviços que atendem; os demais falham no requisito da posição.
@@ -42,7 +42,7 @@ const slots = [
       shield: "O AWS Shield mitiga ataques de negação de serviço distribuído. Ele não avalia o conteúdo de cada requisição segundo regras da equipe.",
       guardduty: "O Amazon GuardDuty gera achados sobre atividade suspeita. Ele não bloqueia requisições web.",
       inspector: "O Amazon Inspector avalia vulnerabilidades em pacotes de software e verifica alcance de rede em instâncias EC2. A filtragem de requisições é função do AWS WAF.",
-      "security-hub": "O AWS Security Hub reúne achados e verifica controles de segurança. Ele não filtra requisições.",
+      "security-hub": "O AWS Security Hub reúne e prioriza achados, e o Security Hub CSPM verifica controles de segurança. Nenhum dos dois filtra requisições.",
       "firewall-manager": "O AWS Firewall Manager administra políticas do AWS WAF em várias contas. Quem avalia as requisições é o AWS WAF.",
       "trusted-advisor": "O AWS Trusted Advisor recomenda boas práticas. Ele não bloqueia requisições.",
     }),
@@ -103,7 +103,7 @@ const slots = [
       guardduty: "O Amazon GuardDuty detecta atividade suspeita. Ele não aplica políticas de proteção.",
       inspector: "O Amazon Inspector avalia vulnerabilidades. Ele não aplica políticas de proteção.",
       "security-hub": "O AWS Security Hub reúne achados. Ele não aplica políticas de proteção às contas.",
-      "firewall-manager": "O AWS Firewall Manager permite definir a proteção uma vez e aplicá-la às contas e aos recursos da organização em seu escopo, inclusive os adicionados depois.",
+      "firewall-manager": "O AWS Firewall Manager permite definir a proteção uma vez e aplicá-la às contas e aos recursos da organização em seu escopo, inclusive os adicionados depois. A AWS apresenta o AWS Network Security Manager como sucessor dele para políticas de WAF e Shield Advanced. O Firewall Manager continua operando até a migração ficar disponível e é o serviço citado no guia do CLF-C02.",
       "trusted-advisor": "O AWS Trusted Advisor recomenda boas práticas. Ele não aplica políticas de proteção às contas.",
     }),
   },
@@ -114,7 +114,7 @@ const slots = [
       shield: "O AWS Shield é um controle de proteção. Ele não avalia se a conta segue boas práticas.",
       guardduty: "O Amazon GuardDuty detecta atividade suspeita. Ele não avalia a configuração da conta.",
       inspector: "O Amazon Inspector avalia vulnerabilidades de software em recursos. Ele não avalia a postura geral da conta.",
-      "security-hub": "O AWS Security Hub verifica controles de segurança contra padrões e boas práticas e gera achados de controle. Esta é uma resposta válida, junto com o AWS Trusted Advisor.",
+      "security-hub": "O AWS Security Hub CSPM, que envia seus achados ao AWS Security Hub, verifica controles de segurança contra padrões e boas práticas. Esta é uma resposta válida, junto com o AWS Trusted Advisor.",
       "firewall-manager": "O AWS Firewall Manager é um controle de administração de políticas. Ele não avalia a postura da conta.",
       "trusted-advisor": "O AWS Trusted Advisor inspeciona o ambiente e recomenda ações, inclusive de segurança. A amplitude das verificações depende do plano de suporte. Esta é uma resposta válida, junto com o AWS Security Hub.",
     }),
@@ -140,8 +140,8 @@ export const securityCenter = {
     "Dois serviços podem receber o achado de um terceiro sem fazer o trabalho dele. Pergunte quem gera o achado e quem apenas o reúne.",
   ],
   explanations: [
-    ["Proteção, detecção, avaliação e consolidação", "O AWS WAF e o AWS Shield previnem. O Amazon GuardDuty detecta atividade suspeita. O Amazon Inspector avalia vulnerabilidades em recursos compatíveis. O AWS Security Hub reúne achados e verifica controles. O AWS Firewall Manager administra políticas entre contas. O AWS Trusted Advisor recomenda boas práticas."],
-    ["Mais de uma resposta válida", "Em R7, o AWS Trusted Advisor e o AWS Security Hub atendem, com enfoques diferentes: recomendações por categoria e controles de padrões de segurança."],
+    ["Proteção, detecção, avaliação e consolidação", "O AWS WAF e o AWS Shield previnem. O Amazon GuardDuty detecta atividade suspeita. O Amazon Inspector avalia vulnerabilidades em recursos compatíveis. O AWS Security Hub reúne e prioriza achados, e o Security Hub CSPM verifica controles. O AWS Firewall Manager administra políticas entre contas. O AWS Trusted Advisor recomenda boas práticas."],
+    ["Mais de uma resposta válida", "Em R7, o AWS Trusted Advisor e o AWS Security Hub CSPM atendem, com enfoques diferentes: recomendações por categoria e controles de padrões de segurança."],
   ],
   references: [
     ["Guia CLF-C02 · domínio 2", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain2.html"],

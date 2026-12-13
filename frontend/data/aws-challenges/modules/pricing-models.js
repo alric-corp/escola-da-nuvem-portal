@@ -112,7 +112,7 @@ const slotSpecs = [
       spot: "Spot não garante capacidade e pode ser interrompido. Não serve a um evento que exige instâncias garantidas.",
       "dedicated-hosts": "Dedicated Hosts dedicam um servidor físico, cobrado por host. A necessidade aqui é de capacidade, não de servidor dedicado.",
       "dedicated-instances": "Dedicated Instances isolam o hardware. Isolamento não é garantia de capacidade.",
-      "capacity-reservations": "Capacity Reservation reserva capacidade numa Zona de Disponibilidade, sem prazo mínimo e pode ser cancelada. É cobrada enquanto existir, usada ou não, no preço On-Demand.",
+      "capacity-reservations": "Capacity Reservation reserva capacidade numa Zona de Disponibilidade. A reserva de uso imediato não tem prazo mínimo e pode ser cancelada; a reserva com data futura exige um período de compromisso. É cobrada enquanto existir, usada ou não, no preço On-Demand.",
     },
   },
   {
@@ -205,7 +205,6 @@ export const pricingModels = {
     ["Escopo", "Só modelos de compra de computação do Amazon EC2 (On-Demand, Savings Plans, Reserved Instances, Spot, Dedicated Hosts, Dedicated Instances e Capacity Reservations). Não é recomendação de contratação."],
     ["Valores didáticos", "Os valores abaixo são fictícios, em unidades didáticas (UD), e não são preços da AWS. Preços reais variam por Região, instância e sistema operacional. Consulte a página oficial de preços."],
     ["Fatura fictícia", "Premissas iguais para os três cenários: 730 horas no mês, 1 instância, um volume do EBS de 50 UD e transferência de saída de 40 UD. Computação por hora: On-Demand 1,00 UD, compromisso de 1 ano 0,65 UD e Spot 0,35 UD, com interrupção possível."],
-    ["Resultado da fatura", "On-Demand: 730 + 90 = 820 UD. Compromisso: 474,5 + 90 = 564,5 UD. Spot: 255,5 + 90 = 345,5 UD. O EBS e a transferência (90 UD) são iguais nos três e não mudam com o modelo de compra."],
     ["Compromisso e capacidade", "Economia potencial, compromisso e garantia de capacidade são coisas diferentes. Savings Plans e Reserved Instances regionais dão desconto, não reservam capacidade. Capacity Reservations reservam capacidade sem desconto próprio."],
   ],
   layout: { kind: "cards", choiceLabel: "Escolher opção", reuseNote: "Uma opção pode ser usada em mais de uma posição.", title: "Associe cada carga ao modelo de compra e cada item ao tipo de cobrança", paletteTitle: "Modelos de compra e tipos de cobrança" },
@@ -218,9 +217,10 @@ export const pricingModels = {
     "Na fatura, separe o preço de computação do armazenamento e da transferência de dados.",
   ],
   explanations: [
-    ["Desconto, compromisso e capacidade", "Savings Plans e Reserved Instances trocam compromisso por desconto. Savings Plans não reservam capacidade. A RI zonal reserva, a regional não. Capacity Reservations reservam capacidade sem prazo mínimo e são cobradas, usadas ou não."],
+    ["Desconto, compromisso e capacidade", "Savings Plans e Reserved Instances trocam compromisso por desconto. Savings Plans não reservam capacidade. A RI zonal reserva, a regional não. Capacity Reservations de uso imediato reservam capacidade sem prazo mínimo e são cobradas, usadas ou não. A reserva com data futura exige um período de compromisso."],
     ["Spot e interrupção", "Spot usa capacidade ociosa e a AWS pode interromper a instância. O aviso de dois minutos é emitido em regime de melhor esforço e pode não chegar, então a carga precisa tolerar a interrupção mesmo sem aviso. Os outros modelos não são retomados para reaproveitar capacidade, mas nenhum garante continuidade: uma instância pode ser aposentada por falha irreparável do hardware."],
     ["Hardware dedicado", "Dedicated Instances isolam o hardware do cliente. Dedicated Hosts dão o servidor físico inteiro, com visibilidade de soquetes e núcleos para licenças atreladas ao hardware."],
+    ["Resultado da fatura fictícia", "On-Demand: 730 + 90 = 820 UD. Compromisso: 474,5 + 90 = 564,5 UD. Spot: 255,5 + 90 = 345,5 UD. O EBS e a transferência (90 UD) são iguais nos três e não mudam com o modelo de compra."],
     ["Fora do preço de computação", "Armazenamento (como o EBS) e transferência de dados são cobrados à parte. Saída para a internet e tráfego entre Zonas de Disponibilidade geram cobrança. Nem toda transferência interna é gratuita."],
   ],
   references: [
@@ -231,6 +231,7 @@ export const pricingModels = {
     ["Preços de Dedicated Instances", "https://aws.amazon.com/ec2/pricing/dedicated-instances/"],
     ["Amazon EC2 Dedicated Hosts", "https://aws.amazon.com/ec2/dedicated-hosts/"],
     ["Capacity Reservations do Amazon EC2", "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html"],
+    ["Conceitos de Capacity Reservations", "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/cr-concepts.html"],
     ["Preços do Amazon EBS", "https://aws.amazon.com/ebs/pricing/"],
   ],
 };

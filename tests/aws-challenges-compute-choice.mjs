@@ -100,8 +100,13 @@ test("as referências são oficiais, únicas e datadas", () => {
   assert.equal(computeChoice.factsCheckedAt, "2026-12-11");
 });
 
-test("OP 5: a distribuição explicita alvos saudáveis e verificações de saúde", () => {
+test("OP 5 e OP 2: a distribuição explicita alvos saudáveis e verificações de integridade, e as instâncias são autogerenciadas", () => {
   const slot = computeChoice.slots.find(({ id }) => id === "balanceamento");
   assert.match(slot.description, /saudável/);
-  assert.match(computeChoice.requirements.R6.text, /verificações de saúde/);
+  assert.match(computeChoice.requirements.R6.text, /verificações de integridade/);
+  assert.match(computeChoice.assumptions.map(([, text]) => text).join(" "), /ECS Managed Instances e EKS Auto Mode/);
+  for (const id of ["legado", "evento", "capacidade"]) {
+    const slot = computeChoice.slots.find((item) => item.id === id);
+    assert.doesNotMatch(slot.wrongRole, /não executa|não fornece capacidade/, id);
+  }
 });

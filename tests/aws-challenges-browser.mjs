@@ -10,6 +10,7 @@ import { storageCosts as storage } from "../frontend/data/aws-challenges/storage
 import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
+import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
@@ -722,32 +723,10 @@ for (const scheme of ["light", "dark"]) {
   });
 }
 
-// OP 5 (#138, 7665416697) e OP 4 (#152, 7665429796): a 320 px com texto a 200%, nenhuma palavra visível depende de
-// quebra no meio. Sem a quebra de emergência, cada palavra precisa caber na linha do seu bloco: no enunciado, com a
-// lista aberta e no retorno. Também confere o substantivo próprio do rótulo vazio nos desafios novos e o V1 preservado.
-const unbrokenWords = (page) => page.evaluate(() => {
-  const style = document.createElement("style");
-  style.textContent = ".aws-challenge-detail, .aws-challenge-detail * { overflow-wrap: normal !important; word-break: normal !important; }";
-  document.head.append(style);
-  const root = document.querySelector("[data-challenge-root]");
-  const overflow = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-    const host = text.parentElement;
-    if (!host || host.closest("[hidden], .sr-only, option, select, .aws-challenge-facts") || host.closest("details:not([open]) > :not(summary)")) continue;
-    let block = host;
-    while (block && getComputedStyle(block).display === "inline") block = block.parentElement;
-    const limit = block.getBoundingClientRect().right;
-    for (const word of text.data.matchAll(/\S{5,}/g)) {
-      const range = document.createRange();
-      range.setStart(text, word.index);
-      range.setEnd(text, word.index + word[0].length);
-      if ([...range.getClientRects()].some((rect) => rect.right > limit + 1)) overflow.push(word[0]);
-    }
-  }
-  style.remove();
-  return overflow;
-});
+// OP 5 (#138, 7665416697 e 7667553352) e OP 4 (#152, 7665429796): a 320 px com texto a 200%, nenhuma palavra visível é
+// partida no meio. A medida usa o CSS efetivo, por Range caractere a caractere, sem trocar regras da página: uma palavra
+// pode mudar de linha só depois de um hífen do texto ou num ponto que o hifenizador do navegador aceita para ela.
+const unbrokenWords = (page) => page.locator("[data-challenge-root]").evaluate(brokenWords);
 
 for (const scheme of ["light", "dark"]) {
   test(`a 320 px com texto a 200%, nenhuma palavra dos onze desafios é partida no meio (${scheme})`, async (t) => {

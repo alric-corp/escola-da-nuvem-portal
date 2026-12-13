@@ -29,7 +29,7 @@ const matrix = {
   web: ["R2", "", "R2", p, p, p, p, p, p, p, p],
   dados: ["R3", "R3", "", p, p, p, p, p, p, p, p],
   internet: [p, p, p, "R4", "", "R4", p, p, p, "R4", p],
-  saida: [p, p, p, "R5 R6", "R5 R6", "", p, p, p, "R5 R6", "R5 R6"],
+  saida: [p, p, p, "R5 R6", "R5 R6", "", p, p, p, "R5", "R5"],
   rotas: [p, p, p, "", p, p, "R7", "R7", "R7", p, p],
   dns: [p, p, p, "R8", "R8", "R8", p, p, "", p, p],
   sg: [p, p, p, p, p, p, "", "R9", p, p, p],

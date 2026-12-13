@@ -75,7 +75,9 @@ test("o texto não trata orçamento como limite rígido, não promete economia e
   assert.match(body, /não bloqueia/);
   assert.doesNotMatch(body, /garant(e|ia|ido)\b(?! economia)|\d{12}|US\$|R\$|\bfatura real\b/i);
   assert.match(definition.assumptions.map(([, text]) => text).join(" "), /Nenhuma ferramenta garante economia/);
-  assert.match(definition.assumptions.map(([, text]) => text).join(" "), /CUR 2\.0/);
+  // OP 5: a associação relatório–ferramenta saiu das premissas e foi para o retorno.
+  assert.doesNotMatch(definition.assumptions.map(([, text]) => text).join(" "), /CUR 2\.0|Data Exports/);
+  assert.match(definition.explanations.map(([, text]) => text).join(" "), /CUR 2\.0\) é criado no AWS Data Exports/);
 });
 
 test("fontes oficiais e data da conferência", () => {
@@ -89,4 +91,13 @@ test("OP 5: a tag sozinha não conta como análise por equipe", () => {
   const tags = financialManagement.options.find(({ id }) => id === "cost-allocation-tags");
   assert.equal(evaluateChallengeChoice(definition, slot, tags).ok, false);
   assert.match(tags.facts.what, /não analisam o custo/);
+});
+
+test("OP 5: Cost Explorer e Data Exports passam em equipes com retornos próprios, e a análise posterior é premissa", () => {
+  const slot = definition.slots.find(({ id }) => id === "equipes");
+  const detail = (id) => evaluateChallengeChoice(definition, slot, definition.options.find((option) => option.id === id)).rows[0].detail;
+  assert.notEqual(detail("cost-explorer"), detail("data-exports"));
+  assert.match(detail("cost-explorer"), /direto no console/);
+  assert.match(detail("data-exports"), /não agrega: a soma por equipe acontece numa consulta posterior/);
+  assert.match(definition.assumptions.map(([, text]) => text).join(" "), /consulta posterior sobre dados exportados/);
 });

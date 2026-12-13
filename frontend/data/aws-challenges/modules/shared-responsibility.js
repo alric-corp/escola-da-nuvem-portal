@@ -67,7 +67,7 @@ const tasks = [
   },
   {
     id: "rds-manutencao", code: "T05", service: "Amazon RDS", title: "Executar a manutenção do motor",
-    description: "Aplicar na instância as correções do motor de banco de dados dentro da janela de manutenção que a equipe já configurou.",
+    description: "Aplicar na instância as correções do motor de banco de dados dentro da janela de manutenção que a equipe já configurou, com a atualização automática de versão secundária ativada.",
     layer: "manutenção do motor de banco de dados", accepted: ["aws"],
     why: {
       aws: "A AWS executa a manutenção do motor dentro da janela que a equipe já configurou (T06). Aqui o foco é quem executa.",
@@ -138,10 +138,10 @@ const tasks = [
   {
     id: "s3-criptografia", code: "T12", service: "Amazon S3", title: "Criptografar os objetos em repouso",
     description: "Garantir que os objetos fiquem criptografados em repouso e escolher a chave quando houver um requisito próprio.",
-    layer: "criptografia em repouso e chaves", accepted: ["compartilhada"],
+    layer: "criptografia em repouso e chaves", accepted: ["cliente", "compartilhada"],
     why: {
       aws: "Falta a parte do cliente. Partes: AWS aplica criptografia de base aos objetos novos e opera o serviço. Cliente decide se mantém a chave padrão ou escolhe outra para cumprir um requisito próprio.",
-      cliente: "Falta a parte da AWS. Partes: AWS aplica criptografia de base aos objetos novos e opera o serviço. Cliente decide se mantém a chave padrão ou escolhe outra para cumprir um requisito próprio.",
+      cliente: "Também válida: a documentação do S3 põe a criptografia entre as responsabilidades do cliente. Parte do cliente: escolhe o tipo e a chave. Parte da AWS: aplica SSE-S3 a todo objeto novo, uma camada de base que não pode ser desativada.",
       compartilhada: "Compartilhada, com divisão concreta. Parte da AWS: aplica por padrão criptografia de base aos objetos novos e opera o serviço. Parte do cliente: decide se mantém a chave padrão ou escolhe outra, conforme seus requisitos.",
     },
   },
@@ -169,7 +169,7 @@ export const sharedResponsibility = {
     ["Segurança da nuvem e na nuvem", "A AWS responde pela segurança da nuvem: a infraestrutura que executa os serviços. O cliente responde pela segurança na nuvem: o que escolhe, instala, configura e armazena, na medida em que o serviço expõe."],
     ["Camada da tarefa", "Cada tarefa cita a camada. A resposta considera quem responde pela segurança dessa camada, não quem digita o comando."],
     ["Compartilhada", "Compartilhada significa uma divisão concreta: AWS e cliente agem em camadas diferentes da mesma tarefa. Não significa que os dois fazem a mesma coisa. A divisão é mostrada na correção."],
-    ["Serviços", "EC2: instâncias comuns com sistema operacional escolhido pela equipe. RDS: instância padrão, não RDS Custom. Lambda: pacote .zip com runtime gerenciada no modo de atualização automático, sem imagem de contêiner. S3: bucket de uso geral, com a criptografia de base aplicada pela AWS aos objetos novos."],
+    ["Serviços", "EC2: instâncias comuns com sistema operacional escolhido pela equipe. RDS: instância padrão, não RDS Custom. Lambda: pacote .zip com runtime gerenciada suportada (não descontinuada), no modo de atualização automático, sem imagem de contêiner. S3: bucket de uso geral, com a criptografia de base aplicada pela AWS aos objetos novos."],
     ["Escopo", "É uma simulação conceitual do CLF-C02. Não é auditoria, teste de segurança nem implementação real."],
   ],
   layout: {

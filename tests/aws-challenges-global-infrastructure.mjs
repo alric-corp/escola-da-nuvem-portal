@@ -54,7 +54,7 @@ test("a matriz requisito × escolha mostra o requisito que cada carta não atend
   assert.deepEqual(challengeMatrix(definition), {
     entrega: roles(0, ["", "R1", "R1", "R1", ""], 11),
     aplicacao: roles(5, ["R2", "", "R3", "R2"], 7),
-    banco: roles(9, ["", "R2", "R4", "R3 R4"], 3),
+    banco: roles(9, ["", "R2", "R4", "R3"], 3),
     regiao: roles(13, ["", "R3 R4", "R3"], 0),
   });
   assert.deepEqual(challengeSolutions(definition), {

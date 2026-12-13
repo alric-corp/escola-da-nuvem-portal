@@ -89,3 +89,10 @@ test("sem policy, comando, ARN, id de conta ou credencial, e só fontes oficiais
   assert.ok(definition.references.every(([, url]) => /^https:\/\/docs\.aws\.amazon\.com\//.test(url)));
   assert.ok(definition.references.some(([, url]) => url.includes("cloud-practitioner-02-domain2")));
 });
+
+test("OP 2: R6 pede rotação automática, o Parameter Store falha só por ela e o escopo exige o AWS Organizations", () => {
+  const slot = definition.slots.find(({ id }) => id === "segredo");
+  assert.match(definition.requirements.R6.text, /rotação automática/);
+  assert.match(slot.assessments["parameter-store"].explanation, /não faz rotação de credenciais/);
+  assert.match(definition.assumptions.map(([, text]) => text).join(" "), /organização do AWS Organizations/);
+});

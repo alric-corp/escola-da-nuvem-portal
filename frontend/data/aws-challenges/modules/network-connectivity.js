@@ -69,11 +69,11 @@ const slots = [
   {
     id: "saida", title: "Saída sem IP público", description: "A carga de relatórios, em sub-rede privada, baixa atualizações na internet.", requirements: ["R5", "R6"],
     assessments: {
-      "nat-gateway": { fails: [], explanation: "O NAT Gateway traduz o endereço da carga, que continua privado. As conexões partem de dentro da VPC e os serviços externos não iniciam conexão com a carga. O NAT público fica em sub-rede pública e as rotas da sub-rede privada apontam para ele." },
+      "nat-gateway": { fails: [], explanation: "O NAT Gateway traduz o endereço da carga, que continua privado. As conexões partem de dentro da VPC e os serviços externos não iniciam conexão com a carga. As rotas da sub-rede privada apontam para o NAT público, que no modo zonal fica em uma sub-rede pública e no modo regional dispensa essa sub-rede." },
       "internet-gateway": { fails: ["R5", "R6"], explanation: "Para IPv4, o Internet Gateway só atende recursos com endereço público ou Elastic IP, e aceita tráfego nos dois sentidos. Ele serve à exposição pública, não à saída sem endereço público." },
       "route-table": { fails: ["R5", "R6"], explanation: "A rota indica o alvo. Sem um NAT Gateway como alvo, não há tradução de endereço para a carga privada sair." },
-      "site-to-site-vpn": { fails: ["R5", "R6"], explanation: "A VPN leva o tráfego ao escritório. Ela não é um caminho de saída para a internet pública." },
-      "direct-connect": { fails: ["R5", "R6"], explanation: "O Direct Connect liga a rede do escritório à AWS. Ele não dá acesso de saída à internet para uma sub-rede privada." },
+      "site-to-site-vpn": { fails: ["R5"], explanation: "A VPN liga a VPC à rede do escritório, não à internet. Ela não é um caminho de saída para a internet pública." },
+      "direct-connect": { fails: ["R5"], explanation: "O Direct Connect liga a rede do escritório à AWS, não à internet. Ele não dá acesso de saída à internet para uma sub-rede privada." },
     },
     wrongRole: "Esse componente não oferece saída para a internet com endereço privado.",
   },
@@ -90,7 +90,7 @@ const slots = [
   {
     id: "dns", title: "Nome da loja", description: "Os clientes digitam um nome. Alguém precisa traduzi-lo em endereço.", requirements: ["R8"],
     assessments: {
-      "route-53": { fails: [], explanation: "O Route 53 é um serviço de DNS. Ele responde com o endereço do recurso e pode usar política de roteamento e verificação de saúde. O tráfego da aplicação segue depois pela rede." },
+      "route-53": { fails: [], explanation: "O Route 53 é um serviço de DNS. Ele responde com o endereço do recurso e pode usar política de roteamento e verificação de integridade. O tráfego da aplicação segue depois pela rede." },
       "route-table": { fails: ["R8"], explanation: "A tabela de rotas trata endereços IP. Ela não traduz nomes de domínio." },
       "internet-gateway": { fails: ["R8"], explanation: "O Internet Gateway entrega o tráfego, mas não traduz nomes em endereços." },
       "nat-gateway": { fails: ["R8"], explanation: "O NAT Gateway traduz endereços IP de conexões. Ele não resolve nomes de domínio." },
