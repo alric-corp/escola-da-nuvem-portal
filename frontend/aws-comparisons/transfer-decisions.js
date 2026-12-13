@@ -56,8 +56,10 @@ const verdicts = {
     "Não atende ao requisito."],
 };
 const practiceAnchor = (index) => `aws-library-compare-practice-${index + 1}`;
-// Nomes de serviço e de recurso ficam em inglês e não são hifenizados (regra de .aws-decisions [lang="en"]).
-const optionName = ({ label, ref, feature }) => ref[0] === "service" || feature ? `<span lang="en">${e(label)}</span>` : `<span>${e(label)}</span>`;
+// Nomes de serviço e de recurso ficam em inglês e não são hifenizados (regra de .aws-decisions [lang="en"]). Um nome longo
+// em português pode trazer `practiceLabel`, com hífen opcional (U+00AD), só para caber a 320 px com texto a 200%.
+const optionName = ({ label, practiceLabel, ref, feature }) => ref[0] === "service" || feature
+  ? `<span lang="en">${e(label)}</span>` : `<span>${e(practiceLabel ?? label)}</span>`;
 
 // Cada opção é um <details> nativo: a justificativa fica recolhida até a escolha e abre sem depender de script.
 // O name deixa uma opção aberta por situação. "Próxima situação" usa o vínculo de seção da Biblioteca, que também
