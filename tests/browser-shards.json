@@ -63,7 +63,8 @@
     "tests/aws-animations-browser.mjs": 90.4,
     "tests/adaptive-ui-browser.mjs": 15.0,
     "tests/recovery-journey-browser.mjs": 4.0,
-    "tests/recovery-prescription-browser.mjs": 5.0
+    "tests/recovery-prescription-browser.mjs": 5.0,
+    "tests/study-confirmation-journey-browser.mjs": 5.0
   },
   "shards": [
     [
@@ -88,7 +89,8 @@
       "tests/session-reliability-browser.mjs",
       "tests/shell-a11y-browser.mjs",
       "tests/student-history-browser.mjs",
-      "tests/study-journey-browser.mjs"
+      "tests/study-journey-browser.mjs",
+      "tests/study-confirmation-journey-browser.mjs"
     ],
     [
       "tests/admin-feedback-page-browser.mjs",
