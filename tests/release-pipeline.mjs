@@ -113,7 +113,7 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   assert.doesNotMatch(read(".github/workflows/ci.yml"), /secrets\.|id-token|configure-aws-credentials|pull_request_target/);
 });
 
-test("CI: Chromium tem instalação separada e limitada antes das suítes, sem ocultar falhas", () => {
+test("CI: Chromium vem da imagem oficial do Playwright da versão do lock, fixada por digest, sem apt na preparação", () => {
   const ci = yaml(".github/workflows/ci.yml");
   assert.deepEqual(Object.fromEntries(Object.entries(ci.jobs).map(([id, job]) => [id, job.name])), {
     classify: "CI: classificação da mudança",
@@ -132,32 +132,48 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
   // A validação documental não instala nem executa Chromium, Playwright, Moto, Terraform ou npm.
   const docsRuns = ci.jobs.docs.steps.map((step) => `${step.uses || ""} ${step.run || ""}`).join("\n");
   assert.doesNotMatch(docsRuns, /playwright|npm |pip install|setup-python|setup-node|setup-terraform|unittest|mutations/);
-  const installs = [
-    { name: "Instala dependências do sistema para Chromium", "timeout-minutes": 5, run: "npx playwright install-deps chromium" },
-    { name: "Baixa o Chromium do Playwright", "timeout-minutes": 5, run: "npx playwright install chromium" },
-  ];
+  // Chromium e dependências do sistema vêm da imagem oficial do Playwright, com a tag da versão do package-lock.json e o
+  // digest fixado. Nenhum job executa apt, install-deps nem baixa o navegador (F2, #215: 403 do apt da Microsoft e espelho
+  // do Ubuntu a 45 kB/s em 14/12/2026). O contêiner roda com o usuário do runner, dono do workspace montado.
+  const lock = JSON.parse(read("package-lock.json"));
+  const playwrightVersion = lock.packages["node_modules/playwright"].version;
+  assert.equal(lock.packages["node_modules/playwright-core"].version, playwrightVersion, "playwright e playwright-core na mesma versão");
+  assert.equal(JSON.parse(read("package.json")).devDependencies.playwright, playwrightVersion, "versão exata, sem faixa");
+  const image = new RegExp(`^mcr\\.microsoft\\.com/playwright:v${playwrightVersion.replaceAll(".", "\\.")}-noble@sha256:[0-9a-f]{64}$`);
+  assert.doesNotMatch(read(".github/workflows/ci.yml"), /AllowInsecure|AllowUnauthenticated|allow-unauthenticated|trusted=yes|Check-Valid-Until/);
+  const jobTimeouts = { "frontend-unit": 35, "frontend-browser": 40, "frontend-release-mutations": 40 };
+  const images = new Set();
   for (const key of ["frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
     const job = ci.jobs[key];
     assert.equal(job["runs-on"], "ubuntu-24.04", `${key}: as suítes visuais usam o Ubuntu 24.04`);
-    assert.ok(job["timeout-minutes"] <= 25, `${key}: o tempo vem da paralelização, não de um timeout maior`);
+    assert.equal(job["timeout-minutes"], jobTimeouts[key], `${key}: orçamento finito e explícito do job`);
+    assert.deepEqual(Object.keys(job.container).sort(), ["image", "options", "volumes"], key);
+    assert.deepEqual(job.container.volumes, ["/usr/share/fonts:/usr/share/fonts/runner:ro"], `${key}: só as fontes do runner, só leitura`);
+    assert.match(job.container.image, image, `${key}: imagem do Playwright ${playwrightVersion}, a do package-lock, fixada por digest`);
+    assert.equal(job.container.options, "--user 1001", `${key}: usuário do runner, não root`);
+    images.add(job.container.image);
     assert.equal(job.steps.find((step) => usesOf(step) === "actions/setup-node").with["node-version"], "22");
-    const found = job.steps.filter((step) => /npx playwright install/.test(step.run || ""));
-    assert.deepEqual(found, installs, key);
-    const index = (step) => job.steps.indexOf(step);
+    assert.equal(job.steps.find((step) => usesOf(step) === "actions/setup-python").with["python-version"], "3.12");
+    const runs = job.steps.map((step) => step.run || "").join("\n");
+    assert.doesNotMatch(runs, /\bapt(-get)?\b|install-deps|playwright install|sources\.list|sudo/, `${key}: sem apt nem download do navegador`);
+    // Sem condições nem dispensa nas etapas depois do npm ci: o GitHub só avança após sucesso.
     const npm = job.steps.findIndex((step) => step.run === "npm ci");
-    assert.ok(npm >= 0 && npm < index(found[0]) && index(found[0]) + 1 === index(found[1]), key);
-    // Sem condições nem dispensa nas etapas depois da instalação: o GitHub só avança após sucesso.
-    for (const step of job.steps.slice(index(found[0]))) {
+    assert.ok(npm >= 0, key);
+    for (const step of job.steps.slice(npm)) {
       assert.equal(step.if, undefined, `${key}: ${step.name || step.run || step.uses}`);
       assert.equal(step["continue-on-error"], undefined, `${key}: ${step.name || step.run || step.uses}`);
     }
   }
+  assert.equal(images.size, 1, "a mesma imagem nos três jobs");
   const unit = ci.jobs["frontend-unit"].steps;
   const runs = (steps) => steps.map((step) => step.run);
   for (const command of ["npm test", "python3 scripts/ci/browser_shards.py check", "python3 tests/contracts/stale_mutations.py",
     "python3 tests/contracts/lifecycle_mutations.py", "npm run openapi:check"])
     assert.equal(runs(unit).filter((run) => run === command).length, 1, command);
-  assert.ok(unit.findIndex((step) => step.run === "npm test") < unit.findIndex((step) => step.run === "npx playwright install-deps chromium"));
+  const unitTestIndex = unit.findIndex((step) => step.run === "npm test");
+  const pythonIndex = unit.findIndex((step) => usesOf(step) === "actions/setup-python");
+  assert.ok(unitTestIndex >= 0 && pythonIndex >= 0 && pythonIndex < unit.findIndex((step) => step.run === "python3 scripts/ci/browser_shards.py check"),
+    "a imagem não traz Python: o setup-python antecede os scripts Python do job");
   const browser = ci.jobs["frontend-browser"].steps;
   const build = browser.findIndex((step) => step.run === "npm run build --silent");
   const shard = browser.findIndex((step) => step.run === "python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}");
@@ -504,7 +520,7 @@ test("CI roda as suítes da pipeline: histórico completo, mutações da release
   const node = ci.jobs["frontend-release-mutations"].steps;
   const mutations = node.findIndex((s) => s.run === "python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3");
   assert.ok(mutations > node.findIndex((s) => usesOf(s) === "actions/setup-python"));
-  assert.ok(mutations > node.findIndex((s) => /playwright install/.test(s.run || "")));
+  assert.match(ci.jobs["frontend-release-mutations"].container?.image || "", /^mcr\.microsoft\.com\/playwright:/, "Chromium vem da imagem do job");
   const bootstrap = ci.jobs["bootstrap-tests"];
   assert.equal(bootstrap.defaults.run["working-directory"], "infra/cicd-bootstrap");
   assert.deepEqual(bootstrap.steps.filter((s) => s.run).map((s) => s.run),

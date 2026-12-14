@@ -10,10 +10,11 @@ const words = (text) => text.trim().split(/\s+/).length;
 const scenarios = deck.cards.filter(({ type }) => type === "cenario");
 
 test("o catálogo preserva IDs e versões editoriais da baseline", () => {
-  // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a. Nenhum cartão novo, removido ou com versão alterada.
+  // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a mais o cartão obrigatório da comparação do O5 (#203).
+  // Nenhum outro cartão novo, removido ou com versão alterada.
   const fingerprint = createHash("sha256").update(deck.cards.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex");
-  assert.equal(fingerprint, "d5bee92f7838f4d7d19abe96cee93e3369719f89d9e459e839dc8c80fe04f704");
-  assert.equal(deck.cards.length, 231);
+  assert.equal(fingerprint, "b5e47af0bc1f5ad3181ac651e4a7a36438e34fe02afcc7cdcbcd31f5db1ed1df");
+  assert.equal(deck.cards.length, 232);
 });
 
 const strip = (name) => name.replace(/^(aws|amazon)\s+/iu, "");
@@ -175,7 +176,7 @@ test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", ()
 test("a cobertura por domínio documentada coincide com o baralho", () => {
   const doc = readFileSync(new URL("../docs/flashcards-clf-c02.md", import.meta.url), "utf8");
   const counts = Object.fromEntries(["1", "2", "3", "4"].map((domain) => [domain, deck.cards.filter((card) => card.domain === domain).length]));
-  assert.deepEqual(counts, { 1: 27, 2: 50, 3: 130, 4: 24 });
+  assert.deepEqual(counts, { 1: 28, 2: 50, 3: 130, 4: 24 });
   assert.match(doc, new RegExp(`\\*\\*${deck.cards.length} cartões\\*\\*`, "u"));
   for (const [name, domain] of [["Conceitos da nuvem", "1"], ["Segurança e conformidade", "2"], ["Tecnologia e serviços da nuvem", "3"], ["Cobrança, preços e suporte", "4"]])
     assert.match(doc, new RegExp(`\\| ${name} \\| ${counts[domain]} \\|`, "u"));

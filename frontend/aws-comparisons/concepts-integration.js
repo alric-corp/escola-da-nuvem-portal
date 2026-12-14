@@ -328,7 +328,7 @@ export default [
         values: [
           "Como restaurar a carga ou redirecionar o atendimento quando o ambiente principal é afetado?",
           "A retomada segue o RTO. O ponto aceitável de restauração dos dados segue o RPO.",
-          "Usar backup e restauração, ambiente mínimo, espera aquecida ou múltiplos locais ativos, conforme os objetivos.",
+          "Usar uma estratégia definida, como backup e restauração, pilot light, warm standby ou multi-site active/active, conforme os objetivos.",
           "Ensaiar a recuperação, medir tempo e verificar a idade e a consistência dos dados restaurados.",
         ],
         when: "Prepare a retomada para incidentes de grande impacto, como perda regional, corrupção de dados ou comprometimento do ambiente.",
@@ -348,7 +348,7 @@ export default [
     sources: [
       ["Objetivos de disponibilidade e recuperação", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html"],
       ["Tolerância e isolamento de falhas", "https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/fault-tolerance-and-fault-isolation.html"],
-      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html"],
+      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
     ],
   },
   {
@@ -648,6 +648,91 @@ export default [
       ["Estratégias de migração e os 7 Rs", "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"],
       ["Migração de servidores com AWS Transform MGN", "https://aws.amazon.com/application-migration-service/"],
       ["Amazon RDS para PostgreSQL", "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html"],
+    ],
+  },
+  // O5 (#188, especificação v2 da Claude Code OP 3), integrado pela O1 (#189). A prática segue as quatro situações da
+  // especificação. Na quarta, as duas escolhas atendem, cada uma com a sua justificativa.
+  {
+    id: "capacidade-propria-sob-demanda",
+    category: "conceitos",
+    title: "Capacidade própria × capacidade sob demanda",
+    description: "Compare comprar servidores para o pico com obter e liberar capacidade conforme o uso.",
+    objective: "Reconhecer como o custo se comporta, onde surge a ociosidade e quem opera a infraestrutura física em cada modelo, sem supor que a nuvem sempre sai mais barata.",
+    reviewedAt: "2026-12-13",
+    relatedRefs: [["fundamental", "economia-da-nuvem"]],
+    dimensions: ["Quando o gasto acontece", "Comportamento do custo", "Como a capacidade aumenta", "Pico e ociosidade", "Quem opera a infraestrutura física"],
+    participants: [
+      {
+        id: "capacidade-propria", label: "Capacidade própria", ref: ["fundamental", "economia-da-nuvem"],
+        values: [
+          "Antes do uso, na compra de equipamento. Em geral, a organização registra como despesa de capital.",
+          "Boa parte não muda com o uso: equipamento, espaço e equipe.",
+          "Nova compra e instalação.",
+          "Dimensionada pela previsão do pico. Sobra fora dele e falta se a previsão errar.",
+          "A própria organização: instalações, energia, equipamento e renovação.",
+        ],
+        when: "Requisitos que exigem manter a carga nas instalações da empresa, ou demanda estável atendida por capacidade que já existe.",
+        limits: "Ampliar exige nova compra e instalação. Comprar para o pico gera ociosidade; comprar menos limita o atendimento.",
+        keywords: ["data center próprio", "investimento antecipado", "capacidade ociosa", "on-premises", "previsão de capacidade"],
+        scenario: {
+          situation: "Um contrato exige que o sistema de pesquisa e os dados fiquem nas instalações do laboratório.",
+          reason: "O requisito de local decide, e a própria organização opera os equipamentos e as instalações.",
+          clue: "A carga precisa ficar nas instalações da organização.",
+          whyNot: {
+            "sob-demanda": "Nesta comparação, a capacidade sob demanda roda nas Regiões da AWS. O contrato pede as instalações do laboratório.",
+          },
+        },
+      },
+      {
+        id: "sob-demanda", label: "Capacidade sob demanda", ref: ["fundamental", "beneficios-da-nuvem"],
+        values: [
+          "Durante o uso, em cobrança periódica. Em geral, a organização registra como despesa operacional.",
+          "Acompanha o consumo. O que continua provisionado continua sendo cobrado.",
+          "Provisionamento quando necessário, sem compra de equipamento.",
+          "Acompanha o pico e volta ao normal depois, quando a arquitetura escala e libera recursos.",
+          "A AWS opera instalações e equipamento. O cliente configura e opera o que provisiona.",
+        ],
+        when: "Demanda variável ou incerta, testes temporários e crescimento sem previsão segura.",
+        limits: "Não é automaticamente mais barata: ociosidade, transferência de dados e desenho ineficiente elevam o gasto. Para uso estável e contínuo, compromissos de uso podem reduzir o custo.",
+        keywords: ["pague pelo uso", "custo variável", "provisionamento rápido", "liberar capacidade", "sem compra antecipada"],
+        scenario: {
+          situation: "Uma bilheteria on-line vende quase tudo em três dias por ano e não quer pagar por servidores parados no resto do tempo.",
+          reason: "A capacidade extra existe só nos dias de pico e é liberada depois.",
+          clue: "Pico curto e capacidade parada no resto do tempo.",
+          whyNot: {
+            "capacidade-propria": "Comprar para os três dias deixa a capacidade parada no resto do ano, e equipamento, espaço e equipe continuam custando.",
+          },
+        },
+      },
+    ],
+    practice: ["sob-demanda", "capacidade-propria", {
+      id: "teste-curto",
+      answer: "sob-demanda",
+      situation: "Uma equipe vai validar um produto por duas semanas e ainda não sabe se haverá usuários.",
+      reason: "O ambiente é criado para o teste e liberado no fim.",
+      clue: "Teste temporário com demanda incerta.",
+      whyNot: {
+        "capacidade-propria": "Comprar equipamento para um teste curto e incerto antecipa o gasto e pode deixar capacidade sem uso.",
+      },
+    }, {
+      id: "carga-estavel",
+      answer: "capacidade-propria",
+      situation: "Uma carga estável roda o dia todo em servidores que a empresa já possui e que ainda atendem ao desempenho. A diretoria quer saber se migrar reduz o custo.",
+      reason: "Manter pode ser adequado enquanto o equipamento atende e o custo total for menor.",
+      clue: "Em carga estável com capacidade existente, quem decide é o custo total, não o modelo.",
+      alsoValid: {
+        "sob-demanda": "Pode reduzir custos de instalações e operação, mas não sai mais barata por si só. Compare o custo total no mesmo horizonte e avalie um compromisso de uso para a carga estável.",
+      },
+    }],
+    practicePremise: "Os dois lados atendem à mesma carga, com o mesmo nível de serviço. Capacidade sob demanda significa recursos nas Regiões da AWS, pagos conforme o uso. A natureza do gasto (de capital ou operacional) depende de como a organização o registra e não define se o custo é fixo ou variável. Os valores dos exemplos são ilustrativos, e não preços da AWS.",
+    analogy: {
+      comparison: "Ter capacidade própria é como comprar ônibus para o dia mais movimentado do ano. A capacidade sob demanda é como contratar viagens conforme os passageiros aparecem.",
+      limit: "Na nuvem, a cobrança segue o que continua provisionado. Esquecer recursos ligados equivale a manter a viagem contratada com o ônibus vazio.",
+    },
+    sources: [
+      ["Seis vantagens da computação em nuvem", "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"],
+      ["Caso de negócio, dimensionamento e licenças", "https://docs.aws.amazon.com/prescriptive-guidance/latest/application-portfolio-assessment-guide/directional-business-case.html"],
+      ["Pilar de otimização de custos", "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html"],
     ],
   },
 ];

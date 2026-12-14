@@ -74,6 +74,16 @@ const reset = (page) => page.getByRole("button", { name: "Reiniciar", exact: tru
 const list = (page, id) => page.locator(`[data-challenge-list="${id}"]`);
 const catalogUrl = (prefix) => prefix + new URLSearchParams({ biblioteca: challengeCatalogPath });
 const heading = (page, title) => page.getByRole("heading", { name: title, exact: true });
+// #164 fatia 2: as áreas da Biblioteca ficam só no menu contextual — barra lateral no desktop, gaveta no celular.
+const areaNames = ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"];
+async function libraryAreas(page, open = (toggle) => toggle.press("Enter")) {
+  const toggle = page.locator("#library-menu-toggle");
+  if (!(await toggle.isVisible())) return page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await open(toggle);
+  const dialog = page.getByRole("dialog", { name: "Menu da Biblioteca" });
+  await dialog.waitFor();
+  return dialog;
+}
 
 async function open(t, { width = 1440, height = 1050, touch = false, zoom = false, reducedMotion = "no-preference",
   scheme = "light", me, records = {} } = {}) {
@@ -590,34 +600,30 @@ test("aluno, instrutor e administrador encontram Desafios na navegação da Bibl
   ]) {
     const me = { userId: `fixture-${role}`, email: `${role}@example.test`, roles: [role] };
     const { page, prefix } = await open(t, { ...options, me });
-    const nav = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
-    const challenge = nav.getByRole("link", { name: "Desafios", exact: true });
     await page.goto(prefix + "biblioteca=clf-c02/categorias");
     await page.locator(".aws-library-category-card").first().waitFor();
     assert.equal(await page.locator(".aws-library-category-card").count(), 19, role);
     assert.equal(await page.locator('#aws-library-results [data-aws-discovery-ref^="s:"]').count(), 0, role);
     // #164: a barra lateral contextual da Biblioteca também leva ao catálogo de Desafios.
     assert.equal(await page.locator(".sidebar [data-library-items] a[data-aws-library-path=\"clf-c02/desafios\"]").count(), 1, role);
-    if (options.zoom) {
-      const areas = nav.getByText("Áreas", { exact: true });
-      assert.ok(await areas.isVisible());
-      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Desafios"], role);
-      await areas.press("Enter");
-      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"], role);
-      await areas.press("Enter");
-    } else {
-      assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"], role);
-    }
+    // A barra horizontal de áreas saiu da página: as cinco opções ficam só no menu contextual.
+    assert.equal(await page.locator(".aws-library-page nav a[data-aws-library-path$=\"/desafios\"]").count(), 0, role);
+    const nav = await libraryAreas(page, options.touch ? (toggle) => toggle.tap() : undefined);
+    const challenge = nav.getByRole("link", { name: "Desafios", exact: true });
+    assert.deepEqual((await nav.getByRole("link").allTextContents()).map((text) => text.trim()), areaNames, role);
+    // Na gaveta (celular), a lista pode rolar com texto ampliado: o link é levado à vista e precisa caber inteiro.
+    if (await page.locator("#library-navigation[open]").count()) await challenge.scrollIntoViewIfNeeded();
     assert.ok(await challenge.evaluate((element) => {
       const link = element.getBoundingClientRect();
-      const footer = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+      // A gaveta é modal e fica acima da barra inferior; fora dela, o link não pode ficar atrás da barra.
+      const footer = element.closest("dialog") ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
       return link.top >= 0 && link.bottom <= innerHeight - footer && link.right <= innerWidth;
     }), role);
     if (options.touch) await challenge.tap();
     else await challenge.press("Enter");
     await page.locator(".aws-challenge-catalog article").first().waitFor();
     assert.equal(await page.locator(".aws-challenge-catalog article").count(), total, role);
-    assert.equal(await challenge.getAttribute("aria-current"), "page");
+    assert.equal(await page.locator('[data-library-items] a[data-aws-library-path="clf-c02/desafios"]').getAttribute("aria-current"), "page", role);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role);
   }
 });
@@ -634,7 +640,7 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
     await task.locator("summary").click();
     assert.ok(await task.getByRole("link", { name: /Desafio de/ }).isVisible());
   }
-  await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
+  await (await libraryAreas(page)).getByRole("link", { name: "Desafios", exact: true }).click();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
   // #164: a barra lateral contextual tem exatamente um link de navegação explícita para Desafios.
@@ -675,20 +681,22 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   await page.waitForURL(/biblioteca=clf-c02%2Fdesafios%2Fdominio%2Ftecnologia-servicos$/);
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
   assert.ok(await page.locator("h1").evaluate((node) => node === document.activeElement));
-  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).count(), 1);
-  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(1\)$/ }).click();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
-  assert.match(await count.textContent(), /^1 desafio neste filtro\./);
+  // Segunda onda: a tarefa 3.6 tem os dois desafios de armazenamento, o V1 primeiro.
+  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).count(), 1);
+  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).click();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.match(await count.textContent(), /^2 desafios neste filtro\./);
   await page.locator(".aws-challenge-catalog-card h2", { hasText: storage.title }).waitFor();
+  await page.locator(".aws-challenge-catalog-card h2", { hasText: "Onde guardar os dados da loja?" }).waitFor();
   // Recarregar e voltar preservam o filtro.
   await page.reload();
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
   await page.goBack();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
-  // Domínio sem desafio: estado vazio com saída.
-  await filters.getByRole("link", { name: /^Conceitos da nuvem \(0\)$/ }).click();
+  // Tarefa sem desafio: estado vazio com saída.
+  await filters.getByRole("link", { name: /^Tarefa 3\.1 \(0\)$/ }).click();
   await page.getByText("Nenhum desafio publicado para este filtro ainda.").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), 0);
   assert.match(await count.textContent(), /^0 desafios neste filtro\./);
@@ -874,7 +882,7 @@ test("dicas dos desafios novos: pelo menu do catálogo com exame ativo, e retorn
   await other.evaluate((key) => localStorage.removeItem(key), key);
   // A página aberta (último desafio do registro, novo) mostra as dicas de volta pelo evento de armazenamento.
   await hints.waitFor({ state: "visible" });
-  await page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true }).click();
+  await (await libraryAreas(page)).getByRole("link", { name: "Desafios", exact: true }).click();
   await page.locator(".aws-challenge-catalog").waitFor();
   for (const definition of newDefinitions) {
     await page.locator(`.aws-challenge-catalog a[data-aws-library-path="${challengePath(definition.id)}"]`).click();
@@ -916,9 +924,11 @@ test("exame em andamento suprime recomendações de desafios nos pontos de entra
       await page.locator('[id="aws-task-3.8"] > summary').click();
     }
     assert.equal(await page.locator('[data-aws-challenge-suggestion] a:visible').count(), 0);
-    const catalogTab = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" }).getByRole("link", { name: "Desafios", exact: true });
+    const catalogTab = (await libraryAreas(page)).getByRole("link", { name: "Desafios", exact: true });
     assert.ok(await catalogTab.isVisible());
-    assert.equal(await recommendations.count(), 1, "a navegação explícita permanece como único link disponível");
+    // #164 fatia 2: sem a barra horizontal, nenhum link para Desafios no conteúdo durante o exame; a navegação explícita
+    // fica só no menu contextual (asserção seguinte).
+    assert.equal(await recommendations.count(), 0, "nenhuma recomendação de Desafios no conteúdo durante o exame");
     assert.deepEqual(await sidebarChallenges.evaluateAll((links) => links.map((link) => link.dataset.awsLibraryPath)), ["clf-c02/desafios"],
       "a barra lateral mantém só o link explícito ao catálogo de Desafios");
   }
@@ -1094,4 +1104,38 @@ test("capturas dos cinco estados em desktop e celular", { skip: !evidence }, asy
       await capture(`${name}-05-validacao-correta`, result(page));
     }
   }
+});
+
+// Segunda onda (#152, HANDOFF 7676863738, pontos 1 e 2): o integrador trata o foco depois do Esc com rolagem e a escolha da lista
+// que o seletor fechado corta.
+const storageChoice = challengeDefinitions.get("clf-armazenamento-objetos-blocos-arquivos");
+const inView = (locator) => locator.evaluate((node) => {
+  const { top, bottom } = node.getBoundingClientRect();
+  return top >= 0 && bottom <= innerHeight && node === document.activeElement;
+});
+
+for (const definition of [storage, storageChoice]) {
+  test(`${definition.title}: Esc durante o arrasto, depois de rolar, devolve o foco a uma peça visível`, async (t) => {
+    const { page, prefix, cdp } = await open(t, { width: 390, height: 844 });
+    await openChallenge(page, prefix, definition);
+    const [slot, choice] = Object.entries(firstSolutions(definition))[0];
+    const source = option(page, choice);
+    await pointer(false, page, cdp, source, target(page, Object.keys(firstSolutions(definition)).at(-1)), () => page.keyboard.press("Escape"));
+    const info = await source.evaluate((node) => ({ active: node === document.activeElement, top: node.getBoundingClientRect().top, h: innerHeight, y: scrollY }));
+    assert.equal(await inView(source), true, `${definition.id}: ${slot} ${JSON.stringify(info)}`);
+  });
+}
+
+test("a escolha da lista aparece completa e sem corte junto ao seletor, a 320 px com texto a 200%", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true });
+  await openChallenge(page, prefix, storageChoice);
+  const name = storageChoice.options.find(({ id }) => id === "instance-store").name;
+  const slot = storageChoice.slots[0].id;
+  await setWithList(page, { [slot]: "instance-store" });
+  const choice = page.locator(`[data-challenge-list-choice="${slot}"]`);
+  assert.equal(await choice.textContent(), name);
+  assert.equal(await choice.isVisible(), true);
+  assert.equal(await choice.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true);
+  await list(page, slot).selectOption("");
+  assert.equal(await choice.isVisible(), false);
 });

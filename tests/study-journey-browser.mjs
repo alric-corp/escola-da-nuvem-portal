@@ -144,7 +144,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 29", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("0 de 30", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
@@ -577,7 +577,8 @@ test("os atalhos da Biblioteca ficam disponíveis se o catálogo falhar ao carre
   await page.route("**/pages/aws-library-discovery.js", (route) => route.abort());
   await page.goto(origin + prefix + "?biblioteca=clf-c02");
   await page.getByRole("alert").getByText("O catálogo não carregou.", { exact: true }).waitFor();
-  const related = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  // #164 fatia 2: as áreas ficam no menu contextual da barra lateral, que não depende do catálogo.
+  const related = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
   for (const name of ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"])
     assert.ok(await related.getByRole("link", { name, exact: true }).isVisible());
   assert.ok(await page.getByRole("link", { name: "Guia oficial do exame (abre em nova aba)", exact: true }).isVisible());
@@ -712,7 +713,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   }
   await page.goto(journey());
   await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
-  await dashboard(page).getByText("1 de 29", { exact: true }).waitFor();
+  await dashboard(page).getByText("1 de 30", { exact: true }).waitFor();
   await dashboard(page).getByRole("heading", { name: "Último conteúdo consultado" }).waitFor();
   const last = dashboard(page).locator(".study-journey-last a");
   await last.click();
@@ -720,7 +721,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await studied.click();
   await page.locator('[data-study-reading="studied"][aria-pressed="false"]').waitFor();
   await page.goBack();
-  await dashboard(page).getByText("0 de 29", { exact: true }).waitFor();
+  await dashboard(page).getByText("0 de 30", { exact: true }).waitFor();
 });
 
 // #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,
