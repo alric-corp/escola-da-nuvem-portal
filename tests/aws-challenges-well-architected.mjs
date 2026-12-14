@@ -65,6 +65,9 @@ test("pilares · contrato, resumo e os seis pilares com os nomes oficiais", () =
   assert.deepEqual(review.options.map(({ id: option }) => option), columns);
   assert.deepEqual(review.options.map(({ name }) => name), Object.values(pillars));
   assert.deepEqual(review.layout.paletteOrder, columns);
+  // Contrato V2: o substantivo da escolha é "pilar" na folha, na posição vazia e no nome acessível (sem o "classe" da V1).
+  assert.equal(review.layout.choiceLabel, "Escolher pilar");
+  assert.equal(review.layout.reuseNote, "Um pilar pode receber mais de uma recomendação.");
   assert.ok(review.options.every(({ icon }) => icon.join(":") === "services:well-architected-tool"));
   assert.equal(review.factsCheckedAt, "2026-12-13");
   assert.ok(review.references.every(([, url]) => url.startsWith("https://docs.aws.amazon.com/pt_br/")));
