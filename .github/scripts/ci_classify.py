@@ -158,8 +158,16 @@ DOMAINS = {
     "frontend_tests": Domain(_FRONT, _FRONT, ("frontend_core", "questions", "flashcards", "challenges", "library")),
     # O backend vai no ZIP das Lambdas, conferido pelo job do Terraform.
     "backend": Domain((BACKEND_TESTS, TERRAFORM_TESTS), (BACKEND_TESTS, TERRAFORM_TESTS), ()),
-    "terraform": Domain((TERRAFORM_TESTS,), (TERRAFORM_TESTS,), ()),
+    # test_lambda_package.py copia infra/terraform e lê api.tf e learning.tf; roda nos jobs do backend e do Terraform.
+    "terraform": Domain((BACKEND_TESTS, TERRAFORM_TESTS), (BACKEND_TESTS, TERRAFORM_TESTS), ()),
 }
+
+# Arquivos que testes de OUTRO domínio leem como dado (sem importar): quando mudam, o job desses testes também roda.
+# Fonte: tests/openapi.mjs (job frontend-unit) extrai as rotas de backend/portal.py e backend/learning.py por
+# tests/contracts/backend_routes.py e lê infra/terraform/api.tf. Um teste confere por varredura que não falta nenhuma leitura.
+READS = tuple((re.compile(pattern), jobs) for pattern, jobs in (
+    (r"^backend/(?:portal|learning)\.py$|^infra/terraform/api\.tf$", (FRONTEND_UNIT,)),
+))
 
 # Primeiro padrão que casa vence; sem casamento o arquivo é desconhecido (FULL_CI). Críticos primeiro.
 # O padrão de cada domínio usa extensão explícita nos dados de conteúdo: tipo de arquivo novo cai no frontend compartilhado.
@@ -250,6 +258,10 @@ def classify_impact(base: dict, head: dict, *, truncated: bool = False) -> Impac
     for name in impacted_domains(touched):
         domain = DOMAINS[name]
         jobs.update(domain.jobs if name in touched else domain.ripple)
+    for path, _status in legacy.changed:
+        for pattern, extra in READS:
+            if pattern.search(path):
+                jobs.update(extra)
     return Impact(TARGETED_CI, tuple(job for job in ALL_JOBS if job in jobs), (), tuple(sorted(touched)))
 
 

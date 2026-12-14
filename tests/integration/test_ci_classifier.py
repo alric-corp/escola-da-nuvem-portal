@@ -1,6 +1,7 @@
 """Classificação DOCS_ONLY/FULL_CI pela diferença real de árvores e validação documental. Sem rede e sem AWS."""
 import ast
 import importlib.util
+import json
 import os
 import posixpath
 import re
@@ -370,11 +371,12 @@ class ImpactDomainTests(unittest.TestCase):
         self.assertEqual(impact("tests/practice.mjs").jobs, FRONT)
 
     def test_backend_selects_backend_and_the_lambda_package_job(self):
-        self.assertEqual(impact("backend/portal.py").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact("backend/grades.py").jobs, ("backend-tests", "terraform-tests"))
 
-    def test_terraform_selects_only_the_terraform_job(self):
-        self.assertEqual(impact("infra/terraform/storage.tf").jobs, ("terraform-tests",))
-        self.assertEqual(impact("infra/terraform-learning/learning.tf").jobs, ("terraform-tests",))
+    def test_terraform_selects_the_terraform_job_and_the_package_test_of_the_backend_job(self):
+        """test_lambda_package.py (backend-tests e terraform-tests) copia infra/terraform e lê api.tf e learning.tf."""
+        self.assertEqual(impact("infra/terraform/storage.tf").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact("infra/terraform-learning/learning.tf").jobs, ("backend-tests", "terraform-tests"))
 
     def test_critical_domains_are_full_ci(self):
         cases = {
@@ -399,7 +401,7 @@ class ImpactDomainTests(unittest.TestCase):
 
     def test_mixed_domains_give_the_union(self):
         result = impact(first("flashcards", "data/"), "infra/terraform/storage.tf")
-        self.assertEqual((result.mode, result.jobs), (cc.TARGETED_CI, (*FRONT, "terraform-tests")))
+        self.assertEqual((result.mode, result.jobs), (cc.TARGETED_CI, ("backend-tests", *FRONT, "terraform-tests")))
         result = impact(first("questions", "practice-exams/"), "backend/portal.py", "frontend/ui.js")
         self.assertEqual(result.jobs, ("backend-tests", *FRONT, "frontend-release-mutations", "terraform-tests"))
 
@@ -471,6 +473,132 @@ def undeclared(edges):
                 and b not in cc.DOMAINS[a].depends_on:
             found.append(f"{source} ({a}) importa {target} ({b}) sem declarar a dependência")
     return found
+
+
+def uncommented(text):
+    """Remove linhas de comentário (// # * /*) e docstrings de uma linha: citar um caminho não é lê-lo."""
+    kept = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("//", "#", "*", "/*")) or (stripped.startswith(('"""', "'''")) and stripped.endswith(('"""', "'''"))):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
+def jobs_by_ci_yml():
+    """Chave de job -> texto do bloco dele em ci.yml: quais testes e scripts cada job executa."""
+    text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    blocks = re.split(r"\n  (?=[a-z][\w-]*:\n    name:)", text)
+    return {block.split(":", 1)[0].strip(): block for block in blocks if block.split(":", 1)[0].strip() in cc.ALL_JOBS}
+
+
+def test_jobs(test_files):
+    """Job(s) que executam cada arquivo de teste: listas de npm test, blocos do ci.yml, descoberta por diretório e,
+    para módulos auxiliares, a união dos jobs de quem os importa."""
+    package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    unit = set(re.findall(r"tests/[\w./-]+\.mjs", package["scripts"]["test"]))
+    browser = set(re.findall(r"tests/[\w./-]+\.mjs", package["scripts"]["test:browser"]))
+    blocks = jobs_by_ci_yml()
+    jobs = {}
+    for path in test_files:
+        found = set()
+        if path in unit:
+            found.add("frontend-unit")
+        if path in browser:
+            found.add("frontend-browser")
+        if path.startswith("backend/test_") or (path.startswith("tests/integration/test_") and path.endswith(".py")):
+            found.add("backend-tests")
+        found.update(key for key, block in blocks.items() if path in block)
+        jobs[path] = found
+    texts = {path: uncommented((ROOT / path).read_text(encoding="utf-8", errors="replace")) for path in test_files}
+    for _ in range(3):  # auxiliares herdam os jobs de quem os importa (fecho curto, sem ciclos longos)
+        for path in test_files:
+            if jobs[path]:
+                continue
+            name = posixpath.basename(path)
+            suffix = "/".join(path.split("/")[-2:])
+            for other in test_files:
+                if other == path or not jobs[other]:
+                    continue
+                if name.endswith((".mjs", ".js")):
+                    near = posixpath.dirname(other) == posixpath.dirname(path) and "./" + name in texts[other]
+                    hit = near or ("/" + suffix) in texts[other] or ('"' + suffix) in texts[other]
+                else:  # módulo Python importado pelo nome
+                    hit = re.search(r"\b(?:from|import)\s+" + re.escape(name.rsplit(".", 1)[0]) + r"\b", texts[other])
+                if hit:
+                    jobs[path] = jobs[path] | jobs[other]
+    return jobs, texts
+
+
+def reads_of(text, tracked):
+    """Arquivos rastreados que o texto do teste cita fora de comentários: caminho completo, ou nome citado mais a pasta."""
+    names = [posixpath.basename(path) for path in tracked]
+    found = set()
+    for path in tracked:
+        name = posixpath.basename(path)
+        if path in text:
+            found.add(path)
+        elif len(name) >= 6 and names.count(name) == 1 and re.search(r"[\"'`]" + re.escape(name) + r"[\"'`]", text) \
+                and posixpath.basename(posixpath.dirname(path)) in text:  # nome ambíguo (variables.tf, main.tf...) não prova leitura
+            found.add(path)
+    return found
+
+
+# Leituras que não são dependência de dado: o teste só usa o arquivo como exemplo executável. Cada uma com o porquê.
+EXEMPT_READS = {
+    ("tests/integration/test_ci_parallel_contract.py", "tests/notice.mjs"):
+        "run_file() executa notice.mjs só como arquivo de exemplo; se ele quebrar, o frontend-unit já roda (frontend_tests)",
+}
+
+
+class DataReadsTests(unittest.TestCase):
+    """Teste que lê arquivo de outro domínio como dado (readFileSync, read_text, extração de rotas, Terraform, OpenAPI) sem
+    importar: o mapa de importações não vê isso. Quando o arquivo lido muda, o job do teste precisa estar no impacto."""
+
+    def test_the_op7_false_negative_is_a_permanent_negative_case(self):
+        """Mudar rota em backend/portal.py ou learning.py quebrava tests/openapi.mjs (frontend-unit), mas o impacto o dispensava."""
+        for path in ("backend/portal.py", "backend/learning.py", "infra/terraform/api.tf"):
+            with self.subTest(path=path):
+                result = impact(path)
+                self.assertEqual(result.mode, cc.TARGETED_CI)
+                self.assertIn("frontend-unit", result.jobs)
+        self.assertEqual(impact("backend/portal.py").jobs, ("backend-tests", "frontend-unit", "terraform-tests"))
+        self.assertNotIn("frontend-unit", impact("backend/grades.py").jobs, "o escopo da leitura é só o que o teste lê")
+
+    def test_every_test_that_reads_a_file_runs_when_that_file_changes(self):
+        test_files = [p for p in sorted(TREE) if p.endswith((".py", ".mjs", ".js")) and (p.startswith("tests/") or p.startswith("backend/test_"))
+                      and cc.domain_of(p) != "classifier"]  # o guarda do mapa lê a árvore inteira; ver HANDOFF (F4)
+        jobs, texts = test_jobs(test_files)
+        tracked = [p for p in sorted(TREE) if not p.startswith("docs/")]
+        self.assertGreater(sum(1 for found in jobs.values() if found), 150, "a varredura precisa achar o job de quase todo teste")
+        misses = []
+        checked = 0
+        for test in test_files:
+            if not jobs[test]:
+                continue
+            for read in sorted(reads_of(texts[test], tracked) - {test}):
+                if (test, read) in EXEMPT_READS:
+                    continue
+                checked += 1
+                result = impact(read)
+                if result.mode == cc.TARGETED_CI and not jobs[test] <= set(result.jobs):
+                    misses.append(f"{test} {sorted(jobs[test])} lê {read} ({cc.domain_of(read)}), impacto {list(result.jobs)}")
+        self.assertGreater(checked, 300, "a varredura precisa enxergar as leituras")
+        self.assertEqual(misses, [])
+
+    def test_the_scan_catches_a_missing_read_declaration(self):
+        """Sem a entrada de READS o varredor acusaria o caso do OP7: prova de que ele detecta a classe."""
+        text = uncommented((ROOT / "tests/openapi.mjs").read_text(encoding="utf-8"))
+        self.assertIn("backend/portal.py", reads_of(text, sorted(TREE)))
+        self.assertNotIn("backend/portal.py", reads_of(uncommented("// backend/portal.py::_report\n"), sorted(TREE)))
+        original = cc.READS
+        try:
+            cc.READS = ()
+            result = impact("backend/portal.py")
+        finally:
+            cc.READS = original
+        self.assertNotIn("frontend-unit", result.jobs)
 
 
 class ImportBoundaryTests(unittest.TestCase):
@@ -609,7 +737,7 @@ class ImpactCliTests(RepoCase):
         sha = self.candidate(("backend/portal.py", "x = 1\n"))
         done = subprocess.run([sys.executable, "-B", str(self.isolated), sha, "--impact"], cwd=self.dir, capture_output=True, text=True)
         self.assertIn("impact=TARGETED_CI", done.stdout.splitlines())
-        self.assertIn("jobs=backend-tests,terraform-tests", done.stdout.splitlines())
+        self.assertIn("jobs=backend-tests,frontend-unit,terraform-tests", done.stdout.splitlines())
 
 
 class GateImportContractTests(unittest.TestCase):
