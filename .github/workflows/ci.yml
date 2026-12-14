@@ -127,8 +127,6 @@ jobs:
   # (unitários e mutações de interface, shards de navegador e mutações da release) terminarem com success.
   # Cada parte repete o checkout verificado do mesmo SHA; o gate de deploy exige todas elas na mesma tentativa.
   # Os nomes e as quantidades de shards vêm de .github/scripts/ci_frontend_contract.py (conferido em tests/release-pipeline.mjs).
-  # Chromium e as dependências do sistema vêm da imagem oficial do Playwright, na versão do package-lock.json e fixada por
-  # digest (tests/release-pipeline.mjs confere a versão): nenhum job executa apt nem baixa o navegador na preparação.
   # Temporário: as suítes de navegador medem layout com as fontes do sistema (DejaVu Sans no Linux), e a evidência verde
   # é do Ubuntu 24.04. O rótulo ubuntu-latest passa ao Ubuntu 26 a partir de 19/10/2026. Antes de voltar a ubuntu-latest,
   # validar e recalibrar estas suítes no Ubuntu 26.04 numa execução própria. Os outros jobs não medem layout.
@@ -138,8 +136,6 @@ jobs:
     if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 35
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
     steps:
       - uses: actions/checkout@v7
         with:
@@ -152,17 +148,29 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      # A imagem do Playwright não traz Python; os scripts de shards e de mutações usam só a biblioteca padrão.
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
       - name: Confere a distribuição dos shards de navegador
         run: python3 scripts/ci/browser_shards.py check
       - name: Testes de unidade (sem navegador)
         run: npm test
-      # Reutiliza npm ci e o Chromium da imagem; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
+      - name: Instala dependências do sistema para Chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
+      - name: Baixa o Chromium do Playwright
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
+      # Reutiliza npm ci e o Chromium acima; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
       - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
         run: python3 tests/contracts/stale_mutations.py
       - name: Mutações de lifecycle do Feedback e dos rascunhos (C7.5, sem AWS real)
@@ -174,8 +182,6 @@ jobs:
     if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 40
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
     strategy:
       fail-fast: false
       matrix:
@@ -193,6 +199,22 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Instala dependências do sistema para Chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
+      - name: Baixa o Chromium do Playwright
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
       # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
       - uses: actions/setup-python@v7
         with:
@@ -211,8 +233,6 @@ jobs:
     if: needs.classify.outputs.mode == 'FULL_CI'
     timeout-minutes: 40
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
     strategy:
       fail-fast: false
       matrix:
@@ -230,6 +250,22 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Instala dependências do sistema para Chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
+      - name: Baixa o Chromium do Playwright
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
