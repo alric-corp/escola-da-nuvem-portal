@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { practiceExamById, practiceExamsFor } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceModePath } from "../frontend/practice-navigation.js";
-import { confirmationPlan, journeyStudyConfirmation } from "../frontend/study-confirmation-journey.js";
+import { confirmationPlan, journeyStudyConfirmation, studyConfirmationPolicy } from "../frontend/study-confirmation-journey.js";
+import { studyConfirmationPolicyD2 } from "../frontend/study-confirmation.js";
+import { createStudyJourneyStorage } from "../frontend/study-journey-storage.js";
 
 globalThis.location ??= new URL("http://localhost/");
 const { studyConfirmationPlan } = await import("../frontend/pages/study-journey.js");
@@ -31,9 +33,14 @@ const only = (result) => {
   return result.topics[0];
 };
 
-test("adaptador: sem histórico confirmado ou sem índice de temas, a O4 não deriva nada", () => {
+test("adaptador: usa a política D2 aprovada (24 h, 3 a 5 questões, 80%)", () => {
+  assert.equal(studyConfirmationPolicy, studyConfirmationPolicyD2);
+  assert.deepEqual([studyConfirmationPolicy.intervalMs, studyConfirmationPolicy.minQuestions, studyConfirmationPolicy.maxQuestions,
+    studyConfirmationPolicy.passingNumerator / studyConfirmationPolicy.passingDenominator], [24 * hour, 3, 5, .8]);
+});
+
+test("adaptador: histórico em carga ou sem índice de temas não deriva nada", () => {
   assert.deepEqual(derive({ history: { status: "loading" } }), { status: "loading", topics: [] });
-  assert.deepEqual(derive({ history: { status: "unavailable" } }), { status: "unavailable", topics: [] });
   assert.deepEqual(derive({ learning: undefined }), { status: "loading", topics: [] });
   assert.deepEqual(derive({ learning: null }), { status: "unavailable", topics: [] });
   assert.deepEqual(derive({ history: { attempts: [] } }), { status: "ready", topics: [] });
@@ -60,15 +67,46 @@ test("adaptador: erro → estudo → intervalo → confirmação elegível com q
     ["estudado", "insufficient-stock", "study-confirmation-practice", practiceModePath(certificationId, "quick")]);
 });
 
-test("adaptador: leitura sem versão editorial vale; com versão publicada, só a leitura dessa versão", () => {
-  assert.equal(only(derive({ versions: new Map([[topicRef, "v2"]]) })).state, "erro-recente");
-  const current = { [topicRef]: { studiedAt: t0 + 2 * hour, studiedVersion: "v2" } };
-  assert.equal(only(derive({ versions: new Map([[topicRef, "v2"]]), contents: current })).state, "estudado");
+test("adaptador: histórico de tentativas indisponível mantém a leitura confirmada e oferece só a prática comum", () => {
+  const output = derive({ now: 30, history: { status: "unavailable", attempts: [] }, learning: undefined });
+  assert.equal(output.status, "ready");
+  assert.equal(output.history, "unavailable");
+  const topic = only(output);
+  assert.deepEqual([topic.state, topic.reason, topic.studiedAt, topic.result, topic.action.kind, topic.action.path],
+    [null, "history-unavailable", t0 + 2 * hour, null, "study-confirmation-practice", practiceModePath(certificationId, "quick")]);
+  assert.equal(topic.action.questionIds, undefined, "sem amostra nem confirmação");
+  assert.equal(only(derive({ history: { status: "unavailable" }, practiceAvailable: false })).action, null);
+  // A leitura confirmada da última sincronização vale mesmo que a consulta atual de leituras também tenha falhado.
+  assert.equal(only(derive({ history: { status: "unavailable" }, readingLoaded: false, readingStatus: "unavailable" })).studiedAt, t0 + 2 * hour);
+  // Sem leitura confirmada conhecida (pendente ou nenhuma), nada a dizer por tema.
+  for (const input of [{ pendingReading: () => true }, { contents: {} }, { readingLoaded: false, readingStatus: "loading", contents: {} }]) {
+    assert.deepEqual(derive({ history: { status: "unavailable" }, ...input }).topics, [], JSON.stringify(input));
+  }
+});
+
+// Mesmo caminho do handler: a leitura gravada por study-journey-storage.js e lida pelo snapshot, que não expõe a versão.
+async function storedContents(writtenVersion, currentVersion) {
+  const versions = new Map(writtenVersion ? [[topicRef, writtenVersion]] : []);
+  const store = createStudyJourneyStorage({ ownerId, certificationId, memoryOnly: true, clock: () => t0 + 2 * hour, contentVersions: versions });
+  assert.equal((await store.setStudied(topicRef, true)).status, "saved");
+  if (currentVersion) versions.set(topicRef, currentVersion); else versions.delete(topicRef);
+  return { contents: store.read().contents, versions };
+}
+
+test("adaptador: leitura confirmada da versão vigente conta; de versão anterior, não; sem versão publicada, conta", async () => {
+  assert.equal(only(derive(await storedContents("v2", "v2"))).state, "estudado");
+  assert.equal(only(derive(await storedContents("v2", "v3"))).state, "erro-recente");
+  assert.equal(only(derive(await storedContents(null, null))).state, "estudado");
+  assert.equal(only(derive({ versions: new Map([[topicRef, "v2"]]), contents: {} })).state, "erro-recente");
   assert.equal(only(derive({ pendingReading: () => true })).state, "erro-recente", "leitura não confirmada não conta como estudo");
   assert.equal(only(derive({ readingLoaded: false, readingStatus: "offline", contents: {} })).reason, "reading-unavailable");
 });
 
 test("adaptador: exposição incerta (pendência, conflito ou atribuição sem início) cai na prática comum", () => {
+  // Conclusão sem início datado depois do intervalo: a máquina não confirma nem abre nova amostra.
+  const noStart = only(derive({ now: 30, attempts: [attempt("sem-inicio-tema", 27, 28, { 17: correct }, { startedAt: null })] }));
+  assert.deepEqual([noStart.state, noStart.reason, noStart.result, noStart.action?.kind],
+    ["estudado", "start-time-unavailable", null, "study-confirmation-practice"]);
   for (const history of [{ pending: 1 }, { conflicts: 1 },
     { attempts: [errorAttempt, attempt("sem-inicio", 5, 6, { 1: wrong }, { startedAt: null })] }]) {
     const topic = only(derive({ now: 26, history }));
@@ -155,4 +193,47 @@ test("apresentação: exame ativo, prescrição em resolução ou tema prescrito
   const output = present([eligible], { recoveryState: "ready", recoveryPlan: prescribed });
   assert.deepEqual([output.recommendations, output.cycle], [plan, ""]);
   assert.equal(present([spacing], { recoveryState: "idle", recoverySynced: false }).cycle === "", false, "sem fonte da #165 ativa, a O4 segue");
+});
+
+test("apresentação: exposição não verificável não é dita como falta de questões; estoque verificado, sim", () => {
+  const pending = only(derive({ now: 30, history: { pending: 1 } }));
+  const unverified = present([pending]);
+  assert.match(text(unverified.cycle), /estudado em \d{2}\/\d{2}\. Seu histórico de tentativas tem alterações ainda não confirmadas ou sem horário de início, e o portal não conseguiu verificar quais questões você já viu\. A confirmação aguarda essa verificação\. A prática comum continua disponível\./);
+  assert.match(unverified.cycle, /data-study-confirmation-state="nao-verificado"/);
+  for (const output of [unverified.cycle, ...unverified.recommendations.map(({ reason }) => reason)]) {
+    assert.doesNotMatch(text(output), /suficientes/);
+  }
+  const noStart = only(derive({ now: 30, attempts: [attempt("sem-inicio-tema", 27, 28, { 17: correct }, { startedAt: null })] }));
+  assert.match(present([noStart]).cycle, /data-study-confirmation-state="nao-verificado"/);
+  // Plano com vaga livre: a prática comum entra com o motivo correto.
+  const short = studyConfirmationPlan([plan[0]], { studyConfirmation: { status: "ready", topics: [pending] }, examActive: false, contentEntry: entry });
+  assert.equal(short.recommendations[1].kind, "study-confirmation-practice");
+  assert.match(short.recommendations[1].reason, /^Seu histórico de tentativas ainda não permite verificar quais questões de Responsabilidade compartilhada você já viu/);
+
+  const stock = only(derive({ now: 26, attempts: [attempt("vista", 5, 6, { 17: () => [], 34: wrong, 1: wrong })] }));
+  assert.match(text(present([stock]).cycle), /Ainda não há questões suficientes deste tema sem evidência de exposição no histórico disponível\./);
+  assert.match(present([stock]).cycle, /data-study-confirmation-state="pratica-comum"/);
+});
+
+test("apresentação: histórico indisponível mostra a leitura confirmada e a prática comum, sem amostra", () => {
+  const unavailable = derive({ now: 30, history: { status: "unavailable" } });
+  const { recommendations, cycle } = studyConfirmationPlan(plan, { studyConfirmation: unavailable, examActive: false, contentEntry: entry });
+  assert.deepEqual(recommendations, plan, "o Treino rápido do plano já é a prática comum; nada é duplicado");
+  assert.match(cycle, /data-study-confirmation-state="historico-indisponivel"/);
+  assert.match(text(cycle), /Não foi possível consultar suas tentativas agora, então a confirmação do que você estudou não pode ser calculada\. Estudo registrado: Responsabilidade compartilhada em \d{2}\/\d{2}\. A prática comum continua disponível, mas não conta como confirmação\./);
+  assert.doesNotMatch(cycle, /data-practice-plan|com acerto|suficientes/);
+  const short = studyConfirmationPlan([plan[0]], { studyConfirmation: unavailable, examActive: false, contentEntry: entry });
+  assert.deepEqual(short.recommendations.map(({ kind }) => kind), ["review", "study-confirmation-practice"]);
+  assert.match(short.recommendations[1].reason, /^Não foi possível consultar suas tentativas agora/);
+  assert.equal(studyConfirmationPlan(plan, { studyConfirmation: unavailable, contentEntry: entry, examActive: true }).cycle, "");
+  // A mesma falha costuma impedir a prescrição da #165: a linha informativa fica, sem nenhuma ação nova no plano.
+  for (const recoveryState of ["loading", "error"]) {
+    const output = studyConfirmationPlan([plan[0]], { studyConfirmation: unavailable, contentEntry: entry, recoveryState });
+    assert.deepEqual(output.recommendations, [plan[0]], recoveryState);
+    assert.match(output.cycle, /data-study-confirmation-state="historico-indisponivel"/);
+    assert.doesNotMatch(output.cycle, /prática comum continua/, "sem prática no plano, a linha não a promete");
+  }
+  const prescribed = { topics: [{ topicId: "t1", steps: [{ kind: "read", ref: topicRef }] }] };
+  assert.equal(studyConfirmationPlan(plan, { studyConfirmation: unavailable, contentEntry: entry, recoveryState: "ready",
+    recoveryPlan: prescribed }).cycle, "", "tema prescrito pela #165 não aparece");
 });

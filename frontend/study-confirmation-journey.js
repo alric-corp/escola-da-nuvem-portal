@@ -5,10 +5,10 @@ import { practiceExamById } from "./practice-content.js";
 import { practiceExamPath } from "./practice-navigation.js";
 import { practicePlan } from "./practice-shortcuts.js";
 import { sameAnswers } from "./practice.js";
-import { deriveStudyConfirmation, provisionalStudyConfirmationPolicy } from "./study-confirmation.js";
+import { deriveStudyConfirmation, studyConfirmationPolicyD2 } from "./study-confirmation.js";
 
-// D2 (OWNER_DECISION de 14/12): a política ratificada é a proposta da #107, a mesma do ensaio.
-export const studyConfirmationPolicy = provisionalStudyConfirmationPolicy;
+// D2 (OWNER_DECISION de 14/12): política operacional aprovada, exportada pela máquina da Codex OP 3 (e983f03c).
+export const studyConfirmationPolicy = studyConfirmationPolicyD2;
 
 const maxTopics = 12;
 const unavailableReadings = ["offline", "unavailable"];
@@ -77,13 +77,46 @@ function stockOf(exams, certificationId, primaryRefs) {
   })));
 }
 
+// Fallback (#192, FAIL de 14/12): sem histórico de tentativas da conta, a máquina devolve a leitura confirmada e a
+// prática comum, sem amostra nem confirmação. Os temas são os de leitura confirmada, da mais recente para a mais antiga.
+function withoutHistory(input, contents, readings, contentVersion, policy) {
+  const topics = Object.entries(contents).filter(([, item]) => time(item?.studiedAt))
+    .sort(([a, { studiedAt: at }], [b, { studiedAt: bt }]) => bt - at || (a < b ? -1 : a > b ? 1 : 0)).slice(0, maxTopics)
+    .map(([topicRef]) => deriveStudyConfirmation({ ...input, topicRef, contentVersion: contentVersion(topicRef), readings: readings(topicRef) }, policy))
+    .filter(({ studiedAt }) => time(studiedAt));
+  return { status: "ready", history: "unavailable", topics };
+}
+
 /**
  * Deriva a O4 para os temas com erro no histórico confirmado. Devolve `status` (loading, unavailable ou ready)
- * e os temas em ordem do erro mais recente. Sem histórico confirmado ou sem índice de temas, não há tema.
+ * e os temas em ordem do erro mais recente. Com o histórico indisponível, devolve os temas de leitura confirmada
+ * com o motivo `history-unavailable` e a prática comum, nunca uma amostra.
  */
 export function journeyStudyConfirmation({ ownerId, certificationId, now, history, learning, exams, contents = {}, versions,
   readingLoaded, readingStatus, pendingReading = () => false, practiceAvailable = false, policy = studyConfirmationPolicy }) {
-  if (!history || history.status !== "ready") return { status: history?.status === "loading" ? "loading" : "unavailable", topics: [] };
+  if (!history || !["ready", "unavailable"].includes(history.status)) return { status: "loading", topics: [] };
+  const scope = { ownerId, certificationId };
+  const versionOf = (ref) => versions instanceof Map ? versions.get(ref) : versions?.[ref];
+  // O snapshot de study-journey-storage.js já descarta a data de leitura de versão anterior
+  // (`!versionOf(key) || studiedVersion === versionOf(key)`) e não expõe a versão. Uma data presente no snapshot é,
+  // portanto, da versão vigente; sem versão publicada, vale o identificador interno de compatibilidade.
+  const contentVersion = (ref) => versionOf(ref) || unversioned;
+  const readings = (topicRef) => {
+    if (!readingLoaded) return { ...scope, status: unavailableReadings.includes(readingStatus) ? "unavailable" : "loading", record: null };
+    const item = contents[topicRef];
+    return { ...scope, status: "ready", record: time(item?.studiedAt) ? { ref: topicRef, studiedAt: item.studiedAt,
+      studiedVersion: contentVersion(topicRef), confirmed: !pendingReading(topicRef) } : null };
+  };
+  if (history.status === "unavailable") {
+    // Sem histórico, nenhuma amostra ou confirmação é produzida: basta a leitura já confirmada pela conta, inclusive a
+    // guardada da última sincronização quando a consulta atual falhou. Leitura pendente ou em conflito não conta.
+    const known = (topicRef) => {
+      const item = contents[topicRef];
+      return readingLoaded || !time(item?.studiedAt) ? readings(topicRef) : { ...scope, status: "ready", record: {
+        ref: topicRef, studiedAt: item.studiedAt, studiedVersion: contentVersion(topicRef), confirmed: !pendingReading(topicRef) } };
+    };
+    return withoutHistory({ ...scope, now, history: { ...scope, status: "unavailable" }, practiceAvailable }, contents, known, contentVersion, policy);
+  }
   if (!learning?.primaryReferences) return { status: learning === null ? "unavailable" : "loading", topics: [] };
   const primaryRefs = (bankVersion, questionId) => learning.primaryReferences(bankVersion, questionId).map(({ key }) => key);
   const attempts = normalize(history, primaryRefs);
@@ -95,17 +128,6 @@ export function journeyStudyConfirmation({ ownerId, certificationId, now, histor
       for (const ref of refs) latestError.set(ref, Math.max(latestError.get(ref) ?? 0, attempt.completedAt));
     }
   }
-  const scope = { ownerId, certificationId };
-  const versionOf = (ref) => versions instanceof Map ? versions.get(ref) : versions?.[ref];
-  // Conteúdo sem versão editorial publicada aceita qualquer leitura concluída, como em study-journey-storage.js
-  // (`!versionOf(key) || studiedVersion === versionOf(key)`). Com versão, só vale a leitura dessa versão.
-  const contentVersion = (ref) => versionOf(ref) || unversioned;
-  const readings = (topicRef) => {
-    if (!readingLoaded) return { ...scope, status: unavailableReadings.includes(readingStatus) ? "unavailable" : "loading", record: null };
-    const item = contents[topicRef];
-    return { ...scope, status: "ready", record: item?.studiedAt ? { ref: topicRef, studiedAt: item.studiedAt,
-      studiedVersion: versionOf(topicRef) ? item.studiedVersion ?? null : unversioned, confirmed: !pendingReading(topicRef) } : null };
-  };
   const input = { ...scope, now, history: { ...scope, status: "ready", attempts }, exposureAt: exposureReader(history, attempts),
     candidates: stockOf(exams, certificationId, primaryRefs), practiceAvailable };
   const topics = [...latestError].sort(([a, at], [b, bt]) => bt - at || (a < b ? -1 : a > b ? 1 : 0)).slice(0, maxTopics)

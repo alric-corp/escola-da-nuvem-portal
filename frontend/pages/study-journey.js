@@ -102,8 +102,19 @@ function confirmationAction(action, topic, entry) {
       reason: `${plural(action.questionIds.length, "questão", "questões")} deste tema, sem evidência de exposição no histórico disponível. Estudo em ${formatOperationalDate(new Date(topic.studiedAt), "dayShort", "")}, depois do erro de ${formatOperationalDate(new Date(topic.errorAt), "dayShort", "")}.` };
   }
   return { ...action, title: "Treino rápido · prática comum",
-    reason: `Não há questões suficientes de ${name} sem evidência de exposição no histórico disponível. O treino ajuda a praticar, mas não conta como confirmação.` };
+    reason: `${fallbackCause(topic.reason, name)} O treino ajuda a praticar, mas não conta como confirmação.` };
 }
+
+// Motivo do fallback em palavras do aluno. «Questões insuficientes» só quando o estoque foi de fato verificado;
+// histórico pendente, em conflito, sem início datado ou indisponível é dito como verificação impossível agora.
+function fallbackCause(reason, name) {
+  if (reason === "insufficient-stock") return `Não há questões suficientes de ${name} sem evidência de exposição no histórico disponível.`;
+  if (reason === "history-unavailable") return "Não foi possível consultar suas tentativas agora, então a confirmação não pode ser montada.";
+  if (reason === "reading-unavailable") return "Não foi possível consultar suas leituras agora, então a confirmação não pode ser montada.";
+  return `Seu histórico de tentativas ainda não permite verificar quais questões de ${name} você já viu, então a confirmação aguarda essa verificação.`;
+}
+
+const unverified = ["exposure-unavailable", "start-time-unavailable"];
 
 // Uma linha por tema, no máximo três, em ordem do erro mais recente. O tema já oferecido como ação não se repete.
 function confirmationLine(topic, entry) {
@@ -119,8 +130,15 @@ function confirmationLine(topic, entry) {
   if (state === "estudado" && reason === "spacing") {
     return `<li data-study-confirmation-state="intervalo"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. A confirmação fica disponível a partir de ${confirmationTime(topic.eligibleAt)}.</p></li>`;
   }
-  if (state === "estudado" && ["insufficient-stock", "exposure-unavailable"].includes(reason)) {
-    return `<li data-study-confirmation-state="pratica-comum"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. Ainda não há questões suficientes deste tema sem evidência de exposição no histórico disponível; a prática comum continua disponível.</p></li>`;
+  const practice = topic.action?.kind === "study-confirmation-practice" ? " A prática comum continua disponível." : "";
+  if (state === "estudado" && reason === "insufficient-stock") {
+    return `<li data-study-confirmation-state="pratica-comum"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. Ainda não há questões suficientes deste tema sem evidência de exposição no histórico disponível.${practice}</p></li>`;
+  }
+  if (state === "estudado" && unverified.includes(reason)) {
+    return `<li data-study-confirmation-state="nao-verificado"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. Seu histórico de tentativas tem alterações ainda não confirmadas ou sem horário de início, e o portal não conseguiu verificar quais questões você já viu. A confirmação aguarda essa verificação.${practice}</p></li>`;
+  }
+  if (state === "estudado" && reason === "reading-unavailable") {
+    return `<li data-study-confirmation-state="leitura-indisponivel"><p><strong>${name}</strong>: praticado em ${attentionDate(topic.studiedAt)}. Não foi possível consultar suas leituras agora; a confirmação volta a ser calculada quando elas estiverem disponíveis.${practice}</p></li>`;
   }
   if (state === "elegivel") {
     return `<li data-study-confirmation-state="elegivel"><p><strong>${name}</strong>: confirmação disponível desde ${confirmationTime(topic.eligibleAt)}.</p></li>`;
@@ -131,11 +149,25 @@ function confirmationLine(topic, entry) {
   return "";
 }
 
+// Histórico de tentativas indisponível: uma linha só, com as leituras confirmadas conhecidas e a prática comum
+// (a do plano ou a oferecida pela máquina). Nenhuma amostra nem resultado é apresentado.
+function historyUnavailableLine(topics, contentEntry, plan) {
+  if (!topics.length) return "";
+  const studied = topics.map(({ topicRef, studiedAt }) => `<strong>${e(contentEntry(topicRef).title)}</strong> em ${attentionDate(studiedAt)}`);
+  const practice = plan.some(({ area, kind }) => area === "practice" && ["quick", "study-confirmation-practice"].includes(kind))
+    ? " A prática comum continua disponível, mas não conta como confirmação." : "";
+  return `<li data-study-confirmation-state="historico-indisponivel"><p>Não foi possível consultar suas tentativas agora, então a confirmação do que você estudou não pode ser calculada. Estudo registrado: ${studied.join("; ")}.${practice}</p></li>`;
+}
+
 // Integra a O4 ao plano existente: ação na vaga livre (ou no lugar do Treino rápido genérico) e o ciclo em lista compacta.
 export function studyConfirmationPlan(recommendations, { studyConfirmation, examActive, recoveryState, recoveryPlan, recoverySynced,
   contentEntry = () => null }) {
   const prescription = prescriptionStatus(recoveryState, recoveryPlan, recoverySynced);
-  if (studyConfirmation?.status !== "ready" || examActive || ["loading", "unavailable"].includes(prescription?.status)) {
+  // Prescrição da #165 em resolução suprime a O4. Exceção: com o histórico de tentativas indisponível (em geral a mesma
+  // falha que impede a prescrição), a Jornada ainda informa a leitura confirmada, sem ação nova: withStudyConfirmation
+  // não acrescenta nada ao plano enquanto a prescrição não está resolvida.
+  const unresolved = ["loading", "unavailable"].includes(prescription?.status);
+  if (studyConfirmation?.status !== "ready" || examActive || (unresolved && studyConfirmation.history !== "unavailable")) {
     return { recommendations, cycle: "" };
   }
   const topics = studyConfirmation.topics.filter(({ topicRef }) => contentEntry(topicRef)?.title);
@@ -144,8 +176,10 @@ export function studyConfirmationPlan(recommendations, { studyConfirmation, exam
   const plan = withStudyConfirmation({ recommendations, topics: decorated, activeExam: examActive, prescription });
   const offered = new Set(plan.filter(({ kind }) => kind === "study-confirmation").map(({ topicRef }) => topicRef));
   const prescribed = new Set(prescription?.topicRefs ?? []);
-  const lines = topics.filter(({ topicRef }) => !offered.has(topicRef) && !prescribed.has(topicRef))
-    .map((topic) => confirmationLine(topic, contentEntry(topic.topicRef))).filter(Boolean).slice(0, 3);
+  const pending = topics.filter(({ topicRef }) => !offered.has(topicRef) && !prescribed.has(topicRef));
+  const lines = studyConfirmation.history === "unavailable"
+    ? [historyUnavailableLine(pending.slice(0, 3), contentEntry, plan)].filter(Boolean)
+    : pending.map((topic) => confirmationLine(topic, contentEntry(topic.topicRef))).filter(Boolean).slice(0, 3);
   const cycle = lines.length ? `<div class="study-journey-confirmation" data-study-confirmation>
       <h3>Confirmação do que você estudou</h3>
       <ul class="study-journey-list">${lines.join("")}</ul>

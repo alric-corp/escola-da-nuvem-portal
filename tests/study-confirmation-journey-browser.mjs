@@ -9,6 +9,7 @@ import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -141,4 +142,32 @@ test("O4: erro sem estudo orienta o estudo; exame ativo suprime a confirmação"
   await plan(exam).waitFor();
   await exam.waitForTimeout(300);
   assert.equal(await exam.locator("[data-study-confirmation], [data-practice-plan]").count(), 0);
+});
+
+// FAIL de 14/12 (Codex OP 1): a consulta de tentativas da conta falha (HTTP 503) e a leitura confirmada sincroniza.
+// A Jornada mantém a data de estudo, explica a indisponibilidade e não oferece amostra nem resultado.
+test("O4: com o histórico de tentativas indisponível, a leitura confirmada continua visível e só a prática comum é oferecida", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "o4-sem-historico";
+  const reading = await fixture.api(subject, null, { kind: "reading", id: topicRef, action: "set", expectedVersion: 0,
+    data: { studied: true }, operationId: crypto.randomUUID() });
+  assert.equal(reading.status, 200);
+  // Primeira visita sincroniza a leitura confirmada; a segunda, no mesmo navegador, só tem o GET de tentativas em 503.
+  const first = await fixture.open(subject, "?jornada=clf-c02", {}, { viewport: { width: 390, height: 844 } });
+  await first.page.locator("#learning-sync-status [role=status]", { hasText: "Sincronizado" }).waitFor();
+  await first.page.close();
+  await fixture.control({ fault: { mode: "before", when: { method: "GET", kind: "attempt" }, remaining: 1000 } });
+  const page = await first.context.newPage();
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  const line = plan(page).locator('[data-study-confirmation-state="historico-indisponivel"]');
+  await line.waitFor();
+  assert.match(await line.innerText(), /^Não foi possível consultar suas tentativas agora, então a confirmação do que você estudou não pode ser calculada\. Estudo registrado: Responsabilidade compartilhada em \d{2}\/\d{2}\./);
+  assert.equal(await plan(page).locator("[data-practice-plan]").count(), 0, "sem amostra de confirmação");
+  assert.doesNotMatch(await plan(page).innerText(), /com acerto|suficientes|confirmado em/);
+  assert.ok((await fixture.control()).requests.some(({ method, kind, status }) => method === "GET" && kind === "attempt" && status === 503));
+  assert.equal((await fixture.control()).requests.filter(({ method, sub }) => method === "POST" && sub === subject).length, 1,
+    "só a leitura semeada pelo teste; a Jornada não grava nada");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await waitFor(async () => (await plan(page).locator(".study-journey-next, [data-study-recommendation]").count()) <= 3);
+  await page.close();
 });
