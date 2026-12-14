@@ -148,6 +148,16 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
     { name: "Baixa o Chromium do Playwright", "timeout-minutes": 10,
       run: retryOnce("npx playwright install chromium", "Download do Chromium falhou; repetindo uma vez.") },
   ];
+  // Só a fonte apt da Microsoft sai antes do install-deps (403 "no longer signed" em 14/12/2026). Nada de
+  // AllowInsecure, trusted=yes ou --allow-unauthenticated: as fontes do Ubuntu seguem com a assinatura conferida.
+  const dropMicrosoftSource = { name: "Remove a fonte apt da Microsoft, que o Chromium não usa", "timeout-minutes": 1,
+    run: [
+      "for file in /etc/apt/sources.list.d/*; do",
+      "  if [ -f \"$file\" ] && grep -q 'packages\\.microsoft\\.com' \"$file\"; then sudo rm -v -- \"$file\"; fi",
+      "done",
+      "",
+    ].join("\n") };
+  assert.doesNotMatch(read(".github/workflows/ci.yml"), /AllowInsecure|AllowUnauthenticated|allow-unauthenticated|trusted=yes|Check-Valid-Until/);
   const jobTimeouts = { "frontend-unit": 35, "frontend-browser": 40, "frontend-release-mutations": 40 };
   for (const key of ["frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
     const job = ci.jobs[key];
@@ -159,8 +169,11 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
     const index = (step) => job.steps.indexOf(step);
     const npm = job.steps.findIndex((step) => step.run === "npm ci");
     assert.ok(npm >= 0 && npm < index(found[0]) && index(found[0]) + 1 === index(found[1]), key);
+    const drop = job.steps.filter((step) => /sources\.list|packages\.microsoft/.test(step.run || ""));
+    assert.deepEqual(drop, [dropMicrosoftSource], key);
+    assert.equal(index(drop[0]) + 1, index(found[0]), `${key}: a fonte sai logo antes do install-deps`);
     // Sem condições nem dispensa nas etapas depois da instalação: o GitHub só avança após sucesso.
-    for (const step of job.steps.slice(index(found[0]))) {
+    for (const step of job.steps.slice(index(drop[0]))) {
       assert.equal(step.if, undefined, `${key}: ${step.name || step.run || step.uses}`);
       assert.equal(step["continue-on-error"], undefined, `${key}: ${step.name || step.run || step.uses}`);
     }
