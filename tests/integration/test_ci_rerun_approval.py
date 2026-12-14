@@ -95,8 +95,12 @@ def listing(github):
     return github.documents["jobs"]["jobs"]
 
 
+def job_named_in(jobs, name):
+    return next(j for j in jobs if j["name"] == name)
+
+
 def job_named(github, name):
-    return next(j for j in listing(github) if j["name"] == name)
+    return job_named_in(listing(github), name)
 
 
 class PartialRerunAcceptedTests(unittest.TestCase):
@@ -278,6 +282,83 @@ class PartialRerunRefusedTests(unittest.TestCase):
         github = partial_rerun()
         github.documents["run"]["head_sha"] = SHA
         self.assertTrue(pr_approval_problems(auto_env(), github))
+
+
+class GuardIsolationTests(unittest.TestCase):
+    """Cada guarda da procedência de um job reaproveitado tem o seu teste: nenhuma cobre a outra."""
+
+    def earlier_row(self, github, name=contract.BACKEND_JOB):
+        return next(j for j in github.documents["attempts"][1]["jobs"]["jobs"] if j["name"] == name)
+
+    def assert_refused(self, github, fragment):
+        self.assertIn(fragment, " | ".join(pr_approval_problems(auto_env(), github)))
+
+    def test_control_the_unmodified_scenario_is_accepted(self):
+        self.assertEqual(pr_approval_problems(auto_env(), partial_rerun()), [])
+
+    def test_earlier_attempt_header_must_be_of_the_same_run(self):
+        github = partial_rerun()
+        github.documents["attempts"][1]["header"]["id"] = 80
+        self.assert_refused(github, "ilegível ou de outro run")
+
+    def test_earlier_attempt_header_must_carry_its_own_attempt_number(self):
+        github = partial_rerun()
+        github.documents["attempts"][1]["header"]["run_attempt"] = 2
+        self.assert_refused(github, "ilegível ou de outro run")
+
+    def test_reevaluated_skipped_job_must_end_inside_the_run_window(self):
+        github = partial_rerun()  # fim 30 s antes da tentativa 1: dentro da folga
+        job_named(github, contract.DOCS_JOB)["completed_at"] = at("09:59:30")
+        self.assertEqual(pr_approval_problems(auto_env(), github), [])
+        github = partial_rerun()  # fim 10 min antes: resultado de outro run
+        job_named(github, contract.DOCS_JOB)["completed_at"] = at("09:50:00")
+        self.assert_refused(github, "Job ignorado fora da janela")
+
+    def test_origin_row_must_have_the_same_start(self):
+        github = partial_rerun()
+        self.earlier_row(github)["started_at"] = at("10:00:14")
+        self.assert_refused(github, "sem execução correspondente")
+
+    def test_origin_row_must_have_the_same_end(self):
+        github = partial_rerun()  # fim anterior ao do job listado: a regra do "mais recente" não o pega
+        self.earlier_row(github)["completed_at"] = at("10:02:30")
+        self.assertLess(self.earlier_row(github)["completed_at"], job_named(github, contract.BACKEND_JOB)["completed_at"])
+        self.assert_refused(github, "sem execução correspondente")
+
+    def test_origin_row_must_have_the_same_conclusion(self):
+        github = partial_rerun()
+        self.earlier_row(github)["conclusion"] = "skipped"
+        self.assert_refused(github, "sem execução correspondente")
+
+    def test_origin_row_must_belong_to_the_same_run(self):
+        github = partial_rerun()
+        self.earlier_row(github)["run_id"] = 80
+        self.assert_refused(github, "sem execução correspondente")
+
+    def three_attempts(self, backend_in_first):
+        """Tentativa 3 que reaproveita o Backend. Na tentativa 2 ele aparece como reaproveitado (início antes da 2)."""
+        github = partial_rerun()
+        second = copy.deepcopy(listing(github))
+        first = github.documents["attempts"][1]["jobs"]["jobs"]
+        if not backend_in_first:
+            first[:] = [j for j in first if j["name"] != contract.BACKEND_JOB]
+        github.documents["attempts"][2] = {"header": {"id": 81, "run_attempt": 2, "run_started_at": T2},
+                                           "jobs": {"total_count": len(second), "jobs": second}}
+        github.documents["run"].update(run_attempt=3, run_started_at=DAY + "10:20:00Z")
+        third = copy.deepcopy(second)
+        for job in third:
+            job["run_attempt"] = 3
+        job_named_in(third, contract.DOCS_JOB)["started_at"] = at("10:20:03")
+        github.documents["jobs"] = {"total_count": len(third), "jobs": third}
+        return github
+
+    def test_control_three_attempts_with_the_real_origin_are_accepted(self):
+        self.assertEqual(pr_approval_problems(auto_env(), self.three_attempts(True)), [])
+
+    def test_origin_row_must_have_actually_executed_in_its_attempt(self):
+        # O único registro do Backend está na tentativa 2, onde ele já era reaproveitado (começou antes dela).
+        # Um reaproveitamento anterior não é execução: sem origem real, a evidência é recusada.
+        self.assert_refused(self.three_attempts(False), "sem execução correspondente")
 
 
 class RealPartialRerunTests(unittest.TestCase):
