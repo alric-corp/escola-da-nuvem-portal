@@ -465,6 +465,13 @@
   font-size: var(--type-body);
 }
 
+.aws-challenge-list-choice {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  font-weight: 400;
+  color: var(--color-text-muted, inherit);
+}
+
 .aws-challenge-actions {
   display: flex;
   flex-wrap: wrap;

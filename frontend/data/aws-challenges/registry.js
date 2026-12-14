@@ -12,10 +12,15 @@ import { databaseChoice } from "./modules/database-choice.js";
 import { networkConnectivity } from "./modules/network-connectivity.js";
 import { pricingModels } from "./modules/pricing-models.js";
 import { financialManagement } from "./modules/financial-management.js";
+import { cloudEconomics } from "./modules/cloud-economics.js";
+import { auditGovernance } from "./modules/audit-governance.js";
+import { storageChoice } from "./modules/storage-choice.js";
+import { supportResources } from "./modules/support-resources.js";
 
 export const challengeModules = [
   storageCosts, applicationIntegration, sharedResponsibility, iamAccess, securityCenter, globalInfrastructure, computeChoice,
   databaseChoice, networkConnectivity, pricingModels, financialManagement,
+  cloudEconomics, auditGovernance, storageChoice, supportResources,
 ];
 export const challengeDefinitions = new Map(challengeModules.map((definition) => [definition.id, definition]));
 export const challengeDefinition = (id) => challengeDefinitions.get(id);

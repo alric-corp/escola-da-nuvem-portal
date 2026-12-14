@@ -184,7 +184,7 @@ function workspace(definition, hintsVisible) {
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
         <span>${e(title)}</span><select id="aws-challenge-list-${e(id)}" data-challenge-list="${e(id)}">
           <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(option.name)}</option>`).join("")}
-        </select></label>`).join("")}</div>
+        </select><small class="aws-challenge-list-choice" data-challenge-list-choice="${e(id)}" aria-hidden="true" hidden></small></label>`).join("")}</div>
     </details>
     <details class="aws-challenge-disclosure"${definition.legacy ? "" : ` data-challenge-hints${hintsVisible ? "" : " hidden"}`}>
       <summary>Ver dicas</summary>
