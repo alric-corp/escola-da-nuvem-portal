@@ -380,11 +380,12 @@ export async function selectAdaptivePreview({
   const currentAnalytics = currentModel?.ownerId === ownerId && currentModel.certification?.id === certificationId
     ? currentModel.analytics : null;
   const { stock, themes } = candidateStock(analytics, currentAnalytics, ranked, catalog, exposure, asOf);
-  const eligible = stockSize(stock, count);
+  const minimumEligible = stockSize(stock, 10);
   const banks = new Set(stock.map(({ bankId }) => bankId)).size;
-  const preview = { ...base, status: "ready", eligible, banks };
-  if (eligible < 10 || banks < 2) return preview;
+  const fallback = { ...base, status: "ready", eligible: minimumEligible, banks };
+  if (minimumEligible < 10 || banks < 2) return fallback;
 
+  const preview = count === 10 ? fallback : { ...fallback, eligible: stockSize(stock, count) };
   seed ??= newSeed();
   await Promise.all(stock.filter(({ kind }) => kind !== "review").map(async (item) => {
     item.hash = await adaptiveItemHash(seed, item.kind === "priority" ? "prioritaria" : "consolidacao", item);
@@ -393,7 +394,7 @@ export async function selectAdaptivePreview({
   const plan = findPlan(stock, themeOrder, count);
   if (!plan) {
     const offerTen = count === 20 && findPlan(stock, themeOrder, 10);
-    return offerTen ? { ...preview, offer: "preview-10", effectiveCount: 10 } : preview;
+    return offerTen ? { ...preview, offer: "preview-10", effectiveCount: 10 } : fallback;
   }
 
   const { items, relaxed } = plan;

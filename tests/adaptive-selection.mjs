@@ -102,6 +102,31 @@ test("S03 oferece uma prévia separada de 10 ou o treino existente, sem comando 
   }
 });
 
+test("o treino existente informa o estoque compatível com a cota da sessão mínima", async () => {
+  const input = scenarioInput({
+    rank: ["A", "B"],
+    pool: [
+      ["P", "A", "b-a", 1, 3],
+      ["P", "B", "b-b", 1, 3],
+      ["R", "A", "b-a", 51, 52],
+      ["R", "B", "b-b", 51, 52],
+    ],
+  }, 20);
+  const server = createAdaptiveTestAdapter({ questions: new Map(), now: () => asOf });
+  const ui = controller(server.bind(input));
+  await ui.load();
+  await ui.dispatch("field", { field: "count", value: 20 });
+  await ui.dispatch("preview");
+
+  const minimum = await selectAdaptivePreview({ ...input, count: 10 });
+  const { offer, eligible, createData } = ui.ui.preview;
+  assert.deepEqual([offer, eligible, createData], ["existing-training", minimum.eligible, null]);
+  assert.equal(eligible, 8);
+  assert.match(ui.html(), /Há 8 questões elegíveis, menos que o mínimo de 10/);
+  assert.doesNotMatch(ui.html(), /data-adaptive-action="(?:start|preview-10)"/);
+  assert.equal(server.starts.length, 0);
+});
+
 test("S03e preenche a cota vaga com inéditas quando o erro ainda não completou 24 horas", async () => {
   const input = scenarioInput(blocks.S03e);
   const recent = catalogEntry("b-b", 51, ["B"]);
