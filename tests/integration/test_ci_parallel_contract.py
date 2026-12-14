@@ -71,6 +71,19 @@ def classified_github(mode, **options):
     return github
 
 
+class RulesetContractTests(unittest.TestCase):
+    """Os quatro checks obrigatórios do ruleset são exatamente os nomes do contrato, na mesma ordem e sem outros."""
+
+    def test_ruleset_requires_exactly_the_contract_checks(self):
+        ruleset = json.loads((ROOT / ".github/rulesets/main.json").read_text(encoding="utf-8"))
+        rules = [rule for rule in ruleset["rules"] if rule["type"] == "required_status_checks"]
+        self.assertEqual(len(rules), 1)
+        required = rules[0]["parameters"]["required_status_checks"]
+        self.assertEqual(tuple(check["context"] for check in required), contract.CHECKS)
+        self.assertEqual(len(contract.CHECKS), 4)
+        self.assertEqual(len(set(contract.CHECKS)), 4)
+
+
 class ClassifiedGateTests(unittest.TestCase):
     def test_contract_has_four_unchanged_checks_and_classified_parts(self):
         self.assertEqual(len(contract.CHECKS), 4)
