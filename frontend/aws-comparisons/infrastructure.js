@@ -669,12 +669,12 @@ export default [
         limits: "Com uso base estável, compare o custo da flexibilidade com um desconto por compromisso.",
         keywords: ["pague pelo uso", "variável", "sem compromisso"],
         scenario: {
-          situation: "Uma equipe vai testar um produto novo por duas semanas, sem interrupções, e não conhece a demanda.",
+          situation: "Uma equipe vai testar um produto novo por duas semanas e não conhece a demanda. A AWS não pode interromper as instâncias para retomar capacidade no meio do teste.",
           reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem nenhum compromisso de prazo.",
-          clue: "Uso curto e incerto, sem compromisso e sem interrupção.",
+          clue: "Uso curto e incerto, sem compromisso e sem retomada de capacidade.",
           whyNot: {
             "reserved-instances": "Uma Reserved Instance pede compromisso de um ou três anos, o que não combina com um teste de duas semanas.",
-            spot: "Instâncias Spot podem parar com dois minutos de aviso, e o teste não admite interrupção.",
+            spot: "A AWS pode retomar a capacidade Spot com dois minutos de aviso, e o teste não admite essa interrupção.",
             "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos.",
           },
         },
@@ -707,7 +707,7 @@ export default [
           reason: "Spot usa capacidade ociosa com desconto. Se uma tarefa parar, ela volta para a fila.",
           clue: "Trabalho flexível que tolera interrupção, pelo menor preço.",
           whyNot: {
-            "on-demand": "O modelo sob demanda atende sem interrupção, mas custa mais do que a capacidade Spot para um trabalho que tolera parar.",
+            "on-demand": "O On-Demand evita a retomada de capacidade que interrompe o Spot, mas custa mais, e o trabalho tolera parar. Eventos de manutenção do EC2 ainda podem afetar qualquer instância.",
             "reserved-instances": "Uma Reserved Instance pede compromisso longo para um uso que é pontual.",
             "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos, e o trabalho é pontual.",
           },
@@ -779,11 +779,11 @@ export default [
         limits: "Para processamento transacional com muitas escritas pequenas, use um banco orientado à operação.",
         keywords: ["data warehouse", "BI", "SQL analítico", "OLAP", "Spectrum"],
         scenario: {
-          situation: "A diretoria cruza vendas, estoques e metas com uma sequência de dashboards diários.",
+          situation: "A diretoria quer reunir vendas, estoques e metas de vários sistemas numa base analítica própria, carregada todos os dias, para que muitas pessoas cruzem esses dados em dashboards ao longo do dia.",
           reason: "Os dados integrados no Redshift sustentam as junções e a carga analítica recorrente.",
           clue: "Armazém de dados para painéis de BI com consultas frequentes.",
           whyNot: {
-            athena: "O Athena consulta arquivos sob demanda. Painéis diários sobre dados de várias áreas pedem um armazém de dados.",
+            athena: "O Athena também alimenta painéis, consultando os arquivos no S3 sem carregá-los. O cenário pede reunir os dados numa base analítica própria, carregada todos os dias.",
             glue: "O Glue prepara os dados, mas não é o armazém que atende os painéis.",
             emr: "O EMR processa dados em clusters, e não é um armazém para painéis de BI.",
           },
