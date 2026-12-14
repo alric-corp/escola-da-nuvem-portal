@@ -212,7 +212,7 @@ const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-e
   "gateway-interface-endpoint", "containers-na-aws", "backup-e-recuperacao", "ferramentas-de-custos", "modelos-de-compra",
   "analytics-aws", "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager", "mensageria-e-eventos",
   "texto-fala-e-traducao", "modelos-de-servico", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
-  "iam-cognito-identity-center", "cloudwatch-cloudtrail-config-x-ray"];
+  "iam-cognito-identity-center", "cloudwatch-cloudtrail-config-x-ray", "disponibilidade-e-recuperacao"];
 test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
   for (const id of practiceIds) {
@@ -246,6 +246,33 @@ test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre 
       await situationItem(practice, 0).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(process.env.AWS_PRACTICE_SCREENSHOTS, `${id}-${profile.name}.jpg`), quality: 80 });
     }
+  }
+});
+
+// #189 (6b): nos 7 Rs, "Pratique a escolha" leva à prática que já existe na ficha do fundamento, sem repetir as situações.
+test("7 Rs: a seção leva à prática da ficha do fundamento, de 1440 px a 320 px com texto a 200%", async (t) => {
+  const group = getComparison("estrategias-de-migracao");
+  for (const profile of [profiles[0], profiles[3]]) {
+    const { page, calls } = await open(t, profile);
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: comparisonPath(group) }));
+    await page.getByRole("heading", { level: 1, name: group.title, exact: true }).waitFor();
+    calls.length = 0;
+    const region = page.getByRole("region", { name: "Pratique a escolha" });
+    await region.waitFor();
+    assert.equal(await region.locator("details").count(), 0, profile.name);
+    assert.deepEqual(await brokenWords(page, 'section[aria-labelledby="aws-library-compare-scenarios"]'), [], profile.name);
+    assert.ok(await fits(page), profile.name);
+    assert.deepEqual(calls, [], profile.name);
+    const link = region.getByRole("link", { name: "Praticar na ficha Estratégias de migração e os 7 Rs", exact: true });
+    await (profile.hasTouch ? link.tap() : link.click());
+    await page.getByRole("heading", { level: 1, name: "Estratégias de migração e os 7 Rs", exact: true }).waitFor();
+    // O índice da ficha tem a entrada da prática. No celular, ele fica recolhido em "Neste fundamento".
+    const compact = page.locator(".aws-library-index-compact > summary");
+    if (await compact.isVisible()) await (profile.hasTouch ? compact.tap() : compact.click());
+    const entry = page.locator('a[data-aws-library-section="aws-library-foundation-practice"]').filter({ visible: true }).first();
+    assert.equal(await entry.textContent(), "Pratique a decisão", profile.name);
+    await (profile.hasTouch ? entry.tap() : entry.click());
+    await page.getByRole("region", { name: "Pratique a decisão" }).waitFor();
   }
 });
 
