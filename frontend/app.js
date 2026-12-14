@@ -337,14 +337,20 @@ function renderTeacherStudents() {
 }
 
 
+// #230: conta de aluno ainda sem turma vinculada (a lista de turmas da conta veio vazia).
+const withoutClass = () => studentOnly() && !state.studentView && !state.code;
+
 function academicNavigation() {
-  return [
-    nav("overview", "Meu desempenho", "grid", "Desempenho"),
-    nav("activities", "Minhas atividades", "book", "Atividades"),
-    nav("history", "Histórico", "clock", "Histórico", { accessibleLabel: "Meu histórico" }),
-    nav("course-guide", "Guia do curso", "book", "Guia"),
-    nav("feedback", "Feedback", "message"),
-  ].join("");
+  // #230: sem turma, Desempenho, Atividades e Histórico levavam todos ao mesmo painel. Fica uma entrada só, para o
+  // bloco do acompanhamento acadêmico. Guia do curso e Feedback funcionam sem turma e continuam.
+  const academic = withoutClass()
+    ? [nav("overview", "Acompanhamento acadêmico", "grid", "Turma", { active: ["overview", "activities", "history"].includes(state.view) })]
+    : [
+      nav("overview", "Meu desempenho", "grid", "Desempenho"),
+      nav("activities", "Minhas atividades", "book", "Atividades"),
+      nav("history", "Histórico", "clock", "Histórico", { accessibleLabel: "Meu histórico" }),
+    ];
+  return [...academic, nav("course-guide", "Guia do curso", "book", "Guia"), nav("feedback", "Feedback", "message")].join("");
 }
 
 function portalNavigation(compact, flashRoute) {
@@ -817,23 +823,35 @@ function fitFeedbackMessages() {
 
 function onboarding(name) {
   const prepares = studentOnly() && !state.studentView;
-  const description = prepares ?
-    "Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner." :
-    "Sua conta está confirmada. Vamos localizar sua turma.";
-  const preparationLinks = prepares ? `<div class="study-onboarding-actions">
-    <button type="button" class="button primary" data-view="study-journey">Começar minha preparação</button>
-    <a class="button secondary" href="${e(awsLibraryHref(awsLibraryLegacyHome))}" data-aws-library-path="${e(awsLibraryLegacyHome)}">Explorar a Biblioteca AWS</a>
-  </div>` : "";
-  return `${heading(prepares ? "PREPARAÇÃO CLF-C02" : "PRIMEIRO ACESSO", `Olá, ${e(name)}.`, description, preparationLinks)}
+  const instructorRequest = state.me.instructorCandidate ? `<p>É instrutor? Solicite seu acesso e aguarde o vínculo com a turma.</p><button class="button secondary" data-action="request" ${state.me.request ? "disabled" : ""}>${state.me.request ? "Solicitação enviada ao administrador" : "Solicitar acesso de instrutor"}</button>` : "";
+  // #230: sem turma vinculada, a conta de aluno começa pela preparação, que já está disponível. O acompanhamento
+  // acadêmico vira um bloco secundário que explica o vínculo, sem o tom de erro da ausência de notas.
+  if (prepares) return `${heading("PREPARAÇÃO CLF-C02", `Olá, ${e(name)}.`,
+    "Sua preparação para o AWS Certified Cloud Practitioner já está disponível: jornada de estudos, Biblioteca AWS, simulados e flashcards.",
+    `<div class="study-onboarding-actions">
+      <button type="button" class="button primary" data-view="study-journey">Começar minha preparação</button>
+      <a class="button secondary" href="${e(awsLibraryHref(awsLibraryLegacyHome))}" data-aws-library-path="${e(awsLibraryLegacyHome)}">Explorar a Biblioteca AWS</a>
+    </div>`)}
+    <section class="panel onboarding onboarding-academic" aria-labelledby="onboarding-academic-title">
+      <h2 id="onboarding-academic-title">Acompanhamento acadêmico</h2>
+      <p>Notas, atividades e histórico aparecem aqui quando a conta está vinculada a uma turma da Escola da Nuvem.</p>
+      <p>Você entrou com <strong>${e(state.me.email)}</strong>. Se você é aluno de uma turma, o vínculo usa o mesmo e-mail do Canvas e aparece depois da primeira publicação de notas pelo instrutor.</p>
+      <div class="form-footer">
+        <button class="button secondary" data-action="retry-boot">Verificar novamente</button>
+        <button class="button secondary" data-action="switch-account">Entrar com outra conta</button>
+      </div>
+      ${instructorRequest}
+    </section>`;
+  return `${heading("PRIMEIRO ACESSO", `Olá, ${e(name)}.`, "Sua conta está confirmada. Vamos localizar sua turma.")}
     <section class="panel onboarding">
       <h2>Ainda não encontramos notas para esta conta</h2>
       <p>Você entrou com <strong>${e(state.me.email)}</strong>.</p>
       <ol><li>Confira se este é o mesmo e-mail cadastrado no Canvas.</li><li>Se estiver correto, peça ao instrutor para conferir sua matrícula e a primeira publicação de notas.</li><li>Uma conta confirmada não cria automaticamente uma matrícula.</li></ol>
       <div class="form-footer">
-        <button class="button ${prepares ? "secondary" : "primary"}" data-action="retry-boot">Verificar novamente</button>
+        <button class="button primary" data-action="retry-boot">Verificar novamente</button>
         <button class="button secondary" data-action="switch-account">Entrar com outra conta</button>
       </div>
-      ${state.me.instructorCandidate ? `<p>É instrutor? Solicite seu acesso e aguarde o vínculo com a turma.</p><button class="button secondary" data-action="request" ${state.me.request ? "disabled" : ""}>${state.me.request ? "Solicitação enviada ao administrador" : "Solicitar acesso de instrutor"}</button>` : ""}
+      ${instructorRequest}
     </section>`;
 }
 
