@@ -45,7 +45,7 @@ const browserStore = () => ({
 
 test("o catálogo cobre cada serviço, fundamento e comparação e a matriz vem da mesma fonte", () => {
   const deck = buildFlashcards();
-  const expected = { s: 111, f: 34, c: 28 };
+  const expected = { s: 111, f: 34, c: 29 };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((kind) => [
     kind, Object.keys(deck.references).filter((ref) => ref.startsWith(kind + ":")).length,
   ])), expected);
@@ -53,6 +53,8 @@ test("o catálogo cobre cada serviço, fundamento e comparação e a matriz vem 
   assert.ok(deck.cards.length >= 200);
   assert.equal(new Set(deck.cards.map(({ id }) => id)).size, deck.cards.length);
   assert.equal(readFileSync(new URL("../docs/matriz-flashcards-clf-c02.tsv", import.meta.url), "utf8"), flashMatrix(deck));
+  assert.deepEqual(deck.cards.filter(({ refs }) => refs.includes("c:ferramentas-de-transferencia")).map(({ id }) => id),
+    ["svc-storage-gateway-smb-local"]);
   for (const [ref, { count, path }] of Object.entries(deck.references)) {
     assert.ok(count > 0, ref);
     assert.equal(count, deck.cards.filter(({ refs }) => refs.includes(ref)).length, ref);

@@ -54,7 +54,7 @@ export default [
   ["svc-storage-gateway-smb-local", "3.6", "cenario",
     "Um aplicativo local grava em uma pasta de rede SMB. A empresa quer persistir os arquivos em S3 mantendo essa interface. Qual serviço faz a ponte?",
     "AWS Storage Gateway, na opção S3 File Gateway.",
-    "O gateway apresenta o compartilhamento aos clientes e converte os arquivos gravados em objetos no bucket.", ["s:storage-gateway", "s:s3"]],
+    "O gateway apresenta o compartilhamento aos clientes e converte os arquivos gravados em objetos no bucket.", ["s:storage-gateway", "s:s3", "c:ferramentas-de-transferencia"]],
 
   // Bancos de dados
   ["svc-aurora-motores-compativeis", "3.4", "definicao",

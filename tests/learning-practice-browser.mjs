@@ -1,7 +1,9 @@
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { learningFixture, learner, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { leaveLibrary, portalMenu } from "./fixtures/student-navigation.mjs";
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { applicationIntegration } from "../frontend/data/aws-challenges/application-integration.js";
 import { defaultPracticeExamId, practiceExamById } from "../frontend/practice-content.js";
@@ -57,7 +59,8 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   assert.deepEqual(participation.metRequirements, ["distribuicao:R1", "distribuicao:R2", "distribuicao:R3", "fila:R4", "processamento:R5"]);
   assert.deepEqual(await posts(), beforeValidation, "Validar o desafio grava apenas a participação local.");
 
-  await page.getByRole("button", { name: "Simulados AWS", exact: true }).click();
+  // #164: dentro da Biblioteca, a seta da barra lateral devolve o menu do perfil.
+  await (await portalMenu(page)).getByRole("button", { name: "Simulados AWS", exact: true }).click();
   await page.getByRole("link", { name: "Ver certificação AWS Certified Cloud Practitioner", exact: true }).click();
   await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
   await page.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
@@ -90,7 +93,8 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
   const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
   const nextContent = phone.getByRole("region", { name: "O que estudar hoje", exact: true });
-  const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
+  // Com mais desafios registrados, a leitura recomendada pode apontar para qualquer um deles: o teste exige o link de desafio, não um título.
+  const journeySuggestion = nextContent.locator('a[data-aws-library-path*="/desafios/clf-"]');
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
     await continueExam.waitFor();
@@ -107,6 +111,7 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await synced(phone);
   assert.equal(await suggestion(phone).getAttribute("hidden"), "");
   assert.equal(await savedParticipation(phone), null, "A participação não é transferida ao segundo contexto.");
+  await leaveLibrary(phone);
   await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
   await continueExam.waitFor();
   assert.equal(await phone.locator('a[data-aws-library-path*="/desafios"]:visible').count(), 0);
@@ -126,8 +131,14 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   assert.deepEqual(finished.data.questionIds, confirmed.data.questionIds);
   await phone.goto(fixture.origin + "/" + library);
   await suggestion(phone).getByRole("link", { name: applicationIntegration.title }).waitFor();
+  await leaveLibrary(phone);
   await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
   await journeySuggestion.waitFor();
+  // A leitura recomendada decide qual desafio aparece. O teste exige um desafio registrado, com rota e título coerentes.
+  const suggestedPath = await journeySuggestion.first().getAttribute("data-aws-library-path");
+  const suggested = challengeCatalog.find(({ id }) => suggestedPath === `clf-c02/desafios/${id}`);
+  assert.ok(suggested, `desafio sugerido não registrado: ${suggestedPath}`);
+  assert.equal((await journeySuggestion.first().textContent()).trim(), suggested.title.toLocaleLowerCase("pt-BR"));
   assert.deepEqual(await savedParticipation(page), participation);
 });
 

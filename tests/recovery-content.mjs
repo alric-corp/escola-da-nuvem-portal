@@ -12,10 +12,25 @@ const deck = buildFlashcards(); // mesmo gerador do build; nada é escrito em di
 const stepsOf = (plan) => plan.topics.flatMap((topic) => topic.steps);
 const clone = (value) => structuredClone(value);
 
-test("há exatamente dois desafios publicados e o mapa não inventa outros", () => {
-  assert.deepEqual(challengeCatalog.map(({ id }) => id), ["clf-armazenamento-custos", "clf-integracao-aplicacoes"]);
+test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda e os quatro da segunda", () => {
+  const expected = [
+    "clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-responsabilidade-compartilhada",
+    "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global",
+    "clf-escolha-computacao", "clf-escolha-bancos-de-dados", "clf-redes-conectividade",
+    "clf-modelos-de-preco", "clf-gerenciamento-financeiro",
+    "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
+  ];
+  assert.deepEqual(challengeCatalog.map(({ id }) => id), expected);
+  for (const ref of expected) {
+    const hit = resolveStep({ kind: "challenge", ref });
+    assert.equal(resolveAwsLibraryRoute(hit.path).challenge, ref);
+  }
   assert.equal(resolveStep({ kind: "challenge", ref: "clf-inventado" }), null);
-  assert.equal(challengeFor("s:ec2"), null);
+  assert.ok(resolveRef("s:cloudwatch"));
+  assert.equal(challengeFor("s:kms"), null);
+  assert.equal(challengeFor("s:ec2").id, "clf-escolha-computacao");
+  // Segunda onda: um desafio novo só é o primeiro onde a referência não tinha nenhum.
+  assert.equal(challengeFor("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
   assert.equal(challengeFor("s:s3").id, "clf-armazenamento-custos");
 });
 
@@ -54,15 +69,49 @@ test("passos de flashcards, desafio e treino apontam para rotas existentes e com
 });
 
 test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem link inventado)", () => {
+  // Uma referência em comum não garante que o desafio exercite o contraste do tópico.
+  const partial = new Map([
+    ["rotas-vpc", "c:gateway-interface-endpoint"],
+    ["sg-nacl-waf", "s:waf"],
+    ["multi-az-replicas", "c:disponibilidade-e-replicas-rds"],
+  ]);
+  const covered = new Map([
+    ["responsabilidade", "clf-responsabilidade-compartilhada"],
+    ["identidade", "clf-identidades-menor-privilegio"],
+    ["protecao-deteccao", "clf-central-seguranca"],
+    ["entrega-global", "clf-infraestrutura-global"],
+    ["infra-global", "clf-infraestrutura-global"],
+    ["modelos-compra", "clf-modelos-de-preco"],
+    ["ferramentas-custos", "clf-gerenciamento-financeiro"],
+    ["computacao-conteineres", "clf-escolha-computacao"],
+    ["elb-autoscaling", "clf-escolha-computacao"],
+    ["classes-s3", "clf-armazenamento-custos"],
+    ["mensageria", "clf-integracao-aplicacoes"],
+    ["observabilidade", "clf-auditoria-governanca-conformidade"],
+    ["suporte", "clf-suporte-recursos"],
+  ]);
+  const seen = new Set();
   for (const plan of syntheticPlans) for (const topic of plan.topics) {
     const [read, compare, flash, challenge, training] = topic.steps;
+    seen.add(topic.topicId);
     const refs = [read.ref, compare.ref, flash.ref].filter(Boolean);
-    assert.equal(challenge.ref === null, !refs.some(challengeFor), `desafio ${topic.topicId}`);
+    // Exceção editorial da #177: o desafio de classes do S3 não é prática de "tipos de armazenamento" (ver vínculos abaixo).
+    // Exceção editorial da segunda onda: o desafio de suporte só lista o AWS Marketplace como opção, não treina compras nele.
+    const excluded = topic.topicId === "armazenamento" || topic.topicId === "marketplace";
+    assert.equal(challenge.ref, covered.get(topic.topicId) ?? null, topic.topicId);
+    if (partial.has(topic.topicId)) {
+      assert.equal(flash.ref, partial.get(topic.topicId));
+      assert.ok(refs.some(challengeFor), topic.topicId);
+      assert.equal(challenge.ref, null);
+    } else {
+      assert.equal(challenge.ref === null, excluded || !refs.some(challengeFor), `desafio ${topic.topicId}`);
+    }
     if (challenge.ref) assert.equal(challengeFor(read.ref)?.id ?? challengeFor(flash.ref)?.id ?? challengeFor(compare.ref)?.id, challenge.ref);
     else assert.deepEqual(challenge.gap, { code: "no-challenge" });
     assert.deepEqual(compare.gap, compare.ref === null ? { code: "no-reference" } : null);
     assert.deepEqual(training.gap, { code: "no-theme-filter" }, "não existe treino por tema");
   }
+  for (const id of [...partial.keys(), ...covered.keys()]) assert.ok(seen.has(id), id);
 });
 
 test("os oito planos são válidos, com tópicos e ordens realmente distintos", () => {
@@ -122,4 +171,49 @@ test("cobertura e lacunas do conjunto sintético", () => {
   assert.equal(total.resolved + total.gaps["no-reference"] + total.gaps["no-challenge"], total.steps);
   assert.equal(total.gaps["no-theme-filter"], 8 * 5);
   assert.ok(total.gaps["no-challenge"] > 0 && total.gaps["no-reference"] > 0);
+});
+
+// Vínculos editoriais corrigidos na revisão pedagógica (#165, C1 e C2) e destino existente no build real.
+const topicOf = (plan, id) => plan.topics.find(({ topicId }) => topicId === id);
+const stepOfKind = (topic, kind) => topic.steps.find((step) => step.kind === kind);
+const destinationExists = (step) => {
+  if (step.ref === null) return true;
+  if (step.kind === "challenge") return challengeCatalog.some(({ id }) => id === step.ref) && resolveStep(step) !== null;
+  if (step.kind === "training") return resolveStep(step) !== null;
+  return Boolean(deck.references[step.ref]) && resolveStep(step) !== null;
+};
+
+test("C1: armazenamento por tipo não usa o desafio de classes do S3, que fica só na etapa de classes", () => {
+  const holders = syntheticPlans.flatMap((plan) => plan.topics.filter(({ steps }) => steps.some(({ kind, ref }) => kind === "challenge" && ref === "clf-armazenamento-custos")));
+  assert.deepEqual([...new Set(holders.map(({ topicId }) => topicId))], ["classes-s3"]);
+  const plan = syntheticPlans.find((candidate) => topicOf(candidate, "armazenamento"));
+  const topic = topicOf(plan, "armazenamento");
+  assert.equal(stepOfKind(topic, "read").ref, "f:tipos-de-armazenamento");
+  assert.equal(stepOfKind(topic, "compare").ref, "c:armazenamento-aws");
+  assert.equal(stepOfKind(topic, "flashcards").ref, "f:tipos-de-armazenamento");
+  assert.deepEqual(stepOfKind(topic, "challenge"), { kind: "challenge", ref: null, gap: { code: "no-challenge" } });
+  assert.doesNotMatch(topic.reason, /desafio existente aplica/);
+  assert.ok(deck.references["f:tipos-de-armazenamento"].count > 0 && deck.references["c:armazenamento-aws"].count > 0);
+  const classes = topicOf(plan, "classes-s3");
+  assert.equal(stepOfKind(classes, "challenge").ref, "clf-armazenamento-custos");
+});
+
+test("C2: WAF liga só a prática ao filtro de WAF; leitura e comparação de rede continua em Security Group e Network ACL", () => {
+  const plan = syntheticPlans.find((candidate) => topicOf(candidate, "sg-nacl-waf"));
+  const topic = topicOf(plan, "sg-nacl-waf");
+  assert.equal(stepOfKind(topic, "compare").ref, "c:security-groups-network-acls");
+  assert.equal(stepOfKind(topic, "read").ref, "f:seguranca-de-redes"); // fundamento de Security Group e Network ACL fica no estudo
+  assert.equal(stepOfKind(topic, "flashcards").ref, "s:waf");
+  assert.equal(deck.references["s:waf"].count, 4);
+  assert.match(topic.reason, /HTTP/);
+  assert.equal(topic.steps.filter(({ kind, ref }) => kind === "flashcards" && ref === "c:security-groups-network-acls").length, 0);
+});
+
+test("C3: todo destino dos oito planos existe no build real e um destino inexistente é detectado", () => {
+  for (const step of syntheticPlans.flatMap(stepsOf)) assert.ok(destinationExists(step), JSON.stringify(step));
+  for (const fake of [{ kind: "read", ref: "s:inexistente" }, { kind: "compare", ref: "c:inexistente" }, { kind: "flashcards", ref: "f:inexistente" },
+    { kind: "challenge", ref: "clf-inventado" }, { kind: "training", ref: "clf-c02/inventado" }]) assert.equal(destinationExists(fake), false, fake.kind);
+  const broken = clone(syntheticPlans[0]);
+  broken.topics[1].steps[2].ref = "s:inexistente";
+  assert.equal(validatePlan(broken).valid, false);
 });

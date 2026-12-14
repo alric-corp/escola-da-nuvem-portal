@@ -580,3 +580,65 @@ test("PR3-M1: barra lateral com texto ampliado (768–1440 px, 100–250%, três
   }
   assert.deepEqual(problems, [], `${problems.length} problema(s):\n${problems.slice(0, 60).join("\n")}`);
 });
+
+// #164: navegação contextual da Biblioteca AWS com texto ampliado. A sincronização de aprendizagem responde indisponível.
+test("A11 (#164): com texto a 200%, as áreas da Biblioteca ficam inteiras, sem palavra partida, e o contorno de foco aparece inteiro", async () => {
+  const split = (selector) => {
+    const words = [];
+    const walker = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement.checkVisibility()) continue;
+      for (const match of node.data.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        if (new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  };
+  for (const options of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }])
+    for (const role of ["student", "instructor"]) {
+      const o = { ...options, role, text: 2 };
+      const { context, page, errors } = await open(o);
+      await context.route("**/api/learning/**", (route) => route.fulfill({ status: 503, json: { message: "Sincronização indisponível no teste." } }));
+      await page.goto(`${origin}/?biblioteca=${encodeURIComponent("clf-c02/comparador")}`);
+      await page.locator(".aws-library-page h1").waitFor();
+      const mobile = o.width <= 760;
+      if (mobile) {
+        const toggle = page.locator("#library-menu-toggle");
+        await toggle.focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        const ring = await ringOnScreen(page);
+        assert.deepEqual([ring.style, ring.bad], ["solid", []], `${label(o)}: foco no botão da gaveta`);
+        await page.keyboard.press("Enter");
+        await page.getByRole("dialog", { name: "Menu da Biblioteca" }).waitFor();
+      }
+      const scope = mobile ? "#library-navigation" : ".sidebar";
+      // O módulo da área chega depois e redesenha a página: mede só com o menu contextual montado e com layout.
+      await page.waitForFunction((selector) => {
+        const nodes = document.querySelectorAll(`${selector} [data-library-items] :is(a, button)`);
+        return nodes.length === 6 && [...nodes].every((node) => node.getBoundingClientRect().height > 0);
+      }, scope);
+      assert.deepEqual(await page.evaluate(split, scope), [], `${label(o)}: palavras partidas`);
+      // Consulta e medição na mesma avaliação: com evaluateAll, um render tardio (a sincronização que responde) entre a
+      // consulta e a função deixava nós já desconectados, medidos com altura 0 (CI #320 e #338).
+      const items = await page.evaluate((selector) => [...document.querySelectorAll(`${selector} [data-library-items] :is(a, button)`)].map((node) => {
+        const rect = node.getBoundingClientRect();
+        return { text: node.textContent.trim(), inside: rect.left >= 0 && rect.right <= innerWidth, whole: node.scrollWidth <= node.clientWidth + 1, height: rect.height, connected: node.isConnected };
+      }), scope);
+      assert.equal(items.length, 6, label(o));
+      for (const item of items) assert.ok(item.connected && item.inside && item.whole && item.height >= 44, `${label(o)}: ${JSON.stringify(item)}`);
+      // Contorno de foco inteiro na seta e no item ativo, pelo teclado.
+      for (const selector of ["[data-library-main-menu]", '[aria-current="page"]']) {
+        await page.locator(`${scope} ${selector}`).focus();
+        if (!mobile) { await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); }
+        const ring = await ringOnScreen(page);
+        assert.deepEqual([ring.style, ring.bad], ["solid", []], `${label(o)}: foco em ${selector}`);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, label(o));
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+});

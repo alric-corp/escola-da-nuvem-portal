@@ -1,15 +1,14 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
-import { challengeCatalogPath, challengePath } from "../aws-challenges-navigation.js";
+import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
-import { challengeCatalog, challengeCertification } from "../data/aws-challenges/catalog.js";
-import { storageCosts } from "../data/aws-challenges/storage-costs.js";
-import { applicationIntegration } from "../data/aws-challenges/application-integration.js";
+import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
+import { challengeDefinitions } from "../data/aws-challenges/registry.js";
 import { demo, e } from "../ui.js";
-import { libraryBreadcrumbs, libraryRouteLink, officialLink } from "./aws-library.js";
+import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs } from "./aws-library.js";
 
-const definitions = new Map([storageCosts, applicationIntegration].map((item) => [item.id, item]));
+const definitions = challengeDefinitions;
 const mounted = new WeakMap();
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" });
 const notice = "A validação editorial e conceitual compara sua montagem com os requisitos deste cenário. Uma arquitetura real exige testes próprios de operação, entrega de mensagens, custo e segurança.";
@@ -27,8 +26,23 @@ function progressStore(me) {
 const tile = (item, size) => awsIconTile(...item.icon, { size, eager: true });
 const optionVisual = (item) => `${tile(item, 34)}<span>${e(item.name)}</span>`;
 
-function catalog(certification, me) {
+const countLabel = (count) => `${count} ${count === 1 ? "desafio" : "desafios"}`;
+
+// Filtros compactos de domínio e tarefa. Cada opção é um link da própria rota (voltar e recarregar preservam o filtro).
+function filters({ domainId, task } = {}) {
+  const link = (filter, label, count, current) => `<li><a class="aws-challenge-filter" ${routeAttrs(challengeFilterPath(filter))}${current ? ' aria-current="true"' : ""}>${e(label)} (${count})</a></li>`;
+  const tasks = domainId ? challengeTasks.filter((id) => id.startsWith(`${challengeDomains.find(({ id: domain }) => domain === domainId).number}.`)) : [];
+  return `<nav class="aws-challenge-filters" aria-label="Filtrar desafios">
+    <ul>${link({}, "Todos", filterChallenges().length, !domainId)}${challengeDomains.map(({ id, title }) =>
+      link({ domainId: id }, title, filterChallenges({ domainId: id }).length, domainId === id && !task)).join("")}</ul>
+    ${tasks.length ? `<ul aria-label="Tarefas do domínio">${tasks.map((id) =>
+      link({ domainId, task: id }, `Tarefa ${id}`, filterChallenges({ domainId, task: id }).length, task === id)).join("")}</ul>` : ""}
+  </nav>`;
+}
+
+function catalog(certification, me, filter) {
   const store = progressStore(me);
+  const entries = filterChallenges(filter);
   return `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
     <header class="aws-library-hero aws-challenge-hero">
       <div class="aws-library-hero-copy">
@@ -36,7 +50,11 @@ function catalog(certification, me) {
         <p>Use os requisitos de uma loja fictícia para montar soluções com serviços AWS. Escolha por onde começar.</p>
       </div>
     </header>
-    <div class="aws-challenge-catalog">${challengeCatalog.map((entry) => {
+    ${filters(filter)}
+    <p class="aws-challenge-filter-count" role="status">${e(countLabel(entries.length))}${filter?.domainId ? " neste filtro" : ""}.</p>
+    ${entries.length ? "" : `<div class="aws-library-empty"><p>Nenhum desafio publicado para este filtro ainda.</p>
+      ${libraryRouteLink(challengeCatalogPath, "Ver todos os desafios", "button secondary")}</div>`}
+    <div class="aws-challenge-catalog">${entries.map((entry) => {
       const progress = store.read(entry);
       return `<article class="aws-challenge-catalog-card">
         ${tile(entry, 48)}
@@ -81,7 +99,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? '<p>Uma classe pode ser usada em mais de um conjunto.</p>' : ""}
+      ${!scenarioRequirements ? `<p>${e(definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.")}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>
@@ -138,7 +156,7 @@ function diagram(definition) {
   </ol>`;
 }
 
-function workspace(definition) {
+function workspace(definition, hintsVisible) {
   const { layout, options, slots, hints } = definition;
   const palette = (layout.paletteOrder ?? options.map(({ id }) => id)).map((id) => options.find((option) => option.id === id));
   return `<section class="aws-challenge-workspace" aria-labelledby="aws-challenge-workspace-title">
@@ -166,9 +184,9 @@ function workspace(definition) {
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
         <span>${e(title)}</span><select id="aws-challenge-list-${e(id)}" data-challenge-list="${e(id)}">
           <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(option.name)}</option>`).join("")}
-        </select></label>`).join("")}</div>
+        </select><small class="aws-challenge-list-choice" data-challenge-list-choice="${e(id)}" aria-hidden="true" hidden></small></label>`).join("")}</div>
     </details>
-    <details class="aws-challenge-disclosure">
+    <details class="aws-challenge-disclosure"${definition.legacy ? "" : ` data-challenge-hints${hintsVisible ? "" : " hidden"}`}>
       <summary>Ver dicas</summary>
       <ol class="aws-challenge-criteria">${hints.map((hint) => `<li>${e(hint)}</li>`).join("")}</ol>
     </details>
@@ -231,8 +249,8 @@ function resultContent(definition, { complete, metRequirements, slots }) {
     </div>`;
 }
 
-export function challengesPage(certification, id, me) {
-  if (!id) return catalog(certification, me);
+export function challengesPage(certification, id, me, filter, hintsVisible = true) {
+  if (!id) return catalog(certification, me, filter);
   const definition = definitions.get(id);
   const title = definition?.title ?? "Desafio indisponível";
   const breadcrumbs = libraryBreadcrumbs(certification, [["Desafios conceituais", challengeCatalogPath], [title]]);
@@ -250,7 +268,7 @@ export function challengesPage(certification, id, me) {
       ${tile(definition, 64)}
     </header>
     ${briefing(definition)}
-    ${workspace(definition)}
+    ${workspace(definition, hintsVisible)}
     <section class="aws-challenge-result" data-challenge-result aria-labelledby="aws-challenge-result-title" hidden></section>
     <p class="sr-only" data-challenge-live role="status" aria-live="polite" aria-atomic="true"></p>
   </article>`;
@@ -261,6 +279,9 @@ export function mountChallengePage(root, previous, me) {
   const id = root.dataset.challengeRoot;
   const owner = me.userId || me.email;
   if (mounted.get(previous) === owner && previous.dataset.challengeRoot === id) {
+    // A página mantém o desafio em andamento; só o estado das dicas (exame ativo) vem da renderização nova.
+    const hints = previous.querySelector("[data-challenge-hints]");
+    if (hints) hints.hidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
     root.replaceWith(previous);
     return;
   }

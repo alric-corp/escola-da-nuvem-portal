@@ -1,0 +1,844 @@
+[
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-claro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "1440-escuro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 9,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "768-claro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "390-escuro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [
+      "Flashcards"
+    ],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-claro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "aluno",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "aluno",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "aluno",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "aluno",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "FlashcardsFlashcards"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "aluno",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 5,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "instrutor",
+    "area": "servicos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "instrutor",
+    "area": "fundamentos",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "instrutor",
+    "area": "comparador",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "instrutor",
+    "area": "flashcards",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  },
+  {
+    "label": "antes",
+    "variant": "320-texto-200-escuro",
+    "role": "instrutor",
+    "area": "desafios",
+    "overflow": 0,
+    "navLabel": "Menu principal",
+    "items": 8,
+    "current": [
+      "Biblioteca AWSBiblioteca"
+    ],
+    "split": [],
+    "errors": []
+  }
+]

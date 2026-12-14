@@ -4,8 +4,9 @@ import { getFundamental } from "../data/aws-library/clf-c02/fundamentals/index.j
 import infrastructure from "./infrastructure.js";
 import networkSecurity from "./network-security.js";
 import conceptsIntegration from "./concepts-integration.js";
+import transferTools from "./transfer-tools.js";
 
-/** @typedef {{id: string, label: string, ref: ["service" | "fundamental", string], values: string[], when: string, limits: string, keywords: string[], scenario: {situation: string, reason: string}, flow?: string[], feature?: boolean, scope?: "context" | "out-of-scope"}} Participant */
+/** @typedef {{id: string, label: string, ref: ["service" | "fundamental", string], values: string[], when: string, limits: string, keywords: string[], scenario: {situation: string, reason: string}, flow?: string[], feature?: boolean, scope?: "in-scope" | "context" | "out-of-scope"}} Participant */
 export const comparisonCatalog = "clf-c02/comparador";
 export const minSelected = 2;
 export const maxSelected = 4;
@@ -26,14 +27,14 @@ export const comparisonCategory = (id) => comparisonCategories.find((category) =
 
 const certification = awsLibraryCertifications.find(({ code }) => code === "CLF-C02");
 const services = new Map(certification.services.map((service) => [service.slug, service]));
-export const comparisons = [...infrastructure, ...networkSecurity, ...conceptsIntegration].map((group) => ({
+export const comparisons = [...infrastructure, ...networkSecurity, ...conceptsIntegration, transferTools].map((group) => ({
   ...group,
   slug: group.id,
   certificationCodes: [certification.code],
   coverage: [libraryCoverage(clfEdition, group.participants.filter(({ scope }) => scope !== "out-of-scope")
     .flatMap(({ ref: [kind, id] }) => kind === "service" ? services.get(id).coverage[0].tasks : getFundamental(id).tasks),
   "comparative", "foundational", "reviewed")],
-  reviewedAt: "2026-12-04",
+  reviewedAt: group.reviewedAt ?? "2026-12-04",
   initial: group.initial ?? group.participants.slice(0, minSelected).map(({ id }) => id),
 }));
 const byId = new Map(comparisons.map((group) => [group.id, group]));

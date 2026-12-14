@@ -1,5 +1,6 @@
 import { awsLibraryCertifications } from "./data/aws-library/index.js";
 import { challengeCertification } from "./data/aws-challenges/catalog.js";
+import { parseChallengeFilter } from "./aws-challenges-navigation.js";
 import { catalogReadingFromStart, studyStartOverview } from "./data/aws-library/clf-c02/start-path.js";
 
 const queryKey = "biblioteca";
@@ -44,6 +45,11 @@ export function resolveAwsLibraryRoute(path) {
       if (!rest.length || catalogCategory)
         return { certification, service: null, unknown: false, catalogView, catalogCategory };
     }
+  }
+  if (id === challengeCertification && slug === "desafios" && rest[0] === "dominio") {
+    const challengeFilter = parseChallengeFilter(rest.slice(1));
+    return challengeFilter ? { certification, service: null, unknown: false, challenge: "", challengeFilter } :
+      { certification, service: null, unknown: true };
   }
   if (id === challengeCertification && slug === "desafios" && rest.length <= 1 && rest[0] !== "") {
     return { certification, service: null, unknown: false, challenge: rest[0] ?? "" };
