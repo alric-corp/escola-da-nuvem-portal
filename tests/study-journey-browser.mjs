@@ -543,7 +543,15 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   const sqs = library.getByRole("link", { name: "Amazon SQS (Simple Queue Service)", exact: true });
   await sqs.waitFor();
   const row = sqs.locator("xpath=ancestor::li[1]");
-  await row.getByText("11 questões relacionadas", { exact: true }).waitFor();
+  // Calcule a expectativa pela matriz editorial, sem usar a contagem renderizada.
+  // Novos bancos ativos podem acrescentar questões relacionadas ao mesmo serviço.
+  const matrix = await readFile(new URL("../docs/matriz-aprendizagem-clf-c02.tsv", import.meta.url), "utf8");
+  const relatedSqsQuestions = matrix.trimEnd().split("\n").slice(1).filter((line) => {
+    const [, , , , , primary, supplementary] = line.split("\t");
+    return `${primary} ${supplementary}`.split(/\s+/).includes("s:sqs");
+  }).length;
+  assert.ok(relatedSqsQuestions > 0, "A matriz editorial deve vincular questões ao Amazon SQS.");
+  await row.getByText(`${relatedSqsQuestions} ${relatedSqsQuestions === 1 ? "questão relacionada" : "questões relacionadas"}`, { exact: true }).waitFor();
   assert.ok(await row.locator('img[src$="/services/sqs.svg"]').isVisible());
   assert.ok(await fits(page));
   await sqs.click();
