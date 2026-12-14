@@ -132,22 +132,48 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
   // A validação documental não instala nem executa Chromium, Playwright, Moto, Terraform ou npm.
   const docsRuns = ci.jobs.docs.steps.map((step) => `${step.uses || ""} ${step.run || ""}`).join("\n");
   assert.doesNotMatch(docsRuns, /playwright|npm |pip install|setup-python|setup-node|setup-terraform|unittest|mutations/);
+  // Orçamentos explícitos: toleram lentidão transitória de APT/CDN sem tornar as suítes ilimitadas.
+  // O segundo comando tem de devolver sua própria saída: duas falhas continuam falhando o step.
+  const retryOnce = (command, warning) => [
+    `${command} || {`,
+    `  echo '::warning::${warning}'`,
+    "  sleep 10",
+    `  ${command}`,
+    "}",
+    "",
+  ].join("\n");
   const installs = [
-    { name: "Instala dependências do sistema para Chromium", "timeout-minutes": 5, run: "npx playwright install-deps chromium" },
-    { name: "Baixa o Chromium do Playwright", "timeout-minutes": 5, run: "npx playwright install chromium" },
+    { name: "Instala dependências do sistema para Chromium", "timeout-minutes": 15,
+      run: retryOnce("npx playwright install-deps chromium", "Instalação das dependências do Chromium falhou; repetindo uma vez.") },
+    { name: "Baixa o Chromium do Playwright", "timeout-minutes": 10,
+      run: retryOnce("npx playwright install chromium", "Download do Chromium falhou; repetindo uma vez.") },
   ];
+  // Só a fonte apt da Microsoft sai antes do install-deps (403 "no longer signed" em 14/12/2026). Nada de
+  // AllowInsecure, trusted=yes ou --allow-unauthenticated: as fontes do Ubuntu seguem com a assinatura conferida.
+  const dropMicrosoftSource = { name: "Remove a fonte apt da Microsoft, que o Chromium não usa", "timeout-minutes": 1,
+    run: [
+      "for file in /etc/apt/sources.list.d/*; do",
+      "  if [ -f \"$file\" ] && grep -q 'packages\\.microsoft\\.com' \"$file\"; then sudo rm -v -- \"$file\"; fi",
+      "done",
+      "",
+    ].join("\n") };
+  assert.doesNotMatch(read(".github/workflows/ci.yml"), /AllowInsecure|AllowUnauthenticated|allow-unauthenticated|trusted=yes|Check-Valid-Until/);
+  const jobTimeouts = { "frontend-unit": 35, "frontend-browser": 40, "frontend-release-mutations": 40 };
   for (const key of ["frontend-unit", "frontend-browser", "frontend-release-mutations"]) {
     const job = ci.jobs[key];
     assert.equal(job["runs-on"], "ubuntu-24.04", `${key}: as suítes visuais usam o Ubuntu 24.04`);
-    assert.ok(job["timeout-minutes"] <= 25, `${key}: o tempo vem da paralelização, não de um timeout maior`);
+    assert.equal(job["timeout-minutes"], jobTimeouts[key], `${key}: orçamento finito e explícito do job`);
     assert.equal(job.steps.find((step) => usesOf(step) === "actions/setup-node").with["node-version"], "22");
     const found = job.steps.filter((step) => /npx playwright install/.test(step.run || ""));
     assert.deepEqual(found, installs, key);
     const index = (step) => job.steps.indexOf(step);
     const npm = job.steps.findIndex((step) => step.run === "npm ci");
     assert.ok(npm >= 0 && npm < index(found[0]) && index(found[0]) + 1 === index(found[1]), key);
+    const drop = job.steps.filter((step) => /sources\.list|packages\.microsoft/.test(step.run || ""));
+    assert.deepEqual(drop, [dropMicrosoftSource], key);
+    assert.equal(index(drop[0]) + 1, index(found[0]), `${key}: a fonte sai logo antes do install-deps`);
     // Sem condições nem dispensa nas etapas depois da instalação: o GitHub só avança após sucesso.
-    for (const step of job.steps.slice(index(found[0]))) {
+    for (const step of job.steps.slice(index(drop[0]))) {
       assert.equal(step.if, undefined, `${key}: ${step.name || step.run || step.uses}`);
       assert.equal(step["continue-on-error"], undefined, `${key}: ${step.name || step.run || step.uses}`);
     }
@@ -157,7 +183,9 @@ test("CI: Chromium tem instalação separada e limitada antes das suítes, sem o
   for (const command of ["npm test", "python3 scripts/ci/browser_shards.py check", "python3 tests/contracts/stale_mutations.py",
     "python3 tests/contracts/lifecycle_mutations.py", "npm run openapi:check"])
     assert.equal(runs(unit).filter((run) => run === command).length, 1, command);
-  assert.ok(unit.findIndex((step) => step.run === "npm test") < unit.findIndex((step) => step.run === "npx playwright install-deps chromium"));
+  const unitTestIndex = unit.findIndex((step) => step.run === "npm test");
+  const depsIndex = unit.findIndex((step) => step.run === installs[0].run);
+  assert.ok(unitTestIndex >= 0 && depsIndex > unitTestIndex, "os unitários antecedem a instalação de Chromium");
   const browser = ci.jobs["frontend-browser"].steps;
   const build = browser.findIndex((step) => step.run === "npm run build --silent");
   const shard = browser.findIndex((step) => step.run === "python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}");
