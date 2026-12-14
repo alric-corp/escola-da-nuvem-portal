@@ -148,7 +148,10 @@
 .flashcard-surface h2 {
   max-inline-size: 36ch;
   margin: 0;
-  font-size: clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem);
+  /* #118: o teto em cqi (largura do contêiner da sessão, que não depende do tamanho de texto) mantém inteiros termos
+     oficiais longos como "responsabilidade" em tela estreita com texto ampliado. É um mínimo contínuo: o valor em rem
+     cresce com o texto do aluno e o teto só entra quando o contêiner é estreito, sem degrau e sem queda ao ampliar. */
+  font-size: min(clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem), 11.5cqi);
   line-height: 1.35;
 }
 .flashcard-topic, .flashcard-answer-label {
@@ -191,7 +194,7 @@
   max-inline-size: 64ch;
   line-height: var(--leading-reading);
 }
-.flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+.flashcard-answer h3 { font-size: min(var(--type-h2), 11cqi); margin: 0; } /* teto contínuo em cqi, como na pergunta (#118) */
 /* Decisão do Owner (#118): só "Sustentabilidade" pode ser hifenizada, e só na apresentação (o texto não ganha
    caracteres). A marcação envolve apenas esse termo, então nomes de serviços ficam inteiros em qualquer navegador.
    shortcut: lista fixa em aws-flashcards.js (hyphenatedTitles); ampliar só com nova decisão do Owner. */
@@ -232,13 +235,6 @@
   /* Em largura mínima, a superfície e o fim da resposta cedem o preenchimento lateral ao título (+17 px a 320 px). */
   .flashcard-surface { padding-inline: 0; }
   .flashcard-answer { padding-inline-end: 0; }
-}
-@container flash-session (max-width: 12.5rem) {
-  /* #118: com texto ampliado em tela estreita (a 200% e 320 px o contêiner mede cerca de 9 rem), termos oficiais longos
-     como "responsabilidade" e "disponibilidade" não cabem no título. A redução é em rem e só vale nesta largura,
-     então acompanha o tamanho de texto do aluno e a 100% nada muda. Os termos não são trocados nem hifenizados. */
-  #flashcard-question { font-size: 1.0625rem; }
-  .flashcard-answer h3 { font-size: 1rem; }
 }
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }

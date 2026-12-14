@@ -112,7 +112,9 @@ async function revealAndMeasure({ page, cdp, fontSize, scheme = "dark" }, cardId
 
 function assertLegible(sample, width, label) {
   assert.ok(sample.inspected > 1, label);
-  assert.deepEqual(sample.fonts, sample.rootFont === "32px" ? ["32px", "30px"] : ["21px", "15px"], label);
+  // #118: o título da resposta tem teto contínuo de 11 cqi (contêiner = tela menos 32 px): 42 px a 200% a partir de 414 px.
+  const title = `${+Math.min(42, 0.11 * (width - 32)).toFixed(2)}px`;
+  assert.deepEqual(sample.fonts, sample.rootFont === "32px" ? [title, "30px"] : ["21px", "15px"], label);
   assert.equal(sample.focus, "flashcard-response", label);
   assert.ok(sample.pageWidth <= width + 1, `${label}: largura da página ${sample.pageWidth}`);
   assert.deepEqual(sample.outside, [], `${label}: palavras fora da resposta`);
@@ -239,4 +241,47 @@ for (const [width, fontSize, scheme] of [[320, 32, "dark"], [320, 32, "light"], 
       assert.deepEqual([...wanted], [], `cartões não encontrados na sessão de ${ref}`);
     }
   });
+}
+
+// #118: com o mesmo cartão aberto, em largura e tema fixos, aumentar o texto nunca pode diminuir a pergunta, o título da
+// resposta, a explicação nem o corpo. O teto em cqi de aws-flashcards.css é contínuo; um degrau para uma variante menor falha aqui.
+const growthRoots = [16, 22, 24, 28, 32];
+const growthCards = ["concept-security-of-in-cloud-definition", "concept-compare-migration-change-depth"];
+
+async function openedFonts(t, id, width, root, scheme) {
+  const card = cards.find((entry) => entry.id === id);
+  const session = await start(t, `${daily}/relacionados/${card.refs[0]}`, width, root, scheme);
+  const { page } = session;
+  const pool = cards.filter(({ refs }) => refs.includes(card.refs[0]));
+  for (let index = 0; index < pool.length; index++) {
+    await page.getByRole("button", { name: "Revelar resposta", exact: true }).waitFor();
+    if (await page.locator("[data-flashcard-question]").innerText() === card.question) {
+      await page.getByRole("button", { name: "Revelar resposta", exact: true }).press("Enter");
+      await page.locator("[data-flashcard-answer]").waitFor();
+      return page.evaluate(() => [
+        "[data-flashcard-question]", "[data-flashcard-answer] h3", "[data-flashcard-answer] > p:not(.flashcard-answer-label)", "body",
+      ].map((selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)));
+    }
+    await page.getByRole("button", { name: "Revelar resposta", exact: true }).press("Enter");
+    await page.locator('[data-flashcard-rating="recalled"]').click();
+  }
+  assert.fail(`cartão ${id} não encontrado na sessão relacionada`);
+}
+
+for (const width of [320, 390, 432, 433]) {
+  for (const scheme of ["light", "dark"]) {
+    test(`ampliar o texto não reduz pergunta, título, explicação nem corpo em ${width} × 844, ${scheme === "dark" ? "Escuro" : "Claro"}`, async (t) => {
+      for (const id of growthCards) {
+        const sizes = [];
+        for (const root of growthRoots) sizes.push(await openedFonts(t, id, width, root, scheme));
+        for (let step = 1; step < sizes.length; step++) {
+          for (const [index, name] of ["pergunta", "título da resposta", "explicação", "corpo"].entries()) {
+            assert.ok(sizes[step][index] >= sizes[step - 1][index] - 0.01,
+              `${id}: ${name} caiu de ${sizes[step - 1][index]} px (raiz ${growthRoots[step - 1]}) para ${sizes[step][index]} px (raiz ${growthRoots[step]}) a ${width} px, ${scheme}`);
+          }
+          assert.ok(sizes[step][3] > sizes[step - 1][3], "o corpo cresce com a raiz");
+        }
+      }
+    });
+  }
 }
