@@ -750,7 +750,7 @@ export default [
           reason: "Uma chave KMS gerenciada pelo cliente permite definir permissões de uso e integrá-la ao S3.",
           clue: "Chave gerenciada, integrada ao S3, com permissões de uso.",
           whyNot: {
-            cloudhsm: "Com o CloudHSM, a aplicação poderia cifrar os objetos antes do envio, mas o cenário pede que o S3 os cifre e não quer operar equipamento dedicado.",
+            cloudhsm: "O CloudHSM exigiria operar um cluster de HSMs dedicados. Mesmo quando o S3 usa uma chave do KMS guardada nesse cluster, a equipe continua operando o equipamento, e o cenário não quer isso.",
             "secrets-manager": "O Secrets Manager guarda segredos, e não é a chave que cifra os objetos.",
           },
         },
