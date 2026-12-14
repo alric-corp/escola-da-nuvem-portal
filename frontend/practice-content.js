@@ -1,9 +1,5 @@
 import { exam as exam01 } from "./practice-exams/clf-c02-01.js";
 import { exam as exam02 } from "./practice-exams/clf-c02-02.js";
-import { exam as exam03 } from "./practice-exams/clf-c02-03.js";
-import { exam as exam04 } from "./practice-exams/clf-c02-04.js";
-import { exam as exam05 } from "./practice-exams/clf-c02-05.js";
-import { exam as exam06 } from "./practice-exams/clf-c02-06.js";
 import { exam as examEasy01 } from "./practice-exams/clf-c02-easy-01.js";
 import { exam as examEasy02 } from "./practice-exams/clf-c02-easy-02.js";
 import { exam as examEasy03 } from "./practice-exams/clf-c02-easy-03.js";
@@ -61,14 +57,15 @@ const certifications = [
     symbol: "DV", badge: "./assets/developer.png", available: false },
 ];
 
-const intermediateExams = [exam01, exam02, exam03, exam04, exam05, exam06];
+// Os bancos anteriores conservam seus objetos e a numeração local de cada questão.
+const previousExams = [exam01, exam02];
 const hardExams = [examHard01, examHard02, examHard03, examHard04, examHard05, examHard06];
 const easyExams = [examEasy01, examEasy02, examEasy03, examEasy04, examEasy05, examEasy06];
 const veryHardExams = [examVeryHard01, examVeryHard02, examVeryHard03, examVeryHard04, examVeryHard05, examVeryHard06];
-const banks = [...intermediateExams, ...hardExams, ...easyExams, ...veryHardExams]
+const banks = [...previousExams, ...hardExams, ...easyExams, ...veryHardExams]
   .map(({ id, questions }) => ({ id, certificationId: "clf-c02", questions }));
 const exams = [
-  ...intermediateExams.map(({ questions, ...exam }) => ({
+  ...previousExams.map(({ questions, ...exam }) => ({
     ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",
   })),
   ...hardExams.map(({ questions, ...exam }) => ({
