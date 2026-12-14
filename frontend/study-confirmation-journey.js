@@ -79,11 +79,13 @@ function stockOf(exams, certificationId, primaryRefs) {
 
 // Fallback (#192, FAIL de 14/12): sem histórico de tentativas da conta, a máquina devolve a leitura confirmada e a
 // prática comum, sem amostra nem confirmação. Os temas são os de leitura confirmada, da mais recente para a mais antiga.
+// O limite vale depois de a máquina descartar as leituras pendentes: uma fila de leituras otimistas recentes não
+// esconde uma leitura confirmada mais antiga (FAIL residual da Codex OP 3, confirmado pela Codex OP 1).
 function withoutHistory(input, contents, readings, contentVersion, policy) {
   const topics = Object.entries(contents).filter(([, item]) => time(item?.studiedAt))
-    .sort(([a, { studiedAt: at }], [b, { studiedAt: bt }]) => bt - at || (a < b ? -1 : a > b ? 1 : 0)).slice(0, maxTopics)
+    .sort(([a, { studiedAt: at }], [b, { studiedAt: bt }]) => bt - at || (a < b ? -1 : a > b ? 1 : 0))
     .map(([topicRef]) => deriveStudyConfirmation({ ...input, topicRef, contentVersion: contentVersion(topicRef), readings: readings(topicRef) }, policy))
-    .filter(({ studiedAt }) => time(studiedAt));
+    .filter(({ studiedAt }) => time(studiedAt)).slice(0, maxTopics);
   return { status: "ready", history: "unavailable", topics };
 }
 
@@ -122,7 +124,8 @@ export function journeyStudyConfirmation({ ownerId, certificationId, now, histor
   const attempts = normalize(history, primaryRefs);
   const latestError = new Map();
   for (const attempt of attempts) {
-    if (!["completed", "expired"].includes(attempt.status) || !time(attempt.completedAt)) continue;
+    // Só erros de tentativas confirmadas, como a máquina: uma tentativa pendente não ocupa vaga de tema.
+    if (!attempt.confirmed || !["completed", "expired"].includes(attempt.status) || !time(attempt.completedAt)) continue;
     for (const { outcome, primaryRefs: refs } of attempt.items) {
       if (outcome !== "error") continue;
       for (const ref of refs) latestError.set(ref, Math.max(latestError.get(ref) ?? 0, attempt.completedAt));
@@ -130,9 +133,10 @@ export function journeyStudyConfirmation({ ownerId, certificationId, now, histor
   }
   const input = { ...scope, now, history: { ...scope, status: "ready", attempts }, exposureAt: exposureReader(history, attempts),
     candidates: stockOf(exams, certificationId, primaryRefs), practiceAvailable };
-  const topics = [...latestError].sort(([a, at], [b, bt]) => bt - at || (a < b ? -1 : a > b ? 1 : 0)).slice(0, maxTopics)
+  // O limite vem depois do descarte feito pela máquina, para que temas sem estado não ocupem vaga.
+  const topics = [...latestError].sort(([a, at], [b, bt]) => bt - at || (a < b ? -1 : a > b ? 1 : 0))
     .map(([topicRef]) => deriveStudyConfirmation({ ...input, topicRef, contentVersion: contentVersion(topicRef), readings: readings(topicRef) }, policy))
-    .filter(({ state }) => state !== null)
+    .filter(({ state }) => state !== null).slice(0, maxTopics)
     .map((topic) => topic.action?.kind === "study-confirmation"
       ? { ...topic, action: { ...topic.action, path: practiceExamPath(practiceExamById(topic.action.examId)) } } : topic);
   return { status: "ready", topics };

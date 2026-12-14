@@ -237,3 +237,37 @@ test("apresentação: histórico indisponível mostra a leitura confirmada e a p
   assert.equal(studyConfirmationPlan(plan, { studyConfirmation: unavailable, contentEntry: entry, recoveryState: "ready",
     recoveryPlan: prescribed }).cycle, "", "tema prescrito pela #165 não aparece");
 });
+
+// FAIL residual (Codex OP 3, confirmado pela Codex OP 1): o limite de temas vem depois do descarte das leituras pendentes.
+test("adaptador: leituras otimistas recentes, em qualquer quantidade, não escondem a leitura confirmada mais antiga", () => {
+  const confirmedRef = topicRef, at = t0;
+  const refs = Array.from({ length: 20 }, (_, index) => `s:pendente-${String(index).padStart(2, "0")}`);
+  const confirmed = { id: confirmedRef, version: 1, data: { studied: true, studiedAt: at } };
+  for (const count of [11, 12, 13, 20]) {
+    const queue = refs.slice(0, count).map((id, index) => ({ status: "pending",
+      command: { id, action: "set", data: { studied: true }, expectedVersion: 0 }, optimistic: { studiedAt: at + index + 1 } }));
+    const sync = {
+      records: (kind) => kind === "reading" ? [confirmed] : [],
+      record: (kind, id) => kind === "reading" && id === confirmedRef ? confirmed : null,
+      pending: (kind, id) => kind === "reading" ? queue.filter((entry) => !id || entry.command.id === id) : [],
+      nextVersion: () => 0,
+    };
+    const { contents } = createStudyJourneyStorage({ ownerId, certificationId, sync, memoryOnly: true }).read();
+    assert.equal(Object.keys(contents).length, count + 1);
+    const output = derive({ now: 30, history: { status: "unavailable" }, contents,
+      pendingReading: (ref) => sync.pending("reading", ref).length > 0 });
+    assert.deepEqual(output.topics.map(({ topicRef: ref }) => ref), [confirmedRef], `${count} pendentes`);
+    const { cycle } = studyConfirmationPlan(plan, { studyConfirmation: output, examActive: false, contentEntry: entry });
+    assert.match(text(cycle), /Estudo registrado: Responsabilidade compartilhada em \d{2}\/\d{2}\./, `${count} pendentes`);
+    assert.equal(studyConfirmationPlan(plan, { studyConfirmation: output, examActive: true, contentEntry: entry }).cycle, "");
+  }
+});
+
+test("adaptador: o limite de doze temas conta só leituras confirmadas, da mais recente para a mais antiga", () => {
+  const contents = Object.fromEntries(Array.from({ length: 14 }, (_, index) =>
+    [`s:lido-${String(index).padStart(2, "0")}`, { studiedAt: t0 + index * hour }]));
+  const output = derive({ now: 30, history: { status: "unavailable" }, contents });
+  assert.equal(output.topics.length, 12);
+  assert.deepEqual(output.topics.map(({ topicRef: ref }) => ref).slice(0, 2), ["s:lido-13", "s:lido-12"]);
+  assert.equal(output.topics.at(-1).topicRef, "s:lido-02");
+});
