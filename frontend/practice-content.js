@@ -61,11 +61,7 @@ const certifications = [
     symbol: "DV", badge: "./assets/developer.png", available: false },
 ];
 
-// Os bancos anteriores conservam seus objetos e a numeração local de cada questão.
 const intermediateExams = [exam01, exam02, exam03, exam04, exam05, exam06];
-// Decisão do Owner (14/12/2026, D1): os intermediários 03 a 06 ficam publicados no catálogo do backend, mas fora do ar
-// para os alunos (available: false) até a reaplicação do #210 (D2). Os IDs não são removidos.
-const withheldExamIds = new Set([exam03.id, exam04.id, exam05.id, exam06.id]);
 const hardExams = [examHard01, examHard02, examHard03, examHard04, examHard05, examHard06];
 const easyExams = [examEasy01, examEasy02, examEasy03, examEasy04, examEasy05, examEasy06];
 const veryHardExams = [examVeryHard01, examVeryHard02, examVeryHard03, examVeryHard04, examVeryHard05, examVeryHard06];
@@ -74,7 +70,6 @@ const banks = [...intermediateExams, ...hardExams, ...easyExams, ...veryHardExam
 const exams = [
   ...intermediateExams.map(({ questions, ...exam }) => ({
     ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: "intermediate",
-    ...(withheldExamIds.has(exam.id) ? { available: false } : {}),
   })),
   ...hardExams.map(({ questions, ...exam }) => ({
     ...exam, bankId: exam.id, certificationId: "clf-c02", difficultyId: "hard",
