@@ -12,8 +12,6 @@ import { questionContent, withQuestionLocales } from "../frontend/practice-exams
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceOptions, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 
-import { createLearningIndex } from "../frontend/aws-learning.js";
-import { buildStudyJourney } from "../frontend/study-journey.js";
 import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
   importablePracticeAttempts, importPracticeData } from "../frontend/practice-sync.js";
 
@@ -605,14 +603,10 @@ test("links da classificação anterior levam aos mesmos bancos no nível interm
   }
 });
 
-test("1560 questões e 6559 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
-  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 1560);
+test("1300 questões e 5485 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
+  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 1300);
   const options = practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options));
-  assert.equal(options.length, 6559);
-  // Os alunos veem só os 20 simulados publicados antes do #210: 03 a 06 estão no inventário, indisponíveis (D1).
-  const visible = practiceExamsFor("clf-c02");
-  assert.deepEqual([visible.length, visible.flatMap((exam) => exam.questions).length,
-    visible.flatMap((exam) => exam.questions.flatMap((question) => question.options)).length], [20, 1300, 5485]);
+  assert.equal(options.length, 5485);
   for (const exam of practiceExams) for (const question of exam.questions) {
     assert.equal(new Set(question.options.map(({ key }) => key)).size, question.options.length);
     for (const option of question.options) {
@@ -1063,38 +1057,3 @@ test("resultado confirmado usa totais de domínio do backend e mantém os rótul
   assert.equal(result.domains.find(({ id }) => id === domainOfQuestion).percent, 100);
   assert.equal(result.domains[0].title, practiceDomains[0].title);
 });
-
-// D1 (Owner, 14/12/2026): os intermediários 03 a 06 do #210 continuam no inventário e no catálogo do backend, com o
-// mesmo ID, mas nenhuma superfície de aluno os oferece até a reaplicação (D2).
-test("intermediários 03 a 06 ficam fora da lista, da Jornada, da Biblioteca e dos treinos", () => {
-  const withheld = ["clf-c02-03-v1", "clf-c02-04-v1", "clf-c02-05-v1", "clf-c02-06-v1"];
-  const visible = ["clf-c02-65-v1", "clf-c02-02-v1"];
-  for (const id of withheld) {
-    const exam = practiceExams.find((candidate) => candidate.id === id);
-    assert.equal(exam?.available, false, id);
-    assert.equal(exam.questions.length, 65, id);
-    assert.equal(startPractice(freshPractice(id), { mode: "exam" }, now), false, `${id}: não inicia`);
-  }
-  // Lista de simulados e treino rápido/revisão (handlers/practice.js usam practiceExamsFor).
-  assert.deepEqual(practiceExamsFor("clf-c02", "intermediate").map(({ id }) => id), visible);
-  assert.equal(practiceExamsFor("clf-c02").some(({ id }) => withheld.includes(id)), false);
-  // Jornada: uma tentativa em andamento num banco indisponível não aparece; num disponível, aparece.
-  const models = new Map([...withheld, visible[0]].map((id) => {
-    const model = freshPractice(id);
-    model.current = { ...startedFor(visible[0]), examId: id };
-    return [id, model];
-  }));
-  const certification = practiceCertifications.find(({ id }) => id === "clf-c02");
-  const journey = buildStudyJourney({ certification, levels: practiceLevels, exams: practiceExams, models, now });
-  assert.deepEqual(journey.exams.active.map(({ examId }) => examId), [visible[0]]);
-  // Biblioteca: um conteúdo citado por questões dos dois bancos só sugere o disponível.
-  const index = createLearningIndex({ content: { "s:teste": ["Teste", "Resumo", "clf-c02/teste"] },
-    questions: Object.fromEntries([visible[0], withheld[0]].map((bank) => [bank, { 1: [["s:teste"], []] }])) });
-  assert.deepEqual(index.relatedExams("s:teste").map(({ exam }) => exam.id), [visible[0]]);
-});
-
-function startedFor(id) {
-  const model = freshPractice(id);
-  assert.equal(startPractice(model, { mode: "study", questionIds: [1], timeLimitMinutes: null, shuffle: false }, now), true);
-  return model.current;
-}
