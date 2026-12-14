@@ -922,7 +922,7 @@ test("#118: títulos de serviços ficam inteiros e Sustentabilidade só é hifen
           page: document.documentElement.scrollWidth };
       });
       assert.equal(measured.text, card.answer, "o texto canônico não ganha caracteres");
-      assert.equal(measured.font, "31.68px"); // teto contínuo de 11 cqi sobre um contêiner de 288 px (#118)
+      assert.equal(measured.font, "31.68px"); // min(42 px, 0,66 rem + 3,3 vw) com raiz de 32 px a 320 px (#118)
       assert.equal(measured.page, 320);
       assert.equal(measured.hyphens, "manual", "o título em si nunca hifeniza: " + card.id);
       if (card.id === "recall-pilar-consumo-recursos") assert.deepEqual(measured.term, { text: "Sustentabilidade", hyphens: "auto" });
