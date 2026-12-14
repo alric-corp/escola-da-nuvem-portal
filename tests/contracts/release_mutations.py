@@ -386,7 +386,7 @@ CASES = [
     ("ci_rerun_run_mais_recente", CI_APPROVAL, 'max(matching, key=lambda r: r["id"] if isinstance(r.get("id"), int) else 0)', "matching[0]", 1,
      RERUN, "test_most_recent_run_of_the_head_decides"),
     ("ci_tentativa_do_job_ignorada", CI_APPROVAL, '        if (job.get("run_id"), job.get("run_attempt")) != (run_id, attempt):', "        if False:", 1,
-     CI_PARALLEL, "test_job_of_another_run_or_attempt_or_without_clock_is_refused"),
+     RERUN, "test_evidence_from_another_run_or_fabricated_timing_is_refused"),
     ("shards_arquivo_inteiro_ignorado_aceito", "scripts/ci/browser_shards.py", '    if result["passed"] < 1:', "    if False:", 1,
      "test_ci_browser_execution", ""),
     ("ci_agregador_sem_always", ".github/workflows/ci.yml", "    if: ${{ always() }}\n", "", 4, PIPELINE, "governança"),
