@@ -347,7 +347,7 @@ export const platformServices = {
         result: "Os dados persistem independentemente de reinicializações e podem ser recuperados de uma cópia."
       },
       commonPitfalls: [
-        "EBS fornece blocos persistentes. EFS oferece arquivos compartilhados e S3 guarda objetos em buckets. O Instance Store é armazenamento local temporário. Os dados podem sobreviver a um reboot, mas se perdem ao parar, hibernar ou terminar a instância.",
+        "EBS fornece blocos persistentes. EFS oferece arquivos compartilhados e S3 guarda objetos em buckets. O Instance Store é armazenamento local temporário. Os dados persistem em um reboot, mas não persistem ao parar, hibernar ou terminar a instância.",
         "Multi-Attach permite o acesso de instâncias compatíveis a certos volumes na mesma zona e exige coordenação de gravações. Com Multi-AZ, apenas a réplica ativa atende leituras e gravações até que o failover seja acionado.",
         "Um snapshot pode restaurar um volume em outra zona da Região. Para outra Região, copie primeiro o snapshot. Na terminação da instância, a opção de exclusão determina se o volume é apagado."
       ],

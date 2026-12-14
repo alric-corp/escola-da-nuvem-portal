@@ -1849,7 +1849,8 @@ test("Fundamentos do CLF-C02 preservam busca, domínio e links entre catálogos"
     const library = page.locator(".aws-library-page");
     await page.getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
     await library.getByRole("link", { name: "Abrir biblioteca para CLF-C02", exact: true }).click();
-    const areas = library.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+    // #164 fatia 2: as áreas da Biblioteca ficam no menu contextual da barra lateral.
+    const areas = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
     await areas.getByRole("link", { name: "Fundamentos", exact: true }).click();
     await library.locator(".aws-library-domain-card").first().waitFor();
     assert.deepEqual(await library.locator(".aws-library-domain-meta > span:last-child").allTextContents(), ["24%", "30%", "34%", "12%"]);

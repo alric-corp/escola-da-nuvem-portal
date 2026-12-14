@@ -328,7 +328,7 @@ export default [
         values: [
           "Como restaurar a carga ou redirecionar o atendimento quando o ambiente principal é afetado?",
           "A retomada segue o RTO. O ponto aceitável de restauração dos dados segue o RPO.",
-          "Usar backup e restauração, ambiente mínimo, espera aquecida ou múltiplos locais ativos, conforme os objetivos.",
+          "Usar uma estratégia definida, como backup e restauração, pilot light, warm standby ou multi-site active/active, conforme os objetivos.",
           "Ensaiar a recuperação, medir tempo e verificar a idade e a consistência dos dados restaurados.",
         ],
         when: "Prepare a retomada para incidentes de grande impacto, como perda regional, corrupção de dados ou comprometimento do ambiente.",
@@ -348,7 +348,7 @@ export default [
     sources: [
       ["Objetivos de disponibilidade e recuperação", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html"],
       ["Tolerância e isolamento de falhas", "https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/fault-tolerance-and-fault-isolation.html"],
-      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html"],
+      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
     ],
   },
   {
