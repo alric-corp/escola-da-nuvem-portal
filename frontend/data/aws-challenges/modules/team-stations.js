@@ -7,7 +7,7 @@ import { challengeSummary } from "../catalog.js";
 export const teamStationsSummary = {
   id: "clf-ferramentas-da-equipe",
   version: 1,
-  title: "Ferramentas das equipes da loja",
+  title: "Serviços das equipes da loja",
   task: "3.8",
   secondaryTasks: [],
   domainId: "tecnologia-servicos",
@@ -79,11 +79,11 @@ const requirements = {
     cloudwatch: "O Amazon CloudWatch pode alertar sobre uma falha durante a entrega. Ele não define os estágios nem a aprovação manual.",
     cloudtrail: "O AWS CloudTrail registra quem aprovou ou alterou algo na conta. Ele não organiza os estágios da liberação.",
   }),
-  R3: requirement("R3", "Entrega: depois da publicação, parte das compras ficou lenta. A equipe quer o serviço que recebe e analisa os traços distribuídos das requisições instrumentadas: seguir o caminho de cada compra coletada pela interface de programação (API), pelas funções e pelo banco e ver o trecho que mais demorou.", "requestTracing", "receber e analisar os traços das requisições instrumentadas e achar o trecho lento", {
+  R3: requirement("R3", "Entrega: depois da publicação, parte das compras ficou lenta. A equipe quer o serviço de rastreamento distribuído que recebe e analisa os traços das requisições instrumentadas: seguir o caminho de cada compra coletada pela interface de programação (API), pelas funções e pelo banco e ver o trecho que mais demorou. O serviço de monitoramento da loja fica só com métricas, logs e alarmes.", "requestTracing", "receber e analisar os traços das requisições instrumentadas e achar o trecho lento", {
     codebuild: "O AWS CodeBuild atua antes da publicação, no build e nos testes. Ele não acompanha as compras dos clientes.",
     codepipeline: "O AWS CodePipeline mostra o andamento da entrega. Depois que o site está no ar, ele não acompanha as requisições.",
     "x-ray": "O AWS X-Ray recebe e analisa os traços das requisições que a aplicação instrumentada envia. O mapa e os traços mostram cada trecho, com tempo e erros, e ajudam a achar o gargalo. Com amostragem, só parte das requisições é coletada.",
-    cloudwatch: "O Amazon CloudWatch mostra métricas, logs e alarmes, como a alta no tempo de resposta. O console dele mostra o mapa do X-Ray, mas quem coleta os traços de cada requisição é o X-Ray.",
+    cloudwatch: "O Amazon CloudWatch mostra métricas, logs e alarmes, como a alta no tempo de resposta, e o console dele mostra o mapa do X-Ray. Com a busca de transações (Transaction Search) ativada, ele também indexa e analisa os trechos (spans) dos traços e serviria. Neste desenho a loja o usa só para métricas, logs e alarmes e quer o serviço de rastreamento, o X-Ray.",
     cloudtrail: "O AWS CloudTrail registra as chamadas às APIs da AWS feitas na conta. Ele não mede o tempo de cada trecho de uma compra.",
   }),
   R4: requirement("R4", "Atendimento: o sistema de pedidos já envia e-mails pelo protocolo SMTP (Simple Mail Transfer Protocol). A loja quer trocar só o serviço de envio e mandar a cada cliente a confirmação do pedido, com o endereço do domínio da loja.", "smtpEmail", "enviar e-mails do sistema de pedidos por SMTP, com o domínio da loja", {
@@ -166,7 +166,7 @@ export const teamStations = {
   scenario: "Quatro equipes de uma loja virtual fictícia pedem ajuda ao mesmo tempo: a de software, que publica o site várias vezes por semana; a de atendimento, que fala com clientes por e-mail, telefone e chat; a de acesso remoto, que atende pessoas fora do escritório; e a de operações, que acompanha a temperatura das geladeiras das lojas físicas. Cada estação tem suas posições. Escolha o serviço de cada uma, na ordem que preferir.",
   assumptions: [
     ["Serviços", "Todos os serviços da paleta estão disponíveis na conta da loja, que já é cliente deles. A loja prefere serviços gerenciados e não quer administrar servidores."],
-    ["Entrega", "O código fica em um repositório Git ligado à conta da loja. A interface de programação (API) do checkout e as funções que ela chama já registram dados de cada requisição com OpenTelemetry. Cada ferramenta funciona sozinha; usar várias juntas é uma escolha desta loja."],
+    ["Entrega", "O código fica em um repositório Git ligado à conta da loja. A interface de programação (API) do checkout e as funções que ela chama já registram dados de cada requisição com OpenTelemetry. Cada ferramenta funciona sozinha; usar várias juntas é uma escolha desta loja. O serviço de monitoramento da loja guarda só métricas, logs e alarmes, e a busca de transações dele não está ativada."],
     ["Atendimento", "Os agentes trabalham de casa, com computador, navegador e fone de ouvido. A loja controla o próprio domínio de internet e pode comprovar que é dona dele."],
     ["Acesso remoto", "Os dispositivos das pessoas acessam a internet. A loja não quer guardar dados dela nos dispositivos."],
     ["Sensores e painel", "Cada geladeira tem um sensor de temperatura com acesso à internet. A equipe de produto mantém o código do painel e não quer configurar servidores."],
@@ -182,14 +182,20 @@ export const teamStations = {
       "x-ray", "workspaces-secure-browser", "sns", "amplify", "cloudtrail", "ec2", "connect", "kinesis", "codepipeline", "client-vpn",
       "ses", "iot-core", "cloudwatch", "workspaces", "direct-connect", "s3", "codebuild", "lex", "workspaces-applications", "cloudfront",
     ],
-    // Uma raiz com quatro equipes em ramos: as estações não dependem entre si e cada uma usa a largura inteira.
+    // Uma raiz e um só nível de ramos: o título de cada equipe e as suas posições, em sequência. Um segundo nível de recuo
+    // reduzia o botão de escolha a 126 px a 390 px com texto a 200% e partia as palavras. Sem passos de topo em sequência,
+    // não há setas de uma equipe para a seguinte, e as estações podem ser resolvidas em qualquer ordem.
     steps: [{
       title: "Quatro equipes da loja", description: "Resolva as estações em qualquer ordem.",
       branches: [
-        { title: "Estação 1 · Entrega", description: "Da alteração no código ao site em uso.", branches: [{ slot: "build" }, { slot: "entrega" }, { slot: "lentidao" }] },
-        { title: "Estação 2 · Atendimento", description: "Os contatos de um cliente depois da compra.", branches: [{ slot: "email" }, { slot: "ligacao" }, { slot: "chat" }] },
-        { title: "Estação 3 · Acesso remoto", description: "O acesso certo para cada grupo.", branches: [{ slot: "desktop" }, { slot: "programa" }, { slot: "navegador" }] },
-        { title: "Estação 4 · Sensores e painel", description: "Das geladeiras ao painel da equipe.", branches: [{ slot: "sensores" }, { slot: "painel" }] },
+        { title: "Estação 1 · Entrega", description: "Da alteração no código ao site em uso." },
+        { slot: "build" }, { slot: "entrega" }, { slot: "lentidao" },
+        { title: "Estação 2 · Clientes", description: "Os contatos de um cliente depois da compra." },
+        { slot: "email" }, { slot: "ligacao" }, { slot: "chat" },
+        { title: "Estação 3 · Acesso remoto", description: "O acesso certo para cada grupo." },
+        { slot: "desktop" }, { slot: "programa" }, { slot: "navegador" },
+        { title: "Estação 4 · Sensores e painel", description: "Das geladeiras ao painel da equipe." },
+        { slot: "sensores" }, { slot: "painel" },
       ],
     }],
   },

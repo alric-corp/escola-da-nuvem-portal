@@ -100,11 +100,12 @@ test("desafio · um ID, contrato, registro isolado, ícone e quatro estações n
   assert.deepEqual(definition.slots.flatMap((slot) => slot.requirements), Object.values(requirementOf));
   assert.deepEqual(definition.scenarioRequirements, Object.keys(definition.requirements));
   assert.equal(new Set(definition.slots.map((slot) => slot.title)).size, 11);
-  // Cada estação é um ramo da raiz, com as suas posições, na ordem das estações.
+  // Um só nível de recuo: a raiz tem um ramo fixo por estação, seguido das posições dela, na ordem das estações.
   const branches = definition.layout.steps[0].branches;
-  assert.deepEqual(branches.map((step) => step.title.replace(/ ·.*/, "")), ["Estação 1", "Estação 2", "Estação 3", "Estação 4"]);
-  assert.deepEqual(branches.map((step) => step.branches.map((leaf) => leaf.slot)), stations.map((station) => Object.keys(station.matrix)));
-  assert.ok(branches.every((step) => !step.slot && step.branches.every((leaf) => leaf.slot && !leaf.branches)));
+  assert.ok(branches.every((step) => !step.branches));
+  assert.deepEqual(branches.filter((step) => !step.slot).map((step) => step.title.replace(/ ·.*/, "")), ["Estação 1", "Estação 2", "Estação 3", "Estação 4"]);
+  assert.deepEqual(branches.map((step) => step.slot ?? step.title.replace(/ ·.*/, "")),
+    stations.flatMap((station, index) => [`Estação ${index + 1}`, ...Object.keys(station.matrix)]));
   assert.deepEqual(definition.options.map((option) => option.id).sort(), [...allOptions].sort());
   assert.equal(new Set(definition.options.map(({ name }) => name)).size, 20);
   assert.deepEqual([...definition.layout.paletteOrder].sort(), [...allOptions].sort());
@@ -320,7 +321,7 @@ test("R1 · o build independente de pipeline separa o CodeBuild da ação Comman
 });
 
 test("R3 e R8 · traços coletados com amostragem e controles de dados do aparelho dependem de configuração", () => {
-  assert.match(definition.requirements.R3.text, /traços distribuídos das requisições instrumentadas/);
+  assert.match(definition.requirements.R3.text, /rastreamento distribuído que recebe e analisa os traços das requisições instrumentadas/);
   assert.match(definition.requirements.R3.text, /compra coletada/);
   const detail = (requirement, option) => definition.requirements[requirement].explain(definition.options.find(({ id: optionId }) => optionId === option).facts);
   assert.match(detail("R3", "x-ray"), /amostragem/);
@@ -328,4 +329,21 @@ test("R3 e R8 · traços coletados com amostragem e controles de dados do aparel
   assert.match(definition.requirements.R8.text, /rodar na AWS/);
   assert.match(detail("R8", "workspaces-applications"), /controles que a equipe configura na pilha/);
   assert.doesNotMatch(detail("R8", "workspaces-applications"), /dados não ficam no aparelho/);
+});
+
+// Delta do FAIL de ebfcd6a3 (Codex OP 1 e OP 5): sem segundo nível de recuo e sem alternativa válida recusada em R3.
+test("layout · só um nível de ramos, para o botão de escolha caber a 390 px com texto a 200%", () => {
+  const depth = (steps) => Math.max(0, ...steps.map((step) => (step.branches ? 1 + depth(step.branches) : 0)));
+  assert.equal(depth(definition.layout.steps), 1);
+});
+
+test("R3 · a busca de transações do CloudWatch só serve se a premissa a admitir; aqui o monitoramento fica com métricas, logs e alarmes", () => {
+  assert.match(definition.requirements.R3.text, /serviço de rastreamento distribuído/);
+  assert.match(definition.requirements.R3.text, /monitoramento da loja fica só com métricas, logs e alarmes/);
+  assert.ok(definition.assumptions.some(([, text]) => /busca de transações dele não está ativada/.test(text)));
+  const rejected = definition.requirements.R3.explain(definition.options.find(({ id: optionId }) => optionId === "cloudwatch").facts);
+  assert.match(rejected, /Transaction Search/);
+  assert.match(rejected, /só para métricas, logs e alarmes/);
+  assert.deepEqual(challengeSolutions(definition).lentidao, ["x-ray"]);
+  assert.deepEqual(evaluateChallengeChoice(definition, definition.slots.find(({ id: slot }) => slot === "lentidao"), definition.options.find(({ id: optionId }) => optionId === "cloudwatch")).failures, ["R3"]);
 });
