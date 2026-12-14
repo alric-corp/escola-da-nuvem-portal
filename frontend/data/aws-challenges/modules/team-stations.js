@@ -65,9 +65,9 @@ function requirement(label, text, feature, need, reasons) {
 }
 
 const requirements = {
-  R1: requirement("R1", "Entrega: cada alteração enviada ao repositório é compilada e testada em um ambiente de build gerenciado, que gera o pacote da versão. A equipe não quer manter servidores de build.", "managedBuild", "compilar e testar cada alteração sem servidores de build próprios", {
+  R1: requirement("R1", "Entrega: a equipe quer um projeto de build gerenciado que se executa por si, iniciado por uma pessoa ou por qualquer ferramenta, sem depender de uma pipeline de liberação. Ele compila e testa cada alteração enviada ao repositório e gera o pacote da versão. A equipe não quer manter servidores de build.", "managedBuild", "um projeto de build gerenciado, executável por si e sem pipeline, que compila, testa e gera o pacote", {
     codebuild: "O AWS CodeBuild é um serviço de build gerenciado: compila o código, roda os testes e gera o pacote pronto para implantar. A equipe não mantém servidores de build.",
-    codepipeline: "O AWS CodePipeline organiza os estágios e chama uma ação para compilar e testar. Até a ação de comandos (Commands) roda na computação gerenciada do CodeBuild, o serviço de build.",
+    codepipeline: "O AWS CodePipeline organiza os estágios e chama uma ação para compilar e testar. A ação de comandos (Commands) até roda comandos na computação gerenciada do CodeBuild, mas só dentro de uma pipeline. O pedido é um projeto de build que se executa por si, sem pipeline, e esse é o serviço de build.",
     "x-ray": "O AWS X-Ray analisa as requisições que o site já atende. Ele não compila nem testa o código antes da publicação.",
     cloudwatch: "O Amazon CloudWatch coleta métricas e registros (logs), inclusive de builds. Ele acompanha a execução, mas não compila nem testa.",
     cloudtrail: "O AWS CloudTrail registra as ações feitas na conta, como quem iniciou um build. Ele não compila nem executa testes.",
@@ -79,10 +79,10 @@ const requirements = {
     cloudwatch: "O Amazon CloudWatch pode alertar sobre uma falha durante a entrega. Ele não define os estágios nem a aprovação manual.",
     cloudtrail: "O AWS CloudTrail registra quem aprovou ou alterou algo na conta. Ele não organiza os estágios da liberação.",
   }),
-  R3: requirement("R3", "Entrega: depois da publicação, parte das compras ficou lenta. A equipe quer seguir o caminho de cada compra pela interface de programação (API), pelas funções e pelo banco e ver o trecho que mais demorou.", "requestTracing", "seguir cada requisição pelos componentes da aplicação e achar o trecho lento", {
+  R3: requirement("R3", "Entrega: depois da publicação, parte das compras ficou lenta. A equipe quer o serviço que recebe e analisa os traços distribuídos das requisições instrumentadas: seguir o caminho de cada compra coletada pela interface de programação (API), pelas funções e pelo banco e ver o trecho que mais demorou.", "requestTracing", "receber e analisar os traços das requisições instrumentadas e achar o trecho lento", {
     codebuild: "O AWS CodeBuild atua antes da publicação, no build e nos testes. Ele não acompanha as compras dos clientes.",
     codepipeline: "O AWS CodePipeline mostra o andamento da entrega. Depois que o site está no ar, ele não acompanha as requisições.",
-    "x-ray": "O AWS X-Ray coleta dados das requisições que o site atende. O mapa e os traços mostram cada trecho, com tempo e erros, e ajudam a achar o gargalo.",
+    "x-ray": "O AWS X-Ray recebe e analisa os traços das requisições que a aplicação instrumentada envia. O mapa e os traços mostram cada trecho, com tempo e erros, e ajudam a achar o gargalo. Com amostragem, só parte das requisições é coletada.",
     cloudwatch: "O Amazon CloudWatch mostra métricas, logs e alarmes, como a alta no tempo de resposta. O console dele mostra o mapa do X-Ray, mas quem coleta os traços de cada requisição é o X-Ray.",
     cloudtrail: "O AWS CloudTrail registra as chamadas às APIs da AWS feitas na conta. Ele não mede o tempo de cada trecho de uma compra.",
   }),
@@ -114,9 +114,9 @@ const requirements = {
     "client-vpn": "O AWS Client VPN conecta o computador da analista à rede na AWS. O trabalho e os dados ficariam no computador dela.",
     ec2: "Uma instância do Amazon Elastic Compute Cloud (Amazon EC2) com Windows exigiria que a loja cuidasse do servidor, do sistema e do acesso remoto. O pedido é um desktop gerenciado pela AWS.",
   }),
-  R8: requirement("R8", "Acesso remoto: os vendedores das lojas físicas abrem um único programa Windows de vitrines pelo navegador, em notebooks de vários tipos, sem instalar o programa e sem receber um desktop inteiro.", "appStreaming", "transmitir um único programa Windows para o navegador, sem desktop inteiro", {
+  R8: requirement("R8", "Acesso remoto: os vendedores das lojas físicas abrem um único programa Windows de vitrines pelo navegador, em notebooks de vários tipos, sem instalar o programa e sem receber um desktop inteiro. O programa deve rodar na AWS e não no notebook.", "appStreaming", "transmitir um único programa Windows para o navegador, sem desktop inteiro", {
     workspaces: "O Amazon WorkSpaces entrega um desktop inteiro. Os vendedores precisam só de um programa.",
-    "workspaces-applications": "O Amazon WorkSpaces Applications é um serviço gerenciado de streaming de aplicativos: o programa roda na AWS e aparece em um navegador compatível com HTML5; os dados não ficam no aparelho.",
+    "workspaces-applications": "O Amazon WorkSpaces Applications é um serviço gerenciado de streaming de aplicativos: o programa roda na AWS e aparece em um navegador compatível com HTML5. Se arquivos, área de transferência e impressão chegam ao aparelho depende dos controles que a equipe configura na pilha (stack).",
     "workspaces-secure-browser": "O WorkSpaces Secure Browser executa só um navegador. Um programa Windows de desktop não roda nele.",
     "client-vpn": "Com a rede privada virtual (VPN), cada notebook ainda precisaria instalar e executar o programa.",
     ec2: "Um servidor EC2 com área de trabalho remota mostraria um desktop inteiro, e a loja teria de montar e manter o acesso.",
@@ -182,16 +182,16 @@ export const teamStations = {
       "x-ray", "workspaces-secure-browser", "sns", "amplify", "cloudtrail", "ec2", "connect", "kinesis", "codepipeline", "client-vpn",
       "ses", "iot-core", "cloudwatch", "workspaces", "direct-connect", "s3", "codebuild", "lex", "workspaces-applications", "cloudfront",
     ],
-    steps: [
-      { title: "Estação 1 · Entrega", description: "Da alteração no código ao site em uso." },
-      { slot: "build" }, { slot: "entrega" }, { slot: "lentidao" },
-      { title: "Estação 2 · Atendimento", description: "Os contatos de um cliente depois da compra." },
-      { slot: "email" }, { slot: "ligacao" }, { slot: "chat" },
-      { title: "Estação 3 · Acesso remoto", description: "O acesso certo para cada grupo." },
-      { slot: "desktop" }, { slot: "programa" }, { slot: "navegador" },
-      { title: "Estação 4 · Sensores e painel", description: "Das geladeiras ao painel da equipe." },
-      { slot: "sensores" }, { slot: "painel" },
-    ],
+    // Uma raiz com quatro equipes em ramos: as estações não dependem entre si e cada uma usa a largura inteira.
+    steps: [{
+      title: "Quatro equipes da loja", description: "Resolva as estações em qualquer ordem.",
+      branches: [
+        { title: "Estação 1 · Entrega", description: "Da alteração no código ao site em uso.", branches: [{ slot: "build" }, { slot: "entrega" }, { slot: "lentidao" }] },
+        { title: "Estação 2 · Atendimento", description: "Os contatos de um cliente depois da compra.", branches: [{ slot: "email" }, { slot: "ligacao" }, { slot: "chat" }] },
+        { title: "Estação 3 · Acesso remoto", description: "O acesso certo para cada grupo.", branches: [{ slot: "desktop" }, { slot: "programa" }, { slot: "navegador" }] },
+        { title: "Estação 4 · Sensores e painel", description: "Das geladeiras ao painel da equipe.", branches: [{ slot: "sensores" }, { slot: "painel" }] },
+      ],
+    }],
   },
   options,
   slots,

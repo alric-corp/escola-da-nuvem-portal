@@ -77,6 +77,7 @@ const expected = (slot, option) => {
 };
 const oracleMatrix = Object.fromEntries(slotIds.map((slot) => [slot, allOptions.map((option) => expected(slot, option))]));
 const placements = (answers) => new Map(Object.entries(answers));
+const allSteps = (steps) => steps.flatMap((step) => [step, ...allSteps(step.branches ?? [])]);
 const stepSlots = (steps) => steps.flatMap((step) => [...(step.slot ? [step.slot] : []), ...stepSlots(step.branches ?? [])]);
 
 test("desafio · um ID, contrato, registro isolado, ícone e quatro estações no mesmo fluxo", () => {
@@ -91,16 +92,19 @@ test("desafio · um ID, contrato, registro isolado, ícone e quatro estações n
   assert.deepEqual(validateChallengeDefinition(definition, context), []);
   assert.deepEqual(validateChallengeRegistry([summary], new Map([[id, definition]]), context), []);
   assert.equal(definition.layout.kind, "diagram");
-  // Sem ramificações: a largura útil das posições a 320 px com texto a 200% não encolhe.
-  assert.ok(definition.layout.steps.every((step) => !step.branches));
+  // Uma só raiz: o diagrama não vira 15 colunas lado a lado (50 px a 1440 px) nem liga uma equipe à seguinte com setas.
+  assert.equal(definition.layout.steps.length, 1);
+  assert.equal(definition.layout.steps[0].slot, undefined);
   assert.deepEqual(stepSlots(definition.layout.steps), slotIds);
   assert.deepEqual(definition.slots.map((slot) => slot.id), slotIds);
   assert.deepEqual(definition.slots.flatMap((slot) => slot.requirements), Object.values(requirementOf));
   assert.deepEqual(definition.scenarioRequirements, Object.keys(definition.requirements));
   assert.equal(new Set(definition.slots.map((slot) => slot.title)).size, 11);
-  // Cada estação abre com um passo fixo, na ordem das estações.
-  assert.deepEqual(definition.layout.steps.filter((step) => !step.slot).map((step) => step.title.replace(/ ·.*/, "")),
-    ["Estação 1", "Estação 2", "Estação 3", "Estação 4"]);
+  // Cada estação é um ramo da raiz, com as suas posições, na ordem das estações.
+  const branches = definition.layout.steps[0].branches;
+  assert.deepEqual(branches.map((step) => step.title.replace(/ ·.*/, "")), ["Estação 1", "Estação 2", "Estação 3", "Estação 4"]);
+  assert.deepEqual(branches.map((step) => step.branches.map((leaf) => leaf.slot)), stations.map((station) => Object.keys(station.matrix)));
+  assert.ok(branches.every((step) => !step.slot && step.branches.every((leaf) => leaf.slot && !leaf.branches)));
   assert.deepEqual(definition.options.map((option) => option.id).sort(), [...allOptions].sort());
   assert.equal(new Set(definition.options.map(({ name }) => name)).size, 20);
   assert.deepEqual([...definition.layout.paletteOrder].sort(), [...allOptions].sort());
@@ -232,7 +236,7 @@ test("desafio · cenário, premissas, requisitos, posições, passos e dicas nã
     ...definition.assumptions.flat(), ...Object.values(definition.requirements).map(({ text }) => text),
     ...definition.slots.flatMap(({ title, description }) => [title, description]),
     layout.title, layout.diagramLabel, layout.paletteTitle,
-    ...layout.steps.flatMap(({ title, description }) => [title ?? "", description ?? ""]),
+    ...allSteps(layout.steps).flatMap(({ title, description }) => [title ?? "", description ?? ""]),
     ...definition.hints,
   ];
   for (const text of visible) assert.doesNotMatch(text, optionNames, text);
@@ -296,4 +300,32 @@ test("desafio · participação em memória fica isolada por conta e versão se 
   assert.equal(first.read({ ...definition, version: 2 }), null);
   assert.equal(open("equipes-b").read(definition), null);
   assert.equal(first.read(challengeSummary(v1)), null);
+});
+
+// Delta do FAIL de 672cca3d (Codex OP 1 e OP 5): R1 só admite o serviço de build, R3 e R8 dizem o que o serviço faz e o que
+// depende de configuração.
+test("R1 · o build independente de pipeline separa o CodeBuild da ação Commands do CodePipeline", () => {
+  assert.match(definition.requirements.R1.text, /se executa por si/);
+  assert.match(definition.requirements.R1.text, /sem depender de uma pipeline/);
+  const pipeline = evaluateChallengeChoice(definition, definition.slots.find(({ id: slot }) => slot === "build"), definition.options.find(({ id: option }) => option === "codepipeline"));
+  assert.equal(pipeline.ok, false);
+  assert.deepEqual(pipeline.failures, ["R1"]);
+  assert.match(pipeline.rows[0].detail, /Commands/);
+  assert.match(pipeline.rows[0].detail, /só dentro de uma pipeline/);
+  // O único serviço que atende R1 é o de build; a solução completa com o CodePipeline no lugar dele não fecha.
+  assert.deepEqual(challengeSolutions(definition).build, ["codebuild"]);
+  const result = validateChallenge(definition, placeChallengeOption(placements(solution), "build", { option: "codepipeline" }));
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.slots.flatMap((row) => row.failures), ["R1"]);
+});
+
+test("R3 e R8 · traços coletados com amostragem e controles de dados do aparelho dependem de configuração", () => {
+  assert.match(definition.requirements.R3.text, /traços distribuídos das requisições instrumentadas/);
+  assert.match(definition.requirements.R3.text, /compra coletada/);
+  const detail = (requirement, option) => definition.requirements[requirement].explain(definition.options.find(({ id: optionId }) => optionId === option).facts);
+  assert.match(detail("R3", "x-ray"), /amostragem/);
+  assert.match(detail("R3", "cloudwatch"), /mapa do X-Ray/);
+  assert.match(definition.requirements.R8.text, /rodar na AWS/);
+  assert.match(detail("R8", "workspaces-applications"), /controles que a equipe configura na pilha/);
+  assert.doesNotMatch(detail("R8", "workspaces-applications"), /dados não ficam no aparelho/);
 });
