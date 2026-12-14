@@ -2,7 +2,8 @@ name: Validar a release do frontend
 description: >-
   Valida uma release preparada sem credenciais: manifesto, MIME, imports, caminhos, ponteiro, config e dados sensíveis;
   opcionalmente compara com o publicado (HTTPS público) e confere a release no Chromium com a rede externa bloqueada.
-  A conferência no navegador usa o Playwright instalado pela build-frontend.
+  A conferência no navegador usa o Playwright instalado pela build-frontend e o Chromium da imagem do Playwright
+  em que o job roda (sem apt nem download do navegador).
 inputs:
   release-dir:
     description: "Diretório da release preparada"
@@ -37,10 +38,6 @@ runs:
         if [ "$CHECK_LIVE" = "true" ]; then args+=(--check-live); fi
         if [ "$ALLOW_CONFIG_CHANGE" = "true" ]; then args+=(--allow-config-change); fi
         python3 -B .github/scripts/validate-release.py "${args[@]}"
-    - name: Instala o Chromium do Playwright
-      if: inputs.browser == 'true'
-      shell: bash
-      run: npx playwright install --with-deps chromium
     - name: Confere a release no Chromium (servidor local, rede externa bloqueada)
       if: inputs.browser == 'true'
       shell: bash
