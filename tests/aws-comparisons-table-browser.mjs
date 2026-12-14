@@ -166,3 +166,14 @@ test("empilhada, a tabela mantém os cabeçalhos para leitores de tela e mostra 
   assert.ok(await labels.first().isVisible(), "rótulo visível");
   assert.deepEqual([...new Set(await labels.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-hidden"))))], ["true"]);
 });
+
+test("na impressão, em A4 retrato e paisagem, a tabela continua em colunas, como antes", async (t) => {
+  for (const width of [794, 1123]) {
+    const page = await open(t, { width, height: 1123 });
+    await page.emulateMedia({ media: "print" });
+    const table = await show(page, fiveColumns);
+    const box = await layout(table);
+    assert.equal(box.table, "table", `${width} px`);
+    assert.equal(box.row, "table-row", `${width} px`);
+  }
+});

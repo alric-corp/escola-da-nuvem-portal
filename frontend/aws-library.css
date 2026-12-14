@@ -743,9 +743,11 @@
    real da página deixaria as colunas estreitas demais para as palavras, como num tablet com o menu aberto ou
    com o texto ampliado a 200%. O limite usa o em do próprio contêiner, então acompanha o tamanho do texto:
    44em para qualquer tabela e 52em para a de 5 colunas (4 participantes). Abaixo de 40em de tela, valem as
-   regras de telas estreitas acima. */
-.aws-compare-detail .aws-compare-dimension-view { container-type: inline-size; }
-@media (min-width: 40.0625em) {
+   regras de telas estreitas acima. Só na tela: a impressão continua como antes. */
+@media screen {
+  .aws-compare-detail .aws-compare-dimension-view { container-type: inline-size; }
+}
+@media screen and (min-width: 40.0625em) {
   @container (max-width: 44em) {
     .aws-compare-detail .aws-library-comparison-table { display: block; position: relative; }
     .aws-compare-detail .aws-library-comparison-table caption { display: block; padding: var(--space-2) var(--space-3); margin: 0; }
@@ -770,8 +772,10 @@
 }
 /* Colunas muito estreitas, como a 320 px com texto a 200%: o recuo lateral das células diminui para que
    palavras longas caibam inteiras na linha, em vez de partir em qualquer letra. */
-@container (max-width: 10em) {
-  .aws-compare-detail .aws-library-comparison-table :is(caption, th, td) { padding-inline: var(--space-1); }
+@media screen {
+  @container (max-width: 10em) {
+    .aws-compare-detail .aws-library-comparison-table :is(caption, th, td) { padding-inline: var(--space-1); }
+  }
 }
 
 /* Entrada por certificação */
