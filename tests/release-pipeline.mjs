@@ -444,6 +444,26 @@ test("workflow: variables lidas são as do contrato e o kill switch fica no repo
   assert.equal(steps("gate").at(-1).env.GH_TOKEN, "${{ github.token }}");
 });
 
+// F2b (#215): o 403 do apt da Microsoft (#214) não pode parar uma publicação. O build do deploy roda na mesma imagem do
+// Playwright dos jobs de navegador do CI, e nenhum workflow ou action do deploy volta a usar apt ou a baixar o navegador.
+test("deploy: Chromium do build vem da imagem do Playwright do CI, sem apt, install-deps nem download do navegador", () => {
+  const ci = yaml(".github/workflows/ci.yml");
+  const playwrightVersion = JSON.parse(read("package-lock.json")).packages["node_modules/playwright"].version;
+  assert.deepEqual(jobs.build.container, ci.jobs["frontend-browser"].container, "mesma imagem, usuário e fontes do CI");
+  assert.match(jobs.build.container.image,
+    new RegExp(`^mcr\\.microsoft\\.com/playwright:v${playwrightVersion.replaceAll(".", "\\.")}-noble@sha256:[0-9a-f]{64}$`));
+  assert.equal(jobs.build.container.options, "--user 1001");
+  for (const [name, job] of Object.entries(jobs)) if (name !== "build") assert.equal(job.container, undefined, name);
+  const sources = [WORKFLOW, ...ACTIONS.map((name) => `.github/actions/${name}/action.yml`)];
+  for (const file of sources)
+    assert.doesNotMatch(read(file).split("\n").filter((line) => !/^\s*#/.test(line)).join("\n"),
+      /\bapt(-get)?\b|install-deps|--with-deps|playwright install|sources\.list|\bsudo\b/, file);
+  const validate = actions["validate-release"].runs.steps;
+  assert.deepEqual(validate.map((step) => step.run), [validate[0].run, 'node .github/scripts/release-browser-check.mjs --release-dir "$RELEASE_DIR"']);
+  assert.equal(validate.at(-1).if, "inputs.browser == 'true'");
+  assert.equal(steps("build").filter((step) => step.uses === "./.github/actions/validate-release").length, 1);
+});
+
 test("publicação e ativação: build sem credencial, pacote revalidado, deploy ativa só depois de publicar e registro preservado", () => {
   assert.ok(!steps("build").some((s) => usesOf(s) === AWS_ACTION));
   assert.deepEqual(steps("build").map((s) => s.uses || s.run).slice(2), ["./.github/actions/build-frontend", "./.github/actions/validate-release",

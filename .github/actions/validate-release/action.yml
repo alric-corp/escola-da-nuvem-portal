@@ -3,7 +3,7 @@ description: >-
   Valida uma release preparada sem credenciais: manifesto, MIME, imports, caminhos, ponteiro, config e dados sensíveis;
   opcionalmente compara com o publicado (HTTPS público) e confere a release no Chromium com a rede externa bloqueada.
   A conferência no navegador usa o Playwright instalado pela build-frontend e o Chromium da imagem do Playwright
-  em que o job roda (sem apt nem download do navegador).
+  em que o job roda, sem instalar pacotes do sistema nem baixar o navegador.
 inputs:
   release-dir:
     description: "Diretório da release preparada"

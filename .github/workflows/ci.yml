@@ -175,14 +175,6 @@ jobs:
           fc-list : family | sort -u | sha256sum
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
-      - name: "TEMPORARIO F2b: caminhos e HTTPS no contêiner, como no job de build do deploy"
-        env:
-          CTX_TEMP: ${{ runner.temp }}
-          CTX_WORKSPACE: ${{ github.workspace }}
-        run: |
-          echo "runner.temp=$CTX_TEMP RUNNER_TEMP=$RUNNER_TEMP github.workspace=$CTX_WORKSPACE pwd=$(pwd)"
-          mkdir -p "$CTX_TEMP/f2b-probe" && echo "runner.temp gravavel" || echo "runner.temp NAO gravavel"
-          python3 -c "import ssl, urllib.request; print(ssl.get_default_verify_paths()); print(urllib.request.urlopen('https://api.github.com', timeout=20).status)"
       - name: Confere a distribuição dos shards de navegador
         run: python3 scripts/ci/browser_shards.py check
       - name: Testes de unidade (sem navegador)
