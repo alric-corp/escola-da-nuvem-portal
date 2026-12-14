@@ -62,7 +62,8 @@
     "tests/aws-animations-browser.mjs": 90.4,
     "tests/adaptive-ui-browser.mjs": 15.0,
     "tests/recovery-journey-browser.mjs": 4.0,
-    "tests/recovery-prescription-browser.mjs": 5.0
+    "tests/recovery-prescription-browser.mjs": 5.0,
+    "tests/aws-comparisons-practice-browser.mjs": 25.0
   },
   "shards": [
     [
@@ -109,7 +110,8 @@
       "tests/student-home-browser.mjs",
       "tests/student-view-browser.mjs",
       "tests/teacher-home-browser.mjs",
-      "tests/teacher-import-browser.mjs"
+      "tests/teacher-import-browser.mjs",
+      "tests/aws-comparisons-practice-browser.mjs"
     ],
     [
       "tests/adaptive-ui-browser.mjs",
