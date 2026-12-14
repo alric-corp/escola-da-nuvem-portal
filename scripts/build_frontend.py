@@ -14,6 +14,8 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
           "practice.js", "practice-sync.js", "practice-content.js", "practice-navigation.js", "practice-shortcuts.js",
           "practice-catalog.js", "practice-focus.js", "pages/practice.js", "pages/practice-modes.js", "handlers/practice.js",
+          "cert-guide-view.js", "cert-guide.css", "data/cert-guide/contract.js", "data/cert-guide/facts.js",
+          "data/cert-guide/sources.js", "data/cert-guide/index.js", "data/cert-guide/exam.js", "data/cert-guide/scheduling.js", "data/cert-guide/policies.js",
           "aws-learning.js", "pages/aws-learning.js", "aws-learning.css", "data/aws-learning/learning-index.json",
           "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",

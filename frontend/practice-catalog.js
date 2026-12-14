@@ -1,7 +1,7 @@
 import { e, heading, plural } from "./ui.js";
 import { practiceCategories, practiceCertifications,
   practiceContentCount, practiceExamById, practiceExamsFor, practiceLevels } from "./practice-content.js";
-import { practiceExamPath, practiceHref, practiceModePath } from "./practice-navigation.js";
+import { practiceExamPath, practiceGuideCertifications, practiceGuidePath, practiceHref, practiceModePath } from "./practice-navigation.js";
 import { completedBankResults, practiceAttemptKind } from "./practice-shortcuts.js";
 
 export function practiceLink(path, label, className = "text-link", attributes = "") {
@@ -146,6 +146,16 @@ function examGuide(certification, history) {
   </section>`;
 }
 
+// #168: entrada do guia da certificação na página da certificação (sem menu global novo).
+function guideEntry(certification) {
+  if (!practiceGuideCertifications.includes(certification.id)) return "";
+  return `<section class="practice-guide-entry" aria-labelledby="practice-guide-title">
+    <h2 id="practice-guide-title">Guia da certificação</h2>
+    <p>Como funciona a prova, como agendar, o que levar no dia e o que vem depois, com links oficiais.</p>
+    ${practiceLink(practiceGuidePath(certification.id), "Abrir o guia da certificação", "button secondary")}
+  </section>`;
+}
+
 function certificationPage(route, modes) {
   const { certification } = route;
   const category = practiceCategories.find(({ id }) => id === certification.categoryId);
@@ -160,6 +170,7 @@ function certificationPage(route, modes) {
       <h2 id="practice-levels-title" tabindex="-1">Escolha a dificuldade</h2>
       <ul class="practice-catalog-grid">${practiceLevels.map((level) => `<li>${levelCard(certification, level)}</li>`).join("")}</ul>
     </section>
+    ${guideEntry(certification)}
     ${certification.id === "clf-c02" ? examGuide(certification, modes?.history) : ""}`;
 }
 

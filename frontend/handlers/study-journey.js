@@ -204,6 +204,7 @@ export function content() {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
+    attemptHistoryUnavailable: !attemptHistoryReady && ["offline", "unavailable"].includes(current.sync?.status()),
     goalsExpanded: $("#study-journey-edit-goals")?.open,
     evidenceExpanded: $("#study-journey-evidence")?.open,
     historyExpanded: $("#study-journey-attempt-history")?.open,
