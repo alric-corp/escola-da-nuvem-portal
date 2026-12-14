@@ -144,7 +144,44 @@ test("proteção de dados · pares próximos nos dois sentidos e envelope sem ca
   ];
   for (const text of texts.filter((candidate) => /duas camadas/i.test(candidate))) assert.match(text, /DSSE-KMS/, text);
   assert.match(evaluateChallengeChoice(challenge, slot("pedidos"), option("sse-kms")).explanation, /envelope.*uma camada/);
-  assert.ok(challenge.explanations.some(([title]) => /Envelope não é camada dupla/.test(title)));
+  assert.match(challenge.explanations.find(([title]) => /^Envelope/.test(title))?.join(" ") ?? "", /uma camada.*DSSE-KMS/);
+});
+
+test("proteção de dados · envelope e CloudTrail: a chave do KMS cifra a chave de dados, e o registro é das chamadas ao KMS", () => {
+  // FAIL factual da Codex OP 5 em 97f54930: R7 chamava a chave do KMS de chave que cifra os pedidos, e R5 prometia o
+  // registro de cada uso. A chave de dados cifra o objeto; o CloudTrail registra as chamadas ao KMS, menos frequentes com
+  // as chaves de bucket do S3, e não cada leitura do objeto.
+  const texts = [
+    ...Object.values(challenge.requirements).map(({ text }) => text), ...challenge.hints,
+    ...challenge.slots.flatMap(({ title, description, assessments }) => [title, description, ...Object.values(assessments).map(({ explanation }) => explanation)]),
+    ...challenge.explanations.flat(), ...challenge.advanced.items.flat(),
+  ];
+  for (const text of texts) {
+    // Nenhum texto descreve a chave do KMS cifrando o dado: entre "cifra" e "com uma chave do KMS" precisa haver a chave de dados.
+    assert.doesNotMatch(text, /chave que cifra os pedidos|cifra(?:(?!chaves? de dados)[^.])*\bcom uma chave (que fica no AWS KMS|do (AWS )?KMS)|usa o KMS para cifrar/, text);
+    assert.doesNotMatch(text, /cada uso|registro de uso/, text);
+  }
+  assert.match(challenge.requirements.R7.text, /^A chave que cifra as chaves de dados dos pedidos tem política própria, rotação automática e registro de cada chamada/);
+  assert.match(challenge.requirements.R5.text, /quem pode usar a chave que protege as chaves de dados, e cada chamada a essa chave fica registrada\./);
+  const accepted = (slotId) => evaluateChallengeChoice(challenge, slot(slotId), option(challengeSolutions(challenge)[slotId][0])).explanation;
+  assert.match(accepted("pedidos"), /o S3 cifra o pedido com uma chave de dados, e uma chave do AWS Key Management Service \(AWS KMS\) cifra essa chave de dados/);
+  assert.match(accepted("pedidos"), /Numa chave gerenciada pelo cliente, a política define quem a usa, e o AWS CloudTrail registra cada chamada do S3 ao KMS\./);
+  assert.match(accepted("chave"), /uma chave gerenciada pelo cliente cifra as chaves de dados/);
+  assert.match(accepted("chave"), /o S3 pede a ele uma chave de dados para gravar e a decifração dessa chave para ler/);
+  assert.match(evaluateChallengeChoice(challenge, slot("senha"), option("kms")).explanation, /cifra o segredo com uma chave de dados protegida pelo KMS/);
+  const note = (title) => challenge.explanations.find(([candidate]) => candidate === title)?.[1] ?? "";
+  assert.match(note("Envelope: chave de dados e chave do KMS"), /O KMS não guarda as chaves de dados, e a chave do KMS nunca sai do serviço sem cifra\./);
+  const trail = note("Chamadas ao KMS no CloudTrail");
+  for (const fact of [
+    /registra cada chamada ao KMS, como GenerateDataKey ao gravar e Decrypt ao ler/, /Com as chaves de bucket do S3/,
+    /Os eventos passam a citar o bucket, e não o objeto/, /mostra o uso da chave, e não cada leitura/, /eventos de dados do S3, desligados por padrão/,
+  ]) assert.match(trail, fact);
+  for (const page of [
+    "/AmazonS3/latest/userguide/UsingKMSEncryption.html", "/AmazonS3/latest/userguide/bucket-key.html",
+    "/kms/latest/developerguide/overview.html", "/kms/latest/developerguide/data-keys.html",
+    "/kms/latest/developerguide/logging-using-cloudtrail.html", "/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
+    "/secretsmanager/latest/userguide/security-encryption.html",
+  ]) assert.ok(challenge.references.some(([, url]) => url.endsWith(page)), page);
 });
 
 test("proteção de dados · TLS e HTTPS: o mesmo canal no S3, só o TLS na conexão do banco", () => {
@@ -271,7 +308,8 @@ test("proteção de dados · primeiros destinos: só lacunas passam a indicar es
 
 test("proteção de dados · aprofundamento confere com a configuração atual do S3 e aponta para a #108", () => {
   const [, sseC] = challenge.advanced.items.find(([title]) => title === "SSE-C");
-  assert.match(sseC, /Desde abril de 2026, buckets novos de uso geral vêm com o SSE-C desabilitado/);
+  // A FAQ da AWS exclui duas Regiões da mudança de abril de 2026, como o texto da #108 já registra.
+  assert.match(sseC, /Desde abril de 2026, buckets novos de uso geral vêm com o SSE-C desabilitado para novas gravações, exceto nas Regiões Oriente Médio \(Bahrein\) e Oriente Médio \(EAU\)\./);
   assert.ok(challenge.references.some(([, url]) => url.endsWith("/default-s3-c-encryption-setting-faq.html")));
   assert.ok(challenge.related.includes("f:criptografia"), "o fundamento hospeda a exploração da #108");
   // SSE-C e DSSE-KMS ficam fora da paleta: a comparação dos métodos é da #108.
