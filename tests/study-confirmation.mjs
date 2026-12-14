@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { practiceModePath } from "../frontend/practice-navigation.js";
 import {
-  deriveStudyConfirmation, provisionalStudyConfirmationPolicy, withStudyConfirmation,
+  deriveStudyConfirmation, studyConfirmationPolicyD2, withStudyConfirmation,
 } from "../frontend/study-confirmation.js";
 
 const scope = { ownerId: "conta-fixture-a", certificationId: "clf-c02" };
@@ -26,7 +26,7 @@ const newAttempt = (outcomes, extra = {}) => attempt("follow-up", 26, 27, outcom
 const reading = (at = 2, extra = {}) => ({ ref: topicRef, studiedAt: hour(at), studiedVersion: version, confirmed: true, ...extra });
 const read = (record = reading(), extra = {}) => ({ ...scope, status: "ready", record, ...extra });
 const seen = (groups = [], extra = {}) => ({ status: "ready", classify: ({ group }) => groups.includes(group) ? "observed" : "no-evidence", ...extra });
-const evaluate = ({ observed = 26, attempts = [], readings = read(), history = {}, ...params } = {}, policy = provisionalStudyConfirmationPolicy) =>
+const evaluate = ({ observed = 26, attempts = [], readings = read(), history = {}, ...params } = {}, policy = studyConfirmationPolicyD2) =>
   deriveStudyConfirmation({ ...scope, topicRef, contentVersion: version, now: hour(observed), readings,
     history: { ...scope, status: "ready", attempts: [initialError, ...attempts], ...history },
     exposureAt: () => seen(), candidates: stock(5), practiceAvailable: true, ...params }, policy);
@@ -77,7 +77,7 @@ test("O4 orienta treino comum quando falta estoque no banco ou certeza sobre exp
     assert.equal(outcome.action.kind, "study-confirmation-practice");
   }
   assert.equal(evaluate({ candidates: stock(2), practiceAvailable: false }).action, null);
-  assert.equal(evaluate({ candidates: stock(2) }, { ...provisionalStudyConfirmationPolicy, practiceFallback: false }).action, null);
+  assert.equal(evaluate({ candidates: stock(2) }, { ...studyConfirmationPolicyD2, practiceFallback: false }).action, null);
 });
 
 test("O4 oferece treino comum após estudo por prática se a leitura da conta estiver indisponível", () => {
@@ -97,14 +97,37 @@ test("O4 oferece treino comum após estudo por prática se a leitura da conta es
 
   for (const overrides of [{ now: hour(26) - 1 }, { practiceAvailable: false }, { attempts: [] },
     { readings: { ...unavailable, status: "loading" } }, { readings: { ...unavailable, ownerId: "other-account" } },
-    { readings: { ...unavailable, certificationId: "other-cert" } }, { history: { status: "unavailable" } }]) {
+    { readings: { ...unavailable, certificationId: "other-cert" } }]) {
     assert.equal(evaluate({ ...input, ...overrides }).action, null, JSON.stringify(overrides));
   }
-  assert.equal(evaluate(input, { ...provisionalStudyConfirmationPolicy, practiceFallback: false }).action, null);
+  assert.equal(evaluate(input, { ...studyConfirmationPolicyD2, practiceFallback: false }).action, null);
   const followUp = newAttempt(["correct", "correct", "correct"]);
   const stillUnverified = evaluate({ ...input, attempts: [study, followUp] });
   assert.equal(stillUnverified.result, null);
   assert.deepEqual(stillUnverified.action, outcome.action);
+});
+
+test("D2 conserva a leitura confirmada e oferece treino comum quando o histórico está indisponível", () => {
+  const input = { observed: 27, history: { status: "unavailable" },
+    exposureAt: () => assert.fail("Histórico indisponível não permite inferir exposição") };
+  const outcome = evaluate(input);
+  assert.deepEqual([outcome.state, outcome.reason, outcome.errorAt, outcome.studiedAt, outcome.eligibleAt, outcome.result],
+    [null, "history-unavailable", null, hour(2), null, null]);
+  assert.equal(outcome.action?.kind, "study-confirmation-practice");
+  assert.equal(outcome.action.path, practiceModePath(scope.certificationId, "quick"));
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome], prescription: { status: "loading" } }), []);
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome],
+    prescription: { status: "ready", topicRefs: [topicRef] } }), []);
+  assert.deepEqual(withStudyConfirmation({ recommendations: [], topics: [outcome], activeExam: true }), []);
+  assert.equal(evaluate({ ...input, practiceAvailable: false }).action, null);
+  assert.equal(evaluate({ ...input, readings: read(reading(2, { confirmed: false })) }).studiedAt, null);
+  const noReading = evaluate({ ...input, readings: read(null, { status: "unavailable" }) });
+  assert.deepEqual([noReading.state, noReading.studiedAt, noReading.result, noReading.action], [null, null, null, outcome.action]);
+  for (const history of [{ status: "loading" }, { status: "unavailable", ownerId: "other-account" },
+    { status: "unavailable", certificationId: "other-cert" }]) {
+    const pending = evaluate({ ...input, history });
+    assert.deepEqual([pending.studiedAt, pending.action], [null, null]);
+  }
 });
 
 test("O4 ordena um banco e preserva grupos, versões e IDs exclusivos", () => {
@@ -161,7 +184,7 @@ test("O4 só abre novo ciclo depois de outro erro e pode reconhecer prática pos
   const studied = evaluate({ attempts: [study, later, passed], observed: 55 });
   assert.deepEqual([studied.state, studied.studiedAt, studied.eligibleAt], ["elegivel", hour(31), hour(55)]);
   assert.equal(evaluate({ attempts: [study, later, passed], observed: 55 },
-    { ...provisionalStudyConfirmationPolicy, allowPracticeAsStudy: false }).state, "erro-recente");
+    { ...studyConfirmationPolicyD2, allowPracticeAsStudy: false }).state, "erro-recente");
 
   const failed = newAttempt(["correct", "correct", "error"]);
   const failure = evaluate({ attempts: [failed], observed: 27 });
@@ -171,6 +194,29 @@ test("O4 só abre novo ciclo depois de outro erro e pode reconhecer prática pos
   assert.deepEqual([redo.state, redo.result.passed], ["elegivel", false]);
   const unprovable = evaluate({ attempts: [failed], readings: read(reading(29)), observed: 53 });
   assert.deepEqual([unprovable.state, unprovable.result], ["elegivel", null]);
+});
+
+test("D2 mantém a evidência de estudo entre resultado insuficiente, reestudo e confirmação", () => {
+  const study = attempt("study", 1, 2, ["correct", "correct", "correct"], { mode: "study" });
+  const fail = newAttempt(["error", "correct", "correct"]);
+  const restudy = attempt("restudy", 28, 29, ["correct", "correct", "correct"], { mode: "study" });
+  const confirm = attempt("confirm", 53, 54, ["correct", "correct", "correct", "correct", "error"]);
+  const readings = read(null);
+  assert.equal(evaluate({ readings, observed: 0 }).state, "erro-recente");
+  const waiting = evaluate({ attempts: [study], readings, now: hour(26) - 1 });
+  assert.deepEqual([waiting.state, waiting.studiedAt, waiting.result], ["estudado", hour(2), null]);
+  assert.equal(evaluate({ attempts: [study], readings }).state, "elegivel");
+
+  const failed = evaluate({ attempts: [study, fail], readings, observed: 27 });
+  assert.deepEqual([failed.state, failed.reason, failed.errorAt, failed.result.studiedAt],
+    ["resultado-posterior", "reestudo", hour(27), hour(2)]);
+  const studiedAgain = evaluate({ attempts: [study, fail, restudy], readings, observed: 30 });
+  assert.deepEqual([studiedAgain.state, studiedAgain.studiedAt, studiedAgain.eligibleAt], ["estudado", hour(29), hour(53)]);
+  assert.deepEqual(studiedAgain.result, failed.result);
+
+  const passed = evaluate({ attempts: [study, fail, restudy, confirm], readings, observed: 54 });
+  assert.deepEqual([passed.state, passed.errorAt, passed.result.studiedAt, passed.result.correct, passed.result.total, passed.result.passed],
+    ["resultado-posterior", hour(27), hour(29), 4, 5, true]);
 });
 
 test("O4 preserva isolamento, ausência de histórico e independência de autoavaliações", () => {
@@ -234,7 +280,7 @@ test("O4 exige que a política seja fornecida explicitamente", () => {
     history: { ...scope, status: "ready", attempts: [initialError] }, candidates: stock(5), exposureAt: () => seen() };
   assert.deepEqual([deriveStudyConfirmation(params).reason, deriveStudyConfirmation(params).action],
     ["policy-unavailable", null]);
-  assert.equal(deriveStudyConfirmation(params, { ...provisionalStudyConfirmationPolicy, minQuestions: 6 }).state, null);
-  const delayed = { ...provisionalStudyConfirmationPolicy, intervalMs: 48 * 3_600_000 };
+  assert.equal(deriveStudyConfirmation(params, { ...studyConfirmationPolicyD2, minQuestions: 6 }).state, null);
+  const delayed = { ...studyConfirmationPolicyD2, intervalMs: 48 * 3_600_000 };
   assert.equal(deriveStudyConfirmation(params, delayed).reason, "spacing");
 });

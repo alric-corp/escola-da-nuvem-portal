@@ -1,7 +1,7 @@
 import { practiceModePath } from "./practice-navigation.js";
 
-// #192 · Política de ensaio. Os valores aguardam a decisão do Owner e a integração com a Jornada.
-export const provisionalStudyConfirmationPolicy = Object.freeze({
+// #192 · Política operacional inicial aprovada na D2.
+export const studyConfirmationPolicyD2 = Object.freeze({
   intervalMs: 24 * 60 * 60 * 1000,
   minQuestions: 3,
   maxQuestions: 5,
@@ -75,7 +75,7 @@ function completedEvidence(attempt, topicItems, studiedAt, policy, exposureAt, p
   if (sample.length < policy.minQuestions || !sample.every(goodResult)) return null;
   const correct = sample.filter(({ outcome }) => outcome === "correct").length;
   return {
-    correct, total: sample.length, completedAt: attempt.completedAt, date: dayInBrasilia.format(attempt.completedAt),
+    correct, total: sample.length, studiedAt, completedAt: attempt.completedAt, date: dayInBrasilia.format(attempt.completedAt),
     passed: correct * policy.passingDenominator >= sample.length * policy.passingNumerator,
     ...(time(periodUntil) ? { afterPeriod: attempt.completedAt >= periodUntil } : {}),
   };
@@ -110,15 +110,26 @@ export function deriveStudyConfirmation({
   const scope = { ownerId, certificationId };
   const empty = { topicRef, state: null, errorAt: null, studiedAt: null, eligibleAt: null, result: null, action: null };
   if (!nonempty(ownerId) || !nonempty(certificationId) || typeof topicRef !== "string" || !contentRef.test(topicRef) ||
-      !time(now) || !matchesScope(scope, history) || history.status !== "ready" || !Array.isArray(history.attempts)) {
-    return { ...empty, reason: matchesScope(scope, history) && history.status === "loading" ? "history-loading" : "history-unavailable" };
+      !time(now) || !matchesScope(scope, history)) {
+    return { ...empty, reason: "history-unavailable" };
+  }
+  const historyReady = history.status === "ready" && Array.isArray(history.attempts);
+  if (!historyReady && history.status !== "unavailable") {
+    return { ...empty, reason: history.status === "loading" ? "history-loading" : "history-unavailable" };
   }
 
   if (!validPolicy(policy)) return { ...empty, reason: "policy-unavailable" };
 
+  const practiceAction = policy.practiceFallback && practiceAvailable
+    ? { key: "study-confirmation:practice", kind: "study-confirmation-practice", topicRef,
+      area: "practice", path: practiceModePath(certificationId, "quick") }
+    : null;
   const readingsInScope = matchesScope(scope, readings);
   const readingReady = readingsInScope && readings.status === "ready";
   const readingAt = currentReading(scope, readings, topicRef, contentVersion, now);
+  if (!historyReady) {
+    return { ...empty, studiedAt: readingAt, reason: "history-unavailable", action: practiceAction };
+  }
   let errorAt = null, practicedAt = null, result = null;
   const studyAt = () => {
     const times = [readingAt, practicedAt].filter((at) => at !== null && at > errorAt);
@@ -163,12 +174,8 @@ export function deriveStudyConfirmation({
     return { ...derived, state: "resultado-posterior", reason: result.passed ? null : "reestudo" };
   }
   if (studiedAt === null) return { ...derived, state: "erro-recente", reason: readingReady ? "need-study" : "reading-unavailable" };
-  const practiceAction = now >= eligibleAt && policy.practiceFallback && practiceAvailable
-    ? { key: "study-confirmation:practice", kind: "study-confirmation-practice", topicRef,
-      area: "practice", path: practiceModePath(certificationId, "quick") }
-    : null;
   if (!readingReady) {
-    const action = readingsInScope && readings.status === "unavailable" ? practiceAction : null;
+    const action = now >= eligibleAt && readingsInScope && readings.status === "unavailable" ? practiceAction : null;
     return { ...derived, state: "estudado", reason: "reading-unavailable", action };
   }
   if (now < eligibleAt) return { ...derived, state: "estudado", reason: "spacing" };
