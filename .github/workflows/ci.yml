@@ -154,6 +154,15 @@ jobs:
         run: python3 scripts/ci/browser_shards.py check
       - name: Testes de unidade (sem navegador)
         run: npm test
+      # O runner traz o repositório apt packages.microsoft.com, que o Chromium não usa. Em 14/12/2026 ele respondeu 403
+      # ("no longer signed") e derrubou o apt-get update do install-deps. Só essa fonte sai; as do Ubuntu continuam
+      # com a verificação de assinatura do apt.
+      - name: Remove a fonte apt da Microsoft, que o Chromium não usa
+        timeout-minutes: 1
+        run: |
+          for file in /etc/apt/sources.list.d/*; do
+            if [ -f "$file" ] && grep -q 'packages\.microsoft\.com' "$file"; then sudo rm -v -- "$file"; fi
+          done
       - name: Instala dependências do sistema para Chromium
         timeout-minutes: 15
         run: |
@@ -199,6 +208,15 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      # O runner traz o repositório apt packages.microsoft.com, que o Chromium não usa. Em 14/12/2026 ele respondeu 403
+      # ("no longer signed") e derrubou o apt-get update do install-deps. Só essa fonte sai; as do Ubuntu continuam
+      # com a verificação de assinatura do apt.
+      - name: Remove a fonte apt da Microsoft, que o Chromium não usa
+        timeout-minutes: 1
+        run: |
+          for file in /etc/apt/sources.list.d/*; do
+            if [ -f "$file" ] && grep -q 'packages\.microsoft\.com' "$file"; then sudo rm -v -- "$file"; fi
+          done
       - name: Instala dependências do sistema para Chromium
         timeout-minutes: 15
         run: |
@@ -250,6 +268,15 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      # O runner traz o repositório apt packages.microsoft.com, que o Chromium não usa. Em 14/12/2026 ele respondeu 403
+      # ("no longer signed") e derrubou o apt-get update do install-deps. Só essa fonte sai; as do Ubuntu continuam
+      # com a verificação de assinatura do apt.
+      - name: Remove a fonte apt da Microsoft, que o Chromium não usa
+        timeout-minutes: 1
+        run: |
+          for file in /etc/apt/sources.list.d/*; do
+            if [ -f "$file" ] && grep -q 'packages\.microsoft\.com' "$file"; then sudo rm -v -- "$file"; fi
+          done
       - name: Instala dependências do sistema para Chromium
         timeout-minutes: 15
         run: |
