@@ -59,7 +59,7 @@ export default [
           reason: "A aplicação coloca cada recibo na fila SQS e responde ao aluno. Os consumidores processam a fila conforme a própria capacidade.",
           clue: "Guardar o trabalho para processar depois, no ritmo do consumidor.",
           whyNot: {
-            sns: "O SNS entrega a mensagem na hora aos assinantes e não a guarda para processar depois.",
+            sns: "O SNS envia cada mensagem aos assinantes e tenta de novo se a entrega falhar, mas não guarda o trabalho pendente para o consumidor buscar no próprio ritmo. Isso é papel da fila do SQS.",
             eventbridge: "O EventBridge roteia eventos para destinos, mas não é a fila que guarda o trabalho até o consumidor pegar.",
             "step-functions": "O Step Functions coordena um fluxo de etapas, e não acomoda um pico de trabalhos numa fila.",
           },
