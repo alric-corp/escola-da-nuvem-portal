@@ -462,6 +462,14 @@ test("deploy: Chromium do build vem da imagem do Playwright do CI, sem apt, inst
   assert.deepEqual(validate.map((step) => step.run), [validate[0].run, 'node .github/scripts/release-browser-check.mjs --release-dir "$RELEASE_DIR"']);
   assert.equal(validate.at(-1).if, "inputs.browser == 'true'");
   assert.equal(steps("build").filter((step) => step.uses === "./.github/actions/validate-release").length, 1);
+  // A conferência no Chromium não pode ser dispensada: nenhum passo do validate-release ignora falha, o build não
+  // desliga o navegador (input ausente ou "true", com padrão "true") e o uso no build não tem condição nem dispensa.
+  for (const step of validate) assert.equal(step["continue-on-error"], undefined, step.name);
+  assert.equal(actions["validate-release"].inputs.browser.default, "true");
+  const use = steps("build").find((step) => step.uses === "./.github/actions/validate-release");
+  assert.ok([undefined, "true"].includes(use.with?.browser), `browser no build: ${use.with?.browser}`);
+  assert.equal(use["continue-on-error"], undefined);
+  assert.equal(use.if, undefined);
 });
 
 test("publicação e ativação: build sem credencial, pacote revalidado, deploy ativa só depois de publicar e registro preservado", () => {
