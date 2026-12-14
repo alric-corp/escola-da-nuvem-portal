@@ -293,7 +293,8 @@ test("O3: o bloco cabe em 390 e 320 px, Claro e Escuro, com raiz efetiva de 32 p
       .filter((node) => node.getBoundingClientRect().right > innerWidth + 1).map((node) => node.className || node.tagName));
     assert.deepEqual(overflow, []);
     const link = group(page).getByRole("link").first();
-    await link.scrollIntoViewIfNeeded();
+    // A Jornada repinta o bloco uma vez logo depois de "ready", com o mesmo HTML. tap() rola até o link e refaz a busca se
+    // o nó for trocado; scrollIntoViewIfNeeded() falhava quando a troca caía no meio da ação.
     await link.tap();
     await page.getByRole("heading", { level: 1, name: "SNS × SQS × EventBridge × Step Functions" }).waitFor();
   }
