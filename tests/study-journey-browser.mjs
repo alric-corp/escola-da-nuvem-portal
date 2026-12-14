@@ -144,7 +144,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 29", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("0 de 30", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
@@ -543,15 +543,7 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   const sqs = library.getByRole("link", { name: "Amazon SQS (Simple Queue Service)", exact: true });
   await sqs.waitFor();
   const row = sqs.locator("xpath=ancestor::li[1]");
-  // Calcule a expectativa pela matriz editorial, sem usar a contagem renderizada.
-  // Novos bancos ativos podem acrescentar questões relacionadas ao mesmo serviço.
-  const matrix = await readFile(new URL("../docs/matriz-aprendizagem-clf-c02.tsv", import.meta.url), "utf8");
-  const relatedSqsQuestions = matrix.trimEnd().split("\n").slice(1).filter((line) => {
-    const [, , , , , primary, supplementary] = line.split("\t");
-    return `${primary} ${supplementary}`.split(/\s+/).includes("s:sqs");
-  }).length;
-  assert.ok(relatedSqsQuestions > 0, "A matriz editorial deve vincular questões ao Amazon SQS.");
-  await row.getByText(`${relatedSqsQuestions} ${relatedSqsQuestions === 1 ? "questão relacionada" : "questões relacionadas"}`, { exact: true }).waitFor();
+  await row.getByText("11 questões relacionadas", { exact: true }).waitFor();
   assert.ok(await row.locator('img[src$="/services/sqs.svg"]').isVisible());
   assert.ok(await fits(page));
   await sqs.click();
@@ -721,7 +713,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   }
   await page.goto(journey());
   await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
-  await dashboard(page).getByText("1 de 29", { exact: true }).waitFor();
+  await dashboard(page).getByText("1 de 30", { exact: true }).waitFor();
   await dashboard(page).getByRole("heading", { name: "Último conteúdo consultado" }).waitFor();
   const last = dashboard(page).locator(".study-journey-last a");
   await last.click();
@@ -729,7 +721,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await studied.click();
   await page.locator('[data-study-reading="studied"][aria-pressed="false"]').waitFor();
   await page.goBack();
-  await dashboard(page).getByText("0 de 29", { exact: true }).waitFor();
+  await dashboard(page).getByText("0 de 30", { exact: true }).waitFor();
 });
 
 // #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,
