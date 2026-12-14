@@ -130,6 +130,26 @@ test("D2 conserva a leitura confirmada e oferece treino comum quando o históric
   }
 });
 
+test("D2 oferece treino comum se a tentativa posterior não tem início confiável", () => {
+  const followUp = newAttempt(["correct", "correct", "correct"], { startedAt: null });
+  const input = { observed: 100, attempts: [followUp] };
+  const outcome = evaluate({ ...input, exposureAt: () => assert.fail("O início da tentativa posterior é desconhecido") });
+  assert.deepEqual([outcome.state, outcome.reason, outcome.studiedAt, outcome.eligibleAt, outcome.result],
+    ["estudado", "start-time-unavailable", hour(2), hour(26), null]);
+  assert.equal(outcome.action?.kind, "study-confirmation-practice");
+  assert.equal(outcome.action.path, practiceModePath(scope.certificationId, "quick"));
+  assert.equal(evaluate({ ...input, practiceAvailable: false }).action, null);
+
+  const earlier = { ...followUp, completedAt: hour(25) };
+  const foreign = { ...followUp, ownerId: "other-account" };
+  assert.equal(evaluate({ ...input, attempts: [earlier, foreign] }).state, "elegivel");
+  const later = attempt("later-confirmation", 48, 49, [], {
+    items: [question(21, "correct"), question(22, "correct"), question(23, "correct")],
+  });
+  const verified = evaluate({ ...input, attempts: [followUp, later], exposureAt: () => seen(["q10", "q11", "q12"]) });
+  assert.deepEqual([verified.state, verified.result.correct, verified.result.total], ["resultado-posterior", 3, 3]);
+});
+
 test("O4 ordena um banco e preserva grupos, versões e IDs exclusivos", () => {
   const items = [...stock(5, bankB, 20), ...stock(6).reverse(),
     question(1, undefined, { group: "alias-do-mesmo-id" }),

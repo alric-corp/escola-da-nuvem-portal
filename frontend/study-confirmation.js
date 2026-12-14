@@ -131,6 +131,7 @@ export function deriveStudyConfirmation({
     return { ...empty, studiedAt: readingAt, reason: "history-unavailable", action: practiceAction };
   }
   let errorAt = null, practicedAt = null, result = null;
+  let latestCompletionWithoutStart = null;
   const studyAt = () => {
     const times = [readingAt, practicedAt].filter((at) => at !== null && at > errorAt);
     return times.length ? Math.min(...times) : null;
@@ -142,6 +143,7 @@ export function deriveStudyConfirmation({
     seen.add(id);
     const topicItems = attempt.items.filter((item) => forTopic(item, topicRef));
     if (!topicItems.length || topicItems.some((item) => bankFields.some((field) => item[field] !== undefined && item[field] !== attempt[field]))) continue;
+    if (attempt.status === "completed" && !time(attempt.startedAt)) latestCompletionWithoutStart = attempt.completedAt;
     const cycleConfirmed = result?.passed && result.completedAt >= errorAt;
     if (readingReady && errorAt !== null && !cycleConfirmed && attempt.completedAt > errorAt) {
       const evidence = completedEvidence(attempt, topicItems, studyAt(), policy, exposureAt, periodUntil);
@@ -179,6 +181,10 @@ export function deriveStudyConfirmation({
     return { ...derived, state: "estudado", reason: "reading-unavailable", action };
   }
   if (now < eligibleAt) return { ...derived, state: "estudado", reason: "spacing" };
+  // Uma conclusão nesse intervalo pode pertencer à janela de confirmação, mas o início ficou sem prova.
+  if (latestCompletionWithoutStart !== null && latestCompletionWithoutStart >= eligibleAt) {
+    return { ...derived, state: "estudado", reason: "start-time-unavailable", action: practiceAction };
+  }
 
   const exposure = exposureAt?.({ before: now, excludeAttempt: null });
   const hasExposure = exposureKnown(exposure);
