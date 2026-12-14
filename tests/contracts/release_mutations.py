@@ -363,7 +363,7 @@ CASES = [
     ("ci_contrato_do_workflow_ignorado", CI_APPROVAL, "    if not legacy and _contract(_workflow(get, repo, tested_sha)) != shape:", "    if False:", 1,
      CI_PARALLEL, "test_serial_results_cannot_certify_a_classified_checkout_nor_the_reverse"),
     # F5 (#218): rerun parcial aceito só com procedência. A âncora antiga (`if not _in_attempt(...)`) saiu de `_jobs`.
-    ("ci_rerun_parcial_aceito", CI_APPROVAL, "        if origin is None:\n", "        if False:\n", 1,
+    ("ci_rerun_parcial_aceito", CI_APPROVAL, "        if origin is None:\n", "        origin = origin or 1\n        if origin is None:\n", 1,
      CI_PARALLEL, "test_reused_job_without_a_matching_earlier_execution_is_refused"),
     ("ci_horario_do_job_ignorado", CI_APPROVAL, "    return started <= begin <= end\n", "    return True\n", 1,
      CI_PARALLEL, "test_reused_job_without_a_matching_earlier_execution_is_refused"),
