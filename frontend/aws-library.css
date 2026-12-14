@@ -462,58 +462,6 @@
   .aws-library-detail-heading h1 { font-size: var(--type-h3); }
 }
 
-.aws-library-study-nav { min-inline-size: 0; }
-.aws-library-study-links, .aws-library-study-compact, .aws-library-study-compact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.aws-library-study-compact { display: none; }
-@media (max-width: 40em) {
-  .aws-library-page:has(> .aws-library-study-nav) { gap: var(--space-2); }
-  .aws-library-study-links { row-gap: var(--space-1); }
-  .aws-library-study-nav a { padding-inline: var(--space-2); }
-  .aws-library-page:has(.aws-library-service-detail) .aws-library-study-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-  .aws-library-page:has(.aws-library-service-detail) .aws-library-study-links a { flex: none; }
-}
-
-.aws-library-study-nav a, .aws-library-study-compact summary {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  max-inline-size: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: 650;
-  text-decoration: none;
-}
-.aws-library-study-compact summary {
-  display: list-item;
-  align-content: center;
-  cursor: pointer;
-}
-.aws-library-study-compact details[open] { flex-basis: 100%; }
-.aws-library-study-compact-links { margin-block-start: var(--space-2); }
-@media (max-width: 21rem) {
-  .aws-library-study-nav:has(.aws-library-study-compact) .aws-library-study-links { display: none; }
-  .aws-library-study-compact { display: flex; align-items: start; }
-  .aws-library-study-compact :is(a, summary) { padding-inline: var(--space-1); }
-}
-
-.aws-library-study-nav a:hover { background: var(--color-surface-hover); }
-.aws-library-study-nav [aria-current="page"] {
-  border-color: var(--color-action);
-  color: var(--color-action);
-}
-
 .aws-library-page :is(#aws-foundations-task-overview, #aws-foundations-service-matches, #aws-library-foundation-matches):empty {
   display: none;
 }
@@ -909,10 +857,6 @@
   background: linear-gradient(110deg, var(--color-surface) 64%, color-mix(in srgb, var(--cert-tone) 8%, var(--color-surface)));
 }
 .aws-library-cert-heading h1 { max-inline-size: 32ch; }
-.aws-library-study-nav { padding-block-end: var(--space-2); border-block-end: 1px solid var(--color-line); }
-.aws-library-study-nav a { gap: var(--space-2); }
-.aws-library-study-nav a svg { flex: none; }
-.aws-library-study-nav [aria-current="page"] { background: var(--color-surface-selected); }
 
 /* Ícones oficiais AWS. O desenho oficial fica sobre o fundo da página, sem placa: os quadrados coloridos dos
    ícones de serviço e de categoria fazem parte do arquivo, e as áreas externas permanecem transparentes.
