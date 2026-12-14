@@ -147,7 +147,8 @@ test("CI: Chromium vem da imagem oficial do Playwright da versão do lock, fixad
     const job = ci.jobs[key];
     assert.equal(job["runs-on"], "ubuntu-24.04", `${key}: as suítes visuais usam o Ubuntu 24.04`);
     assert.equal(job["timeout-minutes"], jobTimeouts[key], `${key}: orçamento finito e explícito do job`);
-    assert.deepEqual(Object.keys(job.container).sort(), ["image", "options"], key);
+    assert.deepEqual(Object.keys(job.container).sort(), ["image", "options", "volumes"], key);
+    assert.deepEqual(job.container.volumes, ["/usr/share/fonts:/usr/share/fonts/runner:ro"], `${key}: só as fontes do runner, só leitura`);
     assert.match(job.container.image, image, `${key}: imagem do Playwright ${playwrightVersion}, a do package-lock, fixada por digest`);
     assert.equal(job.container.options, "--user 1001", `${key}: usuário do runner, não root`);
     images.add(job.container.image);
