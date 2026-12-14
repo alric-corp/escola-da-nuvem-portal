@@ -124,6 +124,29 @@ test("cada requisito traz a premissa que distingue a peça certa das vizinhas", 
   for (const [id, pattern] of Object.entries(needs)) assert.match(definition.requirements[id].text, pattern, id);
 });
 
+test("delta #147: o retorno de R4 não contradiz o requisito e R5 deixa a CLI como única resposta do script", () => {
+  const slot = (id) => definition.slots.find((item) => item.id === id);
+  const cli = slot("conferencia").assessments.cli.explanation;
+  assert.doesNotMatch(cli, /descarta comandos e uma tela/);
+  assert.match(cli, /pede ver o recurso em uma tela no navegador/);
+  assert.match(cli, /Console/);
+  assert.match(cli, /não oferece telas/);
+  for (const option of ["sdk", "api"]) assert.doesNotMatch(slot("conferencia").assessments[option].explanation, /descarta (isso|escrever)[^.]*tela/);
+  assert.match(slot("conferencia").assessments.api.explanation, /pede uma tela no navegador, sem comandos nem código/);
+  assert.match(definition.requirements.R5.text, /comandos prontos para operações da AWS, sem montar nem assinar requisições HTTP/);
+  assert.match(slot("noturna").assessments.api.explanation, /monta e assina cada requisição HTTP, mesmo a partir de um script/);
+  assert.match(slot("noturna").assessments.api.explanation, /comandos prontos que fazem isso pela equipe/);
+  assert.match(slot("noturna").assessments.cli.explanation, /comandos prontos.*monta e assina as requisições por você/);
+  assert.deepEqual(challengeSolutions(definition).noturna, ["cli"]);
+  assert.deepEqual(challengeSolutions(definition).conferencia, ["console"]);
+  // R6 continua aceitando as duas: a diferença para R5 é construir a chamada no código ou usar comandos prontos.
+  assert.deepEqual(challengeSolutions(definition).gravacao, ["sdk", "api"]);
+  const all = [definition.scenario, ...definition.assumptions.flat(), ...definition.slots.flatMap(({ title, description }) => [title, description]),
+    ...Object.values(definition.requirements).flatMap(({ label, text }) => [label, text]), ...definition.hints,
+    ...definition.layout.steps.flatMap(({ title, description }) => [title, description])].join(" ");
+  assert.doesNotMatch(all, /Console|\bCLI\b|\bSDK\b|CloudFormation|Lambda|\bAPI\b/);
+});
+
 test("a redação distingue os conceitos oficiais", () => {
   const find = (id, option) => definition.slots.find((item) => item.id === id).assessments[option].explanation;
   assert.match(find("galpao", "on-premises"), /virtualização/);
