@@ -5,6 +5,10 @@ export const practicePath = (search) => new URLSearchParams(search).get(queryKey
 export const practiceExamPath = (exam) => [exam.certificationId, exam.difficultyId, exam.id].join("/");
 const modeNames = { quick: "treino-rapido", review: "revisar-erros" };
 export const practiceModePath = (certificationId, mode) => `${certificationId}/${modeNames[mode]}`;
+// #168: guia da certificação, uma tela da área Simulados (sem menu global novo). Só o CLF-C02 tem guia.
+const guideSegment = "guia-da-certificacao";
+export const practiceGuideCertifications = Object.freeze(["clf-c02"]);
+export const practiceGuidePath = (certificationId) => `${certificationId}/${guideSegment}`;
 
 export function practiceHref(path, current = location.href) {
   const url = new URL(current);
@@ -29,6 +33,10 @@ export function resolvePracticeRoute(path = "") {
 
   const certificationPage = { screen: "certification", path: certification.id, certification };
   if (requestedLevelId === undefined) return certificationPage;
+
+  if (requestedLevelId === guideSegment && examId === undefined) return practiceGuideCertifications.includes(certification.id)
+    ? { ...certificationPage, screen: "guide", path: practiceGuidePath(certification.id) }
+    : { ...certificationPage, message: "Guia indisponível para esta certificação." };
 
   const mode = Object.keys(modeNames).find((key) => modeNames[key] === requestedLevelId);
   if (mode && examId === undefined) return { ...certificationPage, screen: mode, path: practiceModePath(certification.id, mode) };

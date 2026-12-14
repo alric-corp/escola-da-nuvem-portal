@@ -9,6 +9,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     target: find(`[data-challenge-slot="${id}"]`),
     remove: find(`[data-challenge-remove="${id}"]`),
     list: find(`[data-challenge-list="${id}"]`),
+    listChoice: find(`[data-challenge-list-choice="${id}"]`),
     status: find(`[data-challenge-status="${id}"]`),
     card: find(`[data-challenge-drop="${id}"]`),
   }]));
@@ -17,7 +18,8 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   const live = find("[data-challenge-live]");
   const selected = find("[data-challenge-selection]");
   const feedback = find("[data-challenge-result]");
-  const empty = definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço";
+  // V1 mantém "classe" nos cartões e "serviço" nos diagramas; os desafios novos declaram o substantivo em `layout.choiceLabel`.
+  const empty = definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço");
   let placements = new Map();
   let selection = null;
   let result;
@@ -48,13 +50,16 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   }
 
   function updateBoard() {
-    for (const [id, { target, remove, list, title }] of slots) {
+    for (const [id, { target, remove, list, listChoice, title }] of slots) {
       const option = options.get(placements.get(id));
       target.innerHTML = option ? optionVisual(option) : `<span class="aws-challenge-empty-label">${empty}</span>`;
       if (option) target.setAttribute("aria-label", `${title}, ${option.name}`);
       target.toggleAttribute("data-filled", Boolean(option));
       remove.hidden = !option;
       list.value = option?.id ?? "";
+      // O seletor fechado corta rótulos longos; a escolha completa aparece junto ao controle, em texto que quebra linha.
+      listChoice.textContent = option?.name ?? "";
+      listChoice.hidden = !option;
     }
     progress.value = placements.size;
     count.textContent = `${placements.size} de ${slots.size} posições preenchidas`;
@@ -124,7 +129,10 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
       slots.get(id).target.focus({ preventScroll: true });
     },
     cancel: (from) => {
-      selectionSource(from).focus({ preventScroll: true });
+      // Depois de uma rolagem durante o arrasto, o alvo precisa voltar à área visível. Um elemento já focado não rola sozinho.
+      const source = selectionSource(from);
+      source.focus();
+      source.scrollIntoView({ block: "nearest", inline: "nearest" });
       say("Movimento cancelado.");
     },
   });
