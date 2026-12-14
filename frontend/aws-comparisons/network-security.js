@@ -677,6 +677,11 @@ export default [
         scenario: {
           situation: "Uma função Lambda precisa consultar apenas uma tabela do DynamoDB.",
           reason: "Uma role de execução permite o acesso à tabela necessária com credenciais temporárias fornecidas à função.",
+          clue: "Permissão de um serviço da AWS para acessar outro recurso.",
+          whyNot: {
+            cognito: "O Cognito autentica usuários de aplicações, e não dá permissão a uma função para acessar a tabela.",
+            "iam-identity-center": "O IAM Identity Center organiza o acesso de pessoas às contas, e não a permissão da função.",
+          },
         },
         flow: ["Função Lambda", "Role de execução", "Credenciais temporárias", "Tabela autorizada"],
       },
@@ -694,6 +699,11 @@ export default [
         scenario: {
           situation: "Uma plataforma de cursos precisa de cadastro para alunos e login para acessar a API de aulas.",
           reason: "Um user pool do Cognito autentica os alunos e emite tokens que a API pode validar.",
+          clue: "Cadastro e login dos usuários de uma aplicação.",
+          whyNot: {
+            iam: "Usuários e roles do IAM dão acesso a recursos da AWS, e não cadastro e login para os alunos da plataforma.",
+            "iam-identity-center": "O IAM Identity Center dá acesso à equipe da própria empresa, e não aos clientes de uma aplicação.",
+          },
         },
         flow: ["Aluno", "User pool do Cognito", "Token", "API autorizada"],
       },
@@ -709,12 +719,19 @@ export default [
         limits: "Use uma role para permissões de uma carga de trabalho. Para cadastro de clientes de um aplicativo, use Cognito ou outro provedor adequado.",
         keywords: ["workforce", "SSO", "múltiplas contas", "permission set", "federação"],
         scenario: {
-          situation: "Analistas precisam consultar produção e administrar desenvolvimento sem receber chaves permanentes.",
-          reason: "Identity Center atribui conjuntos de permissões diferentes por conta e oferece sessões temporárias.",
+          situation: "Analistas da empresa entram uma vez num portal central para consultar produção e administrar testes em várias contas da organização, sem chaves permanentes.",
+          reason: "O IAM Identity Center dá acesso central às várias contas pelo portal de acesso, com conjuntos de permissões e sessões temporárias.",
+          clue: "Login central da equipe para várias contas.",
+          whyNot: {
+            iam: "Roles do IAM também evitam chaves permanentes, mas o acesso teria de ser configurado conta por conta. O portal único para várias contas é do IAM Identity Center.",
+            cognito: "O Cognito autentica usuários de aplicações, e não a equipe que acessa as contas da AWS.",
+          },
         },
         flow: ["Analista", "Portal de acesso AWS", "Conta e conjunto de permissões", "Sessão na role"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cognito", "iam-identity-center", "iam"],
     analogy: {
       comparison: "Em uma universidade, IAM define quais portas cada crachá pode abrir. Cognito cadastra alunos no portal de matrícula. Identity Center dá aos funcionários um acesso único a sistemas e contas de trabalho.",
       limit: "Uma identidade pode participar de mais de um fluxo. Tokens de aplicação, sessões de funcionário e permissões IAM têm finalidades e durações próprias.",
@@ -835,8 +852,14 @@ export default [
         limits: "Para atribuir uma alteração administrativa a uma identidade, consulte a trilha de auditoria do CloudTrail.",
         keywords: ["métrica", "alarme", "logs de aplicação", "painel"],
         scenario: {
-          situation: "O time de suporte precisa ser avisado quando a taxa de erros subir no portal.",
+          situation: "O time de suporte precisa ser avisado sempre que a taxa de erros do portal passar de um limite definido pela equipe.",
           reason: "Um alarme do CloudWatch avalia a métrica de erros e pode notificar a equipe no limite definido.",
+          clue: "Uma métrica com alarme num limite definido.",
+          whyNot: {
+            cloudtrail: "O CloudTrail registra quem fez cada chamada, e não avisa sobre a taxa de erros.",
+            config: "O AWS Config avalia o estado dos recursos, e não métricas de erro.",
+            "x-ray": "O X-Ray mostra traços de requisições. Um aviso num limite definido pela equipe é um alarme do CloudWatch.",
+          },
         },
         flow: ["Aplicação gera métrica", "CloudWatch avalia limite", "Alarme notifica o plantão"],
       },
@@ -853,7 +876,13 @@ export default [
         keywords: ["auditoria", "chamada de API", "identidade", "evento de gerenciamento"],
         scenario: {
           situation: "Uma regra de acesso foi alterada e o time precisa identificar qual role fez a alteração.",
-          reason: "O evento de gerenciamento registrado pelo CloudTrail contém dados de identidade e horário da chamada.",
+          reason: "O evento registrado pelo CloudTrail mostra a identidade, o horário e a chamada que alterou a regra.",
+          clue: "O registro de quem fez cada chamada, e quando.",
+          whyNot: {
+            cloudwatch: "O CloudWatch Logs pode receber uma cópia dos eventos, mas o registro original de quem fez a chamada é do CloudTrail.",
+            config: "O AWS Config mostra como a configuração mudou, mas a identidade de quem fez a chamada vem do CloudTrail.",
+            "x-ray": "O X-Ray acompanha requisições da aplicação, e não chamadas de API de gestão.",
+          },
         },
         flow: ["Chamada de API", "Evento do CloudTrail", "Auditoria da identidade"],
       },
@@ -871,6 +900,12 @@ export default [
         scenario: {
           situation: "A equipe de governança precisa localizar volumes EBS sem criptografia nas contas monitoradas.",
           reason: "Uma regra do AWS Config pode avaliar os volumes gravados e mostrar quais estão fora da política.",
+          clue: "Avaliar a configuração dos recursos contra uma regra.",
+          whyNot: {
+            cloudwatch: "O CloudWatch acompanha métricas e logs, e não avalia a configuração dos volumes.",
+            cloudtrail: "O CloudTrail registra chamadas, mas não avalia se cada volume está conforme a regra.",
+            "x-ray": "O X-Ray acompanha requisições, e não a configuração dos recursos.",
+          },
         },
         flow: ["Configuração do volume", "Registro do AWS Config", "Avaliação da regra", "Resultado de conformidade"],
       },
@@ -886,12 +921,20 @@ export default [
         limits: "Para monitorar uma tendência agregada, combine os traces com métricas. Para atribuição de mudanças administrativas, consulte CloudTrail.",
         keywords: ["trace", "segmento", "latência por dependência", "OpenTelemetry"],
         scenario: {
-          situation: "Poucas requisições do checkout estão lentas e a média geral esconde o problema.",
-          reason: "Um trace amostrado e instrumentado permite ver que chamadas ao serviço de estoque concentram a latência.",
+          situation: "Poucas requisições do checkout estão lentas, e a média geral esconde o problema. O time precisa descobrir em qual serviço chamado pelo checkout essas requisições perdem tempo.",
+          reason: "Um traço de cada requisição mostra que as chamadas ao serviço de estoque concentram a lentidão.",
+          clue: "Seguir requisições individuais para achar o trecho lento.",
+          whyNot: {
+            cloudwatch: "Os percentis do CloudWatch, como o p95, mostram que há requisições lentas, mas não em qual serviço cada uma perde tempo. Isso vem dos traços do X-Ray.",
+            cloudtrail: "O CloudTrail registra chamadas de API, e não o tempo de cada requisição da aplicação.",
+            config: "O AWS Config registra o estado dos recursos, e não o desempenho das requisições.",
+          },
         },
         flow: ["Requisição de checkout", "Serviços instrumentados", "Trace no X-Ray", "Identificação do gargalo"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudtrail", "x-ray", "cloudwatch", "config"],
     analogy: {
       comparison: "Em um hospital, CloudWatch acompanha os sinais vitais da operação, CloudTrail registra quem autorizou cada procedimento, Config mantém o histórico das condições de cada sala e X-Ray reconstitui o caminho percorrido por um paciente.",
       limit: "Os registros podem se complementar na mesma investigação. Cada fonte depende da coleta e do período configurados.",
