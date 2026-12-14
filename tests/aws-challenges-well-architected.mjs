@@ -121,6 +121,19 @@ test("pilares · três pares próximos nos dois sentidos, sem tratar os pilares 
     assert.ok(fold(explanation).includes(fold(pillars[other])), `${answer} cita ${other}`);
   }
   assert.ok(review.explanations.some(([, text]) => /não se excluem/.test(text)));
+  // R6 (parecer da Codex OP 5, 14/12): o desempenho adequado vem da meta medida, não da baixa utilização, e a escolha
+  // entre custos e sustentabilidade depende do objetivo declarado.
+  assert.match(dual.description, /dentro da meta de tempo de resposta/);
+  assert.match(review.requirements.R6.text, /mantendo a meta de tempo de resposta/);
+  const performance = evaluateChallengeChoice(review, dual, review.options.find(({ id: option }) => option === "eficiencia-performance"));
+  assert.equal(performance.ok, false);
+  assert.match(performance.explanation, /também faz parte de eficiência de performance/);
+  assert.match(performance.explanation, /o uso baixo, sozinho, não diz nada sobre o tempo de resposta/);
+  assert.doesNotMatch(performance.explanation, /performance já atende/);
+  for (const answer of ["otimizacao-custos", "sustentabilidade"]) {
+    assert.match(evaluateChallengeChoice(review, dual, review.options.find(({ id: option }) => option === answer)).explanation,
+      /depende do objetivo declarado/);
+  }
 });
 
 test("pilares · premissas neutras: o texto anterior à validação não nomeia nenhum pilar", () => {
