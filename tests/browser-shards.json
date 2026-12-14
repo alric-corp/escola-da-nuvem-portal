@@ -63,7 +63,8 @@
     "tests/adaptive-ui-browser.mjs": 15.0,
     "tests/recovery-journey-browser.mjs": 4.0,
     "tests/recovery-prescription-browser.mjs": 5.0,
-    "tests/cert-guide-browser.mjs": 5.0
+    "tests/cert-guide-browser.mjs": 5.0,
+    "tests/cert-guide-sync-browser.mjs": 7.0
   },
   "shards": [
     [
@@ -111,7 +112,8 @@
       "tests/student-view-browser.mjs",
       "tests/teacher-home-browser.mjs",
       "tests/teacher-import-browser.mjs",
-      "tests/cert-guide-browser.mjs"
+      "tests/cert-guide-browser.mjs",
+      "tests/cert-guide-sync-browser.mjs"
     ],
     [
       "tests/adaptive-ui-browser.mjs",

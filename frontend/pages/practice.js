@@ -454,11 +454,19 @@ function waitingPage(ui) {
 }
 
 // #168: guia da certificação. Com um simulado em condições de prova em andamento, o guia não aparece: a página só
-// oferece continuar a tentativa (nada de ajuda durante a avaliação, nem pela URL direta).
+// oferece continuar a tentativa (nada de ajuda durante a avaliação, nem pela URL direta). QA-168-01: sem o histórico
+// de tentativas confirmado, o guia também não monta; a página aguarda a leitura ou informa que ela está indisponível.
 function guidePage(ui, modes) {
   const { certification } = ui.route;
-  const exam = (modes?.history.active ?? []).map((attempt) => [attempt, practiceExamById(attempt.examId)])
+  const history = modes?.history;
+  const exam = (history?.active ?? []).map((attempt) => [attempt, practiceExamById(attempt.examId)])
     .find(([attempt, item]) => item && practiceAttemptKind(attempt, item).examConditions);
+  if (!exam && !history?.known) {
+    return `${heading(e(certification.code), "Guia da certificação", "")}
+      <p class="practice-catalog-notice" role="status" data-practice-guide-wait="${history?.unavailable ? "unavailable" : "loading"}">${history?.unavailable
+    ? "Não foi possível confirmar se há um simulado em andamento. O guia abre quando o histórico de tentativas for confirmado."
+    : "Confirmando se há um simulado em andamento antes de abrir o guia…"}</p>`;
+  }
   if (exam) {
     const [attempt, item] = exam;
     return `${heading(e(certification.code), "Guia da certificação", "")}
