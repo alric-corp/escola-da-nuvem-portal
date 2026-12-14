@@ -273,10 +273,6 @@ class DocsValidationTests(unittest.TestCase):
         self.assertEqual(vd.broken_links("docs/a.md", "[esc](%2E%2E/%2E%2E/x.md)", tree), {"../../x.md"})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # ---------------------------------------------------------------------------------------------------------------------
 # F3 (#216): classificação por impacto, às escuras. Nada disto muda a saída padrão nem os nomes que o gate importa.
 # ---------------------------------------------------------------------------------------------------------------------
@@ -547,6 +543,8 @@ def reads_of(text, tracked):
 
 # Leituras que não são dependência de dado: o teste só usa o arquivo como exemplo executável. Cada uma com o porquê.
 EXEMPT_READS = {
+    ("tests/integration/release_fixtures.py", "README.md"): "README.md só dá nome a uma entrada de árvore sintética; nada é lido",
+    ("tests/integration/test_ci_parallel_contract.py", "README.md"): "README.md só dá nome a entradas de árvores sintéticas",
     ("tests/integration/test_ci_parallel_contract.py", "tests/notice.mjs"):
         "run_file() executa notice.mjs só como arquivo de exemplo; se ele quebrar, o frontend-unit já roda (frontend_tests)",
 }
@@ -566,11 +564,26 @@ class DataReadsTests(unittest.TestCase):
         self.assertEqual(impact("backend/portal.py").jobs, ("backend-tests", "frontend-unit", "terraform-tests"))
         self.assertNotIn("frontend-unit", impact("backend/grades.py").jobs, "o escopo da leitura é só o que o teste lê")
 
+    def test_a_document_read_by_a_test_is_never_docs_only(self):
+        """OP7 P3: docs/flashcards-clf-c02.md está no padrão docs/**/*.md, mas tests/flashcards-editorial-v2.mjs (npm test) o lê."""
+        path = "docs/flashcards-clf-c02.md"
+        self.assertIn(path, TREE)
+        self.assertIn(path, cc.TEST_READ_DOCS)
+        self.assertFalse(cc.allowed_path(path))
+        self.assertEqual(cc.classify_entries(TREE, touch(path)).mode, cc.FULL_CI, "o mode= de hoje exige a validação do teste")
+        result = impact(path)
+        self.assertEqual((result.mode, result.jobs), (cc.TARGETED_CI, FRONT))
+        self.assertIn("frontend-unit", result.jobs)
+        # Outros documentos continuam DOCS_ONLY; só os lidos por teste saem da allowlist.
+        for other in ("docs/README.md", "README.md", "AGENTS.md", "docs/arquitetura.md"):
+            self.assertEqual(impact(other).mode, cc.DOCS_ONLY, other)
+        self.assertEqual(impact(path, "README.md").mode, cc.TARGETED_CI)
+
     def test_every_test_that_reads_a_file_runs_when_that_file_changes(self):
         test_files = [p for p in sorted(TREE) if p.endswith((".py", ".mjs", ".js")) and (p.startswith("tests/") or p.startswith("backend/test_"))
                       and cc.domain_of(p) != "classifier"]  # o guarda do mapa lê a árvore inteira; ver HANDOFF (F4)
         jobs, texts = test_jobs(test_files)
-        tracked = [p for p in sorted(TREE) if not p.startswith("docs/")]
+        tracked = [p for p in sorted(TREE) if not p.startswith("docs/") or cc.allowed_path(p)]
         self.assertGreater(sum(1 for found in jobs.values() if found), 150, "a varredura precisa achar o job de quase todo teste")
         misses = []
         checked = 0
@@ -581,7 +594,10 @@ class DataReadsTests(unittest.TestCase):
                 if (test, read) in EXEMPT_READS:
                     continue
                 checked += 1
+                legacy = cc.classify_entries(TREE, touch(read))
+                self.assertNotEqual(legacy.mode, cc.DOCS_ONLY, f"{test} lê {read}: o mode= de hoje não pode ser DOCS_ONLY")
                 result = impact(read)
+                self.assertNotEqual(result.mode, cc.DOCS_ONLY, f"{test} lê {read}: o --impact não pode ser DOCS_ONLY")
                 if result.mode == cc.TARGETED_CI and not jobs[test] <= set(result.jobs):
                     misses.append(f"{test} {sorted(jobs[test])} lê {read} ({cc.domain_of(read)}), impacto {list(result.jobs)}")
         self.assertGreater(checked, 300, "a varredura precisa enxergar as leituras")
@@ -763,3 +779,7 @@ class GateImportContractTests(unittest.TestCase):
         self.assertIsNone(cc.RECEIPT_RE.fullmatch(cc.receipt(cc.TARGETED_CI, "a" * 40, "b" * 40, "c" * 40)),
                           "o recibo do gate só aceita DOCS_ONLY e FULL_CI até a F5")
         self.assertEqual((cc.DOCS_ONLY, cc.FULL_CI), ("DOCS_ONLY", "FULL_CI"))
+
+
+if __name__ == "__main__":
+    unittest.main()

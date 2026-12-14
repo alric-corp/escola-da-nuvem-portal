@@ -5,7 +5,8 @@ DOCS_ONLY só quando todo caminho que difere está na allowlist documental e nen
 permissão ou é link simbólico. Qualquer dúvida, erro, histórico incompleto ou arquivo desconhecido é FULL_CI.
 
 Allowlist (comprovadamente sem leitura em runtime, build, teste, empacotamento ou infraestrutura; ver docs/ci-paralelizacao.md):
-README.md e AGENTS.md na raiz e docs/**/*.md. Nada fora disso, nem outros .md, é seguro por presunção.
+README.md e AGENTS.md na raiz e docs/**/*.md, menos os documentos que algum teste lê (TEST_READ_DOCS). Nada fora disso,
+nem outros .md, é seguro por presunção.
 
 O mesmo código roda no CI (a partir da base, não do PR) e no gate de deploy (a partir da API de árvores do GitHub).
 
@@ -25,6 +26,9 @@ SHA_RE = re.compile(r"[0-9a-f]{40}")
 # Caracteres permitidos no caminho documental; qualquer outro (espaço de controle, barra invertida, ..) vai para FULL_CI.
 SAFE_PATH = re.compile(r"[\w.\- /+@()]+")
 REGULAR_FILE = ("100644", "blob")
+# Documentos do padrão acima que um teste LÊ e confere (tests/flashcards-editorial-v2.mjs, no npm test): uma edição só
+# neles não pode pular o teste, então saem da allowlist (FULL_CI hoje; TARGETED_CI com --impact). Um teste varre os demais.
+TEST_READ_DOCS = frozenset({"docs/flashcards-clf-c02.md"})
 
 
 class Classification(NamedTuple):
@@ -39,6 +43,8 @@ def allowed_path(path: str) -> bool:
         return False
     parts = path.split("/")
     if any(part in ("", ".", "..") or part.startswith(".git") for part in parts):
+        return False
+    if path in TEST_READ_DOCS:
         return False
     if path in ROOT_FILES:
         return True
@@ -186,7 +192,7 @@ RULES = tuple((re.compile(pattern), domain) for pattern, domain in (
     (r"^openapi/|^scripts/(?:bundle_openapi|openapi_offline)\.mjs$|^tests/(?:openapi[\w-]*\.mjs|contracts/openapi[\w-]*\.mjs)$"
      r"|^tests/integration/test_(?:api_routes|report_schemas)\.py$", "api_contract"),
     (r"^frontend/practice-exams/.+" + _EDU_EXT + r"", "questions"),
-    (r"^frontend/data/aws-flashcards/.+" + _EDU_EXT + r"|^frontend/aws-flashcards[\w-]*\.(?:js|css)$"
+    (r"^docs/flashcards-clf-c02\.md$|^frontend/data/aws-flashcards/.+" + _EDU_EXT + r"|^frontend/aws-flashcards[\w-]*\.(?:js|css)$"
      r"|^frontend/pages/(?:aws-flashcards|flashcard-links)\.js$"
      r"|^tests/(?:aws-flashcards|flashcards-)[\w-]*\.mjs$|^tests/learning-sync-flashcards-browser\.mjs$", "flashcards"),
     (r"^frontend/data/aws-challenges/.+" + _EDU_EXT + r"|^frontend/aws-challenges[\w-]*\.(?:js|css)$"
