@@ -746,11 +746,11 @@ export default [
         limits: "Para armazenar e alternar senhas ou tokens de aplicação, use um gerenciador de segredos. Lojas de chaves personalizadas têm restrições adicionais.",
         keywords: ["chave criptográfica", "key policy", "criptografia por envelope", "SSE-KMS"],
         scenario: {
-          situation: "Uma equipe precisa criptografar objetos de um bucket e restringir o uso da chave à equipe de dados.",
+          situation: "Uma equipe quer que o próprio S3 criptografe os objetos de um bucket ao gravá-los, com permissões que limitem o uso da chave à equipe de dados, sem operar equipamento dedicado.",
           reason: "Uma chave KMS gerenciada pelo cliente permite definir permissões de uso e integrá-la ao S3.",
           clue: "Chave gerenciada, integrada ao S3, com permissões de uso.",
           whyNot: {
-            cloudhsm: "O CloudHSM exigiria operar hardware dedicado, e o cenário só pede controlar quem usa a chave.",
+            cloudhsm: "Com o CloudHSM, a aplicação poderia cifrar os objetos antes do envio, mas o cenário pede que o S3 os cifre e não quer operar equipamento dedicado.",
             "secrets-manager": "O Secrets Manager guarda segredos, e não é a chave que cifra os objetos.",
           },
         },
