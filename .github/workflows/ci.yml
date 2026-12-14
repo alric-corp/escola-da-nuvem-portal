@@ -56,12 +56,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: "Recibo de classificação: modo=${{ steps.classify.outputs.mode }} candidato=${{ steps.classify.outputs.sha }} base=${{ steps.classify.outputs.base }} arvore=${{ steps.classify.outputs.tree }}"
         run: echo "Modo ${{ steps.classify.outputs.mode }} para o commit ${{ steps.classify.outputs.sha }}." >> "$GITHUB_STEP_SUMMARY"
-      - name: "TEMPORARIO F2: fontes do runner Ubuntu 24.04, para comparar com a imagem"
-        run: |
-          id
-          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
-          fc-list : family | sort -u | sha256sum
-          fc-list : family | sort -u
 
   # DOCS_ONLY: única verificação executada. FULL_CI: este job fica "skipped" e o agregador exige exatamente isso.
   docs:
