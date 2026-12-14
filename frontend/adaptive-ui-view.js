@@ -1,4 +1,5 @@
 // #106 Product UI: HTML do treino personalizado dentro da Jornada. Funções puras: recebem o estado da interface e devolvem texto.
+import { awsLibraryHref } from "./aws-library-navigation.js";
 import { practiceHref } from "./practice-navigation.js";
 import { e, formatOperationalDate, percentStudent, plural } from "./ui.js";
 import {
@@ -167,6 +168,31 @@ function sessionStage(ui) {
     ${ui.notice ? `<p class="adaptive-v2-warning" role="status">${e(ui.notice)}</p>` : ""}`;
 }
 
+const outcomeLabels = { correct: "Correta", incorrect: "Incorreta", partial: "Parcial", omitted: "Em branco" };
+const editorialText = ({ text, lang }) => `<span lang="${e(lang)}">${e(text)}</span>`;
+
+function reviewItem({ slot, outcome, stem, explanation, answers, links }) {
+  const detail = stem ? `<p>${editorialText(stem)}</p>
+    ${answers.length ? `<p><strong>Sua resposta</strong> ${answers.map(editorialText).join(", ")}</p>` : ""}
+    ${explanation ? `<p>${editorialText(explanation)}</p>` : "<p>Justificativa editorial indisponível.</p>"}
+    ${links.length ? `<ul aria-label="Conteúdos para estudar">${links.map(({ path, title }) =>
+      `<li><a class="text-link" href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}">${e(title)}</a></li>`).join("")}</ul>`
+      : "<p>Conteúdo de estudo indisponível para esta questão.</p>"}` : "<p>Conteúdo editorial indisponível para esta questão.</p>";
+  return `<details class="adaptive-v2-past">
+    <summary>Questão ${e(slot)} · ${e(outcomeLabels[outcome] ?? "Resultado indisponível")}</summary>
+    ${detail}
+  </details>`;
+}
+
+function commentedReview(review) {
+  if (!review) return "";
+  const items = review.length ? review.map(reviewItem).join("") : "<p>Revisão por questão indisponível.</p>";
+  return `<section aria-labelledby="adaptive-v2-review-title">
+    <h4 id="adaptive-v2-review-title">Revisão comentada</h4>
+    ${items}
+  </section>`;
+}
+
 function resultStage(ui) {
   const { result } = ui;
   const date = formatOperationalDate(new Date(result.practicedAt), "dateTime", "");
@@ -181,6 +207,7 @@ function resultStage(ui) {
     </dl>
     <p class="study-journey-note">${answered} ${answered === 1 ? "resposta completa" : "respostas completas"} · ${e(modeLabels[result.mode])}.
       Origem da análise: ${e(result.origin?.label ?? "")}${date ? `. Praticado em ${e(date)}` : ""}.</p>
+    ${commentedReview(result.review)}
     <p class="adaptive-v2-links">${action("close-result", "Fechar resultado", { id: "adaptive-v2-close", primary: true })}${trainingLink(ui.certificationId, "Ir aos simulados")}</p>`;
 }
 

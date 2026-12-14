@@ -197,12 +197,22 @@ export function createController({ adapter, certificationId, now = () => Date.no
 
   const intentOf = (session) => stateOf(session).intent;
 
+  async function reopenResult(id) {
+    set({ busy: "result", notice: "" });
+    let reply;
+    try { reply = await adapter.finalize(id, { readOnly: true }); }
+    catch { /* O histórico continua utilizável se esta leitura falhar. */ }
+    if (ui.busy !== "result") return;
+    if (reply?.status === "completed" && reply.result) return showResult(reply.result);
+    set({ busy: null, notice: messages.read });
+  }
+
   async function open(id) {
     set({ busy: "resume", notice: "" });
     try {
       const session = await adapter.read(id);
       if (!session) return set({ busy: null, notice: messages.read });
-      if (session.terminal) return showResult((await adapter.finalize(id)).result);
+      if (session.terminal) return reopenResult(id);
       const left = remaining(session, now());
       if (left !== null && left <= 0) return expire(id);
       set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, changed: [], checking: null, focus: "adaptive-v2-question-title" });
@@ -330,8 +340,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
       case "edit": return set({ stage: "idle", expanded: true, preview: null, notice: "", focus: "adaptive-v2-preview" });
       case "start": return start();
       case "resume": return open(payload.id);
-      case "result":
-        try { return await showResult((await adapter.finalize(payload.id)).result); } catch { return set({ notice: messages.read }); }
+      case "result": return ui.stage === "idle" && !ui.busy ? reopenResult(payload.id) : undefined;
       case "close-result": set({ stage: "idle", result: null, notice: "", focus: "adaptive-v2-title" }); return load();
       case "retry": set({ readiness: null }); return load();
       case "goto": return go(Number(payload.index));

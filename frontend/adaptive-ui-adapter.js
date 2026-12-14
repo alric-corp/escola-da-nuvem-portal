@@ -1,7 +1,10 @@
+import { comparisonPath, comparisonReference, getComparison } from "./aws-comparisons/index.js";
+
 // #106 Product UI: fronteira entre a interface e o Selection Engine / backend (OWNER_DECISION 7607801972).
 // A UI só chama estes métodos. Ela não seleciona questões, não corrige e não calcula prazo.
 //
-// readiness() -> { status, reason?, canStart, startGeneration, sessions: [{ id, mode, index, total, deadline, completedAt?, sync }] }
+// readiness() -> { status, reason?, canStart, startGeneration, sessions: [{ id, mode, index, total, deadline, sync }],
+//   completed?: [{ id, mode, total, completedAt }] }
 //   status: "ready" | "loading" | "no-priority" | "exposure-unavailable" | "start-closed" | "legacy-api" | "unavailable" | "offline"
 //   reason (no-priority): "empty-history" | "small-sample" | "no-open-errors"
 // preview({ count, mode, timeLimitMinutes }) -> Preview (sem gravar nada, sem relógio)
@@ -15,10 +18,10 @@
 //     terminal?, slots: [{ slot, theme, multi, stem: { pt, en }, options: [{ id, pt, en }] }] }
 // patch(id, changes, expectedVersion) -> { status: "saved" | "pending" | "offline" | "conflict" | "expired" | "unavailable", session }
 // check(id, slot) -> { slot, correct, explanation? }   (somente prática)
-// finalize(id, { version }?) -> { status: "completed" | "changed" | "unavailable-recoverable", result?, session? }
+// finalize(id, { version?, readOnly? }?) -> { status: "completed" | "changed" | "unavailable-recoverable", result?, session? }
 // check(id, slot, { version, answer }?) -> também { stale: true, session } quando o servidor tem outra resposta no slot
 // expire(id) -> { status: "completed", result }
-// result: { id, mode, total, correct, incorrect, partial, omitted, percent, origin: { label }, practicedAt }
+// result: { id, mode, total, correct, incorrect, partial, omitted, percent, origin: { label }, practicedAt, review? }
 const methods = ["readiness", "preview", "confirm", "read", "patch", "check", "finalize", "expire"];
 
 // Sem adapter válido a UI não aparece na Jornada.
@@ -34,6 +37,29 @@ const uuid = () => globalThis.crypto.randomUUID();
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
 // shortcut: no máximo 10 páginas (500 registros) por canal de exposição; além disso a leitura vira "loading" e o início fica fechado.
 const pageLimit = 10;
+const hasTerminalResult = ({ status, result }) => (status === "completed" || status === "expired") && Boolean(result);
+
+function editorialText(value, lang) {
+  const source = lang === "en" && typeof value?.en === "string" && value.en.trim() ? "en" : "pt";
+  const text = value?.[source];
+  return typeof text === "string" && text.trim() ? { text, lang: languages[source] } : null;
+}
+
+function studyLinks(refs) {
+  if (!Array.isArray(refs)) return [];
+  return [...new Set(refs)].flatMap((ref) => {
+    if (typeof ref !== "string") return [];
+    const [type, slug, extra] = ref.split(":");
+    if (!slug || extra !== undefined) return [];
+    if (type === "c") {
+      const group = getComparison(slug);
+      return group ? [{ path: comparisonPath(group), title: group.title }] : [];
+    }
+    if (type !== "s" && type !== "f") return [];
+    const entry = comparisonReference([type === "s" ? "service" : "fundamental", slug]);
+    return entry ? [{ path: entry.path, title: entry.title }] : [];
+  });
+}
 
 function failureStatus(error) {
   if (error?.network || error?.name === "AbortError" || error?.name === "TimeoutError" || error?.status === undefined) return "offline";
@@ -48,7 +74,8 @@ function failureStatus(error) {
  * @param {string} options.certificationId
  */
 export function createHttpAdapter({
-  learning, selectionInput, ownerId, certificationId, now = () => Date.now(), fetchAsset = (url) => fetch(url, { cache: "no-store" }),
+  learning, selectionInput, ownerId, certificationId, now = () => Date.now(),
+  fetchAsset = (url, signal) => fetch(url, { cache: "no-store", signal }),
   newId = uuid, subject,
 }) {
   const options = subject ? { subject } : undefined;
@@ -86,9 +113,9 @@ export function createHttpAdapter({
     lang: data.contentLanguage === "en" ? "en" : "pt",
   });
 
-  async function verifiedAsset(slot) {
+  async function verifiedAsset(slot, signal) {
     const { releaseId, sha256 } = slot.editorialAsset;
-    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`);
+    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, signal);
     if (!response.ok) return null;
     const bytes = await response.arrayBuffer();
     if (hex(await globalThis.crypto.subtle.digest("SHA-256", bytes)) !== sha256) return null;
@@ -101,10 +128,14 @@ export function createHttpAdapter({
     return { question, options };
   }
 
-  async function slotsFor(data) {
+  async function intactManifest(data) {
     const { adaptiveManifestHash } = await import("./adaptive-identity.js");
+    return (await adaptiveManifestHash({ ...data, slots: data.questionRefs })) === data.manifestHash;
+  }
+
+  async function slotsFor(data) {
     const assets = await Promise.all(data.questionRefs.map((slot) => verifiedAsset(slot).catch(() => null)));
-    const intact = (await adaptiveManifestHash({ ...data, slots: data.questionRefs })) === data.manifestHash && assets.every(Boolean);
+    const intact = (await intactManifest(data)) && assets.every(Boolean);
     // Sem o manifesto íntegro e todos os assets verificados nada é exibido como questão (retenção editorial).
     const slots = data.questionRefs.map((slot, index) => {
       const asset = intact ? assets[index] : null;
@@ -119,11 +150,29 @@ export function createHttpAdapter({
     return { slots, intact };
   }
 
-  const resultFor = ({ id, data }) => {
-    const { total, correct, incorrect, partial, omitted, percent } = data.result;
+  async function resultFor({ id, data }) {
+    const { total, correct, incorrect, partial, omitted, percent, slots } = data.result;
+    const outcomes = Array.isArray(slots) ? slots : [];
+    const intact = outcomes.length > 0 && await intactManifest(data).catch(() => false);
+    const references = new Map(intact ? data.questionRefs.map((ref) => [ref.slot, ref]) : []);
+    const lang = data.contentLanguage === languages.en ? "en" : "pt";
+    const signal = intact ? AbortSignal.timeout(15000) : undefined;
+    const review = await Promise.all(outcomes.map(async ({ slot, outcome }) => {
+      const ref = references.get(slot);
+      const asset = ref ? await verifiedAsset(ref, signal).catch(() => null) : null;
+      const stem = editorialText(asset?.question.stem, lang);
+      if (!stem) return { slot, outcome };
+      const selected = new Set(data.answers?.[slot] ?? []);
+      return {
+        slot, outcome, stem, explanation: editorialText(asset.question.explanation, lang),
+        answers: ref.optionOrder.filter((id) => selected.has(id))
+          .map((id) => editorialText(asset.options.get(id), lang)).filter(Boolean),
+        links: studyLinks(asset.question.primaryRefs),
+      };
+    }));
     return { id, mode: data.mode, total, correct, incorrect, partial, omitted, percent,
-      origin: { label: "Análise local do histórico de simulados" }, practicedAt: data.completedAt };
-  };
+      origin: { label: "Análise local do histórico de simulados" }, practicedAt: data.completedAt, review };
+  }
 
   async function sessionFrom(rec) {
     const { data } = rec;
@@ -138,9 +187,11 @@ export function createHttpAdapter({
 
   // `expected.version` (conclusão voluntária) é a versão cujas respostas a pessoa confirmou; outra versão devolve "changed".
   // A expiração não usa versão esperada: o prazo do servidor vale independentemente do que a tela mostra.
+  // Reabrir um resultado pelo histórico só consulta uma tentativa que já terminou.
   async function closeAttempt(id, action, expected) {
     let rec = await record(id);
     if (rec.data.status === "active") {
+      if (expected?.readOnly) return { status: "unavailable-recoverable" };
       if (expected && rec.version !== expected.version) return { status: "changed", session: progress(rec) };
       try { await learning.mutate(mutation(id, action, rec.version, {}), options); }
       catch (error) {
@@ -151,8 +202,8 @@ export function createHttpAdapter({
       // O prazo ou outro dispositivo já encerrou: a leitura seguinte traz o resultado confirmado.
       rec = await record(id);
     }
-    if (rec.data.status === "active" || !rec.data.result) throw new Error("adaptive_result_unavailable");
-    return { status: "completed", result: resultFor(rec) };
+    if (!hasTerminalResult(rec.data)) throw new Error("adaptive_result_unavailable");
+    return { status: "completed", result: await resultFor(rec) };
   }
 
   return {
@@ -164,9 +215,12 @@ export function createHttpAdapter({
           id, mode: data.mode, index: data.index, total: data.questionRefs.length, deadline: data.deadline,
           sync: { status: "confirmed", pending: 0 }, version,
         }));
+        const completed = records.filter(({ data }) => hasTerminalResult(data)).map(({ id, data }) => ({
+          id, mode: data.mode, total: data.result.total, completedAt: data.completedAt,
+        })).sort((a, b) => b.completedAt - a.completedAt);
         const open = capabilities.canStart && !nextCursor;
         return { status: nextCursor ? "loading" : open ? "ready" : "start-closed", canStart: open,
-          startGeneration: capabilities.startGeneration, sessions };
+          startGeneration: capabilities.startGeneration, sessions, completed };
       } catch (error) {
         const status = failureStatus(error);
         return { status: status === "offline" ? "offline" : status === 404 || status === 400 ? "legacy-api" : "unavailable", canStart: false, sessions: [] };

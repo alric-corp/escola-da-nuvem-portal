@@ -539,6 +539,7 @@ function contractServer({ input, questions, now }) {
   const records = new Map();
   const receipts = new Map();
   const assets = new Map();
+  const byQuestion = new Map(input.catalog.entries.map((item) => [identity(item), item]));
   const faults = { afterApply: 0, getFails: false, offline: false };
   const requests = [];
   const sorted = (list) => [...list].sort();
@@ -547,7 +548,11 @@ function contractServer({ input, questions, now }) {
       const question = questions.get(identity(ref));
       const english = questionContent(question, "en");
       const options = question.options.map(({ id: option, text }) => ({ id: option, pt: text, en: english.options?.[option]?.[0] ?? text }));
-      const asset = JSON.stringify({ ...ref, stem: { pt: question.prompt, en: english.prompt }, options, multi: question.correct.length > 1 });
+      const asset = JSON.stringify({
+        ...ref, stem: { pt: question.prompt, en: english.prompt }, options, multi: question.correct.length > 1,
+        explanation: { pt: `Justificativa da questão ${index + 1}.`, en: `Explanation for question ${index + 1}.` },
+        primaryRefs: byQuestion.get(identity(ref)).primaryRefs,
+      });
       const sha256 = createHash("sha256").update(asset).digest("hex");
       assets.set(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, asset);
       return { ...ref, slot: index + 1, optionOrder: options.map(({ id: option }) => option), editorialAsset: { releaseId, sha256 } };
@@ -653,6 +658,68 @@ async function startHttp(f) {
 }
 
 const patches = (f) => f.server.requests.filter(([action]) => action === "patch");
+
+test("o exame ativo não oferece revisão e o resultado expirado usa o manifesto e a correção confirmados", async () => {
+  const f = await httpFixture();
+  const tab = await startHttp(f);
+  const { id, version, index, flagged, checked } = tab.ui.session;
+  const { data } = f.server.records.get(id);
+  const question = f.questions.get(identity(data.questionRefs[0]));
+  const wrong = question.options.find((option) => !question.correct.includes(option.id)).id;
+  const answer = [...question.correct.slice(0, -1), wrong];
+  const adapter = f.adapterFor();
+
+  assert.deepEqual((await adapter.finalize(id, { readOnly: true })).status, "unavailable-recoverable");
+  assert.equal(data.status, "active");
+  assert.doesNotMatch(tab.html(), /Revisão comentada|Justificativa da questão|data-aws-library-path/);
+  assert.ok(tab.ui.session.slots.every((slot) => !("explanation" in slot) && !("links" in slot)));
+  assert.equal((await adapter.patch(id, { index, flagged, checked, answers: { 1: answer }, lang: "en" }, version)).status, "saved");
+  f.advance(90 * 60_000);
+  const { result } = await adapter.expire(id);
+  const confirmed = f.server.records.get(id).data.result;
+  assert.deepEqual([result.correct, result.incorrect, result.partial, result.omitted, result.percent],
+    [confirmed.correct, confirmed.incorrect, confirmed.partial, confirmed.omitted, confirmed.percent]);
+  assert.equal(result.practicedAt, data.deadline);
+  assert.equal(result.review[0].outcome, "incorrect");
+  assert.deepEqual(result.review[0].explanation, { text: "Explanation for question 1.", lang: "en" });
+  assert.equal(result.review[0].answers.length, answer.length);
+  assert.ok(result.review[0].links.some(({ path }) => path.startsWith("clf-c02/")));
+  assert.deepEqual((await adapter.readiness()).completed, [{ id, mode: "exam", total: 10, completedAt: data.deadline }]);
+});
+
+test("reabrir o resultado preserva a nota e os itens íntegros quando um ativo falha", async () => {
+  const f = await httpFixture();
+  const active = await startHttp(f);
+  const { id, version, index, flagged, checked } = active.ui.session;
+  const adapter = f.adapterFor();
+  await adapter.patch(id, { index, flagged, checked, answers: { 1: ["a"] }, lang: "pt" }, version);
+  const { result } = await adapter.finalize(id);
+  const record = f.server.records.get(id);
+  const { sha256 } = record.data.questionRefs[0].editorialAsset;
+  const reader = controller(f.adapterFor(), f.now);
+  await reader.load();
+  const before = f.server.requests.length;
+
+  f.server.faults.getFails = true;
+  await reader.dispatch("result", { id });
+  assert.equal(reader.ui.stage, "idle");
+  assert.match(reader.html(), /Ver resultado/);
+  f.server.faults.getFails = false;
+  f.server.assets.set(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, '{"explanation":{"pt":"Adulterado"}}');
+  await reader.dispatch("result", { id });
+  assert.equal(reader.ui.stage, "result");
+  assert.equal(reader.ui.result.percent, result.percent);
+  assert.deepEqual(reader.ui.result.review[0], { slot: 1, outcome: record.data.result.slots[0].outcome });
+  assert.match(reader.html(), /Conteúdo editorial indisponível para esta questão/);
+  assert.match(reader.html(), /Justificativa da questão 2\./);
+  assert.doesNotMatch(reader.html(), /Adulterado|Justificativa da questão 1\./);
+  assert.ok(f.server.requests.slice(before).every(([action]) => action === "get"));
+
+  record.data.manifestHash = "0".repeat(64);
+  const fallback = (await adapter.finalize(id, { readOnly: true })).result;
+  assert.equal(fallback.percent, result.percent);
+  assert.deepEqual(fallback.review, record.data.result.slots);
+});
 
 test("adapter HTTP: passa pela fronteira registerAdapter, inicia com recibo repetido e retoma o mesmo manifesto", async () => {
   const f = await httpFixture();
