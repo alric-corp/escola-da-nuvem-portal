@@ -390,10 +390,77 @@ function attentionTopic(topic, certificationId, flashcardCount, links) {
   </li>`;
 }
 
+// #191 (O3): apresentação de model.analytics.confusions dentro da mesma seção. Ordem, limite de três pares, contagens e
+// estados vêm prontos do motor; a página só nomeia os conceitos e escolhe destinos que existem na Biblioteca.
+const confusionStates = {
+  loading: "Carregando o mapa de alternativas…",
+  unavailable: "A comparação entre alternativas está indisponível agora. Isso não indica desempenho nem ausência de confusões.",
+  "no-map": "Esta certificação ainda não tem mapa de alternativas. Sem ele, a Jornada não compara a opção escolhida com a resposta.",
+  "no-evaluable-errors": "Nenhum erro em questão de resposta única neste período para comparar alternativas.",
+  "no-mapping": "Os erros de resposta única deste período estão em questões ainda fora do mapa de alternativas. Isso não indica ausência de confusão.",
+  "insufficient-sample": "Nenhuma troca entre os mesmos dois conceitos se repetiu em 2 tentativas diferentes neste período. Isso não indica ausência de confusão.",
+};
+const confusionKey = ({ chosenRef, correctRef }) => `${chosenRef}>${correctRef}`;
+const confusionId = (kind, item) => `study-journey-confusion-${kind}-${item.chosenRef}-${item.correctRef}`.replace(/:/g, "-");
+
+// Refs de leitura e comparação da trilha ativa (#165): a seção não repete um destino que a trilha já prescreve.
+function prescribedRefs(plan) {
+  return new Set((plan?.topics ?? []).flatMap(({ steps }) => steps)
+    .filter(({ kind, ref }) => ["read", "compare"].includes(kind) && typeof ref === "string").map(({ ref }) => ref));
+}
+
+function confusionCoverage({ eligibleErrors, mappedErrors }) {
+  if (!eligibleErrors || mappedErrors === null || mappedErrors === undefined) return "";
+  const verb = mappedErrors === 1 ? "tem" : "têm";
+  return `${mappedErrors} de ${plural(eligibleErrors, "erro", "erros")} em questões de resposta única ${verb} as duas alternativas no mapa de conceitos.`;
+}
+
+function confusionItem(item, { contentEntry, prescribed }) {
+  const chosen = contentEntry(item.chosenRef), correct = contentEntry(item.correctRef);
+  const contrast = item.contrastRef ? contentEntry(item.contrastRef) : null;
+  const both = `${chosen.title} e ${correct.title}`;
+  // Destino de leitura: a comparação validada pelo mapa; sem ela, as duas fichas. Destino já prescrito vira referência à trilha.
+  const targets = contrast?.path ? [[item.contrastRef, contrast, `Comparar ${both}`, `Comparar ${both}: ${contrast.title}`, "compare"]]
+    : [[item.chosenRef, chosen, `Ler ${chosen.title}`, "", "read-chosen"], [item.correctRef, correct, `Ler ${correct.title}`, "", "read-correct"]]
+      .filter(([, entry]) => entry.path);
+  const open = targets.filter(([ref]) => !prescribed.has(ref));
+  const inTrack = targets.length > open.length;
+  return `<li data-study-confusion="${e(confusionKey(item))}">
+    <p class="study-journey-attention-rate">Em ${e(plural(item.distinctAttempts, "tentativa", "tentativas"))}, você escolheu ${e(chosen.title)} quando a resposta era ${e(correct.title)}.</p>
+    <p>${e(`${plural(item.occurrences, "escolha", "escolhas")} em ${plural(item.distinctQuestions, "questão", "questões")}.`)} Última em ${attentionDate(item.latestAt)}.</p>
+    ${inTrack ? `<p class="study-journey-attention-evolution">${open.length ? "Parte desta leitura" : "Esta leitura"} já está na sua trilha de recuperação, acima.</p>` : ""}
+    ${open.length ? `<div class="study-journey-links">${open.map(([, entry, label, accessible, kind]) =>
+      actionLink({ area: "library", path: entry.path }, label, "text-link", accessible, confusionId(kind, item))).join("")}</div>` : ""}
+  </li>`;
+}
+
+function confusionBlock(analytics, { contentEntry, recoveryPlan, examActive }) {
+  const confusions = analytics.confusions;
+  // Sem histórico confirmado (carregando, indisponível) ou sem tentativas, a seção já diz o estado; o bloco não repete.
+  if (!confusions || !confusions.coverage || analytics.status === "no-history") return "";
+  const head = '<h3 id="study-journey-confusions-title">O que você confundiu com o quê</h3>';
+  const wrap = (body, status) => `<div class="study-journey-confusions" role="group" aria-labelledby="study-journey-confusions-title" data-study-confusions="${e(status)}">${head}${body}</div>`;
+  // Durante um exame não há pares nem ações: a troca entre alternativas ajudaria a responder a questão em andamento.
+  if (examActive) return wrap('<p class="study-journey-note">As alternativas confundidas aparecem quando o simulado em andamento terminar.</p>', "exam");
+  const items = confusions.status === "ready"
+    ? confusions.items.filter(({ chosenRef, correctRef }) => contentEntry(chosenRef)?.title && contentEntry(correctRef)?.title) : [];
+  const coverage = confusionCoverage(confusions.coverage);
+  if (!items.length) {
+    const status = confusions.status === "ready" ? "insufficient-sample" : confusions.status;
+    const message = confusionStates[status] ?? confusionStates.unavailable;
+    return wrap(`<p class="study-journey-empty"${status === "loading" ? ' role="status"' : ""}>${e(message)}</p>
+      ${coverage && ["insufficient-sample", "no-mapping"].includes(status) ? `<p class="study-journey-note">${e(coverage)}</p>` : ""}`, status);
+  }
+  const prescribed = prescribedRefs(recoveryPlan);
+  return wrap(`<p class="study-journey-note">Pares de conceitos com pelo menos 2 escolhas em 2 tentativas diferentes, no mesmo período e filtros desta seção.</p>
+    <ul class="study-journey-attention-list">${items.map((item) => confusionItem(item, { contentEntry, prescribed })).join("")}</ul>
+    ${coverage ? `<p class="study-journey-note">${e(coverage)}</p>` : ""}`, "ready");
+}
+
 // Durante um simulado em modo exame, a seção mostra a leitura sem links de estudo: Biblioteca e Flashcards do tema da
 // questão em andamento ajudariam a responder. Os links voltam quando o exame termina.
 export function attentionPanel(analytics, { certification, levels, filters, reviewAvailable, flashcardCount = () => 0, expanded = false,
-  improvedExpanded = false, methodExpanded = false, examActive = false }) {
+  improvedExpanded = false, methodExpanded = false, examActive = false, contentEntry = () => null, recoveryPlan }) {
   const scope = attentionScope(analytics, filters, levels);
   const ranked = analytics.topics.filter(({ rank }) => rank !== null);
   const improved = analytics.topics.filter(({ status }) => status === "improvement-observed");
@@ -436,6 +503,7 @@ export function attentionPanel(analytics, { certification, levels, filters, revi
       </li>`).join("")}</ul>
     </details>` : ""}
     ${coverage.length ? `<p class="study-journey-note">${e(coverage.join(" "))}</p>` : ""}
+    ${confusionBlock(analytics, { contentEntry, recoveryPlan, examActive })}
     ${examActive ? '<p class="study-journey-note">Os links de estudo desta seção voltam quando o simulado em andamento terminar.</p>' : ""}
     ${links && (reviewAvailable || analytics.status === "no-history") ? `<div class="study-journey-links">
       ${reviewAvailable ? actionLink({ area: "practice", path: practiceModePath(certification.id, "review") }, "Revisar meus erros", "text-link", "",
@@ -536,7 +604,7 @@ function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnava
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
-  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, adaptive = false,
+  attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, contentEntry, adaptive = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
   recoveryPlan, recoveryContents, recoveryVersions, recoveryState,
   // QA-168-01: leitura do histórico de tentativas indisponível (offline ou erro), sem confirmação.
@@ -558,7 +626,8 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
-      expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive }) : ""}
+      expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive,
+      contentEntry, recoveryPlan }) : ""}
     ${flashcardPanel(certification, flashcards)}
     <section class="study-journey-section" aria-labelledby="study-journey-progress-title">
       <h2 id="study-journey-progress-title">Progresso de estudos</h2>
