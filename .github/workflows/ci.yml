@@ -134,7 +134,7 @@ jobs:
     name: "Frontend: unitários e mutações de interface"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 15
+    timeout-minutes: 35
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -155,11 +155,21 @@ jobs:
       - name: Testes de unidade (sem navegador)
         run: npm test
       - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
       - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
       # Reutiliza npm ci e o Chromium acima; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
       - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
         run: python3 tests/contracts/stale_mutations.py
@@ -170,7 +180,7 @@ jobs:
     name: "Frontend: navegador ${{ matrix.shard }}/3"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 25
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -190,11 +200,21 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
       - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
       # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
       - uses: actions/setup-python@v7
         with:
@@ -211,7 +231,7 @@ jobs:
     name: "Frontend: mutações da release ${{ matrix.shard }}/3"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 25
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -231,11 +251,21 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
+        timeout-minutes: 15
+        run: |
+          npx playwright install-deps chromium || {
+            echo '::warning::Instalação das dependências do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install-deps chromium
+          }
       - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
+        timeout-minutes: 10
+        run: |
+          npx playwright install chromium || {
+            echo '::warning::Download do Chromium falhou; repetindo uma vez.'
+            sleep 10
+            npx playwright install chromium
+          }
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
