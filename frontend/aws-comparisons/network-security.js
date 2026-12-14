@@ -922,7 +922,7 @@ export default [
         keywords: ["trace", "segmento", "latência por dependência", "OpenTelemetry"],
         scenario: {
           situation: "Poucas requisições do checkout estão lentas, e a média geral esconde o problema. O time precisa descobrir em qual serviço chamado pelo checkout essas requisições perdem tempo.",
-          reason: "Um traço de cada requisição mostra que as chamadas ao serviço de estoque concentram a lentidão.",
+          reason: "Os traços das requisições amostradas mostram que as chamadas ao serviço de estoque concentram a lentidão.",
           clue: "Seguir requisições individuais para achar o trecho lento.",
           whyNot: {
             cloudwatch: "Os percentis do CloudWatch, como o p95, mostram que há requisições lentas, mas não em qual serviço cada uma perde tempo. Isso vem dos traços do X-Ray.",
