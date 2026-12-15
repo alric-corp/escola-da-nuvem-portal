@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { awsLibraryCertifications, filterAwsLibraryServices } from "../frontend/data/aws-library/index.js";
 import {
@@ -158,4 +159,248 @@ test("S3 tem uma decisão por classe com justificativa exclusiva para cada alter
     assert.deepEqual(Object.keys(others).sort(), options.filter((key) => key !== answer).sort());
     for (const key of Object.keys(others)) assert.ok(labels[key] && others[key].trim(), id);
   }
+});
+
+// #237 (O8): caso resolvido e pistas em níveis no fundamento de mensagens. As páginas leem location ao carregar (ui.js).
+globalThis.location ??= { hostname: "portal.test", search: "", href: "https://portal.test/" };
+const fundamentalsModule = await import("../frontend/pages/aws-fundamentals.js");
+const { awsLibraryPage } = await import("../frontend/pages/aws-library.js");
+const { e } = await import("../frontend/ui.js");
+const { hasActiveChallengeExam } = await import("../frontend/aws-challenges-navigation.js");
+const { practiceExamsFor } = await import("../frontend/practice-content.js");
+const { freshPractice, startPractice } = await import("../frontend/practice.js");
+const { fundamentalsPage, checkDecision } = fundamentalsModule;
+const messagingId = "integracao-e-eventos";
+const messaging = decisionScenarios[messagingId];
+const noFilters = { query: "", domain: "" };
+const practiceHtml = (page) => page.slice(page.indexOf('aria-labelledby="aws-library-foundation-practice"'),
+  page.indexOf('aria-labelledby="aws-library-foundation-how"'));
+const scenarioHtml = (page, id) => {
+  const start = page.indexOf(`<li class="aws-decision" data-decision="${id}">`);
+  return start < 0 ? "" : page.slice(start, page.indexOf("</li>", start));
+};
+// A segunda pista fica dentro da primeira; só a primeira leva a guarda dos desafios.
+const hintsMarkup = ([first, second], hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>` +
+  `<summary>Pista 1 de 2</summary><p>${e(first)}</p><details class="aws-library-deepen"><summary>Pista 2 de 2</summary><p>${e(second)}</p></details></details>`;
+
+test("#237: mensagens têm caso resolvido em outro cenário, duas pistas por cenário e retorno com retenção, nova tentativa e reentrega", () => {
+  const { labels, items, example } = messaging;
+  assert.equal(messaging.labelLang, "pt-BR");
+  assert.deepEqual(Object.keys(labels).sort(), ["fanout", "queue", "topic"]);
+  assert.deepEqual(items.map(({ id, answer }) => [id, answer]), [["recibos", "queue"], ["estoque", "fanout"]]);
+  assert.notEqual(items[0].options.indexOf(items[0].answer), items[1].options.indexOf(items[1].answer), "a resposta muda de posição");
+  for (const { id, situation, options, answer, hints, explanation, others, reference } of items) {
+    assert.deepEqual([...options].sort(), Object.keys(labels).sort(), id);
+    assert.deepEqual(Object.keys(others).sort(), options.filter((option) => option !== answer).sort(), id);
+    assert.ok(situation.trim() && explanation.trim() && Object.values(others).every((text) => text.trim()), id);
+    // As pistas observam a condição e o princípio, sem nomear serviço nem opção.
+    assert.equal(hints.length, 2, id);
+    for (const hint of hints) {
+      assert.doesNotMatch(hint, /SQS|SNS|EventBridge|Step Functions/, `${id}: ${hint}`);
+      for (const label of Object.values(labels)) assert.ok(!hint.includes(label), `${id}: ${hint}`);
+    }
+    // Sem promessa de processamento único: o retorno cita a reentrega.
+    assert.match(explanation, /pode chegar mais de uma vez/, id);
+    assert.doesNotMatch([explanation, ...Object.values(others)].join(" "), /exatamente uma vez|processamento único|garant/i, id);
+    assert.ok(reference.label.trim(), id);
+  }
+  const [receipts, stock] = items;
+  // Cenário 1: a mesma tarefa, a pausa de 20 minutos e o menor número de componentes. Retenção padrão e limites do SQS.
+  assert.match(receipts.situation, /dividem a mesma tarefa.*20 minutos.*menos componentes/);
+  assert.match(receipts.explanation, /invisível para a outra.*apaga a mensagem.*4 dias.*1 minuto a 14 dias/);
+  assert.match(receipts.others.topic, /uma cópia a cada assinante.*política de entrega.*descarta a mensagem.*fila de mensagens não entregues/);
+  assert.match(receipts.others.fanout, /uma função.*componente a mais.*em dobro/);
+  // Cenário 2: a publicação única e o ritmo próprio de cada função excluem duas filas alimentadas pela loja e a entrega direta.
+  assert.match(stock.situation, /todos os pedidos.*uma única vez.*próprio ritmo/);
+  assert.match(stock.explanation, /uma cópia a cada fila inscrita.*período de retenção.*23 dias/);
+  assert.match(stock.others.queue, /apaga.*a outra pode nunca vê-lo/);
+  assert.match(stock.others.topic, /sem uma fila de pendências própria.*descarta a mensagem/);
+  // Caso resolvido: outro cenário. Uma condição tira a opção plausível, e a decisão é a única opção que não vence cenário.
+  assert.equal(example.summary, "Ver um caso resolvido");
+  assert.equal(example.steps.length, 4);
+  assert.doesNotMatch(example.situation, /loja|pedido|recibo|estoque/);
+  assert.deepEqual(Object.keys(labels).filter((key) => !items.some(({ answer }) => answer === key)), ["topic"]);
+  assert.ok(example.steps[1][1].includes(labels.queue.replace("Fila", "fila")) && /não veria/.test(example.steps[1][1]));
+  assert.ok(example.steps.at(-1)[1].startsWith(`${labels.topic}.`));
+  assert.deepEqual([example, receipts, stock].map(({ reference }) => reference.url), [
+    "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html#sqs-message-lifecycle",
+    "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
+  ]);
+});
+
+test("#237: a página abre o caso resolvido só por ação, aninha as pistas e não mostra a resposta antes da verificação", () => {
+  const page = fundamentalsPage(certification, messagingId, noFilters);
+  const practice = practiceHtml(page);
+  assert.match(page, /data-aws-library-section="aws-library-foundation-practice">Pratique com pistas</);
+  const order = ["aws-library-foundation-visual", "aws-library-foundation-practice", "aws-library-foundation-how"].map((id) => page.indexOf(`id="${id}"`));
+  assert.ok(order.every((index, position) => index > 0 && (!position || index > order[position - 1])), String(order));
+  // Caso resolvido: fechado, antes dos cenários, com a fonte oficial.
+  const example = practice.indexOf('<details class="aws-library-deepen">\n    <summary>Ver um caso resolvido</summary>');
+  assert.ok(example > 0 && example < practice.indexOf('<ol class="aws-decisions">'));
+  assert.doesNotMatch(practice, /<details[^>]*\sopen/);
+  assert.ok(practice.includes(e(messaging.example.reference.url)));
+  // Cenários: rádios em branco, rótulos em português, pistas depois das opções e antes do botão.
+  assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 2);
+  assert.equal((page.match(/data-challenge-hints/g) ?? []).length, 2);
+  for (const item of messaging.items) {
+    const scenario = scenarioHtml(page, item.id);
+    assert.equal((scenario.match(/type="radio"/g) ?? []).length, 3, item.id);
+    assert.doesNotMatch(scenario, /checked|lang="en"/, item.id);
+    for (const option of item.options) assert.ok(scenario.includes(`<span lang="pt-BR">${e(messaging.labels[option])}</span>`), item.id);
+    const hints = scenario.indexOf(hintsMarkup(item.hints));
+    assert.ok(hints > scenario.indexOf("</fieldset>") && hints < scenario.indexOf("data-aws-decision-check="), item.id);
+    assert.ok(scenario.includes(`data-aws-decision-check="${messagingId}/${item.id}"`), item.id);
+    assert.ok(scenario.includes(`id="aws-decision-${messagingId}-${item.id}-feedback" role="status"></div>`), item.id);
+    // Nada do retorno no HTML inicial, nem a fonte do retorno, cujo título indicaria a resposta.
+    for (const text of [item.explanation, ...Object.values(item.others), item.reference.label, item.reference.url])
+      assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);
+  }
+  assert.doesNotMatch(page, /A resposta é|Correto\.|Ainda não\./);
+});
+
+function decisionStub(chosen) {
+  const listeners = [];
+  const feedback = { dataset: {}, innerHTML: "", replaceChildren() { this.innerHTML = ""; } };
+  const container = {
+    chosen,
+    querySelector(selector) {
+      if (selector === ".aws-decision-feedback") return feedback;
+      return selector === "input[type=radio]:checked" && this.chosen ? { value: this.chosen } : null;
+    },
+    addEventListener: (type, listener, options) => listeners.push({ type, listener, options }),
+  };
+  const check = (ref) => checkDecision({ dataset: { awsDecisionCheck: ref }, closest: () => container });
+  const change = () => listeners.splice(0).forEach(({ listener }) => listener());
+  return { feedback, container, listeners, check, change };
+}
+
+test("#237: verificar mostra o retorno com a fonte oficial, e trocar a opção o retira; as outras práticas não mudam", () => {
+  const { labels, items } = messaging;
+  const [receipts] = items;
+  const ref = `${messagingId}/${receipts.id}`;
+  const stub = decisionStub(null);
+  stub.check(ref);
+  assert.equal(stub.feedback.dataset.result, "empty");
+  assert.equal(stub.feedback.innerHTML, "<p>Escolha um desenho antes de verificar.</p>");
+  assert.deepEqual(stub.listeners.map(({ type, options }) => [type, options]), [["change", { once: true }]]);
+  // A escolha errada vem primeiro: o retorno diz a resposta, explica e marca a escolha do aluno.
+  stub.container.chosen = "topic";
+  stub.change();
+  assert.equal(stub.feedback.innerHTML, "");
+  assert.equal(stub.feedback.dataset.result, undefined);
+  stub.check(ref);
+  assert.equal(stub.feedback.dataset.result, "incorrect");
+  const label = (id) => `<span lang="pt-BR">${e(labels[id])}</span>`;
+  assert.ok(stub.feedback.innerHTML.startsWith(`<p><strong>Ainda não.</strong> A resposta é ${label("queue")}. ${e(receipts.explanation)}</p>`));
+  assert.ok(stub.feedback.innerHTML.includes(`<li><strong>Sua escolha, ${label("topic")}:</strong> ${e(receipts.others.topic)}</li>`));
+  assert.ok(stub.feedback.innerHTML.includes(`<li><strong>${label("fanout")}:</strong> ${e(receipts.others.fanout)}</li>`));
+  // A fonte oficial vem depois das alternativas, em nova aba.
+  assert.ok(stub.feedback.innerHTML.includes(`</ul><p><a class="text-link aws-library-official" href="${e(receipts.reference.url)}" target="_blank" ` +
+    `rel="noopener noreferrer" aria-label="${e(receipts.reference.label)} (abre em nova aba)">${e(receipts.reference.label)} <svg`));
+  assert.ok(stub.feedback.innerHTML.endsWith("</a></p>"));
+  assert.equal(stub.listeners.length, 1);
+  // A troca retira o retorno; a nova verificação dá o acerto.
+  stub.container.chosen = "queue";
+  stub.change();
+  assert.equal(stub.feedback.innerHTML, "");
+  stub.check(ref);
+  assert.equal(stub.feedback.dataset.result, "correct");
+  assert.ok(stub.feedback.innerHTML.startsWith(`<p><strong>Correto.</strong> A resposta é ${label("queue")}.`));
+  // O segundo cenário tem resposta própria e a sua fonte.
+  const second = decisionStub("fanout");
+  second.check(`${messagingId}/${items[1].id}`);
+  assert.equal(second.feedback.dataset.result, "correct");
+  assert.ok(second.feedback.innerHTML.includes(`href="${e(items[1].reference.url)}"`));
+  // 7 Rs e criptografia: sem ouvir a troca, sem fonte no retorno e com rótulos em inglês, como antes.
+  for (const [topicId, chosen] of [["estrategias-de-migracao", "retain"], ["criptografia", "sse-s3"]]) {
+    const practice = decisionScenarios[topicId];
+    const other = decisionStub(chosen);
+    other.check(`${topicId}/${practice.items[0].id}`);
+    assert.deepEqual(other.listeners, [], topicId);
+    assert.ok(other.feedback.innerHTML.endsWith("</li></ul>"), topicId);
+    assert.ok(other.feedback.innerHTML.includes('<span lang="en">'), topicId);
+    assert.ok(!other.feedback.innerHTML.includes('lang="pt-BR"'), topicId);
+  }
+  // S3 continua retirando o retorno na troca.
+  const storage = decisionStub(null);
+  storage.check(`${storageId}/${decisionScenarios[storageId].items[0].id}`);
+  assert.equal(storage.listeners.length, 1);
+});
+
+test("#237: só as pistas de mensagens dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
+  for (const { id } of fundamentals) {
+    const page = fundamentalsPage(certification, id, noFilters);
+    const library = (value) => awsLibraryPage({ certification, foundation: id, study: fundamentalsModule, challengeHintsVisible: value });
+    if (id === messagingId) continue;
+    assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, true), page, id);
+    assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, false), page, id);
+    assert.equal(library(false), library(true), id);
+    assert.doesNotMatch(page, /data-challenge-hints/, id);
+  }
+  for (const page of ["", "fundamento-inexistente"].map((id) => fundamentalsPage(certification, id, noFilters, undefined, undefined, false)))
+    assert.doesNotMatch(page, /data-challenge-hints/);
+  // Mensagens: com o valor falso, as duas pistas saem ocultas já na renderização; o restante da página é o mesmo.
+  const visible = fundamentalsPage(certification, messagingId, noFilters);
+  const hidden = fundamentalsPage(certification, messagingId, noFilters, undefined, undefined, false);
+  assert.equal(fundamentalsPage(certification, messagingId, noFilters, undefined, undefined, true), visible);
+  assert.equal((hidden.match(/data-challenge-hints hidden>/g) ?? []).length, 2);
+  assert.equal((visible.match(/data-challenge-hints hidden/g) ?? []).length, 0);
+  assert.equal(hidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), visible);
+  for (const item of messaging.items) assert.ok(scenarioHtml(hidden, item.id).includes(hintsMarkup(item.hints, true)), item.id);
+  // A Biblioteca repassa o valor, e as pistas ficam dentro de .aws-library-page, onde refreshChallengeLinks as procura.
+  for (const value of [true, false]) {
+    const library = awsLibraryPage({ certification, foundation: messagingId, study: fundamentalsModule, challengeHintsVisible: value });
+    assert.ok(library.startsWith('<div class="aws-library-page">'));
+    assert.equal((library.match(/data-challenge-hints hidden>/g) ?? []).length, value ? 0 : 2);
+    assert.equal((library.match(/data-challenge-hints/g) ?? []).length, 2);
+  }
+  assert.ok(awsLibraryPage({ certification, foundation: messagingId, study: fundamentalsModule }).includes("data-challenge-hints>"));
+});
+
+// app.js não roda em Node: o teste executa o trecho publicado (a expressão da renderização e challengeGuidanceVisible)
+// com dependências de teste e a detecção real de exame ativo.
+const appSource = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
+const renderGuard = new Function("route", "challengeGuidanceVisible",
+  `return (${appSource.match(/^\s*challengeHintsVisible: (.+),$/m)[1]});`);
+const guidanceSource = appSource.match(/^function challengeGuidanceVisible\(certification\) \{\n[\s\S]*?\n\}$/m)[0];
+const guidance = ({ userId, loaded, models }) => new Function("state", "learningSession", "practiceHandlers", "hasActiveChallengeExam",
+  `${guidanceSource}\nreturn challengeGuidanceVisible;`)(
+  { me: { userId } },
+  () => ({ hasLoaded: (kind) => kind === "attempt" && loaded, now: () => Date.now() }),
+  { studyPracticeModels: () => models },
+  hasActiveChallengeExam,
+);
+
+test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na primeira renderização; sem exame e com histórico confirmado, visíveis", () => {
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const active = freshPractice(exam.id);
+  startPractice(active, { mode: "exam" }, Date.now() - 1000);
+  const study = freshPractice(exam.id);
+  startPractice(study, { mode: "study" }, Date.now() - 1000);
+  const withExam = new Map([[exam.id, active]]);
+  const withoutExam = new Map([[exam.id, study]]);
+  const foundation = { certification, foundation: messagingId };
+  const cases = [
+    ["histórico em carga", { userId: "aluna", loaded: false, models: withoutExam }, false],
+    ["exame ativo com histórico confirmado", { userId: "aluna", loaded: true, models: withExam }, false],
+    ["sem exame e com histórico confirmado", { userId: "aluna", loaded: true, models: withoutExam }, true],
+    ["exame ativo só neste navegador", { userId: "", loaded: false, models: withExam }, false],
+    ["sem exame e sem sincronização", { userId: "", loaded: false, models: withoutExam }, true],
+  ];
+  for (const [name, account, expected] of cases) {
+    const visible = renderGuard(foundation, guidance(account));
+    assert.equal(visible, expected, name);
+    const page = awsLibraryPage({ ...foundation, study: fundamentalsModule, challengeHintsVisible: visible });
+    assert.equal((page.match(/data-challenge-hints hidden>/g) ?? []).length, expected ? 0 : 2, name);
+  }
+  // As rotas de desafio seguem a mesma guarda; o catálogo de fundamentos e as fichas de serviço não usam o valor.
+  const blocked = () => false;
+  assert.equal(renderGuard({ certification, challenge: "clf-integracao-aplicacoes" }, blocked), false);
+  for (const route of [{ certification, foundation: "" }, { certification, service: certification.services[0] }, { certification }])
+    assert.equal(renderGuard(route, blocked), true, JSON.stringify(Object.keys(route)));
+  // A guarda por sincronização continua: refreshChallengeLinks procura as pistas na página e aplica a mesma regra.
+  const refresh = appSource.match(/^function refreshChallengeLinks\([\s\S]*?\n\}$/m)[0];
+  assert.match(refresh, /document\.querySelectorAll\("\.aws-library-page \[data-challenge-hints\]"\)/);
+  assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification\)\)/);
 });

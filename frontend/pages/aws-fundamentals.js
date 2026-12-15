@@ -290,19 +290,37 @@ function visualExample(topic) {
   </figure>`;
 }
 
+// Rótulos das opções: nomes de serviço, de classe e de estratégia ficam em inglês. A prática de mensagens (#237)
+// descreve desenhos em português e declara labelLang.
+const optionLabel = (practice, id) => `<span lang="${e(practice.labelLang ?? "en")}">${e(practice.labels[id])}</span>`;
+
+// #237 (O8): pistas em níveis. Cada pista fica dentro da anterior, então a segunda só aparece depois que o aluno abre
+// a primeira. data-challenge-hints liga as pistas à guarda dos desafios: ocultas durante um exame ativo ou enquanto o
+// histórico de tentativas carrega, já na renderização (hintsVisible) e depois pela sincronização (refreshChallengeLinks).
+const hintLevels = (hints, visible) => hints.reduceRight((inner, hint, index) => `<details class="aws-library-deepen"${index ? "" :
+  ` data-challenge-hints${visible ? "" : " hidden"}`}><summary>Pista ${index + 1} de ${hints.length}</summary>${paragraph(hint)}${inner}</details>`, "");
+
+// #237 (O8): o caso resolvido abre só por ação do aluno e usa outro cenário. Cada passo mostra como uma condição tira
+// uma opção plausível da disputa.
+const workedExample = ({ summary, situation, steps, reference }) => `<details class="aws-library-deepen">
+    <summary>${e(summary)}</summary>${paragraph(situation)}
+    <ol>${steps.map(([title, text]) => `<li><strong>${e(title)}.</strong> ${e(text)}</li>`).join("")}</ol>
+    <p>${officialLink(reference)}</p>
+  </details>`;
+
 // Cenários de decisão: rádios nativos e um botão por cenário. A resposta não está no HTML inicial; ela é escrita
 // na região de status do cenário somente depois que o aluno escolhe uma opção e pede a verificação.
-function decisionPractice(topic) {
+function decisionPractice(topic, hintsVisible) {
   const practice = decisionScenarios[topic.id];
   const total = practice.items.length;
-  return `${paragraph(practice.intro)}<ol class="aws-decisions">${practice.items.map((item, index) => {
+  return `${paragraph(practice.intro)}${practice.example ? workedExample(practice.example) : ""}<ol class="aws-decisions">${practice.items.map((item, index) => {
     const name = `aws-decision-${topic.id}-${item.id}`;
     const controls = `<fieldset>
         <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}${item.deepen ? " · Aprofundamento" : ""}</span> ${e(item.situation)}</legend>
         <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
-          <span lang="en">${e(practice.labels[option])}</span></label>`).join("")}</div>
+          ${optionLabel(practice, option)}</label>`).join("")}</div>
       </fieldset>
-      <button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
+      ${item.hints ? hintLevels(item.hints, hintsVisible) : ""}<button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
       <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status"></div>`;
     if (topic.id === "classes-do-s3") {
       return `<li class="s3-case"><details${index === 0 ? " open" : ""}>
@@ -314,6 +332,9 @@ function decisionPractice(topic) {
   }).join("")}</ol>`;
 }
 
+// Nestas práticas, trocar a opção depois de verificar retira o retorno anterior (S3 e, pela #237, mensagens).
+const clearOnChange = new Set(["classes-do-s3", "integracao-e-eventos"]);
+
 export function checkDecision(button) {
   const [topicId, itemId] = button.dataset.awsDecisionCheck.split("/");
   const practice = decisionScenarios[topicId];
@@ -321,14 +342,14 @@ export function checkDecision(button) {
   const container = button.closest(".aws-decision");
   const feedback = container?.querySelector(".aws-decision-feedback");
   if (!item || !feedback) return;
-  if (topicId === "classes-do-s3" && !feedback.dataset.result) {
+  if (clearOnChange.has(topicId) && !feedback.dataset.result) {
     container.addEventListener("change", () => {
       feedback.replaceChildren();
       delete feedback.dataset.result;
     }, { once: true });
   }
   const chosen = container.querySelector("input[type=radio]:checked")?.value;
-  const label = (id) => `<span lang="en">${e(practice.labels[id])}</span>`;
+  const label = (id) => optionLabel(practice, id);
   if (!chosen) {
     feedback.dataset.result = "empty";
     feedback.innerHTML = `<p>${e(practice.empty ?? "Escolha uma estratégia antes de verificar.")}</p>`;
@@ -336,8 +357,10 @@ export function checkDecision(button) {
   }
   const correct = chosen === item.answer;
   feedback.dataset.result = correct ? "correct" : "incorrect";
+  // #237: a fonte oficial para estudar entra só com o retorno, porque o título dela revelaria a resposta.
   feedback.innerHTML = `<p><strong>${correct ? "Correto." : "Ainda não."}</strong> A resposta é ${label(item.answer)}. ${e(item.explanation)}</p>
-    <ul>${Object.entries(item.others).map(([id, text]) => `<li><strong>${id === chosen ? "Sua escolha, " : ""}${label(id)}:</strong> ${e(text)}</li>`).join("")}</ul>`;
+    <ul>${Object.entries(item.others).map(([id, text]) => `<li><strong>${id === chosen ? "Sua escolha, " : ""}${label(id)}:</strong> ${e(text)}</li>`).join("")}</ul>${
+    item.reference ? `<p>${officialLink(item.reference)}</p>` : ""}`;
 }
 
 function taskLabels(topic) {
@@ -364,7 +387,7 @@ export function renderRelatedFundamentals(certification, slug) {
   return `<section aria-labelledby="aws-library-related-foundations"><h3 id="aws-library-related-foundations">Fundamentos relacionados</h3>${sectionLinks(topics)}</section>`;
 }
 
-function detail(certification, topic, comparator, startPathReading) {
+function detail(certification, topic, comparator, startPathReading, hintsVisible) {
   const domain = domainById(topic.domain);
   const ref = `f:${topic.id}`;
   const services = topic.services.map((slug) => certification.services.find((service) => service.slug === slug)).filter(Boolean);
@@ -407,7 +430,7 @@ function detail(certification, topic, comparator, startPathReading) {
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
       ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
-      ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic)) : ""}
+      ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic, hintsVisible)) : ""}
       ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
       ${topic.analogy ? section("foundation-analogy", "Analogia", paragraph(topic.analogy)) : ""}
@@ -427,10 +450,12 @@ function detail(certification, topic, comparator, startPathReading) {
     </article>`;
 }
 
-export function fundamentalsPage(certification, foundation, filters, comparator, startPathReading) {
+// hintsVisible: falso durante um exame ativo ou enquanto o histórico de tentativas carrega (app.js). Só as pistas da
+// #237 dependem dele; o resto da página não muda.
+export function fundamentalsPage(certification, foundation, filters, comparator, startPathReading, hintsVisible = true) {
   if (!foundation) return catalog(certification, filters);
   const topic = getFundamental(foundation);
-  if (topic) return detail(certification, topic, comparator, startPathReading);
+  if (topic) return detail(certification, topic, comparator, startPathReading, hintsVisible);
   return `${breadcrumbs(certification, "Fundamento indisponível")}
     <div class="aws-library-empty">
       <h1 tabindex="-1">Fundamento indisponível</h1>
