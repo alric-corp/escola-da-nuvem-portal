@@ -4,8 +4,10 @@ import { challengeSummary } from "../catalog.js";
 // o dado de uma loja fictícia da aplicação ao armazenamento e escolhe a proteção de cada trecho. Chave, certificado e senha
 // ficam num grupo à parte, porque o dado não passa por eles. Simulação conceitual e defensiva: sem chaves, credenciais,
 // preços, recursos AWS reais ou ataques.
-// Mecânica "diagram" com um único passo raiz e dois grupos irmãos. O CSS liga cada passo ao seguinte com uma seta, e um
-// passo próprio para os controles faria o AWS KMS parecer parte do caminho do objeto.
+// Mecânica "diagram" com um único passo raiz. O CSS liga cada passo ao seguinte com uma seta, e um passo próprio para os
+// controles faria o AWS KMS parecer parte do caminho do objeto. Os títulos dos dois grupos são ramos fixos antes das
+// posições, com um só nível de recuo: com dois níveis, a 390 px com texto a 200%, o botão de escolha media 126 px e o
+// próprio comando "Escolher proteção" se partia (mesmo defeito da #154).
 // TLS e HTTPS são opções separadas: no envio ao S3, que usa HTTP, as duas valem; na conexão do banco, que não usa HTTP,
 // só o TLS.
 // Envelope do SSE-KMS: a chave de dados cifra o objeto, e a chave do KMS cifra a chave de dados. Nenhum texto chama a
@@ -97,7 +99,7 @@ const positions = [
     },
   },
   {
-    id: "imagens", code: "R4", title: "Imagens das campanhas", description: "No armazenamento, em repouso.",
+    id: "imagens", code: "R4", title: "Imagens das campanhas", description: "Gravado, em repouso.",
     requirement: "O S3 cifra cada imagem ao gravar, sem custo adicional, e a AWS gera, guarda e gira as chaves.",
     accepted: ["sse-s3"],
     why: {
@@ -112,7 +114,7 @@ const positions = [
     },
   },
   {
-    id: "pedidos", code: "R5", title: "Histórico de pedidos", description: "No armazenamento, em repouso.",
+    id: "pedidos", code: "R5", title: "Histórico de pedidos", description: "Gravado, em repouso.",
     requirement: "O S3 cifra cada pedido ao gravar, sem mudar a aplicação. A equipe define na AWS quem pode usar a chave que protege as chaves de dados, e cada chamada a essa chave fica registrada.",
     accepted: ["sse-kms"],
     why: {
@@ -127,7 +129,7 @@ const positions = [
     },
   },
   {
-    id: "copias", code: "R6", title: "Cópias do catálogo", description: "No armazenamento, em repouso.",
+    id: "copias", code: "R6", title: "Cópias do catálogo", description: "Gravado, em repouso.",
     requirement: "O S3 cifra as cópias ao gravar, sem mudar a aplicação. Não há exigência de custo, de controle da chave nem de registro das chamadas a ela.",
     accepted: ["sse-s3", "sse-kms"],
     why: {
@@ -235,12 +237,10 @@ export const dataProtection = {
       title: "Loja virtual",
       description: "Cada dado vai da aplicação ao armazenamento. Chave, certificado e senha ficam fora desse caminho.",
       branches: [
-        { title: "Percurso do dado", description: "Aplicação → canal → armazenamento.", branches: [
-          { slot: "contrato" }, { slot: "envio" }, { slot: "banco" }, { slot: "imagens" }, { slot: "pedidos" }, { slot: "copias" },
-        ] },
-        { title: "Fora do percurso", description: "O dado não passa por estes controles.", branches: [
-          { slot: "chave" }, { slot: "certificado" }, { slot: "senha" },
-        ] },
+        { title: "Percurso do dado", description: "Aplicação → canal → armazenamento." },
+        { slot: "contrato" }, { slot: "envio" }, { slot: "banco" }, { slot: "imagens" }, { slot: "pedidos" }, { slot: "copias" },
+        { title: "Fora do percurso", description: "O dado não passa por estes controles." },
+        { slot: "chave" }, { slot: "certificado" }, { slot: "senha" },
       ],
     }],
   },
