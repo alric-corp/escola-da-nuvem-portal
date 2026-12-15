@@ -206,12 +206,101 @@ export const challengeCatalog = [
     icon: ["services", "aws-support"],
     related: ["s:aws-support", "s:trusted-advisor", "s:health-dashboard", "s:marketplace", "f:suporte-aws"],
   },
+  {
+    id: "clf-pilares-well-architected",
+    version: 1,
+    title: "Revisão de arquitetura da loja",
+    task: "1.2",
+    secondaryTasks: [],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Associe cada recomendação da revisão ao pilar do AWS Well-Architected mais ligado à finalidade dela, inclusive quando a mesma ação ajuda mais de um pilar.",
+    icon: ["services", "well-architected-tool"],
+    // Só destinos do próprio tema. Outro fundamento (elasticidade, economia) faria este desafio substituir uma sugestão mais
+    // específica na Biblioteca e na prescrição de recuperação, que procuram o desafio pela leitura antes dos Flashcards.
+    related: ["f:well-architected", "s:well-architected-tool"],
+  },
+  {
+    id: "clf-adocao-migracao",
+    version: 1,
+    title: "Como preparar a adoção da nuvem?",
+    task: "1.3",
+    secondaryTasks: [],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Escolha como migrar cada sistema de uma rede de cinemas e quais capacidades a equipe precisa desenvolver.",
+    icon: ["categories", "migration"],
+    related: ["f:aws-caf", "f:estrategias-de-migracao", "c:estrategias-de-migracao"],
+  },
+  {
+    id: "clf-criptografia-chaves-segredos",
+    version: 1,
+    title: "Proteção dos dados da loja",
+    task: "2.2",
+    // 2.1: a responsabilidade pela chave muda com a opção escolhida. 2.3: guarda de credenciais.
+    secondaryTasks: ["2.1", "2.3"],
+    domainId: "seguranca-conformidade",
+    domain: "Segurança e conformidade",
+    description: "Siga o dado da aplicação ao armazenamento, escolha a proteção de cada trecho e separe o que fica fora do caminho: chave, certificado e senha.",
+    icon: ["services", "kms"],
+    // Quatro destinos sem desafio até aqui e o Secrets Manager. Pela regra de primeiro destino do #194, um desafio novo não
+    // substitui o que a ficha do Secrets Manager já indica.
+    related: ["f:criptografia", "c:kms-cloudhsm-secrets-manager", "s:kms", "s:acm", "s:secrets-manager"],
+  },
+  {
+    id: "clf-implantacao-operacao",
+    version: 1,
+    title: "Implantação e operação na AWS",
+    task: "3.1",
+    secondaryTasks: [],
+    domainId: "tecnologia-servicos",
+    domain: "Tecnologia e serviços da nuvem",
+    description: "Defina onde cada sistema de uma transportadora roda e como a equipe opera a AWS em quatro situações do dia a dia.",
+    icon: ["categories", "management"],
+    related: ["s:management-console", "s:cli", "s:cloudformation", "f:operacao-da-aws", "f:modelos-de-nuvem"],
+  },
+  {
+    id: "clf-dados-analytics-ia",
+    version: 1,
+    title: "Dados, Analytics e inteligência artificial",
+    task: "3.7",
+    secondaryTasks: [],
+    domainId: "tecnologia-servicos",
+    domain: "Tecnologia e serviços da nuvem",
+    description: "Escolha serviços de Analytics e IA para dez pedidos de uma loja virtual, em duas estações.",
+    icon: ["categories", "analytics"],
+    related: [
+      "s:athena", "s:kinesis", "s:glue", "s:redshift", "s:quick",
+      "s:sagemaker-ai", "s:rekognition", "s:comprehend", "s:lex", "s:polly",
+    ],
+  },
+  {
+    id: "clf-ferramentas-da-equipe",
+    version: 1,
+    title: "Serviços das equipes da loja",
+    task: "3.8",
+    secondaryTasks: [],
+    domainId: "tecnologia-servicos",
+    domain: "Tecnologia e serviços da nuvem",
+    description: "Escolha o serviço para quatro equipes da loja: entrega do software, atendimento, acesso remoto e sensores com painel.",
+    icon: ["categories", "developer-tools"],
+    related: [
+      "s:codebuild", "s:codepipeline", "s:x-ray", "s:connect", "s:ses", "s:workspaces", "s:workspaces-applications",
+      "s:workspaces-secure-browser", "s:iot-core", "s:amplify", "f:servicos-por-caso-de-uso",
+    ],
+  },
 ];
 
-// Desafios publicados antes da segunda onda. Nas consultas no singular, o aluno não perde o primeiro destino que já tinha:
+// Desafios publicados antes da segunda e da terceira ondas. Nas consultas no singular, o aluno não perde o primeiro destino que já tinha:
 // um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha nenhum.
 export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => ![
   "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
+  "clf-pilares-well-architected",
+  "clf-adocao-migracao",
+  "clf-criptografia-chaves-segredos",
+  "clf-implantacao-operacao",
+  "clf-dados-analytics-ia",
+  "clf-ferramentas-da-equipe",
 ].includes(id)));
 
 export const challengeCatalogOrdered = orderChallenges(challengeCatalog);

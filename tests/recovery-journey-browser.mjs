@@ -70,7 +70,8 @@ test("oito trilhas distintas com links reais e lacunas sem link", async (t) => {
     assert.ok(hrefs.length >= 15, `${plan.planId}: ${hrefs.length}`);
     assert.ok(hrefs.every((href) => /[?&](biblioteca|simulados)=/.test(href)), plan.planId);
     assert.equal(await page.locator("[data-recovery-gap='no-challenge'] a, [data-recovery-gap='no-reference'] a").count(), 0);
-    assert.ok(await page.locator("[data-recovery-gap='no-challenge']").count() > 0);
+    // Terceira onda: dois planos ficaram sem lacuna de desafio; a contagem passa a seguir o fixture, que cada plano declara.
+    assert.equal(await page.locator("[data-recovery-gap='no-challenge']").count(), plan.topics.filter((topic) => topic.steps[3].gap?.code === "no-challenge").length, plan.planId);
     assert.equal(await page.locator("[data-state='next']").count(), 1);
     assert.match(await page.locator("[data-recovery-evidence]").innerText(), /Sem dados/);
   }
