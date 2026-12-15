@@ -3,8 +3,10 @@
 
 Recebe `toJSON(needs)` em NEEDS e a chave do job em AGGREGATOR. Aprova somente se o resultado for o do modo classificado:
 
-  FULL_CI    classificação com success; todos os jobs pesados deste check com success; validação documental `skipped`.
-  DOCS_ONLY  classificação com success; validação documental com success; todos os jobs pesados deste check `skipped`.
+  FULL_CI     classificação com success; todos os jobs pesados deste check com success; validação documental `skipped`.
+  TARGETED_CI classificação com success; os jobs pesados SELECIONADOS (`jobs` da classificação) com success e os demais
+              `skipped`; validação documental `skipped`. A tabela modo -> jobs exigidos é `required_jobs`, do contrato.
+  DOCS_ONLY   classificação com success; validação documental com success; todos os jobs pesados deste check `skipped`.
 
 Classificação ausente, inválida ou de outro SHA, job ausente ou extra, falha, cancelamento, timeout e `skipped` no modo
 errado recusam. O texto final diz o que foi e o que NÃO foi executado: teste ignorado nunca aparece como aprovado.
@@ -16,9 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github" / "scripts"))
-from ci_frontend_contract import AGGREGATORS, HEAVY_KEYS  # noqa: E402
-
-MODES = ("FULL_CI", "DOCS_ONLY")
+from ci_frontend_contract import (AGGREGATORS, FULL_CI, HEAVY_KEYS, MODES, TARGETED_CI, docs_runs,  # noqa: E402
+                                  parse_jobs, required_jobs)
 
 
 def _result(needs: dict, key: str):
@@ -47,23 +48,41 @@ def problems(needs, aggregator: str, sha: str = "") -> list:
         errors.append("A classificação pertence a outro SHA.")
     if errors:
         return errors
-    docs_expected, heavy_expected = ("skipped", "success") if mode == "FULL_CI" else ("success", "skipped")
+    try:
+        required = required_jobs(mode, selected_jobs(needs))
+    except ValueError as err:
+        return [f"Classificação incoerente: {err}"]
+    docs_expected = "success" if docs_runs(mode) else "skipped"
     if _result(needs, "docs") != docs_expected:
         errors.append(f"docs: resultado {_result(needs, 'docs')!r}, esperado {docs_expected!r} em {mode}.")
     for key in heavy:
+        heavy_expected = "success" if key in required else "skipped"
         if _result(needs, key) != heavy_expected:
             errors.append(f"{key}: resultado {_result(needs, key)!r}, esperado {heavy_expected!r} em {mode} "
                           "(falha, cancelamento, timeout e job ignorado fora do modo recusam).")
     return errors
 
 
-def receipt(mode: str, aggregator: str) -> str:
+def selected_jobs(needs) -> tuple:
+    """`jobs` da classificação (chaves separadas por vírgula; vazio fora de TARGETED_CI). ValueError se inválido."""
+    value = needs["classify"]["outputs"].get("jobs", "")
+    if not isinstance(value, str):
+        raise ValueError(f"jobs da classificação inválido: {value!r}")
+    return parse_jobs(value)
+
+
+def receipt(mode: str, aggregator: str, selected=()) -> str:
     check, heavy = AGGREGATORS[aggregator]
-    names = ", ".join(name for key in heavy for name in HEAVY_KEYS[key])
-    if mode == "FULL_CI":
+    required = required_jobs(mode, selected)
+    names = ", ".join(name for key in heavy if key in required for name in HEAVY_KEYS[key])
+    skipped = ", ".join(name for key in heavy if key not in required for name in HEAVY_KEYS[key])
+    if mode == FULL_CI:
         return f"{check}: FULL_CI. Suítes obrigatórias executadas e aprovadas: {names}."
+    if mode == TARGETED_CI:
+        return (f"{check}: TARGETED_CI. Suítes do domínio da mudança executadas e aprovadas: {names or 'nenhuma neste check'}. "
+                f"Suítes NÃO executadas (não são resultados aprovados): {skipped or 'nenhuma'}.")
     return (f"{check}: DOCS_ONLY. Validação documental executada e aprovada; ausência de impacto comprovada pela allowlist. "
-            f"Suítes NÃO executadas (não são resultados aprovados): {names}.")
+            f"Suítes NÃO executadas (não são resultados aprovados): {skipped}.")
 
 
 def main() -> int:
@@ -74,14 +93,14 @@ def main() -> int:
         needs = None
     errors = problems(needs, aggregator, os.environ.get("GITHUB_SHA", ""))
     mode = needs["classify"]["outputs"]["mode"] if not errors else None
-    if not errors and mode == "FULL_CI" and aggregator == "node":
+    if not errors and aggregator == "node" and "frontend-browser" in required_jobs(mode, selected_jobs(needs)):
         sys.path.insert(0, str(ROOT / "scripts" / "ci"))
         import browser_shards
         errors = browser_shards.check()
     if errors:
         print("Check recusado:\n" + "\n".join(f"- {e}" for e in errors), file=sys.stderr)
         return 1
-    text = receipt(mode, aggregator)
+    text = receipt(mode, aggregator, selected_jobs(needs))
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
