@@ -263,7 +263,7 @@ const questions = [
     concepts: ["Preços do S3","Transferência de dados","Região da AWS"] },
   { ...q(6, "3.8", "A equipe de qualidade de uma empresa precisa acessar diferentes dispositivos móveis, com variações de firmware e de versão do sistema operacional. Qual serviço da AWS atende a esse caso de uso?", "D", [
     { id: "A", key: "aws-amplify", text: "AWS Amplify",
-      explanation: "O Amplify oferece ferramentas para desenvolver e hospedar aplicações web e móveis. Ele não fornece um conjunto de dispositivos móveis reais para testes; esse recurso é do Device Farm.", references: [refs["aws-amplify-hosting-overview"], refs["testing-on-physical-devices-with-aws-device-farm"]] },
+      explanation: "O Amplify, da categoria Frontend Web and Mobile da lista oficial de serviços, oferece ferramentas para desenvolver e hospedar aplicações. Ele não fornece um conjunto de dispositivos móveis reais para testes; esse recurso é do Device Farm.", references: [refs["aws-amplify-hosting-overview"], refs["testing-on-physical-devices-with-aws-device-farm"]] },
     { id: "B", key: "aws-elastic-beanstalk", text: "AWS Elastic Beanstalk",
       explanation: "O Elastic Beanstalk implanta e opera plataformas de aplicação compatíveis. O Device Farm fornece os dispositivos reais para testes de compatibilidade.", references: [refs["application-deployment-with-aws-elastic-beanstalk"], refs["testing-on-physical-devices-with-aws-device-farm"]] },
     { id: "C", key: "aws-codepipeline", text: "AWS CodePipeline",
@@ -608,9 +608,9 @@ const questions = [
       explanation: "Casos e contatos técnicos ilimitados são disponibilizados em planos como Business Support+, Enterprise Support e Unified Operations. O Basic Support oferece atendimento de conta e cobrança.", references: [refs["aws-support-plan-comparison"], refs["aws-support-plans"]] },
   ], "https://aws.amazon.com/premiumsupport/plans/", "A visão personalizada do AWS Health Dashboard está incluída no Basic Support. Ela informa eventos da AWS que afetam os recursos da conta. O acesso programático à API do AWS Health tem requisitos de plano próprios."),
     concepts: ["AWS Support","Basic Support","AWS Health Dashboard","AWS Trusted Advisor"] },
-  { ...q(35, "4.3", "Entre as opções listadas, quais dois planos do AWS Support são oferecidos a novos assinantes e incluem acesso programático para abrir, gerenciar e encerrar chamados de suporte?", "BD", [
+  { ...q(35, "4.3", "Entre as opções listadas, quais dois planos do AWS Support são oferecidos a novos assinantes fora da Região AWS GovCloud (US) e incluem acesso programático para abrir, gerenciar e encerrar chamados de suporte?", "BD", [
     { id: "A", key: "aws-enterprise-on-ramp-support", text: "AWS Enterprise On-Ramp Support",
-      explanation: "O Enterprise On-Ramp é um plano legado que não consta da comparação atual (Basic, Business Support+, Enterprise Support e Unified Operations) e que a AWS descontinua em 1º de janeiro de 2027. Ele não é oferecido a novos assinantes.", references: [refs["aws-support-plans"]] },
+      explanation: "O Enterprise On-Ramp é um plano legado que não consta da comparação atual (Basic, Business Support+, Enterprise Support e Unified Operations) e cujo fim está marcado para 1º de janeiro de 2027. Ele não é oferecido a novos assinantes fora da Região AWS GovCloud (US).", references: [refs["aws-support-plans"]] },
     { id: "B", key: "aws-business-support", text: "AWS Business Support+",
       explanation: "O Business Support+ inclui acesso à API do AWS Support para gerenciar chamados, sujeito às permissões de quem faz a chamada.", references: [refs["aws-support-center-and-api-access"], refs["aws-support-plans"]] },
     { id: "C", key: "aws-basic-support", text: "AWS Basic Support",

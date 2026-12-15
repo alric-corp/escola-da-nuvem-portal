@@ -487,7 +487,7 @@ export const locales = {
         B: ["AWS Enterprise Support","Enterprise Support includes Business Support+ benefits, including help configuring and troubleshooting common third-party components used on AWS."],
         C: ["AWS Business Support+","Business Support+ includes support for EC2 instance operating systems, their configuration, and popular third-party software components on AWS."],
         D: ["AWS Basic Support","Basic Support covers billing and account help, service health, and self-service materials. It does not include technical cases for third-party interoperability."],
-        E: ["AWS Enterprise On-Ramp Support","Enterprise On-Ramp is a legacy plan that is not among the currently offered plans and that AWS discontinues on January 1, 2027. It therefore does not meet the criterion of a plan currently offered for new subscriptions."],
+        E: ["AWS Enterprise On-Ramp Support","Enterprise On-Ramp is a legacy plan that is not among the currently offered plans and whose end is set for January 1, 2027. It therefore does not meet the criterion of a plan currently offered for new subscriptions."],
       },
       note: "Business Support+ includes help with interoperability for supported third-party software, such as common EC2 operating systems and software stack components. Enterprise Support includes that benefit, plus enterprise support capabilities. Unified Operations also includes it but is not among the options.",
     },

@@ -672,7 +672,7 @@ const questions = [
     { id: "E", key: "locais-de-borda", text: "Locais de borda",
       explanation: "Locais de borda aproximam serviços de rede e entrega de conteúdo dos usuários.", references: [refs.global, refs.cloudfront] },
   ], "https://docs.aws.amazon.com/pt_br/awsaccountbilling/latest/aboutv2/consolidated-billing.html", "Uma conta AWS por departamento estabelece limites separados para as cargas de trabalho. A cobrança consolidada reúne os custos na conta de gerenciamento e permite acompanhar o uso das contas membro para rateio."), sourcePoints: 20 },
-  { ...q(59, "2.1", "De acordo com o modelo de responsabilidade compartilhada, qual destas tarefas a AWS realiza na infraestrutura de virtualização do Amazon EC2?", "B", [
+  { ...q(59, "2.1", "De acordo com o modelo de responsabilidade compartilhada, qual destas tarefas é da AWS, e não do cliente, no Amazon EC2?", "B", [
     { id: "A", key: "aplicar-patches-ao-sistema-operacional-convidado-das-instancias-ec2", text: "Aplicar patches ao sistema operacional convidado das instâncias EC2.",
       explanation: "O cliente mantém o sistema operacional convidado de suas instâncias EC2.", references: [refs.shared] },
     { id: "B", key: "aplicar-atualizacoes-ao-hipervisor-nitro", text: "Aplicar atualizações ao hipervisor Nitro.",

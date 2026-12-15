@@ -763,7 +763,7 @@ export const locales = {
   },
   59: {
     en: {
-      prompt: "Under the shared responsibility model, which of these tasks does AWS perform on the virtualization infrastructure of Amazon EC2?",
+      prompt: "Under the shared responsibility model, which of these tasks belongs to AWS, not the customer, on Amazon EC2?",
       note: "The Nitro Hypervisor is part of the Amazon EC2 infrastructure that AWS maintains. The customer manages the guest operating system and the controls applied to its data and identities.",
       options: {
         A: ["Patch the guest operating system of EC2 instances.", "The customer maintains the guest operating system of its EC2 instances."],
@@ -772,7 +772,7 @@ export const locales = {
         D: ["Configure IAM policies that grant least privilege.", "The customer defines permissions for users, roles, and applications based on the actions they need."],
       },
     },
-    highlights: { "pt-BR": ["modelo de responsabilidade compartilhada", "infraestrutura de virtualização"], en: ["shared responsibility model", "virtualization infrastructure"] },
+    highlights: { "pt-BR": ["modelo de responsabilidade compartilhada", "e não do cliente"], en: ["shared responsibility model", "not the customer"] },
   },
   60: {
     en: {
