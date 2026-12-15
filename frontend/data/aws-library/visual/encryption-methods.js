@@ -155,9 +155,9 @@ export const encryptionMethods = [
 
 // Responsabilidades que valem para todos os métodos.
 export const encryptionResponsibilities = [
-  "Em qualquer método, o cliente continua responsável por classificar os dados, escolher a opção de criptografia e conceder o acesso. O S3 remove a sua criptografia do lado do servidor para quem tem permissão no bucket, por isso a criptografia em repouso não substitui uma política de acesso restrita. Na criptografia do lado do cliente, a camada da aplicação só é decifrada por quem tem a chave do cliente.",
+  "Em qualquer método, o cliente continua responsável por classificar os dados, escolher a opção de criptografia e conceder o acesso. O S3 remove a sua criptografia do lado do servidor para quem tem permissão no bucket (no SSE-KMS e no DSSE-KMS, também é preciso a permissão kms:Decrypt na chave), por isso a criptografia em repouso não substitui uma política de acesso restrita. Na criptografia do lado do cliente, a camada da aplicação só é decifrada por quem tem a chave do cliente.",
   "No KMS, a política padrão de uma chave separa quem administra a chave de quem a usa. Administradores gerenciam a chave, mas não cifram nem decifram com ela. Como podem alterar a política, eles também podem conceder permissões a si mesmos, por isso esse papel deve ser restrito e auditado.",
   "Mudar a criptografia padrão do bucket vale para objetos novos. Para cifrar objetos existentes com outra opção, copie os objetos, por exemplo com CopyObject ou S3 Batch Operations.",
-  "EBS e RDS também cifram em repouso com chaves do KMS, mas SSE-S3, SSE-C e DSSE-KMS são opções do S3. O AWS Certificate Manager (ACM) fornece os certificados TLS usados em serviços como CloudFront e Elastic Load Balancing.",
+  "O Amazon Elastic Block Store (Amazon EBS) e o Amazon Relational Database Service (Amazon RDS) também cifram em repouso com chaves do KMS, mas SSE-S3, SSE-C e DSSE-KMS são opções do S3. O AWS Certificate Manager (ACM) fornece os certificados TLS usados em serviços como CloudFront e Elastic Load Balancing.",
 ];
 

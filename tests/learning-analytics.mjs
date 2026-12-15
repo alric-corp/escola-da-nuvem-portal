@@ -296,3 +296,135 @@ test("adaptador usa somente resultados confirmados da conta e preserva lacunas d
   assert.equal(readLearningAnalyticsHistory(settings).source, "local");
   assert.equal(readLearningAnalyticsHistory({ ...settings, localAvailable: false }).status, "unavailable");
 });
+
+const sns = "s:sns", sqs = "s:sqs";
+const certificationId = "clf-c02";
+const confusionExams = exams.map((exam) => ({ ...exam, certificationId }));
+const choiceRow = (exam, questionId, options) => ({ examId: exam.id, bankVersion: exam.bankId, questionId, options });
+const confusionMapV1 = {
+  certificationId, version: 1,
+  rows: [
+    choiceRow(a, 1, { a: sqs, b: sns }),
+    choiceRow(a, 2, { a: sns, b: sqs }),
+    choiceRow(a, 5, { a: sqs, b: sns }),
+    choiceRow(b, 1, { a: sqs, c: sns }),
+  ],
+  contrasts: [{ chosenRef: sns, correctRef: sqs, contrastRef: "c:mensageria-e-eventos" }],
+};
+const confusionAnalysis = (attempts, options = {}) => analyze(attempts, {
+  exams: confusionExams, confusionMap: confusionMapV1, ...options,
+});
+
+test("O3 une apenas erros canônicos na janela e conta a cópia sincronizada uma vez", () => {
+  const from = day(10), until = day(1);
+  const first = item("first", a, from, { 1: ["b"], 3: ["a", "c"], 4: ["b"] }, { syncVersion: 2 });
+  const second = item("second", b, until - 1, { 1: ["c"] }, { status: "expired" });
+  const attempts = [
+    first, structuredClone(first), { ...first, syncVersion: 1, answers: { 1: ["a"] } }, second,
+    item("inverse", a, day(4), { 2: ["b"] }),
+    item("new-version-without-map", a2, day(3), { 1: ["b"] }),
+    item("at-end", b, until, { 1: ["c"] }),
+    item("in-progress", b, day(2), { 1: ["c"] }, { status: "active" }),
+  ];
+  const options = { range: { from, until } };
+  const frozen = JSON.stringify(attempts);
+  const { totals, confusions } = confusionAnalysis(attempts, options);
+  assert.deepEqual([totals.attempts, totals.errors], [4, 6]);
+  assert.deepEqual(confusions, {
+    status: "ready",
+    coverage: { eligibleErrors: 5, mappedErrors: 3 },
+    items: [{ chosenRef: sns, correctRef: sqs, occurrences: 2, distinctAttempts: 2, distinctQuestions: 2,
+      latestAt: until - 1, contrastRef: "c:mensageria-e-eventos" }],
+  });
+  assert.deepEqual(confusionAnalysis([...attempts].reverse(), { ...options,
+    confusionMap: { ...confusionMapV1, rows: [...confusionMapV1.rows].reverse() } }).confusions, confusions);
+  assert.deepEqual(confusionAnalysis(attempts, { ...options, filters: { difficulty: "easy" } }).confusions.items, []);
+  assert.equal(JSON.stringify(attempts), frozen);
+});
+
+test("O3 exige duas tentativas e mostra quantas identidades produziram a recorrência", () => {
+  const first = item("same-attempt", a, day(3), { 1: ["b"], 5: ["b"] }, { questionIds: [1, 5, 5] });
+  const incompleteSample = confusionAnalysis([first]);
+  assert.equal(incompleteSample.confusions.status, "insufficient-sample");
+  assert.deepEqual(incompleteSample.confusions.coverage, { eligibleErrors: 2, mappedErrors: 2 });
+  assert.deepEqual(incompleteSample.confusions.items, []);
+
+  const repeated = confusionAnalysis([item("first", a, day(3), { 1: ["b"] }), item("again", a, day(2), { 1: ["b"] })]);
+  assert.equal(repeated.status, "insufficient-sample", "a amostra de temas segue sua própria regra");
+  assert.deepEqual(repeated.confusions.items.map(({ distinctAttempts, distinctQuestions }) =>
+    [distinctAttempts, distinctQuestions]), [[2, 1]]);
+});
+
+test("O3 conserva a direção e aproveita a comparação validada para os dois pares", () => {
+  const attempts = [item("a1", a, day(5), { 1: ["b"], 2: ["b"] }),
+    item("a2", a, day(3), { 2: ["b"] }), item("b1", b, day(2), { 1: ["c"] })];
+  assert.deepEqual(confusionAnalysis(attempts).confusions.items.map(({ chosenRef, correctRef, contrastRef }) =>
+    [chosenRef, correctRef, contrastRef]), [[sns, sqs, "c:mensageria-e-eventos"], [sqs, sns, "c:mensageria-e-eventos"]]);
+});
+
+test("O3 aplica revisão confirmada mais nova e exclui conflito da mesma revisão", () => {
+  const first = item("first", a, day(3), { 1: ["b"] }, { syncVersion: 2 });
+  const second = item("second", b, day(2), { 1: ["c"] }, { syncVersion: 2 });
+  const corrected = { ...second, syncVersion: 3, answers: { 1: ["a"] } };
+  assert.equal(confusionAnalysis([first, second]).confusions.items.length, 1);
+  assert.deepEqual(confusionAnalysis([first, second, corrected]).confusions.items, []);
+  const conflict = { ...corrected, syncVersion: 2 };
+  const conflicted = confusionAnalysis([first, second, conflict]);
+  assert.equal(conflicted.totals.conflictingAttempts, 1);
+  assert.deepEqual(conflicted.confusions.items, []);
+});
+
+test("O3 separa cobertura da eventual taxa, do mapa indisponível e de histórico em carga", () => {
+  const attempts = [item("first", a, day(4), { 1: ["b"] }), item("second", b, day(2), { 1: ["c"] }),
+    item("correct", a, day(3), { 1: ["a"] }), item("third-choice", a, day(1), { 1: ["c"] })];
+  const result = confusionAnalysis(attempts).confusions;
+  assert.equal(result.items[0].occurrences, 2);
+  assert.deepEqual(result.coverage, { eligibleErrors: 3, mappedErrors: 2 });
+  assert.deepEqual(Object.keys(result.items[0]).sort(),
+    ["chosenRef", "correctRef", "occurrences", "distinctAttempts", "distinctQuestions", "latestAt", "contrastRef"].sort());
+  for (const [confusionMap, status] of [[undefined, "no-map"], [null, "unavailable"], [{ status: "loading" }, "loading"]]) {
+    assert.deepEqual(confusionAnalysis(attempts, { confusionMap }).confusions,
+      { status, coverage: { eligibleErrors: 3, mappedErrors: null }, items: [] });
+  }
+  const loading = { source: "confirmed", status: "loading", attempts };
+  assert.deepEqual(confusionAnalysis(attempts, { history: loading }).confusions,
+    { status: "loading", coverage: null, items: [] });
+});
+
+test("O3 não reaproveita mapa de outra certificação, associação contextual, empate conceitual ou correção divergente", () => {
+  const attempts = [item("first", a, day(3), { 1: ["b"] }), item("second", a, day(2), { 1: ["b"] })];
+  const sameConcept = { ...confusionMapV1, rows: [choiceRow(a, 1, { a: sqs, b: sqs })] };
+  for (const confusionMap of [sameConcept, { ...confusionMapV1, rows: [choiceRow(b, 1, { a: sqs, b: sns })] }]) {
+    assert.deepEqual(confusionAnalysis(attempts, { confusionMap }).confusions,
+      { status: "no-mapping", coverage: { eligibleErrors: 2, mappedErrors: 0 }, items: [] });
+  }
+  const foreignMap = { ...confusionMapV1, certificationId: "other-cert" };
+  assert.deepEqual(confusionAnalysis(attempts, { confusionMap: foreignMap }).confusions.items, []);
+  const outOfScope = readLearningAnalyticsHistory({ ownerId: "fixture-b", certificationId, models: new Map(),
+    sync: { ownerId: "fixture-a", certification: certificationId } });
+  assert.deepEqual(confusionAnalysis(attempts, { history: outOfScope }).confusions,
+    { status: "unavailable", coverage: null, items: [] });
+  const gradeMismatch = item("stale-grade", a, day(3), { 1: ["a"] },
+    { remoteResult: { total: 1, incorrect: 1, wrongIds: [1] } });
+  const result = confusionAnalysis([gradeMismatch]);
+  assert.equal(result.totals.errors, 1, "preserva a contagem do motor original");
+  assert.equal(result.confusions.coverage.eligibleErrors, 0);
+});
+
+test("O3 ordena por tentativas, ocorrência, recência e chave, devolvendo até três pares", () => {
+  const pairs = [[sns, sqs, 1], ["s:cloudwatch", "s:cloudtrail", 2], ["s:s3", "s:efs", 4],
+    ["s:rds", "s:dynamodb", 5], ["s:iam", "s:organizations", 6]];
+  const rows = pairs.map(([chosen, correct, questionId]) => choiceRow(a, questionId, { a: correct, b: chosen }));
+  rows.push(choiceRow(a, 7, { a: sqs, b: sns }), choiceRow(a, 8, { a: "s:cloudtrail", b: "s:cloudwatch" }));
+  const attempts = [
+    item("one", a, day(7), { 1: ["b"], 2: ["b"], 4: ["b"], 5: ["b"], 6: ["b"], 7: ["b"], 8: ["b"] }),
+    item("two", a, day(6), { 1: ["b"], 2: ["b"], 5: ["b"] }),
+    item("three", a, day(5), { 1: ["b"] }),
+    item("four", a, day(4), { 4: ["b"], 6: ["b"] }),
+  ];
+  const map = { ...confusionMapV1, rows };
+  assert.deepEqual(confusionAnalysis(attempts, { confusionMap: map }).confusions.items.map(({ chosenRef }) => chosenRef),
+    [sns, "s:cloudwatch", "s:iam"]);
+  const duplicate = { ...map, rows: [...rows, rows[0]] };
+  assert.equal(confusionAnalysis(attempts, { confusionMap: duplicate }).confusions.status, "unavailable");
+});

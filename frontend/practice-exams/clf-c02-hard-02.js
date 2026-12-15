@@ -340,7 +340,7 @@ const questions = [
       explanation: "Uma instância EC2 pode executar código de backup, mas acrescenta uma instância e um sistema operacional para gerenciar. A empresa pede um destino de execução sem servidor.", references: [refs["amazon-ec2-instances"]] },
     { id: "E", key: "aws-lambda", text: "AWS Lambda",
       explanation: "A função executa o código do backup sem gerenciamento de servidores. Ela pode servir de destino do agendador e seu tempo limite máximo configurável cobre a duração esperada.", references: [refs["invoke-lambda-with-eventbridge-scheduler"], refs["lambda-function-timeout"]] },
-  ], "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html", "O EventBridge Scheduler define o agendamento semanal e chama a função Lambda que contém o código de backup. Uma execução de cinco minutos cabe no limite configurável de quinze minutos do Lambda."),
+  ], "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html", "O EventBridge Scheduler define o agendamento semanal e chama a função Lambda que contém o código de backup. Uma execução de cinco minutos cabe no limite configurável de trinta minutos do Lambda."),
     concepts: ["EventBridge Scheduler","AWS Lambda","Agendamento recorrente","Serverless"] },
   { ...q(15, "2.4", "Uma empresa de redes sociais quer proteger sua aplicação web contra riscos comuns, como injeção de SQL e cross-site scripting. Qual dos serviços AWS a seguir pode atender a esse caso de uso?", "D", [
     { id: "A", key: "amazon-inspector", text: "Amazon Inspector",
