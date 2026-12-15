@@ -695,14 +695,14 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   await page.goBack();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
-  // Tarefa sem desafio: estado vazio com saída.
-  await filters.getByRole("link", { name: /^Tarefa 3\.1 \(0\)$/ }).click();
-  await page.getByText("Nenhum desafio publicado para este filtro ainda.").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 0);
-  assert.match(await count.textContent(), /^0 desafios neste filtro\./);
+  // Terceira onda: a tarefa 3.1 deixou de estar vazia e passou a ter um desafio (nenhuma das 19 tarefas está sem desafio).
+  await filters.getByRole("link", { name: /^Tarefa 3\.1 \(1\)$/ }).click();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 1);
+  assert.match(await count.textContent(), /^1 desafio neste filtro\./);
+  await page.locator(".aws-challenge-catalog-card h2", { hasText: "Implantação e operação na AWS" }).waitFor();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   assert.ok(overflow);
-  await page.getByRole("link", { name: "Ver todos os desafios" }).click();
+  await filters.getByRole("link", { name: new RegExp(`^Todos \\(${total}\\)`) }).click();
   await page.locator(".aws-challenge-catalog article").first().waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
   // Filtros inexistentes caem na página indisponível, sem desafio algum.
