@@ -52,6 +52,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-challenges/modules/audit-governance.js",
           "data/aws-challenges/modules/storage-choice.js",
           "data/aws-challenges/modules/support-resources.js",
+          "data/clf-confusion-choices.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
           "aws-comparisons/transfer-tools.js", "aws-comparisons/transfer-decisions.js",

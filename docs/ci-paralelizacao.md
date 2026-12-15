@@ -76,12 +76,10 @@ Em `DOCS_ONLY`, só o job `docs` roda, sem Node, Python de teste, Chromium, Play
 
 ## Prova no gate de deploy
 
-`.github/scripts/ci_approval.py` (versão da `main`, no workflow de deploy) aceita dois contratos exatos de jobs na
-mesma tentativa: o histórico, com quatro jobs, e o classificado. O contrato exigido vem do `ci.yml` do checkout
-testado (IDs dos jobs), nunca do formato dos resultados. Todo job listado, executado ou ignorado, precisa ter o
-`run_id` e a tentativa certificados e ter começado depois do início dela. Por isso um **Re-run failed jobs**, que
-lista jobs antigos, é recusado, e a recertificação usa **Re-run all jobs**. Um job ignorado pode ter o fim
-registrado um instante antes do início, como o GitHub reporta. No classificado:
+`.github/scripts/ci_approval.py` (versão da `main`, no workflow de deploy) aceita dois contratos exatos de jobs no
+run final: o histórico, com quatro jobs, e o classificado. O contrato exigido vem do `ci.yml` do checkout
+testado (IDs dos jobs), nunca do formato dos resultados. Decisão do Owner (missão de 14/12/2026, registrada na [#213](https://github.com/alric-corp/escola-da-nuvem-portal/issues/213#issuecomment-7705753584)): um rerun parcial legítimo (**Re-run failed jobs** ou **Re-run all jobs**) é aceito sem exigir que todos os jobs aprovados tenham rodado na mesma tentativa. Recusa-se resultado obsoleto, evidência de outro SHA e aprovação antiga que esconda falha posterior. O gate aceita um job reaproveitado só se: o run é o mais recente do head do PR, `completed` e `success`; o job é do mesmo run, terminou com success e consta, com o mesmo início e fim, numa tentativa anterior em que de fato executou, dentro da janela entre o início da tentativa 1 e o início da tentativa final (folga de relógio de 60 s) e sem execução posterior do mesmo job; os jobs executados e reaproveitados provam o mesmo checkout (SHA, PR, merge temporário com o head do PR como segundo pai e árvore final igual à testada); um agregador obrigatório só é reaproveitado se nenhum job de que ele depende rodou na tentativa final; a classificação rodou ou veio de tentativa com recibo idêntico. O resumo do passo do gate lista cada job reaproveitado e a tentativa de origem.
+Um job ignorado pode ter o fim registrado um instante antes do início, ou o fim antigo com início novo (run 49148722873), como o GitHub reporta. No classificado:
 
 - cada job executado precisa ter um único passo de checkout verificado com success, do mesmo SHA e do mesmo PR;
 - o passo `Recibo de classificação: modo=… candidato=… base=… arvore=…` precisa existir uma vez, com success, e

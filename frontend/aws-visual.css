@@ -646,7 +646,9 @@
 .aws-decisions-compare .aws-decision-options { display: grid; grid-template-columns: minmax(0, 1fr); }
 .aws-decision-choice { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 600; list-style: none; }
 .aws-decision-choice::-webkit-details-marker { display: none; }
-.aws-decision-choice > span:last-child { min-inline-size: 0; }
+/* O nome não encolhe abaixo da palavra mais longa. Só quebra dentro dela se ela não couber sozinha na linha, o que vale
+   também para nomes em português, sem lang="en". */
+.aws-decision-choice > span:last-child { overflow-wrap: break-word; }
 details[open] > .aws-decision-choice { border-color: var(--color-action); background: var(--color-surface-selected); }
 .aws-decisions-compare details > .aws-decision-feedback { margin-block-start: var(--space-2); }
 .aws-decision-feedback[data-result="also"] { border-color: var(--color-success); background: var(--success-bg); }

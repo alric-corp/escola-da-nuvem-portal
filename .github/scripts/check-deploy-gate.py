@@ -32,15 +32,23 @@ def load_event(env: dict):
         return {} if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else None
 
 
+def reused_lines(evidence):
+    """Rerun parcial aceito: lista cada job reaproveitado e a tentativa em que ele de fato executou."""
+    if not evidence.get("reused"):
+        return []
+    return [f"- CI com rerun parcial (run {evidence['ci_run']}): {len(evidence['reused'])} job(s) reaproveitado(s) de tentativa anterior do mesmo run"] \
+        + [f"  - {item}" for item in evidence["reused"]]
+
+
 def main(argv=None, env=None, get=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("repository", "environment"), required=True)
     args = parser.parse_args(argv)
     env = dict(os.environ if env is None else env)
     get = get or (lambda path: github_get(path, env))
+    evidence = {}
     if args.stage == "repository":
         event = load_event(env)
-        evidence = {}
         problems = repository_problems(env, get, event, evidence)
         (operation, source, expected), _ = run_parameters(env, event)
         note = ""
@@ -64,7 +72,7 @@ def main(argv=None, env=None, get=None):
     summary([f"### Gate ({args.stage}) aprovado",
              f"- evento: `{env.get('GITHUB_EVENT_NAME')}`; operação: `{operation}`; origem: `{source}`; commit: `{env.get('GITHUB_SHA')}`",
              f"- HEAD atual da main no GitHub confirmado igual ao commit desta execução",
-             f"- iniciador: `{env.get('GITHUB_ACTOR')}`"] + ([f"- {note}"] if note else []))
+             f"- iniciador: `{env.get('GITHUB_ACTOR')}`"] + ([f"- {note}"] if note else []) + reused_lines(evidence))
 
 
 if __name__ == "__main__":
