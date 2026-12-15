@@ -47,3 +47,5 @@ export function libraryCoverage(edition, tasks, scope, depth, review) {
     review,
   };
 }
+
+// Execução de teste do CI seletivo (#217), temporária.
