@@ -3,13 +3,16 @@
 Sem rede e sem AWS. Cobre a tabela modo -> jobs (só em ci_frontend_contract.py), o agregador, o gate que recalcula os jobs
 exigidos pela árvore e o passo `classify` do ci.yml executado de verdade num repositório Git temporário.
 """
-import copy
+import contextlib
+import io
+import json
 import os
 import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from release_fixtures import BASE_TREE, PR_BASE, TESTED_SHA, TREE_SHA, auto_env, tree_document  # isto ajusta o sys.path
 import ci_classify
@@ -208,6 +211,46 @@ class TargetedGateTests(unittest.TestCase):
         github = targeted_github(FRONT, [FLASH])
         github.documents["trees"][TREE_SHA] = {"truncated": True, "tree": []}
         self.assertTrue(self.problems(github))
+
+
+class BrowserShardsInTargetedTests(unittest.TestCase):
+    """Lacuna apontada na revisão do #247: `browser_shards.check()` precisa rodar no agregador sempre que o job do navegador é exigido."""
+
+    def run_main(self, needs, check):
+        env = {"AGGREGATOR": "node", "NEEDS": json.dumps(needs), "GITHUB_SHA": TESTED_SHA}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env), mock.patch.object(parallel.shards, "check", check) as patched, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = aggregate.main()
+        return code, patched.call_count, err.getvalue()
+
+    def test_distribution_error_refuses_targeted_with_browser_job(self):
+        code, calls, err = self.run_main(TargetedAggregatorTests.needs(FRONT), mock.Mock(return_value=["shard fora do manifesto"]))
+        self.assertEqual((code, calls), (1, 1))
+        self.assertIn("shard fora do manifesto", err)
+
+    def test_targeted_without_browser_job_does_not_need_the_distribution_check(self):
+        code, calls, _ = self.run_main(TargetedAggregatorTests.needs(("frontend-unit",)), mock.Mock(return_value=["x"]))
+        self.assertEqual((code, calls), (0, 0))
+
+    def test_full_ci_and_clean_targeted_still_check_and_pass(self):
+        for needs in (parallel.AggregatorTests.needs("FULL_CI"), TargetedAggregatorTests.needs(FRONT)):
+            code, calls, _ = self.run_main(needs, mock.Mock(return_value=[]))
+            self.assertEqual((code, calls), (0, 1))
+
+
+class ScheduledRegressionStaysFullTests(unittest.TestCase):
+    """Invariante: a regressão agendada (#221) roda todas as suítes e não depende da classificação nem dos modos seletivos."""
+
+    def test_scheduled_workflow_ignores_the_selective_modes(self):
+        text = (ROOT / ".github/workflows/regressao-integral.yml").read_text(encoding="utf-8")
+        for forbidden in ("TARGETED_CI", "classify", "--impact", "outputs.jobs", "ci_classify", "continue-on-error: true"):
+            self.assertNotIn(forbidden, text, forbidden)
+        for key in contract.HEAVY_KEYS:
+            block = re.search(rf"(?m)^  {re.escape(key)}:\n(?:(?!^  \S).*\n)*", text)
+            self.assertIsNotNone(block, f"a regressão agendada perdeu a suíte {key}")
+            self.assertNotIn("needs:", block[0], key)
+            self.assertNotRegex(block[0], r"(?m)^    if: (?!\$\{\{ !inputs\.simular_dominio \}\}$)", key)
 
 
 class ClassifyStepTests(unittest.TestCase):
