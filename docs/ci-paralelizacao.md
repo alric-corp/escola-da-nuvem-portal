@@ -3,6 +3,7 @@
 Este documento descreve a certificação dos PRs no workflow `CI` e a decisão de publicação do workflow `Deploy do frontend`.
 Os nomes dos jobs vêm de `.github/scripts/ci_frontend_contract.py`. O contrato é conferido por `tests/release-pipeline.mjs`,
 `tests/integration/test_ci_parallel_contract.py`, `tests/integration/test_ci_classifier.py` e `tests/integration/test_publication_need.py`.
+A regressão integral diária, fora do caminho dos PRs, está em [ci-regressao-agendada.md](ci-regressao-agendada.md).
 
 ## Os quatro checks obrigatórios
 
