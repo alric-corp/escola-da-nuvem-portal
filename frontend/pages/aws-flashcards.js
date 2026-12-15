@@ -22,6 +22,12 @@ const recallGuidance = {
   hard: "Lembrei parte do conceito ou precisei de bastante esforço e ainda tenho lacunas.",
   recalled: "Recuperei os critérios centrais de memória, antes de revelar.",
 };
+// Decisão do Owner (#118): única exceção de hifenização de apresentação nos títulos das respostas.
+const hyphenatedTitles = new Map([["recall-pilar-consumo-recursos", "Sustentabilidade"]]);
+const answerTitle = (card) => {
+  const term = hyphenatedTitles.get(card.id);
+  return term && card.answer.startsWith(term) ? `<span class="flashcard-hyphenate">${e(term)}</span>${e(card.answer.slice(term.length))}` : e(card.answer);
+};
 const localTimeNote = "(horário deste dispositivo)";
 let current;
 
@@ -334,7 +340,7 @@ function study(certification, ui) {
         <p class="flashcard-answer-label">Resposta</p>
         <div class="flashcard-answer-heading">
           ${serviceId ? awsIconTile("services", serviceId, { size: 32, eager: true }) : ""}
-          <h3 id="flashcard-response" tabindex="-1">${e(card.answer)}</h3>
+          <h3 id="flashcard-response" tabindex="-1">${answerTitle(card)}</h3>
         </div>
         <p>${e(card.explanation)}</p>
         <details class="flashcard-references"><summary>Conteúdos relacionados e fontes</summary>

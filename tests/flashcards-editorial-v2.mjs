@@ -10,10 +10,11 @@ const words = (text) => text.trim().split(/\s+/).length;
 const scenarios = deck.cards.filter(({ type }) => type === "cenario");
 
 test("o catálogo preserva IDs e versões editoriais da baseline", () => {
-  // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a mais os cartões do O5 (#188). Os cartões anteriores não mudam: tests/flashcards-coverage-o5.mjs compara cada um.
+  // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a mais o cartão obrigatório da comparação do O5 (#203) e os cartões do O5 (#188). Os cartões anteriores não mudam: tests/flashcards-coverage-o5.mjs compara cada um.
+  // Nenhum outro cartão novo, removido ou com versão alterada.
   const fingerprint = createHash("sha256").update(deck.cards.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex");
-  assert.equal(fingerprint, "818da30b053a629fbc3903f78a373df8cb3c5f2c9ea3857f168aa22c8a8ecfbb");
-  assert.equal(deck.cards.length, 246);
+  assert.equal(fingerprint, "2f9445948b93a2dbb80bf800a8c8703dacaca1543efcccf07951f7b008a384ef");
+  assert.equal(deck.cards.length, 247);
 });
 
 const strip = (name) => name.replace(/^(aws|amazon)\s+/iu, "");
@@ -175,7 +176,7 @@ test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", ()
 test("a cobertura por domínio documentada coincide com o baralho", () => {
   const doc = readFileSync(new URL("../docs/flashcards-clf-c02.md", import.meta.url), "utf8");
   const counts = Object.fromEntries(["1", "2", "3", "4"].map((domain) => [domain, deck.cards.filter((card) => card.domain === domain).length]));
-  assert.deepEqual(counts, { 1: 27, 2: 50, 3: 135, 4: 34 });
+  assert.deepEqual(counts, { 1: 28, 2: 50, 3: 135, 4: 34 });
   assert.match(doc, new RegExp(`\\*\\*${deck.cards.length} cartões\\*\\*`, "u"));
   for (const [name, domain] of [["Conceitos da nuvem", "1"], ["Segurança e conformidade", "2"], ["Tecnologia e serviços da nuvem", "3"], ["Cobrança, preços e suporte", "4"]])
     assert.match(doc, new RegExp(`\\| ${name} \\| ${counts[domain]} \\|`, "u"));

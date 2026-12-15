@@ -9,12 +9,12 @@ Na Biblioteca, **Pratique este conhecimento** lista os simulados disponíveis e 
 | Dificuldade | Simulados | Identidades de questão |
 | --- | ---: | ---: |
 | Fácil | 6 | 390 |
-| Intermediário | 2 | 130 |
+| Intermediário | 6 | 390 |
 | Difícil | 6 | 390 |
 | Muito difícil | 6 | 390 |
-| **Total** | **20** | **1.300** |
+| **Total** | **24** | **1.560** |
 
-A unidade de cobertura é **versão do banco + identificador da questão**. Os 1.300 registros correspondem a 1.298 textos distintos de enunciado ao normalizar caixa, espaços e Unicode. Enunciados repetidos preservam as questões, alternativas e versões originais.
+A unidade de cobertura é **versão do banco + identificador da questão**. Os 1.560 registros correspondem a 1.556 textos distintos de enunciado ao normalizar caixa, espaços e Unicode. Enunciados repetidos preservam as questões, alternativas e versões originais.
 
 Os vínculos apontam para serviços, fundamentos e comparações existentes. A relevância principal indica o conteúdo pedido pelo cenário e pelo gabarito. A relevância complementar contextualiza uma diferença técnica ou um uso associado. Nem toda questão necessita dos três tipos. A [matriz por questão](matriz-aprendizagem-clf-c02.tsv) registra os vínculos e explica quando algum recurso avaliado é estudado por um fundamento ou comparação, sem ficha dedicada.
 

@@ -192,6 +192,10 @@
   line-height: var(--leading-reading);
 }
 .flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+/* Decisão do Owner (#118): só "Sustentabilidade" pode ser hifenizada, e só na apresentação (o texto não ganha
+   caracteres). A marcação envolve apenas esse termo, então nomes de serviços ficam inteiros em qualquer navegador.
+   shortcut: lista fixa em aws-flashcards.js (hyphenatedTitles); ampliar só com nova decisão do Owner. */
+.flashcard-hyphenate { hyphens: auto; }
 .flashcard-references ul { padding-inline-start: 0; list-style: none; }
 .flashcard-ratings {
   min-inline-size: 0;
@@ -225,6 +229,9 @@
 @container flash-session (max-width: max(320px, 20rem)) {
   /* O limite acompanha a ampliação do texto para preservar a largura útil sem reduzir a fonte. */
   :is(.flashcard-surface, .flashcard-answer) { padding-inline: min(var(--space-1), 2cqi); }
+  /* Em largura mínima, a superfície e o fim da resposta cedem o preenchimento lateral ao título (+17 px a 320 px). */
+  .flashcard-surface { padding-inline: 0; }
+  .flashcard-answer { padding-inline-end: 0; }
 }
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
@@ -277,3 +284,10 @@
 }
 .flashcards-size[open], .flashcards-modes[open], .flashcards-metrics[open] { display: grid; gap: var(--space-2); }
 .flashcards-metrics dl { margin: 0; }
+
+/* #115 · Aviso aberto de "Ajustar o tamanho da sessão" a 320 px com texto a 200%: com a raiz em 32 px, o painel deixava
+   222 px úteis e palavras como "reaprendizagem" quebravam no meio. Em largura mínima, o painel cede preenchimento lateral
+   ao texto; o limite acompanha a ampliação (como no #160), sem reduzir a fonte nem mudar a fila. */
+@media (max-width: max(320px, 20rem)) {
+  .flashcards-panel { padding-inline: var(--space-1); }
+}

@@ -45,7 +45,7 @@ const browserStore = () => ({
 
 test("o catálogo cobre cada serviço, fundamento e comparação e a matriz vem da mesma fonte", () => {
   const deck = buildFlashcards();
-  const expected = { s: 111, f: 34, c: 29 };
+  const expected = { s: 111, f: 34, c: 30 };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((kind) => [
     kind, Object.keys(deck.references).filter((ref) => ref.startsWith(kind + ":")).length,
   ])), expected);
