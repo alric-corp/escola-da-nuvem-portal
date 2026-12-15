@@ -12,6 +12,8 @@ import { questionContent, withQuestionLocales } from "../frontend/practice-exams
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceOptions, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 
+import { createLearningIndex } from "../frontend/aws-learning.js";
+import { buildStudyJourney } from "../frontend/study-journey.js";
 import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
   importablePracticeAttempts, importPracticeData } from "../frontend/practice-sync.js";
 
@@ -1112,4 +1114,30 @@ test("resultado confirmado usa totais de domínio do backend e mantém os rótul
   assert.equal(result.correct, 1);
   assert.equal(result.domains.find(({ id }) => id === domainOfQuestion).percent, 100);
   assert.equal(result.domains[0].title, practiceDomains[0].title);
+});
+
+// D2 (Owner, 14/12/2026): os intermediários 03 a 06 do #210 voltam a todas as superfícies de aluno
+// (lista, Jornada, índice da Biblioteca), sem tirar os 20 simulados anteriores.
+test("intermediários 03 a 06 aparecem na lista, na Jornada e na Biblioteca", () => {
+  const returned = ["clf-c02-03-v1", "clf-c02-04-v1", "clf-c02-05-v1", "clf-c02-06-v1"];
+  const earlier = ["clf-c02-65-v1", "clf-c02-02-v1"];
+  for (const id of returned) {
+    const exam = practiceExams.find((candidate) => candidate.id === id);
+    assert.equal(exam?.available, true, id);
+    assert.equal(exam.questions.length, 65, id);
+    assert.equal(startPractice(freshPractice(id), { mode: "exam" }, now), true, `${id}: inicia`);
+  }
+  assert.deepEqual(practiceExamsFor("clf-c02", "intermediate").map(({ id }) => id), [...earlier, ...returned]);
+  const started = (id) => {
+    const model = freshPractice(id);
+    assert.equal(startPractice(model, { mode: "study", questionIds: [1], timeLimitMinutes: null, shuffle: false }, now), true);
+    return model;
+  };
+  const models = new Map([...earlier, ...returned].map((id) => [id, started(id)]));
+  const certification = practiceCertifications.find(({ id }) => id === "clf-c02");
+  const journey = buildStudyJourney({ certification, levels: practiceLevels, exams: practiceExams, models, now });
+  assert.deepEqual(journey.exams.active.map(({ examId }) => examId).sort(), [...earlier, ...returned].sort());
+  const index = createLearningIndex({ content: { "s:teste": ["Teste", "Resumo", "clf-c02/teste"] },
+    questions: Object.fromEntries([earlier[0], returned[0]].map((bank) => [bank, { 1: [["s:teste"], []] }])) });
+  assert.deepEqual(index.relatedExams("s:teste").map(({ exam }) => exam.id).sort(), [earlier[0], returned[0]].sort());
 });

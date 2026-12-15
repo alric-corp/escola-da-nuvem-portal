@@ -66,16 +66,38 @@ const curated = {
   "nat-internet-gateway/internet-gateway": ["gateway de internet"],
   "gateway-interface-endpoint/gateway-endpoint": ["tabela de rotas", "lista de prefixos", "prefix list"],
   "gateway-interface-endpoint/interface-endpoint": ["PrivateLink", "interface de rede", "ENI"],
+  "capacidade-propria-sob-demanda/capacidade-propria": ["on-premises", "data center próprio", "investimento antecipado", "CapEx"],
+  "capacidade-propria-sob-demanda/sob-demanda": ["nuvem", "pague pelo uso", "pay-as-you-go", "custo variável", "OpEx"],
+  "containers-na-aws/ecs": ["tarefa", "tarefas", "task definition", "service scheduler"],
+  "containers-na-aws/eks": ["Kubernetes", "Helm", "K8s", "pod", "pods"],
+  "containers-na-aws/fargate": ["serverless", "sem servidor"],
+  "containers-na-aws/ecr": ["registry", "repositório de imagens"],
+  "backup-e-recuperacao/backup": ["plano de backup", "backup plan", "cofre"],
+  "backup-e-recuperacao/elastic-disaster-recovery": ["recuperação de desastres", "failover", "replicação contínua"],
+  "ferramentas-de-custos/budgets": ["orçamento", "orçamentos"],
+  "ferramentas-de-custos/cost-explorer": ["previsão de custos"],
+  "ferramentas-de-custos/pricing-calculator": ["calculadora"],
+  "ferramentas-de-custos/cost-and-usage-reports": ["CUR", "Data Exports", "relatório de custo"],
+  "modelos-de-compra/on-demand": ["sob demanda"],
+  "modelos-de-compra/reserved-instances": ["reserva de instância", "instância reservada"],
+  "modelos-de-compra/spot": ["capacidade ociosa", "spot"],
+  "modelos-de-compra/savings-plans": ["plano de economia"],
+  "analytics-aws/athena": ["serverless", "consulta interativa"],
+  "analytics-aws/redshift": ["data warehouse", "armazém de dados"],
+  "analytics-aws/glue": ["ETL", "Data Catalog", "crawler"],
+  "analytics-aws/emr": ["Hadoop", "cluster gerenciado"],
 };
 
-// Fatias admitidas na #189: 1 (cinco grupos, 17 situações) e 2 · Redes (cinco grupos, 15 situações).
-test("as fatias admitidas têm dez grupos e 32 situações completas", () => {
+// Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações), o grupo novo do O5
+// (#188), que nasce com a prática (quatro situações), e 4 · infraestrutura (cinco grupos, 19 situações).
+test("as fatias admitidas têm dezesseis grupos e 55 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
-    "armazenamento-aws", "bancos-gerenciados", "computacao-elastica", "direct-connect-vpn", "gateway-interface-endpoint",
+    "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica",
+    "containers-na-aws", "direct-connect-vpn", "ferramentas-de-custos", "gateway-interface-endpoint", "modelos-de-compra",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
     "security-groups-network-acls", "shield-waf",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 32);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 55);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
@@ -142,11 +164,11 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 // Aceite global da fase 1 (#189): a lista dos grupos que ainda mostram "Cenários concretos" só diminui. A fase 1 fecha
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
 const pendingGroups = [
-  "analytics-aws", "backup-e-recuperacao", "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray", "containers-na-aws",
+  "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray",
   "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
-  "escala-vertical-e-horizontal", "estrategias-de-migracao", "ferramentas-de-custos",
+  "escala-vertical-e-horizontal", "estrategias-de-migracao",
   "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center", "kms-cloudhsm-secrets-manager",
-  "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico", "texto-fala-e-traducao",
+  "mensageria-e-eventos", "modelos-de-servico", "texto-fala-e-traducao",
 ];
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
   const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
