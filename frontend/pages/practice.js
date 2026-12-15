@@ -1,5 +1,6 @@
 import { state } from "../state.js";
-import { demo, e, heading, icon } from "../ui.js";
+import { demo, e, heading, icon, plural } from "../ui.js";
+import { domainReport } from "../practice-domain-report.js";
 import { practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { practiceBreadcrumbs, practiceCatalogPage, practiceLink, practicePreparationNote } from "../practice-catalog.js";
 import { practiceExamPath, practiceModePath } from "../practice-navigation.js";
@@ -386,6 +387,41 @@ function reviewQuestion(attempt, result, id, neighboring, learning) {
   </details>`;
 }
 
+const domainStates = {
+  not_evaluated: "Não avaliado: nenhuma questão deste domínio entrou nesta tentativa.",
+  insufficient_evidence: "Evidência insuficiente: poucas questões deste domínio para tirar conclusões.",
+  meets: "Atende ao critério de estudo do portal.",
+  needs_improvement: "Precisa melhorar segundo o critério de estudo do portal.",
+};
+// Seção «Desempenho por domínio»: peso oficial, distribuição real das questões e aproveitamento ficam em campos separados.
+export function domainReportSection(report, attempt, learning) {
+  const { overall } = report;
+  const rows = report.domains.map((domain) => {
+    const evaluated = domain.total > 0;
+    const wrong = domain.unanswered === null ? domain.incorrect : domain.incorrect - domain.unanswered;
+    const facts = [
+      ["Peso oficial no exame", `${domain.weight}%`],
+      ["Questões nesta tentativa", evaluated ? `${domain.total}${domain.share === null ? "" : ` (${domain.share}% da tentativa)`}` : "0"],
+      ...(evaluated ? [["Acertos", domain.correct], [domain.unanswered === null ? "Erros e sem resposta completa" : "Erros", wrong],
+        ...(domain.unanswered === null ? [] : [["Sem resposta completa", domain.unanswered]]), ["Aproveitamento no domínio", `${domain.percent}%`]] : []),
+    ];
+    const status = domainStates[domain.state];
+    return `<li class="practice-domain-report-item" data-domain-id="${e(domain.id)}" data-domain-state="${e(domain.state)}">
+      <h3>${e(domain.title)}</h3>
+      ${status ? `<p class="practice-domain-report-state">${status}</p>` : ""}
+      <dl class="practice-domain-report-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
+      ${evaluated ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}
+      <div class="practice-domain-report-study-mount" data-learning-domain="${e(domain.id)}">${evaluated ? learning?.renderDomainRecommendations(attempt, domain.id) || "" : ""}</div>
+    </li>`;
+  }).join("");
+  return `<section class="practice-section practice-domain-report" aria-labelledby="practice-breakdown-title">
+    <h2 id="practice-breakdown-title">Desempenho por domínio</h2>
+    <p class="practice-domain-report-overall">Aproveitamento geral: <strong>${overall.percent}%</strong> · ${e(plural(overall.correct, "acerto", "acertos"))} · ${e(plural(overall.incorrect, "erro ou questão sem resposta completa", "erros ou questões sem resposta completa"))}.</p>
+    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${report.criteria.classified ? ` Critério do portal: atende com ${report.criteria.meetsPercent}% ou mais, com pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio.` : ""}</p>
+    <ul class="practice-breakdown practice-domain-report-list">${rows}</ul>
+  </section>`;
+}
+
 function resultPage(ui, supplied, learning) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
   if (!attempt?.completedAt) return examPage(ui);
@@ -402,7 +438,7 @@ function resultPage(ui, supplied, learning) {
       <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
       <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     </section>
-    <section class="practice-section" aria-labelledby="practice-breakdown-title"><h2 id="practice-breakdown-title">Desempenho por domínio</h2><ul class="practice-breakdown">${result.domains.map((domain) => `<li><div><strong>${e(domain.title)}</strong><span>${domain.total ? `${domain.correct}/${domain.total} acertos · ${domain.percent}%` : "Sem questões nesta tentativa"}</span></div>${domain.total ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}</li>`).join("")}</ul></section>
+    ${domainReportSection(domainReport(result, certification, attempt), attempt, learning)}
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>

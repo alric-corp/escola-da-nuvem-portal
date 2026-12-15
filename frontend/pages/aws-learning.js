@@ -82,6 +82,26 @@ export function renderReviewPlan(attempt) {
   </section>`;
 }
 
+// Sem <li>: a seção do domínio já fica dentro de uma lista (.practice-breakdown) e itens aninhados contariam como domínios.
+function domainRows(items) {
+  return `<div class="learning-list" role="list">${items.map((item) => `<div role="listitem" class="practice-domain-report-rec">
+    ${studyLink(item)}
+    <p>${e(item.label)} · ${e(plural(item.count, "erro relacionado", "erros relacionados"))}</p>
+  </div>`).join("")}</div>`;
+}
+
+// Recomendações de estudo de um domínio: reaproveita reviewPlan sobre as questões do domínio, sem alterá-lo.
+export function renderDomainRecommendations(attempt, domainId) {
+  if (!attempt?.completedAt) return "";
+  const examId = attempt.examId;
+  const ids = attempt.questionIds.filter((id) => questionById(id, examId)?.domain === domainId);
+  const { incorrect, items } = learning.reviewPlan({ ...attempt, questionIds: ids });
+  if (!incorrect || !items.length) return "";
+  const refs = [...new Set([...learning.missedQuestions([{ ...attempt, questionIds: ids }]).values()].flat())];
+  return `<div class="learning-panel practice-domain-report-study"><h4>Para reforçar neste domínio</h4>${domainRows(items.slice(0, 2))}
+    ${renderPracticeFlashcards(practiceCertificationForExam(examId)?.id || "clf-c02", refs, "Revisar este domínio com Flashcards")}</div>`;
+}
+
 function practiceRows(rows) {
   return `<ul class="learning-list learning-reverse-list">${rows.map(({ exam, level, count }) => {
     const certification = practiceCertificationById(exam.certificationId);
@@ -120,6 +140,8 @@ export function hydrateLearning(root, attempt) {
     mount.innerHTML = renderQuestionLearning(attempt, Number(mount.dataset.learningQuestion));
   const plan = root.querySelector("[data-learning-plan]");
   if (plan) plan.innerHTML = renderReviewPlan(attempt);
+  for (const mount of root.querySelectorAll("[data-learning-domain]"))
+    mount.innerHTML = renderDomainRecommendations(attempt, mount.dataset.learningDomain);
   const reverse = root.querySelector("[data-learning-ref]");
   if (reverse) reverse.innerHTML = renderRelatedPractice(reverse.dataset.learningRef, reverse.dataset.practiceLayout);
 }
