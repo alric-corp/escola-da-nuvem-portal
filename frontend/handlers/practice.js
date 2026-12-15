@@ -12,7 +12,7 @@ import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, create
 
 let render = () => {};
 const certificationId = "clf-c02";
-const modeScreens = ["quick", "review", "certification"];
+const modeScreens = ["quick", "review", "certification", "guide"];
 const email = (me = state.me) => me?.email?.trim().toLowerCase() || "";
 const owner = () => state.me?.userId || email();
 const accountSync = () => state.me?.userId ? learningSession(state.me.userId) : null;
@@ -414,7 +414,8 @@ export function modeModel() {
   const { route, modeSettings: settings, screen } = ui;
   if (screen !== "setup" && !modeScreens.includes(screen)) return null;
   const history = practiceModeHistory(route.certification.id);
-  if (screen === "setup") return { history };
+  // O guia só precisa saber se há tentativa em andamento (guarda de avaliação ativa).
+  if (screen === "setup" || screen === "guide") return { history };
   const exams = practiceExamsFor(route.certification.id);
   ui.modeHistoryStatus = ui.sync?.status();
   if (screen === "quick") {

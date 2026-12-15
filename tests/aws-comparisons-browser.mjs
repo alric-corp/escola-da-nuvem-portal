@@ -43,7 +43,8 @@ const table = (page) => page.getByRole("table", { name: "Características dos pa
 const selected = (page) => page.locator("[data-aws-compare-participant]:checked")
   .evaluateAll((checkboxes) => checkboxes.map((item) => item.dataset.awsCompareParticipant));
 const breadcrumb = (page) => page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
-const studyNav = (page) => page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+// #164 fatia 2: as áreas da Biblioteca ficam só no menu contextual da barra lateral (gaveta no celular).
+const studyNav = (page) => page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
 const practiceUrl = (exam) => origin + prefix + "?" + new URLSearchParams({ demo: "1", simulados: practiceExamPath(exam) });
@@ -290,10 +291,10 @@ test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, 
   assert.equal(libraryPath(page), "clf-c02/fundamentos/elasticidade-e-resiliencia");
   await page.getByRole("region", { name: "Comparações relacionadas" }).getByRole("link", { name: "Scale up × Scale out" }).waitFor();
   assert.ok(await fits(page));
-  const areas = studyNav(page).getByText("Áreas", { exact: true });
+  // No celular, as áreas não ocupam a página: ficam na gaveta aberta pelo botão "Menu da Biblioteca" da barra inferior.
   assert.equal(await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).count(), 0);
-  await areas.press("Enter");
-  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).press("Enter");
+  await page.locator("#library-menu-toggle").press("Enter");
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Comparador", exact: true }).press("Enter");
   await waitForCatalog(page);
   assert.ok(await fits(page));
 });

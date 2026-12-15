@@ -1,6 +1,6 @@
 # Catálogo de Simulados AWS
 
-Em **Simulados AWS**, abra **AWS Certified Cloud Practitioner** para retomar uma tentativa ou escolher **Treino rápido**, **Revisar meus erros** e **Simulado completo**. O catálogo por dificuldade e banco continua acessível. **AWS Certified Cloud Practitioner** tem vinte simulados e 1.300 questões cadastradas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
+Em **Simulados AWS**, abra **AWS Certified Cloud Practitioner** para retomar uma tentativa ou escolher **Treino rápido**, **Revisar meus erros** e **Simulado completo**. O catálogo por dificuldade e banco continua acessível. **AWS Certified Cloud Practitioner** tem 24 simulados e 1.560 questões cadastradas em português e inglês. **AWS Certified AI Practitioner**, **AWS Certified Solutions Architect – Associate** e **AWS Certified Developer – Associate** aparecem como **Em breve**, inclusive quando se tenta acessar suas rotas diretamente.
 
 Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), [AI Practitioner AIF-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html), [Solutions Architect – Associate SAA-C03](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html), [Developer – Associate DVA-C03](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
@@ -16,6 +16,10 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 | Simulado 6 | `clf-c02-easy-06-v1` | 65 | 9 | 21 | 30 | 5 | Fácil |
 | Simulado 1 | `clf-c02-65-v1` | 65 | 13 | 21 | 22 | 9 | Intermediário |
 | Simulado 2 | `clf-c02-02-v1` | 65 | 14 | 20 | 22 | 9 | Intermediário |
+| Simulado 3 | `clf-c02-03-v1` | 65 | 10 | 20 | 21 | 14 | Intermediário |
+| Simulado 4 | `clf-c02-04-v1` | 65 | 11 | 20 | 23 | 11 | Intermediário |
+| Simulado 5 | `clf-c02-05-v1` | 65 | 12 | 19 | 27 | 7 | Intermediário |
+| Simulado 6 | `clf-c02-06-v1` | 65 | 12 | 19 | 16 | 18 | Intermediário |
 | Simulado 1 | `clf-c02-hard-01-v1` | 65 | 13 | 16 | 25 | 11 | Difícil |
 | Simulado 2 | `clf-c02-hard-02-v1` | 65 | 9 | 13 | 31 | 12 | Difícil |
 | Simulado 3 | `clf-c02-hard-03-v1` | 65 | 5 | 12 | 34 | 14 | Difícil |
@@ -28,14 +32,14 @@ Nomes e códigos conferidos em dezembro de 2026. [Cloud Practitioner CLF-C02](ht
 | Simulado 4 | `clf-c02-very-hard-04-v1` | 65 | 6 | 20 | 27 | 12 | Muito difícil |
 | Simulado 5 | `clf-c02-very-hard-05-v1` | 65 | 11 | 10 | 35 | 9 | Muito difícil |
 | Simulado 6 | `clf-c02-very-hard-06-v1` | 65 | 6 | 15 | 26 | 18 | Muito difícil |
-| Total | | 1300 | 189 | 320 | 560 | 231 | |
+| Total | | 1560 | 234 | 398 | 647 | 281 | |
 
-Os IDs das questões seguem a numeração de cada banco. Entre os bancos do nível **Intermediário**, o Simulado 1 foi fornecido em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
+Os IDs das questões seguem a numeração de cada banco. No nível **Intermediário**, os Simulados 1 e 3 a 6 foram fornecidos em português e o Simulado 2 foi traduzido do inglês. Há um enunciado repetido entre a questão 59 do primeiro e a questão 37 do segundo. Esses itens têm alternativas e gabaritos próprios. O inventário conta identidades distintas de banco e questão.
 
 As matrizes registram a ordem, os gabaritos, as traduções e as revisões técnicas.
 
 - **Fácil** tem seis simulados. [Simulado 1](simulado-clf-c02-facil-01.md) · [Simulado 2](simulado-clf-c02-facil-02.md) · [Simulado 3](simulado-clf-c02-facil-03.md) · [Simulado 4](simulado-clf-c02-facil-04.md) · [Simulado 5](simulado-clf-c02-facil-05.md) · [Simulado 6](simulado-clf-c02-facil-06.md)
-- **Intermediário** tem dois simulados.
+- **Intermediário** tem seis simulados. [Matriz do Simulado 3](simulado-clf-c02-intermediario-03.md) · [Matriz do Simulado 4](simulado-clf-c02-intermediario-04.md) · [Matriz do Simulado 5](simulado-clf-c02-intermediario-05.md) · [Matriz do Simulado 6](simulado-clf-c02-intermediario-06.md)
 - **Difícil** tem seis simulados. [Simulado 1](simulado-clf-c02-dificil-01.md) · [Simulado 2](simulado-clf-c02-dificil-02.md) · [Simulado 3](simulado-clf-c02-dificil-03.md) · [Simulado 4](simulado-clf-c02-dificil-04.md) · [Simulado 5](simulado-clf-c02-dificil-05.md) · [Simulado 6](simulado-clf-c02-dificil-06.md)
 - **Muito difícil** tem seis simulados. [Simulado 1](simulado-clf-c02-muito-dificil-01.md) · [Simulado 2](simulado-clf-c02-muito-dificil-02.md) · [Simulado 3](simulado-clf-c02-muito-dificil-03.md) · [Simulado 4](simulado-clf-c02-muito-dificil-04.md) · [Simulado 5](simulado-clf-c02-muito-dificil-05.md) · [Simulado 6](simulado-clf-c02-muito-dificil-06.md)
 
@@ -109,6 +113,10 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/clf-c02-01.js` | Metadados e 65 questões do Simulado 1. |
 | `frontend/practice-exams/clf-c02-02.js` | Metadados e 65 questões traduzidas do Simulado 2. |
 | `frontend/practice-exams/clf-c02-01-locales.js` e `clf-c02-02-locales.js` | Traduções e destaques associados aos IDs dos bancos existentes. |
+| `frontend/practice-exams/clf-c02-03.js` e `clf-c02-03-locales.js` | Simulado 3 da dificuldade Intermediário, com 65 questões e 271 alternativas comentadas nos dois idiomas. |
+| `frontend/practice-exams/clf-c02-04.js` e `clf-c02-04-locales.js` | Simulado 4 da dificuldade Intermediário, com 65 questões e 269 alternativas comentadas nos dois idiomas. |
+| `frontend/practice-exams/clf-c02-05.js` e `clf-c02-05-locales.js` | Simulado 5 da dificuldade Intermediário, com 65 questões e 266 alternativas comentadas nos dois idiomas. |
+| `frontend/practice-exams/clf-c02-06.js` e `clf-c02-06-locales.js` | Simulado 6 da dificuldade Intermediário, com 65 questões e 268 alternativas comentadas nos dois idiomas. |
 | `frontend/practice-exams/clf-c02-hard-01.js` e `clf-c02-hard-01-locales.js` | Simulado 1 da dificuldade Difícil, com conteúdo em português e inglês, dicas e explicação geral e por alternativa. |
 | `frontend/practice-exams/clf-c02-hard-02.js` e `clf-c02-hard-02-locales.js` | Simulado 2 da dificuldade Difícil, com conteúdo em português e inglês, dicas e explicação geral e por alternativa. |
 | `frontend/practice-exams/clf-c02-hard-03.js` e `clf-c02-hard-03-locales.js` | Simulado 3 da dificuldade Difícil, com 65 questões, 278 alternativas comentadas e referências por alternativa. |
@@ -130,7 +138,7 @@ No Simulado 2, além da tradução de todos os enunciados, alternativas e coment
 | `frontend/practice-exams/localization.js` | Validação de campos e destaques e seleção do idioma por questão. |
 | `frontend/practice-exams/question.js` | Formato atual e legado, normalização de URLs e validação de referências oficiais. |
 | `frontend/practice-exams/references.js` | Catálogo de títulos e URLs pertinentes às alternativas. |
-| `docs/simulados-referencias.json` | Registro das fontes dos dois simulados do nível Intermediário. |
+| `docs/simulados-referencias.json` | Registro das fontes dos Simulados 1 e 2 do nível Intermediário. |
 
 ### Cadastrar uma certificação
 
@@ -206,7 +214,7 @@ Uma tentativa nova começa em português brasileiro. O idioma escolhido acompanh
 
 ## Alternativas e referências: cadastro e compatibilidade
 
-As 130 questões do nível **Intermediário** e suas **542 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
+As 390 questões do nível **Intermediário** e suas **1.616 alternativas** têm explicação e referências específicas. Os objetos levam `id`, `key`, `text`, `explanation` e `references` juntos. `id` mantém as letras originais usadas pelas respostas já salvas; `key` é a identidade editorial estável da alternativa. Não recalcular a chave quando corrigir a redação nem renumerar IDs quando reordenar objetos. Hoje o motor embaralha perguntas, preservando a ordem das alternativas; os testes também reordenam alternativas para conferir a associação de todos os campos.
 
 ### Cobertura bilíngue
 
@@ -214,7 +222,11 @@ As 130 questões do nível **Intermediário** e suas **542 alternativas** têm e
 | --- | ---: | ---: | ---: | ---: |
 | Simulado 1 | 65/65 | 272/272 | 65/65 | 3 |
 | Simulado 2 | 65/65 | 270/270 | 65/65 | 10 |
-| **Total** | **130/130** | **542/542** | **130/130** | **13** |
+| Simulado 3 | 65/65 | 271/271 | 65/65 | 65 |
+| Simulado 4 | 65/65 | 269/269 | 65/65 | 65 |
+| Simulado 5 | 65/65 | 266/266 | 65/65 | 65 |
+| Simulado 6 | 65/65 | 268/268 | 65/65 | 65 |
+| **Total** | **390/390** | **1.616/1.616** | **390/390** | **273** |
 
 Antes da entrega de conteúdo bilíngue, os dois bancos anteriores somavam 130 questões em português e zero versões em inglês cadastradas, inclusive no Simulado 2, cujo material de origem era em inglês. A versão inglesa foi preparada a partir do banco em português atualmente publicado, que inclui a revisão editorial anterior. Foram incluídos 179 títulos de referência em inglês.
 

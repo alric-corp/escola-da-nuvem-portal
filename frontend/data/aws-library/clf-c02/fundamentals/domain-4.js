@@ -7,7 +7,7 @@ export const domain4Topics = [
     tasks: ["4.1"],
     explanation: [
       "O preço, a capacidade e o isolamento são dimensões diferentes. Sob demanda permite pagar conforme o uso sem compromisso de prazo. Spot aproveita capacidade ociosa com desconto em troca da possibilidade de interrupção. Uma reserva de capacidade atende à necessidade de iniciar instâncias compatíveis em determinada zona. Hardware dedicado atende a requisitos de isolamento ou licenciamento.",
-      "Reserved Instances oferecem um benefício de cobrança de um ou três anos para uso que corresponde aos atributos contratados. A RI regional abrange o uso elegível nas zonas da Região e pode oferecer flexibilidade de tamanho dentro da família para Linux/UNIX elegível com locação padrão. A RI zonal associa desconto e capacidade a uma zona, com menos flexibilidade. Entre as classes de oferta, as Convertible permitem trocas conforme as regras da AWS. As Standard admitem certas modificações, com regras mais restritas.",
+      "Reserved Instances oferecem um benefício de cobrança de um ou três anos para uso que corresponde aos atributos contratados. A RI regional abrange o uso elegível nas zonas da Região e pode oferecer flexibilidade de tamanho dentro da família para Linux/UNIX elegível com locação padrão. A RI zonal associa desconto e capacidade a uma zona, com menos flexibilidade. Entre as classes de oferta, as Convertible permitem trocas conforme as regras da AWS. As Standard não podem ser trocadas. Tanto as Standard quanto as Convertible admitem certas modificações de atributos.",
       "Savings Plans comprometem um valor por hora por um ou três anos. Compute Savings Plans cobrem uso elegível de EC2, Fargate e Lambda com flexibilidade de Região e configuração. EC2 Instance Savings Plans vinculam uma família EC2 a uma Região. Outros tipos de Savings Plans têm escopos próprios. Observe a cobertura do contrato e o consumo esperado antes de assumir o compromisso.",
     ],
     how: [
@@ -171,7 +171,7 @@ export const domain4Topics = [
     how: [
       "Para um problema de serviço, consulte o AWS Health Dashboard e reúna horário, Região, serviço e impacto.",
       "Abra ou acompanhe o caso no Support Center conforme o plano e a gravidade. Use os recursos de autoatendimento quando a dúvida for geral.",
-      "Para reduzir riscos, acompanhe verificações do Trusted Advisor e integre eventos do AWS Health à operação quando o plano oferecer a API.",
+      "Para reduzir riscos, acompanhe verificações do Trusted Advisor e integre eventos do AWS Health à operação. Todos os clientes recebem esses eventos pelo Amazon EventBridge, e o uso da API do AWS Health depende do plano de suporte.",
     ],
     example: "Uma empresa que precisa de acesso técnico direto seleciona Business Support+. Para cargas essenciais com necessidade de acompanhamento dedicado, compara Enterprise e Unified Operations. Sua operação consulta o AWS Health quando recebe um evento de manutenção e acompanha recomendações do Trusted Advisor para recursos ociosos.",
     visual: {
