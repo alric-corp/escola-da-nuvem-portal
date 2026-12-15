@@ -29,6 +29,10 @@ jobs:
   backend-tests:
     name: "Backend: testes completos"
     if: ${{ !inputs.simular_dominio }}
+    # Só leitura de Actions, para achar a última execução agendada verde (baseline do catálogo).
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     steps:
       # Histórico completo: a baseline da pipeline de release (1daab31) é extraída do Git nos testes.
@@ -54,8 +58,24 @@ jobs:
       - run: npm ci
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
+      # Diferença deliberada em relação ao ci.yml: no PR a baseline é a base do merge (HEAD^1); aqui seria só o commit anterior
+      # da main. Usa o head da última execução agendada verde, que cobre todos os commits desde então, e HEAD^1 como reserva
+      # (primeira execução, consulta indisponível ou commit ausente do histórico).
+      - id: baseline
+        name: Define a baseline do catálogo (última execução agendada verde, com HEAD^1 de reserva)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/regressao-integral.yml/runs?event=schedule&status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2> /dev/null || true)
+          if ! [[ "$base" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$base^{commit}" 2> /dev/null; then
+            base=$(git rev-parse HEAD^1)
+          fi
+          echo "Baseline do catálogo: $base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
       - name: Verifica a projeção dos bancos de simulados
-        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$(git rev-parse HEAD^1)"
+        env:
+          BASELINE: ${{ steps.baseline.outputs.base }}
+        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$BASELINE"
       - name: Testes do backend
         run: python -m unittest discover -s backend
       - name: Testes de integração (Moto, sem AWS real)

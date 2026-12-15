@@ -11,7 +11,7 @@ do caminho crítico dos PRs. Workflow: `.github/workflows/regressao-integral.yml
 | Check obrigatório | Não. O ruleset da `main` continua exigindo só os checks do `ci.yml`. O nome do workflow é outro. |
 | Gate de deploy | Não lê esta regressão. Ela não certifica nem bloqueia publicação. |
 | `ci.yml` | Não muda. |
-| Permissões | `contents: read` no workflow e nos jobs de suíte. Só o job `registro` tem também `actions: read` e `issues: write`. Sem segredos, sem OIDC, sem AWS. |
+| Permissões | `contents: read` no workflow e nos jobs de suíte. `actions: read` também em `backend-tests` (baseline do catálogo) e em `registro`, que ainda tem `issues: write`. Sem segredos, sem OIDC, sem AWS. |
 | Concorrência | Grupo próprio, sem cancelar a execução em andamento. |
 
 ## Suítes
@@ -19,7 +19,14 @@ do caminho crítico dos PRs. Workflow: `.github/workflows/regressao-integral.yml
 Os jobs `backend-tests`, `frontend-unit`, `frontend-browser` (3 shards), `frontend-release-mutations` (3 shards),
 `terraform-tests` e `bootstrap-tests` repetem runner, contêiner, matriz, passos e comandos do `ci.yml`, sem o
 classificador (sempre integral). `tests/integration/test_ci_regressao_agendada.py` compara os dois arquivos e falha se um
-comando divergir. Ao mudar um job do `ci.yml`, o mesmo ajuste vale aqui.
+comando divergir. O teste compara o job inteiro (passos com `with`, `env`, `working-directory`, runner, contêiner, matriz,
+timeout), menos `if`, `needs` e os nomes dos passos, e proíbe `continue-on-error` em qualquer ponto do workflow. Ao mudar um
+job do `ci.yml`, o mesmo ajuste vale aqui.
+
+Única diferença deliberada: a baseline da projeção dos simulados em `backend-tests`. No PR ela é `HEAD^1` (a base do merge).
+Na regressão, `HEAD^1` seria só o commit anterior da `main`; o passo `baseline` usa o head da última execução agendada
+verde, que cobre todos os commits desde então, e cai para `HEAD^1` na primeira execução, se a consulta falhar ou se o commit
+não estiver no histórico. O teste confere o passo e exige que o catálogo use a baseline calculada.
 
 ## Registro de falha
 
