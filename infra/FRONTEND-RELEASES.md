@@ -95,8 +95,9 @@ Não existe input para dispensar essa validação. Uma recusa produz zero chamad
 O automático (`push/main`) continua sem inputs de aprovação humana: aceita a evidência do CI
 `pull_request` do PR efetivamente integrado. O workflow do checkout testado define se o gate espera os quatro
 jobs do CI serial histórico ou o contrato classificado (ver [docs/ci-paralelizacao.md](../docs/ci-paralelizacao.md)).
-Cada job listado precisa ter sido executado na tentativa certificada. Após uma falha, use **Re-run all jobs**
-para nova certificação: **Re-run failed jobs** lista jobs de tentativas anteriores, e o gate os recusa.
+Cada job listado precisa ter sido executado na tentativa final ou ser reaproveitado de uma tentativa anterior do mesmo run
+com procedência provada (rerun parcial legítimo, regra em [docs/ci-pr-evidence.md](../docs/ci-pr-evidence.md)). Após uma falha,
+**Re-run failed jobs** e **Re-run all jobs** servem; resultado obsoleto ou de outro SHA é recusado.
 Cada checkout é explicitamente `github.sha` (merge temporário), verificado por `git rev-parse HEAD`;
 a API de jobs registra SHA e número do PR no nome desse passo. O gate cruza isso com o commit Git (pais base/head)
 e a árvore inteira do merge final. SHA da branch, merge temporário e merge final podem diferir.

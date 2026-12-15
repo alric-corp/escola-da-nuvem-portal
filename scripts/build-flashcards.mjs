@@ -9,6 +9,7 @@ import { practiceExams } from "../frontend/practice-content.js";
 import services from "../frontend/data/aws-flashcards/services.js";
 import concepts from "../frontend/data/aws-flashcards/concepts.js";
 import depth from "../frontend/data/aws-flashcards/depth.js";
+import coverage from "../frontend/data/aws-flashcards/coverage.js";
 
 export const reviewDate = "2026-12-04";
 const certification = awsLibraryCertifications.find(({ code }) => code === "CLF-C02");
@@ -31,7 +32,7 @@ const taskIds = new Set(fundamentalDomains.flatMap(({ tasks }) => tasks.map(({ i
 const practicePrompts = new Set(practiceExams.flatMap(({ questions }) => questions.map(({ prompt }) => normalize(prompt))));
 const domainIds = (coverage) => [...new Set(coverage.flatMap(({ tasks }) => tasks.map((task) => task.split(".")[0])))].sort();
 
-export function buildFlashcards(rows = [...services, ...concepts, ...depth], { requireCoverage = true } = {}) {
+export function buildFlashcards(rows = [...services, ...concepts, ...depth, ...coverage], { requireCoverage = true } = {}) {
   const content = new Map([
     ...certification.services.map(({ slug, name, category, aliases, officialLinks, studyVersion, coverage }) => [
       `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks, studyVersion, domains: domainIds(coverage) },
