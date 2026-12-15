@@ -59,4 +59,4 @@ O caso "tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, r
 `tests/aws-challenges-browser.mjs`, falhou de forma intermitente duas vezes: no run 47708905690 (tentativa 1) e no
 [run 47736429869](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/47736429869) (tentativa 1). Nos
 dois casos o PR não alterava o frontend, e a tentativa seguinte, com todos os jobs reexecutados, passou. A asserção
-não foi relaxada. A recertificação usa sempre **Re-run all jobs**, porque o gate recusa jobs de tentativas anteriores.
+não foi relaxada. A recertificação pode usar **Re-run all jobs** ou **Re-run failed jobs**: o gate aceita o rerun parcial legítimo e prova a procedência de cada job reaproveitado (ver [docs/ci-pr-evidence.md](ci-pr-evidence.md)).

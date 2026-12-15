@@ -114,6 +114,14 @@ jobs:
     needs: gate
     if: needs.gate.outputs.operation == 'prepare' || needs.gate.outputs.operation == 'publish' || needs.gate.outputs.operation == 'deploy'
     runs-on: ubuntu-24.04
+    # Chromium e dependências do sistema vêm da imagem oficial do Playwright, a mesma dos jobs de navegador do CI
+    # (versão do package-lock, digest fixado): o deploy não depende do apt. Usuário 1001 (pwuser, o uid do runner, dono do
+    # workspace) e as fontes do runner só leitura, como no CI.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
     timeout-minutes: 20
     environment: production
     env:

@@ -4,7 +4,7 @@ import {
   comparisons, comparisonsForReference, filterComparisons, getComparison, minSelected, maxSelected,
   selectedParticipants, toggleParticipant,
 } from "../aws-comparisons/index.js";
-import { transferDecisions } from "../aws-comparisons/transfer-decisions.js";
+import { comparisonPractice, transferDecisions } from "../aws-comparisons/transfer-decisions.js";
 import { awsIconTile, comparisonIcon } from "../aws-library-icons.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { comparisonBlueprints, comparisonGraph } from "../data/aws-library/diagrams/comparisons.js";
@@ -199,7 +199,7 @@ function selectionContent(group, active) {
         <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
         ${participantFlow(group, item)}
       </figure>`).join("")) : ""}
-    ${group.decisionScenarios ? "" : section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
+    ${group.decisionScenarios || group.practice ? "" : section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;
 }
 
@@ -243,7 +243,7 @@ function detail(certification, group, ids) {
   const ref = `c:${group.id}`;
   const links = [["compare-table", "Diferenças"], ...(hasInteractiveAnimations(ref) ? [["interactive", "Explore como funciona"]] : []),
     ["compare-choice", "Como escolher"],
-    ["compare-scenarios", "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
+    ["compare-scenarios", group.practice ? "Pratique a escolha" : "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
   if (Object.hasOwn(comparisonBlueprints, group.id)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
   const review = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(group.reviewedAt));
   return `${comparisonBreadcrumbs(certification, group.title)}
@@ -261,10 +261,11 @@ function detail(certification, group, ids) {
       ${sharing(group, active)}
       ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
-    ${group.decisionScenarios ? transferDecisions(group) : ""}
+    ${group.decisionScenarios ? transferDecisions(group) : group.practice ? comparisonPractice(group) : ""}
       ${renderInteractiveSection(ref)}
     ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph(group.decisionScenarios
       ? "A tabela e os fluxos seguem a seleção. A analogia e a prática cobrem as cinco ferramentas."
+      : group.practice ? "A tabela e os fluxos seguem a seleção. A analogia e a prática cobrem todos os participantes."
       : "A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}
       ${contextualReferences(group)}
