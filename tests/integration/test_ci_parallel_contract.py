@@ -227,9 +227,11 @@ class ClassifiedGateTests(unittest.TestCase):
             github.documents["final"]["tree"]["sha"] = "9" * 40
             self.assertIn("árvore integrada", " | ".join(pr_approval_problems(auto_env(), github)))
 
-    def test_reused_job_from_a_previous_attempt_is_refused(self):
+    def test_reused_job_without_a_matching_earlier_execution_is_refused(self):
         # Rerun parcial real (47708905690, tentativa 2): jobs não reexecutados vêm com run_attempt=2, mas começaram
-        # antes do início da tentativa. Só o horário revela o reaproveitamento.
+        # antes do início da tentativa. Pela decisão do Owner (#213) o reaproveitamento é aceito só com procedência:
+        # o job precisa constar, igual, numa tentativa anterior (test_ci_rerun_approval.py cobre o aceite). Aqui a
+        # tentativa 1 NÃO tem esse sucesso (o job falhou nela), então o horário antigo é só evidência obsoleta.
         for mode, name in (("FULL_CI", contract.BROWSER_JOBS[0]), ("FULL_CI", contract.FRONTEND), ("DOCS_ONLY", contract.DOCS_JOB),
                            ("DOCS_ONLY", contract.BACKEND_JOB)):
             with self.subTest(mode=mode, job=name):
@@ -239,7 +241,21 @@ class ClassifiedGateTests(unittest.TestCase):
                     job["run_attempt"] = 2
                 next(j for j in github.documents["jobs"]["jobs"] if j["name"] == name).update(
                     started_at="2026-12-06T22:14:56Z", completed_at="2026-12-06T22:19:26Z")
-                self.refused(github, "tentativa")
+                earlier = copy.deepcopy(github.documents["jobs"]["jobs"])
+                for job in earlier:
+                    job["run_attempt"] = 1
+                next(j for j in earlier if j["name"] == name)["conclusion"] = "failure"
+                github.documents["attempts"] = {1: {"header": {"id": 81, "run_attempt": 1, "run_started_at": "2026-12-06T22:14:54Z"},
+                                                    "jobs": {"total_count": len(earlier), "jobs": earlier}}}
+                self.refused(github, "execução correspondente")
+
+    def test_reuse_in_the_first_attempt_is_refused(self):
+        for mode in ("FULL_CI", "DOCS_ONLY"):
+            with self.subTest(mode=mode):
+                github = classified_github(mode)
+                next(j for j in github.documents["jobs"]["jobs"] if j["name"] == contract.BACKEND_JOB).update(
+                    started_at="2026-12-06T22:14:56Z", completed_at="2026-12-06T22:19:26Z")
+                self.refused(github, "tentativa 1")
 
     def test_job_of_another_run_or_attempt_or_without_clock_is_refused(self):
         for change in ({"run_id": 80}, {"run_attempt": 2}, {"started_at": None}, {"completed_at": "ontem"},

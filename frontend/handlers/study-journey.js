@@ -20,6 +20,13 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+// #191 (O3): mapa editorial por alternativa, carregado à parte. Falha vira "indisponível" na seção; nada é gravado.
+const confusionMap = { load: () => import("../data/clf-confusion-choices.js") };
+function confusionMapFor(certification) {
+  const map = confusionMap.module?.clfConfusionChoiceMap;
+  if (map) return map.certificationId === certification ? map : undefined;
+  return confusionMap.error ? null : { status: "loading" };
+}
 // #106: treino personalizado só em desenvolvimento/teste. O fixture exige host de loopback e ?adaptiveFixture=<cenário>.
 // O adapter real entra por registerAdapter() em adaptive-learning-v2.js (ponto de integração do #106).
 const adaptive = { load: () => import("../adaptive-learning-v2.js") };
@@ -84,7 +91,7 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics) {
+    else if (entry !== analytics && entry !== confusionMap) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -95,6 +102,7 @@ export function loadPanel() {
   load(reader);
   load(panel);
   load(analytics);
+  load(confusionMap);
   if (adaptiveFixture) load(adaptive);
 }
 
@@ -195,7 +203,8 @@ export function content() {
     practiceModes: true, synced: !!current.sync,
   });
   model.analytics = analyticsHistory
-    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now })
+    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now,
+      confusionMap: confusionMapFor(certificationId) })
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
   current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
@@ -212,6 +221,7 @@ export function content() {
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
+    contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     adaptive: Boolean(adaptiveFixture && adaptive.module),
   });
 }
