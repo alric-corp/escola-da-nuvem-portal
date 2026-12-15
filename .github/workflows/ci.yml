@@ -127,6 +127,8 @@ jobs:
   # (unitários e mutações de interface, shards de navegador e mutações da release) terminarem com success.
   # Cada parte repete o checkout verificado do mesmo SHA; o gate de deploy exige todas elas na mesma tentativa.
   # Os nomes e as quantidades de shards vêm de .github/scripts/ci_frontend_contract.py (conferido em tests/release-pipeline.mjs).
+  # Chromium e as dependências do sistema vêm da imagem oficial do Playwright, na versão do package-lock.json e fixada por
+  # digest (tests/release-pipeline.mjs confere): nenhum job executa apt nem baixa o navegador na preparação.
   # Temporário: as suítes de navegador medem layout com as fontes do sistema (DejaVu Sans no Linux), e a evidência verde
   # é do Ubuntu 24.04. O rótulo ubuntu-latest passa ao Ubuntu 26 a partir de 19/10/2026. Antes de voltar a ubuntu-latest,
   # validar e recalibrar estas suítes no Ubuntu 26.04 numa execução própria. Os outros jobs não medem layout.
@@ -134,8 +136,17 @@ jobs:
     name: "Frontend: unitários e mutações de interface"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 15
+    timeout-minutes: 35
     runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
     steps:
       - uses: actions/checkout@v7
         with:
@@ -148,19 +159,27 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      # A imagem do Playwright não traz Python; os scripts deste job usam só a biblioteca padrão.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
       - name: Verifica o bundle OpenAPI
         run: npm run openapi:check
       - name: Confere a distribuição dos shards de navegador
         run: python3 scripts/ci/browser_shards.py check
       - name: Testes de unidade (sem navegador)
         run: npm test
-      - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
-      - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
-      # Reutiliza npm ci e o Chromium acima; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
+      # Reutiliza npm ci e o Chromium da imagem; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
       - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
         run: python3 tests/contracts/stale_mutations.py
       - name: Mutações de lifecycle do Feedback e dos rascunhos (C7.5, sem AWS real)
@@ -170,8 +189,17 @@ jobs:
     name: "Frontend: navegador ${{ matrix.shard }}/3"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 25
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
     strategy:
       fail-fast: false
       matrix:
@@ -189,19 +217,22 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
-      - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
       # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
+      # Sem cache de pip: no contêiner o setup-python não consegue executar o pip do tool cache para achar o diretório do cache.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
       - name: Constrói o frontend
         run: npm run build --silent
       - name: Testes de navegador, shard ${{ matrix.shard }}/3
@@ -211,8 +242,17 @@ jobs:
     name: "Frontend: mutações da release ${{ matrix.shard }}/3"
     needs: classify
     if: needs.classify.outputs.mode == 'FULL_CI'
-    timeout-minutes: 25
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
     strategy:
       fail-fast: false
       matrix:
@@ -230,18 +270,21 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - name: Instala dependências do sistema para Chromium
-        timeout-minutes: 5
-        run: npx playwright install-deps chromium
-      - name: Baixa o Chromium do Playwright
-        timeout-minutes: 5
-        run: npx playwright install chromium
+      # Sem cache de pip: no contêiner o setup-python não consegue executar o pip do tool cache para achar o diretório do cache.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
       # Moto e Chromium locais, sem AWS real. Cada shard tem o próprio clone temporário; o checkout testado fica intacto.
       - name: Mutações da pipeline de release do frontend, shard ${{ matrix.shard }}/3
         run: python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3
