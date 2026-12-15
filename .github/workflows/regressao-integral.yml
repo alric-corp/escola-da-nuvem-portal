@@ -1,0 +1,348 @@
+name: Regressão integral agendada
+
+# CI/CD V3, F8 (#221). Rede de segurança dos modos parciais: roda TODAS as suítes do ci.yml na main, uma vez por dia, fora do
+# caminho crítico dos PRs. Não é check obrigatório (o ruleset exige só os quatro checks do ci.yml), não usa push,
+# pull_request nem workflow_run, e não é lido pelo gate de deploy (que só confere o ci.yml do PR).
+# Os jobs de suíte repetem os comandos do ci.yml; tests/integration/test_ci_regressao_agendada.py recusa divergência.
+# Falha: o job `registro` abre UMA issue por falha em aberto, com o domínio afetado, e comenta nas repetições.
+# workflow_dispatch com `simular_dominio` não executa as suítes: só prova o registro da falha, numa issue de simulação.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      simular_dominio:
+        description: "Vazio: regressão integral. Um de backend, frontend-unidade, frontend-navegador, frontend-release, terraform, bootstrap: simula a falha desse domínio, sem rodar as suítes, e registra na issue de simulação"
+        type: string
+        default: ""
+        required: false
+
+concurrency:
+  group: regressao-integral
+  cancel-in-progress: false
+
+# Os jobs de suíte só leem o repositório. Só o job `registro` recebe issues: write.
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: "Backend: testes completos"
+    if: ${{ !inputs.simular_dominio }}
+    runs-on: ubuntu-latest
+    steps:
+      # Histórico completo: a baseline da pipeline de release (1daab31) é extraída do Git nos testes.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Registra a versão do Python dos testes
+        run: python --version
+      - run: python -m pip install -r requirements-dev.txt
+      # O contrato Python reutiliza o parser YAML já instalado nos testes Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Verifica o bundle OpenAPI
+        run: npm run openapi:check
+      - name: Verifica a projeção dos bancos de simulados
+        run: node scripts/build-learning-exam-catalog.mjs --check --baseline "$(git rev-parse HEAD^1)"
+      - name: Testes do backend
+        run: python -m unittest discover -s backend
+      - name: Testes de integração (Moto, sem AWS real)
+        run: python -m unittest discover -s tests/integration
+      - name: Mutações do claim automático (Moto, sem AWS real)
+        run: python tests/contracts/claim_mutations.py
+      - name: Mutações da autorização manual (Moto, sem AWS real)
+        run: python tests/contracts/manual_recovery_mutations.py
+      # P-SC1: instala também o lock real no runner Linux, em venv novo e sem credenciais.
+      # Fica por último para preservar boto3/Moto das suítes anteriores no intérprete de testes.
+      - uses: ./.github/actions/setup-deploy-python
+      - name: Importa o runtime verificado do deploy
+        run: python3 -c 'import boto3, botocore, s3transfer; print("boto3", boto3.__version__)'
+
+  # O check obrigatório "Frontend (Node + Playwright)" é o agregador `node` no fim: só passa se TODAS as partes abaixo
+  # (unitários e mutações de interface, shards de navegador e mutações da release) terminarem com success.
+  # Cada parte repete o checkout verificado do mesmo SHA; o gate de deploy exige todas elas na mesma tentativa.
+  # Os nomes e as quantidades de shards vêm de .github/scripts/ci_frontend_contract.py (conferido em tests/release-pipeline.mjs).
+  # Chromium e as dependências do sistema vêm da imagem oficial do Playwright, na versão do package-lock.json e fixada por
+  # digest (tests/release-pipeline.mjs confere): nenhum job executa apt nem baixa o navegador na preparação.
+  # Temporário: as suítes de navegador medem layout com as fontes do sistema (DejaVu Sans no Linux), e a evidência verde
+  # é do Ubuntu 24.04. O rótulo ubuntu-latest passa ao Ubuntu 26 a partir de 19/10/2026. Antes de voltar a ubuntu-latest,
+  # validar e recalibrar estas suítes no Ubuntu 26.04 numa execução própria. Os outros jobs não medem layout.
+  frontend-unit:
+    name: "Frontend: unitários e mutações de interface"
+    if: ${{ !inputs.simular_dominio }}
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # A imagem do Playwright não traz Python; os scripts deste job usam só a biblioteca padrão.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
+      - name: Verifica o bundle OpenAPI
+        run: npm run openapi:check
+      - name: Confere a distribuição dos shards de navegador
+        run: python3 scripts/ci/browser_shards.py check
+      - name: Testes de unidade (sem navegador)
+        run: npm test
+      # Reutiliza npm ci e o Chromium da imagem; muta só cópias temporárias, sem AWS. Mutação sobrevivente sai com código != 0.
+      - name: Mutações das leituras assíncronas obsoletas (C7.4, sem AWS real)
+        run: python3 tests/contracts/stale_mutations.py
+      - name: Mutações de lifecycle do Feedback e dos rascunhos (C7.5, sem AWS real)
+        run: python3 tests/contracts/lifecycle_mutations.py
+
+  frontend-browser:
+    name: "Frontend: navegador ${{ matrix.shard }}/3"
+    if: ${{ !inputs.simular_dominio }}
+    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Histórico completo: tests/release-cache-browser.mjs prepara a baseline 1daab31 a partir do Git.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # Os contextos independentes de aprendizagem compartilham o backend Python em Moto.
+      # Sem cache de pip: no contêiner o setup-python não consegue executar o pip do tool cache para achar o diretório do cache.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
+      - name: Constrói o frontend
+        run: npm run build --silent
+      - name: Testes de navegador, shard ${{ matrix.shard }}/3
+        run: python3 scripts/ci/browser_shards.py run ${{ matrix.shard }}
+
+  frontend-release-mutations:
+    name: "Frontend: mutações da release ${{ matrix.shard }}/3"
+    if: ${{ !inputs.simular_dominio }}
+    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
+    # e o Chromium não roda como root. As fontes do runner entram só para leitura: a imagem não traz DejaVu, e sem ela o
+    # sans-serif cairia na WenQuanYi Zen Hei e mudaria as medidas das suítes visuais. Juntas, dão o conjunto de antes
+    # (fontes do runner mais as do install-deps), sem apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001
+      volumes:
+        - /usr/share/fonts:/usr/share/fonts/runner:ro
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Histórico completo: as mutações da release extraem a baseline 1daab31 do Git.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # Sem cache de pip: no contêiner o setup-python não consegue executar o pip do tool cache para achar o diretório do cache.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Registra o ambiente da imagem do Playwright
+        run: |
+          id
+          node --version
+          python3 --version
+          npx playwright --version
+          ls /ms-playwright
+          git cat-file -e 1daab314413e675cec9cf1d8b3be2aa8b5e1dc25
+          for family in system-ui sans-serif Arial serif monospace 'Liberation Mono'; do echo "$family -> $(fc-match "$family")"; done
+          fc-list : family | sort -u | sha256sum
+      # Moto e Chromium locais, sem AWS real. Cada shard tem o próprio clone temporário; o checkout testado fica intacto.
+      - name: Mutações da pipeline de release do frontend, shard ${{ matrix.shard }}/3
+        run: python tests/contracts/release_mutations.py --shard ${{ matrix.shard }}/3
+
+  terraform-tests:
+    name: "Terraform: testes completos"
+    if: ${{ !inputs.simular_dominio }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      # Node verifica as fontes no CI; o Terraform continua lendo apenas o YAML versionado.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - name: Verifica o bundle OpenAPI
+        run: npm run openapi:check
+        working-directory: .
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      # O pytest cria backend/.pytest_cache em execuções locais. O cache simulado prova que o pacote
+      # das Lambdas, montado pelo provider archive durante o terraform test, não o inclui.
+      - name: Simula o cache local do pytest
+        run: mkdir -p ../../backend/.pytest_cache/v/cache && echo '{}' > ../../backend/.pytest_cache/v/cache/lastfailed
+      - name: Testes (mock_provider, sem AWS real)
+        run: terraform test
+      - name: Valida e testa a raiz independente de aprendizagem (mocks, sem AWS real)
+        working-directory: infra/terraform-learning
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+          terraform test
+      - name: Mutações OpenAPI avaliadas pelo Terraform (mocks, sem AWS real)
+        run: python3 ../../tests/contracts/terraform_mutations.py
+      - name: Transições e mutações do alias manual (mocks, sem AWS real)
+        run: python3 ../../tests/contracts/manual_alias_transitions.py
+      - name: Verifica separação e conteúdo dos pacotes das Lambdas
+        run: |
+          identity=$(unzip -Z1 .build/identity.zip)
+          learning=$(unzip -Z1 ../terraform-learning/.build/learning.zip)
+          grep -qx 'portal.py' <<< "$identity"
+          for file in learning.py learning_attempts.py learning_exam_catalog.json learning_records.py learning_store.py learning_validation.py; do
+            grep -Fxq "$file" <<< "$learning"
+          done
+          if grep -Eq '^(test_)?learning' <<< "$identity" || grep -Eq '^(test_|portal\.py$)' <<< "$learning"; then
+            echo "Um pacote inclui arquivos de testes ou do outro domínio." >&2
+            exit 1
+          fi
+          # Varredura geral de artefatos proibidos (testes, caches, temporários, credenciais, config local).
+          python3 ../../tests/contracts/package_guard.py .build/identity.zip ../terraform-learning/.build/learning.zip
+      - name: Regressão do empacotamento com o provider archive real
+        env:
+          EQ_REQUIRE_TERRAFORM: "1"
+        run: python3 -m unittest discover -s ../../tests/integration -p test_lambda_package.py
+
+  bootstrap-tests:
+    name: "Bootstrap: testes completos"
+    if: ${{ !inputs.simular_dominio }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/cicd-bootstrap
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verifica checkout testado ${{ github.sha }} da regressão integral
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.15.8"
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - run: terraform test
+      - name: Mutações da trust e da policy (mocks, sem AWS real)
+        run: python3 ../../tests/contracts/bootstrap_mutations.py
+
+  registro:
+    name: "Regressão: registro, estabilidade e duração"
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    needs: [backend-tests, frontend-unit, frontend-browser, frontend-release-mutations, terraform-tests, bootstrap-tests]
+    # always(): o registro precisa rodar também quando uma suíte falha ou é cancelada.
+    if: ${{ always() }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Registra falha, estabilidade e duração
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          SIMULAR_DOMINIO: ${{ inputs.simular_dominio }}
+          REGISTRAR: ${{ github.ref == 'refs/heads/main' }}
+        run: python3 -B scripts/ci/regressao_relatorio.py
