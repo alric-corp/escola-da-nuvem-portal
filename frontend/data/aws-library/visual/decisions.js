@@ -178,8 +178,6 @@ export const decisionScenarios = {
       },
     ],
   },
-  // #108: a resposta depende de onde a criptografia acontece, de quem controla a chave e do que está sendo protegido
-  // (o canal ou o objeto gravado). SSE-C e DSSE-KMS aparecem marcados como aprofundamento.
   // Um cenário por pilar, com as opções que mais se confundem com a resposta. Os rótulos ficam em inglês, como na
   // documentação original, porque o renderizador dos cenários marca todo rótulo com lang="en".
   "well-architected": {
@@ -195,7 +193,7 @@ export const decisionScenarios = {
         id: "publicacao-manual",
         situation: "A equipe de um portal copia cada atualização à mão para os servidores. Em dois lançamentos, uma etapa foi esquecida e ninguém registrou o que houve. Ela quer publicar por um processo automatizado, em mudanças pequenas e reversíveis, e revisar cada incidente.",
         options: ["reliability", "operational", "performance"], answer: "operational",
-        explanation: "A recomendação muda como a equipe publica, observa e aprende com cada incidente.",
+        explanation: "Excelência operacional: a recomendação muda como a equipe publica, observa e aprende com cada incidente.",
         others: {
           reliability: "Confiabilidade também pede mudanças automatizadas, mas trata de a carga continuar correta e se recuperar de falhas. O problema aqui é o processo manual de publicação.",
           performance: "A forma de publicar não muda o tempo de resposta do portal.",
@@ -205,7 +203,7 @@ export const decisionScenarios = {
         id: "acesso-aos-dados",
         situation: "Todos usam a mesma credencial de administrador, e ninguém sabe quem leu os dados dos alunos no último mês. A recomendação é dar a cada pessoa só as permissões de que precisa, criptografar os dados e registrar cada acesso.",
         options: ["security", "operational", "reliability"], answer: "security",
-        explanation: "Permissões mínimas, criptografia e registro de acessos protegem dados, sistemas e identidades.",
+        explanation: "Segurança: permissões mínimas, criptografia e registro de acessos protegem dados, sistemas e identidades.",
         others: {
           operational: "Os registros também ajudam a operar, mas aqui servem para rastrear quem acessou os dados e limitar permissões.",
           reliability: "As medidas não mantêm a carga no ar quando algo falha. Elas controlam quem acessa os dados.",
@@ -215,7 +213,7 @@ export const decisionScenarios = {
         id: "servidor-unico",
         situation: "O portal de matrículas roda em um único servidor, em uma só zona de disponibilidade. Se ele falhar, as matrículas param. A equipe quer manter uma cópia em outra zona, com troca automática, e testar a recuperação.",
         options: ["performance", "operational", "reliability"], answer: "reliability",
-        explanation: "Redundância em outra zona, recuperação automática e testes mantêm a função correta quando algo falha.",
+        explanation: "Confiabilidade: redundância em outra zona, recuperação automática e testes mantêm a função correta quando algo falha.",
         others: {
           performance: "A cópia em outra zona não deixa as consultas mais rápidas. Ela mantém a carga funcionando quando algo falha.",
           operational: "Testar a recuperação também faz parte da rotina, mas o objetivo é continuar registrando matrículas quando o servidor ou a zona falhar.",
@@ -225,17 +223,17 @@ export const decisionScenarios = {
         id: "videos-lentos",
         situation: "Alunos de outro continente esperam vários segundos para abrir os vídeos, que saem de uma única Região. O portal não cai: só responde devagar. A equipe quer servir os vídeos de locais próximos de quem os acessa.",
         options: ["cost", "performance", "reliability"], answer: "performance",
-        explanation: "Reduzir a latência para quem está longe é usar os recursos de forma eficiente para o requisito de resposta.",
+        explanation: "Eficiência de desempenho: reduzir a latência para quem está longe é usar os recursos de forma eficiente para o requisito de resposta.",
         others: {
           cost: "A recomendação nasceu da espera dos alunos, não do valor da fatura.",
-          reliability: "O portal continua no ar. Lentidão não é falha, e confiabilidade trata de falhas e recuperação.",
+          reliability: "O portal continua no ar. Aqui a lentidão não derruba o portal, e confiabilidade trata de falhas e recuperação.",
         },
       },
       {
         id: "fatura-crescente",
         situation: "A fatura mensal cresce e ninguém sabe quanto cada equipe gasta. A diretoria quer entregar o mesmo resultado pelo menor preço. A recomendação é marcar os recursos por equipe, acompanhar o custo por matrícula e definir um orçamento com alertas.",
         options: ["sustainability", "operational", "cost"], answer: "cost",
-        explanation: "Atribuir gastos, medir o custo por resultado e acompanhar o orçamento buscam valor de negócio pelo menor preço.",
+        explanation: "Otimização de custos: atribuir gastos, medir o custo por resultado e acompanhar o orçamento buscam valor de negócio pelo menor preço.",
         others: {
           sustainability: "Medir por resultado também aparece em sustentabilidade, mas lá a medida é de energia e recursos. Aqui a medida é dinheiro.",
           operational: "Alertas e métricas também ajudam a operar, mas aqui medem gasto.",
@@ -245,7 +243,7 @@ export const decisionScenarios = {
         id: "meta-ambiental",
         situation: "A escola assumiu a meta de reduzir o impacto ambiental de cada matrícula processada. Os servidores usam cerca de 10% da capacidade. A equipe vai desligar o que fica ocioso e medir a energia e os recursos usados por matrícula.",
         options: ["cost", "sustainability", "performance"], answer: "sustainability",
-        explanation: "A meta declarada é ambiental: usar menos energia e recursos para o mesmo trabalho.",
+        explanation: "Sustentabilidade: a meta declarada é ambiental, ou seja, usar menos energia e recursos para o mesmo trabalho.",
         others: {
           cost: "Eliminar sobras também reduz a fatura, mas a meta declarada é ambiental, não financeira.",
           performance: "Ajustar o tamanho dos recursos também aparece em eficiência de desempenho. O uso baixo, porém, não diz nada sobre o tempo de resposta, e a meta é usar menos energia e recursos.",
@@ -253,6 +251,8 @@ export const decisionScenarios = {
       },
     ],
   },
+  // #108: a resposta depende de onde a criptografia acontece, de quem controla a chave e do que está sendo protegido
+  // (o canal ou o objeto gravado). SSE-C e DSSE-KMS aparecem marcados como aprofundamento.
   criptografia: {
     title: "Pratique a escolha",
     intro: "Escolha uma opção em cada cenário e depois verifique. A explicação só aparece depois da sua tentativa.",

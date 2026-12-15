@@ -720,3 +720,27 @@ test("#96: o atalho do desafio usa challengeForReference e o fundamento mantém 
   for (const { url } of topic.references) assert.ok(html.includes(url), url);
   for (const row of topic.visual.rows) for (const cell of row) assert.ok(html.includes(cell), cell);
 });
+
+// #96 corretivo da revisão do #255 (F1, F2, F3 e F6). Asserções novas, acrescentadas ao fim do arquivo.
+test("#96 corretivo: resposta fixada por cenário, explicação com o pilar em português, pictogramas do catálogo e data própria", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { pictogramNames } = await import("../frontend/aws-visual-pictograms.js");
+  const practice = decisionScenarios["well-architected"];
+  const { pillars } = conceptVisuals["well-architected"];
+  // F2: a resposta de cada cenário, pelo id. Trocar as respostas de dois cenários mantém o conjunto, mas não passa aqui.
+  assert.deepEqual(Object.fromEntries(practice.items.map(({ id, answer }) => [id, answer])), {
+    "publicacao-manual": "operational", "acesso-aos-dados": "security", "servidor-unico": "reliability",
+    "videos-lentos": "performance", "fatura-crescente": "cost", "meta-ambiental": "sustainability",
+  });
+  // F1: o retorno diz "A resposta é Reliability." em inglês; a explicação começa pelo nome do mesmo pilar em português.
+  const portuguese = Object.fromEntries(pillars.map(({ name, english }) => [english, name]));
+  for (const { id, answer, explanation } of practice.items)
+    assert.ok(explanation.startsWith(`${portuguese[practice.labels[answer]]}: `), `${id}: ${explanation}`);
+  // F3: um nome inexistente gera um SVG vazio, sem erro. Cada pilar precisa de um desenho do catálogo de pictogramas.
+  for (const { id, pictogram: name } of pillars) assert.ok(pictogramNames.includes(name), `${id}: ${name}`);
+  // F6: a data da conferência das referências do item, no lugar da data geral do guia.
+  const topic = fundamentals.find(({ id }) => id === "well-architected");
+  assert.equal(topic.reviewedAt, "2026-12-15");
+  assert.match(fundamentalsPage(certification, "well-architected", { query: "", domain: "" }),
+    /Revisado em <time datetime="2026-12-15">15\/12\/2026<\/time>/);
+});

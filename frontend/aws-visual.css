@@ -645,7 +645,9 @@
 .aws-wa-pairs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin: 0; }
 .aws-wa-pairs dl > div { padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
 .aws-wa-pairs dt { color: var(--color-text); font-size: var(--type-compact); }
-/* Bloco estreito (celular ou texto ampliado): um pilar por linha, com o ícone ao lado do nome. */
+/* Contêiner de até 34rem (celular a 390 px): dois blocos por linha, com o nome abaixo do ícone, como no desktop.
+   Até 22rem (320 px com texto a 200%): um bloco por linha. O nome fica ao lado do ícone quando cabe; quando não cabe,
+   desce inteiro para baixo dele, como em cinco dos seis pilares nessa medida. */
 @container (max-width: 34rem) {
   .aws-wa-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

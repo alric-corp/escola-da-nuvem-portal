@@ -186,6 +186,8 @@ export const domain1Topics = [
       { label: "Cloud Workloads: os seis pilares e o que cada um cobre", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html" },
       { label: "Guia do AWS Well-Architected Tool", url: "https://docs.aws.amazon.com/wellarchitected/latest/userguide/tool.html" },
     ],
+    // Referências conferidas na documentação atual da AWS em 15/12/2026 (#96).
+    reviewedAt: "2026-12-15",
   },
   {
     id: "aws-caf",
