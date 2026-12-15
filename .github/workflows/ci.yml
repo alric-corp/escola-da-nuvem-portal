@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, test/217-base2]
     types: [opened, synchronize, reopened]
 
 concurrency:

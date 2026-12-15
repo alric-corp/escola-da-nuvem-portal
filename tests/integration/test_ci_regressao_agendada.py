@@ -142,7 +142,7 @@ def workflow_violations(text, ci_text, ruleset_text):
     for job_name in [doc["name"], registro.get("name", "?")]:
         if job_name in ruleset:
             problems.append(f"{job_name} não pode ser check obrigatório")
-    if triggers(ci) != {"pull_request": {"branches": ["main"], "types": ["opened", "synchronize", "reopened"]}}:
+    if triggers(ci) != {"pull_request": {"branches": ["main", "test/217-base2"], "types": ["opened", "synchronize", "reopened"]}}:
         problems.append("o ci.yml dos PRs mudou de gatilho")
     return problems
 

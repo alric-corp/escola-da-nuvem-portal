@@ -53,7 +53,7 @@ const SCRIPTS = readdirSync(new URL("../.github/scripts/", import.meta.url), { w
 test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprovação humana", () => {
   const ci = yaml(".github/workflows/ci.yml");
   const ruleset = JSON.parse(read(".github/rulesets/main.json"));
-  assert.deepEqual(ci.on, { pull_request: { branches: ["main"], types: ["opened", "synchronize", "reopened"] } });
+  assert.deepEqual(ci.on, { pull_request: { branches: ["main", "test/217-base2"], types: ["opened", "synchronize", "reopened"] } });
   assert.deepEqual(ci.concurrency, { group: "ci-pr-${{ github.event.pull_request.number }}", "cancel-in-progress": true });
   assert.deepEqual(ci.permissions, { contents: "read" });
   assert.equal(ruleset.enforcement, "active");
