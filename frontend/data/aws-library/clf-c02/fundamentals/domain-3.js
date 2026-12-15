@@ -93,8 +93,8 @@ export const domain3Topics = [
     services: ["backup", "elastic-disaster-recovery", "route-53", "rds", "aurora", "s3"],
     related: ["infraestrutura-global", "elasticidade-e-resiliencia", "bancos-e-cache", "tipos-de-armazenamento"],
     references: [
-      { label: "Planejamento de recuperação de desastres", url: "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html" },
-      { label: "Definição de RTO e RPO", url: "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_objective_defined_recovery.html" },
+      { label: "Planejamento de recuperação de desastres", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html" },
+      { label: "Definição de RTO e RPO", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html" },
       { label: "AWS Elastic Disaster Recovery", url: "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html" },
     ],
   },
@@ -204,7 +204,7 @@ export const domain3Topics = [
     tasks: ["3.6"],
     explanation: [
       "Blocos funcionam como um disco que o sistema operacional pode formatar. Arquivos oferecem uma hierarquia de diretórios acessada por um protocolo de arquivos. Objetos são endereçados por uma chave em um bucket e acessados por API.",
-      "O EBS oferece volumes de bloco persistentes. Instance Store usa discos conectados ao host físico da instância. É útil para dados temporários ou recriáveis. Os dados podem sobreviver a uma reinicialização normal, mas são perdidos ao parar, hibernar ou terminar a instância ou se o disco do host falhar.",
+      "O EBS oferece volumes de bloco persistentes. Instance Store usa discos conectados ao host físico da instância. É útil para dados temporários ou recriáveis. Os dados persistem em uma reinicialização, mas não persistem ao parar, hibernar ou terminar a instância ou se o disco do host falhar.",
       "Storage Gateway conecta sistemas locais a armazenamento na AWS e pode manter cache perto das aplicações. AWS Backup centraliza políticas de cópia e recuperação para recursos compatíveis.",
     ],
     how: [
@@ -295,7 +295,7 @@ export const domain3Topics = [
       "A aplicação usa o caminho interno até o banco, se os controles de rede permitirem.",
       "As conexões para fora iniciadas pela aplicação seguem a rota de saída configurada. O NAT não recebe as requisições iniciais dos visitantes.",
     ] },
-    comparisons: ["A tabela de rotas dá um caminho ao tráfego. Security Groups e Network ACLs aplicam regras de permissão nesse caminho.", "Internet Gateway conecta a VPC à internet. NAT Gateway público permite saída IPv4 iniciada por recursos privados e o retorno correspondente."],
+    comparisons: ["A tabela de rotas dá um caminho ao tráfego. Security Groups só têm regras de permissão. Network ACLs têm regras de permissão e de negação.", "Internet Gateway conecta a VPC à internet. NAT Gateway público permite saída IPv4 iniciada por recursos privados e o retorno correspondente."],
     keywords: ["CIDR", "Route Table", "sub-rede pública", "sub-rede privada", "Internet Gateway", "NAT Gateway", "VPC"],
     aliases: ["route tables", "public subnet", "private subnet", "roteamento VPC", "saída IPv4"],
     pitfalls: ["A existência de uma rota pública na VPC não torna todas as sub-redes públicas. Verifique a associação de cada tabela.", "NAT público não habilita acesso de entrada iniciado na internet a uma instância privada."],
@@ -349,7 +349,7 @@ export const domain3Topics = [
     how: [
       "Decida se o problema é escolher o destino de um nome, acessar privadamente um serviço, interligar VPCs ou conectar um local externo à AWS.",
       "Para conectividade entre instalações, compare túnel IPsec Site-to-Site VPN, normalmente pela internet, com conexão dedicada Direct Connect. Verifique redundância, latência e requisitos de criptografia. Client VPN atende o usuário remoto individual.",
-      "Se publicar destinos alternativos por DNS, defina regras de saúde e considere o tempo de cache nas mudanças.",
+      "Se publicar destinos alternativos por DNS, defina verificações de integridade e considere o tempo de cache nas mudanças.",
     ],
     example: "Um aplicativo resolve seu portal público pelo Route 53. Da VPC, acessa S3 por um gateway endpoint. A empresa usa uma VPN criptografada entre sua sede e o ambiente AWS, sem expor os recursos privados à internet.",
     visual: { type: "table", caption: "Escolha pela fronteira da conexão", headers: ["Necessidade", "Opção"], rows: [

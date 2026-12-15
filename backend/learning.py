@@ -12,6 +12,10 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from learning_prescriptions import (
+    READ_ONLY_KINDS, RECORD_ID as PRESCRIPTION_ID, PrescriptionStore,
+    admin_claim, parse_command,
+)
 from learning_records import ACTIONS, valid_id, validate
 from learning_store import LearningStore
 from learning_validation import LearningError, fields, integer, require, token
@@ -66,7 +70,7 @@ def reject_constant(_):
     raise ValueError("invalid JSON constant")
 
 
-def command_from(event):
+def payload_from(event):
     raw = event.get("body")
     require(isinstance(raw, str), "invalid_json")
     try:
@@ -76,9 +80,13 @@ def command_from(event):
         payload = base64.b64decode(raw, validate=True) if event.get("isBase64Encoded") else raw.encode("utf-8")
         if len(payload) > MAX_PAYLOAD:
             raise LearningError(413, "payload_too_large")
-        command = json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
+        return json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
     except (ValueError, UnicodeError, binascii.Error, RecursionError):
         raise LearningError(400, "invalid_json") from None
+
+
+def command_from(event):
+    command = payload_from(event)
     fields(command, ("kind", "id", "action", "operationId", "expectedVersion", "data"))
     kind, action, record_id = (command[key] for key in ("kind", "action", "id"))
     require(isinstance(kind, str) and kind in ACTIONS, "invalid_kind")
@@ -99,7 +107,10 @@ def read_progress(event, store):
     params = event.get("queryStringParameters") or {}
     fields(params, ("kind",), ("id", "limit", "cursor"))
     kind = params["kind"]
-    require(isinstance(kind, str) and kind in ACTIONS, "invalid_kind")
+    require(isinstance(kind, str) and (kind in ACTIONS or kind in READ_ONLY_KINDS), "invalid_kind")
+    if kind in READ_ONLY_KINDS:
+        # Single fixed record only: no listing, no pagination, no other ids.
+        require(set(params) == {"kind", "id"} and params["id"] == PRESCRIPTION_ID, "invalid_id")
     if "id" in params:
         require(valid_id(kind, params["id"]), "invalid_id")
         require("limit" not in params and "cursor" not in params, "invalid_pagination")
@@ -124,12 +135,25 @@ def write_progress(event, store):
     return store.mutate(command_from(event), clock_ms, generation)
 
 
+def write_prescription(event, store):
+    claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    if not admin_claim(claims):
+        raise LearningError(403, "forbidden")
+    require(not event.get("queryStringParameters"), "invalid_data")
+    command = parse_command(payload_from(event))
+    if command["studentSub"] == claims["sub"]:
+        raise LearningError(403, "self_prescription_denied")
+    return PrescriptionStore(store.client, store.table, claims["sub"]).write(command, clock_ms)
+
+
 def handler(event, context):
     route = event.get("routeKey")
     if route == "GET /learning/clf-c02/progress":
         operation = read_progress
     elif route == "POST /learning/clf-c02/progress":
         operation = write_progress
+    elif route == "POST /learning/clf-c02/prescriptions":
+        operation = write_prescription
     else:
         return response(404, {"error": "not_found"})
     try:

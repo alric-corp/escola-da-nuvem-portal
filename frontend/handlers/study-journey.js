@@ -1,3 +1,4 @@
+import { learning } from "../api.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
@@ -7,15 +8,27 @@ import { studyJourneyCertification as certificationId } from "../study-journey-n
 import { isStudyPracticeStorageKey, studyPracticeModels } from "./practice.js";
 
 const defaults = { mode: "all", type: "all", difficulty: "all", days: 0 };
+// #165: a fonte da trilha é opcional. Se o módulo ou o contrato faltarem, a Jornada abre sem a trilha.
 const reader = { load: async () => {
-  const [page, storage] = await Promise.all([import("../pages/study-journey.js"), import("../study-journey-storage.js")]);
-  return { ...page, ...storage };
+  const [page, storage, source, contract] = await Promise.all([import("../pages/study-journey.js"), import("../study-journey-storage.js"),
+    import("../recovery-source.js").catch(() => null), import("../recovery-contract.js").catch(() => null)]);
+  return { ...page, ...storage, source, contract };
 } };
+let recovery;
 const panel = { load: async () => {
   const [data, resources] = await Promise.all([import("../study-journey.js"), import("../study-journey-resources.js")]);
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+// #191 (O3): mapa editorial por alternativa, carregado à parte. Falha vira "indisponível" na seção; nada é gravado.
+const confusionMap = { load: () => import("../data/clf-confusion-choices.js") };
+function confusionMapFor(certification) {
+  const map = confusionMap.module?.clfConfusionChoiceMap;
+  if (map) return map.certificationId === certification ? map : undefined;
+  return confusionMap.error ? null : { status: "loading" };
+}
+// #192 (O4): adaptador da confirmação espaçada, carregado à parte. Sem ele, a Jornada segue sem a O4.
+const confirmation = { load: () => import("../study-confirmation-journey.js") };
 // #106: treino personalizado só em desenvolvimento/teste. O fixture exige host de loopback e ?adaptiveFixture=<cenário>.
 // O adapter real entra por registerAdapter() em adaptive-learning-v2.js (ponto de integração do #106).
 const adaptive = { load: () => import("../adaptive-learning-v2.js") };
@@ -65,6 +78,8 @@ function context() {
 }
 
 export function reset() {
+  recovery?.reset();
+  errorNote = null;
   account = null;
   adaptive.module?.reset();
 }
@@ -78,7 +93,7 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics) {
+    else if (entry !== analytics && entry !== confusionMap) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -89,6 +104,8 @@ export function loadPanel() {
   load(reader);
   load(panel);
   load(analytics);
+  load(confusionMap);
+  load(confirmation);
   if (adaptiveFixture) load(adaptive);
 }
 
@@ -189,12 +206,24 @@ export function content() {
     practiceModes: true, synced: !!current.sync,
   });
   model.analytics = analyticsHistory
-    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now })
+    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now,
+      confusionMap: confusionMapFor(certificationId) })
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
+  current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  const busy = new Set([...(model.exams?.active ?? []), ...(model.exams?.expired ?? [])].map(({ examId }) => examId));
+  const studyConfirmation = confirmation.module?.journeyStudyConfirmation({
+    ownerId: current.owner, certificationId, now, history: analyticsHistory, learning, exams,
+    contents: progress.contents, versions: current.versions, readingLoaded, readingStatus,
+    pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
+    practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
+  }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
+    ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
     filters: current.filters, status: current.feedback, storageWarning: current.store.warning(),
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
+    attemptHistoryUnavailable: !attemptHistoryReady && ["offline", "unavailable"].includes(current.sync?.status()),
     goalsExpanded: $("#study-journey-edit-goals")?.open,
     evidenceExpanded: $("#study-journey-evidence")?.open,
     historyExpanded: $("#study-journey-attempt-history")?.open,
@@ -202,8 +231,39 @@ export function content() {
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
+    contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
+    studyConfirmation, recoverySynced: Boolean(source && current.sync),
     adaptive: Boolean(adaptiveFixture && adaptive.module),
   });
+}
+
+function recoverySource() {
+  const { source, contract } = reader.module ?? {};
+  if (!source || !contract) return null;
+  recovery ??= source.createRecoverySource({ get: learning.get, validate: contract.validateRecoveryPlan, onChange: () => refresh() });
+  return recovery;
+}
+
+// Uma leitura por montagem: só com a Jornada visível e conta com sincronização (a mesma que a Jornada já usa).
+function syncRecovery() {
+  const current = active() && context();
+  const source = recoverySource();
+  const ready = Boolean(current?.sync && state.me.userId);
+  // Nenhum passo antes do histórico de tentativas confirmado: pendente mostra só o carregando, falha segue sem recomendações.
+  const attempts = !current?.sync ? "pending" : current.sync.hasLoaded("attempt") ? "ready"
+    : ["unavailable", "offline"].includes(current.sync.status()) ? "failed" : "pending";
+  if (source) source.sync({ owner: ready ? state.me.userId : null, active: ready, examActive: current?.examActive, history: attempts });
+  keepRecoveryErrorNote(current);
+}
+
+// A linha de erro é um role="status": se a página for redesenhada com o mesmo erro, reaproveita o nó já anunciado
+// (um nó novo seria lido de novo). Some quando o estado deixa de ser erro.
+let errorNote = null;
+function keepRecoveryErrorNote(current) {
+  const note = current && $("[data-recovery-error]");
+  if (!note) { errorNote = null; return; }
+  if (errorNote && errorNote !== note) note.replaceWith(errorNote);
+  else errorNote = note;
 }
 
 function readingSlot() {
@@ -229,6 +289,7 @@ function paintReading(slot, current) {
 
 export function syncDom() {
   restoreAttentionFocus();
+  syncRecovery();
   if (active() && adaptive.module && context()) {
     adaptive.module.mount($("[data-adaptive-slot]"), { owner: account.owner, certificationId, fixture: adaptiveFixture });
   }

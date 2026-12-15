@@ -462,58 +462,6 @@
   .aws-library-detail-heading h1 { font-size: var(--type-h3); }
 }
 
-.aws-library-study-nav { min-inline-size: 0; }
-.aws-library-study-links, .aws-library-study-compact, .aws-library-study-compact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.aws-library-study-compact { display: none; }
-@media (max-width: 40em) {
-  .aws-library-page:has(> .aws-library-study-nav) { gap: var(--space-2); }
-  .aws-library-study-links { row-gap: var(--space-1); }
-  .aws-library-study-nav a { padding-inline: var(--space-2); }
-  .aws-library-page:has(.aws-library-service-detail) .aws-library-study-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-  .aws-library-page:has(.aws-library-service-detail) .aws-library-study-links a { flex: none; }
-}
-
-.aws-library-study-nav a, .aws-library-study-compact summary {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  max-inline-size: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: 650;
-  text-decoration: none;
-}
-.aws-library-study-compact summary {
-  display: list-item;
-  align-content: center;
-  cursor: pointer;
-}
-.aws-library-study-compact details[open] { flex-basis: 100%; }
-.aws-library-study-compact-links { margin-block-start: var(--space-2); }
-@media (max-width: 21rem) {
-  .aws-library-study-nav:has(.aws-library-study-compact) .aws-library-study-links { display: none; }
-  .aws-library-study-compact { display: flex; align-items: start; }
-  .aws-library-study-compact :is(a, summary) { padding-inline: var(--space-1); }
-}
-
-.aws-library-study-nav a:hover { background: var(--color-surface-hover); }
-.aws-library-study-nav [aria-current="page"] {
-  border-color: var(--color-action);
-  color: var(--color-action);
-}
-
 .aws-library-page :is(#aws-foundations-task-overview, #aws-foundations-service-matches, #aws-library-foundation-matches):empty {
   display: none;
 }
@@ -786,9 +734,48 @@
 @media (min-width: 24em) and (max-width: 40em) {
   .aws-compare-detail .aws-library-comparison-table tbody tr {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
   }
   .aws-compare-detail .aws-library-comparison-table tbody th { grid-column: 1 / -1; }
+}
+
+/* Comparador (#189, achado A9): a tabela "Diferenças lado a lado" empilha os participantes quando o espaço
+   real da página deixaria as colunas estreitas demais para as palavras, como num tablet com o menu aberto ou
+   com o texto ampliado a 200%. O limite usa o em do próprio contêiner, então acompanha o tamanho do texto:
+   44em para qualquer tabela e 52em para a de 5 colunas (4 participantes). Abaixo de 40em de tela, valem as
+   regras de telas estreitas acima. Só na tela: a impressão continua como antes. */
+@media screen {
+  .aws-compare-detail .aws-compare-dimension-view { container-type: inline-size; }
+}
+@media screen and (min-width: 40.0625em) {
+  @container (max-width: 44em) {
+    .aws-compare-detail .aws-library-comparison-table { display: block; position: relative; }
+    .aws-compare-detail .aws-library-comparison-table caption { display: block; padding: var(--space-2) var(--space-3); margin: 0; }
+    .aws-compare-detail .aws-library-comparison-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .aws-compare-detail .aws-library-comparison-table :is(tbody, th, td) { display: block; }
+    .aws-compare-detail .aws-library-comparison-table tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr)); }
+    .aws-compare-detail .aws-library-comparison-table tbody th { grid-column: 1 / -1; background: var(--color-bg); }
+    .aws-compare-detail .aws-library-comparison-table tbody td { border-block-start: 0; }
+    .aws-compare-detail .aws-library-comparison-table .aws-library-table-mobile-label { display: block; font-weight: 650; }
+  }
+  @container (max-width: 52em) {
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) { display: block; position: relative; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) caption { display: block; padding: var(--space-2) var(--space-3); margin: 0; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) :is(tbody, th, td) { display: block; }
+    /* Com 4 participantes, as células ficam 2 a 2, em vez de 3 e 1. */
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11em, 40%)), 1fr)); }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody th { grid-column: 1 / -1; background: var(--color-bg); }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody td { border-block-start: 0; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) .aws-library-table-mobile-label { display: block; font-weight: 650; }
+  }
+}
+/* Colunas muito estreitas, como a 320 px com texto a 200%: o recuo lateral das células diminui para que
+   palavras longas caibam inteiras na linha, em vez de partir em qualquer letra. */
+@media screen {
+  @container (max-width: 10em) {
+    .aws-compare-detail .aws-library-comparison-table :is(caption, th, td) { padding-inline: var(--space-1); }
+  }
 }
 
 /* Entrada por certificação */
@@ -909,10 +896,6 @@
   background: linear-gradient(110deg, var(--color-surface) 64%, color-mix(in srgb, var(--cert-tone) 8%, var(--color-surface)));
 }
 .aws-library-cert-heading h1 { max-inline-size: 32ch; }
-.aws-library-study-nav { padding-block-end: var(--space-2); border-block-end: 1px solid var(--color-line); }
-.aws-library-study-nav a { gap: var(--space-2); }
-.aws-library-study-nav a svg { flex: none; }
-.aws-library-study-nav [aria-current="page"] { background: var(--color-surface-selected); }
 
 /* Ícones oficiais AWS. O desenho oficial fica sobre o fundo da página, sem placa: os quadrados coloridos dos
    ícones de serviço e de categoria fazem parte do arquivo, e as áreas externas permanecem transparentes.
