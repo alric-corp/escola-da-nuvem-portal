@@ -264,8 +264,12 @@
 .aws-challenge-option > span:last-child,
 .aws-challenge-target > span:last-child,
 .aws-challenge-drag-preview > span:last-child {
-  flex: 1 1 4ch;
+  /* Base na palavra mais longa do nome: se ela não cabe ao lado do ícone, o nome passa inteiro para a linha de baixo em vez
+     de ser partido no meio (#190). Só numa célula mais estreita que a palavra ela ainda quebra. Sem hifenização: nomes de
+     serviço AWS não são partidos em sílabas. */
+  flex: 1 1 min-content;
   min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .aws-challenge-option .aws-icon-tile,
@@ -615,11 +619,11 @@
 
 .aws-challenge-disclosure[hidden] { display: none; }
 
-/* Telas estreitas com texto muito ampliado (320 px a 200%, cerca de 10 rem de largura). OP 5 (#138, 7665416697 e 7667553352):
+/* Telas estreitas com texto muito ampliado (320 a 390 px a 200%, cerca de 10 a 12,2 rem de largura; terceira onda, #190). OP 5 (#138, 7665416697 e 7667553352):
    devolve largura útil ao texto, sem reduzir a fonte. Os painéis aninhados (área, tela do diagrama e cartões) perdem recuos
    e bordas internas, as listas perdem o recuo do marcador, e a palavra que ainda não cabe na linha é hifenizada (pt-BR) em vez
    de partida no meio. A quebra em qualquer ponto continua só como último recurso. */
-@media (max-width: 12rem) {
+@media (max-width: 13rem) {
   .aws-challenges-page .aws-challenge-hero,
   .aws-challenge-briefing,
   .aws-challenge-workspace,
