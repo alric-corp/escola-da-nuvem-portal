@@ -181,7 +181,7 @@ export const locales = {
         D: ["Amazon Elastic Compute Cloud (Amazon EC2)","An EC2 instance can run backup code, but it adds an instance and operating system to manage. The company requests a serverless execution target."],
         E: ["AWS Lambda","The function runs the backup code without server management. It can be the scheduler target and its maximum configurable timeout covers the expected runtime."],
       },
-      note: "EventBridge Scheduler defines the weekly schedule and calls the Lambda function that contains the backup code. A five-minute run fits within Lambda's configurable maximum of fifteen minutes.",
+      note: "EventBridge Scheduler defines the weekly schedule and calls the Lambda function that contains the backup code. A five-minute run fits within Lambda's configurable maximum of thirty minutes.",
     },
     highlights: { "pt-BR": ["toda segunda-feira às 2h","cinco minutos","invoque diretamente o código","sem janela de manutenção nem orquestrador de fluxos"], en: ["every Monday at 2 AM","five minutes","invokes the code directly","no maintenance window or workflow orchestrator"] },
   },
