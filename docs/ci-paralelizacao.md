@@ -43,7 +43,8 @@ allowlist. Sem o script na base, ou em qualquer erro, o modo é `FULL_CI`.
 `DOCS_ONLY` exige que **todo** caminho alterado esteja na allowlist e seja um arquivo regular `100644`:
 
 - `README.md` e `AGENTS.md` na raiz;
-- `docs/**/*.md` (extensão `.md` minúscula).
+- `docs/**/*.md` (extensão `.md` minúscula), exceto os documentos que algum teste lê, listados em `TEST_READ_DOCS` no
+  classificador (hoje só `docs/flashcards-clf-c02.md`, lido por `tests/flashcards-editorial-v2.mjs`): esses dão `FULL_CI`.
 
 Qualquer outro arquivo é `FULL_CI`: outros `.md` (`tests/README.md`, `infra/*.md`, `frontend/README.md`), arquivos não
 Markdown dentro de `docs/` (imagens, JSON, `.drawio`, `.tsv`, evidências), links simbólicos, bit executável, submódulos,
@@ -53,8 +54,11 @@ caminhos com `..`, `.git` ou caracteres de controle, diferença vazia, históric
 
 A independência foi verificada no código em 06/12/2026:
 
-- Nenhum script de build, empacotamento, teste ou workflow lê `README.md`, `AGENTS.md` ou `docs/**/*.md`. As menções a
-  `docs/design-visual.md` em `frontend/**` e `tests/**` são comentários. `scripts/build-aws-library-matrix.mjs` cita
+- Nenhum script de build, empacotamento ou workflow lê `README.md`, `AGENTS.md` ou `docs/**/*.md`, e nenhum teste os lê,
+  com uma exceção: `tests/flashcards-editorial-v2.mjs` (`npm test`) lê `docs/flashcards-clf-c02.md` e confere contagens, por
+  isso esse arquivo está fora da allowlist (`TEST_READ_DOCS`). `DataReadsTests`, em `tests/integration/test_ci_classifier.py`,
+  varre os testes atrás de documentos lidos e falha se algum sair como `DOCS_ONLY`. As menções a `docs/design-visual.md`
+  em `frontend/**` e `tests/**` são comentários. `scripts/build-aws-library-matrix.mjs` cita
   `docs/biblioteca-aws-visual-v3.md` só em comentário.
 - `scripts/capture-interactive-animations.mjs` **grava** em `docs/evidence/` e não roda na CI. Por isso `docs/evidence/**`
   só entra na allowlist quando o arquivo é `.md`.
