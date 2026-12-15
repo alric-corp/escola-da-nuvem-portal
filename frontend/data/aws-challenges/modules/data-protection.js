@@ -72,8 +72,8 @@ const positions = [
     accepted: ["https", "tls"],
     why: {
       cliente: "A criptografia do lado do cliente protege o conteúdo, mas não cifra a requisição. Sem canal cifrado, o bucket recusaria o envio. Quem cifra o canal é o HTTPS, com TLS.",
-      https: "O HTTPS é o HTTP com Transport Layer Security (TLS), que cifra a requisição no caminho. Uma política do bucket com a condição aws:SecureTransport recusa o que chega sem esse canal. O TLS também atende: é a mesma proteção, pelo nome do protocolo que cifra.",
-      tls: "A condição aws:SecureTransport da política do bucket verifica se a requisição usou TLS. Como a API do S3 usa HTTP, esse canal cifrado é o HTTPS, que também atende.",
+      https: "O HTTPS é o HTTP com Transport Layer Security (TLS), que cifra a requisição no caminho. Uma política do bucket com a condição de transporte seguro recusa o que chega sem esse canal. O TLS também atende: é a mesma proteção, pelo nome do protocolo que cifra.",
+      tls: "A condição de transporte seguro da política do bucket verifica se a requisição usou TLS. Como a API do S3 usa HTTP, esse canal cifrado é o HTTPS, que também atende.",
       "sse-s3": "O SSE-S3 cifra o objeto ao gravar, em repouso. No caminho, a regra do bucket exige o canal cifrado do HTTPS.",
       "sse-kms": "O SSE-KMS também age só no armazenamento. A regra do bucket vale para cada requisição e exige HTTPS.",
       kms: "O AWS KMS guarda chaves, e o dado não passa por ele. O canal cifrado que a regra exige é o HTTPS.",

@@ -194,7 +194,7 @@ test("proteção de dados · TLS e HTTPS: o mesmo canal no S3, só o TLS na cone
     assert.equal(ok, true, answer);
     // Cada retorno aceito no envio cita a outra resposta como também válida.
     assert.match(explanation, answer === "https" ? /O TLS também atende/ : /HTTPS, que também atende/);
-    assert.match(explanation, /aws:SecureTransport/);
+    assert.match(explanation, /condição de transporte seguro/);
   }
   assert.equal(evaluateChallengeChoice(challenge, banco, option("tls")).ok, true);
   const { ok, explanation } = evaluateChallengeChoice(challenge, banco, option("https"));
@@ -207,6 +207,17 @@ test("proteção de dados · TLS e HTTPS: o mesmo canal no S3, só o TLS na cone
   assert.ok(challenge.hints.some((hint) => /HTTP ou o protocolo do próprio banco/.test(hint)));
   for (const page of ["/AmazonS3/latest/userguide/UsingEncryptionInTransit.html", "/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html"]) {
     assert.ok(challenge.references.some(([, url]) => url.endsWith(page)), page);
+  }
+});
+
+test("proteção de dados · nenhum retorno do envio ao S3 tem token longo sem ponto de quebra", () => {
+  // O token aws:SecureTransport (19 caracteres, sem espaço nem hífen) não cabia na coluna do retorno a 320 px com texto a 200%.
+  // Um nome técnico assim fica na Biblioteca AWS, não no retorno. Letras com acento ou hífen quebram pelo hifenizador.
+  const envio = slot("envio");
+  for (const candidate of challenge.options) {
+    const { explanation } = evaluateChallengeChoice(challenge, envio, option(candidate.id));
+    const long = explanation.split(/[\s-]+/).map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter((word) => word.length > 14 && /[:_.\/]/.test(word));
+    assert.deepEqual(long, [], candidate.id);
   }
 });
 
