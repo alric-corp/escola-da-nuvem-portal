@@ -304,3 +304,33 @@ test("texto do critério só aparece quando a classificação está definida", a
     assert.match(await render({ meetsPercent: 70, minEvaluated: 5, classified: true }), /Critério do portal: atende com 70% ou mais, com pelo menos 5 questões/);
   } finally { await c.close(); }
 });
+
+test("a divisão entre erros e sem resposta completa só aparece quando fecha com os totais do resultado", async () => {
+  const ids = idsOf(null);
+  const seeded = (mutate) => {
+    const model = completedModel(ids), attempt = model.history[0], base = practiceResult(attempt);
+    attempt.remoteResult = mutate(structuredClone(base));
+    attempt.answers = {};
+    return model;
+  };
+  const cases = {
+    // Servidor: tudo errado e respondido. Local: tudo em branco. Cada domínio tem unanswered <= incorrect, mas a soma não fecha.
+    somaNaoFecha: seeded((result) => ({ ...result, correct: 0, incorrect: result.total, answered: result.total, unanswered: 0, percent: 0, wrongIds: [...ids],
+      domains: result.domains.map((domain) => ({ ...domain, correct: 0, percent: domain.total ? 0 : null })) })),
+    // Servidor: tudo certo, porém sem resposta completa nos totais. A soma local fecha (65 = 65), mas cada domínio tem unanswered > incorrect.
+    dominioExcede: seeded((result) => ({ ...result, answered: 0, unanswered: result.total })),
+  };
+  for (const [name, model] of Object.entries(cases)) {
+    const c = await open(model, { width: 390, height: 844 }), { page } = c;
+    try {
+      const items = page.locator(".practice-breakdown > li");
+      for (let index = 0; index < 4; index++) {
+        const text = await items.nth(index).innerText();
+        assert.match(text, /Erros e sem resposta completa\s+\d+/, name);
+        assert.doesNotMatch(text, /^Sem resposta completa$/m, name);
+        assert.doesNotMatch(text, /[-−]\s?\d/, name);
+      }
+      assert.deepEqual(c.errors, [], name);
+    } finally { await c.close(); }
+  }
+});
