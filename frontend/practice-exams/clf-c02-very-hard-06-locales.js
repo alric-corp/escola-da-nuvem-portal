@@ -607,7 +607,7 @@ export const locales = {
         D: ["AWS CodeDeploy", "CodeDeploy automates application revision deployments to registered on-premises instances with its agent installed."],
         E: ["AWS Systems Manager", "Run Command can run deployment commands or scripts on on-premises servers registered as managed nodes."],
       },
-      note: "CodeDeploy uses its agent to apply application revisions. Systems Manager can run the installation script on on-premises nodes registered as managed nodes. The CLF-C02 guide lists o AWS CodeDeploy outside the exam scope, so this item is supplementary practice.",
+      note: "CodeDeploy uses its agent to apply application revisions. Systems Manager can run the installation script on on-premises nodes registered as managed nodes. The CLF-C02 guide lists AWS CodeDeploy outside the exam scope, so this item is supplementary practice.",
     },
     highlights: { "pt-BR": ["servidores gerenciados do próprio data center"], en: ["managed servers in its own data center"] },
   },

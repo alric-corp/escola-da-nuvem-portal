@@ -541,7 +541,7 @@ export const locales = {
   42: {
     en: {
       prompt: "Which AWS service can use customer interaction data to generate personalized product recommendations?",
-      note: "Amazon Personalize uses machine learning to generate item recommendations based on interactions, user information, and catalog data. The CLF-C02 guide lists o Amazon Personalize outside the exam scope, so this item is supplementary practice.",
+      note: "Amazon Personalize uses machine learning to generate item recommendations based on interactions, user information, and catalog data. The CLF-C02 guide lists Amazon Personalize outside the exam scope, so this item is supplementary practice.",
       options: {
         A: ["Amazon Polly", "Polly converts text into speech using voice synthesis."],
         B: ["Amazon Comprehend", "Comprehend analyzes text to extract information such as entities and sentiment."],

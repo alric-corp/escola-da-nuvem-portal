@@ -754,7 +754,7 @@ export const locales = {
         D: ["Adjust EC2 instance types to match observed utilization.","Instance type adjustments address how closely compute resources match workload requirements."],
         E: ["Provision each production environment manually in the console.","Versioned automation helps make operations repeatable and reduces errors when provisioning environments."],
       },
-      note: "Operational excellence includes reversible changes and continuous improvement of procedures. Incident exercises help teams rehearse their response and identify changes. The CLF-C02 guide lists o AWS CodeDeploy outside the exam scope, so this item is supplementary practice.",
+      note: "Operational excellence includes reversible changes and continuous improvement of procedures. Incident exercises help teams rehearse their response and identify changes. The CLF-C02 guide lists AWS CodeDeploy outside the exam scope, so this item is supplementary practice.",
     },
     highlights: { "pt-BR": ["rotinas de implantação","resposta a incidentes"], en: ["deployment","incident response procedures"] },
   },

@@ -551,7 +551,7 @@ export const locales = {
   43: {
     en: {
       prompt: "Which service provides a pre-authenticated shell launched directly in the browser from the AWS Management Console?",
-      note: "AWS CloudShell provides a browser-based shell and uses the authenticated console session's credentials for AWS CLI commands. The CLF-C02 guide lists o AWS CloudShell outside the exam scope, so this item is supplementary practice.",
+      note: "AWS CloudShell provides a browser-based shell and uses the authenticated console session's credentials for AWS CLI commands. The CLF-C02 guide lists AWS CloudShell outside the exam scope, so this item is supplementary practice.",
       options: {
         A: ["AWS CloudShell", "CloudShell opens a browser shell with integrated access to the AWS Management Console session's credentials."],
         B: ["AWS Cloud9", "Cloud9 provides a browser-based integrated development environment that can include a terminal. CloudShell is a direct console shell that does not require a development environment."],
