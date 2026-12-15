@@ -266,6 +266,9 @@
 .aws-challenge-drag-preview > span:last-child {
   flex: 1 1 4ch;
   min-inline-size: 0;
+  /* Nome maior que a célula: quebra por sílaba com hífen, não em qualquer letra (#190, #189/7721789419). */
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 5;
 }
 
 .aws-challenge-option .aws-icon-tile,
