@@ -66,7 +66,8 @@
     "tests/recovery-prescription-browser.mjs": 21.6,
     "tests/aws-comparisons-practice-browser.mjs": 36.1,
     "tests/cert-guide-browser.mjs": 12.4,
-    "tests/cert-guide-sync-browser.mjs": 10.3
+    "tests/cert-guide-sync-browser.mjs": 10.3,
+    "tests/practice-domain-report-browser.mjs": 12.0
   },
   "shards": [
     [
@@ -130,6 +131,7 @@
       "tests/journey-browser.mjs",
       "tests/learning-journey-browser.mjs",
       "tests/participation-actions-browser.mjs",
+      "tests/practice-domain-report-browser.mjs",
       "tests/recovery-journey-browser.mjs",
       "tests/release-cache-browser.mjs",
       "tests/report-context-browser.mjs",
