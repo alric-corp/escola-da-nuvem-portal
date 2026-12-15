@@ -157,7 +157,7 @@ DOMAINS = {
     # O banco de questões também alimenta a projeção da correção, conferida no job do backend (build-learning-exam-catalog --check).
     "questions": Domain((BACKEND_TESTS, *_FRONT), _FRONT, ("frontend_core",)),
     "flashcards": Domain(_FRONT, _FRONT, ("library", "frontend_core", "frontend_tests")),
-    "challenges": Domain(_FRONT, _FRONT, ("library", "flashcards", "frontend_core")),
+    "challenges": Domain(_FRONT, _FRONT, ("library", "flashcards", "frontend_core", "frontend_tests")),
     "library": Domain(_FRONT, _FRONT, ("challenges", "flashcards", "frontend_core")),
     # Frontend compartilhado: a release monta o diretório inteiro, então o backend (fixtures de release) e as mutações entram.
     "frontend_core": Domain((BACKEND_TESTS, *_FRONT, FRONTEND_RELEASE), _FRONT, ("questions", "flashcards", "challenges", "library")),
