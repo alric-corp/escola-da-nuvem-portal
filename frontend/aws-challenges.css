@@ -264,11 +264,12 @@
 .aws-challenge-option > span:last-child,
 .aws-challenge-target > span:last-child,
 .aws-challenge-drag-preview > span:last-child {
-  flex: 1 1 4ch;
+  /* Base na palavra mais longa do nome: se ela não cabe ao lado do ícone, o nome passa inteiro para a linha de baixo em vez
+     de ser partido no meio (#190). Só numa célula mais estreita que a palavra ela ainda quebra. Sem hifenização: nomes de
+     serviço AWS não são partidos em sílabas. */
+  flex: 1 1 min-content;
   min-inline-size: 0;
-  /* Nome maior que a célula: quebra por sílaba com hífen, não em qualquer letra (#190, #189/7721789419). */
-  hyphens: auto;
-  hyphenate-limit-chars: 12 5 5;
+  overflow-wrap: break-word;
 }
 
 .aws-challenge-option .aws-icon-tile,
