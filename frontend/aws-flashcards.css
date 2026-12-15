@@ -235,6 +235,13 @@
 }
 @container flash-session (max-width: 36rem) {
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
+  /* #116: alvo mínimo de 56 px por avaliação, sem reduzir a fonte (o rótulo, o critério e o prazo quebram na linha). */
+  .flashcard-rate.button { min-block-size: 56px; }
+  /* #116: no modo foco, o cabeçalho da sessão ocupa o mínimo e deixa a pergunta mais perto do topo. */
+  [data-flash-focus="on"] .flash-session-header { gap: 0; }
+  [data-flash-focus="on"] .flash-session-heading h1 { font-size: var(--type-body); font-weight: 650; }
+  [data-flash-focus="on"] .flash-session-heading .button { min-block-size: 44px; padding-block: 0; }
+  [data-flash-focus="on"] .flash-session-progress { gap: 0 var(--space-2); }
 }
 @container flash-session (max-width: 20rem) {
   .flashcards-summary { grid-template-columns: minmax(0, 1fr); }

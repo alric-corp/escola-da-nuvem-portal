@@ -322,7 +322,7 @@ function study(certification, ui) {
   const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
   return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
-  <div class="flash-session">
+  <div class="flash-session" data-flash-focus="${session.focus ? "on" : "off"}">
     <header class="flash-session-header">
       <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
       <div class="flash-session-progress"><strong>${e(position)}</strong>
