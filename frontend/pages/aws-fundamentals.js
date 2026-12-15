@@ -266,7 +266,7 @@ function s3LifecycleExplorer() {
     })))}
     <p>No primeiro caso, a equipe programa a troca de Standard para Standard-IA aos 30 dias e a expiração aos 120. No segundo, o S3 só ajusta a camada pelo uso.</p>
     <details class="aws-library-deepen"><summary>Quais regras posso usar?</summary>
-      <p>Lifecycle pode filtrar os objetos por prefixo. Confira se a origem e o destino admitem a transição. De Standard para Standard-IA, o objeto deve ter ao menos 30 dias. Não há transição de Deep Archive para Standard via Lifecycle.</p>
+      <p>Lifecycle pode filtrar os objetos por prefixo. Confira se a origem e o destino admitem a transição. Para mover um objeto de Standard para Standard-IA ou One Zone-IA, você pode configurar a regra com zero dias. Nas duas classes de destino, a cobrança mínima é de 30 dias. Não há transição de Deep Archive para Standard via Lifecycle.</p>
       <p>Por padrão, novas regras não movem objetos menores que 128 KB. É possível definir filtros de tamanho. Cada transição pode gerar custos.</p>
       <p>Em buckets de diretório (Express One Zone), Lifecycle permite expirar objetos e cancelar envios em partes que ficaram incompletos. Não permite trocar a classe.</p>
       <p>O mínimo faturável é uma regra de preço. Excluir um objeto antes do mínimo pode gerar cobrança pelos dias restantes. Para impedir a exclusão, avalie uma política de retenção própria.</p>

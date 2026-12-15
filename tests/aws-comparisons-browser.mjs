@@ -644,7 +644,11 @@ test("S3 · 320 px a 200%, movimento reduzido, vínculos e Comparador em Claro e
   assert.equal(await page.locator(".s3-rail:visible").evaluateAll((rails) =>
     rails.every((rail) => getComputedStyle(rail, "::after").transitionDuration === "0s"
       && rail.scrollWidth === rail.clientWidth)), true);
-  await page.getByText("Quais regras posso usar?").tap();
+  const rules = page.getByText("Quais regras posso usar?", { exact: true });
+  await rules.tap();
+  const explanation = await rules.locator("..").innerText();
+  assert.match(explanation, /Standard-IA ou One Zone-IA.*zero dias/);
+  assert.match(explanation, /cobrança mínima.*30 dias/);
   await s3Readable(page);
   for (const target of ["clf-c02/flashcards/relacionados/f:classes-do-s3", "clf-c02/desafios/clf-armazenamento-custos"]) {
     await page.locator(`main [data-aws-library-path="${target}"]:visible`).first().tap();
