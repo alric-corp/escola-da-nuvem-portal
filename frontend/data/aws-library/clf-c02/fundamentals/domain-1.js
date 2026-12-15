@@ -182,7 +182,8 @@ export const domain1Topics = [
     services: ["well-architected-tool", "cloudwatch", "config", "kms", "compute-optimizer"],
     related: ["elasticidade-e-resiliencia", "aws-caf", "economia-da-nuvem"],
     references: [
-      { label: "AWS Well-Architected Framework e seus pilares", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html" },
+      { label: "AWS Well-Architected Framework: introdução", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html" },
+      { label: "Cloud Workloads: os seis pilares e o que cada um cobre", url: "https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html" },
       { label: "Guia do AWS Well-Architected Tool", url: "https://docs.aws.amazon.com/wellarchitected/latest/userguide/tool.html" },
     ],
   },

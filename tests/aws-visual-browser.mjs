@@ -470,3 +470,80 @@ test("#103: categoria, A–Z, busca e comparador mostram o título composto como
     assert.ok(await fits(page), `${variant.width} comparador`);
   }
 });
+
+// #96: Well-Architected visual e interativo. Este bloco foi acrescentado ao fim do arquivo.
+const waRoute = "clf-c02/fundamentos/well-architected";
+const waPillars = ["Excelência operacional", "Segurança", "Confiabilidade", "Eficiência de desempenho", "Otimização de custos", "Sustentabilidade"];
+const waViews = [{ width: 1440, height: 900 }, { width: 390, height: 844, hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 }, { width: 320, height: 844, colorScheme: "light", zoom: 2 }];
+
+test("#96: seis pilares em blocos que levam aos cartões pelo teclado, com pergunta e exemplos, de 1440 a 320 px com texto a 200%", async (t) => {
+  for (const options of waViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl(waRoute));
+    const figure = page.locator(".aws-concept[data-concept='pillars']");
+    await figure.waitFor();
+    assert.deepEqual((await figure.locator(".aws-wa-tile").allTextContents()).map((text) => text.trim()), waPillars);
+    const cards = await figure.locator(".aws-wa-card").evaluateAll((items) => items.map((card) => ({
+      name: card.querySelector("h4 > span:last-child").firstChild.textContent.trim(),
+      question: card.querySelector("dt").textContent, answer: card.querySelector("dd").textContent.length > 20,
+      examples: card.querySelectorAll("ul li").length,
+    })));
+    assert.deepEqual(cards.map(({ name }) => name), waPillars);
+    assert.ok(cards.every(({ question, answer, examples }) => question === "Pergunta da revisão" && answer && examples === 2), JSON.stringify(cards));
+    assert.deepEqual(await figure.locator(".aws-wa-pairs dt").allTextContents(),
+      ["Excelência operacional × Confiabilidade", "Confiabilidade × Eficiência de desempenho", "Otimização de custos × Sustentabilidade"]);
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px`);
+    assert.deepEqual(await splitWords(page, ".aws-concept[data-concept='pillars']"), [], `${options.width} px, zoom ${options.zoom ?? 1}`);
+    // Alvo de toque de 44 px e blocos inteiros dentro da área visível.
+    const boxes = await figure.locator(".aws-wa-tile").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ height, left, right }) => ({ height, inside: left >= 0 && right <= innerWidth })));
+    assert.ok(boxes.every(({ height, inside }) => height >= 44 && inside), JSON.stringify(boxes));
+    const rows = await figure.locator(".aws-wa-tile").evaluateAll((tiles) => new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size);
+    if (options.zoom) assert.equal(rows, 6);
+    if (options.width === 1440) assert.equal(rows, 2);
+    const tile = figure.getByRole("link", { name: "Segurança", exact: true });
+    await tile.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest(".aws-wa-card")?.querySelector("h4 > span:last-child")?.firstChild.textContent.trim() === "Segurança");
+    // A tabela didática continua como alternativa textual, com os seis pilares.
+    assert.equal(await page.locator(".aws-library-detail-section table tbody tr").count(), 6);
+  }
+});
+
+test("#96: cenários dos pilares só revelam a resposta depois da tentativa, por clique, toque e teclado", async (t) => {
+  for (const options of waViews) {
+    const page = await open(t, options);
+    await page.goto(libraryUrl(waRoute));
+    const scenarios = page.locator(".aws-decision");
+    await scenarios.first().waitFor();
+    assert.equal(await scenarios.count(), 6);
+    assert.deepEqual([...new Set(await page.locator(".aws-decision-feedback").allTextContents())], [""]);
+    assert.doesNotMatch(await page.locator("#aws-library-foundation-practice").locator("..").textContent(), /A resposta é|Correto\.|Ainda não\./);
+    const first = scenarios.nth(0);
+    const feedback = first.locator(".aws-decision-feedback");
+    const check = first.getByRole("button", { name: "Verificar resposta" });
+    await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "empty");
+    assert.match(await feedback.textContent(), /Escolha um pilar antes de verificar\./);
+    const wrong = first.getByLabel("Reliability");
+    if (options.hasTouch) await first.locator("label", { hasText: "Reliability" }).tap(); else await wrong.check();
+    assert.ok(await wrong.isChecked());
+    if (options.hasTouch) await check.tap(); else await check.click();
+    assert.equal(await feedback.getAttribute("data-result"), "incorrect");
+    assert.match(await feedback.textContent(), /Ainda não\. A resposta é Operational excellence\./);
+    assert.match(await feedback.textContent(), /Sua escolha, Reliability:/);
+    await first.getByLabel("Operational excellence").focus();
+    await page.keyboard.press("Space");
+    await check.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await feedback.getAttribute("data-result"), "correct");
+    assert.match(await feedback.textContent(), /^Correto\. A resposta é Operational excellence\./);
+    assert.equal(await feedback.getAttribute("role"), "status");
+    assert.equal(await scenarios.nth(1).locator(".aws-decision-feedback").textContent(), "");
+    assert.ok(await fits(page), `Sem rolagem horizontal a ${options.width} px depois do retorno`);
+    // Nomes dos pilares nas opções e no retorno. O texto corrido do cenário segue o recuo geral da seção, como nos 7 Rs.
+    for (const index of [1, 2, 3, 4, 5, 6])
+      assert.deepEqual(await splitWords(page, `.aws-decisions > li:nth-child(${index}) .aws-decision-options`), [], `${options.width} px, zoom ${options.zoom ?? 1}, cenário ${index}`);
+    assert.deepEqual(await splitWords(page, ".aws-decisions > li:first-child .aws-decision-feedback > p"), [], `${options.width} px, retorno`);
+  }
+});

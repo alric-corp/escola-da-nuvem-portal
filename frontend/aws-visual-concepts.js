@@ -194,7 +194,26 @@ function strategies({ groups, pairs }, key) {
   return overview + details + confusions;
 }
 
-const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives, strategies };
+// Well-Architected: o mesmo desenho do CAF, com os seis pilares em uma só grade de blocos que levam aos cartões. Cada cartão
+// traz a pergunta da revisão e exemplos; os três pares que mais se confundem ficam em texto, logo abaixo. Tudo é texto.
+function pillars({ pillars: items, pairs }, key) {
+  const anchor = (id) => `${key}-${e(id)}`;
+  const overview = `<div class="aws-wa-overview"><ul class="aws-wa-tiles">${items.map((item) => `<li><a class="aws-wa-tile" href="#${anchor(item.id)}" data-aws-library-section="${anchor(item.id)}">
+      ${picto(item.pictogram)}<span>${e(item.name)}</span></a></li>`).join("")}</ul></div>`;
+  const details = `<ul class="aws-wa-cards" aria-label="Os seis pilares">${items.map((item) => `<li class="aws-wa-card">
+      <h4 id="${anchor(item.id)}">${picto(item.pictogram)}<span>${e(item.name)} <span class="aws-wa-english" lang="en">${e(item.english)}</span></span></h4>
+      <p>${e(item.purpose)}</p>
+      ${item.alias ? `<p class="aws-wa-alias">${e(item.alias)}</p>` : ""}
+      <dl class="aws-wa-facts"><div><dt>Pergunta da revisão</dt><dd>${e(item.question)}</dd></div></dl>
+      <p class="aws-wa-examples-title">Exemplos</p>
+      <ul>${item.examples.map((example) => `<li>${e(example)}</li>`).join("")}</ul>
+    </li>`).join("")}</ul>`;
+  const confusions = `<div class="aws-wa-pairs"><h4 id="${anchor("pares")}">Pilares que se confundem</h4>
+    <dl>${pairs.map(([pair, text]) => `<div><dt>${e(pair)}</dt><dd>${e(text)}</dd></div>`).join("")}</dl></div>`;
+  return overview + details + confusions;
+}
+
+const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives, strategies, pillars };
 
 export function conceptVisual(id) {
   const spec = Object.hasOwn(conceptVisuals, id) && conceptVisuals[id];
