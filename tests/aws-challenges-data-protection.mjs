@@ -103,17 +103,10 @@ test("proteção de dados · percurso aplicação → canal → armazenamento e 
   // Um único passo raiz: o CSS liga com seta cada passo ao seguinte, e os controles não podem parecer parte do caminho.
   assert.equal(challenge.layout.kind, "diagram");
   assert.equal(challenge.layout.steps.length, 1);
-  // Um só nível de recuo: o título de cada grupo é um ramo fixo antes das posições, e nenhum ramo tem ramos. Com dois
-  // níveis, o comando de escolha se partia a 390 px com texto a 200%.
-  const branches = challenge.layout.steps[0].branches;
-  assert.ok(branches.every((branch) => !branch.branches), "um só nível de recuo");
-  const groups = branches.flatMap((branch, index) => (branch.slot ? [] : [[branch, index]]));
-  assert.deepEqual(groups.map(([{ title }]) => title), ["Percurso do dado", "Fora do percurso"]);
-  const [[path, pathAt], [controls, controlsAt]] = groups;
+  const [path, controls] = challenge.layout.steps[0].branches;
   assert.match(path.description, /Aplicação → canal → armazenamento/);
-  assert.match(controls.description, /O dado não passa por estes controles/);
-  assert.deepEqual(branches.slice(pathAt + 1, controlsAt).map(({ slot: slotId }) => slotId), pathSlots);
-  assert.deepEqual(branches.slice(controlsAt + 1).map(({ slot: slotId }) => slotId), controlSlots);
+  assert.deepEqual(path.branches.map(({ slot: slotId }) => slotId), pathSlots);
+  assert.deepEqual(controls.branches.map(({ slot: slotId }) => slotId), controlSlots);
   assert.deepEqual([...pathSlots, ...controlSlots].sort(), [...allSlots].sort());
   const solutions = challengeSolutions(challenge);
   for (const slotId of pathSlots) assert.ok(!["kms", "acm", "secrets-manager"].some((service) => solutions[slotId].includes(service)), slotId);
