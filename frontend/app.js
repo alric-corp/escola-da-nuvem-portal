@@ -861,6 +861,7 @@ function content(name) {
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
+      challengeHintsVisible: route.challenge ? challengeGuidanceVisible(route.certification) : true,
       showChallengeLinks: showChallengeLinks(route),
     });
   }
@@ -1879,19 +1880,35 @@ function showChallengeLinks({ certification, unknown, service, foundation, compa
   if (certification?.id !== challengeCertification || unknown || flashcards !== undefined || challenge !== undefined) return undefined;
   const ref = service ? `s:${service.slug}` : foundation !== undefined ? `f:${foundation}` : comparison !== undefined ? `c:${comparison}` : "";
   if (ref && !challengeForReference(ref)) return undefined;
+  return challengeGuidanceVisible(certification);
+}
+
+// Sem exame ativo na conta. Enquanto o histórico de tentativas não carrega, não há como afirmar que não há exame.
+function challengeGuidanceVisible(certification) {
   const sync = state.me.userId ? learningSession(state.me.userId) : null;
   if (sync && !sync.hasLoaded("attempt")) return false;
   return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
 }
 
 function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(location.search))) {
+  if (!state.me) return;
+  const hide = (nodes, visible) => {
+    for (const node of nodes) {
+      const restoreFocus = !visible && node.contains(document.activeElement);
+      node.hidden = !visible;
+      if (!restoreFocus) continue;
+      const validate = node.matches("[data-challenge-hints]")
+        && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
+      const target = validate || $(".aws-library-page h1");
+      target?.focus({ preventScroll: true });
+      if (validate) validate.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  };
   const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");
-  if (!links.length || !state.me) return;
-  const visible = Boolean(showChallengeLinks(route));
-  for (const link of links) {
-    if (!visible && link.contains(document.activeElement)) $(".aws-library-page h1")?.focus({ preventScroll: true });
-    link.hidden = !visible;
-  }
+  if (links.length) hide(links, Boolean(showChallengeLinks(route)));
+  // Dicas dos desafios novos: ocultas durante exame ativo, inclusive se o exame começa em outra aba.
+  const hints = document.querySelectorAll(".aws-library-page [data-challenge-hints]");
+  if (hints.length) hide(hints, challengeGuidanceVisible(route.certification));
 }
 
 function refreshLibraryProgress() {

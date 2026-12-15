@@ -1,0 +1,517 @@
+{
+ "fonte": "GitHub Actions API: GET /repos/alric-corp/escola-da-nuvem-portal/actions/runs/49148722873/attempts/{1,2}[/jobs], capturado em 2026-12-14, campos reduzidos ao que o gate lê. Rerun parcial real: na tentativa 2 só 'Frontend: navegador 1/3', '3/3' e o agregador Frontend rodaram de novo.",
+ "attempts": {
+  "1": {
+   "run": {
+    "id": 49148722873,
+    "run_attempt": 1,
+    "run_started_at": "2026-12-13T18:44:34Z",
+    "status": "completed",
+    "conclusion": "failure",
+    "event": "pull_request",
+    "head_sha": "f690e53a61599516dd0e71aba622cc4d13973920",
+    "path": ".github/workflows/ci.yml"
+   },
+   "jobs": {
+    "total_count": 16,
+    "jobs": [
+     {
+      "name": "CI: classificação da mudança",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:36Z",
+      "completed_at": "2026-12-13T18:44:46Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       },
+       {
+        "name": "Recibo de classificação: modo=FULL_CI candidato=4fe79b8fb1309298b58eb085727a019b063df178 base=c453d130556b925b2b15ae667a26b0986f708968 arvore=e8c8d757c0bb80135cfddf4b082118adf7f9227e",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "CI: validação documental",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-13T18:44:46Z",
+      "completed_at": "2026-12-13T18:44:46Z",
+      "steps": []
+     },
+     {
+      "name": "Frontend: unitários e mutações de interface",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:47Z",
+      "completed_at": "2026-12-13T18:47:23Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Backend: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:50:36Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Bootstrap: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:45:58Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 1/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:47:31Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 3/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:49:03Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: navegador 1/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:51:33Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: navegador 2/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:51:38Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: navegador 3/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:45:10Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Terraform: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:47:58Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 2/3",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:49Z",
+      "completed_at": "2026-12-13T18:50:29Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Bootstrap do deploy do frontend (fmt, validate, test)",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:46:00Z",
+      "completed_at": "2026-12-13T18:46:12Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Terraform (fmt, validate, test)",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:48:00Z",
+      "completed_at": "2026-12-13T18:48:07Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Backend (Python + Moto)",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:50:38Z",
+      "completed_at": "2026-12-13T18:50:47Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend (Node + Playwright)",
+      "run_id": 49148722873,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-13T18:51:40Z",
+      "completed_at": "2026-12-13T18:51:48Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "2": {
+   "run": {
+    "id": 49148722873,
+    "run_attempt": 2,
+    "run_started_at": "2026-12-13T19:00:03Z",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "pull_request",
+    "head_sha": "f690e53a61599516dd0e71aba622cc4d13973920",
+    "path": ".github/workflows/ci.yml"
+   },
+   "jobs": {
+    "total_count": 16,
+    "jobs": [
+     {
+      "name": "CI: classificação da mudança",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:36Z",
+      "completed_at": "2026-12-13T18:44:46Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       },
+       {
+        "name": "Recibo de classificação: modo=FULL_CI candidato=4fe79b8fb1309298b58eb085727a019b063df178 base=c453d130556b925b2b15ae667a26b0986f708968 arvore=e8c8d757c0bb80135cfddf4b082118adf7f9227e",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: unitários e mutações de interface",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:47Z",
+      "completed_at": "2026-12-13T18:47:23Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Backend: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:50:36Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Bootstrap: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:45:58Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 1/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:47:31Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 3/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:49:03Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: navegador 2/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:51:38Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Terraform: testes completos",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:48Z",
+      "completed_at": "2026-12-13T18:47:58Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: mutações da release 2/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:44:49Z",
+      "completed_at": "2026-12-13T18:50:29Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Bootstrap do deploy do frontend (fmt, validate, test)",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:46:00Z",
+      "completed_at": "2026-12-13T18:46:12Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Terraform (fmt, validate, test)",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:48:00Z",
+      "completed_at": "2026-12-13T18:48:07Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Backend (Python + Moto)",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T18:50:38Z",
+      "completed_at": "2026-12-13T18:50:47Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "CI: validação documental",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-13T19:00:05Z",
+      "completed_at": "2026-12-13T18:44:46Z",
+      "steps": []
+     },
+     {
+      "name": "Frontend: navegador 3/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T19:00:06Z",
+      "completed_at": "2026-12-13T19:05:57Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend: navegador 1/3",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T19:00:07Z",
+      "completed_at": "2026-12-13T19:06:50Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     },
+     {
+      "name": "Frontend (Node + Playwright)",
+      "run_id": 49148722873,
+      "run_attempt": 2,
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T19:06:52Z",
+      "completed_at": "2026-12-13T19:07:02Z",
+      "steps": [
+       {
+        "name": "Verifica checkout testado 4fe79b8fb1309298b58eb085727a019b063df178 do PR 194",
+        "conclusion": "success"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

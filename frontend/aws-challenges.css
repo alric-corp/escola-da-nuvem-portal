@@ -264,8 +264,12 @@
 .aws-challenge-option > span:last-child,
 .aws-challenge-target > span:last-child,
 .aws-challenge-drag-preview > span:last-child {
-  flex: 1 1 4ch;
+  /* Base na palavra mais longa do nome: se ela não cabe ao lado do ícone, o nome passa inteiro para a linha de baixo em vez
+     de ser partido no meio (#190). Só numa célula mais estreita que a palavra ela ainda quebra. Sem hifenização: nomes de
+     serviço AWS não são partidos em sílabas. */
+  flex: 1 1 min-content;
   min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .aws-challenge-option .aws-icon-tile,
@@ -465,6 +469,13 @@
   font-size: var(--type-body);
 }
 
+.aws-challenge-list-choice {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  font-weight: 400;
+  color: var(--color-text-muted, inherit);
+}
+
 .aws-challenge-actions {
   display: flex;
   flex-wrap: wrap;
@@ -604,4 +615,34 @@
 
 @media (prefers-reduced-motion: reduce) {
   .aws-challenge-detail * { scroll-behavior: auto; transition: none; }
+}
+
+.aws-challenge-disclosure[hidden] { display: none; }
+
+/* Telas estreitas com texto muito ampliado (320 a 390 px a 200%, cerca de 10 a 12,2 rem de largura; terceira onda, #190). OP 5 (#138, 7665416697 e 7667553352):
+   devolve largura útil ao texto, sem reduzir a fonte. Os painéis aninhados (área, tela do diagrama e cartões) perdem recuos
+   e bordas internas, as listas perdem o recuo do marcador, e a palavra que ainda não cabe na linha é hifenizada (pt-BR) em vez
+   de partida no meio. A quebra em qualquer ponto continua só como último recurso. */
+@media (max-width: 13rem) {
+  .aws-challenges-page .aws-challenge-hero,
+  .aws-challenge-briefing,
+  .aws-challenge-workspace,
+  .aws-challenge-result,
+  .aws-challenge-catalog-card { padding: var(--space-1); }
+  .aws-challenges-page .aws-challenge-hero { border-inline-start-width: 2px; }
+  .aws-challenge-canvas { padding: 0; border: 0; background: none; }
+  .aws-challenge-slot-card,
+  .aws-challenge-fixed-node,
+  .aws-challenge-result-card { padding: var(--space-1); }
+  .aws-challenge-branches { margin-inline-start: 0; padding-inline-start: var(--space-1); }
+  .aws-challenge-slot-card { gap: var(--space-2); }
+  .aws-challenge-detail :is(ol, ul) { padding-inline-start: 0; list-style-position: inside; }
+  .aws-challenge-detail,
+  .aws-challenge-detail *,
+  .aws-challenges-page .aws-challenge-hero * { hyphens: auto; }
+  /* A lista de requisitos do cenário já cabe sem hifenizar com a largura devolvida; sem hífen, cada requisito lê de uma vez. */
+  .aws-challenge-briefing-split .aws-challenge-requirements .aws-challenge-criteria * { hyphens: manual; }
+  /* Peças da paleta e peça alocada empilham ícone e nome, para o nome usar a largura inteira do botão. */
+  .aws-challenge-option > span:last-child,
+  .aws-challenge-target > span:last-child { flex-basis: 100%; }
 }
