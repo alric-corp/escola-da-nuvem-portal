@@ -1233,3 +1233,5 @@ def handler(event, context):
     except Exception:
         logging.exception("Falha interna no portal")
         return response(500, {"error": "Não foi possível concluir a operação. Tente novamente."})
+
+# Execução de teste do CI seletivo (#217), temporária.
