@@ -914,7 +914,7 @@ const questions = [
       explanation: "A mudança retratada tem efeito direto sobre a capacidade computacional. O orçamento de marketing depende de decisões da empresa.", references: [refs["advantages-of-cloud-computing"]] },
   ], "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html", "Ajustar a capacidade à demanda permite reduzir o tempo em que recursos ficam ociosos. O custo total também depende de serviços, licenças, conectividade e uso efetivo."),
     concepts: ["Capacidade sob demanda","Custos de recursos ociosos"] },
-  { ...q(64, "1.1", "Quais são vantagens da nuvem AWS? (Selecione DUAS.)", "AE", [
+  { ...q(64, "1.1", "Quais vantagens da nuvem AWS estão ligadas a alcance global e a custo unitário? (Selecione DUAS.)", "AE", [
     { id: "A", key: "launch-globally-in-minutes", text: "Implantar rapidamente em diferentes partes do mundo.",
       explanation: "Recursos podem ser provisionados rapidamente em Regiões que atendem aos requisitos da aplicação.", references: [refs["advantages-of-cloud-computing"], refs["aws-regions-and-availability-zones"]] },
     { id: "B", key: "overprovision-to-ensure-capacity", text: "Provisionar capacidade excedente para garantir recursos.",

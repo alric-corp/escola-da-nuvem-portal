@@ -71,7 +71,7 @@ export const locales = {
     en: {
       prompt: "The QA team at a company wants a tool/service that can provide access to different mobile devices with variations in firmware and Operating System versions. Which AWS service can address this use case?",
       options: {
-        A: ["AWS Mobile Farm","AWS Device Farm is the AWS service name for managed application testing on real mobile devices."],
+        A: ["AWS Amplify","Amplify provides tools to build and host web and mobile applications. It does not provide a pool of real mobile devices for testing; that capability belongs to Device Farm."],
         B: ["AWS Elastic Beanstalk","Elastic Beanstalk deploys and operates supported application platforms. Device Farm supplies the pool of real devices for compatibility tests."],
         C: ["AWS CodePipeline","CodePipeline orchestrates release stages and can invoke external test actions. The mobile hardware pool is provided by Device Farm."],
         D: ["AWS Device Farm","A QA team can select available physical devices and OS versions to test its app. This service is supplementary to the current CLF-C02 scope."],
@@ -462,7 +462,7 @@ export const locales = {
     en: {
       prompt: "Among the options listed, which two AWS Support plans are offered to new subscribers outside AWS GovCloud (US) and include programmatic access to create, manage, and close support cases?",
       options: {
-        A: ["AWS Corporate Support","The AWS Support plan comparison lists Basic, Business Support+, Enterprise Support, and Unified Operations. Corporate Support is not one of these plans."],
+        A: ["AWS Enterprise On-Ramp Support","Enterprise On-Ramp is a legacy plan that is not in the current comparison (Basic, Business Support+, Enterprise Support, and Unified Operations) and that AWS discontinues on January 1, 2027. It is not offered to new subscribers."],
         B: ["AWS Business Support+","Business Support+ includes AWS Support API access for programmatic support case management when the caller has the required permissions."],
         C: ["AWS Basic Support","Basic Support includes account and billing assistance. Its features do not include programmatic case management through the AWS Support API."],
         D: ["AWS Enterprise Support","Enterprise Support includes programmatic case management through the AWS Support API."],

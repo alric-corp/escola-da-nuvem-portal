@@ -507,7 +507,7 @@ const questions = [
       explanation: "O Personalize gera recomendações de itens e pode adaptar a seleção de produtos ao comportamento de cada cliente.", references: [refs["recomendacoes-com-amazon-personalize"]] },
     { id: "D", key: "amazon-rekognition", text: "Amazon Rekognition",
       explanation: "O Rekognition analisa imagens e vídeos para identificar informações visuais.", references: [refs.rekognition] },
-  ], "https://docs.aws.amazon.com/pt_br/personalize/latest/dg/what-is-personalize.html", "O Amazon Personalize usa aprendizado de máquina para gerar recomendações de itens com base em interações, informações dos usuários e dados do catálogo."), sourcePoints: 15 },
+  ], "https://docs.aws.amazon.com/pt_br/personalize/latest/dg/what-is-personalize.html", "O Amazon Personalize usa aprendizado de máquina para gerar recomendações de itens com base em interações, informações dos usuários e dados do catálogo. O guia do CLF-C02 lista o Amazon Personalize fora do escopo do exame, então este item serve como prática complementar."), sourcePoints: 15 },
   { ...q(43, "1.3", "Durante o planejamento de uma migração, uma empresa usa as seis perspectivas do AWS Cloud Adoption Framework (AWS CAF) para identificar lacunas de capacidade. Em qual fase da transformação ela está?", "A", [
     { id: "A", key: "alinhar-align", text: "Alinhar (Align)",
       explanation: "A fase Alinhar compara as capacidades atuais e necessárias e ajuda a definir prioridades para a transformação.", references: [refs["fases-da-transformacao-da-nuvem-no-aws-caf"]] },
@@ -638,11 +638,11 @@ const questions = [
     { id: "D", key: "plataforma", text: "Plataforma",
       explanation: "Plataforma abrange capacidades como arquitetura e engenharia da plataforma e implantação de aplicações.", references: [refs["perspectiva-de-plataforma-do-aws-caf"]] },
   ], "https://docs.aws.amazon.com/pt_br/whitepapers/latest/overview-aws-cloud-adoption-framework/operations-perspective.html", "A perspectiva de Operações abrange a saúde e a disponibilidade das cargas de trabalho. Uma de suas capacidades é gerenciar as configurações e aplicar patches."), sourcePoints: 15 },
-  { ...q(56, "4.1", "Uma empresa executa instâncias EC2 com uso estável e previsível, que não podem sofrer interrupções por recuperação de capacidade pela AWS. Ela pode assumir um compromisso de um ano para obter desconto. Quais opções de preço atendem a esses requisitos?", "CE", [
+  { ...q(56, "4.1", "Uma empresa executa instâncias EC2 com uso estável e previsível, que não podem sofrer interrupções por recuperação de capacidade pela AWS. Ela pode assumir um compromisso de um ano para obter desconto e não precisa de servidores físicos dedicados. Quais opções de preço atendem a esses requisitos?", "CE", [
     { id: "A", key: "instancias-spot", text: "Instâncias Spot",
       explanation: "O EC2 pode interromper instâncias Spot quando precisar recuperar a capacidade que elas usam.", references: [refs.spot] },
     { id: "B", key: "hosts-dedicados", text: "Hosts Dedicados",
-      explanation: "São servidores físicos alocados para uso exclusivo. Isolamento de hardware e licenciamento são os objetivos da opção de hospedagem.", references: [refs.dedicatedHost] },
+      explanation: "São servidores físicos alocados para uso exclusivo. Isolamento de hardware e licenciamento são os objetivos da opção de hospedagem, e o cenário não exige servidores dedicados.", references: [refs.dedicatedHost] },
     { id: "C", key: "savings-plans", text: "Savings Plans",
       explanation: "Concedem desconto sobre o uso compatível quando a empresa se compromete com um valor de gasto por hora.", references: [refs.savings] },
     { id: "D", key: "instancias-sob-demanda", text: "Instâncias Sob Demanda",
@@ -672,7 +672,7 @@ const questions = [
     { id: "E", key: "locais-de-borda", text: "Locais de borda",
       explanation: "Locais de borda aproximam serviços de rede e entrega de conteúdo dos usuários.", references: [refs.global, refs.cloudfront] },
   ], "https://docs.aws.amazon.com/pt_br/awsaccountbilling/latest/aboutv2/consolidated-billing.html", "Uma conta AWS por departamento estabelece limites separados para as cargas de trabalho. A cobrança consolidada reúne os custos na conta de gerenciamento e permite acompanhar o uso das contas membro para rateio."), sourcePoints: 20 },
-  { ...q(59, "2.1", "De acordo com o modelo de responsabilidade compartilhada, qual tarefa é responsabilidade da AWS?", "B", [
+  { ...q(59, "2.1", "De acordo com o modelo de responsabilidade compartilhada, qual destas tarefas a AWS realiza na infraestrutura de virtualização do Amazon EC2?", "B", [
     { id: "A", key: "aplicar-patches-ao-sistema-operacional-convidado-das-instancias-ec2", text: "Aplicar patches ao sistema operacional convidado das instâncias EC2.",
       explanation: "O cliente mantém o sistema operacional convidado de suas instâncias EC2.", references: [refs.shared] },
     { id: "B", key: "aplicar-atualizacoes-ao-hipervisor-nitro", text: "Aplicar atualizações ao hipervisor Nitro.",

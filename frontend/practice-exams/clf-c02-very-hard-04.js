@@ -205,7 +205,7 @@ const questions = [
       explanation: "Oferece acesso a relatórios de conformidade e acordos da AWS.", references: [refs["aws-artifact-overview"]] },
     { id: "D", key: "aws-systems-manager-parameter-store", text: "AWS Systems Manager Parameter Store",
       explanation: "Armazena parâmetros criptografados e pode emitir avisos com base em políticas de parâmetros. A atualização coordenada da senha no banco exigiria automação externa.", references: [refs["parameter-store-policies"]] },
-  ], "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_turn-on-for-db.html", "O Secrets Manager permite agendar a rotação para bancos de dados compatíveis. O AppConfig pode usar o segredo como fonte, e a configuração precisa ser reimplantada para distribuir a versão atualizada."),
+  ], "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_turn-on-for-db.html", "O Secrets Manager permite agendar a rotação para bancos de dados compatíveis. O AppConfig pode usar o segredo como fonte, e a configuração precisa ser reimplantada para distribuir a versão atualizada. O AWS AppConfig aparece no enunciado só como contexto; o guia do CLF-C02 o lista fora do escopo do exame."),
     concepts: ["Credenciais de banco de dados","Rotação de segredos","AWS AppConfig"] },
   { ...q(2, "2.2", "Uma equipe precisa guardar chaves criptográficas e executar operações de criptografia e assinatura digital em módulos de segurança de hardware dedicados. Qual serviço disponibiliza esses módulos na AWS?", "B", [
     { id: "A", key: "aws-secrets-manager", text: "AWS Secrets Manager",
@@ -799,7 +799,7 @@ const questions = [
       explanation: "O EBS usa o AWS KMS para gerar e proteger as chaves de dados. O Launch Wizard para SAP aceita uma chave do KMS gerenciada pelo cliente com as permissões aplicáveis.", references: [refs["aws-kms-in-ebs-encryption"], refs["encryption-in-aws-launch-wizard"]] },
     { id: "D", key: "server-side-encryption-with-s3-managed-keys-sse-s3", text: "Criptografia no servidor com chaves gerenciadas pelo S3 (SSE-S3)",
       explanation: "A SSE-S3 é uma opção para criptografar objetos no Amazon S3. Os volumes do EBS usam sua integração com o KMS.", references: [refs["sse-s3-encryption"], refs["aws-kms-in-ebs-encryption"]] },
-  ], "https://docs.aws.amazon.com/ebs/latest/userguide/how-ebs-encryption-works.html", "O EBS criptografa os dados do volume com uma chave de dados protegida por uma chave KMS. Na implantação compatível, a equipe pode indicar sua própria chave KMS com uma política adequada."),
+  ], "https://docs.aws.amazon.com/ebs/latest/userguide/how-ebs-encryption-works.html", "O EBS criptografa os dados do volume com uma chave de dados protegida por uma chave KMS. Na implantação compatível, a equipe pode indicar sua própria chave KMS com uma política adequada. O AWS Launch Wizard aparece no enunciado só como contexto; o guia do CLF-C02 o lista fora do escopo do exame."),
     concepts: ["Criptografia do EBS","AWS KMS","AWS Launch Wizard"] },
   { ...q(54, "4.3", "Uma operação precisa criar chamados técnicos e adicionar mensagens usando a AWS Support API. Entre os planos listados, qual atende ao requisito com o menor preço mínimo publicado?", "D", [
     { id: "A", key: "aws-enterprise-support", text: "AWS Enterprise Support",
