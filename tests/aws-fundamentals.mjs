@@ -240,6 +240,10 @@ test("#237: a página abre o caso resolvido só por ação, aninha as pistas e n
   assert.ok(example > 0 && example < practice.indexOf('<ol class="aws-decisions">'));
   assert.doesNotMatch(practice, /<details[^>]*\sopen/);
   assert.ok(practice.includes(e(messaging.example.reference.url)));
+  // Os quatro passos ficam numa lista ordenada, na ordem do raciocínio, cada um num parágrafo.
+  const steps = messaging.example.steps.map(([title, text]) => practice.indexOf(`<li><p><strong>${e(title)}.</strong> ${e(text)}</p></li>`));
+  assert.ok(steps.every((index, position) => index > example && (!position || index > steps[position - 1])), String(steps));
+  assert.ok(practice.indexOf("<ol><li><p><strong>") > example);
   // Cenários: rádios em branco, rótulos em português, pistas depois das opções e antes do botão.
   assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 2);
   assert.equal((page.match(/data-challenge-hints/g) ?? []).length, 2);

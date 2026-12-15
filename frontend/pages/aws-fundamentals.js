@@ -301,10 +301,10 @@ const hintLevels = (hints, visible) => hints.reduceRight((inner, hint, index) =>
   ` data-challenge-hints${visible ? "" : " hidden"}`}><summary>Pista ${index + 1} de ${hints.length}</summary>${paragraph(hint)}${inner}</details>`, "");
 
 // #237 (O8): o caso resolvido abre só por ação do aluno e usa outro cenário. Cada passo mostra como uma condição tira
-// uma opção plausível da disputa.
+// uma opção plausível da disputa. O parágrafo em cada passo mantém a medida de 72ch dos textos do fundamento.
 const workedExample = ({ summary, situation, steps, reference }) => `<details class="aws-library-deepen">
     <summary>${e(summary)}</summary>${paragraph(situation)}
-    <ol>${steps.map(([title, text]) => `<li><strong>${e(title)}.</strong> ${e(text)}</li>`).join("")}</ol>
+    <ol>${steps.map(([title, text]) => `<li><p><strong>${e(title)}.</strong> ${e(text)}</p></li>`).join("")}</ol>
     <p>${officialLink(reference)}</p>
   </details>`;
 
