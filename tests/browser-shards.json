@@ -66,7 +66,8 @@
     "tests/recovery-prescription-browser.mjs": 21.6,
     "tests/aws-comparisons-practice-browser.mjs": 36.1,
     "tests/cert-guide-browser.mjs": 12.4,
-    "tests/cert-guide-sync-browser.mjs": 10.3
+    "tests/cert-guide-sync-browser.mjs": 10.3,
+    "tests/aws-comparisons-table-browser.mjs": 6.0
   },
   "shards": [
     [
@@ -139,7 +140,8 @@
       "tests/student-view-browser.mjs",
       "tests/study-journey-storage-browser.mjs",
       "tests/teacher-import-browser.mjs",
-      "tests/teacher-publications-browser.mjs"
+      "tests/teacher-publications-browser.mjs",
+      "tests/aws-comparisons-table-browser.mjs"
     ]
   ]
 }

@@ -734,9 +734,48 @@
 @media (min-width: 24em) and (max-width: 40em) {
   .aws-compare-detail .aws-library-comparison-table tbody tr {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
   }
   .aws-compare-detail .aws-library-comparison-table tbody th { grid-column: 1 / -1; }
+}
+
+/* Comparador (#189, achado A9): a tabela "Diferenças lado a lado" empilha os participantes quando o espaço
+   real da página deixaria as colunas estreitas demais para as palavras, como num tablet com o menu aberto ou
+   com o texto ampliado a 200%. O limite usa o em do próprio contêiner, então acompanha o tamanho do texto:
+   44em para qualquer tabela e 52em para a de 5 colunas (4 participantes). Abaixo de 40em de tela, valem as
+   regras de telas estreitas acima. Só na tela: a impressão continua como antes. */
+@media screen {
+  .aws-compare-detail .aws-compare-dimension-view { container-type: inline-size; }
+}
+@media screen and (min-width: 40.0625em) {
+  @container (max-width: 44em) {
+    .aws-compare-detail .aws-library-comparison-table { display: block; position: relative; }
+    .aws-compare-detail .aws-library-comparison-table caption { display: block; padding: var(--space-2) var(--space-3); margin: 0; }
+    .aws-compare-detail .aws-library-comparison-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .aws-compare-detail .aws-library-comparison-table :is(tbody, th, td) { display: block; }
+    .aws-compare-detail .aws-library-comparison-table tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr)); }
+    .aws-compare-detail .aws-library-comparison-table tbody th { grid-column: 1 / -1; background: var(--color-bg); }
+    .aws-compare-detail .aws-library-comparison-table tbody td { border-block-start: 0; }
+    .aws-compare-detail .aws-library-comparison-table .aws-library-table-mobile-label { display: block; font-weight: 650; }
+  }
+  @container (max-width: 52em) {
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) { display: block; position: relative; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) caption { display: block; padding: var(--space-2) var(--space-3); margin: 0; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) :is(tbody, th, td) { display: block; }
+    /* Com 4 participantes, as células ficam 2 a 2, em vez de 3 e 1. */
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11em, 40%)), 1fr)); }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody th { grid-column: 1 / -1; background: var(--color-bg); }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) tbody td { border-block-start: 0; }
+    .aws-compare-detail .aws-library-comparison-table:has(thead th:nth-child(5)) .aws-library-table-mobile-label { display: block; font-weight: 650; }
+  }
+}
+/* Colunas muito estreitas, como a 320 px com texto a 200%: o recuo lateral das células diminui para que
+   palavras longas caibam inteiras na linha, em vez de partir em qualquer letra. */
+@media screen {
+  @container (max-width: 10em) {
+    .aws-compare-detail .aws-library-comparison-table :is(caption, th, td) { padding-inline: var(--space-1); }
+  }
 }
 
 /* Entrada por certificação */
