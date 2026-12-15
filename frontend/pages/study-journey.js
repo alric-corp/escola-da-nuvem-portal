@@ -1,7 +1,7 @@
 import { recallLabels } from "../aws-flashcards.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
 import { flashcardRoute } from "../aws-flashcards-navigation.js";
-import { practiceHref, practiceModePath } from "../practice-navigation.js";
+import { practiceGuideCertifications, practiceGuidePath, practiceHref, practiceModePath } from "../practice-navigation.js";
 import { studyGoalLimits } from "../study-journey-storage.js";
 import { e, formatOperationalDate, icon, percentStudent, plural } from "../ui.js";
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
@@ -704,13 +704,24 @@ export function readingActions({ ref, studied, favorite, available = true, statu
   </div>`;
 }
 
+// #168 / QA-168-01: o atalho do guia só aparece com o histórico de tentativas confirmado e sem simulado em condições de
+// prova. Durante a leitura não há atalho; com a leitura indisponível, a Jornada diz por que ele não aparece.
+function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnavailable, examActive }) {
+  if (examActive) return "";
+  if (!attemptHistoryReady) return attemptHistoryUnavailable
+    ? '<p class="study-journey-guide-link" data-study-guide-wait>O guia da certificação fica disponível quando o histórico de simulados for confirmado.</p>' : "";
+  return `<p class="study-journey-guide-link"><a class="text-link" href="${e(practiceHref(practiceGuidePath(certification.id)))}" data-practice-route="${e(practiceGuidePath(certification.id))}">Guia da certificação: prova, agendamento e o dia do exame</a></p>`;
+}
+
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
   attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, contentEntry, adaptive = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
   recoveryPlan, recoveryContents, recoveryVersions, recoveryState,
   // #192 (O4): saída do adaptador da Jornada; recoverySynced indica que a fonte da #165 está ativa nesta conta.
-  studyConfirmation, recoverySynced = false } = {}) {
+  studyConfirmation, recoverySynced = false,
+  // QA-168-01: leitura do histórico de tentativas indisponível (offline ou erro), sem confirmação.
+  attemptHistoryUnavailable = false } = {}) {
   const { certification, recommendations: basePlan, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
@@ -724,6 +735,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <header class="study-journey-header">
       <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
       <h1 tabindex="-1">Minha jornada de estudos</h1>
+      ${practiceGuideCertifications.includes(certification.id) ? guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnavailable, examActive }) : ""}
     </header>
     ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle })}
     ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}

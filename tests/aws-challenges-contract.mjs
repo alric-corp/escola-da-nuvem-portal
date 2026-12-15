@@ -36,6 +36,12 @@ const v1 = [
 // Primeira onda (#142, #143, #144, #148, #149, #150, #151, #155, #156): registrada depois dos V1 e ordenada por ID.
 const wave1 = ["clf-responsabilidade-compartilhada", "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global", "clf-escolha-computacao",
   "clf-escolha-bancos-de-dados", "clf-redes-conectividade", "clf-modelos-de-preco", "clf-gerenciamento-financeiro"];
+// Segunda onda (#139, #145, #152, #157): os quatro entram sem mudar os 11 anteriores.
+const wave2 = ["clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos"];
+
+// Terceira onda (#140, #141, #146, #147, #153, #154): os seis entram sem mudar os 15 anteriores.
+const wave3 = ["clf-pilares-well-architected", "clf-adocao-migracao", "clf-criptografia-chaves-segredos", "clf-implantacao-operacao",
+  "clf-dados-analytics-ia", "clf-ferramentas-da-equipe"];
 
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
   assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
@@ -120,7 +126,7 @@ test("a ordem é determinística: V1 primeiro, depois ID", () => {
   const extra = (id, task, extraProps = {}) => ({ ...modelSummary, id, task, related: ["s:ec2"], ...extraProps });
   const shuffled = [extra("clf-zeta", "3.3"), challengeCatalog[1], extra("clf-alfa", "3.3"), challengeCatalog[0]];
   assert.deepEqual(orderChallenges(shuffled).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-armazenamento-custos", "clf-alfa", "clf-zeta"]);
-  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...wave1.sort()]);
+  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...[...wave1, ...wave2, ...wave3].sort()]);
 });
 
 // 1:N. As quatro rotas de uso (app.js, aws-library.js, study-journey.js e aws-library-discovery.js) chamam as funções no
@@ -144,9 +150,9 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   // No catálogo real, os V1 continuam como primeiro resultado.
   assert.equal(challengeForReference("s:sqs").id, "clf-integracao-aplicacoes");
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
-  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-responsabilidade-compartilhada"]);
-  assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes"]);
-  assert.equal(filterChallenges().length, 11);
+  assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-armazenamento-objetos-blocos-arquivos", "clf-responsabilidade-compartilhada"]);
+  assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-ferramentas-da-equipe"]);
+  assert.equal(filterChallenges().length, 21);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {
@@ -246,4 +252,28 @@ test("a participação local isola conta, certificação, ID e versão também p
       assert.notEqual(challengeProgressKey("aluna.a", "clf-c02", definition), challengeProgressKey("aluna.a", "clf-c02", sibling));
     }
   }
+});
+
+// Segunda onda: o aluno não perde o primeiro destino que já tinha na main d4d51ea6; um desafio novo só é o primeiro onde não havia nenhum.
+test("o primeiro destino de cada referência e tarefa da main não muda com a segunda onda", async () => {
+  const { firstDestinationsOnMain: main } = await import("./fixtures/aws-challenges/first-destinations-main.mjs");
+  assert.ok(Object.keys(main.refs).length > 40);
+  for (const [ref, id] of Object.entries(main.refs)) assert.equal(challengeForReference(ref).id, id, ref);
+  for (const [task, id] of Object.entries(main.tasks)) assert.equal(challengeForTask(task).id, id, task);
+  assert.equal(challengeForReference("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
+  assert.equal(challengeForTask("1.1").id, "clf-economia-da-nuvem");
+  assert.equal(challengeForTask("4.3").id, "clf-suporte-recursos");
+  // A lista completa mantém a ordem do catálogo: os desafios novos continuam alcançáveis.
+  assert.ok(challengesForReference("s:ec2").some(({ id }) => id === "clf-armazenamento-objetos-blocos-arquivos"));
+});
+
+// Terceira onda: o aluno não perde o primeiro destino que já tinha na main ed9faefb; um desafio novo só é o primeiro onde não havia nenhum.
+test("o primeiro destino de cada referência e tarefa da main com 15 desafios não muda com a terceira onda", async () => {
+  const { firstDestinationsOnMainWave2: main } = await import("./fixtures/aws-challenges/first-destinations-main-wave2.mjs");
+  assert.ok(Object.keys(main.refs).length > 70);
+  for (const [ref, id] of Object.entries(main.refs)) assert.equal(challengeForReference(ref).id, id, ref);
+  for (const [task, id] of Object.entries(main.tasks)) assert.equal(challengeForTask(task).id, id, task);
+  assert.equal(challengeForTask("3.1").id, "clf-implantacao-operacao");
+  assert.equal(challengeForTask("3.7").id, "clf-dados-analytics-ia");
+  assert.equal(challengeForReference("s:kms").id, "clf-criptografia-chaves-segredos");
 });
