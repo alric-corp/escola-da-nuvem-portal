@@ -211,7 +211,8 @@ const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-e
   "direct-connect-vpn", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "nat-internet-gateway",
   "gateway-interface-endpoint", "containers-na-aws", "backup-e-recuperacao", "ferramentas-de-custos", "modelos-de-compra",
   "analytics-aws", "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager", "mensageria-e-eventos",
-  "texto-fala-e-traducao", "modelos-de-servico", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal"];
+  "texto-fala-e-traducao", "modelos-de-servico", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
+  "iam-cognito-identity-center", "cloudwatch-cloudtrail-config-x-ray"];
 test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
   for (const id of practiceIds) {

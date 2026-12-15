@@ -108,21 +108,30 @@ const curated = {
   "escala-elasticidade-e-agilidade/agilidade": ["ágil"],
   "escala-vertical-e-horizontal/scale-up": ["escala vertical", "vertical"],
   "escala-vertical-e-horizontal/scale-out": ["escala horizontal", "horizontal"],
+  "iam-cognito-identity-center/iam": ["role", "roles", "política", "policy"],
+  "iam-cognito-identity-center/cognito": ["user pool", "grupo de usuários", "identity pool"],
+  "iam-cognito-identity-center/iam-identity-center": ["SSO", "single sign-on", "conjunto de permissões", "permission set", "portal de acesso"],
+  "cloudwatch-cloudtrail-config-x-ray/cloudwatch": ["alarme", "métrica", "métricas"],
+  "cloudwatch-cloudtrail-config-x-ray/cloudtrail": ["trilha", "trail", "evento de gerenciamento", "auditoria"],
+  "cloudwatch-cloudtrail-config-x-ray/config": ["regra de conformidade", "conformidade", "conforme"],
+  "cloudwatch-cloudtrail-config-x-ray/x-ray": ["trace", "traces", "traço", "traços", "rastreamento", "segmento"],
 };
 
 // Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações), o grupo novo do O5
 // (#188), que nasce com a prática (quatro situações), 4 · infraestrutura (cinco grupos, 19 situações), 3a · segurança
-// (dois grupos, sete situações) e 6a · conceitos e integração (cinco grupos, 16 situações).
-test("as fatias admitidas têm 23 grupos e 78 situações completas", () => {
+// (dois grupos, sete situações), 6a · conceitos e integração (cinco grupos, 16 situações) e 3b · identidade e
+// observabilidade (dois grupos, sete situações).
+test("as fatias admitidas têm 25 grupos e 85 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
-    "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica",
-    "containers-na-aws", "direct-connect-vpn", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
-    "ferramentas-de-custos", "gateway-interface-endpoint", "guardduty-inspector-macie-security-hub",
+    "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda",
+    "cloudwatch-cloudtrail-config-x-ray", "computacao-elastica", "containers-na-aws", "direct-connect-vpn",
+    "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
+    "ferramentas-de-custos", "gateway-interface-endpoint", "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center",
     "kms-cloudhsm-secrets-manager", "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
     "security-groups-network-acls", "shield-waf", "texto-fala-e-traducao",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 78);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 85);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
@@ -193,10 +202,7 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 
 // Aceite global da fase 1 (#189): a lista dos grupos que ainda mostram "Cenários concretos" só diminui. A fase 1 fecha
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
-const pendingGroups = [
-  "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray",
-  "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "estrategias-de-migracao", "iam-cognito-identity-center",
-];
+const pendingGroups = ["classes-do-s3", "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "estrategias-de-migracao"];
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
   const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
   assert.deepEqual(pending, pendingGroups);
