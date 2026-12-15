@@ -70,7 +70,7 @@ def update_write_control(data):
 
 def add_fault(fault):
     if (not isinstance(fault, dict) or fault.get("mode") not in ("before", "after")
-            or not integer(fault.get("remaining"), 1, 100) or not isinstance(fault.get("when"), dict)):
+            or not integer(fault.get("remaining"), 1, 1000) or not isinstance(fault.get("when"), dict)):
         raise ValueError("Invalid loopback fault")
     FAULTS[:] = [active for active in FAULTS if active["remaining"] > 0]
     FAULTS.append(fault)
