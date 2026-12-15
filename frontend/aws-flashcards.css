@@ -284,3 +284,10 @@
 }
 .flashcards-size[open], .flashcards-modes[open], .flashcards-metrics[open] { display: grid; gap: var(--space-2); }
 .flashcards-metrics dl { margin: 0; }
+
+/* #115 · Aviso aberto de "Ajustar o tamanho da sessão" a 320 px com texto a 200%: com a raiz em 32 px, o painel deixava
+   222 px úteis e palavras como "reaprendizagem" quebravam no meio. Em largura mínima, o painel cede preenchimento lateral
+   ao texto; o limite acompanha a ampliação (como no #160), sem reduzir a fonte nem mudar a fila. */
+@media (max-width: max(320px, 20rem)) {
+  .flashcards-panel { padding-inline: var(--space-1); }
+}
