@@ -104,7 +104,7 @@ Nunca colar logs integrais. Citar o trecho mínimo sanitizado e o link ou hash d
 2. **Gate de árvore:** a revisão vale para o SHA e a árvore Git informados. Mudança posterior exige nova revisão.
 3. **PR integrado não significa publicado.** Publicação é release ou deploy, verificados no GitHub e no ambiente.
 4. Registrar na issue a release ou o deploy verificados, com link e data.
-5. **Rerun parcial não certifica merge publicável.** Checks verdes obtidos depois de um rerun parcial ("Re-run failed jobs") não são certificação válida para o merge de uma entrega publicável. Antes de recomendar o merge, conferir a proveniência dos jobs: todos os jobs obrigatórios devem ter sido executados na mesma tentativa do mesmo run, sobre a árvore a integrar. Se a tentativa não for integral, usar "Re-run all jobs" e esperar a conclusão. O rerun parcial serve apenas para diagnóstico.
+5. **Rerun parcial legítimo é aceito; evidência obsoleta, não.** Decisão do Owner (missão de 14/12/2026, registrada na [#213](https://github.com/alric-corp/escola-da-nuvem-portal/issues/213#issuecomment-7705753584)): um rerun parcial legítimo (**Re-run failed jobs** ou **Re-run all jobs**) é aceito sem exigir que todos os jobs aprovados tenham rodado na mesma tentativa. Recusa-se resultado obsoleto, evidência de outro SHA e aprovação antiga que esconda falha posterior. O gate aceita um job reaproveitado só se: o run é o mais recente do head do PR, `completed` e `success`; o job é do mesmo run, terminou com success e consta, com o mesmo início e fim, numa tentativa anterior em que de fato executou, dentro da janela entre o início da tentativa 1 e o início da tentativa final (folga de relógio de 60 s) e sem execução posterior do mesmo job; os jobs executados e reaproveitados provam o mesmo checkout (SHA, PR, merge temporário com o head do PR como segundo pai e árvore final igual à testada); um agregador obrigatório só é reaproveitado se nenhum job de que ele depende rodou na tentativa final; a classificação rodou ou veio de tentativa com recibo idêntico. O resumo do passo do gate lista cada job reaproveitado e a tentativa de origem. Antes de recomendar o merge, conferir no resumo do gate de deploy (ou na API de jobs) a tentativa de origem de cada job reaproveitado e que o run final terminou com success; o detalhe está em [docs/ci-pr-evidence.md](../ci-pr-evidence.md).
 
 ## Definition of Ready
 
@@ -125,7 +125,7 @@ Uma issue está concluída quando:
 - há SHA, testes, resultados e limitações registrados;
 - a revisão independente foi feita sobre o SHA final;
 - o PR foi integrado com CI verde, lido no GitHub;
-- para entrega publicável, o CI verde vem de uma tentativa integral: todos os jobs obrigatórios na mesma tentativa do mesmo run, sobre a árvore integrada. Rerun parcial não conta;
+- para entrega publicável, o CI verde vem do run mais recente do head do PR, concluído com success sobre a árvore integrada; jobs reaproveitados de um rerun parcial legítimo valem se o gate provar a procedência de cada um (decisão do Owner em [#213](https://github.com/alric-corp/escola-da-nuvem-portal/issues/213#issuecomment-7705753584)); resultado obsoleto ou de outro SHA não conta;
 - deploy, release e aceite foram verificados, quando se aplicam;
 - o handoff final registra a próxima ação, ou a ausência dela;
 - nenhum dado sensível ficou na issue, no PR ou nos anexos.
