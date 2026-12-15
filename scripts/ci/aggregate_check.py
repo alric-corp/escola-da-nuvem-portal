@@ -65,7 +65,8 @@ def problems(needs, aggregator: str, sha: str = "") -> list:
 
 def selected_jobs(needs) -> tuple:
     """`jobs` da classificação (chaves separadas por vírgula; vazio fora de TARGETED_CI). ValueError se inválido."""
-    value = needs["classify"]["outputs"].get("jobs", "")
+    outputs = needs.get("classify", {}).get("outputs") if isinstance(needs.get("classify"), dict) else None
+    value = outputs.get("jobs", "") if isinstance(outputs, dict) else ""
     if not isinstance(value, str):
         raise ValueError(f"jobs da classificação inválido: {value!r}")
     return parse_jobs(value)

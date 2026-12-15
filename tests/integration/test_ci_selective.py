@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from release_fixtures import PR_BASE, TESTED_SHA, TREE_SHA, auto_env, tree_document  # isto ajusta o sys.path
+from release_fixtures import BASE_TREE, PR_BASE, TESTED_SHA, TREE_SHA, auto_env, tree_document  # isto ajusta o sys.path
 import ci_classify
 import ci_frontend_contract as contract
 from ci_approval import pr_approval_problems
@@ -102,6 +102,11 @@ class TargetedAggregatorTests(unittest.TestCase):
         self.assertIn("nenhuma neste check", aggregate.receipt("TARGETED_CI", "python", ("frontend-unit",)))
 
 
+def base_files():
+    """Arquivos da árvore base do fixture ({caminho: sha}), sem repetir caminhos documentais neste teste."""
+    return {item["path"]: item["sha"] for item in classified_github("FULL_CI").documents["trees"][BASE_TREE]["tree"]}
+
+
 def targeted_github(selected, files, ran=None):
     """Tentativa TARGETED_CI: o recibo lista `selected`; a árvore testada acrescenta `files` à base; `ran` = jobs com success."""
     ran = tuple(selected) if ran is None else ran
@@ -119,8 +124,7 @@ def targeted_github(selected, files, ran=None):
                 job["steps"] = []
                 job.update(started_at="2026-12-06T22:23:24Z", completed_at="2026-12-06T22:23:23Z")
     github.documents["jobs"] = {"total_count": len(jobs), "jobs": jobs}
-    github.documents["trees"][TREE_SHA] = tree_document(**{"README.md": "a1" * 20, "frontend/app.js": "b2" * 20,
-                                                           **{f: "c3" * 20 for f in files}})
+    github.documents["trees"][TREE_SHA] = tree_document(**{**base_files(), **{f: "c3" * 20 for f in files}})
     return github
 
 
@@ -180,7 +184,7 @@ class TargetedGateTests(unittest.TestCase):
             if path.endswith("/git/commits/" + other_base):
                 return 200, {"sha": other_base, "tree": {"sha": other_tree}, "parents": []}
             if "/git/trees/" + other_tree in path:  # contra esta base, o diff também toca o backend
-                return 200, tree_document(**{"README.md": "a1" * 20, "frontend/app.js": "b2" * 20, "backend/portal.py": "d4" * 20})
+                return 200, tree_document(**{**base_files(), "backend/portal.py": "d4" * 20})
             return original(path)
         self.assertIn("integrada", " | ".join(pr_approval_problems(auto_env(), call)))
 
@@ -196,7 +200,7 @@ class TargetedGateTests(unittest.TestCase):
             if path.endswith("/git/commits/" + other_base):
                 return 200, {"sha": other_base, "tree": {"sha": other_tree}, "parents": []}
             if "/git/trees/" + other_tree in path:
-                return 200, tree_document(**{"README.md": "a1" * 20, "frontend/app.js": "b2" * 20, "backend/portal.py": "c3" * 20})
+                return 200, tree_document(**{**base_files(), "backend/portal.py": "c3" * 20})
             return original(path)
         self.assertIn("testada", " | ".join(pr_approval_problems(auto_env(), call)))
 
@@ -220,7 +224,7 @@ class ClassifyStepTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             files = {".github/scripts/ci_classify.py": classifier if classifier is not None else
                      (ROOT / ".github/scripts/ci_classify.py").read_text(encoding="utf-8"),
-                     "README.md": "x", "frontend/app.js": "x", **(base_files or {})}
+                     "docs/base.md": "x", "frontend/app.js": "x", **(base_files or {})}
             for path, text in files.items():
                 (repo / path).parent.mkdir(parents=True, exist_ok=True)
                 (repo / path).write_text(text, encoding="utf-8")

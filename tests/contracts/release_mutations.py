@@ -313,7 +313,11 @@ CASES = [
      CLASSIFIER, "test_unclosed_code_fence_is_refused_and_closed_ones_pass"),
     ("docs_aceita_link_quebrado", DOCS_VALIDATE, "        if resolved is None or not exists(tree, resolved):", "        if resolved is None:", 1,
      CLASSIFIER, "test_only_new_broken_links_refuse"),
-    ("agregador_aceita_modo_invalido", AGGREGATE, "    if mode not in MODES:", "    if False:", 1, CI_PARALLEL, "test_missing_extra_or_invalid_classification_fails"),
+    # F4 (#217): o modo inválido passou a ser recusado também por required_jobs (defesa em profundidade); o mutante antigo ficou
+    # equivalente e a mesma garantia é mutada no ponto único da tabela (ver o caso seguinte).
+    ("tabela_aceita_modo_invalido", ".github/scripts/ci_frontend_contract.py",
+     "    if mode not in MODE_JOBS or selected:\n        raise ValueError(f\"modo ou seleção incoerente: {mode!r} {selected!r}\")\n    return MODE_JOBS[mode]",
+     "    return MODE_JOBS.get(mode, frozenset())", 1, "test_ci_selective", "test_incoherent_combinations_raise"),
     ("agregador_aceita_outro_sha", AGGREGATE, '    if sha and outputs and outputs.get("sha") != sha:', "    if False:", 1,
      CI_PARALLEL, "test_missing_extra_or_invalid_classification_fails"),
     ("agregador_aceita_resultado_fora_do_modo", AGGREGATE, "        if _result(needs, key) != heavy_expected:", "        if _result(needs, key) == 'failure':", 1,
