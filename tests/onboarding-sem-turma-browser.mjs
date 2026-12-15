@@ -107,7 +107,7 @@ const destinationNames = async (scope) => (await scope.locator("[data-view]").ev
 test("sem turma, a primeira tela começa pela preparação, com uma ação principal e sem tom de erro", async (t) => {
   const page = await open(t, { me: student("aluna-sem-turma"), cohorts: [] });
   await page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
-  await page.getByText("Sua preparação para o AWS Certified Cloud Practitioner já está disponível", { exact: false }).waitFor();
+  await page.getByText("Sua preparação para o Cloud Practitioner já está disponível.", { exact: true }).waitFor();
   assert.equal(await main(page).locator(".button.primary").count(), 1);
   assert.equal(await main(page).locator(".button.primary").innerText(), "Começar minha preparação");
   assert.equal(await page.getByRole("heading", { name: oldHeading }).count(), 0);
@@ -182,4 +182,38 @@ test("a 320 px com texto a 200%, nos dois temas, a página cabe na tela e funcio
     }
     await page.locator(".study-journey").waitFor();
   }
+});
+
+const trail = (page) => page.locator(".location-context strong").innerText();
+const preparation = ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards"];
+
+test("sem turma, a trilha do topo diz Acompanhamento acadêmico e o rótulo do menu cabe na barra lateral", async (t) => {
+  const page = await open(t, { me: student("aluna-sem-turma"), cohorts: [] }, { width: 1440 });
+  await page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
+  assert.equal(await trail(page), "Acompanhamento acadêmico");
+  const item = page.locator(".student-academic-nav [data-view=overview]");
+  assert.equal(await item.locator(".nav-label").innerText(), "Acompanhamento");
+  assert.equal(await item.getAttribute("aria-label"), "Acompanhamento acadêmico");
+  const inside = await item.evaluate((node) => {
+    const bar = node.closest("nav").getBoundingClientRect(), box = node.getBoundingClientRect();
+    return box.left >= bar.left - 1 && box.right <= bar.right + 1 && node.scrollWidth <= node.clientWidth + 1;
+  });
+  assert.ok(inside, "o item ativo passa da barra lateral");
+});
+
+test("sem turma, Jornada, Biblioteca, Simulados e Flashcards têm acesso direto na tela, em cada largura", async (t) => {
+  for (const profile of [{ width: 1440 }, { width: 1024 }, { width: 390, height: 844, hasTouch: true }, { width: 320, height: 800, zoom: 2 }]) {
+    const page = await open(t, { me: student("aluna-sem-turma"), cohorts: [] }, profile);
+    await page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
+    const group = page.locator(".student-preparation-nav");
+    assert.deepEqual(await destinationNames(group), preparation, `${profile.width} px`);
+    for (const name of preparation) assert.ok(await group.getByRole("button", { name, exact: true }).isVisible(), `${profile.width} px: ${name}`);
+    assert.ok(await fits(page), `${profile.width} px: rolagem horizontal`);
+  }
+});
+
+test("com turma, a trilha do topo continua Meu desempenho", async (t) => {
+  const page = await open(t, { me: student("aluna-com-turma"), cohorts: linked });
+  await page.locator(".student-academic-nav [data-view=overview]").waitFor();
+  assert.equal(await trail(page), "Meu desempenho");
 });

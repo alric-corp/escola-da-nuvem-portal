@@ -131,7 +131,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   await page.goto(origin + prefix);
   await page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true }).waitFor();
   assert.ok(!requested.some((url) => url.includes("study-journey-resources.js") || url.endsWith("schedule.json")));
-  await page.getByText("Sua preparação para o AWS Certified Cloud Practitioner já está disponível: jornada de estudos, Biblioteca AWS, simulados e flashcards.", { exact: true }).waitFor();
+  await page.getByText("Sua preparação para o Cloud Practitioner já está disponível.", { exact: true }).waitFor();
   await page.getByRole("link", { name: "Explorar a Biblioteca AWS", exact: true }).waitFor();
   await page.getByRole("button", { name: "Verificar novamente", exact: true }).waitFor();
   assert.equal(await page.locator("main .button.primary").count(), 1);
