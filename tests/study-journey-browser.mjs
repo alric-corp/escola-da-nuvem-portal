@@ -144,7 +144,7 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
   assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 28", { exact: true }).isVisible());
+  assert.ok(await dashboard(page).getByText("0 de 30", { exact: true }).isVisible());
   assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
@@ -443,6 +443,9 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
   await trigger.waitFor();
+  // #165: o fim do carregamento de study-journey-resources.js redesenha a página e recria a folha. Espera a Jornada
+  // completa antes de abrir, para que :modal, aria-expanded e foco sejam medidos na folha que fica na tela.
+  await plan(page).waitFor();
   assert.deepEqual(await menu.getByRole("button").evaluateAll((buttons) => buttons.map((item) => item.getAttribute("aria-label") || item.querySelector(".nav-label")?.textContent)),
     ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards", "Minha turma"]);
   const rows = await menu.getByRole("button").evaluateAll((buttons) => new Set(buttons.map((item) => Math.round(item.getBoundingClientRect().top))).size);
@@ -473,7 +476,10 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
   await menu.getByRole("button", { name: "Flashcards", exact: true }).click();
   await page.getByRole("heading", { name: "Flashcards AWS", exact: true }).waitFor();
   assert.match(page.url(), /biblioteca=clf-c02(?:%2F|\/)flashcards/);
-  assert.equal(await menu.getByRole("button", { name: "Flashcards", exact: true }).getAttribute("aria-current"), "page");
+  // #164: na Biblioteca, a barra inferior abre o menu contextual, que marca Flashcards como a área atual.
+  await page.getByRole("button", { name: /Menu da Biblioteca/ }).click();
+  const area = page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Flashcards", exact: true });
+  assert.equal(await area.getAttribute("aria-current"), "page");
 });
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
@@ -537,7 +543,15 @@ test("Biblioteca usa tarefas, ícones oficiais, busca ampliada, favoritos e pagi
   const sqs = library.getByRole("link", { name: "Amazon SQS (Simple Queue Service)", exact: true });
   await sqs.waitFor();
   const row = sqs.locator("xpath=ancestor::li[1]");
-  await row.getByText("11 questões relacionadas", { exact: true }).waitFor();
+  // Calcule a expectativa pela matriz editorial, sem usar a contagem renderizada.
+  // Novos bancos ativos podem acrescentar questões relacionadas ao mesmo serviço.
+  const matrix = await readFile(new URL("../docs/matriz-aprendizagem-clf-c02.tsv", import.meta.url), "utf8");
+  const relatedSqsQuestions = matrix.trimEnd().split("\n").slice(1).filter((line) => {
+    const [, , , , , primary, supplementary] = line.split("\t");
+    return `${primary} ${supplementary}`.split(/\s+/).includes("s:sqs");
+  }).length;
+  assert.ok(relatedSqsQuestions > 0, "A matriz editorial deve vincular questões ao Amazon SQS.");
+  await row.getByText(`${relatedSqsQuestions} ${relatedSqsQuestions === 1 ? "questão relacionada" : "questões relacionadas"}`, { exact: true }).waitFor();
   assert.ok(await row.locator('img[src$="/services/sqs.svg"]').isVisible());
   assert.ok(await fits(page));
   await sqs.click();
@@ -571,7 +585,8 @@ test("os atalhos da Biblioteca ficam disponíveis se o catálogo falhar ao carre
   await page.route("**/pages/aws-library-discovery.js", (route) => route.abort());
   await page.goto(origin + prefix + "?biblioteca=clf-c02");
   await page.getByRole("alert").getByText("O catálogo não carregou.", { exact: true }).waitFor();
-  const related = page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+  // #164 fatia 2: as áreas ficam no menu contextual da barra lateral, que não depende do catálogo.
+  const related = page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
   for (const name of ["Serviços", "Fundamentos", "Comparador", "Flashcards", "Desafios"])
     assert.ok(await related.getByRole("link", { name, exact: true }).isVisible());
   assert.ok(await page.getByRole("link", { name: "Guia oficial do exame (abre em nova aba)", exact: true }).isVisible());
@@ -706,7 +721,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   }
   await page.goto(journey());
   await dashboard(page).getByText("1 de 34", { exact: true }).waitFor();
-  await dashboard(page).getByText("1 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("1 de 30", { exact: true }).waitFor();
   await dashboard(page).getByRole("heading", { name: "Último conteúdo consultado" }).waitFor();
   const last = dashboard(page).locator(".study-journey-last a");
   await last.click();
@@ -714,7 +729,7 @@ test("Fundamento e comparação registram leitura por chave canônica e permitem
   await studied.click();
   await page.locator('[data-study-reading="studied"][aria-pressed="false"]').waitFor();
   await page.goBack();
-  await dashboard(page).getByText("0 de 28", { exact: true }).waitFor();
+  await dashboard(page).getByText("0 de 30", { exact: true }).waitFor();
 });
 
 // #105: dados sintéticos sobre o índice editorial real. Cada questão escolhida tem uma única referência principal,

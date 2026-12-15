@@ -16,7 +16,16 @@ export default [
         when: "Uma aplicação requer controle do sistema, software residente ou configuração de máquina específica.",
         limits: "Se o trabalho for uma função breve acionada por evento, operar uma frota de VMs pode ser desnecessário.",
         keywords: ["AMI", "sistema operacional convidado", "VM", "Auto Scaling group"],
-        scenario: { situation: "Um ERP exige um agente instalado no Linux e um processo ativo o dia todo.", reason: "A instância permite instalar o agente, controlar o sistema e manter o processo em execução." },
+        scenario: {
+          situation: "Um sistema de gestão empresarial (ERP) exige instalar um agente no próprio sistema operacional Linux, sob controle da equipe, e manter um processo ativo o dia todo.",
+          reason: "Na instância EC2, a equipe controla o sistema operacional, instala o agente e mantém o processo em execução.",
+          clue: "Controle do sistema operacional e do software instalado nele.",
+          whyNot: {
+            lambda: "O Lambda executa funções sob demanda, por invocação. Ele não mantém um processo ativo o dia todo nem coloca o sistema operacional sob controle da equipe.",
+            fargate: "O Fargate executa contêineres sem servidores para a equipe gerenciar. Não há um sistema operacional de servidor sob controle dela para instalar o agente.",
+            "elastic-beanstalk": "O Elastic Beanstalk provisiona e atualiza as instâncias do ambiente, inclusive as correções do sistema operacional, para a equipe cuidar só da aplicação. O cenário pede o sistema operacional sob controle da equipe.",
+          },
+        },
         flow: ["Requisição web", "Load balancer", "Aplicação em instâncias EC2", "Resposta"],
       },
       {
@@ -25,7 +34,16 @@ export default [
         when: "Uma transformação curta deve ocorrer sempre que um objeto ou mensagem chega.",
         limits: "Para um processo residente sem interrupção, avalie um serviço de contêineres ou VM.",
         keywords: ["função", "invocação", "gatilho", "concorrência"],
-        scenario: { situation: "Cada foto enviada precisa de uma miniatura em poucos segundos.", reason: "O evento de criação do objeto invoca o código apenas quando há uma foto para tratar." },
+        scenario: {
+          situation: "Cada foto enviada a um bucket precisa gerar uma miniatura em poucos segundos. Entre um envio e outro, nada deve ficar em execução.",
+          reason: "O evento de criação do objeto invoca a função só quando chega uma foto, e a cobrança acompanha o uso.",
+          clue: "Código curto, acionado por evento, sem nada em execução entre os envios.",
+          whyNot: {
+            ec2: "Uma instância EC2 ficaria ligada à espera das fotos, e a equipe ainda cuidaria do servidor.",
+            fargate: "O Fargate executa contêineres e, pelo guia de decisão da AWS, serve a aplicações de longa duração, serviços e trabalhos em lote. Um trecho curto invocado pelo próprio envio é o modelo do Lambda.",
+            "elastic-beanstalk": "O Elastic Beanstalk mantém um ambiente web com instâncias em execução. Aqui nada deve ficar ligado entre os envios.",
+          },
+        },
         flow: ["Upload no S3", "Evento de objeto", "Função Lambda", "Miniatura em bucket de destino"],
       },
       {
@@ -34,7 +52,16 @@ export default [
         when: "Uma aplicação já está em um contêiner e a equipe quer executar o serviço sem manter hosts.",
         limits: "Se for preciso configurar o kernel, anexar hardware especializado ou operar hosts, avalie nós EC2 compatíveis.",
         keywords: ["capacidade serverless", "imagem de contêiner", "tarefa ECS", "pod EKS"],
-        scenario: { situation: "Uma API Docker precisa ficar disponível enquanto o site estiver no ar.", reason: "O ECS mantém as tarefas desejadas e o Fargate oferece a capacidade para executá-las." },
+        scenario: {
+          situation: "A equipe já orquestra uma API em contêineres com o Amazon ECS. Agora precisa de capacidade para executar as tarefas sem provisionar, atualizar nem escalar instâncias.",
+          reason: "O Fargate fornece a capacidade para as tarefas do ECS, e a equipe não provisiona nem escala instâncias.",
+          clue: "Capacidade para contêineres já orquestrados, sem instâncias para gerenciar.",
+          whyNot: {
+            ec2: "Instâncias EC2 geridas pela equipe também executam tarefas do ECS, mas ela teria de provisionar e escalar essas instâncias.",
+            lambda: "O Lambda executa funções, e não as tarefas que o ECS orquestra.",
+            "elastic-beanstalk": "O Elastic Beanstalk monta um ambiente próprio a partir do código ou da imagem. O cenário pede só capacidade para as tarefas que o ECS já orquestra.",
+          },
+        },
         flow: ["Imagem do serviço", "Orquestrador inicia tarefa", "Fargate executa contêiner", "API responde"],
       },
       {
@@ -43,10 +70,24 @@ export default [
         when: "Uma equipe quer publicar uma aplicação web compatível e receber um ambiente operacional com menos configuração manual.",
         limits: "Para um job breve por evento ou para administrar workloads por meio da API Kubernetes, avalie Lambda ou um cluster EKS sob seu controle.",
         keywords: ["plataforma gerenciada", "ambiente web", "publicar código", "health do ambiente"],
-        scenario: { situation: "Uma escola precisa colocar no ar um portal Python com balanceamento e registros de saúde.", reason: "O modo Standard provisiona um ambiente Python, e a equipe acompanha as versões publicadas." },
+        scenario: {
+          situation: "Uma escola quer publicar um portal web em Python enviando só o código. A AWS deve criar as instâncias, o balanceador de carga e a escala automática do ambiente.",
+          reason: "No modo Standard, o Elastic Beanstalk recebe o código, cria as instâncias, o balanceador de carga e a escala automática, e monitora a saúde do ambiente.",
+          clue: "Enviar o código e receber um ambiente web montado pela AWS.",
+          whyNot: {
+            ec2: "Na EC2, a própria equipe cria as instâncias, instala o Python e configura o balanceador e a escala.",
+            lambda: "No modelo padrão, o Lambda executa funções sem instâncias para a equipe gerenciar. O cenário pede um ambiente web da plataforma Python, criado a partir do código, com instâncias, balanceador de carga e escala do ambiente.",
+            fargate: "O Fargate executa imagens de contêiner, sem instâncias. O cenário pede enviar só o código e receber um ambiente com instâncias e balanceador.",
+          },
+        },
         flow: ["Código e plataforma", "Beanstalk cria o ambiente", "Recursos hospedam a aplicação", "Equipe monitora a saúde"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["fargate", "ec2", "elastic-beanstalk", "lambda"],
+    // Premissa da prática (revisão factual da #189): o Lambda Managed Instances e o ECS Managed Instances mudam quem opera
+    // as instâncias. As situações consideram o modelo padrão.
+    practicePremise: "Considere o Lambda no modelo padrão, sem Lambda Managed Instances, e instâncias EC2 geridas pela própria equipe.",
     analogy: {
       comparison: "Em uma feira, EC2 é um espaço onde você monta e opera toda a banca. Lambda é um serviço chamado quando chega um pedido pontual. Fargate é um posto preparado para receber sua própria cozinha móvel. Beanstalk monta a banca seguindo um modelo de operação e recebe seu cardápio.",
       limit: "A analogia não descreve limites, escalabilidade nem cobrança. Fargate fornece capacidade, enquanto o orquestrador continua responsável por manter as tarefas desejadas.",
@@ -73,7 +114,16 @@ export default [
         when: "Organizar serviços em contêineres com a API e as integrações nativas da AWS.",
         limits: "Se o time precisa de compatibilidade com manifests e ferramentas Kubernetes, considere EKS.",
         keywords: ["orquestração", "task definition", "task", "ECS service"],
-        scenario: { situation: "Uma API deve manter três cópias em execução e substituir tarefas com falha.", reason: "Um serviço ECS mantém a contagem de tarefas desejada sobre a capacidade escolhida." },
+        scenario: {
+          situation: "Uma equipe pequena precisa manter três cópias de uma API em contêineres sempre no ar e trocar sozinha qualquer cópia que falhar. Ninguém ali usa Kubernetes, e a equipe quer o orquestrador mais simples da AWS.",
+          reason: "Um serviço do ECS mantém o número desejado de cópias da tarefa e lança outra quando uma falha, sem a API do Kubernetes.",
+          clue: "Orquestrador próprio da AWS, sem Kubernetes, que mantém as cópias no ar.",
+          whyNot: {
+            eks: "O EKS também mantém réplicas, mas é Kubernetes gerenciado. A equipe não usa Kubernetes e quer o caminho mais simples.",
+            fargate: "O Fargate fornece a capacidade para rodar os contêineres, mas quem mantém as cópias e troca as que falham é o orquestrador.",
+            ecr: "O ECR guarda as imagens dos contêineres, mas não executa nem mantém cópias em execução.",
+          },
+        },
       },
       {
         id: "eks", label: "Amazon EKS", ref: ["service", "eks"],
@@ -81,7 +131,16 @@ export default [
         when: "O time já trabalha com ferramentas, manifests e práticas do ecossistema Kubernetes.",
         limits: "Se a aplicação exige apenas orquestração simples e integração nativa AWS, compare a carga operacional com ECS.",
         keywords: ["Kubernetes", "pod", "deployment", "plano de controle"],
-        scenario: { situation: "Uma equipe já publica serviços com Helm e precisa operar seu cluster na AWS.", reason: "O EKS mantém a API Kubernetes que os manifests e ferramentas esperam." },
+        scenario: {
+          situation: "Uma empresa já descreve dezenas de serviços em arquivos e ferramentas de código aberto para contêineres e quer levá-los à AWS sem reescrever, com a mesma API de gestão do cluster.",
+          reason: "O EKS é Kubernetes gerenciado e certificado, e as aplicações compatíveis com Kubernetes rodam sem ser refeitas.",
+          clue: "Manter a API e as ferramentas de cluster que a empresa já usa.",
+          whyNot: {
+            ecs: "O ECS usa a própria API de orquestração. Os arquivos e as ferramentas atuais teriam de ser refeitos.",
+            fargate: "O Fargate fornece capacidade para contêineres, mas não é a API de gestão do cluster que a empresa usa.",
+            ecr: "O ECR guarda imagens e não oferece a API de gestão do cluster.",
+          },
+        },
       },
       {
         id: "fargate", label: "AWS Fargate", ref: ["service", "fargate"],
@@ -89,7 +148,16 @@ export default [
         when: "Rodar um contêiner elegível delegando a administração dos hosts à AWS.",
         limits: "Quando o workload precisa de controle do host ou de recursos incompatíveis, use uma opção de capacidade apropriada.",
         keywords: ["capacidade serverless", "ECS ou EKS", "sem gerenciar hosts"],
-        scenario: { situation: "Uma aplicação em ECS roda tarefas sob demanda e o time não tem equipe de operação de hosts.", reason: "O Fargate executa as tarefas sobre capacidade operada pela AWS." },
+        scenario: {
+          situation: "Uma aplicação já orquestrada em contêineres roda tarefas sob demanda, e o time não tem ninguém para operar servidores.",
+          reason: "O Fargate executa os contêineres sem servidores para o time operar, e o orquestrador continua decidindo o que rodar.",
+          clue: "Capacidade para contêineres sem servidores para operar.",
+          whyNot: {
+            ecs: "O ECS orquestra, mas a aplicação já está orquestrada. O que falta é capacidade sem servidores para operar.",
+            eks: "O EKS também é um orquestrador. A aplicação já está orquestrada, e falta capacidade sem servidores.",
+            ecr: "O ECR guarda imagens, e não executa contêineres.",
+          },
+        },
       },
       {
         id: "ecr", label: "Amazon ECR", ref: ["service", "ecr"],
@@ -97,9 +165,20 @@ export default [
         when: "Distribuir imagens versionadas para pipelines de publicação e ambientes de contêineres.",
         limits: "Para manter réplicas ativas, associe o registro a um orquestrador e a uma opção de computação.",
         keywords: ["container registry", "imagem", "repositório", "pull", "digest"],
-        scenario: { situation: "O pipeline precisa disponibilizar a mesma imagem testada a dois ambientes.", reason: "O ECR guarda a imagem por digest, de onde cada ambiente pode baixá-la com permissão." },
+        scenario: {
+          situation: "O pipeline precisa entregar a mesma imagem testada a dois ambientes, com controle de acesso.",
+          reason: "O ECR guarda a imagem por digest, de onde cada ambiente pode baixá-la com permissão.",
+          clue: "Um registro privado de imagens de contêiner.",
+          whyNot: {
+            ecs: "O ECS executa contêineres a partir de imagens, mas não é o registro que as guarda.",
+            eks: "O EKS executa contêineres a partir de imagens, mas não é o registro que as guarda.",
+            fargate: "O Fargate executa contêineres, mas não guarda as imagens.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["eks", "ecr", "ecs", "fargate"],
     analogy: {
       comparison: "Em uma gráfica, ECR guarda matrizes prontas. ECS e EKS coordenam os pedidos com procedimentos diferentes. Fargate fornece as máquinas operadas para executar cada pedido.",
       limit: "Uma equipe pode combinar o mesmo registro e o mesmo tipo de capacidade com orquestradores diferentes, sujeito a compatibilidade e configuração.",
@@ -127,7 +206,16 @@ export default [
         when: "Guardar uploads, logs, mídia e conjuntos de dados acessados como objetos por aplicações e equipes.",
         limits: "Use EBS para um dispositivo de blocos e avalie EFS para arquivos compartilhados independentes de um bucket. Para objetos muito grandes, o upload em partes tem limite de cerca de 48,8 TiB por objeto.",
         keywords: ["bucket", "chave", "objeto", "durabilidade", "API HTTPS"],
-        scenario: { situation: "Usuários carregam documentos e várias aplicações precisam buscá-los pelo mesmo identificador.", reason: "O bucket mantém os objetos independentemente das aplicações e autoriza acesso pela API." },
+        scenario: {
+          situation: "Usuários enviam documentos por um aplicativo web. Várias aplicações, em servidores diferentes, buscam cada documento por uma chave única, por meio de uma API HTTPS.",
+          reason: "O bucket guarda cada documento como um objeto identificado por chave, e as aplicações autorizadas o acessam pela API.",
+          clue: "Objetos com chave única, lidos por API.",
+          whyNot: {
+            ebs: "Um volume EBS é um disco de blocos anexado a uma instância. Ele não oferece uma API para várias aplicações buscarem documentos.",
+            efs: "O EFS é um sistema de arquivos montado por NFS, e não uma API HTTPS de objetos com chave.",
+            "instance-store": "O Instance Store é temporário e fica preso a uma única máquina.",
+          },
+        },
         flow: ["Aplicação envia objeto", "API do S3", "Bucket guarda o objeto", "Outro cliente autorizado lê pela chave"],
       },
       {
@@ -136,7 +224,16 @@ export default [
         when: "Anexar disco persistente à EC2, por exemplo para o sistema operacional ou para um banco autogerenciado.",
         limits: "Para compartilhar arquivos entre instâncias em zonas diferentes, avalie EFS. Multi-Attach e Multi-AZ atendem objetivos distintos.",
         keywords: ["volume", "dispositivo de blocos", "snapshot", "IOPS", "Multi-Attach"],
-        scenario: { situation: "Um banco instalado na EC2 precisa manter os dados após parar e reiniciar a máquina.", reason: "O EBS oferece um dispositivo persistente que pode permanecer disponível após a parada da instância." },
+        scenario: {
+          situation: "Um banco de dados instalado numa instância precisa de um disco de blocos que mantenha os dados quando a instância for parada e iniciada de novo.",
+          reason: "O volume EBS é um disco de blocos anexado à instância, e os dados continuam nele depois que a instância para.",
+          clue: "Disco de blocos persistente para um banco instalado na instância.",
+          whyNot: {
+            s3: "O S3 guarda objetos acessados por API. Um banco instalado na instância precisa de um disco de blocos.",
+            efs: "O EFS é um sistema de arquivos de rede, e não um disco de blocos anexado à instância.",
+            "instance-store": "Os dados do Instance Store se perdem quando a instância é parada, hibernada ou encerrada.",
+          },
+        },
         flow: ["Banco na EC2 grava", "Sistema envia operações de blocos", "Volume EBS persiste os dados", "Aplicação retoma após reinício"],
       },
       {
@@ -145,19 +242,41 @@ export default [
         when: "Compartilhar uma árvore de diretórios entre vários clientes Linux compatíveis.",
         limits: "Para um disco raiz persistente de VM, use EBS. Para um catálogo de objetos acessado por API, considere S3.",
         keywords: ["NFS", "montagem", "arquivos compartilhados", "POSIX"],
-        scenario: { situation: "Vários servidores Linux de um CMS precisam ler e atualizar o mesmo diretório de mídia.", reason: "Cada servidor monta o mesmo sistema NFS e enxerga a estrutura de arquivos compartilhada." },
+        scenario: {
+          situation: "Vários servidores Linux de um portal de notícias montam o mesmo diretório de mídia e atualizam os arquivos ao mesmo tempo.",
+          reason: "Cada servidor monta o mesmo sistema de arquivos EFS por NFS e trabalha sobre a mesma árvore de diretórios.",
+          clue: "Um sistema de arquivos de rede, montado por vários servidores.",
+          alsoValid: {
+            s3: "Com o S3 Files, vários servidores podem montar um bucket por NFS como sistema de arquivos, e os dados continuam como objetos no bucket.",
+          },
+          whyNot: {
+            ebs: "Em geral, um volume EBS fica anexado a uma única instância. O Multi-Attach vale só para alguns tipos de volume, na mesma zona, e a AWS recomenda um sistema de arquivos em cluster para escritas ao mesmo tempo.",
+            "instance-store": "O Instance Store é local a uma máquina e não pode ser usado por outros servidores.",
+          },
+        },
         flow: ["Servidores Linux", "Montagem NFS", "Sistema de arquivos EFS", "Diretório compartilhado"],
       },
       {
         id: "instance-store", label: "EC2 Instance Store", ref: ["fundamental", "tipos-de-armazenamento"], feature: true,
-        values: ["Dispositivo de blocos local à máquina hospedeira.", "Temporário. Um reboot comum preserva os dados, mas parada, hibernação, terminação ou falha do disco pode apagá-los.", "Dispositivo local exposto à instância, frequentemente NVMe em tipos compatíveis.", "Vinculado à instância de origem. Não pode ser transferido para outra instância.", "Local ao host físico da instância.", "Acesso local rápido para tipos compatíveis, sem trajeto de armazenamento pela rede.", "Capacidade local incluída nos tipos de instância que oferecem o recurso."],
+        values: ["Dispositivo de blocos local à máquina hospedeira.", "Temporário. Os dados persistem num reboot, mas se perdem quando a instância é parada, hibernada ou encerrada, ou quando o disco falha.", "Dispositivo local exposto à instância, frequentemente NVMe em tipos compatíveis.", "Vinculado à instância de origem. Não pode ser transferido para outra instância.", "Local ao host físico da instância.", "Acesso local rápido para tipos compatíveis, sem trajeto de armazenamento pela rede.", "Capacidade local incluída nos tipos de instância que oferecem o recurso."],
         when: "Processar dados que podem ser recriados ou descartados, como cache e arquivos intermediários.",
         limits: "Guarde entradas e resultados que precisam sobreviver ao host em armazenamento persistente.",
         keywords: ["disco local", "efêmero", "dados reconstruíveis", "scratch"],
-        scenario: { situation: "Um lote de vídeo precisa de espaço rápido para quadros intermediários regeneráveis.", reason: "Os arquivos temporários ficam no disco local e os vídeos finais seguem para o S3." },
+        scenario: {
+          situation: "Uma conversão de vídeo grava quadros temporários que podem ser recriados a qualquer momento. A equipe quer usar o disco que já vem com a máquina, sem custo de volume à parte, e aceita perder esses arquivos se ela parar.",
+          reason: "Os quadros temporários ficam no disco local da instância, e só os vídeos finais seguem para um destino durável.",
+          clue: "Dados temporários e recriáveis, no disco local da máquina.",
+          whyNot: {
+            s3: "O S3 guarda objetos duráveis acessados por API, e não é o disco da máquina.",
+            ebs: "O EBS é um volume persistente, cobrado à parte, e não o disco local da própria máquina.",
+            efs: "O EFS é um sistema de arquivos de rede, durável e usado por vários servidores, e não o disco da máquina.",
+          },
+        },
         flow: ["Processador EC2 extrai quadros", "Disco local guarda temporários", "Resultado final vai para o S3"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["efs", "instance-store", "s3", "ebs"],
     analogy: {
       comparison: "Em um escritório, S3 é um arquivo de itens identificados por etiqueta, EBS é o disco entregue a uma estação, EFS é a pasta de trabalho comum e Instance Store é o espaço de rascunho local.",
       limit: "A API nativa de objetos difere da interface de arquivos. S3 Files acrescenta uma interface vinculada ao bucket. Discos com Multi-Attach ainda exigem coordenação para escritas simultâneas.",
@@ -274,7 +393,14 @@ export default [
         when: "Manter cópias recuperáveis com retenção definida e supervisionar backup de diferentes recursos.",
         limits: "Se o requisito é lançar rapidamente servidores prontos em resposta a um desastre, avalie replicação contínua e um plano de recuperação.",
         keywords: ["plano de backup", "vault", "retenção", "ponto de recuperação", "restaurar"],
-        scenario: { situation: "Um erro apagou dados de um volume, e a equipe precisa retornar a uma versão anterior.", reason: "Os pontos de recuperação retidos permitem restaurar o volume conforme a política configurada." },
+        scenario: {
+          situation: "Um erro apagou dados de um volume, e a equipe precisa restaurar só esse volume a uma versão anterior.",
+          reason: "Os pontos de recuperação retidos permitem restaurar o volume conforme a política configurada.",
+          clue: "Voltar a uma cópia anterior dos dados.",
+          whyNot: {
+            "elastic-disaster-recovery": "O Elastic Disaster Recovery também volta a um ponto anterior, mas sobe o servidor inteiro numa instância de recuperação.",
+          },
+        },
         flow: ["Recursos protegidos", "Plano cria backups", "Cofre mantém pontos de recuperação", "Equipe restaura ponto escolhido"],
       },
       {
@@ -283,10 +409,28 @@ export default [
         when: "Recuperar rapidamente um conjunto de servidores com pouco atraso em relação ao que rodava na origem.",
         limits: "Se o requisito principal é arquivar versões de muitos serviços por anos, mantenha políticas de backup e retenção adequadas.",
         keywords: ["replicação contínua em blocos", "staging area", "drill", "failover", "RTO"],
-        scenario: { situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center.", reason: "A réplica preparada reduz o trabalho necessário para iniciar instâncias recuperadas durante a contingência." },
+        scenario: {
+          situation: "Uma fábrica quer ativar seus servidores de operação na AWS se perder o data center e precisa ligá-los em minutos, a partir do estado mais recente dos servidores.",
+          reason: "A réplica preparada reduz o trabalho necessário para iniciar instâncias recuperadas durante a contingência.",
+          clue: "Ligar os servidores na AWS em minutos, a partir do estado mais recente.",
+          whyNot: {
+            backup: "O AWS Backup também restaura VMs como instâncias EC2, mas a partir do último ponto de recuperação, sem uma réplica pronta para subir em minutos.",
+          },
+        },
         flow: ["Servidores de origem", "Agente replica alterações em blocos", "Área de preparação AWS", "Lançamento de instâncias de recuperação"],
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["elastic-disaster-recovery", "backup", {
+      id: "politica-central",
+      answer: "backup",
+      situation: "Uma empresa quer uma política única que faça cópias diárias de bancos, volumes e arquivos de vários serviços e guarde cada cópia por 35 dias.",
+      reason: "O AWS Backup centraliza planos de cópia para vários serviços da AWS, com frequência e retenção definidas.",
+      clue: "Uma política central de cópias para vários serviços.",
+      whyNot: {
+        "elastic-disaster-recovery": "O Elastic Disaster Recovery replica servidores para recuperação, e não define uma política de cópias para vários serviços.",
+      },
+    }],
     analogy: {
       comparison: "Para retomar uma loja, backup é guardar versões datadas do inventário e das receitas. Disaster Recovery mantém uma unidade de contingência preparada para remontar a operação a partir de cópias atualizadas.",
       limit: "A replicação não substitui a retenção histórica. A retomada também depende de recuperar acessos, integrações e rotas e de testar esses procedimentos.",
@@ -311,7 +455,15 @@ export default [
         when: "Executar uma aplicação relacional que exige uma engine, versão compatível ou consultas com junções.",
         limits: "Se a aplicação lê itens por chave em escala variável e o modelo relacional é dispensável, examine DynamoDB.",
         keywords: ["SQL", "engine gerenciada", "backups gerenciados", "Multi-AZ"],
-        scenario: { situation: "O sistema financeiro existente exige SQL Server e migra sem reescrever seus relacionamentos.", reason: "RDS permite manter a engine requerida enquanto a AWS assume tarefas de infraestrutura e manutenção suportadas." },
+        scenario: {
+          situation: "O sistema financeiro existente usa um banco relacional comercial de um fornecedor específico e depende de recursos dessa engine. A equipe quer que a AWS cuide de backups e patches, sem reescrever as consultas.",
+          reason: "O RDS mantém a engine comercial exigida, e a AWS cuida de tarefas como backups e patches.",
+          clue: "Uma engine comercial, como SQL Server ou Oracle, que precisa continuar a mesma.",
+          whyNot: {
+            aurora: "O Aurora é compatível com MySQL e PostgreSQL, e não com engines comerciais como SQL Server ou Oracle.",
+            dynamodb: "O DynamoDB é um banco NoSQL de chave-valor e documentos, sem operação de JOIN. As tabelas relacionais teriam de ser remodeladas.",
+          },
+        },
       },
       {
         id: "aurora", label: "Amazon Aurora", ref: ["service", "aurora"],
@@ -319,7 +471,15 @@ export default [
         when: "Adotar a arquitetura de cluster Aurora mantendo compatibilidade com MySQL ou PostgreSQL.",
         limits: "Se a aplicação depende de uma engine diferente ou de uma extensão ausente, verifique a compatibilidade antes de migrar.",
         keywords: ["cluster", "armazenamento distribuído", "MySQL", "PostgreSQL", "Aurora Serverless"],
-        scenario: { situation: "Uma plataforma PostgreSQL quer leitores em zonas diferentes e um armazenamento compartilhado pelas instâncias.", reason: "Aurora mantém leitores e escritor sobre o armazenamento distribuído do cluster." },
+        scenario: {
+          situation: "Uma plataforma em PostgreSQL precisa de cinco leitores em zonas diferentes e quer que um deles seja promovido sozinho se a instância principal falhar.",
+          reason: "No Aurora, até 15 réplicas leem o mesmo volume do cluster, e uma delas assume se a principal falhar.",
+          clue: "Vários leitores e promoção automática de um deles na falha.",
+          whyNot: {
+            rds: "No RDS para PostgreSQL, as réplicas de leitura não são promovidas sozinhas na falha, e o cluster Multi-AZ tem só dois leitores.",
+            dynamodb: "O DynamoDB é NoSQL e não é compatível com PostgreSQL.",
+          },
+        },
       },
       {
         id: "dynamodb", label: "Amazon DynamoDB", ref: ["service", "dynamodb"],
@@ -327,9 +487,19 @@ export default [
         when: "Buscar carrinhos, perfis ou outros itens por chave com volume de tráfego variável.",
         limits: "Relatórios transacionais com junções variáveis entre várias entidades geralmente pedem um banco relacional.",
         keywords: ["NoSQL", "chave de partição", "documentos", "Global Tables"],
-        scenario: { situation: "A página lê o carrinho pelo identificador da sessão, com pico durante campanhas.", reason: "A chave atende ao padrão conhecido de acesso e o modo sob demanda acompanha o tráfego." },
+        scenario: {
+          situation: "O carrinho de compras é sempre lido e gravado pela chave da sessão, sem junções entre tabelas. Nas campanhas, o tráfego cresce de repente, e a equipe não quer planejar capacidade.",
+          reason: "O acesso por chave combina com o DynamoDB, e o modo sob demanda escala com o tráfego sem planejamento de capacidade.",
+          clue: "Acesso por chave, sem junções, com picos de tráfego.",
+          whyNot: {
+            rds: "O RDS atende consultas relacionais, mas a equipe teria de escolher e dimensionar a instância de banco para os picos.",
+            aurora: "O Aurora é um banco relacional com instâncias cuja capacidade a equipe define. Para itens lidos por chave e sem planejar capacidade, o DynamoDB sob demanda é o encaixe.",
+          },
+        },
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["dynamodb", "rds", "aurora"],
     analogy: {
       comparison: "Um almoxarifado pode cruzar tabelas de peças, fornecedores e pedidos em um sistema relacional. Aurora mantém essa lógica sobre um estoque de dados compartilhado por suas estações. DynamoDB entrega rapidamente a ficha que a equipe identifica pela chave.",
       limit: "Aurora também é oferecido pela família RDS. A analogia não determina a velocidade de uma consulta ou o custo, que dependem da carga e da modelagem.",
@@ -403,7 +573,16 @@ export default [
         when: "Receber aviso quando um orçamento definido estiver perto de ser superado.",
         limits: "Um orçamento não é um teto rígido de cobrança. Relatórios e notificações podem ter atraso.",
         keywords: ["limite", "alerta", "orçamento", "gasto previsto"],
-        scenario: { situation: "Uma equipe quer ser avisada ao chegar a 80% do orçamento mensal de desenvolvimento.", reason: "O Budgets compara o gasto monitorado com o limite e envia a notificação configurada." },
+        scenario: {
+          situation: "A equipe de produto definiu um valor mensal para gastar e quer um aviso quando o gasto, real ou previsto, chegar a 80% desse valor.",
+          reason: "O AWS Budgets avisa quando o gasto real ou previsto chega ao limite que a equipe definiu.",
+          clue: "Aviso sobre um limite de gasto definido pela equipe.",
+          whyNot: {
+            "cost-explorer": "O Cost Explorer analisa e projeta o gasto, mas não envia o aviso sobre um limite definido.",
+            "pricing-calculator": "A Pricing Calculator estima custos antes do uso, e não acompanha o gasto real.",
+            "cost-and-usage-reports": "Os relatórios de custo e uso entregam os dados detalhados, mas não avisam quando um limite é atingido.",
+          },
+        },
       },
       {
         id: "cost-explorer", label: "AWS Cost Explorer", ref: ["service", "cost-explorer"],
@@ -411,7 +590,16 @@ export default [
         when: "Descobrir onde o custo mudou e quais dimensões explicam a diferença.",
         limits: "Quando a auditoria precisa de linhas exportáveis com detalhes de faturamento, use Data Exports ou CUR.",
         keywords: ["histórico", "tendências", "forecast", "agrupar por serviço"],
-        scenario: { situation: "A conta ficou mais cara e a equipe precisa descobrir qual serviço e conta contribuíram para a alta.", reason: "O Cost Explorer compara períodos e agrupa o consumo por dimensões de faturamento." },
+        scenario: {
+          situation: "A conta ficou mais cara, e a equipe quer descobrir em gráficos prontos qual serviço e qual conta puxaram a alta.",
+          reason: "O Cost Explorer compara períodos e agrupa o consumo por dimensões de faturamento.",
+          clue: "Analisar o histórico de custos em gráficos prontos.",
+          whyNot: {
+            budgets: "O AWS Budgets avisa sobre limites, mas não mostra de onde veio a alta.",
+            "pricing-calculator": "A Pricing Calculator estima custos futuros e não analisa o que já foi cobrado.",
+            "cost-and-usage-reports": "Os relatórios detalhados exigem montar a própria análise. Os gráficos prontos são do Cost Explorer.",
+          },
+        },
       },
       {
         id: "pricing-calculator", label: "AWS Pricing Calculator", ref: ["fundamental", "ferramentas-de-custos"], feature: true,
@@ -419,7 +607,16 @@ export default [
         when: "Comparar custos previstos de duas arquiteturas antes de provisionar os recursos.",
         limits: "A estimativa não equivale a uma fatura nem substitui uma previsão baseada no histórico.",
         keywords: ["estimativa antes de usar", "arquitetura futura", "simulação de custo"],
-        scenario: { situation: "Compras precisa de uma estimativa mensal para um novo portal com tráfego e armazenamento esperados.", reason: "A calculadora modela esses itens e permite revisar o impacto das premissas." },
+        scenario: {
+          situation: "Compras precisa estimar o custo mensal de um portal novo, antes de criar qualquer recurso, a partir do tráfego e dos dados esperados.",
+          reason: "A Pricing Calculator cria estimativas de custo para serviços que ainda não estão em uso.",
+          clue: "Estimar o custo antes de usar.",
+          whyNot: {
+            budgets: "O AWS Budgets acompanha o gasto de recursos que já estão em uso.",
+            "cost-explorer": "O Cost Explorer analisa e projeta o gasto de recursos já em uso, e não estima um portal que não existe.",
+            "cost-and-usage-reports": "Os relatórios de custo e uso trazem o que já foi cobrado, e não uma estimativa.",
+          },
+        },
       },
       {
         id: "cost-and-usage-reports", label: "AWS Cost and Usage Reports", ref: ["service", "cost-and-usage-reports"],
@@ -427,9 +624,20 @@ export default [
         when: "Alimentar um processo de rateio ou auditoria com dados detalhados em um bucket S3.",
         limits: "Se a dúvida é rápida e agregada, uma visualização do Cost Explorer evita montar a ingestão de dados.",
         keywords: ["itens de linha", "exportação para S3", "CUR", "CUR 2.0", "Data Exports"],
-        scenario: { situation: "Finanças precisa distribuir o custo por projeto mensalmente com tags de alocação ativadas.", reason: "A exportação fornece os detalhes a partir dos quais o time gera as regras de rateio." },
+        scenario: {
+          situation: "Finanças precisa receber todo mês, num bucket próprio, os dados de custo linha a linha, com as tags de alocação, para aplicar as próprias regras de rateio.",
+          reason: "Os relatórios de custo e uso entregam no S3 os dados mais detalhados de custo e uso. Hoje, a forma recomendada é o CUR 2.0, pelo AWS Data Exports.",
+          clue: "Dados de custo linha a linha, entregues num bucket.",
+          whyNot: {
+            budgets: "O AWS Budgets avisa sobre limites e não entrega os dados detalhados.",
+            "cost-explorer": "O Cost Explorer agrupa custos para análise, mas não entrega os dados linha a linha num bucket.",
+            "pricing-calculator": "A Pricing Calculator estima custos futuros e não traz os dados cobrados.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cost-explorer", "cost-and-usage-reports", "budgets", "pricing-calculator"],
     analogy: {
       comparison: "Numa viagem, a calculadora simula o roteiro antes da compra, o orçamento toca quando as despesas se aproximam do teto, o explorador agrupa os gastos por tipo e o relatório fornece as linhas da prestação de contas.",
       limit: "A analogia separa os objetivos. Relatórios, alertas e previsões usam dados com janelas de atualização que variam por recurso.",
@@ -460,7 +668,16 @@ export default [
         when: "Lançar capacidade sob demanda sem comprometer gasto futuro.",
         limits: "Com uso base estável, compare o custo da flexibilidade com um desconto por compromisso.",
         keywords: ["pague pelo uso", "variável", "sem compromisso"],
-        scenario: { situation: "Uma equipe vai testar um novo produto por duas semanas e não conhece a demanda.", reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem compromisso plurianual." },
+        scenario: {
+          situation: "Uma equipe vai testar um produto novo por duas semanas e não conhece a demanda. A AWS não pode interromper as instâncias para retomar capacidade no meio do teste.",
+          reason: "Usar On-Demand mantém o custo associado ao consumo e permite parar o teste sem nenhum compromisso de prazo.",
+          clue: "Uso curto e incerto, sem compromisso e sem retomada de capacidade.",
+          whyNot: {
+            "reserved-instances": "Uma Reserved Instance pede compromisso de um ou três anos, o que não combina com um teste de duas semanas.",
+            spot: "A AWS pode retomar a capacidade Spot com dois minutos de aviso, e o teste não admite essa interrupção.",
+            "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos.",
+          },
+        },
       },
       {
         id: "reserved-instances", label: "EC2 Reserved Instances", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -468,7 +685,16 @@ export default [
         when: "Cobrir utilização previsível para configuração compatível. Se a AZ também for requisito, compare a RI zonal com uma Capacity Reservation.",
         limits: "Mudanças de família, plataforma, zona ou outros atributos podem afetar a aplicação do desconto, dependendo da oferta e do escopo.",
         keywords: ["RI regional", "RI zonal", "configuração elegível", "prazo"],
-        scenario: { situation: "Um serviço estável usa a mesma configuração e precisa de capacidade para ela em uma AZ específica.", reason: "Uma RI zonal pode fornecer o desconto e reservar a capacidade dos atributos contratados nessa zona." },
+        scenario: {
+          situation: "Um serviço estável usa sempre a mesma configuração, quer desconto por um compromisso de um ano e capacidade reservada numa zona (AZ) específica.",
+          reason: "Uma RI zonal pode fornecer o desconto e reservar a capacidade dos atributos contratados nessa zona.",
+          clue: "Desconto por compromisso e capacidade reservada numa zona.",
+          whyNot: {
+            "on-demand": "O modelo sob demanda não dá desconto por compromisso para um uso estável e contínuo.",
+            spot: "Spot usa capacidade ociosa que pode ser interrompida e não reserva capacidade.",
+            "savings-plans": "Um Savings Plan dá desconto pelo compromisso, mas não reserva capacidade. Só chega lá combinado com uma reserva de capacidade sob demanda; sozinha, só a RI zonal entrega as duas coisas.",
+          },
+        },
       },
       {
         id: "spot", label: "EC2 Spot", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -476,7 +702,16 @@ export default [
         when: "Executar lotes, testes ou workers retomáveis, com redistribuição de tarefas ou checkpoints.",
         limits: "Uma operação sem redundância que precisa sobreviver a qualquer retomada de capacidade não deve depender exclusivamente de Spot.",
         keywords: ["capacidade excedente", "interrupção", "checkpoint", "lote"],
-        scenario: { situation: "Centenas de tarefas de renderização são independentes e podem ser reenfileiradas.", reason: "A carga aproveita capacidade Spot e repete apenas as tarefas interrompidas." },
+        scenario: {
+          situation: "Centenas de tarefas de renderização não dependem umas das outras, podem ser refeitas se pararem no meio, e a equipe quer o menor custo possível.",
+          reason: "Spot usa capacidade ociosa com desconto. Se uma tarefa parar, ela volta para a fila.",
+          clue: "Trabalho flexível que tolera interrupção, pelo menor preço.",
+          whyNot: {
+            "on-demand": "O On-Demand evita a retomada de capacidade que interrompe o Spot, mas custa mais, e o trabalho tolera parar. Eventos de manutenção do EC2 ainda podem afetar qualquer instância.",
+            "reserved-instances": "Uma Reserved Instance pede compromisso longo para um uso que é pontual.",
+            "savings-plans": "Um Savings Plan pede compromisso de uso por um ou três anos, e o trabalho é pontual.",
+          },
+        },
       },
       {
         id: "savings-plans", label: "Compute Savings Plans", ref: ["fundamental", "modelos-de-compra"], feature: true,
@@ -484,9 +719,20 @@ export default [
         when: "A base de gasto é previsível, mas serviços, famílias ou regiões de computação podem mudar.",
         limits: "O compromisso é devido mesmo quando há menos uso elegível. EC2 Instance Savings Plans tem escopo mais restrito que Compute Savings Plans.",
         keywords: ["dólares por hora", "compromisso de uso", "desconto", "Compute Savings Plans"],
-        scenario: { situation: "Um produto migrará parte dos serviços de EC2 para Fargate sem grande variação de gasto base.", reason: "Um Compute Savings Plan pode continuar incidindo sobre uso elegível durante a mudança." },
+        scenario: {
+          situation: "Um produto migrará parte dos serviços de EC2 para Fargate sem grande variação de gasto base.",
+          reason: "Um Compute Savings Plan pode continuar incidindo sobre uso elegível durante a mudança.",
+          clue: "Desconto por compromisso que acompanha a troca de EC2 para Fargate.",
+          whyNot: {
+            "on-demand": "O modelo sob demanda não dá desconto por compromisso para um gasto base estável.",
+            "reserved-instances": "Uma Reserved Instance vale para instâncias EC2, e não para o Fargate.",
+            spot: "Spot pode ser interrompido e não é um desconto sobre o gasto base dos serviços.",
+          },
+        },
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["reserved-instances", "savings-plans", "on-demand", "spot"],
     analogy: {
       comparison: "Num estúdio compartilhado, On-Demand paga pela hora usada, uma RI aplica o acordo para uma configuração específica, Spot ocupa um espaço ocioso que pode ser retomado, e um Compute Savings Plan compromete parte do gasto por hora entre opções elegíveis.",
       limit: "O acordo de preço e a garantia de espaço são independentes. A RI zonal também reserva capacidade compatível, e outras estratégias usam uma Capacity Reservation separada.",
@@ -514,7 +760,16 @@ export default [
         when: "Responder perguntas ocasionais sobre dados já armazenados em S3 sem carregar tudo em outro banco.",
         limits: "Para muitos usuários com consultas BI complexas ou repetidas, avalie a modelagem e desempenho de um data warehouse.",
         keywords: ["SQL no S3", "consulta ad hoc", "serverless", "dados escaneados"],
-        scenario: { situation: "Uma engenheira precisa verificar incidentes em arquivos de log particionados no S3.", reason: "Athena consulta as partições relevantes sem preparar um cluster nem importar todo o acervo." },
+        scenario: {
+          situation: "Uma engenheira quer fazer uma consulta pontual com SQL em arquivos de log no S3, sem carregar os dados nem criar um armazém de dados, e pagar só pelas consultas.",
+          reason: "Athena consulta as partições relevantes sem preparar um cluster nem importar todo o acervo.",
+          clue: "SQL direto nos arquivos do S3, pago por consulta.",
+          whyNot: {
+            redshift: "O Redshift Spectrum também consulta o S3 sem carregar os dados, mas exige um armazém de dados, que o cenário dispensa.",
+            glue: "O Glue prepara e transforma dados, e não é uma ferramenta de consulta interativa.",
+            emr: "O EMR roda frameworks de big data em clusters, o que é mais do que uma consulta pontual pede.",
+          },
+        },
         flow: ["Logs em S3", "Tabelas no Data Catalog", "Consulta SQL no Athena", "Resultado para investigação"],
       },
       {
@@ -523,7 +778,16 @@ export default [
         when: "Servir relatórios recorrentes e análises que combinam fatos e dimensões de múltiplas fontes.",
         limits: "Para processamento transacional com muitas escritas pequenas, use um banco orientado à operação.",
         keywords: ["data warehouse", "BI", "SQL analítico", "OLAP", "Spectrum"],
-        scenario: { situation: "A diretoria cruza vendas, estoques e metas com uma sequência de dashboards diários.", reason: "Os dados integrados no Redshift sustentam as junções e a carga analítica recorrente." },
+        scenario: {
+          situation: "A diretoria quer reunir vendas, estoques e metas de vários sistemas numa base analítica própria, carregada todos os dias, para que muitas pessoas cruzem esses dados em dashboards ao longo do dia.",
+          reason: "Os dados integrados no Redshift sustentam as junções e a carga analítica recorrente.",
+          clue: "Armazém de dados para painéis de BI com consultas frequentes.",
+          whyNot: {
+            athena: "O Athena também alimenta painéis, consultando os arquivos no S3 sem carregá-los. O cenário pede reunir os dados numa base analítica própria, carregada todos os dias.",
+            glue: "O Glue prepara os dados, mas não é o armazém que atende os painéis.",
+            emr: "O EMR processa dados em clusters, e não é um armazém para painéis de BI.",
+          },
+        },
         flow: ["Dados de várias áreas", "Carga de fatos e dimensões", "Redshift executa SQL", "Dashboards de BI"],
       },
       {
@@ -532,7 +796,18 @@ export default [
         when: "Preparar dados brutos e manter metadados reutilizados por ferramentas de análise.",
         limits: "Se os dados já estão preparados e a meta é uma consulta ad hoc, um mecanismo de consulta pode bastar.",
         keywords: ["ETL", "crawler", "Data Catalog", "transformação", "metadados"],
-        scenario: { situation: "Eventos JSON de vários produtores precisam virar tabelas consistentes em Parquet.", reason: "Glue transforma e particiona os objetos, disponibilizando esquemas para consulta." },
+        scenario: {
+          situation: "Eventos JSON de vários produtores, com formatos que mudam, precisam virar tabelas em Parquet. O esquema deve ser descoberto nos próprios eventos, e a equipe não quer administrar cluster.",
+          reason: "O Glue descobre o esquema dos eventos com um crawler, transforma em Parquet e registra as tabelas no catálogo, sem cluster para administrar.",
+          clue: "Descobrir o esquema nos dados e transformar, sem administrar cluster.",
+          alsoValid: {
+            emr: "Com o EMR Serverless, o Spark também infere o esquema dos eventos e roda sem cluster para administrar, e as tabelas podem ir para o catálogo do Glue.",
+          },
+          whyNot: {
+            athena: "O Athena converte para Parquet com CTAS, mas a tabela de origem precisa ter o esquema definido antes.",
+            redshift: "O Redshift guarda dados para análise, e não é a ferramenta de ETL sem servidor.",
+          },
+        },
         flow: ["Dados brutos", "Job Glue transforma", "Parquet no S3", "Metadados no Data Catalog"],
       },
       {
@@ -541,10 +816,21 @@ export default [
         when: "Executar código distribuído que depende de frameworks do ecossistema de big data.",
         limits: "Para uma consulta pontual em SQL ou para um pipeline ETL simples, compare a operação e o custo com Athena ou Glue.",
         keywords: ["Apache Spark", "Hadoop", "big data", "EMR Serverless", "processamento distribuído"],
-        scenario: { situation: "Uma equipe precisa rodar um pipeline Spark já existente para processar terabytes de telemetria.", reason: "O EMR executa o framework, e a equipe escolhe entre administrar a configuração da capacidade ou usar EMR Serverless quando compatível." },
+        scenario: {
+          situation: "A equipe de dados mantém um pipeline com várias ferramentas de código aberto, como Spark e Hive, e precisa escolher a versão e ajustar a configuração do cluster.",
+          reason: "O EMR executa o framework, e a equipe escolhe entre administrar a configuração da capacidade ou usar EMR Serverless quando compatível.",
+          clue: "Controlar versões e configuração de um cluster de big data.",
+          whyNot: {
+            athena: "O Athena consulta dados com SQL e não oferece um cluster configurável.",
+            redshift: "O Redshift é um armazém de dados, e não uma plataforma para Spark e Hive.",
+            glue: "O Glue também roda Spark, mas sem cluster para a equipe escolher versão e configuração.",
+          },
+        },
         flow: ["Arquivos de telemetria", "Aplicação Spark no EMR", "Processamento distribuído", "Agregados em S3"],
       },
     ],
+    // #189 (fatia 4): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["redshift", "emr", "athena", "glue"],
     analogy: {
       comparison: "Numa editora, Athena investiga documentos já arquivados, Redshift mantém a coleção organizada para relatórios frequentes, Glue prepara e cataloga novos documentos, e EMR executa o trabalho pesado com ferramentas de processamento escolhidas pela equipe.",
       limit: "Vários serviços compartilham recursos, como consultar o data lake ou executar Spark. Compare finalidade, capacidade e operação do modo de uso.",

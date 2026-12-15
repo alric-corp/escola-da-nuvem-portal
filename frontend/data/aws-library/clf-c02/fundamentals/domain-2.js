@@ -147,7 +147,7 @@ export const domain2Topics = [
     summary: "Distinga a proteção dos dados em trânsito e em repouso e saiba quem aplica a criptografia e gerencia a chave.",
     tasks: ["2.2"],
     explanation: [
-      "A criptografia em trânsito protege dados enquanto trafegam, como em uma conexão HTTPS com TLS. A criptografia em repouso protege dados gravados, como objetos, volumes e backups. Uma mesma solução pode precisar dos dois controles.",
+      "A criptografia em trânsito protege dados enquanto trafegam, como em uma conexão HTTPS com TLS (Transport Layer Security). A criptografia em repouso protege dados gravados, como objetos, volumes e backups. Uma mesma solução pode precisar dos dois controles.",
       "Na criptografia do lado do cliente, a aplicação cifra os dados antes de enviá-los. Na criptografia do lado do servidor, o serviço cifra antes de gravar. No S3, o SSE-S3 é a criptografia padrão de todo objeto novo. O SSE-KMS entra quando o projeto precisa controlar e auditar o uso da chave no AWS Key Management Service (AWS KMS). O SSE-C e o DSSE-KMS atendem exigências mais específicas.",
       "No KMS, quem administra a chave é uma classificação diferente do algoritmo utilizado. Uma chave simétrica de criptografia usa o mesmo material para cifrar e decifrar. Uma chave assimétrica tem material público e privado e pode ter finalidade configurada de criptografia ou assinatura, conforme o tipo."
     ],
@@ -246,7 +246,7 @@ export const domain2Topics = [
     summary: "Escolha a evidência certa para descobrir quem agiu, qual configuração mudou ou como a carga se comportou.",
     tasks: ["2.2", "2.4"],
     explanation: [
-      "O AWS CloudTrail registra eventos de atividade na conta, incluindo chamadas de API. Para eventos de gerenciamento recentes, consulte o histórico de eventos na Região relevante. Trilhas e armazenamentos de eventos atendem necessidades de retenção, entrega e consulta mais amplas. Operações sobre os dados, como ler um objeto do S3, podem exigir a habilitação de eventos de dados.",
+      "O AWS CloudTrail registra eventos de atividade na conta, incluindo chamadas de API. Para eventos de gerenciamento dos últimos 90 dias, consulte o histórico de eventos na Região relevante. Para guardar eventos além desse prazo, crie uma trilha, que entrega os eventos a um bucket do S3. O CloudTrail Lake não aceita novos clientes desde 31/05/2026, e quem já o usa continua com o serviço. Operações sobre os dados, como ler um objeto do S3, só são registradas quando você habilita eventos de dados, e o histórico de eventos não os mostra.",
       "O AWS Config registra estados e mudanças de configuração dos recursos cobertos e pode avaliá-los contra regras. O CloudWatch acompanha métricas, alarmes e logs operacionais, como erros registrados por uma função Lambda.",
       "Relatórios de acesso ajudam a revisar permissões. O relatório de credenciais do IAM mostra o estado das credenciais do root e dos usuários IAM. Informações de último acesso ajudam a investigar permissões sem uso recente."
     ],

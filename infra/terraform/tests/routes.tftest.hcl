@@ -39,8 +39,8 @@ run "openapi_routes" {
   command = plan
 
   assert {
-    condition     = length(local.openapi_operations) == 37 && length(local.routes) == 37
-    error_message = "O contrato contém as 35 operações HTTP da API-1 mais as duas de aprendizagem."
+    condition     = length(local.openapi_operations) == 38 && length(local.routes) == 38
+    error_message = "O contrato contém as 35 operações HTTP da API-1 mais as três de aprendizagem."
   }
   assert {
     condition = (

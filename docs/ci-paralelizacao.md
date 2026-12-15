@@ -3,6 +3,7 @@
 Este documento descreve a certificação dos PRs no workflow `CI` e a decisão de publicação do workflow `Deploy do frontend`.
 Os nomes dos jobs vêm de `.github/scripts/ci_frontend_contract.py`. O contrato é conferido por `tests/release-pipeline.mjs`,
 `tests/integration/test_ci_parallel_contract.py`, `tests/integration/test_ci_classifier.py` e `tests/integration/test_publication_need.py`.
+A regressão integral diária, fora do caminho dos PRs, está em [ci-regressao-agendada.md](ci-regressao-agendada.md).
 
 ## Os quatro checks obrigatórios
 
@@ -43,7 +44,8 @@ allowlist. Sem o script na base, ou em qualquer erro, o modo é `FULL_CI`.
 `DOCS_ONLY` exige que **todo** caminho alterado esteja na allowlist e seja um arquivo regular `100644`:
 
 - `README.md` e `AGENTS.md` na raiz;
-- `docs/**/*.md` (extensão `.md` minúscula).
+- `docs/**/*.md` (extensão `.md` minúscula), exceto os documentos que algum teste lê, listados em `TEST_READ_DOCS` no
+  classificador (hoje só `docs/flashcards-clf-c02.md`, lido por `tests/flashcards-editorial-v2.mjs`): esses dão `FULL_CI`.
 
 Qualquer outro arquivo é `FULL_CI`: outros `.md` (`tests/README.md`, `infra/*.md`, `frontend/README.md`), arquivos não
 Markdown dentro de `docs/` (imagens, JSON, `.drawio`, `.tsv`, evidências), links simbólicos, bit executável, submódulos,
@@ -53,8 +55,11 @@ caminhos com `..`, `.git` ou caracteres de controle, diferença vazia, históric
 
 A independência foi verificada no código em 06/12/2026:
 
-- Nenhum script de build, empacotamento, teste ou workflow lê `README.md`, `AGENTS.md` ou `docs/**/*.md`. As menções a
-  `docs/design-visual.md` em `frontend/**` e `tests/**` são comentários. `scripts/build-aws-library-matrix.mjs` cita
+- Nenhum script de build, empacotamento ou workflow lê `README.md`, `AGENTS.md` ou `docs/**/*.md`, e nenhum teste os lê,
+  com uma exceção: `tests/flashcards-editorial-v2.mjs` (`npm test`) lê `docs/flashcards-clf-c02.md` e confere contagens, por
+  isso esse arquivo está fora da allowlist (`TEST_READ_DOCS`). `DataReadsTests`, em `tests/integration/test_ci_classifier.py`,
+  varre os testes atrás de documentos lidos e falha se algum sair como `DOCS_ONLY`. As menções a `docs/design-visual.md`
+  em `frontend/**` e `tests/**` são comentários. `scripts/build-aws-library-matrix.mjs` cita
   `docs/biblioteca-aws-visual-v3.md` só em comentário.
 - `scripts/capture-interactive-animations.mjs` **grava** em `docs/evidence/` e não roda na CI. Por isso `docs/evidence/**`
   só entra na allowlist quando o arquivo é `.md`.
@@ -76,12 +81,10 @@ Em `DOCS_ONLY`, só o job `docs` roda, sem Node, Python de teste, Chromium, Play
 
 ## Prova no gate de deploy
 
-`.github/scripts/ci_approval.py` (versão da `main`, no workflow de deploy) aceita dois contratos exatos de jobs na
-mesma tentativa: o histórico, com quatro jobs, e o classificado. O contrato exigido vem do `ci.yml` do checkout
-testado (IDs dos jobs), nunca do formato dos resultados. Todo job listado, executado ou ignorado, precisa ter o
-`run_id` e a tentativa certificados e ter começado depois do início dela. Por isso um **Re-run failed jobs**, que
-lista jobs antigos, é recusado, e a recertificação usa **Re-run all jobs**. Um job ignorado pode ter o fim
-registrado um instante antes do início, como o GitHub reporta. No classificado:
+`.github/scripts/ci_approval.py` (versão da `main`, no workflow de deploy) aceita dois contratos exatos de jobs no
+run final: o histórico, com quatro jobs, e o classificado. O contrato exigido vem do `ci.yml` do checkout
+testado (IDs dos jobs), nunca do formato dos resultados. Decisão do Owner (missão de 14/12/2026, registrada na [#213](https://github.com/alric-corp/escola-da-nuvem-portal/issues/213#issuecomment-7705753584)): um rerun parcial legítimo (**Re-run failed jobs** ou **Re-run all jobs**) é aceito sem exigir que todos os jobs aprovados tenham rodado na mesma tentativa. Recusa-se resultado obsoleto, evidência de outro SHA e aprovação antiga que esconda falha posterior. O gate aceita um job reaproveitado só se: o run é o mais recente do head do PR, `completed` e `success`; o job é do mesmo run, terminou com success e consta, com o mesmo início e fim, numa tentativa anterior em que de fato executou, dentro da janela entre o início da tentativa 1 e o início da tentativa final (folga de relógio de 60 s) e sem execução posterior do mesmo job; os jobs executados e reaproveitados provam o mesmo checkout (SHA, PR, merge temporário com o head do PR como segundo pai e árvore final igual à testada); um agregador obrigatório só é reaproveitado se nenhum job de que ele depende rodou na tentativa final; a classificação rodou ou veio de tentativa com recibo idêntico. O resumo do passo do gate lista cada job reaproveitado e a tentativa de origem.
+Um job ignorado pode ter o fim registrado um instante antes do início, ou o fim antigo com início novo (run 49148722873), como o GitHub reporta. No classificado:
 
 - cada job executado precisa ter um único passo de checkout verificado com success, do mesmo SHA e do mesmo PR;
 - o passo `Recibo de classificação: modo=… candidato=… base=… arvore=…` precisa existir uma vez, com success, e

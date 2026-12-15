@@ -362,8 +362,8 @@ test("S11 verifica todos os digests canônicos e conserva a referência fixada c
 
 test("a Product UI confirma 20 questões reais multibanco na ordem do motor e da mesma semente", async () => {
   const { input, exams, learning, topic, questions } = realQuestionFixture();
-  assert.equal(input.catalog.entries.length, 1300);
-  assert.equal(exams.length, 20);
+  assert.equal(input.catalog.entries.length, 1560);
+  assert.equal(exams.length, 24);
   assert.ok(exams.every(({ questions }) => questions.length === 65));
   const analytics = input.model.analytics;
   const original = structuredClone(analytics);
