@@ -4879,6 +4879,8 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-page .practice-domain-report-study-mount:empty { display: none; }
 .practice-page .practice-domain-report-rec { display: grid; align-content: start; min-width: 0; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-bg); }
 .practice-page .practice-domain-report-rec p { margin: 0; font-size: var(--type-body-small); color: var(--color-text-muted); }
+.practice-page .practice-domain-report-study { padding: 0; border: 0; background: none; }
+.practice-page .practice-domain-report-rec { padding: var(--space-2); }
 .practice-page .practice-domain-report-study h4 { margin: 0; font-size: 1rem; }
 .practice-page .practice-review-actions { margin-bottom: var(--space-5); }
 .practice-page .practice-review > details { border-bottom: 1px solid var(--color-line-soft); }
