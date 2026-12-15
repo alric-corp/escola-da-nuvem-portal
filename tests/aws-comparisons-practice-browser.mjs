@@ -198,7 +198,7 @@ const verdicts = { correct: "Atende ao requisito.", also: "Também atende.", inc
 const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-elastica", "armazenamento-aws", "bancos-gerenciados",
   "direct-connect-vpn", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "nat-internet-gateway",
   "gateway-interface-endpoint", "containers-na-aws", "backup-e-recuperacao", "ferramentas-de-custos", "modelos-de-compra",
-  "analytics-aws"];
+  "analytics-aws", "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager"];
 test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
   for (const id of practiceIds) {

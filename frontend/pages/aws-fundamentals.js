@@ -2,6 +2,8 @@ import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
 import { conceptVisual } from "../aws-visual-concepts.js";
+import { s3Lifecycle, s3Restore } from "../data/aws-library/visual/concepts.js";
+import { pictogram } from "../aws-visual-pictograms.js";
 import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 import { encryptionExplorer, encryptionExplorerTitle } from "../aws-encryption-explorer.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
@@ -159,6 +161,7 @@ export function updateFundamentalsResults(root, certification, { query, domain }
 
 // Explorações próprias de um fundamento, logo depois do exemplo visual. Cada entrada tem título e renderizador.
 const foundationExplorers = {
+  "classes-do-s3": { title: "Lifecycle ou Intelligent-Tiering?", render: s3LifecycleExplorer },
   criptografia: { title: encryptionExplorerTitle, render: encryptionExplorer },
 };
 
@@ -166,16 +169,110 @@ function breadcrumbs(certification, title) {
   return libraryBreadcrumbs(certification, [["Fundamentos", foundationPath(certification)], [title]]);
 }
 
+const storageIcons = ["s3-standard", "s3-standard-ia", "s3-one-zone-ia", "s3-intelligent-tiering",
+  "s3-glacier-instant-retrieval", "s3-glacier-flexible-retrieval", "s3-glacier-deep-archive", "s3-express-one-zone"];
+
 const iconTableRows = {
   "responsabilidade-compartilhada": [["services", "ec2"], ["services", "rds"], ["services", "lambda"], ["services", "s3"]],
   "modelos-de-nuvem": [["services", "ec2"], ["services", "elastic-beanstalk"], ["resources", "app"]],
   // AWS CAF: os pictogramas das perspectivas ficam no diagrama e nos cartões; a tabela não repete outro conjunto.
   "well-architected": ["clock", "library", "network", "grid", "flag", "globe"],
-  "classes-do-s3": ["s3-standard", "s3-standard-ia", "s3-one-zone-ia", "s3-intelligent-tiering",
-    "s3-glacier-instant-retrieval", "s3-glacier-flexible-retrieval", "s3-glacier-deep-archive", "s3-express-one-zone"].map((id) => ["resources", id]),
+  "classes-do-s3": storageIcons.map((id) => ["resources", id]),
   "modelos-de-compra": [["resources", "instance"], ["resources", "spot"], "clock", "clock", "flag", "check",
     ["resources", "data-center"], ["resources", "instance"]],
 };
+
+// #109. Seletor nativo como no fundamento de criptografia. Sem :has(), os exemplos
+// ficam em sequência, com o título de cada etapa e a mesma explicação textual.
+function s3Switch(id, question, options) {
+  return `<div class="s3-switch" data-s3-switch="${id}">
+    <fieldset>
+      <legend>${e(question)}</legend>
+      <div class="s3-options">${options.map(({ label, symbol }, index) =>
+        `<label><input type="radio" name="s3-${id}" value="${index}" aria-controls="s3-${id}-${index}"${index === 0 ? " checked" : ""}>
+          ${symbol ?? ""}<span>${e(label)}</span></label>`).join("")}</div>
+      ${id === "access" ? "" : `<div class="s3-rail" aria-hidden="true">${options.map(() => "<span></span>").join("")}</div>`}
+    </fieldset>
+    <div class="s3-panels" aria-live="polite">${options.map(({ label, content }, index) =>
+      `<div id="s3-${id}-${index}" class="s3-panel"><strong class="s3-fallback">${e(label)}</strong>${content}</div>`).join("")}</div>
+  </div>`;
+}
+
+function s3Path(topic, classes, note) {
+  return `<figure class="s3-branches">
+    <figcaption>${e(note)}</figcaption>
+    <dl>${classes.map((id) => {
+      const [name, clue, zones] = topic.visual.rows[storageIcons.indexOf(id)];
+      return `<div>
+        <dt>${e(clue)}</dt>
+        <dd>${awsIconTile("resources", id, { size: 44 })}
+          <strong lang="en">S3 ${e(name)}</strong><span class="s3-zones">${e(zones)}</span></dd>
+      </div>`;
+    }).join("")}</dl>
+  </figure>`;
+}
+
+function s3Storage(topic, table) {
+  const instant = s3Path(topic, ["s3-standard", "s3-standard-ia", "s3-one-zone-ia", "s3-glacier-instant-retrieval", "s3-express-one-zone"],
+    "Leitura direta em milissegundos. Qual é a necessidade?") +
+    paragraph("IA vem de Infrequent Access (acesso raro). As classes de uma só AZ correm risco de perda dos dados se toda a zona for destruída.");
+  const variable = s3Path(topic, ["s3-intelligent-tiering"], "O S3 observa o uso de cada objeto elegível.") +
+    `<div class="aws-library-architecture-flow">${architectureFlow([],
+      ["Acesso frequente", "30 dias sem ler o objeto. Acesso raro", "90 dias sem ler o objeto. Arquivo imediato"],
+      { nodes: ["resource:resources/s3-intelligent-tiering", "action:pictogram/clock", "result:pictogram/document"] })}</div>
+    <p>As três camadas automáticas dão acesso direto, inclusive a última, <span lang="en">Archive Instant Access</span>. Ao ler o arquivo, ele volta à camada frequente. Objetos com menos de 128 KB ficam nessa camada, sem taxa de monitoramento.</p>
+    <details class="aws-library-deepen"><summary>Quando é preciso restaurar?</summary>
+      <p>Se você ativar o arquivo opcional, o objeto pode ir para <span lang="en">Archive Access</span> a partir de 90 dias sem acesso ou para <span lang="en">Deep Archive Access</span> a partir de 180 dias. Essas camadas exigem restauração.</p>
+      <p>Ao concluir o pedido, o S3 devolve o objeto à camada frequente da mesma classe. Aqui não há cópia temporária.</p>
+    </details>`;
+  const archive = s3Path(topic, ["s3-glacier-flexible-retrieval", "s3-glacier-deep-archive"], "Antes da leitura, peça uma restauração.") +
+    s3Switch("restore", "Explore as etapas da recuperação", s3Restore.map(([label, symbol, text]) => ({
+      label, symbol: symbol.startsWith("s3-") ? awsIconTile("resources", symbol, { size: 32 }) : pictogram(symbol, 24),
+      content: `<p><strong>${e(label)}.</strong> ${e(text)}</p>`,
+    }))) +
+    `<details class="aws-library-deepen"><summary>Prazos e custos do pedido</summary>
+      <p>Em um pedido individual para um vídeo de 20 MB, estes são tempos típicos. A AWS não garante esses prazos.</p>
+      ${comparisonTable({
+        caption: "Tempo até a leitura da cópia",
+        headers: ["Opção", "Flexible Retrieval", "Deep Archive"],
+        rows: [["Expedited", "1 a 5 minutos", "Indisponível"], ["Standard", "3 a 5 horas", "Até 12 horas"], ["Bulk", "5 a 12 horas", "Até 48 horas"]],
+      })}
+      <p>Expedited exige capacidade disponível e tem custo extra. No Flexible Retrieval, a recuperação Bulk é gratuita. O arquivo original e a cópia temporária geram custos de armazenamento.</p>
+      <p>Com S3 Batch Operations, pedidos Standard em lote têm outro ritmo. No Flexible Retrieval, podem começar em minutos e terminar em 3 a 5 horas. No Deep Archive, as primeiras conclusões ocorrem por volta de 9 horas, com janela típica de 9 a 12 horas.</p>
+    </details>`;
+  return `<div class="s3-lab">${s3Switch("access", "Como você precisa acessar o objeto?", [
+    { label: "Abrir na hora", content: instant },
+    { label: "O uso varia", content: variable },
+    { label: "Posso esperar", content: archive },
+  ])}
+    <details class="aws-library-deepen"><summary>Ver as oito classes juntas</summary>${table}</details>
+  </div>`;
+}
+
+function s3LifecycleExplorer() {
+  const lane = (title, [resource, result, reason]) => `<div class="s3-lane">
+    <dt>${e(title)}</dt>
+    <dd>${resource ? awsIconTile("resources", resource, { size: 40 }) : pictogram("clock", 30)}
+      <strong>${e(result)}</strong><p>${e(reason)}</p></dd>
+  </div>`;
+  return `<div class="s3-lab">
+    <p>Compare dois destinos para um vídeo de 2 MB em um bucket de uso geral sem versões. Um aluno assiste ao vídeo apenas no dia 46. O que muda depois dessa leitura?</p>
+    ${s3Switch("lifecycle", "Escolha um momento", s3Lifecycle.map(({ event, rule, usage }) => ({
+      label: event,
+      content: `<dl class="s3-lanes">
+        ${lane("Lifecycle · regra por idade", rule)}
+        ${lane("Intelligent-Tiering · uso real", usage)}
+      </dl>`,
+    })))}
+    <p>No primeiro caso, a equipe programa a troca de Standard para Standard-IA aos 30 dias e a expiração aos 120. No segundo, o S3 só ajusta a camada pelo uso.</p>
+    <details class="aws-library-deepen"><summary>Quais regras posso usar?</summary>
+      <p>Lifecycle pode filtrar os objetos por prefixo. Confira se a origem e o destino admitem a transição. Para mover um objeto de Standard para Standard-IA ou One Zone-IA, você pode configurar a regra com zero dias. Nas duas classes de destino, a cobrança mínima é de 30 dias. Não há transição de Deep Archive para Standard via Lifecycle.</p>
+      <p>Por padrão, novas regras não movem objetos menores que 128 KB. É possível definir filtros de tamanho. Cada transição pode gerar custos.</p>
+      <p>Em buckets de diretório (Express One Zone), Lifecycle permite expirar objetos e cancelar envios em partes que ficaram incompletos. Não permite trocar a classe.</p>
+      <p>O mínimo faturável é uma regra de preço. Excluir um objeto antes do mínimo pode gerar cobrança pelos dias restantes. Para impedir a exclusão, avalie uma política de retenção própria.</p>
+    </details>
+  </div>`;
+}
 
 function visualExample(topic) {
   const visual = topic.visual;
@@ -184,7 +281,8 @@ function visualExample(topic) {
   if (visual.type === "table") {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
-    return exhibit + comparisonTable({ ...visual, rowIcons });
+    const table = comparisonTable({ ...visual, rowIcons });
+    return topic.id === "classes-do-s3" ? s3Storage(topic, table) : exhibit + table;
   }
   return exhibit + `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
@@ -199,15 +297,20 @@ function decisionPractice(topic) {
   const total = practice.items.length;
   return `${paragraph(practice.intro)}<ol class="aws-decisions">${practice.items.map((item, index) => {
     const name = `aws-decision-${topic.id}-${item.id}`;
-    return `<li class="aws-decision" data-decision="${e(item.id)}">
-      <fieldset>
+    const controls = `<fieldset>
         <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}${item.deepen ? " · Aprofundamento" : ""}</span> ${e(item.situation)}</legend>
         <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
           <span lang="en">${e(practice.labels[option])}</span></label>`).join("")}</div>
       </fieldset>
       <button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
-      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status"></div>
-    </li>`;
+      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status"></div>`;
+    if (topic.id === "classes-do-s3") {
+      return `<li class="s3-case"><details${index === 0 ? " open" : ""}>
+        <summary>${e(item.title)}</summary>
+        <div class="aws-decision" data-decision="${e(item.id)}">${controls}</div>
+      </details></li>`;
+    }
+    return `<li class="aws-decision" data-decision="${e(item.id)}">${controls}</li>`;
   }).join("")}</ol>`;
 }
 
@@ -218,6 +321,12 @@ export function checkDecision(button) {
   const container = button.closest(".aws-decision");
   const feedback = container?.querySelector(".aws-decision-feedback");
   if (!item || !feedback) return;
+  if (topicId === "classes-do-s3" && !feedback.dataset.result) {
+    container.addEventListener("change", () => {
+      feedback.replaceChildren();
+      delete feedback.dataset.result;
+    }, { once: true });
+  }
   const chosen = container.querySelector("input[type=radio]:checked")?.value;
   const label = (id) => `<span lang="en">${e(practice.labels[id])}</span>`;
   if (!chosen) {

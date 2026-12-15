@@ -86,18 +86,27 @@ const curated = {
   "analytics-aws/redshift": ["data warehouse", "armazém de dados"],
   "analytics-aws/glue": ["ETL", "Data Catalog", "crawler"],
   "analytics-aws/emr": ["Hadoop", "cluster gerenciado"],
+  "guardduty-inspector-macie-security-hub/guardduty": ["ameaça", "ameaças", "detecção de ameaças"],
+  "guardduty-inspector-macie-security-hub/inspector": ["vulnerabilidade", "vulnerabilidades", "CVE"],
+  "guardduty-inspector-macie-security-hub/macie": ["dados sensíveis", "PII"],
+  "guardduty-inspector-macie-security-hub/security-hub": ["CSPM", "postura de segurança"],
+  "kms-cloudhsm-secrets-manager/kms": ["chave gerenciada", "CMK"],
+  "kms-cloudhsm-secrets-manager/cloudhsm": ["HSM", "PKCS", "FIPS"],
+  "kms-cloudhsm-secrets-manager/secrets-manager": ["segredo", "segredos", "rotação"],
 };
 
 // Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações), o grupo novo do O5
-// (#188), que nasce com a prática (quatro situações), e 4 · infraestrutura (cinco grupos, 19 situações).
-test("as fatias admitidas têm dezesseis grupos e 55 situações completas", () => {
+// (#188), que nasce com a prática (quatro situações), 4 · infraestrutura (cinco grupos, 19 situações) e 3a · segurança
+// (dois grupos, sete situações).
+test("as fatias admitidas têm dezoito grupos e 62 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
     "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica",
-    "containers-na-aws", "direct-connect-vpn", "ferramentas-de-custos", "gateway-interface-endpoint", "modelos-de-compra",
+    "containers-na-aws", "direct-connect-vpn", "ferramentas-de-custos", "gateway-interface-endpoint",
+    "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager", "modelos-de-compra",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
     "security-groups-network-acls", "shield-waf",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 55);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 62);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
@@ -167,8 +176,7 @@ const pendingGroups = [
   "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray",
   "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
   "escala-vertical-e-horizontal", "estrategias-de-migracao",
-  "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center", "kms-cloudhsm-secrets-manager",
-  "mensageria-e-eventos", "modelos-de-servico", "texto-fala-e-traducao",
+  "iam-cognito-identity-center", "mensageria-e-eventos", "modelos-de-servico", "texto-fala-e-traducao",
 ];
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
   const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
