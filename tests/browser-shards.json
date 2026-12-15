@@ -65,7 +65,8 @@
     "tests/recovery-prescription-browser.mjs": 5.0,
     "tests/aws-comparisons-practice-browser.mjs": 25.0,
     "tests/cert-guide-browser.mjs": 5.0,
-    "tests/cert-guide-sync-browser.mjs": 7.0
+    "tests/cert-guide-sync-browser.mjs": 7.0,
+    "tests/onboarding-sem-turma-browser.mjs": 20.0
   },
   "shards": [
     [
@@ -90,6 +91,7 @@
       "tests/session-reliability-browser.mjs",
       "tests/shell-a11y-browser.mjs",
       "tests/student-history-browser.mjs",
+      "tests/onboarding-sem-turma-browser.mjs",
       "tests/study-journey-browser.mjs"
     ],
     [
