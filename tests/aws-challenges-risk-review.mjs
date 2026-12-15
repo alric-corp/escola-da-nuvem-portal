@@ -294,7 +294,10 @@ test("desafio · tarefa 1.2 e vínculos só viram primeiro destino onde a main n
     const now = after.challengeForTask(task)?.id;
     if (was !== now) { changed.push(task); assert.equal(was, undefined, task); assert.equal(now, id, task); }
   }
-  assert.deepEqual(changed.sort(), ["1.2", "f:well-architected"]);
+  // A O6 é mais nova que a terceira onda: 1.2 e f:well-architected já têm destino na main (pilares) e continuam com ele.
+  assert.deepEqual(changed, []);
+  assert.equal(after.challengeForTask("1.2").id, "clf-pilares-well-architected");
+  assert.equal(after.challengeForReference("f:well-architected").id, "clf-pilares-well-architected");
   assert.equal(challengePath(id), `clf-c02/desafios/${id}`);
   const { cards } = buildFlashcards();
   assert.deepEqual([...definition.related].sort(), ["f:well-architected", "f:multi-az-e-recuperacao", "f:identidades-e-permissoes", "f:ferramentas-de-custos", "s:cloudwatch", "s:backup"].sort());
