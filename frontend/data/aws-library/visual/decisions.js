@@ -270,7 +270,7 @@ export const decisionScenarios = {
     empty: "Escolha um desenho antes de verificar.",
     labelLang: "pt-BR",
     labels: {
-      queue: "Fila SQS compartilhada",
+      queue: "Fila SQS em comum",
       topic: "Tópico SNS direto aos assinantes",
       fanout: "Tópico SNS com uma fila SQS por função",
     },
@@ -279,7 +279,7 @@ export const decisionScenarios = {
       situation: "Um sistema de monitoramento publica um alerta quando um servidor falha. O painel de plantão e o registro de chamados recebem cada alerta por um endpoint HTTPS e precisam dele na hora. Cada um faz uma coisa diferente com o alerta.",
       steps: [
         ["Leia a condição", "Cada destino precisa da própria cópia de cada alerta, assim que ele é publicado."],
-        ["Elimine a opção plausível", "A fila SQS compartilhada parece servir. Mas quem recebe a mensagem primeiro a processa e apaga, e o outro destino não veria o alerta."],
+        ["Elimine a opção plausível", "A fila SQS em comum parece servir. Mas quem recebe a mensagem primeiro a processa e apaga, e o outro destino não veria o alerta."],
         ["Compare o que sobra", "Uma fila SQS por função também entregaria as cópias. Só que ninguém precisa buscar alertas no próprio ritmo, e as filas seriam componentes a mais."],
         ["Decida", "Tópico SNS direto aos assinantes. Se um endpoint ficar fora do ar por pouco tempo, o SNS tenta de novo conforme a política de entrega. Esgotadas as tentativas, ele descarta a mensagem, salvo se a assinatura tiver uma fila de mensagens não entregues."],
       ],
@@ -304,7 +304,7 @@ export const decisionScenarios = {
       },
       {
         id: "estoque",
-        situation: "Agora a equipe de estoque também precisa de todos os pedidos, inclusive os que a função de recibos já atendeu. A loja publica cada pedido uma única vez. As duas funções são independentes: param em horários diferentes e retomam no próprio ritmo. Os pendentes de cada uma devem esperar pela configuração escolhida. Qual desenho atende?",
+        situation: "Agora a equipe de estoque também precisa de todos os pedidos, inclusive os que a função de recibos já atendeu. A loja publica cada pedido uma única vez. As duas funções não dependem uma da outra: param em horários diferentes e retomam no próprio ritmo. Os pendentes de cada uma devem esperar pela configuração escolhida. Qual desenho atende?",
         options: ["queue", "topic", "fanout"],
         answer: "fanout",
         hints: [
