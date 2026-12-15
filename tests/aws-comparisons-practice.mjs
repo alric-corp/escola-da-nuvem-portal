@@ -66,16 +66,19 @@ const curated = {
   "nat-internet-gateway/internet-gateway": ["gateway de internet"],
   "gateway-interface-endpoint/gateway-endpoint": ["tabela de rotas", "lista de prefixos", "prefix list"],
   "gateway-interface-endpoint/interface-endpoint": ["PrivateLink", "interface de rede", "ENI"],
+  "capacidade-propria-sob-demanda/capacidade-propria": ["on-premises", "data center próprio", "investimento antecipado", "CapEx"],
+  "capacidade-propria-sob-demanda/sob-demanda": ["nuvem", "pague pelo uso", "pay-as-you-go", "custo variável", "OpEx"],
 };
 
-// Fatias admitidas na #189: 1 (cinco grupos, 17 situações) e 2 · Redes (cinco grupos, 15 situações).
-test("as fatias admitidas têm dez grupos e 32 situações completas", () => {
+// Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações) e o grupo novo do O5
+// (#188), que nasce com a prática (quatro situações).
+test("as fatias admitidas têm onze grupos e 36 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
-    "armazenamento-aws", "bancos-gerenciados", "computacao-elastica", "direct-connect-vpn", "gateway-interface-endpoint",
+    "armazenamento-aws", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica", "direct-connect-vpn", "gateway-interface-endpoint",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
     "security-groups-network-acls", "shield-waf",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 32);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 36);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
