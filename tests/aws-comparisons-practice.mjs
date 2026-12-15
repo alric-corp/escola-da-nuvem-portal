@@ -93,25 +93,46 @@ const curated = {
   "kms-cloudhsm-secrets-manager/kms": ["chave gerenciada", "CMK"],
   "kms-cloudhsm-secrets-manager/cloudhsm": ["HSM", "PKCS", "FIPS"],
   "kms-cloudhsm-secrets-manager/secrets-manager": ["segredo", "segredos", "rotação"],
+  "mensageria-e-eventos/sns": ["tópico", "fan-out", "assinante", "assinantes"],
+  "mensageria-e-eventos/sqs": ["fila", "filas", "mensagem na fila"],
+  "mensageria-e-eventos/eventbridge": ["barramento", "event bus", "regra de evento"],
+  "mensageria-e-eventos/step-functions": ["máquina de estados", "state machine", "orquestração"],
+  "texto-fala-e-traducao/polly": ["texto para fala", "síntese de voz", "TTS"],
+  "texto-fala-e-traducao/transcribe": ["reconhecimento de fala", "fala para texto", "transcrição"],
+  "texto-fala-e-traducao/translate": ["tradução", "traduzir"],
+  "modelos-de-servico/iaas": ["infraestrutura como serviço"],
+  "modelos-de-servico/paas": ["plataforma como serviço"],
+  "modelos-de-servico/saas": ["software como serviço"],
+  "escala-elasticidade-e-agilidade/escalabilidade": ["escalável", "escalar"],
+  "escala-elasticidade-e-agilidade/elasticidade": ["elástico", "elástica"],
+  "escala-elasticidade-e-agilidade/agilidade": ["ágil"],
+  "escala-vertical-e-horizontal/scale-up": ["escala vertical", "vertical"],
+  "escala-vertical-e-horizontal/scale-out": ["escala horizontal", "horizontal"],
 };
 
 // Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações), o grupo novo do O5
-// (#188), que nasce com a prática (quatro situações), 4 · infraestrutura (cinco grupos, 19 situações) e 3a · segurança
-// (dois grupos, sete situações).
-test("as fatias admitidas têm dezoito grupos e 62 situações completas", () => {
+// (#188), que nasce com a prática (quatro situações), 4 · infraestrutura (cinco grupos, 19 situações), 3a · segurança
+// (dois grupos, sete situações) e 6a · conceitos e integração (cinco grupos, 16 situações).
+test("as fatias admitidas têm 23 grupos e 78 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
     "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica",
-    "containers-na-aws", "direct-connect-vpn", "ferramentas-de-custos", "gateway-interface-endpoint",
-    "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager", "modelos-de-compra",
+    "containers-na-aws", "direct-connect-vpn", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
+    "ferramentas-de-custos", "gateway-interface-endpoint", "guardduty-inspector-macie-security-hub",
+    "kms-cloudhsm-secrets-manager", "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
-    "security-groups-network-acls", "shield-waf",
+    "security-groups-network-acls", "shield-waf", "texto-fala-e-traducao",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 62);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 78);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
   for (const group of practiceGroups) {
     const ids = group.participants.map(({ id }) => id);
+    // O nome de apresentação só pode acrescentar hífens opcionais (U+00AD) ao rótulo.
+    for (const participant of group.participants.filter(({ practiceLabel }) => practiceLabel)) {
+      assert.equal(participant.practiceLabel.replaceAll("\u00ad", ""), participant.label, `${group.id}/${participant.id}`);
+      assert.ok(participant.practiceLabel.includes("\u00ad"), `${group.id}/${participant.id}`);
+    }
     const own = group.practice.filter((entry) => typeof entry === "string");
     assert.equal(new Set(own).size, own.length, `${group.id}: cenário próprio repetido`);
     assert.ok(own.every((id) => ids.includes(id)), group.id);
@@ -174,9 +195,7 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
 const pendingGroups = [
   "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray",
-  "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
-  "escala-vertical-e-horizontal", "estrategias-de-migracao",
-  "iam-cognito-identity-center", "mensageria-e-eventos", "modelos-de-servico", "texto-fala-e-traducao",
+  "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "estrategias-de-migracao", "iam-cognito-identity-center",
 ];
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
   const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
