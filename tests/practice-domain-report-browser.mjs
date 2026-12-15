@@ -213,3 +213,94 @@ test("todos os estados de classificação cabem nas telas e nos temas", async ()
     } finally { await c.close(); }
   }
 });
+
+// Corretivo #243 (O1 e O2 do PASS #241/7734610717): asserções novas, sem alterar as anteriores.
+const expectedLabels = ["Peso oficial no exame", "Questões nesta tentativa", "Acertos", "Erros", "Sem resposta completa", "Aproveitamento no domínio"];
+
+test("resultado confirmado pelo servidor com respostas locais divergentes nunca mostra erros negativos", async () => {
+  const ids = idsOf(null);
+  const model = completedModel(ids), attempt = model.history[0];
+  // O servidor confirma tudo certo, enquanto as respostas locais estão vazias: a divisão local não fecha com os totais.
+  const perfect = structuredClone(attempt);
+  for (const question of exam.questions) if (ids.includes(question.id)) perfect.answers[question.id] = question.correct;
+  attempt.remoteResult = practiceResult(perfect);
+  attempt.answers = {};
+  assert.equal(practiceResult(attempt).correct, ids.length);
+  const c = await open(model, { width: 390, height: 844 }), { page } = c;
+  try {
+    const items = page.locator(".practice-breakdown > li");
+    assert.equal(await items.count(), 4);
+    const text = await page.locator(".practice-domain-report").innerText();
+    assert.doesNotMatch(text, /[-−]\s?\d/);
+    assert.match(text, new RegExp(`Aproveitamento geral: 100%`));
+    for (let index = 0; index < 4; index++) {
+      const itemText = await items.nth(index).innerText();
+      assert.match(itemText, /Erros e sem resposta completa\s+0\b/);
+      assert.doesNotMatch(itemText, /^Sem resposta completa$/m);
+      assert.match(itemText, /Aproveitamento no domínio\s+100%/);
+    }
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("erros e sem resposta completa batem com as respostas locais, e rótulos, dl e barra estão estruturados", async () => {
+  const model = completedModel(idsOf(null)), attempt = model.history[0], result = practiceResult(attempt);
+  const c = await open(model, { width: 1440, height: 900 }), { page } = c;
+  try {
+    const items = page.locator(".practice-breakdown > li");
+    for (const [index, domain] of certification.domains.entries()) {
+      const questions = exam.questions.filter((question) => attempt.questionIds.includes(question.id) && question.domain === domain.id);
+      const blank = questions.filter((question) => (attempt.answers[question.id] || []).length !== question.correct.length).length;
+      const row = result.domains.find(({ id }) => id === domain.id), item = items.nth(index);
+      const itemText = await item.innerText();
+      assert.ok(blank > 0 && row.total - row.correct - blank > 0, "a tentativa deve ter erros e questões em branco no domínio");
+      assert.match(itemText, new RegExp(`Erros\\s+${row.total - row.correct - blank}\\b`));
+      assert.match(itemText, new RegExp(`Sem resposta completa\\s+${blank}\\b`));
+      assert.deepEqual(await item.locator("dl.practice-domain-report-facts > div").evaluateAll((nodes) => nodes.map((node) =>
+        [node.querySelectorAll(":scope > dt").length, node.querySelectorAll(":scope > dd").length])), expectedLabels.map(() => [1, 1]));
+      assert.deepEqual(await item.locator("dl dt").allInnerTexts(), expectedLabels);
+      assert.equal(await item.locator("progress").getAttribute("aria-label"), `Acertos em ${domain.title}`);
+      assert.equal(await item.locator("progress").getAttribute("max"), String(row.total));
+      assert.equal(await item.evaluate((node) => getComputedStyle(node).overflowWrap), "anywhere");
+    }
+    assert.doesNotMatch(await page.locator(".practice-domain-report").innerText(), /Critério do portal/);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("recomendações só aparecem em domínio com erro completo, vêm do domínio, em até 2 itens com role=list", async () => {
+  const ids = [...idsOf("1"), ...idsOf("2"), ...idsOf("3")], model = freshPractice(exam.id), now = Date.now() - 60000;
+  startPractice(model, { mode: "study", questionIds: ids, shuffle: false, timeLimitMinutes: null }, now);
+  for (const question of exam.questions.filter(({ id }) => ids.includes(id))) {
+    if (question.domain === "1") model.current.answers[question.id] = question.correct;
+    else if (question.domain === "2") model.current.answers[question.id] = wrongAnswer(question);
+  }
+  finishPractice(model, now + 1000); // domínio 3 fica todo em branco, domínio 4 fora da tentativa
+  const c = await open(model, { width: 390, height: 844 }), { page } = c;
+  try {
+    const study = (id) => page.locator(`[data-domain-id="${id}"] .practice-domain-report-study`);
+    await study("2").waitFor();
+    for (const id of ["1", "3", "4"]) assert.equal(await study(id).count(), 0, `domínio ${id} sem erro completo não recebe recomendação`);
+    const list = study("2").locator('[role="list"]');
+    assert.equal(await list.count(), 1);
+    assert.equal(await list.locator('> [role="listitem"]').count(), 2);
+    assert.equal(await study("2").locator("li").count(), 0);
+    assert.equal(await study("2").locator("h4").innerText(), "Para reforçar neste domínio");
+    assert.equal(await study("2").locator("a").count(), 3, "2 recomendações e o link de Flashcards");
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("texto do critério só aparece quando a classificação está definida", async () => {
+  const c = await open(completedModel(idsOf(null)), { width: 390, height: 844 }), { page } = c;
+  try {
+    const render = (criteria) => page.evaluate(async (report) => {
+      const { domainReportSection } = await import(new URL("pages/practice.js", document.baseURI).href);
+      return domainReportSection(report, null, null);
+    }, { overall: { total: 4, correct: 2, incorrect: 2, answered: 4, unanswered: 0, percent: 50 }, criteria,
+      domains: [{ id: "1", title: "Domínio", weight: 100, total: 4, share: 100, correct: 2, incorrect: 2, unanswered: 0, percent: 50, state: "measured" }] });
+    assert.doesNotMatch(await render({ meetsPercent: 70, minEvaluated: 5, classified: false }), /Critério do portal/);
+    assert.doesNotMatch(await render({ meetsPercent: null, minEvaluated: null, classified: false }), /Critério do portal/);
+    assert.match(await render({ meetsPercent: 70, minEvaluated: 5, classified: true }), /Critério do portal: atende com 70% ou mais, com pelo menos 5 questões/);
+  } finally { await c.close(); }
+});

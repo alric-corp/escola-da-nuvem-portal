@@ -396,14 +396,19 @@ const domainStates = {
 // Seção «Desempenho por domínio»: peso oficial, distribuição real das questões e aproveitamento ficam em campos separados.
 export function domainReportSection(report, attempt, learning) {
   const { overall } = report;
+  // Erros e «sem resposta completa» só se separam quando a divisão local fecha com os totais do resultado (que pode ser o do servidor).
+  // Sem fechar, o domínio mostra só o total de erros e sem resposta completa, nunca um número negativo.
+  const known = report.domains.reduce((sum, { unanswered }) => sum + (unanswered ?? 0), 0);
+  const closes = report.domains.some(({ unanswered }) => unanswered === null) ? known <= overall.unanswered : known === overall.unanswered;
   const rows = report.domains.map((domain) => {
     const evaluated = domain.total > 0;
-    const wrong = domain.unanswered === null ? domain.incorrect : domain.incorrect - domain.unanswered;
+    const split = closes && domain.unanswered !== null && domain.unanswered <= domain.incorrect;
+    const wrong = split ? domain.incorrect - domain.unanswered : domain.incorrect;
     const facts = [
       ["Peso oficial no exame", `${domain.weight}%`],
       ["Questões nesta tentativa", evaluated ? `${domain.total}${domain.share === null ? "" : ` (${domain.share}% da tentativa)`}` : "0"],
-      ...(evaluated ? [["Acertos", domain.correct], [domain.unanswered === null ? "Erros e sem resposta completa" : "Erros", wrong],
-        ...(domain.unanswered === null ? [] : [["Sem resposta completa", domain.unanswered]]), ["Aproveitamento no domínio", `${domain.percent}%`]] : []),
+      ...(evaluated ? [["Acertos", domain.correct], [split ? "Erros" : "Erros e sem resposta completa", wrong],
+        ...(!split ? [] : [["Sem resposta completa", domain.unanswered]]), ["Aproveitamento no domínio", `${domain.percent}%`]] : []),
     ];
     const status = domainStates[domain.state];
     return `<li class="practice-domain-report-item" data-domain-id="${e(domain.id)}" data-domain-state="${e(domain.state)}">
