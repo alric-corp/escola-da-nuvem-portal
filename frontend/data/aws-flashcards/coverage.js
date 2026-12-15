@@ -1,0 +1,36 @@
+// Cobertura editorial complementar do O5 (#188): lacunas do guia CLF-C02 nas tarefas 3.2, 4.1 e 4.3.
+// Cada cartão fecha uma lacuna do texto oficial da tarefa, com uma pista decisiva e fonte AWS conferida em 13/12/2026.
+// Mesmo formato dos demais arquivos: [id, tarefa, tipo, pergunta, resposta, explicação, referências, link oficial, versão].
+export default [
+  // 3.2 · Infraestrutura global: AZ, Região e ponto de presença decididos por requisito explícito.
+  ["recall-subredes-mesma-az", "3.2", "limitacao",
+    "Uma equipe pôs as instâncias em duas sub-redes que ficam na mesma zona da Região. Isso mantém a aplicação no ar se essa zona falhar?",
+    "Não. Distribua as instâncias por pelo menos duas zonas.",
+    "Cada sub-rede fica inteira dentro de uma Zona de Disponibilidade (AZ). As AZs têm energia, rede e conectividade independentes e não compartilham pontos comuns de falha, como geradores e refrigeração. Distribuir as instâncias por várias AZs reduz o risco de a aplicação cair com uma zona, desde que as dependências e o encaminhamento do tráfego também tolerem essa perda.",
+    ["f:multi-az-e-recuperacao", "f:infraestrutura-global", "s:vpc"],
+    "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html"],
+  ["recall-desastre-regiao-inteira", "3.2", "cenario",
+    "O negócio precisa voltar a operar mesmo se a Região da AWS onde a aplicação roda ficar inteira indisponível. O que planejar?",
+    "Um plano para retomar a operação em outra Região.",
+    "Esse é o papel da recuperação de desastres. Várias Zonas de Disponibilidade (AZs) protegem contra a falha de uma zona dentro da Região. Para retomar depois da perda da Região inteira, prepare cópias e ambiente em outra Região, com metas de perda de dados e de tempo de retomada definidas e testadas.",
+    ["f:multi-az-e-recuperacao", "c:disponibilidade-e-recuperacao", "f:infraestrutura-global"],
+    "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
+  ["recall-residencia-de-dados", "3.2", "cenario",
+    "Uma lei exige que os dados dos clientes fiquem armazenados no país, onde a AWS tem infraestrutura disponível. Que escolha atende a esse requisito de localização?",
+    "Guardar os dados numa Região da AWS localizada nesse país.",
+    "O cliente escolhe a Região onde guarda o conteúdo. Pela política de privacidade de dados da AWS, ele não é movido para fora dessa Região, salvo quando necessário para prestar o serviço solicitado ou cumprir a lei. A escolha atende à localização; as demais exigências da lei continuam com o cliente, inclusive onde ficam réplicas, backups e logs.",
+    ["f:infraestrutura-global"],
+    "https://aws.amazon.com/compliance/data-privacy-faq/"],
+  ["recall-arquivos-pontos-de-presenca", "3.2", "cenario",
+    "Imagens e vídeos de um site precisam chegar mais rápido a visitantes de vários países, sem copiar a aplicação para outras Regiões. O que usar?",
+    "Amazon CloudFront: entrega os arquivos a partir de pontos de presença.",
+    "Além das Regiões e das Zonas de Disponibilidade (AZs), a AWS opera uma rede mundial de pontos de presença ligada às Regiões. O CloudFront usa essa rede e encaminha cada pedido ao ponto com menor latência. A aplicação de origem continua na sua Região.",
+    ["s:cloudfront", "f:infraestrutura-global", "c:route-53-cloudfront-global-accelerator"],
+    "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/points-of-presence.html"],
+  ["recall-processamento-outra-regiao", "3.2", "cenario",
+    "Clientes de outro continente esperam a resposta de cada pedido, que a aplicação processa consultando dados guardados numa Região distante. Que mudança reduz essa espera?",
+    "Implantar a aplicação e os dados também numa Região próxima deles.",
+    "Escolher uma Região perto dos usuários reduz a latência de rede. Neste caso, cada resposta depende de a aplicação consultar os dados na Região distante, e isso não muda só com a entrega pela borda. Uma segunda Região também exige planejar a cópia dos dados entre as Regiões.",
+    ["f:infraestrutura-global", "f:multi-az-e-recuperacao"],
+    "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html"],
+];
