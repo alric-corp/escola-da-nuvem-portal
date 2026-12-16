@@ -30,7 +30,7 @@ export const isAdapter = (adapter) => Boolean(adapter) && methods.every((name) =
 // ---- Adapter HTTP ----------------------------------------------------------------------------------------------------------
 // Consome o contrato do kind `adaptive-attempt` de /learning/clf-c02/progress (OpenAPI do PR #172) pelo cliente `learning` de
 // api.js. Seleção é do motor local (adaptive-selection.js); prazo, correção, manifesto e localizadores são do servidor.
-// Não é ligado em lugar nenhum: a Jornada só chama registerAdapter() quando a guarda de ativação (hoje só fixture em loopback) abrir.
+// A Jornada registra este adapter após confirmar a sessão autenticada e o opt-in da release.
 const kind = "adaptive-attempt";
 const languages = { pt: "pt-BR", en: "en" };
 const uuid = () => globalThis.crypto.randomUUID();
