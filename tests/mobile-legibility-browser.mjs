@@ -1,5 +1,5 @@
 // #65 (Batch 04 · D6): legibilidade da Biblioteca em tela estreita com texto ampliado (320 e 390 px a 200%).
-// O bloco "Legibilidade em tela estreita com texto ampliado" (styles.css) só vale com largura útil de até 13 rem. Esta suíte
+// O bloco "Legibilidade em tela estreita com texto ampliado" (styles.css) só vale com largura útil de até 14 rem. Esta suíte
 // confere que ele devolve largura sem reduzir o texto corrido, que nenhuma rota ganha rolagem horizontal e que as palavras
 // ainda partidas são exatamente as listadas em RESIDUAL. A lista só pode diminuir: quem eliminar um caso remove a entrada.
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ async function open(t, { width, height = 800, colorScheme = "light", hasTouch = 
   if (text !== 1) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Page.enable");
-    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * text, fixed: 13 * text } });
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * text), fixed: Math.round(13 * text) } });
   }
   t.after(async () => {
     await context.close();
@@ -121,7 +121,7 @@ const RESIDUAL = {
 
 test("320 px a 200%: sem rolagem horizontal e só com as palavras partidas listadas", async (t) => {
   const page = await open(t, { width: 320, hasTouch: true, text: 2 });
-  assert.equal(await page.evaluate(() => matchMedia("(max-width: 13rem)").matches), true);
+  assert.equal(await page.evaluate(() => matchMedia("(max-width: 14rem)").matches), true);
   const found = {};
   for (const route of Object.keys(RESIDUAL)) {
     await visit(page, route);
@@ -156,9 +156,37 @@ test("320 px a 200%: o texto corrido continua no dobro e os títulos continuam m
   assert.ok(large.hero.h1 > large.hero.h3 && large.hero.h3 > large.hero.p, JSON.stringify(large.hero));
 });
 
+// Achado da Codex OP 5 (#65/7772081168): ao cruzar o limite de 14 rem, o título de capa não pode diminuir. A preferência
+// tipográfica sobe de 1 em 1 px imediatamente antes e depois do limite (320/14 ≈ 22,9 e 390/14 ≈ 27,9) até 200%.
+test("aumentar a fonte nunca diminui o título de capa nem o texto, antes e depois do limite do bloco", async (t) => {
+  const steps = { 320: [16, 21, 22, 23, 24, 28, 32], 390: [16, 26, 27, 28, 29, 32] };
+  for (const [width, fonts] of Object.entries(steps)) {
+    const series = [];
+    for (const font of fonts) {
+      const page = await open(t, { width: Number(width), text: font / 16 });
+      const row = { font, block: await page.evaluate(() => matchMedia("(max-width: 14rem)").matches) };
+      for (const [name, route, selector] of [["capa", "clf-c02/fundamentos", ".aws-library-hero-copy h1"],
+        ["descoberta", "clf-c02/categorias/storage", ".aws-discovery-heading h1"]]) {
+        await visit(page, route);
+        row[name] = await page.evaluate((selector) => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize), selector);
+        row[name + "Texto"] = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("main p")).fontSize));
+      }
+      series.push(row);
+      await page.context().close();
+    }
+    assert.deepEqual(series.map((row) => row.block), fonts.map((font) => font * 14 >= Number(width)), width);
+    for (let index = 1; index < series.length; index += 1) {
+      for (const key of ["capa", "descoberta", "capaTexto", "descobertaTexto"]) {
+        assert.ok(series[index][key] >= series[index - 1][key], JSON.stringify({ width, key, before: series[index - 1], after: series[index] }));
+      }
+    }
+    for (const row of series) assert.ok(row.capa > row.capaTexto && row.descoberta > row.descobertaTexto, JSON.stringify({ width, row }));
+  }
+});
+
 test("390 px a 200% no escuro: o bloco vale e nenhuma rota ganha rolagem horizontal", async (t) => {
   const page = await open(t, { width: 390, height: 844, colorScheme: "dark", hasTouch: true, text: 2 });
-  assert.equal(await page.evaluate(() => matchMedia("(max-width: 13rem)").matches), true);
+  assert.equal(await page.evaluate(() => matchMedia("(max-width: 14rem)").matches), true);
   for (const route of Object.keys(RESIDUAL)) {
     await visit(page, route);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, route);
@@ -169,7 +197,7 @@ test("fora da tela estreita com texto ampliado, o bloco não vale e os recuos co
   for (const profile of [{ width: 320 }, { width: 390 }, { width: 1024, text: 2 }, { width: 1440 }, { width: 1440, text: 2, colorScheme: "dark" }]) {
     const page = await open(t, profile);
     await visit(page, "clf-c02/fundamentos");
-    assert.equal(await page.evaluate(() => matchMedia("(max-width: 13rem)").matches), false, JSON.stringify(profile));
+    assert.equal(await page.evaluate(() => matchMedia("(max-width: 14rem)").matches), false, JSON.stringify(profile));
     const padding = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".aws-library-service-card")).paddingInlineStart));
     assert.ok(padding > 8, JSON.stringify({ profile, padding }));
   }

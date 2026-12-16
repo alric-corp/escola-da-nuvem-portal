@@ -5165,13 +5165,14 @@ details ul, .onboarding ol { padding-left: 24px; }
 
 /* =========================================================
    Legibilidade em tela estreita com texto ampliado (#65, Batch 04 · D6)
-   Só vale quando a largura útil é de até 13 rem, por exemplo 320 a 390 px com texto a 200%. Com texto normal, a
+   Só vale quando a largura útil é de até 14 rem, por exemplo 320 a 390 px com texto a 200%. Com texto normal, a
    consulta nunca é ativada. O texto corrido continua no tamanho escolhido pelo aluno: a largura é devolvida pelos
    recuos laterais, pelo empilhamento de ícone e texto e pelo marcador das listas dentro da linha. O único ajuste de
-   tamanho alinha os títulos de capa da Biblioteca ao degrau dos títulos de seção, que continuam maiores que o texto.
+   tamanho aproxima os títulos de capa da Biblioteca do degrau dos títulos de seção, sem nunca diminuir quando a fonte
+   aumenta; eles continuam maiores que o texto.
    Nomes de serviço e demais palavras não recebem hífen nem quebra artificial.
    ========================================================= */
-@media (max-width: 13rem) {
+@media (max-width: 14rem) {
   .aws-library-hero, .aws-library-empty, .aws-library-home-heading,
   .aws-library-detail-heading, .aws-library-detail-section { padding-inline: 8px; }
   .aws-library-service-card { padding: var(--space-3) 8px; }
@@ -5181,7 +5182,9 @@ details ul, .onboarding ol { padding-left: 24px; }
   .aws-library-architecture-fields :is(ul, ol) { padding-inline-start: 0; list-style-position: inside; }
   .aws-library-cert-card { padding-inline: 8px; }
   .aws-library-foundation-detail > .aws-library-foundation-exam { padding-inline-start: 8px; }
-  .aws-library-hero-copy h1, .aws-library-home-heading h1, .aws-discovery-heading h1, .aws-library-empty h1 { font-size: var(--type-h2); }
+  /* Título de capa: desce ao degrau de seção, mas nunca abaixo do tamanho que tinha logo antes de o bloco valer
+     (1,75 rem com 14 rem de largura = 12,5vw). Assim, aumentar a fonte nunca diminui o título. */
+  .aws-library-hero-copy h1, .aws-library-home-heading h1, .aws-discovery-heading h1, .aws-library-empty h1 { font-size: max(var(--type-h2), 12.5vw); }
   /* Comparador: o ícone do participante sobe e o nome usa a largura inteira; os rótulos das dimensões perdem recuo. */
   .aws-compare-participant h3 { flex-wrap: wrap; }
   .aws-compare-dimensions label { gap: 4px; padding-inline: 8px; }
