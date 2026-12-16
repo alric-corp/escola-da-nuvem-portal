@@ -289,11 +289,24 @@ export const challengeCatalog = [
       "s:workspaces-secure-browser", "s:iot-core", "s:amplify", "f:servicos-por-caso-de-uso",
     ],
   },
+  {
+    id: "clf-encontre-o-risco",
+    version: 1,
+    title: "Encontre o risco na Livraria Ipê",
+    task: "1.2",
+    secondaryTasks: ["1.4", "2.2", "2.3", "3.2", "3.6"],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Revise a conta de uma livraria fictícia: aponte o risco de cada elemento, diga o princípio e não acuse o que já está certo.",
+    icon: ["categories", "security"],
+    related: ["f:well-architected", "f:multi-az-e-recuperacao", "f:identidades-e-permissoes", "f:ferramentas-de-custos", "s:cloudwatch", "s:backup"],
+  },
 ];
 
-// Desafios publicados antes da segunda e da terceira ondas. Nas consultas no singular, o aluno não perde o primeiro destino que já tinha:
-// um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha nenhum.
-export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => ![
+// Desafios mais novos que os V1 e a primeira onda, na ordem de publicação (segunda onda, terceira onda, O6). Nas consultas no singular,
+// o aluno não perde o primeiro destino que já tinha: um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha
+// nenhum, e entre os mais novos vale a ordem desta lista, não o ID.
+export const challengeNewerIds = [
   "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
   "clf-pilares-well-architected",
   "clf-adocao-migracao",
@@ -301,7 +314,9 @@ export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id
   "clf-implantacao-operacao",
   "clf-dados-analytics-ia",
   "clf-ferramentas-da-equipe",
-].includes(id)));
+  "clf-encontre-o-risco",
+];
+export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => !challengeNewerIds.includes(id)));
 
 export const challengeCatalogOrdered = orderChallenges(challengeCatalog);
 

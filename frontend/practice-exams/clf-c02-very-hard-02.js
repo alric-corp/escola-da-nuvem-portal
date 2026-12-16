@@ -565,7 +565,7 @@ const questions = [
     { id: "C", key: "run-conditional-steps-through-a-state-machine", text: "Executar etapas condicionais por meio de uma máquina de estados.",
       explanation: "Uma máquina de estados do AWS Step Functions controla a sequência e as decisões de um fluxo de trabalho. A fila entrega trabalho a consumidores.", references: [refs["workflow-orchestration-with-step-functions"]] },
     { id: "D", key: "store-messages-durably-until-processing-within-the-configured-retention-period", text: "Manter mensagens de forma durável até o processamento, dentro do período de retenção configurado.",
-      explanation: "O SQS mantém cópias redundantes das mensagens e permite configurar o prazo até que mensagens ainda presentes na fila expirem.", references: [refs["amazon-sqs-managed-queues"], refs["amazon-sqs-retention-and-queue-parameters"]] },
+      explanation: "O SQS mantém cópias redundantes das mensagens e permite configurar o prazo até que mensagens ainda presentes na fila expirem. O padrão é 4 dias, configurável de 1 minuto a 14 dias.", references: [refs["amazon-sqs-managed-queues"], refs["amazon-sqs-retention-and-queue-parameters"]] },
     { id: "E", key: "fan-out-push-notifications-to-all-subscribers-of-a-topic", text: "Distribuir notificações push a todos os assinantes de um tópico.",
       explanation: "O Amazon SNS publica mensagens em um tópico para envio a assinantes. Consumidores do SQS consultam a fila para obter mensagens.", references: [refs["notification-delivery-with-amazon-sns"], refs["amazon-sqs-managed-queues"]] },
   ], "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html", "Uma fila do SQS desacopla produtores e consumidores. A fila armazena mensagens de forma redundante e as mantém disponíveis para processamento enquanto estiverem dentro do período de retenção e não forem removidas."),
@@ -857,7 +857,7 @@ const questions = [
       explanation: "O ajuste de tipos de instância aborda a adequação dos recursos de computação à carga.", references: [refs["performance-efficiency-design-principles"], refs["amazon-ec2-instance-types"]] },
     { id: "E", key: "provision-each-production-environment-manually-in-the-console", text: "Provisionar manualmente cada ambiente de produção pelo console.",
       explanation: "A automação versionada facilita operações repetíveis e reduz erros ao provisionar ambientes.", references: [refs["operational-excellence-design-principles"]] },
-  ], "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html", "A excelência operacional inclui mudanças reversíveis e melhoria contínua dos procedimentos. Simulações de incidentes ajudam a exercitar a resposta da equipe e identificar ajustes."),
+  ], "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html", "A excelência operacional inclui mudanças reversíveis e melhoria contínua dos procedimentos. Simulações de incidentes ajudam a exercitar a resposta da equipe e identificar ajustes. O guia do CLF-C02 lista o AWS CodeDeploy fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["Excelência operacional","Mudanças reversíveis","Exercícios operacionais"] },
   { ...q(58, "3.6", "Uma equipe arquiva logs por vários anos e espera acessá-los apenas em auditorias raras. Uma recuperação que normalmente termina em até 12 horas é aceitável. Qual opção minimiza o custo de armazenamento nesse cenário?", "D", [
     { id: "A", key: "amazon-s3-standard-ia", text: "Amazon S3 Standard-IA",
@@ -949,7 +949,7 @@ const questions = [
       explanation: "O S3 File Gateway mapeia arquivos para objetos e oferece um compartilhamento NFS ou SMB com cache local. O cenário pede o mesmo sistema de arquivos gerenciado e montável por NFS que serve de destino direto ao Transfer Family.", references: [refs["s3-file-gateway-overview"], refs["storage-for-aws-transfer-family-servers"]] },
     { id: "D", key: "amazon-elastic-file-system-amazon-efs", text: "Amazon Elastic File System (Amazon EFS)",
       explanation: "O EFS oferece um sistema de arquivos NFS elástico, com permissões POSIX e acesso simultâneo. É um destino do Transfer Family e pode ser montado por clientes locais com conectividade apropriada à VPC.", references: [refs["amazon-efs-access-in-aws-and-on-premises"], refs["storage-for-aws-transfer-family-servers"]] },
-  ], "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html", "O EFS pode atender os dois caminhos de acesso ao mesmo sistema de arquivos. O Transfer Family recebe os arquivos via SFTP e os servidores locais usam NFSv4 pela conectividade privada apropriada."),
+  ], "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html", "O EFS pode atender os dois caminhos de acesso ao mesmo sistema de arquivos. O Transfer Family recebe os arquivos via SFTP e os servidores locais usam NFSv4 pela conectividade privada apropriada. O AWS Transfer Family aparece no enunciado só como contexto; o guia do CLF-C02 o lista fora do escopo do exame."),
     concepts: ["Sistema de arquivos compartilhado","NFSv4","Armazenamento do AWS Transfer Family"] },
 ];
 

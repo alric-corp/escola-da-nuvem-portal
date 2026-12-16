@@ -22,6 +22,7 @@ const refs = {
   "s3-glacier-storage-classes": { title: "Classes S3 Glacier", titleEn: "S3 Glacier storage classes", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/glacier-storage-classes.html" },
   "amazon-s3-pricing": { title: "Preços do Amazon S3", titleEn: "Amazon S3 pricing", url: "https://aws.amazon.com/s3/pricing/" },
   "amazon-s3-storage-classes": { title: "Classes de armazenamento do Amazon S3", titleEn: "Amazon S3 storage classes", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html" },
+  "aws-amplify-hosting-overview": { title: "Visão geral do AWS Amplify Hosting", titleEn: "AWS Amplify Hosting overview", url: "https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html" },
   "testing-on-physical-devices-with-aws-device-farm": { title: "Testes em dispositivos físicos com AWS Device Farm", titleEn: "Testing on physical devices with AWS Device Farm", url: "https://docs.aws.amazon.com/devicefarm/latest/developerguide/welcome.html" },
   "application-deployment-with-aws-elastic-beanstalk": { title: "Implantação de aplicações com AWS Elastic Beanstalk", titleEn: "Application deployment with AWS Elastic Beanstalk", url: "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html" },
   "delivery-automation-with-aws-codepipeline": { title: "Automação de entregas com AWS CodePipeline", titleEn: "Delivery automation with AWS CodePipeline", url: "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html" },
@@ -261,8 +262,8 @@ const questions = [
   ], "https://aws.amazon.com/s3/pricing/", "O Amazon S3 não cobra pela transferência de dados recebidos da internet ou enviados do S3 a uma instância EC2 na mesma Região da AWS nessas tarifas. Armazenamento e solicitações são itens de cobrança separados."),
     concepts: ["Preços do S3","Transferência de dados","Região da AWS"] },
   { ...q(6, "3.8", "A equipe de qualidade de uma empresa precisa acessar diferentes dispositivos móveis, com variações de firmware e de versão do sistema operacional. Qual serviço da AWS atende a esse caso de uso?", "D", [
-    { id: "A", key: "aws-mobile-farm", text: "AWS Mobile Farm",
-      explanation: "AWS Device Farm é o nome do serviço da AWS de testes gerenciados de aplicativos em dispositivos móveis reais.", references: [refs["testing-on-physical-devices-with-aws-device-farm"]] },
+    { id: "A", key: "aws-amplify", text: "AWS Amplify",
+      explanation: "O Amplify, da categoria Frontend Web and Mobile da lista oficial de serviços, oferece ferramentas para desenvolver e hospedar aplicações. Ele não fornece um conjunto de dispositivos móveis reais para testes; esse recurso é do Device Farm.", references: [refs["aws-amplify-hosting-overview"], refs["testing-on-physical-devices-with-aws-device-farm"]] },
     { id: "B", key: "aws-elastic-beanstalk", text: "AWS Elastic Beanstalk",
       explanation: "O Elastic Beanstalk implanta e opera plataformas de aplicação compatíveis. O Device Farm fornece os dispositivos reais para testes de compatibilidade.", references: [refs["application-deployment-with-aws-elastic-beanstalk"], refs["testing-on-physical-devices-with-aws-device-farm"]] },
     { id: "C", key: "aws-codepipeline", text: "AWS CodePipeline",
@@ -607,9 +608,9 @@ const questions = [
       explanation: "Casos e contatos técnicos ilimitados são disponibilizados em planos como Business Support+, Enterprise Support e Unified Operations. O Basic Support oferece atendimento de conta e cobrança.", references: [refs["aws-support-plan-comparison"], refs["aws-support-plans"]] },
   ], "https://aws.amazon.com/premiumsupport/plans/", "A visão personalizada do AWS Health Dashboard está incluída no Basic Support. Ela informa eventos da AWS que afetam os recursos da conta. O acesso programático à API do AWS Health tem requisitos de plano próprios."),
     concepts: ["AWS Support","Basic Support","AWS Health Dashboard","AWS Trusted Advisor"] },
-  { ...q(35, "4.3", "Entre as opções listadas, quais dois planos do AWS Support são oferecidos a novos assinantes e incluem acesso programático para abrir, gerenciar e encerrar chamados de suporte?", "BD", [
-    { id: "A", key: "aws-corporate-support", text: "AWS Corporate Support",
-      explanation: "A comparação do AWS Support apresenta Basic, Business Support+, Enterprise Support e Unified Operations. A opção Corporate Support não corresponde a um desses planos.", references: [refs["aws-support-plans"]] },
+  { ...q(35, "4.3", "Entre as opções listadas, quais dois planos do AWS Support são oferecidos a novos assinantes fora da Região AWS GovCloud (US) e incluem acesso programático para abrir, gerenciar e encerrar chamados de suporte?", "BD", [
+    { id: "A", key: "aws-enterprise-on-ramp-support", text: "AWS Enterprise On-Ramp Support",
+      explanation: "O Enterprise On-Ramp é um plano legado que não consta da comparação atual (Basic, Business Support+, Enterprise Support e Unified Operations) e cujo fim está marcado para 1º de janeiro de 2027. Ele não é oferecido a novos assinantes fora da Região AWS GovCloud (US).", references: [refs["aws-support-plans"]] },
     { id: "B", key: "aws-business-support", text: "AWS Business Support+",
       explanation: "O Business Support+ inclui acesso à API do AWS Support para gerenciar chamados, sujeito às permissões de quem faz a chamada.", references: [refs["aws-support-center-and-api-access"], refs["aws-support-plans"]] },
     { id: "C", key: "aws-basic-support", text: "AWS Basic Support",

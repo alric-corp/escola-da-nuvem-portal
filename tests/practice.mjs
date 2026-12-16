@@ -174,8 +174,8 @@ test("U15: o melhor resultado do cartão separa treino perfeito e simulado compl
 
 test("os dois bancos originais preservam o conteúdo e agregam 130 traduções e dicas com 542 alternativas comentadas", () => {
   const banks = new Map([
-    ["clf-c02-65-v1", "3eaa83cd811286f06267679893d1470a50f62ce33fb0a0a6e182e0c171083cae"],
-    ["clf-c02-02-v1", "2d5c1e60381f92feb9d4d8ee3e9e1befc9c7cc8d89429e628ee5b9381a90285b"],
+    ["clf-c02-65-v1", "646ecf80dc328c49c3d545fcc3969393787af300d37f9bf69e93c6968221aa02"],
+    ["clf-c02-02-v1", "0b630e3c106fe54352e055dec800e73edc092e4b98d0fa5cf809cde559380ed7"],
   ]);
   let translated = 0, explained = 0, hints = 0, notes = 0;
   const referenceTitles = new Set();
@@ -1140,4 +1140,20 @@ test("intermediários 03 a 06 aparecem na lista, na Jornada e na Biblioteca", ()
   const index = createLearningIndex({ content: { "s:teste": ["Teste", "Resumo", "clf-c02/teste"] },
     questions: Object.fromEntries([earlier[0], returned[0]].map((bank) => [bank, { 1: [["s:teste"], []] }])) });
   assert.deepEqual(index.relatedExams("s:teste").map(({ exam }) => exam.id).sort(), [earlier[0], returned[0]].sort());
+});
+
+test("nenhum simulado repete o mesmo enunciado em duas questões, em português e em inglês (#187)", () => {
+  const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const repeated = [];
+  for (const exam of practiceExams) {
+    for (const locale of ["pt-BR", "en"]) {
+      const seen = new Map();
+      for (const question of exam.questions) {
+        const key = normalize(questionContent(question, locale).prompt);
+        if (seen.has(key)) repeated.push(`${exam.id} ${locale}: #${seen.get(key)} e #${question.id}`);
+        else seen.set(key, question.id);
+      }
+    }
+  }
+  assert.deepEqual(repeated, []);
 });

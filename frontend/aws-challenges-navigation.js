@@ -1,4 +1,4 @@
-import { challengeCatalogOrdered, challengeCertification, challengeDomain, challengePublishedIds, challengeTasks } from "./data/aws-challenges/catalog.js";
+import { challengeCatalogOrdered, challengeCertification, challengeDomain, challengeNewerIds, challengePublishedIds, challengeTasks } from "./data/aws-challenges/catalog.js";
 
 export const challengeCatalogPath = `${challengeCertification}/desafios`;
 export const challengePath = (id) => `${challengeCatalogPath}/${id}`;
@@ -8,8 +8,10 @@ const forTask = (task) => (entry) => entry.task === task || entry.secondaryTasks
 
 // A consulta no singular devolve o primeiro resultado na ordem determinística (V1 primeiro, depois ID), mas um desafio já
 // publicado vem antes de um mais novo: o primeiro destino que o aluno já tinha não muda. A no plural devolve todos, na ordem do catálogo. Sem parâmetro extra: os chamadores usam as funções em `.map(...)`.
-export function createChallengeLookup(ordered, published = challengePublishedIds) {
-  const first = (list) => list.find(({ id }) => published.has(id)) ?? list[0];
+export function createChallengeLookup(ordered, published = challengePublishedIds, newer = challengeNewerIds) {
+  // Sem publicado, vale a ordem de publicação dos mais novos (id fora da lista fica por último; empate mantém a ordem do catálogo).
+  const rank = ({ id }) => newer.includes(id) ? newer.indexOf(id) : Infinity;
+  const first = (list) => list.find(({ id }) => published.has(id)) ?? list.reduce((best, entry) => rank(entry) < rank(best) ? entry : best, list[0]);
   const challengesForReference = (ref) => ordered.filter(({ related }) => related.includes(ref));
   const challengesForTask = (task) => ordered.filter(forTask(task));
   return {

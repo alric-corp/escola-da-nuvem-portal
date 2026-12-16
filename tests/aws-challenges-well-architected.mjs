@@ -194,7 +194,8 @@ test("pilares · tarefa 1.2, rota e vínculos com Fundamentos, fichas e Flashcar
 
 test("pilares · vínculos mínimos: na recuperação, só o tema Well-Architected passa a indicar este desafio", () => {
   assert.deepEqual(review.related, ["f:well-architected", "s:well-architected-tool"]);
-  const others = challengeCatalog.filter((entry) => entry.id !== id);
+  // Sem a O6 (#236), mais nova que este desafio: a medida é a main da terceira onda.
+  const others = challengeCatalog.filter((entry) => entry.id !== id && entry.id !== "clf-encontre-o-risco");
   const before = createChallengeLookup(orderChallenges(others));
   const after = createChallengeLookup(orderChallenges([...others, summary]));
   // Mesma ordem do resolvedor de recuperação (#165): leitura, Flashcards e comparação.
