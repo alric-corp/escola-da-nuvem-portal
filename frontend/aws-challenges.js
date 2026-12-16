@@ -1,3 +1,5 @@
+import { awsLibraryCertifications, awsServiceTitle } from "./data/aws-library/index.js";
+
 const comparisons = {
   eq: (actual, expected) => actual === expected,
   lt: (actual, expected) => actual < expected,
@@ -35,7 +37,38 @@ export function validateChallenge(definition, placements) {
   };
 }
 
-// A paleta copia itens. Uma posição move seu item, trocando com o que estiver no destino.
+// Uso das peças (#257). Uma peça pode ocupar mais de uma posição quando o desafio diz isso ao aluno: `layout.reuseNote` ou,
+// sem `scenarioRequirements`, a nota padrão que o cenário já mostra desde os V1. Sem essa declaração, cada peça ocupa uma
+// posição. A regra lê só o que o desafio declara, nunca as opções aceitas em cada posição.
+export const challengeDefaultReuseNote = "Uma classe pode ser usada em mais de um conjunto.";
+export const challengeReuseNote = ({ layout, scenarioRequirements }) =>
+  layout.reuseNote ?? (scenarioRequirements ? null : challengeDefaultReuseNote);
+
+/** IDs das opções que a paleta oferece na montagem atual: todas, se a peça é reutilizável; senão, as que não estão posicionadas. */
+export function availableChallengeOptions(definition, placements) {
+  const placed = new Set(placements.values());
+  const reusable = challengeReuseNote(definition) !== null;
+  return new Set(definition.options.map(({ id }) => id).filter((id) => reusable || !placed.has(id)));
+}
+
+// Nomes das peças (#257). A fonte é a Biblioteca AWS (#103), sem cópia: só a peça que é o próprio serviço recebe nome curto e
+// expansão oficial. Há três formas: o nome curto da Biblioteca; esse nome sem a marca, com o ícone do mesmo serviço ("S3"); ou
+// o nome por extenso com a sigla entre parênteses ("AWS Certificate Manager (ACM)"). A peça que só cita um serviço, conceito ou
+// recurso continua como o módulo escreveu, e o `name` do módulo não muda.
+const libraryServices = awsLibraryCertifications.flatMap(({ services }) => services);
+const brandless = (name) => name.replace(/^(?:Amazon|AWS) /, "");
+export const challengeOptionService = ({ name, icon }) => libraryServices.find((service) => name === service.name ||
+  (icon?.[0] === "services" && icon[1] === service.slug && name === brandless(service.name)) ||
+  (service.fullName && name === `${service.fullName} (${brandless(service.name)})`));
+
+/** Nome de apresentação da peça: "Amazon SQS (Simple Queue Service)" quando a Biblioteca tem a expansão; senão o nome do módulo. */
+export function challengeOptionName(option) {
+  const service = challengeOptionService(option);
+  return service?.fullName ? awsServiceTitle(service).text : option.name;
+}
+
+// A paleta copia itens; quem chama oferece só as opções de availableChallengeOptions. Uma posição move seu item, trocando
+// com o que estiver no destino.
 export function placeChallengeOption(placements, destination, selection) {
   const current = placements.get(destination);
   if (selection?.from === destination || (!selection?.from && current === selection?.option)) return placements;

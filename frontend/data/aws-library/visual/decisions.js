@@ -333,4 +333,64 @@ export const decisionScenarios = {
       },
     ],
   },
+  // #237 (O8): caso resolvido e pistas em níveis, conforme o pedido da Codex OP 4 e os critérios da Codex OP 5 na #190.
+  // O caso resolvido usa outro cenário, e a resposta dele não vence nenhum cenário da prática. Em cada cenário, a pista 1
+  // orienta a atenção para a condição, a pista 2 explicita o princípio, e só a verificação mostra o raciocínio. Os
+  // rótulos descrevem desenhos em português (labelLang). O retorno cita a reentrega e não promete processamento único.
+  "integracao-e-eventos": {
+    title: "Pratique com pistas",
+    intro: "Se quiser, abra antes o caso resolvido. Depois decida os dois cenários da loja. As pistas abrem uma de cada vez, e a explicação só aparece depois que você verificar.",
+    empty: "Escolha um desenho antes de verificar.",
+    labelLang: "pt-BR",
+    labels: {
+      queue: "Fila SQS em comum",
+      topic: "Tópico SNS direto aos assinantes",
+      fanout: "Tópico SNS com uma fila SQS por função",
+    },
+    example: {
+      summary: "Ver um caso resolvido",
+      situation: "Um sistema de monitoramento publica um alerta quando um servidor falha. O painel de plantão e o registro de chamados recebem cada alerta por um endpoint HTTPS e precisam dele na hora. Cada um faz uma coisa diferente com o alerta.",
+      steps: [
+        ["Leia a condição", "Cada destino precisa da própria cópia de cada alerta, assim que ele é publicado."],
+        ["Elimine a opção plausível", "A fila SQS em comum parece servir. Mas quem recebe a mensagem primeiro a processa e apaga, e o outro destino não veria o alerta."],
+        ["Compare o que sobra", "Uma fila SQS por função também entregaria as cópias. Só que ninguém precisa buscar alertas no próprio ritmo, e as filas seriam componentes a mais."],
+        ["Decida", "Tópico SNS direto aos assinantes. Se um endpoint ficar fora do ar por pouco tempo, o SNS tenta de novo conforme a política de entrega. Esgotadas as tentativas, ele descarta a mensagem, salvo se a assinatura tiver uma fila de mensagens não entregues."],
+      ],
+      reference: { label: "Novas tentativas de entrega no Amazon SNS", url: "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html" },
+    },
+    items: [
+      {
+        id: "recibos",
+        situation: "Uma loja recebe pedidos o dia todo. Duas réplicas do serviço de recibos dividem a mesma tarefa: cada pedido precisa de um único recibo. Numa manutenção, as duas param por 20 minutos, e os pedidos continuam chegando. Os pendentes devem esperar mais de 20 minutos pela configuração escolhida. Qual desenho atende com menos componentes?",
+        options: ["topic", "queue", "fanout"],
+        answer: "queue",
+        hints: [
+          "As réplicas fazem a mesma tarefa ou cada uma precisa do próprio pedido?",
+          "O item deve ficar disponível até alguém buscá-lo. Depois que a tarefa termina, pode sair da fila.",
+        ],
+        explanation: "As réplicas buscam os pedidos na mesma fila. Enquanto uma processa um pedido, ele fica invisível para a outra, e quem termina apaga a mensagem. Na pausa, os pedidos esperam na fila: a retenção padrão é de 4 dias e pode ir de 1 minuto a 14 dias. Numa fila Standard, o mesmo pedido pode chegar mais de uma vez, então o serviço deve reconhecer um recibo já emitido.",
+        others: {
+          topic: "O SNS entrega uma cópia a cada assinante, e as duas réplicas emitiriam o mesmo recibo. Ele não mantém uma fila de pendências para as réplicas: tenta de novo conforme a política de entrega e, esgotadas as tentativas, descarta a mensagem, salvo se a assinatura tiver uma fila de mensagens não entregues.",
+          fanout: "Só há uma função, a de recibos. O tópico seria um componente a mais, porque a fila já guarda os pedidos e reparte o trabalho. Com uma fila para cada réplica, cada uma receberia todos os pedidos, e o recibo sairia em dobro.",
+        },
+        reference: { label: "Ciclo de vida de uma mensagem no Amazon SQS", url: "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html#sqs-message-lifecycle" },
+      },
+      {
+        id: "estoque",
+        situation: "Agora a equipe de estoque também precisa de todos os pedidos, inclusive os que a função de recibos já atendeu. A loja publica cada pedido uma única vez. As duas funções não dependem uma da outra: param em horários diferentes e retomam no próprio ritmo. Os pendentes de cada uma devem esperar pela configuração escolhida. Qual desenho atende?",
+        options: ["queue", "topic", "fanout"],
+        answer: "fanout",
+        hints: [
+          "Quantas funções precisam de cada pedido? Elas param e retomam juntas?",
+          "Uma só publicação pode gerar uma cópia para cada função. Cada cópia espera a sua função e não some quando a outra termina.",
+        ],
+        explanation: "A loja publica uma vez no tópico, e o SNS entrega uma cópia a cada fila inscrita, uma por função. Cada fila guarda a sua cópia, dentro do período de retenção, até que a função a processe e apague. Assim, cada função segue no próprio ritmo. Se uma fila ficar indisponível, o SNS tenta a entrega de novo por até 23 dias. Na fila Standard, uma mensagem ainda pode chegar mais de uma vez, e cada função deve tolerar a repetição.",
+        others: {
+          queue: "Com uma fila só, a função que recebe o pedido primeiro o apaga depois de processar, e a outra pode nunca vê-lo.",
+          topic: "Cada função receberia uma cópia, mas sem uma fila de pendências própria. Se ela ficar parada além do que a política de entrega cobre, o SNS descarta a mensagem, salvo se a assinatura tiver uma fila de mensagens não entregues.",
+        },
+        reference: { label: "Fanout do Amazon SNS para filas Amazon SQS", url: "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html" },
+      },
+    ],
+  },
 };
