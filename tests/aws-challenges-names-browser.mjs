@@ -223,3 +223,18 @@ for (const scheme of ["light", "dark"]) {
     }
   });
 }
+
+// A 1024 px com texto a 100%, o diagrama fica em colunas estreitas, logo acima de 45rem de contêiner: é o ponto mais apertado
+// dessa faixa. Nenhum desafio em diagrama pode partir palavra no meio ali. No Chromium do Linux, "processamento",
+// "armazenamento" e "antecipadamente" partiam antes do recuo e da hifenização dos títulos (#257).
+for (const scheme of ["light", "dark"]) {
+  test(`a 1024 px, nenhum dos desafios em diagrama parte palavra no meio (${scheme})`, async (t) => {
+    const page = await open(t, { width: 1024, height: 900, scheme });
+    const diagrams = [...challengeDefinitions.values()].filter((definition) => definition.layout.kind === "diagram");
+    assert.ok(diagrams.length > 0);
+    for (const definition of diagrams) {
+      await openChallenge(page, definition);
+      assert.deepEqual(await page.locator("[data-challenge-root]").evaluate(brokenWords), [], definition.id);
+    }
+  });
+}
