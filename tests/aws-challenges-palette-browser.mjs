@@ -176,6 +176,13 @@ test("uso único (V1, diagrama): a peça sai da paleta e das outras listas ao se
   assert.deepEqual(await offered(page), order(integration));
   assert.equal(await live(page), "Distribuição de eventos está sem escolha. Amazon SQS voltou para a paleta.");
   for (const slot of ["distribuicao", "fila", "processamento"]) assert.deepEqual(await disabled(page, slot), [], slot);
+  // Posição vazia sem seleção: o foco vai à primeira peça oferecida, que já não é a primeira da paleta.
+  const [first, second] = order(integration);
+  await option(page, first).click();
+  await target(page, "processamento").click();
+  await target(page, "fila").click();
+  assert.ok(await focused(option(page, second)));
+  assert.equal(await live(page), "Escolha primeiro um item da paleta.");
 });
 
 test("uso único com mouse: mover e trocar preservam a paleta, substituir devolve a peça, cancelar não tira nada e reiniciar restaura", async (t) => {
