@@ -1,13 +1,13 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
 import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
-import { challengeReuseNote } from "../aws-challenges.js";
+import { challengeOptionName, challengeOptionService, challengeReuseNote } from "../aws-challenges.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
 import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
 import { challengeDefinitions } from "../data/aws-challenges/registry.js";
 import { demo, e } from "../ui.js";
-import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs } from "./aws-library.js";
+import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs, serviceTitle } from "./aws-library.js";
 
 const definitions = challengeDefinitions;
 const mounted = new WeakMap();
@@ -25,7 +25,13 @@ function progressStore(me) {
 }
 
 const tile = (item, size) => awsIconTile(...item.icon, { size, eager: true });
-const optionVisual = (item) => `${tile(item, 34)}<span>${e(item.name)}</span>`;
+// Peça da paleta, peça posicionada, prévia do arrasto e retorno usam a marcação da ficha da Biblioteca (#103): nome curto e
+// expansão em inglês com lang="en".
+const optionLabel = (item) => {
+  const service = challengeOptionService(item);
+  return service?.fullName ? serviceTitle(service) : e(item.name);
+};
+const optionVisual = (item) => `${tile(item, 34)}<span>${optionLabel(item)}</span>`;
 
 const countLabel = (count) => `${count} ${count === 1 ? "desafio" : "desafios"}`;
 
@@ -188,7 +194,7 @@ function workspace(definition, hintsVisible) {
       <summary>Responder por lista</summary>
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
         <span>${e(title)}</span><select id="aws-challenge-list-${e(id)}" data-challenge-list="${e(id)}">
-          <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(option.name)}</option>`).join("")}
+          <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(challengeOptionName(option))}</option>`).join("")}
         </select><small class="aws-challenge-list-choice" data-challenge-list-choice="${e(id)}" aria-hidden="true" hidden></small></label>`).join("")}</div>
     </details>
     <details class="aws-challenge-disclosure"${definition.legacy ? "" : ` data-challenge-hints${hintsVisible ? "" : " hidden"}`}>
@@ -224,7 +230,7 @@ function resultCard({ slot, option, ok, explanation, rows, validOptions }) {
       <p><strong>${ok ? "Atendido" : "Não atendido"}</strong> <span>${e(label)}</span></p>
       <p>${e(text)}</p>${detail ? `<p>${e(detail)}</p>` : ""}
     </li>`).join("")}</ul>
-    <p><strong>Opções que atendem aos requisitos</strong> ${e(validOptions.map(({ name }) => name).join(" ou "))}.</p>
+    <p><strong>Opções que atendem aos requisitos</strong> ${e(validOptions.map(challengeOptionName).join(" ou "))}.</p>
   </article>`;
 }
 

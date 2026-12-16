@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import { challengePath } from "../frontend/aws-challenges-navigation.js";
 import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
+import { challengeOptionName } from "../frontend/aws-challenges.js";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
@@ -38,7 +39,7 @@ const singleRule = "Cada peça ocupa uma posição. Ela sai da paleta ao ser pos
 const reuseRule = "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada.";
 const allPlaced = "Todas as peças foram posicionadas.";
 const order = (definition) => definition.layout.paletteOrder ?? definition.options.map(({ id }) => id);
-const name = (definition, id) => definition.options.find((option) => option.id === id).name;
+const name = (definition, id) => challengeOptionName(definition.options.find((option) => option.id === id));
 const solution = (definition) => Object.entries(challengeSolutions(definition)).map(([slot, [option]]) => [slot, option]);
 let browser, origin;
 
@@ -164,7 +165,7 @@ test("uso único (V1, diagrama): a peça sai da paleta e das outras listas ao se
   assert.equal(await option(page, "sqs").isVisible(), false);
   assert.equal(await page.getByRole("group", { name: integration.layout.paletteTitle }).getByRole("button", { name: "Amazon SQS" }).count(), 0);
   assert.match(await target(page, "distribuicao").textContent(), /Amazon SQS/);
-  assert.equal(await live(page), "Amazon SQS em Distribuição de eventos. A peça saiu da paleta.");
+  assert.equal(await live(page), "Amazon SQS (Simple Queue Service) em Distribuição de eventos. A peça saiu da paleta.");
   assert.equal(await outcomes(page), 0);
   assert.equal(await page.locator("[data-challenge-result]").isVisible(), false);
   await openList(page);
@@ -174,7 +175,7 @@ test("uso único (V1, diagrama): a peça sai da paleta e das outras listas ao se
   await page.getByRole("button", { name: "Remover de Distribuição de eventos" }).click();
   assert.ok(await focused(target(page, "distribuicao")));
   assert.deepEqual(await offered(page), order(integration));
-  assert.equal(await live(page), "Distribuição de eventos está sem escolha. Amazon SQS voltou para a paleta.");
+  assert.equal(await live(page), "Distribuição de eventos está sem escolha. Amazon SQS (Simple Queue Service) voltou para a paleta.");
   for (const slot of ["distribuicao", "fila", "processamento"]) assert.deepEqual(await disabled(page, slot), [], slot);
   // Posição vazia sem seleção: o foco vai à primeira peça oferecida, que já não é a primeira da paleta.
   const [first, second] = order(integration);
@@ -211,7 +212,7 @@ test("uso único com mouse: mover e trocar preservam a paleta, substituir devolv
   // Substituir pela paleta: o EventBridge entra e o SQS volta ao lugar original da paleta.
   await drag(false, page, cdp, option(page, "eventbridge"), target(page, "distribuicao"));
   assert.deepEqual(await offered(page), without(integration, "sns", "eventbridge"));
-  assert.equal(await live(page), "Amazon EventBridge em Distribuição de eventos. A peça saiu da paleta. Amazon SQS voltou para a paleta.");
+  assert.equal(await live(page), "Amazon EventBridge em Distribuição de eventos. A peça saiu da paleta. Amazon SQS (Simple Queue Service) voltou para a paleta.");
   assert.equal(await outcomes(page), 0);
   await page.getByRole("button", { name: "Validar solução", exact: true }).click();
   await page.getByRole("heading", { name: "Revise os requisitos da solução", exact: true }).waitFor();

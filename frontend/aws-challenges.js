@@ -1,3 +1,5 @@
+import { awsLibraryCertifications, awsServiceTitle } from "./data/aws-library/index.js";
+
 const comparisons = {
   eq: (actual, expected) => actual === expected,
   lt: (actual, expected) => actual < expected,
@@ -47,6 +49,22 @@ export function availableChallengeOptions(definition, placements) {
   const placed = new Set(placements.values());
   const reusable = challengeReuseNote(definition) !== null;
   return new Set(definition.options.map(({ id }) => id).filter((id) => reusable || !placed.has(id)));
+}
+
+// Nomes das peças (#257). A fonte é a Biblioteca AWS (#103), sem cópia: só a peça que é o próprio serviço recebe nome curto e
+// expansão oficial. Há três formas: o nome curto da Biblioteca; esse nome sem a marca, com o ícone do mesmo serviço ("S3"); ou
+// o nome por extenso com a sigla entre parênteses ("AWS Certificate Manager (ACM)"). A peça que só cita um serviço, conceito ou
+// recurso continua como o módulo escreveu, e o `name` do módulo não muda.
+const libraryServices = awsLibraryCertifications.flatMap(({ services }) => services);
+const brandless = (name) => name.replace(/^(?:Amazon|AWS) /, "");
+export const challengeOptionService = ({ name, icon }) => libraryServices.find((service) => name === service.name ||
+  (icon?.[0] === "services" && icon[1] === service.slug && name === brandless(service.name)) ||
+  (service.fullName && name === `${service.fullName} (${brandless(service.name)})`));
+
+/** Nome de apresentação da peça: "Amazon SQS (Simple Queue Service)" quando a Biblioteca tem a expansão; senão o nome do módulo. */
+export function challengeOptionName(option) {
+  const service = challengeOptionService(option);
+  return service?.fullName ? awsServiceTitle(service).text : option.name;
 }
 
 // A paleta copia itens; quem chama oferece só as opções de availableChallengeOptions. Uma posição move seu item, trocando

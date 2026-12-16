@@ -1,7 +1,9 @@
-import { availableChallengeOptions, placeChallengeOption, validateChallenge } from "./aws-challenges.js";
+import { availableChallengeOptions, challengeOptionName, placeChallengeOption, validateChallenge } from "./aws-challenges.js";
 
 export function mountChallenge(root, definition, { optionVisual, resultContent, record, temporaryNotice }) {
   const options = new Map(definition.options.map((item) => [item.id, item]));
+  // O mesmo nome por extenso (#257) da paleta e da lista vale para a posição, a seleção e os anúncios.
+  const nameOf = (id) => challengeOptionName(options.get(id));
   const find = (selector) => root.querySelector(selector);
   const palette = [...root.querySelectorAll("[data-challenge-option]")];
   const slots = new Map(definition.slots.map(({ id, title }) => [id, {
@@ -46,7 +48,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
       card.toggleAttribute("data-available", !!selection && selection.from !== id);
     }
     selected.hidden = !selection;
-    const label = selection && options.get(selection.option).name;
+    const label = selection && nameOf(selection.option);
     selected.textContent = label ? `${label} selecionado. Escolha uma posição.` : "";
     return selected.textContent;
   }
@@ -60,13 +62,13 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     for (const [id, { target, remove, list, listChoice, title }] of slots) {
       const option = options.get(placements.get(id));
       target.innerHTML = option ? optionVisual(option) : `<span class="aws-challenge-empty-label">${empty}</span>`;
-      if (option) target.setAttribute("aria-label", `${title}, ${option.name}`);
+      if (option) target.setAttribute("aria-label", `${title}, ${nameOf(option.id)}`);
       target.toggleAttribute("data-filled", Boolean(option));
       remove.hidden = !option;
       for (const item of list.options) item.disabled = Boolean(item.value) && item.value !== option?.id && !available.has(item.value);
       list.value = option?.id ?? "";
       // O seletor fechado corta rótulos longos; a escolha completa aparece junto ao controle, em texto que quebra linha.
-      listChoice.textContent = option?.name ?? "";
+      listChoice.textContent = option ? nameOf(option.id) : "";
       listChoice.hidden = !option;
     }
     progress.value = placements.size;
@@ -93,7 +95,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     const left = [...before].some((id) => !available.has(id));
     const back = [...available].find((id) => !before.has(id));
     return (left ? ` ${allPlaced.hidden ? "A peça saiu da paleta." : allPlaced.textContent}` : "") +
-      (back ? ` ${options.get(back).name} voltou para a paleta.` : "");
+      (back ? ` ${nameOf(back)} voltou para a paleta.` : "");
   }
 
   function place(id, next) {
@@ -107,7 +109,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     // A mesma regra vale fora da interface: uma peça de uso único já posicionada não entra em outra posição.
     if (next && !next.from && !available.has(next.option)) {
       updateBoard();
-      say(`${options.get(next.option).name} já ocupa outra posição.`);
+      say(`${nameOf(next.option)} já ocupa outra posição.`);
       return;
     }
     const other = next?.from && placements.get(id);
@@ -115,8 +117,8 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     placements = updated;
     const previous = clearFeedback();
     updateBoard();
-    const message = next ? `${options.get(next.option).name} em ${title}.` : `${title} está sem escolha.`;
-    const swapped = other ? ` ${options.get(other).name} em ${slots.get(next.from).title}.` : "";
+    const message = next ? `${nameOf(next.option)} em ${title}.` : `${title} está sem escolha.`;
+    const swapped = other ? ` ${nameOf(other)} em ${slots.get(next.from).title}.` : "";
     say(message + swapped + paletteChange(before) + previous);
   }
 

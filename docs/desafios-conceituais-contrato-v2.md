@@ -53,6 +53,18 @@ A paleta e a lista seguem a regra de uso que o desafio declara ao aluno (#257). 
 - `tests/aws-challenges-palette.mjs` falha quando uma solução válida de um desafio de uso único repete peça, para todo desafio registrado. `tests/aws-challenges-palette-browser.mjs` cobre paleta, lista, mouse, toque, teclado, foco e anúncio nos dois tipos de layout e nos dois V1.
 - Não há quantidade finita maior que um: nenhum cenário publicado a prevê.
 
+## Nomes das peças
+
+O nome por extenso das peças vem da Biblioteca AWS (#103), e o módulo não guarda expansão própria. `challengeOptionService` e `challengeOptionName`, em `frontend/aws-challenges.js`, ligam a peça ao serviço da ficha e devolvem o título dela, como "Amazon SQS (Simple Queue Service)". A página usa `serviceTitle`, de `pages/aws-library.js`, com a expansão em `lang="en"`. Esse nome aparece na paleta, na peça posicionada, na prévia do arrasto, em "Responder por lista", no nome acessível da posição, nos anúncios e no retorno da validação.
+
+- Só a peça que é o próprio serviço recebe o título. Há três casos:
+  - o `name` é igual ao nome curto da Biblioteca (`Amazon SQS`);
+  - o `name` é esse nome sem a marca, com `icon` do mesmo serviço (`S3` com `["services", "s3"]`);
+  - o `name` já é o nome oficial por extenso com a sigla entre parênteses (`AWS Certificate Manager (ACM)`).
+- Uma peça que só cita um serviço, um conceito ou um recurso fica como o módulo escreveu ("Role IAM da instância", "S3 Standard-IA", "SSE-KMS"). Um serviço sem `fullName` na Biblioteca também fica como está ("AWS Lambda", "AWS WAF").
+- `name`, `id`, critérios e respostas aceitas não mudam. Para uma peça nova receber o título, escreva o `name` com o nome curto da ficha.
+- `tests/aws-challenges-names.mjs` fixa as peças com nome por extenso, e `tests/aws-challenges-names-browser.mjs` cobre os pontos em que o nome aparece e a legibilidade em 320, 390, 1024 e 1440 px.
+
 ## Filtros do catálogo
 
 - Domínio e tarefa são links da própria rota: `clf-c02/desafios/dominio/<domainId>[/<tarefa>]`. Domínio ou tarefa inexistente, ou tarefa de outro domínio, mostra a página "indisponível".
