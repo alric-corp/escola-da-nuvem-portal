@@ -750,7 +750,7 @@ const announcementTag = '<p class="sr-only" data-aws-decision-announce aria-live
 
 test("#96 anúncio: nos quatro Fundamentos, cada cenário já carrega uma região de anúncio vazia, e a caixa visível deixa de ser região viva", async () => {
   const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
-  assert.deepEqual(Object.keys(decisionScenarios).sort(), ["classes-do-s3", "criptografia", "estrategias-de-migracao", "well-architected"]);
+  assert.deepEqual(Object.keys(decisionScenarios).sort(), ["classes-do-s3", "criptografia", "estrategias-de-migracao", "integracao-e-eventos", "well-architected"]);
   for (const [topicId, practice] of Object.entries(decisionScenarios)) {
     const page = fundamentalsPage(certification, topicId, { query: "", domain: "" });
     for (const item of practice.items) {

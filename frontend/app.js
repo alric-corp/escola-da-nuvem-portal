@@ -879,7 +879,7 @@ function content(name) {
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
-      challengeHintsVisible: route.challenge ? challengeGuidanceVisible(route.certification) : true,
+      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification) : true,
       showChallengeLinks: showChallengeLinks(route),
     });
   }
