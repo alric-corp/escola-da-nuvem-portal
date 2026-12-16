@@ -431,10 +431,13 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
   const row = reviewRow(page, 5);
   await row.locator(":scope > summary").click();
   assert.equal(await recovery(row).count(), 0);
+  const notice = page.locator("[data-learning-recovery-notice]");
+  assert.match(await notice.innerText(), /quando o histórico de simulados for confirmado/);
   assert.ok(await row.locator(".practice-option-feedback").count());
   allowHistory = true;
   await page.locator('[data-action="refresh-learning-sync"]').click();
   await recovery(row).waitFor();
+  assert.equal(await notice.count(), 0);
   await recoveryAction(row).focus();
   assert.equal(await row.evaluate((details) => details.open), true);
 
@@ -447,6 +450,7 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
     .some(({ data }) => data.status === "active" && data.mode === "exam" && data.examId === exam.id));
   await page.locator('[data-action="refresh-learning-sync"]').click();
   await recovery(row).waitFor({ state: "detached" });
+  assert.match(await notice.innerText(), /após o término do exame/);
   assert.equal(await row.evaluate((details) => details.open), true);
   assert.ok(await row.locator(".practice-option-feedback").count());
 

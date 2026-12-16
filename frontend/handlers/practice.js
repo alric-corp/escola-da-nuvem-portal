@@ -416,28 +416,28 @@ function reviewedAttempt(ui) {
   return null;
 }
 
-function reviewGuidanceVisible(ui) {
+function reviewGuidance(ui) {
   const { sync } = ui;
   if (sync) {
     if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
-      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return false;
+      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
   } else if (!demo) {
     try { localStorage.getItem(bindingKey(state.me)); }
-    catch { return false; }
+    catch { return "history"; }
   }
-  return !hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), sync?.now() ?? Date.now());
+  return hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), sync?.now() ?? Date.now()) ? "exam" : "ready";
 }
 
 function reviewGuidanceChanged(ui) {
-  return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidanceVisible !== reviewGuidanceVisible(ui);
+  return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidance !== reviewGuidance(ui);
 }
 
 function reviewModel(ui, attempt) {
   const root = ui.renderedReviewId === attempt.id ? document.querySelector(".practice-review") : null;
   ui.renderedReviewId = attempt.id;
-  ui.reviewGuidanceVisible = reviewGuidanceVisible(ui);
+  ui.reviewGuidance = reviewGuidance(ui);
   return {
-    visible: ui.reviewGuidanceVisible,
+    guidance: ui.reviewGuidance,
     openQuestions: new Set([...(root?.querySelectorAll(":scope > details[open]") ?? [])].map((node) => Number(node.dataset.practiceItem))),
     openSupports: new Set([...(root?.querySelectorAll("[data-learning-recovery-supports][open]") ?? [])]
       .map((node) => Number(node.closest("[data-practice-item]").dataset.practiceItem))),
@@ -474,7 +474,7 @@ export function modeModel() {
 function refreshPracticeView(ui) {
   const origin = document.activeElement?.closest("[data-learning-recovery-panel]")?.closest("[data-practice-item]");
   render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
-  if (origin && !ui.reviewGuidanceVisible) document.getElementById(`practice-review-item-${origin.dataset.practiceItem}`)?.focus({ preventScroll: true });
+  if (origin && ui.reviewGuidance !== "ready") document.getElementById(`practice-review-item-${origin.dataset.practiceItem}`)?.focus({ preventScroll: true });
 }
 
 export function historyStatusChanged() {

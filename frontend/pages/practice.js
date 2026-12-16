@@ -373,7 +373,7 @@ function reviewQuestion(attempt, result, id, neighboring, learning, review) {
   const correct = !result.wrongIds.includes(id);
   const complete = (attempt.answers[id] || []).length === question.correct.length;
   const extraOpen = review?.openSupports.has(id);
-  const study = correct || !complete ? questionLearning(attempt, id, learning) : review?.visible
+  const study = correct || !complete ? questionLearning(attempt, id, learning) : review?.guidance === "ready"
     ? `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`
     : "";
   const nextLink = (target, label) => target === undefined ? "" : `<a class="button secondary" href="#practice-review-item-${target}" data-practice-review-section>${label}</a>`;
@@ -438,6 +438,13 @@ function resultPage(ui, supplied, learning, review) {
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
+  const blockedReason = {
+    exam: "Os apoios desta revisão ficam disponíveis após o término do exame em andamento.",
+    history: "Os apoios desta revisão ficam disponíveis quando o histórico de simulados for confirmado.",
+  }[review?.guidance];
+  const recoveryNotice = blockedReason && result.wrongIds.some((id) =>
+    (attempt.answers[id] || []).length === questionById(id, attempt.examId).correct.length)
+    ? `<p class="practice-content-note" role="status" data-learning-recovery-notice>${blockedReason}</p>` : "";
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
     ${resultSummary(attempt, result)}
     <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
@@ -451,6 +458,7 @@ function resultPage(ui, supplied, learning, review) {
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
+    ${recoveryNotice}
     ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning, review)).join("")}</div>` :
       `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
