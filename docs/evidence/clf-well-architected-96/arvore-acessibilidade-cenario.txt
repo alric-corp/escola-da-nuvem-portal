@@ -1,0 +1,24 @@
+# Árvore de acessibilidade do Chromium (Playwright ariaSnapshot), cenário 1, variante 390-toque-claro,
+# depois de escolher Reliability e verificar. Apoio à leitura da estrutura: não substitui o teste com leitor de tela.
+- listitem:
+  - group "Cenário 1 de 6 A equipe de um portal copia cada atualização à mão para os servidores. Em dois lançamentos, uma etapa foi esquecida e ninguém registrou o que houve. Ela quer publicar por um processo automatizado, em mudanças pequenas e reversíveis, e revisar cada incidente.":
+    - text: Cenário 1 de 6 A equipe de um portal copia cada atualização à mão para os servidores. Em dois lançamentos, uma etapa foi esquecida e ninguém registrou o que houve. Ela quer publicar por um processo automatizado, em mudanças pequenas e reversíveis, e revisar cada incidente.
+    - radio "Reliability" [checked]
+    - text: Reliability
+    - radio "Operational excellence"
+    - text: Operational excellence
+    - radio "Performance efficiency"
+    - text: Performance efficiency
+  - button "Verificar resposta"
+  - paragraph: Ainda não. A resposta é Operational excellence.
+  - status:
+    - paragraph:
+      - strong: Ainda não.
+      - text: "A resposta é Operational excellence. Excelência operacional: a recomendação muda como a equipe publica, observa e aprende com cada incidente."
+    - list:
+      - listitem:
+        - strong: "Sua escolha, Reliability:"
+        - text: Confiabilidade também pede mudanças automatizadas, mas trata de a carga continuar correta e se recuperar de falhas. O problema aqui é o processo manual de publicação.
+      - listitem:
+        - strong: "Performance efficiency:"
+        - text: A forma de publicar não muda o tempo de resposta do portal.

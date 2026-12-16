@@ -317,7 +317,8 @@ test("tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, rem
     await pointer(true, page, cdp, option(page, firstChoice), target(page, first));
     await pointer(true, page, cdp, option(page, secondChoice), target(page, second));
     await pointer(true, page, cdp, target(page, first), target(page, second));
-    assert.equal((await target(page, first).textContent()).trim(), definition.options.find(({ id }) => id === secondChoice).name);
+    assert.equal((await target(page, first).textContent()).trim(), (await option(page, secondChoice).textContent()).trim());
+    assert.ok((await target(page, first).textContent()).includes(definition.options.find(({ id }) => id === secondChoice).name));
     await target(page, second).tap();
     await target(page, first).tap();
     await dropArea(page, second).getByRole("button", { name: /^Remover/ }).tap();
@@ -681,17 +682,18 @@ test("filtros de domínio e tarefa: URL, teclado, foco, contagem, estado vazio e
   await page.waitForURL(/biblioteca=clf-c02%2Fdesafios%2Fdominio%2Ftecnologia-servicos$/);
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));
   assert.ok(await page.locator("h1").evaluate((node) => node === document.activeElement));
-  // Segunda onda: a tarefa 3.6 tem os dois desafios de armazenamento, o V1 primeiro.
-  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).count(), 1);
-  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(2\)$/ }).click();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
-  assert.match(await count.textContent(), /^2 desafios neste filtro\./);
+  // Segunda onda: a tarefa 3.6 tem os dois desafios de armazenamento, o V1 primeiro; a O6 (#236) a tem como secundária e é a terceira.
+  assert.equal(await filters.getByRole("link", { name: /^Tarefa 3\.6 \(3\)$/ }).count(), 1);
+  await filters.getByRole("link", { name: /^Tarefa 3\.6 \(3\)$/ }).click();
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 3);
+  assert.match(await count.textContent(), /^3 desafios neste filtro\./);
   await page.locator(".aws-challenge-catalog-card h2", { hasText: storage.title }).waitFor();
   await page.locator(".aws-challenge-catalog-card h2", { hasText: "Onde guardar os dados da loja?" }).waitFor();
+  await page.locator(".aws-challenge-catalog-card h2", { hasText: "Encontre o risco na Livraria Ipê" }).waitFor();
   // Recarregar e voltar preservam o filtro.
   await page.reload();
   await page.locator(".aws-challenge-catalog").waitFor();
-  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 2);
+  assert.equal(await page.locator(".aws-challenge-catalog article").count(), 3);
   await page.goBack();
   await page.locator(".aws-challenge-catalog").waitFor();
   assert.equal(await page.locator(".aws-challenge-catalog article").count(), inDomain("tecnologia-servicos"));

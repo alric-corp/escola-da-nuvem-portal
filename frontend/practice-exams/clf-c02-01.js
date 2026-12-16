@@ -550,7 +550,7 @@ const questions = [
   q(53, "3.7", "Qual serviço oferece visualização de dados para analistas produzirem painéis e informações de business intelligence?", "B", [
     { id: "A", key: "aws-x-ray", text: "AWS X-Ray",
       explanation: "X-Ray rastreia requisições em aplicações distribuídas para análise e diagnóstico.", references: [refs.xray] },
-    { id: "B", key: "amazon-quicksight", text: "Amazon QuickSight",
+    { id: "B", key: "amazon-quicksight", text: "Amazon QuickSight (agora AWS Quick Sight)",
       explanation: "QuickSight fornece recursos de business intelligence, visualização de dados e painéis.", references: [refs.quicksight] },
     { id: "C", key: "amazon-rekognition", text: "Amazon Rekognition",
       explanation: "Rekognition analisa imagens e vídeos.", references: [refs.rekognition] },
