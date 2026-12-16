@@ -228,6 +228,16 @@
 
 .aws-challenge-toolbox h3 { font-size: var(--type-body); }
 
+.aws-challenge-palette-rule { color: var(--color-text-muted); }
+
+/* Paleta sem peças de uso único (#257): estado neutro, com o mesmo traço da posição vazia e sem cor de acerto ou erro. */
+.aws-challenge-palette-empty {
+  padding: var(--space-2);
+  border: 1px dashed var(--color-field-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
 .aws-challenge-palette {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.75rem), 1fr));

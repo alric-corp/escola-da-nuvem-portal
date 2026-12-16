@@ -1,6 +1,7 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
 import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
+import { challengeReuseNote } from "../aws-challenges.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
 import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
@@ -99,7 +100,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? `<p>${e(definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.")}</p>` : ""}
+      ${!scenarioRequirements ? `<p>${e(challengeReuseNote(definition))}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>
@@ -169,10 +170,14 @@ function workspace(definition, hintsVisible) {
     <p class="aws-challenge-workspace-guide">Arraste uma peça até a posição ou selecione primeiro a peça, depois a posição. Para mover ou trocar, selecione a peça já posicionada e o destino. Use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
-      <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette">
+      <p class="aws-challenge-palette-rule" id="aws-challenge-palette-rule">${challengeReuseNote(definition) === null ?
+        "Cada peça ocupa uma posição. Ela sai da paleta ao ser posicionada e volta quando deixa a posição." :
+        "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada."}</p>
+      <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette" aria-describedby="aws-challenge-palette-rule">
         ${palette.map((item) => `<button type="button" class="aws-challenge-option" id="aws-challenge-option-${e(item.id)}"
           data-challenge-option="${e(item.id)}" aria-pressed="false">${optionVisual(item)}</button>`).join("")}
       </div>
+      <p class="aws-challenge-palette-empty" data-challenge-palette-empty hidden>Todas as peças foram posicionadas.</p>
       <p class="aws-challenge-selected" data-challenge-selection hidden></p>
     </div>
     <div class="aws-challenge-canvas" data-layout="${e(layout.kind)}">

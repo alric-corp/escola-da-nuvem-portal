@@ -1,4 +1,4 @@
-import { placeChallengeOption, validateChallenge } from "./aws-challenges.js";
+import { availableChallengeOptions, placeChallengeOption, validateChallenge } from "./aws-challenges.js";
 
 export function mountChallenge(root, definition, { optionVisual, resultContent, record, temporaryNotice }) {
   const options = new Map(definition.options.map((item) => [item.id, item]));
@@ -18,9 +18,11 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   const live = find("[data-challenge-live]");
   const selected = find("[data-challenge-selection]");
   const feedback = find("[data-challenge-result]");
+  const allPlaced = find("[data-challenge-palette-empty]");
   // V1 mantém "classe" nos cartões e "serviço" nos diagramas; os desafios novos declaram o substantivo em `layout.choiceLabel`.
   const empty = definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço");
   let placements = new Map();
+  let available = availableChallengeOptions(definition, placements);
   let selection = null;
   let result;
 
@@ -50,12 +52,18 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   }
 
   function updateBoard() {
+    // Paleta, listas e anúncios usam a mesma disponibilidade: a peça de uso único posicionada sai da paleta e das listas das
+    // outras posições, e volta quando deixa a posição.
+    available = availableChallengeOptions(definition, placements);
+    for (const button of palette) button.hidden = !available.has(button.dataset.challengeOption);
+    allPlaced.hidden = palette.some((button) => !button.hidden);
     for (const [id, { target, remove, list, listChoice, title }] of slots) {
       const option = options.get(placements.get(id));
       target.innerHTML = option ? optionVisual(option) : `<span class="aws-challenge-empty-label">${empty}</span>`;
       if (option) target.setAttribute("aria-label", `${title}, ${option.name}`);
       target.toggleAttribute("data-filled", Boolean(option));
       remove.hidden = !option;
+      for (const item of list.options) item.disabled = Boolean(item.value) && item.value !== option?.id && !available.has(item.value);
       list.value = option?.id ?? "";
       // O seletor fechado corta rótulos longos; a escolha completa aparece junto ao controle, em texto que quebra linha.
       listChoice.textContent = option?.name ?? "";
@@ -80,6 +88,14 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     return " Valide novamente para atualizar o resultado.";
   }
 
+  // Uma colocação tira no máximo uma peça da paleta e devolve no máximo uma (a que deixou a posição).
+  function paletteChange(before) {
+    const left = [...before].some((id) => !available.has(id));
+    const back = [...available].find((id) => !before.has(id));
+    return (left ? ` ${allPlaced.hidden ? "A peça saiu da paleta." : allPlaced.textContent}` : "") +
+      (back ? ` ${options.get(back).name} voltou para a paleta.` : "");
+  }
+
   function place(id, next) {
     const updated = placeChallengeOption(placements, id, next);
     const { title } = slots.get(id);
@@ -88,13 +104,20 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
       say(`${title} permanece com a mesma escolha.`);
       return;
     }
+    // A mesma regra vale fora da interface: uma peça de uso único já posicionada não entra em outra posição.
+    if (next && !next.from && !available.has(next.option)) {
+      updateBoard();
+      say(`${options.get(next.option).name} já ocupa outra posição.`);
+      return;
+    }
     const other = next?.from && placements.get(id);
+    const before = available;
     placements = updated;
     const previous = clearFeedback();
     updateBoard();
     const message = next ? `${options.get(next.option).name} em ${title}.` : `${title} está sem escolha.`;
     const swapped = other ? ` ${options.get(other).name} em ${slots.get(next.from).title}.` : "";
-    say(message + swapped + previous);
+    say(message + swapped + paletteChange(before) + previous);
   }
 
   function validate() {
@@ -154,7 +177,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
         say("Seleção cancelada.");
       } else if (selection) place(challengeSlot, selection);
       else {
-        palette[0].focus();
+        palette.find((piece) => !piece.hidden)?.focus();
         say("Escolha primeiro um item da paleta.");
       }
     } else if (challengeRemove) {
@@ -163,11 +186,12 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     } else if (challengeAction === "validate") validate();
     else if (challengeAction === "review") slots.values().next().value.target.focus();
     else if (challengeAction === "reset") {
+      const before = available;
       placements = new Map();
       clearFeedback();
       updateBoard();
       palette[0].focus();
-      say("Montagem reiniciada. Todas as posições estão vazias.");
+      say(`Montagem reiniciada. Todas as posições estão vazias.${available.size > before.size ? " Todas as peças voltaram para a paleta." : ""}`);
     }
   });
 
