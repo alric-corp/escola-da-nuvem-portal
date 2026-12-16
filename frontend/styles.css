@@ -5162,3 +5162,39 @@ details ul, .onboarding ol { padding-left: 24px; }
   /* Nomes inteiros: com texto a 200% em 320 px, a palavra mais longa (Fundamentos) ainda cabe numa linha. */
   .library-navigation-dialog .nav-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; overflow-wrap: normal; hyphens: manual; }
 }
+
+/* =========================================================
+   Legibilidade em tela estreita com texto ampliado (#65, Batch 04 · D6)
+   Só vale quando a largura útil é de até 13 rem, por exemplo 320 a 390 px com texto a 200%. Com texto normal, a
+   consulta nunca é ativada. O texto corrido continua no tamanho escolhido pelo aluno: a largura é devolvida pelos
+   recuos laterais, pelo empilhamento de ícone e texto e pelo marcador das listas dentro da linha. O único ajuste de
+   tamanho alinha os títulos de capa da Biblioteca ao degrau dos títulos de seção, que continuam maiores que o texto.
+   Nomes de serviço e demais palavras não recebem hífen nem quebra artificial.
+   ========================================================= */
+@media (max-width: 13rem) {
+  .aws-library-hero, .aws-library-empty, .aws-library-home-heading,
+  .aws-library-detail-heading, .aws-library-detail-section { padding-inline: 8px; }
+  .aws-library-service-card { padding: var(--space-3) 8px; }
+  .aws-library-architecture { padding-inline: 0; }
+  .aws-library-detail-nav a { padding-inline: 8px; }
+  .aws-library-detail-section :is(ul, ol):not([class]), .aws-concept-notes,
+  .aws-library-architecture-fields :is(ul, ol) { padding-inline-start: 0; list-style-position: inside; }
+  .aws-library-cert-card { padding-inline: 8px; }
+  .aws-library-foundation-detail > .aws-library-foundation-exam { padding-inline-start: 8px; }
+  .aws-library-hero-copy h1, .aws-library-home-heading h1, .aws-discovery-heading h1, .aws-library-empty h1 { font-size: var(--type-h2); }
+  /* Comparador: o ícone do participante sobe e o nome usa a largura inteira; os rótulos das dimensões perdem recuo. */
+  .aws-compare-participant h3 { flex-wrap: wrap; }
+  .aws-compare-dimensions label { gap: 4px; padding-inline: 8px; }
+  .aws-decision { padding-inline: 8px; }
+  /* Fundamentos: painéis de aprendizagem e fluxos ilustrados. A figura do fluxo fica acima do nome da etapa. */
+  .learning-panel, .learning-panel .learning-list li { padding-inline: 8px; }
+  .aws-library-flow[data-flow-visual="typed"] > li { grid-template-columns: minmax(0, 1fr); }
+  .aws-library-flow[data-flow-visual="typed"] > li > span:first-child { grid-column: 1; grid-row: 2; }
+  /* Diagramas: o número da etapa fica na primeira linha e a explicação ocupa a linha seguinte inteira. */
+  .aws-diagram-step-list label { grid-template-columns: auto minmax(0, 1fr); padding-inline: 4px; }
+  .aws-diagram-step-list label > span:last-child { grid-column: 1 / -1; }
+  .aws-diagram-legend li { flex-wrap: wrap; }
+  /* Animações: a grade de demonstrações não é lista com marcador e não recebe o recuo das listas da ficha. */
+  .aws-library-detail-section > ul.aws-anim-teaser-grid { padding-inline-start: 0; }
+  .aws-anim-teaser-card { padding-inline: 8px; }
+}

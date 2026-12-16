@@ -69,7 +69,8 @@
     "tests/cert-guide-sync-browser.mjs": 10.3,
     "tests/aws-comparisons-table-browser.mjs": 6.0,
     "tests/study-confirmation-journey-browser.mjs": 5.0,
-    "tests/practice-domain-report-browser.mjs": 12.0
+    "tests/practice-domain-report-browser.mjs": 12.0,
+    "tests/mobile-legibility-browser.mjs": 28.4
   },
   "shards": [
     [
@@ -145,7 +146,8 @@
       "tests/study-journey-storage-browser.mjs",
       "tests/teacher-import-browser.mjs",
       "tests/teacher-publications-browser.mjs",
-      "tests/aws-comparisons-table-browser.mjs"
+      "tests/aws-comparisons-table-browser.mjs",
+      "tests/mobile-legibility-browser.mjs"
     ]
   ]
 }
