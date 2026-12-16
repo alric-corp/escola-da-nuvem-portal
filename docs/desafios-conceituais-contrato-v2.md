@@ -54,7 +54,7 @@ Regras verificadas por `validateChallengeDefinition`:
 
 ## Consultas 1:N
 
-`challengeForReference` e `challengeForTask` continuam no singular e devolvem o primeiro resultado na ordem determinística (V1 primeiro, depois ID), com uma regra de preservação: um desafio já publicado (`challengePublishedIds`, em `catalog.js`) vem antes de um mais novo, então o primeiro destino que o aluno já tinha não muda e um desafio novo só é o primeiro onde a referência ou a tarefa não tinha nenhum. `challengesForReference`, `challengesForTask` e `filterChallenges` devolvem todos. A consulta por tarefa inclui desafios com a tarefa como secundária. As funções não aceitam parâmetro extra, porque `study-journey.js` as usa em `.map(...)`.
+`challengeForReference` e `challengeForTask` continuam no singular e devolvem o primeiro resultado na ordem determinística (V1 primeiro, depois ID), com uma regra de preservação: um desafio já publicado (`challengePublishedIds`, em `catalog.js`) vem antes de um mais novo, então o primeiro destino que o aluno já tinha não muda e um desafio novo só é o primeiro onde a referência ou a tarefa não tinha nenhum. Entre os mais novos, o desempate segue a ordem de publicação de `challengeNewerIds` (segunda onda, terceira onda, O6), não o ID. `challengesForReference`, `challengesForTask` e `filterChallenges` devolvem todos. A consulta por tarefa inclui desafios com a tarefa como secundária. As funções não aceitam parâmetro extra, porque `study-journey.js` as usa em `.map(...)`.
 
 ## Dicas e recomendações durante o exame
 
