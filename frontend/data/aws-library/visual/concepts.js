@@ -190,6 +190,47 @@ export const conceptVisuals = {
     title: "Chamada síncrona e mensagem assíncrona",
     description: "Na chamada síncrona, quem chama espera a resposta. Com uma fila, o produtor entrega a mensagem e segue, enquanto o consumidor processa no próprio ritmo.",
   },
+  // Os seis pilares do AWS Well-Architected Framework. As perguntas da revisão vêm da tabela do fundamento e um teste confere
+  // que continuam iguais; os propósitos resumem a descrição de cada pilar na documentação oficial. Os pilares não são serviços,
+  // por isso o diagrama usa só pictogramas conceituais, sem ícones de serviços.
+  "well-architected": {
+    type: "pillars",
+    title: "Os seis pilares do AWS Well-Architected",
+    description: "Cada pilar faz uma pergunta diferente sobre a mesma carga de trabalho. Uma mesma ação pode ajudar mais de um pilar, por isso vale observar a finalidade imediata da decisão.",
+    pillars: [
+      { id: "excelencia-operacional", name: "Excelência operacional", english: "Operational excellence", pictogram: "process",
+        question: "A equipe consegue operar, observar e melhorar a carga?",
+        purpose: "Operar e evoluir a carga, entender como ela se comporta e melhorar continuamente os processos que a sustentam.",
+        examples: ["Publicar por um processo automatizado, em mudanças pequenas e reversíveis.", "Revisar cada incidente e atualizar os procedimentos."] },
+      { id: "seguranca", name: "Segurança", english: "Security", pictogram: "lock",
+        question: "Como protegemos dados, sistemas e identidades?",
+        purpose: "Proteger dados, sistemas e ativos, controlar quem acessa o quê e detectar e responder a eventos de segurança.",
+        examples: ["Dar a cada pessoa só as permissões de que precisa.", "Criptografar os dados e registrar quem os acessou."] },
+      { id: "confiabilidade", name: "Confiabilidade", english: "Reliability", pictogram: "restore",
+        question: "A carga continua correta ou se recupera quando algo falha?",
+        purpose: "Fazer a carga cumprir a função de forma correta e consistente e se recuperar de falhas com o mínimo de impacto.",
+        examples: ["Distribuir a carga entre zonas de disponibilidade.", "Testar a restauração dos dados e a recuperação de falhas."] },
+      { id: "eficiencia-de-desempenho", name: "Eficiência de desempenho", english: "Performance efficiency", pictogram: "resize",
+        alias: "A documentação em português também diz eficiência de performance.",
+        question: "A combinação de recursos atende à carga à medida que ela muda?",
+        purpose: "Usar os recursos de computação com eficiência para atender aos requisitos e manter essa eficiência quando a demanda e as tecnologias mudam.",
+        examples: ["Medir a latência e escolher o tipo de recurso com melhor desempenho para o caso.", "Servir o conteúdo de locais próximos de quem o acessa."] },
+      { id: "otimizacao-de-custos", name: "Otimização de custos", english: "Cost optimization", pictogram: "billing",
+        question: "O gasto atende aos resultados esperados com pouco desperdício?",
+        purpose: "Entregar valor de negócio pelo menor preço adequado e evitar ou remover custos que deixaram de se justificar.",
+        examples: ["Dimensionar os recursos pelo uso real.", "Acompanhar o custo por resultado, como o custo por matrícula."] },
+      { id: "sustentabilidade", name: "Sustentabilidade", english: "Sustainability", pictogram: "globe",
+        question: "Como reduzimos o impacto ambiental da carga?",
+        purpose: "Reduzir a energia e os recursos que a carga consome e o impacto ambiental de executá-la.",
+        examples: ["Desligar o que fica ocioso e aumentar a utilização dos recursos.", "Medir os recursos usados por unidade de trabalho."] },
+    ],
+    // Os três pares do desafio de arquitetura da loja: o objetivo declarado decide.
+    pairs: [
+      ["Excelência operacional × Confiabilidade", "As duas usam automação. Excelência operacional trata de como a equipe publica, observa e melhora a carga. Confiabilidade trata de a carga continuar correta e se recuperar quando algo falha."],
+      ["Confiabilidade × Eficiência de desempenho", "As duas lidam com capacidade. Se a falta de capacidade derruba a carga, o risco é de confiabilidade. Se a carga funciona, mas responde devagar ou usa um recurso inadequado, é eficiência de desempenho."],
+      ["Otimização de custos × Sustentabilidade", "Eliminar sobras ajuda as duas. Otimização de custos busca valor de negócio pelo menor preço. Sustentabilidade busca menos energia e recursos para o mesmo trabalho. O objetivo declarado na pergunta decide."],
+    ],
+  },
 };
 
 // f:classes-do-s3 tem controles próprios. Cada posição descreve o mesmo objeto nos dois percursos.

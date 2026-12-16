@@ -799,7 +799,7 @@ export const locales = {
       prompt: "Which service provides data visualization so analysts can create dashboards and business intelligence insights?",
       options: {
         A: ["AWS X-Ray", "X-Ray traces requests in distributed applications for analysis and troubleshooting."],
-        B: ["Amazon QuickSight", "QuickSight provides business intelligence, data visualization, and dashboards."],
+        B: ["Amazon QuickSight (now AWS Quick Sight)", "QuickSight provides business intelligence, data visualization, and dashboards."],
         C: ["Amazon Rekognition", "Rekognition analyzes images and videos."],
         D: ["Amazon Comprehend", "Comprehend extracts natural language insights from text."],
       },

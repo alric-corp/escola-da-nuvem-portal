@@ -13,6 +13,7 @@ import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-anima
 import { e, icon, plural } from "../ui.js";
 import { architectureFlow, comparisonTable, libraryBreadcrumbs, officialLink, paragraph, readingIndex, readingProgress, routeAttrs, section, serviceDisclosure, serviceTitle } from "./aws-library.js";
 import { awsLibraryService, awsServiceTitle } from "../data/aws-library/index.js";
+import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 
 const comparisonCount = (count) => plural(count, "comparação", "comparações");
 const participantIcon = (participant, size = 28) => {
@@ -199,7 +200,7 @@ function selectionContent(group, active) {
         <figcaption>${participantIcon(item, 23)} ${e(item.label)}</figcaption>
         ${participantFlow(group, item)}
       </figure>`).join("")) : ""}
-    ${group.decisionScenarios || group.practice ? "" : section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
+    ${group.decisionScenarios || group.practice || group.practiceAt ? "" : section("compare-scenarios", "Cenários concretos", `<ul class="aws-compare-scenarios">${active.map(({ label, scenario }) =>
       `<li><h3>${e(scenario.situation)}</h3><p><strong>${e(label)}.</strong> ${e(scenario.reason)}</p></li>`).join("")}</ul>`)}`;
 }
 
@@ -230,6 +231,16 @@ function sharing(group, active) {
   </details>`;
 }
 
+// #189 (O1): com `practiceAt`, o grupo não repete uma prática que já existe na ficha de um fundamento. A seção leva a ela.
+// Sem âncora entre páginas, a ficha abre no topo, e o índice dela tem a entrada da prática.
+function linkedPractice(group) {
+  const practice = decisionScenarios[group.practiceAt];
+  const reference = comparisonReference(["fundamental", group.practiceAt]);
+  return section("compare-scenarios", "Pratique a escolha", `${paragraph(`A prática deste grupo fica na ficha ${reference.title}, com ${
+    plural(practice.items.length, "situação", "situações")}: você escolhe antes de ver a justificativa. No índice da ficha, ela aparece como "${practice.title}".`)}
+    <a class="text-link" ${routeAttrs(reference.path)} aria-label="${e(`Praticar na ficha ${reference.title}`)}">Praticar na ficha <span aria-hidden="true">→</span></a>`);
+}
+
 function contextualReferences(group) {
   const references = (group.relatedRefs ?? []).map(comparisonReference).filter(Boolean);
   if (!references.length) return "";
@@ -243,7 +254,7 @@ function detail(certification, group, ids) {
   const ref = `c:${group.id}`;
   const links = [["compare-table", "Diferenças"], ...(hasInteractiveAnimations(ref) ? [["interactive", "Explore como funciona"]] : []),
     ["compare-choice", "Como escolher"],
-    ["compare-scenarios", group.practice ? "Pratique a escolha" : "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
+    ["compare-scenarios", group.practice || group.practiceAt ? "Pratique a escolha" : "Cenários"], ["compare-analogy", "Analogia"], ["compare-sources", "Referências"]];
   if (Object.hasOwn(comparisonBlueprints, group.id)) links.unshift(["compare-diagrams", "Fluxos comparativos"]);
   const review = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(group.reviewedAt));
   return `${comparisonBreadcrumbs(certification, group.title)}
@@ -261,11 +272,12 @@ function detail(certification, group, ids) {
       ${sharing(group, active)}
       ${readingIndex(links, "Nesta comparação")}
       <div id="aws-compare-selection">${selectionContent(group, active)}</div>
-    ${group.decisionScenarios ? transferDecisions(group) : group.practice ? comparisonPractice(group) : ""}
+    ${group.decisionScenarios ? transferDecisions(group) : group.practice ? comparisonPractice(group) : group.practiceAt ? linkedPractice(group) : ""}
       ${renderInteractiveSection(ref)}
     ${section("compare-analogy", "Analogia comparativa", `${group.participants.length > 2 ? paragraph(group.decisionScenarios
       ? "A tabela e os fluxos seguem a seleção. A analogia e a prática cobrem as cinco ferramentas."
       : group.practice ? "A tabela e os fluxos seguem a seleção. A analogia e a prática cobrem todos os participantes."
+      : group.practiceAt ? "A tabela e os fluxos seguem a seleção. A analogia e a prática da ficha cobrem todos os participantes."
       : "A analogia descreve o grupo completo. A tabela, os fluxos e os cenários acima seguem a seleção.") : ""}${paragraph(group.analogy.comparison)}
         <p><strong>Limite da analogia.</strong> ${e(group.analogy.limit)}</p>`)}
       ${contextualReferences(group)}

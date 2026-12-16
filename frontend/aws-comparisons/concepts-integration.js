@@ -350,6 +350,7 @@ export default [
       {
         id: "alta-disponibilidade",
         label: "Alta disponibilidade",
+        practiceLabel: "Alta disponi\u00adbilidade",
         ref: ["fundamental", "elasticidade-e-resiliencia"],
         values: [
           "Por quanto tempo a função precisa permanecer acessível?",
@@ -361,8 +362,13 @@ export default [
         limits: "A redundância precisa abranger as dependências críticas. Duas aplicações que dependem do mesmo banco indisponível ainda podem parar juntas.",
         keywords: ["disponibilidade", "SLO", "redundância", "failover", "Multi-AZ"],
         scenario: {
-          situation: "Uma agenda clínica admite reconexão breve se uma instância web parar. As demais precisam assumir o atendimento.",
+          situation: "Uma agenda clínica aceita uma reconexão breve se uma instância web parar, enquanto as demais assumem o atendimento. A equipe não quer pagar por capacidade de reserva parada.",
           reason: "Instâncias em duas zonas e um balanceador com verificação de integridade permitem retirar o destino que falhou de circulação.",
+          clue: "Interrupção breve aceita, sem pagar por reserva parada.",
+          whyNot: {
+            "tolerancia-a-falhas": "A tolerância a falhas mantém capacidade de reserva para atender sem esperar reposição. O cenário aceita uma reconexão breve e não quer pagar por essa reserva.",
+            "recuperacao-de-desastres": "A recuperação de desastres prepara a retomada depois de um evento de grande impacto, como a perda da Região. Aqui basta que as demais instâncias assumam o atendimento.",
+          },
         },
         flow: ["Usuário acessa o portal", "Balanceador verifica destinos", "Instância saudável atende"],
       },
@@ -380,14 +386,20 @@ export default [
         limits: "A proteção é dimensionada para um conjunto de falhas. Falhas correlacionadas em outros componentes podem superar o desenho.",
         keywords: ["isolamento de falhas", "continuidade", "capacidade redundante", "domínio de falha"],
         scenario: {
-          situation: "O registro de ocorrências de uma operação precisa continuar mesmo com a perda de uma das duas zonas usadas pela camada web.",
+          situation: "O registro de ocorrências de uma operação não pode parar. Se uma das duas zonas usadas pela camada web cair, a outra precisa atender sozinha, sem esperar novas instâncias.",
           reason: "A camada saudável mantém reserva de capacidade e a função crítica usa dependências que também toleram a falha de zona considerada.",
+          clue: "Continuar atendendo durante a perda da zona, sem esperar reposição.",
+          whyNot: {
+            "alta-disponibilidade": "O objetivo de ficar no ar a maior parte do tempo pode aceitar uma interrupção breve ou a espera pela reposição de capacidade, e o cenário não admite nenhuma das duas.",
+            "recuperacao-de-desastres": "A recuperação de desastres retoma a carga depois do evento, num tempo aceito. Aqui a função precisa continuar durante a falha.",
+          },
         },
         flow: ["Uma zona falha", "A falha fica isolada", "Caminho saudável já tem capacidade", "A função crítica continua"],
       },
       {
         id: "recuperacao-de-desastres",
         label: "Recuperação de desastres",
+        practiceLabel: "Recupe\u00adração de desastres",
         ref: ["fundamental", "multi-az-e-recuperacao"],
         values: [
           "Como restaurar a carga ou redirecionar o atendimento quando o ambiente principal é afetado?",
@@ -399,12 +411,19 @@ export default [
         limits: "Backups são uma parte do plano. A equipe precisa testar dados, credenciais, dependências, provisionamento e redirecionamento.",
         keywords: ["DR", "RTO", "RPO", "restore", "retomada", "teste de recuperação"],
         scenario: {
-          situation: "Uma editora aceita retomar em quatro horas após a perda da Região e recuperar dados com até uma hora de defasagem.",
+          situation: "Uma editora aceita voltar a operar em até quatro horas depois de perder a Região, com os dados de no máximo uma hora antes.",
           reason: "O plano de DR precisa reproduzir a carga e restaurar a cópia dentro dos objetivos. Um ensaio confirma se a estratégia serve ao negócio.",
+          clue: "Retomar depois de perder a Região, com tempo e perda de dados definidos.",
+          whyNot: {
+            "alta-disponibilidade": "Ficar no ar quando componentes falham dentro da Região não basta. Para voltar depois de perder a Região, com tempo e perda de dados definidos, é preciso um plano de recuperação.",
+            "tolerancia-a-falhas": "A tolerância a falhas mantém a função durante as falhas previstas no projeto, como a perda de uma zona. O cenário aceita quatro horas para voltar depois de perder a Região.",
+          },
         },
         flow: ["Desastre afeta o ambiente", "Equipe aciona o plano", "Carga e dados voltam no destino", "Atendimento é retomado"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["tolerancia-a-falhas", "recuperacao-de-desastres", "alta-disponibilidade"],
     analogy: {
       comparison: "Num sistema de ônibus, disponibilidade mede por quanto tempo o trajeto fica atendido, mesmo com um breve intervalo de ajuste. Tolerância é manter a rota crítica quando um veículo quebra, com outro já em operação. Recuperação é reativar linhas e registros a partir de outro terminal após uma inundação.",
       limit: "O RPO trata da perda aceitável de dados, que não aparece por si só na duração de uma interrupção. Cada objetivo também depende do tipo de falha planejado.",
@@ -741,6 +760,9 @@ export default [
         flow: ["Exportação bloqueia o portal", "Separar interface e processamento", "Fila conecta os componentes", "Exportação escala isoladamente"],
       },
     ],
+    // #189 (6b): a prática dos 7 Rs já existe na ficha do fundamento ("Pratique a decisão"). O Comparador leva a ela, em vez
+    // de repetir as situações.
+    practiceAt: "estrategias-de-migracao",
     analogy: {
       comparison: "Ao mudar um restaurante de endereço, retire é fechar uma estação que ninguém usa e retain é deixá-la no endereço antigo por enquanto. Rehost é levar os equipamentos e montar o mesmo arranjo no novo local. Relocate é levar a cozinha inteira sobre a mesma base para um prédio compatível, sem desmontar estação por estação. Repurchase é passar a comprar o item pronto de um fornecedor. Replatform é trocar um equipamento por um equivalente com manutenção incluída. Refactor é reprojetar as estações e o percurso dos pedidos.",
       limit: "Na nuvem é possível testar o novo ambiente ao lado do original e migrar por ondas. Mesmo uma mudança pequena pede validação de acessos e dados.",

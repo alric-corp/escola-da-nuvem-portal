@@ -837,7 +837,7 @@ export const locales = {
         C: ["AWS CloudShell","CloudShell provides a browser-based terminal for managing AWS resources."],
         D: ["AWS Control Tower","Control Tower helps set up and govern a multi-account environment."],
       },
-      note: "Wavelength lets you place application components within the carrier's infrastructure. The benefit depends on location, network, and available services.",
+      note: "Wavelength lets you place application components within the carrier's infrastructure. The benefit depends on location, network, and available services. The CLF-C02 guide lists AWS Wavelength outside the exam scope, so this item is supplementary practice.",
     },
     highlights: { "pt-BR": ["operadora 5G parceira","infraestrutura da operadora"], en: ["partner 5G carrier","carrier's infrastructure"] },
   },
