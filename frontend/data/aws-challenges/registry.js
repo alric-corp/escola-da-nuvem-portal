@@ -16,11 +16,18 @@ import { cloudEconomics } from "./modules/cloud-economics.js";
 import { auditGovernance } from "./modules/audit-governance.js";
 import { storageChoice } from "./modules/storage-choice.js";
 import { supportResources } from "./modules/support-resources.js";
+import { wellArchitected } from "./modules/well-architected.js";
+import { adoptionMigration } from "./modules/adoption-migration.js";
+import { dataProtection } from "./modules/data-protection.js";
+import { deployOperate } from "./modules/deploy-operate.js";
+import { dataAnalyticsAi } from "./modules/data-analytics-ai.js";
+import { teamStations } from "./modules/team-stations.js";
 
 export const challengeModules = [
   storageCosts, applicationIntegration, sharedResponsibility, iamAccess, securityCenter, globalInfrastructure, computeChoice,
   databaseChoice, networkConnectivity, pricingModels, financialManagement,
   cloudEconomics, auditGovernance, storageChoice, supportResources,
+  wellArchitected, adoptionMigration, dataProtection, deployOperate, dataAnalyticsAi, teamStations,
 ];
 export const challengeDefinitions = new Map(challengeModules.map((definition) => [definition.id, definition]));
 export const challengeDefinition = (id) => challengeDefinitions.get(id);

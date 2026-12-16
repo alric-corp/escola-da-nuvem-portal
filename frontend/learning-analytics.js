@@ -4,6 +4,9 @@ import { attemptFromRecord } from "./practice-sync.js";
 const rollingPeriods = [7, 30, 90];
 const keyFor = (...parts) => JSON.stringify(parts);
 const compareKey = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const contentRef = /^[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isContentRef = (ref) => typeof ref === "string" && contentRef.test(ref);
+const nonempty = (value) => typeof value === "string" && value.trim().length > 0;
 const bankVersionOf = (attempt) => attempt.bankVersion ?? attempt.examId;
 const attemptStatus = (attempt) => attempt.status ?? (attempt.timedOut ? "expired" : "completed");
 const isTerminalResult = (attempt) => ["completed", "expired"].includes(attemptStatus(attempt)) &&
@@ -127,20 +130,98 @@ function addObservation(topics, entry, identity, attemptKey, at, incorrect) {
   topics.set(entry.key, topic);
 }
 
-function summarizeAttempt(attempt, key, bankVersion, questions, primaryReferences, totals, topics) {
+const contrastKey = (first, second) => first < second ? keyFor(first, second) : keyFor(second, first);
+
+function indexConfusionMap(map) {
+  if (map === undefined) return { status: "no-map" };
+  if (map?.status === "loading") return { status: "loading" };
+  if (!nonempty(map?.certificationId) || !Number.isSafeInteger(map.version) || map.version < 1 || !Array.isArray(map.rows) ||
+      (map.contrasts !== undefined && !Array.isArray(map.contrasts))) return { status: "unavailable" };
+
+  const rows = new Map();
+  for (const row of map.rows) {
+    const { examId, bankVersion, questionId, options } = row ?? {};
+    const key = keyFor(examId, bankVersion, questionId);
+    if (!nonempty(examId) || !nonempty(bankVersion) || !isQuestionId(questionId) || rows.has(key) ||
+        !options || typeof options !== "object" || Array.isArray(options) ||
+        !Object.values(options).every(isContentRef)) return { status: "unavailable" };
+    rows.set(key, options);
+  }
+  if (!rows.size) return { status: "no-map" };
+
+  const contrasts = new Map();
+  for (const item of map.contrasts ?? []) {
+    const { chosenRef, correctRef, contrastRef } = item ?? {};
+    if (!isContentRef(chosenRef) || !isContentRef(correctRef) || chosenRef === correctRef ||
+        !isContentRef(contrastRef) || !contrastRef.startsWith("c:")) return { status: "unavailable" };
+    const key = contrastKey(chosenRef, correctRef);
+    if (contrasts.has(key) && contrasts.get(key) !== contrastRef) return { status: "unavailable" };
+    contrasts.set(key, contrastRef);
+  }
+  return { status: "ready", certificationId: map.certificationId, rows, contrasts };
+}
+
+function collectConfusion(analysis, { certificationId, identity, question, chosen, attemptKey, at }) {
+  const { index, coverage, pairs } = analysis;
+  const [correct] = question.correct;
+  // Quando o resultado confirmado diverge da chave editorial, não há par confiável.
+  if (question.correct.length !== 1 || chosen === correct || !question.options.some(({ id }) => id === correct) ||
+      (index.certificationId && index.certificationId !== certificationId)) return;
+
+  coverage.eligibleErrors++;
+  const identityKey = keyFor(identity.examId, identity.bankVersion, identity.questionId);
+  const choices = index.rows?.get(identityKey);
+  const chosenRef = choices?.[chosen], correctRef = choices?.[correct];
+  if (!chosenRef || !correctRef || chosenRef === correctRef) return;
+
+  coverage.mappedErrors++;
+  const pairKey = keyFor(chosenRef, correctRef);
+  const pair = pairs.get(pairKey) ?? {
+    chosenRef, correctRef, occurrences: 0, attempts: new Set(), questions: new Set(), latestAt: at,
+  };
+  pair.occurrences++;
+  pair.attempts.add(attemptKey);
+  pair.questions.add(identityKey);
+  pair.latestAt = Math.max(pair.latestAt, at);
+  pairs.set(pairKey, pair);
+}
+
+function summarizeConfusions({ index, coverage, pairs }) {
+  if (index.status !== "ready") return { status: index.status, coverage, items: [] };
+  const items = [...pairs.values()].filter(({ attempts, occurrences }) => attempts.size >= 2 && occurrences >= 2)
+    .map(({ attempts, questions, ...pair }) => ({ ...pair, distinctAttempts: attempts.size, distinctQuestions: questions.size }))
+    .sort((a, b) => b.distinctAttempts - a.distinctAttempts || b.occurrences - a.occurrences || b.latestAt - a.latestAt ||
+      compareKey(a.chosenRef, b.chosenRef) || compareKey(a.correctRef, b.correctRef))
+    .slice(0, 3)
+    .map((item) => {
+      const contrastRef = index.contrasts.get(contrastKey(item.chosenRef, item.correctRef));
+      return contrastRef ? { ...item, contrastRef } : item;
+    });
+  let status = "insufficient-sample";
+  if (items.length) status = "ready";
+  else if (!coverage.eligibleErrors) status = "no-evaluable-errors";
+  else if (!coverage.mappedErrors) status = "no-mapping";
+  return { status, coverage, items };
+}
+
+function summarizeAttempt(attempt, key, bankVersion, { exam, questions }, primaryReferences, totals, topics, confusions) {
   const ids = new Set(attempt.questionIds);
   const remoteErrors = errorIds(attempt, ids);
   for (const questionId of ids) {
     const question = questions.get(questionId);
     const result = question ? scoredAnswer(attempt, question, remoteErrors) : "unscorable";
     totals[result]++;
+    const identity = { examId: attempt.examId, bankVersion, questionId };
+    if (result === "errors") {
+      collectConfusion(confusions, { certificationId: exam.certificationId, identity, question,
+        chosen: selection(attempt, questionId)[0], attemptKey: key, at: attempt.completedAt });
+    }
     if (!primaryReferences || (result !== "correct" && result !== "errors")) continue;
     const entries = new Map(primaryReferences(bankVersion, questionId).map((entry) => [entry.key, entry]));
     if (!entries.size) {
       totals.unmapped++;
       if (result === "errors") totals.unmappedErrors++;
     }
-    const identity = { examId: attempt.examId, bankVersion, questionId };
     for (const entry of entries.values()) {
       addObservation(topics, entry, identity, key, attempt.completedAt, result === "errors");
     }
@@ -225,7 +306,7 @@ function attemptType(attempt, version) {
   return new Set(attempt.questionIds).size === version.questions.size ? "complete" : "training";
 }
 
-export function buildLearningAnalytics({ history, exams, learning, filters = {}, range, now = Date.now() }) {
+export function buildLearningAnalytics({ history, exams, learning, confusionMap, filters = {}, range, now = Date.now() }) {
   const period = analysisPeriod(filters, range, now);
   const selected = {
     mode: ["study", "exam"].includes(filters.mode) ? filters.mode : "all",
@@ -236,8 +317,12 @@ export function buildLearningAnalytics({ history, exams, learning, filters = {},
   const primaryReferences = learning?.primaryReferences;
   const indexStatus = primaryReferences ? "ready" : learning === null ? "unavailable" : "loading";
   const output = { period, filters: selected, history: source, indexStatus };
-  if (source.status !== "ready") return { ...output, status: source.status, totals: null, topics: [] };
+  if (source.status !== "ready") return { ...output, status: source.status, totals: null, topics: [],
+    confusions: { status: source.status, coverage: null, items: [] } };
 
+  const confusionIndex = indexConfusionMap(confusionMap);
+  const confusions = { index: confusionIndex, pairs: new Map(),
+    coverage: { eligibleErrors: 0, mappedErrors: confusionIndex.status === "ready" ? 0 : null } };
   const versions = new Map(exams.map((exam) => [keyFor(exam.id, exam.bankId),
     { exam, questions: new Map(exam.questions.map((question) => [question.id, question])) }]));
   const inScope = (attempt) => {
@@ -265,12 +350,13 @@ export function buildLearningAnalytics({ history, exams, learning, filters = {},
       totals.unscorable += new Set(questionIds(attempt)).size;
       continue;
     }
-    summarizeAttempt(attempt, key, bankVersion, version.questions, primaryReferences, totals, topics);
+    summarizeAttempt(attempt, key, bankVersion, version, primaryReferences, totals, topics, confusions);
   }
   totals.answered = totals.correct + totals.errors;
   totals.incomplete = totals.partial + totals.omitted;
   totals.mapped = primaryReferences ? totals.answered - totals.unmapped : null;
   totals.mappedErrors = primaryReferences ? totals.errors - totals.unmappedErrors : null;
   const ranked = orderedTopics(topics);
-  return { ...output, status: analysisStatus(totals, ranked, indexStatus), totals, topics: ranked };
+  return { ...output, status: analysisStatus(totals, ranked, indexStatus), totals, topics: ranked,
+    confusions: summarizeConfusions(confusions) };
 }

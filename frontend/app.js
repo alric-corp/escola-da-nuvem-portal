@@ -1697,6 +1697,18 @@ function visitPractice(path, { push = false, entry, resultId, plan } = {}) {
   focusPractice(destination || "heading");
 }
 
+// #192 (O4): treino de confirmação aberto pela Jornada com as questões escolhidas pela máquina.
+// Sem o módulo ou com plano inválido, abre o simulado sem plano, como o link faria numa nova aba.
+async function visitConfirmationPlan(route, encoded) {
+  let plan = null;
+  try {
+    const [examId, questionIds] = JSON.parse(encoded);
+    const { confirmationPlan } = await import("./study-confirmation-journey.js");
+    plan = Array.isArray(questionIds) ? confirmationPlan(examId, questionIds) : null;
+  } catch { plan = null; }
+  return visitPractice(route, { push: true, plan: plan ?? undefined });
+}
+
 function activeFlashcardRoute() {
   if (!state.me || state.studentView || state.classReport || state.view !== "aws-library") return null;
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
@@ -2131,7 +2143,8 @@ document.addEventListener("click", (event) => {
   if (practiceLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
       && state.me && !state.studentView && !state.classReport) {
     event.preventDefault();
-    const { practiceRoute, practiceEntry, practiceResult } = practiceLink.dataset;
+    const { practiceRoute, practiceEntry, practiceResult, practicePlan } = practiceLink.dataset;
+    if (practicePlan) return visitConfirmationPlan(practiceRoute, practicePlan);
     return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult });
   }
   const button = event.target.closest("button");
