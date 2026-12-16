@@ -191,3 +191,34 @@ export const conceptVisuals = {
     description: "Na chamada síncrona, quem chama espera a resposta. Com uma fila, o produtor entrega a mensagem e segue, enquanto o consumidor processa no próprio ritmo.",
   },
 };
+
+// f:classes-do-s3 tem controles próprios. Cada posição descreve o mesmo objeto nos dois percursos.
+export const s3Lifecycle = [
+  {
+    event: "Envio",
+    rule: ["s3-standard", "S3 Standard", "A contagem começa quando a equipe envia a gravação."],
+    usage: ["s3-intelligent-tiering", "Acesso frequente", "O vídeo entra na camada Frequent Access."],
+  },
+  {
+    event: "Dia 45",
+    rule: ["s3-standard-ia", "S3 Standard-IA", "A regra prevê a troca de classe aos 30 dias de idade, mesmo que haja leituras."],
+    usage: ["s3-intelligent-tiering", "Acesso raro", "Após 30 dias sem leitura, o S3 move o vídeo para Infrequent Access."],
+  },
+  {
+    event: "Leitura no dia 46",
+    rule: ["s3-standard-ia", "S3 Standard-IA", "O aluno assiste ao vídeo. A leitura pode gerar tarifa de recuperação e a classe continua igual."],
+    usage: ["s3-intelligent-tiering", "Acesso frequente", "A leitura do vídeo leva o objeto de volta a Frequent Access. A contagem de dias sem uso recomeça."],
+  },
+  {
+    event: "Dia 120",
+    rule: ["", "Expiração", "A regra põe o vídeo na fila de exclusão. Neste bucket sem versões, a remoção é definitiva."],
+    usage: ["s3-intelligent-tiering", "Acesso raro", "Após 74 dias sem nova leitura, o vídeo está em Infrequent Access. A troca de camada mantém o objeto."],
+  },
+];
+
+export const s3Restore = [
+  ["Arquivo", "s3-glacier-flexible-retrieval", "O vídeo está arquivado. Você consegue ver o nome e o tamanho, mas ainda não pode ler o conteúdo."],
+  ["Pedido", "request", "Peça a restauração. Escolha a modalidade de recuperação e por quantos dias quer manter a cópia disponível."],
+  ["Espera", "clock", "O S3 processa o pedido. Com a opção Standard, a espera típica é de 3 a 5 horas no Flexible Retrieval e de até 12 horas no Deep Archive."],
+  ["Leitura", "document", "Com o pedido concluído, leia a cópia temporária. Ao fim do prazo, a cópia expira. O original continua na classe de arquivo."],
+];

@@ -4,6 +4,10 @@ import { awsLibraryCertifications, filterAwsLibraryServices } from "../frontend/
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
+import { getComparison, comparisonsForReference } from "../frontend/aws-comparisons/index.js";
+import { challengeForReference } from "../frontend/aws-challenges-navigation.js";
+import { decisionScenarios } from "../frontend/data/aws-library/visual/decisions.js";
+import { s3Lifecycle, s3Restore } from "../frontend/data/aws-library/visual/concepts.js";
 import { awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 
 const [certification] = awsLibraryCertifications;
@@ -29,9 +33,10 @@ test("fundamentos têm páginas canônicas, conteúdo revisado e referências bi
     const { id, tasks, related, visual, reviewedAt, references } = topic;
     assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     assert.equal(getFundamental(id), topic);
-    // Um fundamento revisado depois do guia (#108: f:criptografia) traz a própria data; os demais herdam a do guia.
+    // Fundamentos com nova revisão editorial têm data própria. Os demais herdam a do guia.
     assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(reviewedAt) && reviewedAt >= fundamentalsGuide.reviewedAt, id);
-    if (id !== "criptografia") assert.equal(reviewedAt, fundamentalsGuide.reviewedAt, id);
+    const revision = { criptografia: "2026-12-11", "classes-do-s3": "2026-12-12" };
+    assert.equal(reviewedAt, revision[id] ?? fundamentalsGuide.reviewedAt, id);
     assert.ok(tasks.some((task) => task.startsWith(`${topic.domain}.`)), id);
     for (const field of ["title", "english", "summary", "example"]) assert.ok(topic[field].trim(), `${id} ${field}`);
     for (const field of ["explanation", "how", "comparisons", "keywords", "pitfalls"]) {
@@ -97,4 +102,60 @@ test("endereços compartilháveis de fundamentos convivem com as rotas das ficha
   assert.equal(resolveAwsLibraryRoute("clf-c02/fundamentos").foundation, "");
   assert.equal(resolveAwsLibraryRoute("clf-c02/fundamentos/").unknown, true);
   assert.equal(resolveAwsLibraryRoute("clf-c02/fundamentos/tema/extra").unknown, true);
+});
+
+const storageId = "classes-do-s3";
+
+test("S3 conserva os vínculos, as oito classes e as diferenças entre zona, durabilidade e disponibilidade", () => {
+  const topic = getFundamental(storageId);
+  const group = getComparison(storageId);
+  const byName = new Map(group.participants.map((participant) => [participant.label, participant]));
+  assert.equal(topic.visual.rows.length, 8);
+  assert.deepEqual(new Set(topic.visual.rows.map(([label]) => "S3 " + label)), new Set(byName.keys()));
+  assert.equal(byName.size, 8);
+  assert.match(group.objective, /durabilidade.*99,999999999.*disponibilidade.*SLA/);
+  for (const [label, , zones] of topic.visual.rows) {
+    const { id, values } = byName.get("S3 " + label);
+    const oneZone = ["s3-one-zone-ia", "s3-express-one-zone"].includes(id);
+    assert.equal(zones, oneZone ? "1 AZ" : "3 ou mais AZs");
+    assert.ok(values[2].startsWith(zones), id);
+    assert.equal(values[3], "11 noves");
+    if (oneZone) assert.match(values[2], /perda da zona/);
+    if (["s3-glacier-flexible-retrieval", "s3-glacier-deep-archive"].includes(id)) {
+      assert.match(values[4], /após a restauração/);
+    }
+    assert.ok(filterFundamentals({ query: label }).includes(topic), label);
+  }
+  assert.match(byName.get("S3 Express One Zone").values[5], /Sem duração/);
+  assert.match(byName.get("S3 Express One Zone").values[6], /Sem transição/);
+  assert.match(byName.get("S3 Standard-IA").values[6], /Intelligent-Tiering, One Zone-IA.*Glacier/);
+  assert.match(byName.get("S3 Glacier Instant Retrieval").values[1], /sem restauração/);
+  assert.match(byName.get("S3 Glacier Deep Archive").values[1], /48 h.*Sem Expedited/);
+  assert.ok(comparisonsForReference("fundamental", storageId).some((entry) => entry.group === group));
+  for (const slug of ["s3", "s3-glacier"]) assert.ok(fundamentalsForService(slug).includes(topic));
+  for (const ref of ["f:", "c:"]) assert.equal(challengeForReference(ref + storageId).id, "clf-armazenamento-custos");
+});
+
+test("S3 distingue mudança de classe e de camada e mantém o original após a restauração", () => {
+  assert.deepEqual(s3Lifecycle.map(({ event }) => event), ["Envio", "Dia 45", "Leitura no dia 46", "Dia 120"]);
+  assert.deepEqual(s3Lifecycle.map(({ rule }) => rule[1]), ["S3 Standard", "S3 Standard-IA", "S3 Standard-IA", "Expiração"]);
+  assert.ok(s3Lifecycle.every(({ usage }) => usage[0] === "s3-intelligent-tiering"));
+  assert.deepEqual(s3Lifecycle.map(({ usage }) => usage[1]), ["Acesso frequente", "Acesso raro", "Acesso frequente", "Acesso raro"]);
+  assert.match(s3Lifecycle[3].usage[2], /74 dias/);
+  assert.deepEqual(s3Restore.map(([label]) => label), ["Arquivo", "Pedido", "Espera", "Leitura"]);
+  assert.match(s3Restore[3][2], /cópia temporária.*original continua/);
+});
+
+test("S3 tem uma decisão por classe com justificativa exclusiva para cada alternativa", () => {
+  const { items, labels } = decisionScenarios[storageId];
+  assert.equal(items.length, 8);
+  assert.equal(new Set(items.map(({ id }) => id)).size, items.length);
+  assert.deepEqual(new Set(items.map(({ answer }) => labels[answer])),
+    new Set(getComparison(storageId).participants.map(({ label }) => label)));
+  for (const { id, situation, options, answer, explanation, others } of items) {
+    assert.ok(situation && explanation && options.includes(answer), id);
+    assert.equal(new Set(options).size, 3);
+    assert.deepEqual(Object.keys(others).sort(), options.filter((key) => key !== answer).sort());
+    for (const key of Object.keys(others)) assert.ok(labels[key] && others[key].trim(), id);
+  }
 });
