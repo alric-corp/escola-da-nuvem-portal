@@ -333,7 +333,7 @@ export function awsLibraryPage({
         '<p role="status">Carregando comparações…</p>'}
     </div>`;
   } else if (foundation !== undefined) {
-    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator, startPathReading) :
+    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator, startPathReading, challengeHintsVisible) :
       `<div class="aws-library-empty">
         <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
         ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :

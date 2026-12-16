@@ -490,7 +490,13 @@ export default [
         keywords: ["ameaça", "atividade anômala", "credencial comprometida", "finding"],
         scenario: {
           situation: "Uma conta que normalmente opera em um conjunto restrito de locais passa a apresentar atividade incomum.",
-          reason: "GuardDuty analisa os sinais disponíveis e gera um achado quando o comportamento corresponde a uma ameaça detectada.",
+          reason: "O GuardDuty analisa os registros da conta e gera um achado quando a atividade parece suspeita.",
+          clue: "Atividade suspeita ou incomum nas contas.",
+          whyNot: {
+            inspector: "O Inspector procura falhas de software e exposição de rede, e não atividade incomum na conta.",
+            macie: "O Macie procura dados sensíveis no S3, e não atividade incomum na conta.",
+            "security-hub": "O Security Hub reúne achados, mas a detecção da atividade incomum vem do GuardDuty.",
+          },
         },
         flow: ["Atividade da conta", "Análise do GuardDuty", "Achado de ameaça"],
       },
@@ -508,6 +514,12 @@ export default [
         scenario: {
           situation: "Uma equipe precisa localizar quais imagens de contêiner usam uma dependência afetada por uma falha conhecida.",
           reason: "A verificação de imagens ECR do Inspector identifica pacotes afetados e oferece achados para organizar a correção.",
+          clue: "Software com falha conhecida nas imagens.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita nas contas e cargas, e não pacotes com falhas nas imagens.",
+            macie: "O Macie procura dados pessoais e sensíveis no S3, e não falhas de software.",
+            "security-hub": "O Security Hub reúne achados de vários serviços, mas quem examina as imagens em busca de falhas é o Inspector.",
+          },
         },
         flow: ["Imagem no ECR", "Varredura do Inspector", "Achado de vulnerabilidade"],
       },
@@ -525,6 +537,12 @@ export default [
         scenario: {
           situation: "Uma empresa quer identificar exportações que contêm informações pessoais em seu data lake no S3.",
           reason: "Macie procura padrões de dados sensíveis nos objetos elegíveis e aponta quais achados devem ser revisados.",
+          clue: "Dados pessoais guardados no S3.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita, e não classifica dados pessoais nos objetos.",
+            inspector: "O Inspector procura falhas de software, e não dados pessoais.",
+            "security-hub": "O Security Hub reúne achados, mas quem procura dados pessoais nos objetos é o Macie.",
+          },
         },
         flow: ["Objetos no S3", "Descoberta do Macie", "Achado de dado sensível"],
       },
@@ -540,12 +558,20 @@ export default [
         limits: "A visão depende da cobertura e das integrações habilitadas. Mantenha ativos os serviços que produzem os sinais necessários.",
         keywords: ["triagem", "correlação", "achados de exposição", "postura"],
         scenario: {
-          situation: "A equipe precisa identificar uma carga vulnerável que também apresenta exposição de rede e outros sinais preocupantes.",
-          reason: "Security Hub correlaciona sinais disponíveis para priorizar a investigação desse recurso com mais contexto.",
+          situation: "A equipe recebe achados de vários serviços de segurança, em formatos diferentes, e quer reuni-los numa visão única para priorizar a investigação.",
+          reason: "O Security Hub reúne e correlaciona os achados de vários serviços de segurança da AWS e de parceiros numa visão única, para priorizar.",
+          clue: "Uma visão única dos achados de vários serviços.",
+          whyNot: {
+            guardduty: "O GuardDuty gera achados de ameaças, mas não é a visão que reúne os achados dos outros serviços.",
+            inspector: "O Inspector gera achados de falhas de software, mas não reúne os achados dos outros serviços.",
+            macie: "O Macie gera achados sobre dados sensíveis, mas não reúne os achados dos outros serviços.",
+          },
         },
         flow: ["Achados dos serviços", "Correlação no Security Hub", "Triagem de riscos"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["inspector", "security-hub", "guardduty", "macie"],
     analogy: {
       comparison: "Em uma inspeção de instalações, GuardDuty observa ocorrências suspeitas, Inspector lista defeitos que exigem reparo, Macie localiza documentos sensíveis e Security Hub reúne sinais para montar a fila de atendimento.",
       limit: "Um achado é evidência para investigar ou corrigir. O tipo de dado examinado e a cobertura dependem do serviço e do que foi habilitado.",
@@ -651,6 +677,11 @@ export default [
         scenario: {
           situation: "Uma função Lambda precisa consultar apenas uma tabela do DynamoDB.",
           reason: "Uma role de execução permite o acesso à tabela necessária com credenciais temporárias fornecidas à função.",
+          clue: "Permissão de um serviço da AWS para acessar outro recurso.",
+          whyNot: {
+            cognito: "O Cognito autentica usuários de aplicações, e não dá permissão a uma função para acessar a tabela.",
+            "iam-identity-center": "O IAM Identity Center organiza o acesso de pessoas às contas, e não a permissão da função.",
+          },
         },
         flow: ["Função Lambda", "Role de execução", "Credenciais temporárias", "Tabela autorizada"],
       },
@@ -668,6 +699,11 @@ export default [
         scenario: {
           situation: "Uma plataforma de cursos precisa de cadastro para alunos e login para acessar a API de aulas.",
           reason: "Um user pool do Cognito autentica os alunos e emite tokens que a API pode validar.",
+          clue: "Cadastro e login dos usuários de uma aplicação.",
+          whyNot: {
+            iam: "Usuários e roles do IAM dão acesso a recursos da AWS, e não cadastro e login para os alunos da plataforma.",
+            "iam-identity-center": "O IAM Identity Center dá acesso à equipe da própria empresa, e não aos clientes de uma aplicação.",
+          },
         },
         flow: ["Aluno", "User pool do Cognito", "Token", "API autorizada"],
       },
@@ -683,12 +719,19 @@ export default [
         limits: "Use uma role para permissões de uma carga de trabalho. Para cadastro de clientes de um aplicativo, use Cognito ou outro provedor adequado.",
         keywords: ["workforce", "SSO", "múltiplas contas", "permission set", "federação"],
         scenario: {
-          situation: "Analistas precisam consultar produção e administrar desenvolvimento sem receber chaves permanentes.",
-          reason: "Identity Center atribui conjuntos de permissões diferentes por conta e oferece sessões temporárias.",
+          situation: "Analistas da empresa entram uma vez num portal central para consultar produção e administrar testes em várias contas da organização, sem chaves permanentes.",
+          reason: "O IAM Identity Center dá acesso central às várias contas pelo portal de acesso, com conjuntos de permissões e sessões temporárias.",
+          clue: "Login central da equipe para várias contas.",
+          whyNot: {
+            iam: "Roles do IAM também evitam chaves permanentes, mas o acesso teria de ser configurado conta por conta. O portal único para várias contas é do IAM Identity Center.",
+            cognito: "O Cognito autentica usuários de aplicações, e não a equipe que acessa as contas da AWS.",
+          },
         },
         flow: ["Analista", "Portal de acesso AWS", "Conta e conjunto de permissões", "Sessão na role"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cognito", "iam-identity-center", "iam"],
     analogy: {
       comparison: "Em uma universidade, IAM define quais portas cada crachá pode abrir. Cognito cadastra alunos no portal de matrícula. Identity Center dá aos funcionários um acesso único a sistemas e contas de trabalho.",
       limit: "Uma identidade pode participar de mais de um fluxo. Tokens de aplicação, sessões de funcionário e permissões IAM têm finalidades e durações próprias.",
@@ -720,8 +763,13 @@ export default [
         limits: "Para armazenar e alternar senhas ou tokens de aplicação, use um gerenciador de segredos. Lojas de chaves personalizadas têm restrições adicionais.",
         keywords: ["chave criptográfica", "key policy", "criptografia por envelope", "SSE-KMS"],
         scenario: {
-          situation: "Uma equipe precisa criptografar objetos de um bucket e restringir o uso da chave à equipe de dados.",
+          situation: "Uma equipe quer que o próprio S3 criptografe os objetos de um bucket ao gravá-los, com permissões que limitem o uso da chave à equipe de dados, sem operar equipamento dedicado.",
           reason: "Uma chave KMS gerenciada pelo cliente permite definir permissões de uso e integrá-la ao S3.",
+          clue: "Chave gerenciada, integrada ao S3, com permissões de uso.",
+          whyNot: {
+            cloudhsm: "O CloudHSM exigiria operar um cluster de HSMs dedicados. Mesmo quando o S3 usa uma chave do KMS guardada nesse cluster, a equipe continua operando o equipamento, e o cenário não quer isso.",
+            "secrets-manager": "O Secrets Manager guarda segredos, e não é a chave que cifra os objetos.",
+          },
         },
         flow: ["Gravação no S3", "Solicitação de chave de dados ao KMS", "Objeto criptografado"],
       },
@@ -737,8 +785,13 @@ export default [
         limits: "Para criptografar recursos AWS com gerenciamento operacional mais simples, comece pelo KMS padrão. CloudHSM exige operação planejada do cluster.",
         keywords: ["HSM dedicado", "single-tenant", "cluster", "PKCS #11"],
         scenario: {
-          situation: "Uma instituição precisa levar para a AWS sua aplicação de assinatura que já opera com uma interface PKCS #11.",
-          reason: "CloudHSM fornece o hardware dedicado e a interface criptográfica exigida pelo sistema.",
+          situation: "A política de uma instituição exige que as chaves de assinatura fiquem em equipamento de uso exclusivo dela, sob controle total da equipe. A aplicação deve continuar com a mesma interface padrão de criptografia.",
+          reason: "O CloudHSM entrega módulos de hardware de uso exclusivo do cliente, sob controle total da equipe, com interfaces padrão como PKCS #11.",
+          clue: "Hardware de chaves de uso exclusivo, sob controle total do cliente.",
+          whyNot: {
+            kms: "O KMS também usa hardware validado, mas é um serviço gerenciado que atende muitos clientes, e a aplicação passaria a usar a API do KMS, e não a interface padrão que já usa.",
+            "secrets-manager": "O Secrets Manager guarda e troca segredos, e não oferece hardware de chaves de uso exclusivo.",
+          },
         },
         flow: ["Aplicação de assinatura", "Interface PKCS #11", "HSM executa a assinatura"],
       },
@@ -754,12 +807,19 @@ export default [
         limits: "Para acesso de cargas de trabalho às APIs AWS, prefira credenciais temporárias de IAM roles quando aplicável. Guardar uma senha sem configurar rotação deixa a troca a cargo da equipe.",
         keywords: ["segredo", "senha de banco", "rotação", "versões", "token de API"],
         scenario: {
-          situation: "Um backend usa uma senha de banco que a equipe precisa mudar periodicamente sem colocá-la no código.",
-          reason: "Secrets Manager disponibiliza o segredo pela API e, quando a rotação está configurada, coordena a troca da senha com o destino.",
+          situation: "Um backend usa uma senha de banco que a equipe precisa trocar de tempos em tempos, sem colocá-la no código.",
+          reason: "O Secrets Manager entrega o segredo pela API e pode trocar a senha de forma automática, em conjunto com o banco.",
+          clue: "Guardar a senha fora do código e trocá-la de tempos em tempos.",
+          whyNot: {
+            kms: "O KMS protege chaves de criptografia, mas não guarda nem troca a senha do banco.",
+            cloudhsm: "O CloudHSM guarda chaves em hardware dedicado, e não senhas de banco com troca automática.",
+          },
         },
         flow: ["Aplicação autorizada", "Secrets Manager", "Versão atual do segredo", "Conexão ao banco"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudhsm", "secrets-manager", "kms"],
     analogy: {
       comparison: "Em um laboratório, KMS oferece um serviço que usa chaves sob regras. CloudHSM é a máquina criptográfica dedicada do laboratório. Secrets Manager é o cofre de senhas de acesso aos equipamentos.",
       limit: "O cofre pode proteger seu conteúdo com uma chave do KMS. Trocar a senha do equipamento e mudar o material criptográfico são operações independentes.",
@@ -792,8 +852,14 @@ export default [
         limits: "Para atribuir uma alteração administrativa a uma identidade, consulte a trilha de auditoria do CloudTrail.",
         keywords: ["métrica", "alarme", "logs de aplicação", "painel"],
         scenario: {
-          situation: "O time de suporte precisa ser avisado quando a taxa de erros subir no portal.",
+          situation: "O time de suporte precisa ser avisado sempre que a taxa de erros do portal passar de um limite definido pela equipe.",
           reason: "Um alarme do CloudWatch avalia a métrica de erros e pode notificar a equipe no limite definido.",
+          clue: "Uma métrica com alarme num limite definido.",
+          whyNot: {
+            cloudtrail: "O CloudTrail registra quem fez cada chamada, e não avisa sobre a taxa de erros.",
+            config: "O AWS Config avalia o estado dos recursos, e não métricas de erro.",
+            "x-ray": "O X-Ray mostra traços de requisições. Um aviso num limite definido pela equipe é um alarme do CloudWatch.",
+          },
         },
         flow: ["Aplicação gera métrica", "CloudWatch avalia limite", "Alarme notifica o plantão"],
       },
@@ -810,7 +876,13 @@ export default [
         keywords: ["auditoria", "chamada de API", "identidade", "evento de gerenciamento"],
         scenario: {
           situation: "Uma regra de acesso foi alterada e o time precisa identificar qual role fez a alteração.",
-          reason: "O evento de gerenciamento registrado pelo CloudTrail contém dados de identidade e horário da chamada.",
+          reason: "O evento registrado pelo CloudTrail mostra a identidade, o horário e a chamada que alterou a regra.",
+          clue: "O registro de quem fez cada chamada, e quando.",
+          whyNot: {
+            cloudwatch: "O CloudWatch Logs pode receber uma cópia dos eventos, mas o registro original de quem fez a chamada é do CloudTrail.",
+            config: "O AWS Config mostra como a configuração mudou, mas a identidade de quem fez a chamada vem do CloudTrail.",
+            "x-ray": "O X-Ray acompanha requisições da aplicação, e não chamadas de API de gestão.",
+          },
         },
         flow: ["Chamada de API", "Evento do CloudTrail", "Auditoria da identidade"],
       },
@@ -828,6 +900,12 @@ export default [
         scenario: {
           situation: "A equipe de governança precisa localizar volumes EBS sem criptografia nas contas monitoradas.",
           reason: "Uma regra do AWS Config pode avaliar os volumes gravados e mostrar quais estão fora da política.",
+          clue: "Avaliar a configuração dos recursos contra uma regra.",
+          whyNot: {
+            cloudwatch: "O CloudWatch acompanha métricas e logs, e não avalia a configuração dos volumes.",
+            cloudtrail: "O CloudTrail registra chamadas, mas não avalia se cada volume está conforme a regra.",
+            "x-ray": "O X-Ray acompanha requisições, e não a configuração dos recursos.",
+          },
         },
         flow: ["Configuração do volume", "Registro do AWS Config", "Avaliação da regra", "Resultado de conformidade"],
       },
@@ -843,12 +921,20 @@ export default [
         limits: "Para monitorar uma tendência agregada, combine os traces com métricas. Para atribuição de mudanças administrativas, consulte CloudTrail.",
         keywords: ["trace", "segmento", "latência por dependência", "OpenTelemetry"],
         scenario: {
-          situation: "Poucas requisições do checkout estão lentas e a média geral esconde o problema.",
-          reason: "Um trace amostrado e instrumentado permite ver que chamadas ao serviço de estoque concentram a latência.",
+          situation: "Poucas requisições do checkout estão lentas, e a média geral esconde o problema. O time precisa descobrir em qual serviço chamado pelo checkout essas requisições perdem tempo.",
+          reason: "Os traços das requisições amostradas mostram que as chamadas ao serviço de estoque concentram a lentidão.",
+          clue: "Seguir requisições individuais para achar o trecho lento.",
+          whyNot: {
+            cloudwatch: "Os percentis do CloudWatch, como o p95, mostram que há requisições lentas, mas não em qual serviço cada uma perde tempo. Isso vem dos traços do X-Ray.",
+            cloudtrail: "O CloudTrail registra chamadas de API, e não o tempo de cada requisição da aplicação.",
+            config: "O AWS Config registra o estado dos recursos, e não o desempenho das requisições.",
+          },
         },
         flow: ["Requisição de checkout", "Serviços instrumentados", "Trace no X-Ray", "Identificação do gargalo"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudtrail", "x-ray", "cloudwatch", "config"],
     analogy: {
       comparison: "Em um hospital, CloudWatch acompanha os sinais vitais da operação, CloudTrail registra quem autorizou cada procedimento, Config mantém o histórico das condições de cada sala e X-Ray reconstitui o caminho percorrido por um paciente.",
       limit: "Os registros podem se complementar na mesma investigação. Cada fonte depende da coleta e do período configurados.",

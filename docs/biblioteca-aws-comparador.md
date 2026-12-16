@@ -28,6 +28,8 @@ Nos grupos com `practice`, a seção **Pratique a escolha** substitui **Cenário
 - `practice` lista as situações na ordem de apresentação. O ID de um participante usa o `scenario` dele. Um objeto com `id` e `answer` traz uma situação extra.
 - No cenário, `clue` é a pista decisiva e `whyNot[id]` explica por que cada alternativa não atende. `alsoValid[id]` aceita outra resposta e explica por quê.
 - `practicePremise`, opcional no grupo, fixa uma premissa que vale para todas as situações e aparece antes delas. Exemplo: o Lambda no modelo padrão.
+- `practiceLabel`, opcional no participante, é o nome de apresentação na prática. Ele só acrescenta hífens opcionais (U+00AD) a um nome longo em português, como "Escalabilidade", para caber a 320 px com texto a 200%. Nomes de serviço e de recurso em inglês não são hifenizados.
+- `practiceAt`, opcional no grupo, leva a uma prática que já existe na ficha de um fundamento (`decisionScenarios` em `frontend/data/aws-library/visual/decisions.js`), em vez de repetir as situações. A seção **Pratique a escolha** informa quantas situações há e abre a ficha, cujo índice tem a entrada da prática. O grupo mantém os cenários nos dados, mas não os mostra. Exemplo: os 7 Rs.
 - A situação não cita o nome de nenhum participante nem o jargão curado da resposta. A ordem das situações não repete a das opções. Grupos com dois participantes têm uma terceira situação, para a segunda resposta não sair por eliminação.
 - `node --test tests/aws-comparisons-practice.mjs` verifica:
   - o contrato e o vazamento por nome ou por jargão curado;
@@ -39,7 +41,7 @@ Nos grupos com `practice`, a seção **Pratique a escolha** substitui **Cenário
 
 - Os três módulos editoriais em `frontend/aws-comparisons/` registram grupos, opções, dimensões, cenários, analogias e fontes. Preserve os IDs do grupo e dos participantes ao revisar textos.
 - Cada opção tem uma referência `[tipo, identificador]` para uma ficha canônica de serviço ou fundamento. Use `relatedRefs` para fichas que contextualizam todo o grupo. O índice gera os links nas fichas a partir das mesmas referências.
-- `frontend/pages/aws-comparisons.js` reaproveita a tabela acessível e os fluxos da Biblioteca. Em telas estreitas, a tabela agrupa as respostas por dimensão. `frontend/aws-library-navigation.js` preserva as rotas existentes e resolve `?biblioteca=clf-c02/comparador/<grupo>/<opção>,<opção>`.
+- `frontend/pages/aws-comparisons.js` reaproveita a tabela acessível e os fluxos da Biblioteca. Em telas estreitas, a tabela agrupa as respostas por dimensão. Ela também empilha quando o espaço da página deixaria as colunas estreitas demais, como num tablet com o menu aberto ou com o texto a 200%: o limite é de 44em do contêiner, ou 52em com 4 participantes, e acompanha o tamanho do texto. `tests/aws-comparisons-table-browser.mjs` mede as palavras partidas em todas as tabelas. `frontend/aws-library-navigation.js` preserva as rotas existentes e resolve `?biblioteca=clf-c02/comparador/<grupo>/<opção>,<opção>`.
 - `node --test tests/aws-comparisons.mjs` verifica seleção, integridade de dados, busca, rotas e referências. Os testes de navegador usam a release local com dados fictícios.
 - A base desta entrega ainda não inclui as referências das questões à Biblioteca. Os IDs do Comparador e os vínculos canônicos permitem relacionar as duas áreas assim que esses dados estiverem disponíveis.
 

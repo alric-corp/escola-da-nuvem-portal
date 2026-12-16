@@ -27,6 +27,8 @@ function confusionMapFor(certification) {
   if (map) return map.certificationId === certification ? map : undefined;
   return confusionMap.error ? null : { status: "loading" };
 }
+// #192 (O4): adaptador da confirmação espaçada, carregado à parte. Sem ele, a Jornada segue sem a O4.
+const confirmation = { load: () => import("../study-confirmation-journey.js") };
 // #106: treino personalizado só em desenvolvimento/teste. O fixture exige host de loopback e ?adaptiveFixture=<cenário>.
 // O adapter real entra por registerAdapter() em adaptive-learning-v2.js (ponto de integração do #106).
 const adaptive = { load: () => import("../adaptive-learning-v2.js") };
@@ -103,6 +105,7 @@ export function loadPanel() {
   load(panel);
   load(analytics);
   load(confusionMap);
+  load(confirmation);
   if (adaptiveFixture) load(adaptive);
 }
 
@@ -208,6 +211,13 @@ export function content() {
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
   current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  const busy = new Set([...(model.exams?.active ?? []), ...(model.exams?.expired ?? [])].map(({ examId }) => examId));
+  const studyConfirmation = confirmation.module?.journeyStudyConfirmation({
+    ownerId: current.owner, certificationId, now, history: analyticsHistory, learning, exams,
+    contents: progress.contents, versions: current.versions, readingLoaded, readingStatus,
+    pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
+    practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
+  }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
@@ -222,6 +232,7 @@ export function content() {
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
+    studyConfirmation, recoverySynced: Boolean(source && current.sync),
     adaptive: Boolean(adaptiveFixture && adaptive.module),
   });
 }

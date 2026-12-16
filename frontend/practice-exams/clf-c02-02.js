@@ -336,7 +336,7 @@ const questions = [
       explanation: "Budgets acompanha custos e uso em relação a limites definidos e pode gerar alertas e ações. Ele não cria uma organização com cobrança consolidada.", references: [refs.budgets] },
     { id: "C", key: "amazon-macie", text: "Amazon Macie",
       explanation: "Macie descobre e classifica dados sensíveis no S3, usando machine learning e correspondência de padrões.", references: [refs.macie] },
-    { id: "D", key: "amazon-quicksight", text: "Amazon QuickSight",
+    { id: "D", key: "amazon-quicksight", text: "Amazon QuickSight (agora AWS Quick Sight)",
       explanation: "QuickSight oferece visualização de dados e painéis de business intelligence. Ele não estabelece o relacionamento de cobrança consolidada entre contas.", references: [refs.quicksight] },
   ], "https://docs.aws.amazon.com/pt_br/awsaccountbilling/latest/aboutv2/consolidated-billing.html"),
   q(34, "1.2", "Quais princípios de projeto do Well-Architected ajudam a aumentar a confiabilidade?", "BE", [

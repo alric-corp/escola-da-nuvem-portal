@@ -8,6 +8,7 @@ const { comparisons, getComparison } = await import("../frontend/aws-comparisons
 const { comparisonPractice, practiceSituations } = await import("../frontend/aws-comparisons/transfer-decisions.js");
 const { awsLibraryCertifications, awsLibraryService, awsServiceNames } = await import("../frontend/data/aws-library/index.js");
 const { comparisonsPage } = await import("../frontend/pages/aws-comparisons.js");
+const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
@@ -86,23 +87,65 @@ const curated = {
   "analytics-aws/redshift": ["data warehouse", "armazém de dados"],
   "analytics-aws/glue": ["ETL", "Data Catalog", "crawler"],
   "analytics-aws/emr": ["Hadoop", "cluster gerenciado"],
+  "guardduty-inspector-macie-security-hub/guardduty": ["ameaça", "ameaças", "detecção de ameaças"],
+  "guardduty-inspector-macie-security-hub/inspector": ["vulnerabilidade", "vulnerabilidades", "CVE"],
+  "guardduty-inspector-macie-security-hub/macie": ["dados sensíveis", "PII"],
+  "guardduty-inspector-macie-security-hub/security-hub": ["CSPM", "postura de segurança"],
+  "kms-cloudhsm-secrets-manager/kms": ["chave gerenciada", "CMK"],
+  "kms-cloudhsm-secrets-manager/cloudhsm": ["HSM", "PKCS", "FIPS"],
+  "kms-cloudhsm-secrets-manager/secrets-manager": ["segredo", "segredos", "rotação"],
+  "mensageria-e-eventos/sns": ["tópico", "fan-out", "assinante", "assinantes"],
+  "mensageria-e-eventos/sqs": ["fila", "filas", "mensagem na fila"],
+  "mensageria-e-eventos/eventbridge": ["barramento", "event bus", "regra de evento"],
+  "mensageria-e-eventos/step-functions": ["máquina de estados", "state machine", "orquestração"],
+  "texto-fala-e-traducao/polly": ["texto para fala", "síntese de voz", "TTS"],
+  "texto-fala-e-traducao/transcribe": ["reconhecimento de fala", "fala para texto", "transcrição"],
+  "texto-fala-e-traducao/translate": ["tradução", "traduzir"],
+  "modelos-de-servico/iaas": ["infraestrutura como serviço"],
+  "modelos-de-servico/paas": ["plataforma como serviço"],
+  "modelos-de-servico/saas": ["software como serviço"],
+  "escala-elasticidade-e-agilidade/escalabilidade": ["escalável", "escalar"],
+  "escala-elasticidade-e-agilidade/elasticidade": ["elástico", "elástica"],
+  "escala-elasticidade-e-agilidade/agilidade": ["ágil"],
+  "escala-vertical-e-horizontal/scale-up": ["escala vertical", "vertical"],
+  "escala-vertical-e-horizontal/scale-out": ["escala horizontal", "horizontal"],
+  "iam-cognito-identity-center/iam": ["role", "roles", "política", "policy"],
+  "iam-cognito-identity-center/cognito": ["user pool", "grupo de usuários", "identity pool"],
+  "iam-cognito-identity-center/iam-identity-center": ["SSO", "single sign-on", "conjunto de permissões", "permission set", "portal de acesso"],
+  "cloudwatch-cloudtrail-config-x-ray/cloudwatch": ["alarme", "métrica", "métricas"],
+  "cloudwatch-cloudtrail-config-x-ray/cloudtrail": ["trilha", "trail", "evento de gerenciamento", "auditoria"],
+  "cloudwatch-cloudtrail-config-x-ray/config": ["regra de conformidade", "conformidade", "conforme"],
+  "cloudwatch-cloudtrail-config-x-ray/x-ray": ["trace", "traces", "traço", "traços", "rastreamento", "segmento"],
+  "disponibilidade-e-recuperacao/alta-disponibilidade": ["disponibilidade", "disponível", "failover"],
+  "disponibilidade-e-recuperacao/tolerancia-a-falhas": ["tolerante", "tolera", "tolerar", "redundância", "redundante"],
+  "disponibilidade-e-recuperacao/recuperacao-de-desastres": ["RTO", "RPO", "DR", "desastre", "recuperação", "contingência"],
 };
 
 // Fatias admitidas na #189: 1 (cinco grupos, 17 situações), 2 · Redes (cinco grupos, 15 situações), o grupo novo do O5
-// (#188), que nasce com a prática (quatro situações), e 4 · infraestrutura (cinco grupos, 19 situações).
-test("as fatias admitidas têm dezesseis grupos e 55 situações completas", () => {
+// (#188), que nasce com a prática (quatro situações), 4 · infraestrutura (cinco grupos, 19 situações), 3a · segurança
+// (dois grupos, sete situações), 6a · conceitos e integração (cinco grupos, 16 situações), 3b · identidade e
+// observabilidade (dois grupos, sete situações) e 6b · disponibilidade e recuperação (um grupo, três situações).
+test("as fatias admitidas têm 26 grupos e 88 situações completas", () => {
   assert.deepEqual(practiceGroups.map(({ id }) => id).sort(), [
-    "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda", "computacao-elastica",
-    "containers-na-aws", "direct-connect-vpn", "ferramentas-de-custos", "gateway-interface-endpoint", "modelos-de-compra",
+    "analytics-aws", "armazenamento-aws", "backup-e-recuperacao", "bancos-gerenciados", "capacidade-propria-sob-demanda",
+    "cloudwatch-cloudtrail-config-x-ray", "computacao-elastica", "containers-na-aws", "direct-connect-vpn",
+    "disponibilidade-e-recuperacao", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
+    "ferramentas-de-custos", "gateway-interface-endpoint", "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center",
+    "kms-cloudhsm-secrets-manager", "mensageria-e-eventos", "modelos-de-compra", "modelos-de-servico",
     "nat-internet-gateway", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator",
-    "security-groups-network-acls", "shield-waf",
+    "security-groups-network-acls", "shield-waf", "texto-fala-e-traducao",
   ]);
-  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 55);
+  assert.equal(practiceGroups.reduce((total, group) => total + group.practice.length, 0), 88);
   // A transferência mantém a própria prática, e nenhum grupo tem as duas.
   assert.ok(getComparison("ferramentas-de-transferencia").decisionScenarios);
   assert.ok(practiceGroups.every((group) => !group.decisionScenarios));
   for (const group of practiceGroups) {
     const ids = group.participants.map(({ id }) => id);
+    // O nome de apresentação só pode acrescentar hífens opcionais (U+00AD) ao rótulo.
+    for (const participant of group.participants.filter(({ practiceLabel }) => practiceLabel)) {
+      assert.equal(participant.practiceLabel.replaceAll("\u00ad", ""), participant.label, `${group.id}/${participant.id}`);
+      assert.ok(participant.practiceLabel.includes("\u00ad"), `${group.id}/${participant.id}`);
+    }
     const own = group.practice.filter((entry) => typeof entry === "string");
     assert.equal(new Set(own).size, own.length, `${group.id}: cenário próprio repetido`);
     assert.ok(own.every((id) => ids.includes(id)), group.id);
@@ -163,17 +206,13 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 
 // Aceite global da fase 1 (#189): a lista dos grupos que ainda mostram "Cenários concretos" só diminui. A fase 1 fecha
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
-const pendingGroups = [
-  "classes-do-s3", "cloudwatch-cloudtrail-config-x-ray",
-  "disponibilidade-e-recuperacao", "disponibilidade-e-replicas-rds", "escala-elasticidade-e-agilidade",
-  "escala-vertical-e-horizontal", "estrategias-de-migracao",
-  "guardduty-inspector-macie-security-hub", "iam-cognito-identity-center", "kms-cloudhsm-secrets-manager",
-  "mensageria-e-eventos", "modelos-de-servico", "texto-fala-e-traducao",
-];
+const pendingGroups = ["classes-do-s3", "disponibilidade-e-replicas-rds"];
+// #189 (6b): um grupo com `practiceAt` leva à prática que já existe na ficha do fundamento, em vez de repetir as situações.
+const linkedGroups = comparisons.filter((group) => group.practiceAt);
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
-  const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios).map(({ id }) => id).sort();
+  const pending = comparisons.filter((group) => !group.practice && !group.decisionScenarios && !group.practiceAt).map(({ id }) => id).sort();
   assert.deepEqual(pending, pendingGroups);
-  assert.equal(pending.length + practiceGroups.length + 1, comparisons.length);
+  assert.equal(pending.length + practiceGroups.length + linkedGroups.length + 1, comparisons.length);
 });
 
 test("a ordem das situações não coincide com a ordem das opções", () => {
@@ -233,10 +272,32 @@ test("a página troca Cenários concretos pela prática só nos grupos da fatia"
     } else if (group.decisionScenarios) {
       assert.match(html, /data-transfer-choice=/);
       assert.doesNotMatch(html, /Cenários concretos/);
+    } else if (group.practiceAt) {
+      assert.doesNotMatch(html, /Cenários concretos/, group.id);
+      assert.match(html, /data-aws-library-section="aws-library-compare-scenarios">Pratique a escolha<\/a>/, group.id);
     } else {
       assert.match(html, /<h2 id="aws-library-compare-scenarios">Cenários concretos<\/h2>/, group.id);
       assert.match(html, /data-aws-library-section="aws-library-compare-scenarios">Cenários<\/a>/, group.id);
     }
+  }
+});
+
+test("um grupo com practiceAt leva à prática da ficha do fundamento, sem repetir as situações", () => {
+  assert.deepEqual(linkedGroups.map(({ id }) => id), ["estrategias-de-migracao"]);
+  for (const group of linkedGroups) {
+    assert.ok(!group.practice && !group.decisionScenarios, group.id);
+    // A prática de destino existe e não muda: o teste só confere que ela está lá.
+    const target = decisionScenarios[group.practiceAt];
+    assert.ok(target?.items.length > 0, group.id);
+    // O destino é o fundamento que os participantes já referenciam.
+    assert.ok(group.participants.some(({ ref }) => ref[0] === "fundamental" && ref[1] === group.practiceAt), group.id);
+    const html = comparisonsPage(certification, group.id, group.initial, {});
+    const section = html.match(/<section class="aws-library-detail-section" aria-labelledby="aws-library-compare-scenarios">[\s\S]*?<\/section>/)?.[0] ?? "";
+    assert.match(section, /<h2 id="aws-library-compare-scenarios">Pratique a escolha<\/h2>/, group.id);
+    assert.ok(section.includes(`data-aws-library-path="clf-c02/fundamentos/${group.practiceAt}"`), group.id);
+    assert.ok(section.includes(`${target.items.length} situações`) && section.includes(escape(`"${target.title}"`)), group.id);
+    assert.doesNotMatch(section, /<details\b/, group.id);
+    if (group.participants.length > 2) assert.match(html, /A analogia e a prática da ficha cobrem todos os participantes\./, group.id);
   }
 });
 
