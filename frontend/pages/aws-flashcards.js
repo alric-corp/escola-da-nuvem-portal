@@ -29,6 +29,19 @@ const answerTitle = (card) => {
   return term && card.answer.startsWith(term) ? `<span class="flashcard-hyphenate">${e(term)}</span>${e(card.answer.slice(term.length))}` : e(card.answer);
 };
 const localTimeNote = "(horário deste dispositivo)";
+const ratingReplayWindowMs = 400;
+const ratingReplayDistancePx = 16;
+const ratingPointers = new WeakMap();
+
+// O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
+// da ativação real, antes que a avaliação possa substituir o cartão.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("button[data-flashcard-rating]");
+  if (button && event.isTrusted && event.detail > 0) {
+    ratingPointers.set(button, { x: event.clientX, y: event.clientY });
+  }
+}, { capture: true });
+const practiceRatingMessage = "Prática registrada nesta sessão. A agenda permanece igual.";
 const invalidRatingMessage = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
 let current;
 
@@ -496,10 +509,33 @@ function resumeSession(ui) {
   advanceSession(ui);
 }
 
-function completeVisit(ui, visit, rating, render) {
+function completeVisit(ui, visit, rating, pointer, render) {
   recordFlashcardOutcome(ui.session, visit, rating);
   advanceSession(ui);
-  if (current === ui) return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+  if (current !== ui) return;
+  const selector = ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary";
+  render(selector);
+
+  if (!pointer) return;
+  // A próxima tela pode ter outro botão sob o mesmo ponto. A raiz do listener
+  // precisa sobreviver às renderizações da confirmação da sincronização.
+  const session = ui.session;
+  const options = { capture: true, signal: AbortSignal.timeout(ratingReplayWindowMs) };
+  let repeatedMouseDown = false;
+  const ignoreRepeatedPointer = (event) => {
+    if (!event.isTrusted || (event.type === "click" && event.detail === 0)) return;
+    const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
+    if (!touch && event.detail < 2 && !(event.type === "click" && repeatedMouseDown)) return;
+    if (current !== ui || current.session !== session || !event.target.closest?.(".aws-library-page")?.querySelector(selector)) return;
+    if (ui.screen === "study" && ui.revealed) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > ratingReplayDistancePx) return;
+    repeatedMouseDown = !touch && event.type === "mousedown";
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("pointerdown", ignoreRepeatedPointer, options);
+  document.addEventListener("mousedown", ignoreRepeatedPointer, options);
+  document.addEventListener("click", ignoreRepeatedPointer, options);
 }
 
 export async function flashcardAction(target, getMissedQuestions, render) {
@@ -566,15 +602,20 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   }
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
+  const pointer = ratingPointers.get(target);
+  ratingPointers.delete(target);
   // Uma reapresentação é local à sessão, mesmo que a revisão tenha vencido desde a primeira passagem.
-  if (next.attempt) return completeVisit(ui, next, rating, render);
+  if (next.attempt) {
+    ui.message = practiceRatingMessage;
+    return completeVisit(ui, next, rating, pointer, render);
+  }
 
   const locked = ui.session.practice?.includes(next.key);
   if (locked || (presentation(ui, card) === "practice" && sameFlashRevision(ui.store.review(card), ui.expected))) {
     markPractice(ui, next.key);
     ui.nextAt = null; ui.lastReview = null;
-    ui.message = locked ? "" : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    ui.message = locked ? practiceRatingMessage : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    return completeVisit(ui, next, rating, pointer, render);
   }
   ui.busy = true;
   const token = `${ui.session.id}-${ui.session.outcomes.length}`;
@@ -587,7 +628,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.message = result.status === "stale"
       ? "A agenda mais recente foi mantida. Sua resposta ficou como prática nesta sessão."
       : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    return completeVisit(ui, next, rating, pointer, render);
   }
   if (result.status === "invalid") {
     ui.message = invalidRatingMessage;
@@ -598,7 +639,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   ui.lastReview = result.status === "pending" ? { card, token } : null;
   if (result.status === "local") (ui.localRatings ??= new Map()).set(flashCardKey(card), result.record);
   ui.message = result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
-  return completeVisit(ui, next, result.rating ?? result.record.rating, render);
+  return completeVisit(ui, next, result.rating ?? result.record.rating, pointer, render);
 }
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {

@@ -206,6 +206,7 @@ test("#116: três avaliações em coluna, alvos de 56 px, fonte sem redução e 
     const page = await open(t, profiles[name]);
     await startDaily(page);
     const question = await page.evaluate(layout, chrome);
+    assert.equal(question.root, profiles[name].zoom === 2 ? 32 : 16, name);
     assert.equal(question.overflow, 0, name);
     assert.deepEqual([question.broken, question.outside], [[], []], name);
     await capture(`116-${name}-pergunta`, page);
@@ -227,9 +228,16 @@ test("#116: três avaliações em coluna, alvos de 56 px, fonte sem redução e 
     await page.keyboard.press("Tab");
     const focus = await page.evaluate(() => {
       const node = document.activeElement, style = getComputedStyle(node);
-      return { rating: node.dataset.flashcardRating, visible: node.matches(":focus-visible"), outline: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+      const { left, top, width, bottom } = node.getBoundingClientRect();
+      const y = (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2;
+      const hit = document.elementFromPoint(left + width / 2, y);
+      return {
+        rating: node.dataset.flashcardRating, visible: node.matches(":focus-visible"),
+        outline: style.outlineStyle, width: parseFloat(style.outlineWidth),
+        reachable: y > 0 && y < innerHeight && node.contains(hit),
+      };
     });
-    assert.deepEqual([focus.rating, focus.visible], ["missed", true], name);
+    assert.deepEqual([focus.rating, focus.visible, focus.reachable], ["missed", true, true], name);
     assert.ok(focus.outline !== "none" && focus.width >= 2, `${name}: contorno de foco ${focus.outline} ${focus.width}`);
     await page.locator(".flashcard-ratings").evaluate((node) => node.scrollIntoView({ block: "start" }));
     await capture(`116-${name}-avaliacoes`, page);
@@ -291,6 +299,8 @@ test("#116: toque duplo, clique duplo, tecla repetida e toque durante a gravaç�
       await page.waitForTimeout(150);
       assert.equal((await sessionState(page)).outcomes.length, index + 1, `${name} ${rating}`);
       assert.equal(await answer(page).count(), 0, `${name}: o segundo toque não revela o cartão seguinte`);
+      // O toque intencional do próximo item vem depois da janela do par anterior.
+      await page.waitForTimeout(450);
     }
   }
 
@@ -438,3 +448,65 @@ test("#116: modo foco compacto, com a pergunta na primeira tela e o aviso do car
   assert.equal(await notice.evaluate((node) => Boolean(document.querySelector(".flashcard-surface")
     .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)), true);
 });
+
+test("#116: ao concluir a reaprendizagem, o aviso não usa o prazo de outro cartão", async (t) => {
+  const page = await open(t, { ...profiles["320-escuro-200"], reducedMotion: "reduce" });
+  await startDaily(page);
+  const missed = await prompt(page).innerText();
+  await rate(page, "Não lembrei");
+  for (let index = 0; index < 3; index++) await rate(page, "Lembrei");
+  assert.equal(await prompt(page).innerText(), missed);
+  assert.equal(await page.locator('[data-flashcard-relearning="1"]').getAttribute("data-flashcard-kind"), "practice");
+  const before = await records(page);
+  await rate(page, "Lembrei");
+  assert.notEqual(await prompt(page).innerText(), missed);
+  const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+  assert.equal(await notice.innerText(), "Cartão anterior: Prática registrada nesta sessão. A agenda permanece igual.");
+  assert.equal(await notice.locator("time").count(), 0);
+  assert.deepEqual(await records(page), before);
+});
+
+for (const touch of [true, false]) {
+  test("#116: " + (touch ? "toque" : "clique") + " repetido não revela nem encerra a sessão com movimento reduzido", async (t) => {
+    for (const action of ["reveal", "end"]) {
+      const page = await open(t, { ...profiles["390-escuro"], touch, reducedMotion: "reduce" });
+      await startDaily(page);
+      // Posiciona a segunda avaliação sobre a área que "Revelar" ou "Encerrar" vai ocupar.
+      await rate(page, "Lembrei com esforço");
+      const control = page.locator('[data-flashcard-action="' + action + '"]');
+      const { x, y, width, height } = await control.boundingBox();
+      const point = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+      await page.keyboard.press("Space");
+      await answer(page).waitFor();
+      const rating = page.locator('[data-flashcard-rating="hard"]');
+      // A primeira avaliação só prepara a posição. O par de ativações começa em outra janela.
+      await page.waitForTimeout(450);
+      await rating.evaluate((node, y) => {
+        const { top, height } = node.getBoundingClientRect();
+        window.scrollBy({ top: top + height / 2 - y, behavior: "instant" });
+      }, point.y);
+      const actionAt = () => page.evaluate(({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("button")?.dataset.flashcardAction, point);
+      assert.equal(await actionAt(), "rate", action);
+      const from = await page.evaluate(() => performance.now());
+      if (touch) {
+        await page.touchscreen.tap(point.x, point.y);
+        await answer(page).waitFor({ state: "detached" });
+        assert.equal(await actionAt(), action, "o segundo toque incidiria na nova ação: " + action);
+        await page.touchscreen.tap(point.x, point.y);
+        assert.ok(await page.evaluate((from) => performance.now() - from < 400, from), "a repetição chega dentro do intervalo");
+      } else {
+        await page.mouse.dblclick(point.x, point.y, { delay: 60 });
+        await answer(page).waitFor({ state: "detached" });
+        assert.equal(await actionAt(), action, "o segundo clique incide na nova ação: " + action);
+      }
+      assert.deepEqual((await sessionState(page))?.outcomes, ["hard", "hard"], action);
+      assert.equal(await answer(page).count(), 0, action);
+      assert.equal(await page.locator("#flashcard-session-summary").count(), 0, action);
+      assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-question", action);
+      // O atalho continua disponível imediatamente após a repetição descartada.
+      await page.keyboard.press("Space");
+      await answer(page).waitFor();
+    }
+  });
+}

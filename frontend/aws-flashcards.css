@@ -277,14 +277,6 @@
   white-space: nowrap;
 }
 .flashcards-notice-context { font-weight: 650; color: var(--color-text); }
-/* Toque fantasma (#116): depois de uma avaliação, o segundo toque de um toque duplo pode cair onde
-   "Revelar resposta" do cartão seguinte acabou de aparecer. Em tela de toque, por 400 ms depois de surgir,
-   o botão não recebe toque; Espaço e Enter não passam por aqui. Não é movimento: vale também com
-   prefers-reduced-motion (especificidade maior que a regra dela). */
-@media (pointer: coarse) {
-  .flashcard-reveal .button { animation: flashcard-reveal-arm .4s step-end; }
-}
-@keyframes flashcard-reveal-arm { from { pointer-events: none; } }
 .flashcard-learning-link { justify-self: start; gap: var(--space-1); white-space: normal; min-block-size: 44px; }
 .flashcard-learning-link svg { flex: none; }
 
