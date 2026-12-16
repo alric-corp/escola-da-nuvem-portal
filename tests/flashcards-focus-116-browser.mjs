@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -6,6 +7,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { day, flashCardKey, flashReviewDelay, flashReviewStage, minute, recallLabels } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
+import { learningFixture } from "./fixtures/learning-browser.mjs";
 
 // #116 (FC-2) · Modo foco e avaliações acessíveis: estados da sessão, alvos móveis, prazos da regra vigente,
 // toque duplo, recarga, conclusão e o modo foco compacto. Os dados são sintéticos; o agendador e a persistência não mudam.
@@ -209,28 +211,28 @@ test("#116: o anúncio é atualizado após o foco e lê a pergunta, a revelaçã
           continue;
         }
         for (const node of change.addedNodes) {
-          const status = node.querySelector?.(selector);
+          const status = node.matches?.(selector) ? node : node.querySelector?.(selector);
           if (status) window.flashcardAnnouncements.push({ kind: "mount", text: status.textContent });
         }
       }
     }).observe(document, { subtree: true, childList: true });
   });
   const status = page.locator("[data-flashcard-announcement]");
-  const nextAnnouncement = async () => {
-    await page.waitForFunction(() => document.querySelector("[data-flashcard-announcement]")?.textContent);
+  const nextAnnouncement = async expected => {
+    await page.waitForFunction(text => document.querySelector("[data-flashcard-announcement]")?.textContent === text, expected, { timeout: 6000 });
     return status.textContent();
   };
 
   await startDaily(page);
   const firstQuestion = await prompt(page).innerText();
-  assert.equal(await nextAnnouncement(), firstQuestion);
+  assert.equal(await nextAnnouncement(firstQuestion), firstQuestion);
   assert.equal(await status.getAttribute("role"), "status");
   assert.equal(await status.getAttribute("aria-live"), "polite");
   assert.equal(await status.getAttribute("aria-atomic"), "true");
 
   await page.keyboard.press("Space");
   const response = await page.locator("#flashcard-response").textContent();
-  assert.equal(await nextAnnouncement(), "Resposta: " + response);
+  assert.equal(await nextAnnouncement("Resposta: " + response), "Resposta: " + response);
   await page.keyboard.press("2");
   await answer(page).waitFor({ state: "detached" });
   const notice = page.locator(".flashcards-notice");
@@ -239,22 +241,88 @@ test("#116: o anúncio é atualizado após o foco e lê a pergunta, a revelaçã
   const first = deck.cards.find(({ question }) => question === firstQuestion);
   const record = (await records(page))[flashCardKey(first)];
   assert.equal(await notice.locator("time").getAttribute("datetime"), new Date(record.dueAt).toISOString());
-  assert.equal(await nextAnnouncement(), noticeText + " " + nextQuestion);
+  assert.equal(await nextAnnouncement(noticeText + " " + nextQuestion), noticeText + " " + nextQuestion);
   assert.deepEqual(await page.evaluate(() => window.flashcardAnnouncements), [
     { kind: "mount", text: "" },
     { kind: "update", text: firstQuestion, focus: "flashcard-question" },
-    { kind: "mount", text: "" },
     { kind: "update", text: "Resposta: " + response, focus: "flashcard-response" },
-    { kind: "mount", text: "" },
     { kind: "update", text: noticeText + " " + nextQuestion, focus: "flashcard-question" },
   ]);
-  assert.equal(await page.locator(".flash-session [role=status]").count(), 1);
+  assert.equal(await status.count(), 1);
 
   await button(page, "Pausar sessão").click();
   await status.waitFor({ state: "detached" });
   await button(page, "Retomar sessão").click();
-  assert.equal(await nextAnnouncement(), nextQuestion, "ao retomar só fala a pergunta atual");
+  assert.equal(await nextAnnouncement(nextQuestion), nextQuestion, "ao retomar só fala a pergunta atual");
 });
+
+for (const [summary, conflict] of [[false, false], [true, false], [true, true]]) {
+  const result = conflict ? "o conflito e a data do servidor" : "a data confirmada";
+  test(`#116: a reconexão anuncia ${result} ${summary ? "no resumo" : "na sessão"} sem mover o foco`, async (t) => {
+    const fixture = await learningFixture(t);
+    const subject = summary ? "flash-announcement-summary" : "flash-announcement-study";
+    const { page, context } = await fixture.open(subject, "?biblioteca=clf-c02%2Fflashcards", {}, { timezoneId: "UTC" });
+    await page.locator('#learning-sync-status [role="status"]').filter({ hasText: "Sincronizado" }).waitFor();
+    if (summary) {
+      await page.locator(".flashcards-modes summary").click();
+      await button(page, /^Explorar todos os cartões/).click();
+      await page.getByLabel("Buscar cartões", { exact: true }).fill(deck.cards[0].question);
+      await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
+    }
+    await button(page, "Começar revisão").click();
+    const storeKey = flashStoragePrefix(subject, "clf-c02") + ".session";
+    const id = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).queue[0], storeKey);
+    await reveal(page).click();
+    await context.setOffline(true);
+    await page.keyboard.press("2");
+    const destination = summary ? "#flashcard-session-summary" : "[data-flashcard-question]";
+    const status = page.locator("[data-flashcard-announcement]");
+    await status.filter({ hasText: summary ? /Aguardando a confirmação/ : /Avaliação pendente/ }).waitFor({ timeout: 6000 });
+    assert.doesNotMatch(await status.textContent(), /revisão (confirmada para|em)/);
+    assert.equal((await fixture.api(subject, { kind: "flashcard", id })).status, 404);
+    const focusedId = () => page.evaluate(() => document.activeElement.id);
+    assert.equal(await focusedId(), await page.locator(destination).getAttribute("id"));
+    await page.evaluate(() => {
+      window.originalSyncAnnouncement = document.querySelector("[data-flashcard-announcement]");
+      window.syncAnnouncements = [];
+      window.syncAnnouncementFocus = [];
+      document.addEventListener("focusin", ({ target }) => window.syncAnnouncementFocus.push(target.id));
+      new MutationObserver(changes => {
+        for (const { target } of changes) {
+          if (target.matches?.("[data-flashcard-announcement]")) window.syncAnnouncements.push(target.textContent);
+        }
+      }).observe(document, { subtree: true, childList: true });
+    });
+
+    if (conflict) {
+      const otherDevice = await fixture.api(subject, null, {
+        kind: "flashcard", id, action: "review", expectedVersion: 0, operationId: randomUUID(), data: { rating: "recalled" },
+      });
+      assert.equal(otherDevice.status, 200);
+    }
+    await context.setOffline(false);
+    const visibleTime = page.locator(summary ? "[data-flashcard-next-review] time" : ".flashcards-notice time");
+    await visibleTime.waitFor({ timeout: 10_000 });
+    const remote = await fixture.api(subject, { kind: "flashcard", id });
+    assert.equal(remote.status, 200);
+    assert.equal(await visibleTime.getAttribute("datetime"), new Date(remote.body.record.data.dueAt).toISOString());
+    const date = await visibleTime.textContent();
+    const expectedSync = conflict ? "Conflito que precisa de atenção" : "Sincronizado";
+    await page.locator('#learning-sync-status [role="status"]').filter({ hasText: expectedSync }).waitFor();
+    const expectedAnnouncement = conflict ? "cartão com avaliação em conflito" : date;
+    await page.waitForFunction(value => window.syncAnnouncements.some(message => message.includes(value)), expectedAnnouncement, { timeout: 6000 });
+    const announcements = await page.evaluate(value => window.syncAnnouncements.filter(message => message.includes(value)), date);
+    assert.equal(announcements.length, 1);
+    const [message] = announcements;
+    if (conflict) assert.match(message, /cartão com avaliação em conflito/);
+    assert.doesNotMatch(message, /Avaliação pendente|Aguardando a confirmação/i);
+    assert.equal(await status.evaluate(node => node === window.originalSyncAnnouncement), true, "a região sobrevive à sincronização");
+    assert.equal(await status.textContent(), message);
+    const target = await page.locator(destination).getAttribute("id");
+    assert.equal(await focusedId(), target);
+    assert.ok((await page.evaluate(() => window.syncAnnouncementFocus)).every(id => id === target), "foco não saltou para outro controle");
+  });
+}
 
 test("#116: três avaliações em coluna, alvos de 56 px, fonte sem redução e palavras inteiras de 390 px a 320 px com texto a 200%", async (t) => {
   const desk = await open(t, profiles["1440-claro"]);
@@ -445,8 +513,10 @@ test("#116: a conclusão leva ao resumo com foco no título e descarta a sessão
   await heading.waitFor();
   assert.equal(await heading.evaluate((node) => node === document.activeElement), true);
   const schedule = await page.locator("[data-flashcard-next-review]").textContent();
-  await page.waitForFunction(() => document.querySelector("[data-flashcard-announcement]")?.textContent);
-  assert.equal(await page.locator("[data-flashcard-announcement]").textContent(), schedule.trim() + " Sessão concluída");
+  const announcement = schedule.trim() + " Sessão concluída";
+  const status = page.locator("[data-flashcard-announcement]");
+  await status.filter({ hasText: announcement }).waitFor();
+  assert.equal(await status.textContent(), announcement);
   assert.equal(await sessionState(page), null);
   assert.equal(Object.keys(await records(page)).length, queue.length);
 });
