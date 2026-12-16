@@ -10,6 +10,7 @@ import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { learningFixture } from "./fixtures/learning-browser.mjs";
+import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -137,8 +138,14 @@ test("N5: uma ação principal com o motivo; as outras atividades e o progresso 
 
 test("N5: a 320 px com texto a 200% no tema escuro, a fila cabe e a ação principal vem primeiro", async (t) => {
   const page = await open(t, { width: 320, height: 900, zoom: 2, scheme: "dark" });
-  await plan(page).locator(".study-journey-why").waitFor();
+  // Mede com a ação de título mais longo («Responsabilidade compartilhada»), depois do índice de temas.
+  await plan(page).locator(".study-journey-next .study-journey-action-kind", { hasText: "Tema ligado a erros recentes" }).waitFor();
   assert.equal(await fits(page), true, "sem rolagem horizontal");
+  assert.deepEqual(await plan(page).evaluate((section) => [...section.querySelectorAll("*")]
+    .filter((node) => node.checkVisibility() && node.getBoundingClientRect().right > innerWidth + 1).map((node) => node.className)), [],
+    "nada da fila passa da largura da tela");
+  // A ação principal não parte palavras fora de um ponto de hifenização (o título usa hyphens: auto, pt-BR).
+  assert.deepEqual(await plan(page).locator(".study-journey-next").evaluate(brokenWords), []);
   const order = await plan(page).evaluate((section) => [...section.querySelectorAll(".study-journey-next, #study-journey-pending")]
     .map((node) => node.id || node.className));
   assert.deepEqual(order, ["study-journey-next", "study-journey-pending"]);
