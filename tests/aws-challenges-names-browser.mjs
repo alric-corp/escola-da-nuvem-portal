@@ -208,12 +208,9 @@ for (const scheme of ["light", "dark"]) {
           // Só a primeira posição por lista: o resto da paleta continua à vista (no V1 de uso único, a peça sai).
           const [[slot, choice]] = firstSolution(definition);
           await list(page, slot).selectOption(choice);
-          // shortcut: mede só os nomes. A 1024 px, a descrição "Relatório noturno" de clf-escolha-computacao tem 1,1 px de folga
-          // para "processamento", já na etapa 1 (diagrama em colunas logo acima de 45rem), e parte no Chromium do CI. Medir a
-          // página inteira quando o limiar do diagrama mudar.
-          const broken = [];
-          for (const node of await page.locator(names).all()) broken.push(...await node.evaluate(brokenWords));
-          assert.deepEqual(broken, [], cell);
+          // A página inteira: nomes, cenário e descrições. A 1024 px, a descrição "Relatório noturno" de clf-escolha-computacao
+          // partia "processamento" no Chromium do Linux até o recuo do diagrama em colunas estreitas (#257, achado da Codex OP 1).
+          assert.deepEqual(await page.locator("[data-challenge-root]").evaluate(brokenWords), [], cell);
           const clipped = await page.locator(names).evaluateAll((nodes) => nodes
             .filter((node) => node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > node.closest("button, label").getBoundingClientRect().right + 1)
             .map((node) => node.textContent));

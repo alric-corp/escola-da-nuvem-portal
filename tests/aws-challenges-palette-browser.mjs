@@ -344,6 +344,40 @@ test("reutilizável (V1 em cartões e diagrama novo): a peça continua na paleta
   await page.getByRole("heading", { name: "A solução atende a todos os requisitos", exact: true }).waitFor();
 });
 
+// Decisão D1 (#257): um arrasto por toque que solta em movimento não pode virar rolagem com lançamento. Se virar, o toque seguinte
+// só interrompe o lançamento e fica sem clique. O bloqueio do touchmove é determinístico; a repetição pega o efeito no aluno.
+test("toque: com o ícone pressionado o arrasto não rola a página, e o toque logo depois de soltar ainda seleciona", async (t) => {
+  const { page, cdp } = await open(t, { width: 390, height: 844, touch: true });
+  await page.addInitScript(() => {
+    window.__moves = [];
+    window.addEventListener("touchmove", (event) => window.__moves.push(event.defaultPrevented), { passive: true });
+  });
+  await openChallenge(page, storage);
+  // Fora do ícone, o toque continua livre para rolar: o bloqueio vale só para o arrasto.
+  const text = page.locator('[data-challenge-drop="fotos"] .aws-challenge-slot-copy p').first();
+  await text.scrollIntoViewIfNeeded();
+  const box = await text.boundingBox();
+  const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: point.x, y: point.y - 30 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const free = await page.evaluate(() => window.__moves);
+  assert.ok(free.length > 0 && free.every((prevented) => !prevented), JSON.stringify(free));
+  await option(page, "standard").tap();
+  await target(page, "fotos").tap();
+  for (let round = 1; round <= 4; round++) {
+    await page.evaluate(() => { window.__moves = []; });
+    await drag(true, page, cdp, target(page, "fotos"), target(page, "projeto"));
+    assert.equal(await target(page, "fotos").getAttribute("data-filled"), null, `rodada ${round}`);
+    const moves = await page.evaluate(() => window.__moves);
+    assert.ok(moves.length > 0 && moves.every(Boolean), `rodada ${round}: ${JSON.stringify(moves)}`);
+    await target(page, "projeto").tap();
+    assert.equal(await target(page, "projeto").getAttribute("aria-pressed"), "true", `rodada ${round}: o toque depois do arrasto não selecionou`);
+    await target(page, "fotos").tap();
+    assert.match(await target(page, "fotos").textContent(), /S3 Standard/, `rodada ${round}`);
+  }
+});
+
 test("toque a 390 px: arrastar pelo ícone tira a peça, mover entre posições não a devolve e remover devolve", async (t) => {
   const { page, cdp } = await open(t, { width: 390, height: 844, touch: true });
   await openChallenge(page, integration);

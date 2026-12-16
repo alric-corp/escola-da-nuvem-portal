@@ -299,6 +299,12 @@ function attachDrag(root, { buttonSelection, optionVisual, start, drop, cancel }
     updateTarget();
     event.preventDefault();
   });
+  // Com o ícone pressionado, o movimento do dedo é arrasto, nunca rolagem. Sem este bloqueio, o navegador às vezes trata um arrasto
+  // rápido como rolagem com lançamento, e o toque seguinte só interrompe o lançamento, sem clique (#257, decisão D1). O
+  // `touch-action: none` do ícone não basta logo depois de a posição ser redesenhada. Fora do ícone, a página continua rolando.
+  root.addEventListener("touchmove", (event) => {
+    if (drag) event.preventDefault();
+  }, { passive: false });
   root.addEventListener("pointerup", finish);
   root.addEventListener("pointercancel", finish);
   root.addEventListener("lostpointercapture", (event) => {
