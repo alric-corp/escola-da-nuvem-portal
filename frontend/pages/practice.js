@@ -286,11 +286,11 @@ function questionActions(index, total, confirm, complete) {
   </div>`;
 }
 
-function attemptPage(ui, learning) {
+function attemptPage(ui, learning, review) {
   const attempt = ui.model.current;
   const breadcrumbs = practiceBreadcrumbs(ui.route, "Tentativa");
   if (!attempt) return breadcrumbs + examPage(ui);
-  if (attempt.completedAt) return breadcrumbs + resultPage(ui, attempt, learning);
+  if (attempt.completedAt) return breadcrumbs + resultPage(ui, attempt, learning, review);
   if (attempt.transitionPending) {
     const message = { import: "Aguardando a confirmação da importação.", finalize: "Aguardando o resultado do servidor.",
       expire: "O tempo terminou. Aguardando o resultado do servidor.", discard: "Aguardando a confirmação do descarte." };
@@ -368,19 +368,23 @@ function resultSummary(attempt, result) {
   </section>`;
 }
 
-function reviewQuestion(attempt, result, id, neighboring, learning) {
+function reviewQuestion(attempt, result, id, neighboring, learning, review) {
   const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
   const correct = !result.wrongIds.includes(id);
   const complete = (attempt.answers[id] || []).length === question.correct.length;
+  const extraOpen = review?.openSupports.has(id);
+  const study = correct || !complete ? questionLearning(attempt, id, learning) : review?.visible
+    ? `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`
+    : "";
   const nextLink = (target, label) => target === undefined ? "" : `<a class="button secondary" href="#practice-review-item-${target}" data-practice-review-section>${label}</a>`;
   const [previous, next] = neighboring;
-  return `<details data-practice-item="${id}">
+  return `<details data-practice-item="${id}"${review?.openQuestions.has(id) ? " open" : ""}>
     <summary id="practice-review-item-${id}">
       <span><span class="practice-review-caption">Questão ${attempt.questionIds.indexOf(id) + 1} · ${correct ? "Correta" : complete ? "Incorreta" : "Sem resposta completa"}</span>
         <span class="practice-review-prompt" data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></span>
     </summary>
     <div class="practice-review-body">
-      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${questionLearning(attempt, id, learning)}
+      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${study}
       ${previous === undefined && next === undefined ? "" : `<nav class="practice-review-neighbors" aria-label="Navegação da revisão">
         ${nextLink(previous, "Revisar questão anterior")}${nextLink(next, "Revisar próxima questão")}</nav>`}
     </div>
@@ -427,7 +431,7 @@ export function domainReportSection(report, attempt, learning) {
   </section>`;
 }
 
-function resultPage(ui, supplied, learning) {
+function resultPage(ui, supplied, learning, review) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
   if (!attempt?.completedAt) return examPage(ui);
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
@@ -447,7 +451,7 @@ function resultPage(ui, supplied, learning) {
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
-    ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning)).join("")}</div>` :
+    ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning, review)).join("")}</div>` :
       `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
 function legacyImport(ui) {
@@ -528,9 +532,9 @@ export function practicePage(ui, learning, modes) {
   const content = ui.screen === "guide" ? practiceBreadcrumbs(ui.route, "Guia da certificação") + guidePage(ui, modes) :
     ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
     practiceModesPage(ui.route, modes) : !ui.route.exam ? practiceCatalogPage(ui, modes) :
-    ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
+    ui.screen === "attempt" ? attemptPage(ui, learning, modes?.errorReview) : practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui, modes?.history) :
-      ui.screen === "result" ? resultPage(ui, undefined, learning) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
+      ui.screen === "result" ? resultPage(ui, undefined, learning, modes?.errorReview) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
   return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}
     ${ui.syncMessage ? `<p role="status">${e(ui.syncMessage)}</p>` : ""}${legacyImport(ui)}${attemptConflicts(ui)}</div>`;
 }

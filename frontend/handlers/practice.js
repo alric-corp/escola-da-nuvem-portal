@@ -1,6 +1,7 @@
 import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
+import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
   ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceExamsFor, practiceLevels } from "../practice-content.js";
@@ -339,6 +340,7 @@ export function syncChanged() {
       Object.assign(ui, { screen: "result", reviewId: ui.model.current.id, confirm: "", filter: "wrong", showHint: false });
   }
   if (state.view === "practice" && (ui.screen === "setup" || modeScreens.includes(ui.screen) ||
+      reviewGuidanceChanged(ui) ||
       before !== JSON.stringify([ui.screen, [...ui.models], ui.conflicts, ui.waitingStart, ui.canImportLegacy])))
     refreshPracticeView(ui);
 }
@@ -408,10 +410,46 @@ function practiceModeHistory(certification) {
   };
 }
 
+function reviewedAttempt(ui) {
+  if (ui.screen === "result") return ui.model?.history.find(({ id }) => id === ui.reviewId) ?? ui.model?.current;
+  if (ui.screen === "attempt" && ui.model?.current?.completedAt) return ui.model.current;
+  return null;
+}
+
+function reviewGuidanceVisible(ui) {
+  const { sync } = ui;
+  if (sync) {
+    if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
+      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return false;
+  } else if (!demo) {
+    try { localStorage.getItem(bindingKey(state.me)); }
+    catch { return false; }
+  }
+  return !hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), sync?.now() ?? Date.now());
+}
+
+function reviewGuidanceChanged(ui) {
+  return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidanceVisible !== reviewGuidanceVisible(ui);
+}
+
+function reviewModel(ui, attempt) {
+  const root = ui.renderedReviewId === attempt.id ? document.querySelector(".practice-review") : null;
+  ui.renderedReviewId = attempt.id;
+  ui.reviewGuidanceVisible = reviewGuidanceVisible(ui);
+  return {
+    visible: ui.reviewGuidanceVisible,
+    openQuestions: new Set([...(root?.querySelectorAll(":scope > details[open]") ?? [])].map((node) => Number(node.dataset.practiceItem))),
+    openSupports: new Set([...(root?.querySelectorAll("[data-learning-recovery-supports][open]") ?? [])]
+      .map((node) => Number(node.closest("[data-practice-item]").dataset.practiceItem))),
+  };
+}
+
 export function modeModel() {
   if (!allowed() || state.view !== "practice") return null;
   const ui = ensure();
   const { route, modeSettings: settings, screen } = ui;
+  const terminal = reviewedAttempt(ui);
+  if (terminal?.completedAt) return { errorReview: reviewModel(ui, terminal) };
   if (screen !== "setup" && !modeScreens.includes(screen)) return null;
   const history = practiceModeHistory(route.certification.id);
   // O guia só precisa saber se há tentativa em andamento (guarda de avaliação ativa).
@@ -434,12 +472,16 @@ export function modeModel() {
 }
 
 function refreshPracticeView(ui) {
+  const origin = document.activeElement?.closest("[data-learning-recovery-panel]")?.closest("[data-practice-item]");
   render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
+  if (origin && !ui.reviewGuidanceVisible) document.getElementById(`practice-review-item-${origin.dataset.practiceItem}`)?.focus({ preventScroll: true });
 }
 
 export function historyStatusChanged() {
   const ui = state.practice;
-  if (state.view !== "practice" || !ui?.sync || !modeScreens.includes(ui.screen) || ui.sync.hasLoaded("attempt")) return;
+  if (state.view !== "practice" || !ui?.sync) return;
+  if (reviewGuidanceChanged(ui)) return refreshPracticeView(ui);
+  if (!modeScreens.includes(ui.screen) || ui.sync.hasLoaded("attempt")) return;
   if (ui.modeHistoryStatus !== ui.sync.status()) refreshPracticeView(ui);
 }
 
@@ -490,7 +532,8 @@ export function onStorage(key) {
   else if (state.view === "practice" && state.practice?.legacyKey !== usesLegacyKey(state.me)) {
     ensure();
     render();
-  } else if (state.view === "practice" && modeScreens.includes(state.practice?.screen)) refreshPracticeView(state.practice);
+  } else if (state.view === "practice" && state.practice &&
+      (modeScreens.includes(state.practice.screen) || reviewGuidanceChanged(state.practice))) refreshPracticeView(state.practice);
 }
 
 function saveProgress(ui, attempt, previous) {
