@@ -76,9 +76,9 @@ function failureStatus(error) {
 export function createHttpAdapter({
   learning, selectionInput, ownerId, certificationId, now = () => Date.now(),
   fetchAsset = (url, signal) => fetch(url, { cache: "no-store", signal }),
-  newId = uuid, subject,
+  newId = uuid, subject, current, signal,
 }) {
-  const options = subject ? { subject } : undefined;
+  const options = subject ? { subject, current, signal } : undefined;
   const commands = new Map();
 
   async function pages(channel) {
@@ -113,9 +113,10 @@ export function createHttpAdapter({
     lang: data.contentLanguage === "en" ? "en" : "pt",
   });
 
-  async function verifiedAsset(slot, signal) {
+  async function verifiedAsset(slot, timeout) {
+    const cancellation = signal && timeout ? AbortSignal.any([signal, timeout]) : signal ?? timeout;
     const { releaseId, sha256 } = slot.editorialAsset;
-    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, signal);
+    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, cancellation);
     if (!response.ok) return null;
     const bytes = await response.arrayBuffer();
     if (hex(await globalThis.crypto.subtle.digest("SHA-256", bytes)) !== sha256) return null;
