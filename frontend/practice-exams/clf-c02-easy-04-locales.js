@@ -376,7 +376,7 @@ export const locales = {
       options: {
         A: ["Amazon EBS","EBS supplies block storage. Supported volumes can attach to multiple instances through Multi-Attach in one Availability Zone, which does not create a managed NFS file system."],
         B: ["Amazon S3","S3 Files can expose bucket objects through an NFS mount to multiple EC2 instances. The linked bucket is the backing store. The scenario calls for a standalone file system."],
-        C: ["Amazon Instance Store","Instance store is temporary local block storage attached to the EC2 instance host. It does not provide a shared file system across hosts."],
+        C: ["Amazon EC2 Instance Store","Instance store is temporary local block storage attached to the EC2 instance host. It does not provide a shared file system across hosts."],
         D: ["Amazon EFS","EFS Regional provides a shared, elastic NFS file system. Multiple instances can mount the file system across Availability Zones."],
       },
       note: "Amazon EFS Regional supplies a shared NFS file system whose capacity adjusts as files are added and removed. EC2 instances in different Availability Zones can access it through mount targets in their VPC.",
@@ -418,7 +418,7 @@ export const locales = {
         C: ["AWS Service Catalog","Service Catalog manages portfolios of products approved for deployment. The discovery of a local environment is part of the migration planning scenario."],
         D: ["AWS Transform","AWS Transform supports discovery of on-premises systems and uses their inventory, utilization, and dependency information to assess and plan migration."],
       },
-      note: "AWS Transform supports discovery and assessments for migration planning. Its discovery capabilities collect infrastructure inventory and utilization data and help map dependencies. AWS directs new discovery projects to AWS Transform after closing Application Discovery Service to new customers.",
+      note: "AWS Transform supports discovery and assessments for migration planning. Its discovery capabilities collect infrastructure inventory and utilization data and help map dependencies. AWS directs new discovery projects to AWS Transform after closing Application Discovery Service to new customers. Application Discovery Service will be retired on March 31, 2027.",
     },
     highlights: { "pt-BR": ["inventário de servidores locais","dependências das aplicações"], en: ["on-premises server inventory","application dependencies"] },
   },

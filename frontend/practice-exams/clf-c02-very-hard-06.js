@@ -296,7 +296,7 @@ const questions = [
       explanation: "O Cost Explorer oferece relatórios, filtros e gráficos para análise interativa. O cenário pede um arquivo granular para análise em outras ferramentas.", references: [refs.costExplorer] },
     { id: "D", key: "aws-budgets", text: "AWS Budgets",
       explanation: "O AWS Budgets monitora metas de custo ou de uso e avisa sobre condições configuradas.", references: [refs.budgets] },
-  ], refs.costUsage.url, "O relatório pro forma usa os preços configurados para o grupo de faturamento. Ele permite análise interna, enquanto a AWS cobra a fatura padrão aplicável."),
+  ], refs.costUsage.url, "O relatório pro forma usa os preços configurados para o grupo de faturamento. Ele permite análise interna, enquanto a AWS cobra a fatura padrão aplicável. O AWS Billing Conductor aparece no enunciado só como contexto; o guia do CLF-C02 o lista fora do escopo do exame."),
     concepts: ["AWS Cost and Usage Reports", "AWS Billing Conductor", "Custos pro forma"] },
   { ...q(19, "3.5", "Uma empresa precisa terminar uma VPN site a site diretamente em uma única VPC. Ela também quer resolver nomes privados entre a VPC e o data center local pelo enlace. Quais duas opções da AWS atendem a esses requisitos?", "CD", [
     { id: "A", key: "nat-gateway", text: "NAT Gateway",
@@ -630,7 +630,7 @@ const questions = [
       explanation: "O CodeDeploy automatiza a implantação de revisões de aplicações em instâncias locais registradas e com agente instalado.", references: [localRefs.codeDeployOnPrem] },
     { id: "E", key: "aws-systems-manager", text: "AWS Systems Manager",
       explanation: "O Run Command pode executar comandos ou scripts de implantação em servidores locais registrados como nós gerenciados.", references: [localRefs.ssmHybrid, localRefs.runCommand] },
-  ], localRefs.codeDeployOnPrem.url, "O CodeDeploy usa o agente para aplicar revisões da aplicação. O Systems Manager pode executar o script de instalação nos nós locais registrados como gerenciados."),
+  ], localRefs.codeDeployOnPrem.url, "O CodeDeploy usa o agente para aplicar revisões da aplicação. O Systems Manager pode executar o script de instalação nos nós locais registrados como gerenciados. O guia do CLF-C02 lista o AWS CodeDeploy fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["AWS CodeDeploy", "Systems Manager Run Command", "Implantação em servidores locais"] },
   { ...q(47, "2.2", "Para uma auditoria, uma equipe precisa dos relatórios SOC e PCI e dos certificados ISO referentes aos controles da própria AWS. Qual serviço permite obter esses documentos?", "C", [
     { id: "A", key: "trusted-advisor", text: "AWS Trusted Advisor",

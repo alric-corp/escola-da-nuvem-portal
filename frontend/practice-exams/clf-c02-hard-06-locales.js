@@ -643,7 +643,7 @@ export const locales = {
         A: ["Amazon S3 Standard (S3 Standard)","Standard provides fast access for frequently accessed data. Intelligent-Tiering supplies the built-in access monitoring and tier changes requested here."],
         B: ["Amazon S3 Intelligent-Tiering (S3 Intelligent-Tiering)","This class automatically moves eligible objects among Frequent Access, Infrequent Access, and Archive Instant Access based on observed use. Optional Archive Access and Deep Archive Access can extend the policy."],
         C: ["Amazon S3 Standard-Infrequent Access (S3 Standard-IA)","Standard-IA provides fast access to infrequently accessed data with a per-GB retrieval fee. Intelligent-Tiering adapts to changing access patterns."],
-        D: ["Amazon S3 Random Access (S3 Random-Access)","S3 uses Intelligent-Tiering for automatic tier changes driven by access patterns. Random Access is not a published S3 storage class."],
+        D: ["Amazon S3 Glacier Instant Retrieval (S3 Glacier Instant Retrieval)","Glacier Instant Retrieval is an archive storage class with millisecond access for rarely accessed data. It does not automatically move objects among tiers; that is the Intelligent-Tiering behavior."],
       },
       note: "S3 Intelligent-Tiering monitors eligible objects and moves them among three automatic access tiers. Two asynchronous archive tiers are optional. A monitoring and automation fee applies per eligible object. Objects smaller than 128 KB stay in Frequent Access and are not charged that monitoring fee.",
     },

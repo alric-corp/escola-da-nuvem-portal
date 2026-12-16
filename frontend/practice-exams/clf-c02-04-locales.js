@@ -541,7 +541,7 @@ export const locales = {
   42: {
     en: {
       prompt: "Which AWS service can use customer interaction data to generate personalized product recommendations?",
-      note: "Amazon Personalize uses machine learning to generate item recommendations based on interactions, user information, and catalog data.",
+      note: "Amazon Personalize uses machine learning to generate item recommendations based on interactions, user information, and catalog data. The CLF-C02 guide lists Amazon Personalize outside the exam scope, so this item is supplementary practice.",
       options: {
         A: ["Amazon Polly", "Polly converts text into speech using voice synthesis."],
         B: ["Amazon Comprehend", "Comprehend analyzes text to extract information such as entities and sentiment."],
@@ -722,17 +722,17 @@ export const locales = {
   },
   56: {
     en: {
-      prompt: "A company runs EC2 instances with steady and predictable use that must avoid interruptions when AWS reclaims capacity. It can make a one-year commitment to receive a discount. Which pricing options meet these requirements?",
+      prompt: "A company runs EC2 instances with steady and predictable use that must avoid interruptions when AWS reclaims capacity. It can make a one-year commitment to receive a discount and does not need dedicated physical servers. Which pricing options meet these requirements?",
       note: "Savings Plans lower the rate for eligible usage in exchange for an hourly spending commitment. Reserved Instances discount usage that matches the reservation. Both can reduce the rate for eligible On-Demand instance usage.",
       options: {
         A: ["Spot Instances", "EC2 can interrupt Spot Instances when it needs to reclaim the capacity they use."],
-        B: ["Dedicated Hosts", "These are physical servers allocated for exclusive use. The hosting option addresses hardware isolation and licensing."],
+        B: ["Dedicated Hosts", "These are physical servers allocated for exclusive use. The hosting option addresses hardware isolation and licensing, and the scenario does not require dedicated servers."],
         C: ["Savings Plans", "They provide a discount on eligible usage when the company commits to an hourly spending amount."],
         D: ["On-Demand Instances", "Payment is based on usage without a discount for a long-term commitment."],
         E: ["Reserved Instances", "They provide a discount on eligible EC2 instance usage during the commitment term."],
       },
     },
-    highlights: { "pt-BR": ["uso estável e previsível", "compromisso de um ano"], en: ["steady and predictable use", "one-year commitment"] },
+    highlights: { "pt-BR": ["uso estável e previsível", "compromisso de um ano", "não precisa de servidores físicos dedicados"], en: ["steady and predictable use", "one-year commitment", "does not need dedicated physical servers"] },
   },
   57: {
     en: {
@@ -763,7 +763,7 @@ export const locales = {
   },
   59: {
     en: {
-      prompt: "Under the shared responsibility model, which task is AWS responsible for?",
+      prompt: "Under the shared responsibility model, which of these tasks belongs to AWS, not the customer, on Amazon EC2?",
       note: "The Nitro Hypervisor is part of the Amazon EC2 infrastructure that AWS maintains. The customer manages the guest operating system and the controls applied to its data and identities.",
       options: {
         A: ["Patch the guest operating system of EC2 instances.", "The customer maintains the guest operating system of its EC2 instances."],
@@ -772,7 +772,7 @@ export const locales = {
         D: ["Configure IAM policies that grant least privilege.", "The customer defines permissions for users, roles, and applications based on the actions they need."],
       },
     },
-    highlights: { "pt-BR": ["modelo de responsabilidade compartilhada", "responsabilidade da AWS"], en: ["shared responsibility model", "AWS responsible for"] },
+    highlights: { "pt-BR": ["modelo de responsabilidade compartilhada", "e não do cliente"], en: ["shared responsibility model", "not the customer"] },
   },
   60: {
     en: {
