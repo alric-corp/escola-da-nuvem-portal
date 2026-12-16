@@ -232,6 +232,8 @@ class FakeGitHub:
         self.ci, self.env, self.env_status, self.branches, self.runs_sha, self.paths = ci, env, env_status, branches, runs_sha, []
         self.head, self.head_status, self.head_payload = head, head_status, head_payload
         self.documents = ci_documents(ci, PR_HEAD if runs_sha == SHA else runs_sha)
+        # Tentativas anteriores de um rerun parcial: {n: {"header": run da tentativa n, "jobs": resposta de jobs}}.
+        self.documents["attempts"] = {}
 
     def __call__(self, path):
         self.paths.append(path)
@@ -252,6 +254,11 @@ class FakeGitHub:
             return 200, self.documents["run"]
         if f'/attempts/{self.documents["run"]["run_attempt"]}/jobs?' in path:
             return 200, self.documents["jobs"]
+        for number, attempt in self.documents["attempts"].items():
+            if path.endswith(f"/actions/runs/{self.documents['run']['id']}/attempts/{number}"):
+                return 200, attempt["header"]
+            if f"/attempts/{number}/jobs?" in path:
+                return 200, attempt["jobs"]
         if path.endswith("/git/commits/" + TESTED_SHA):
             return 200, self.documents["tested"]
         if path.endswith("/git/commits/" + SHA):

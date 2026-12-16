@@ -19,8 +19,12 @@ export default [
         limits: "Considere prazos de contratação e instalação, custos do circuito e caminhos redundantes.",
         keywords: ["circuito dedicado", "capacidade previsível", "local de conexão"],
         scenario: {
-          situation: "Uma indústria sincroniza continuamente dados de produção com a AWS e precisa de um enlace previsível.",
-          reason: "O Direct Connect atende ao requisito de capacidade contratada. A equipe também planeja um enlace de contingência.",
+          situation: "Uma indústria envia dados de produção à AWS o dia todo e quer um enlace privado que não passe pelos provedores de internet.",
+          reason: "O Direct Connect liga a rede da empresa à AWS sem passar pelos provedores de internet. A equipe também planeja um enlace de contingência.",
+          clue: "Enlace privado, fora dos provedores de internet.",
+          whyNot: {
+            "site-to-site-vpn": "A VPN cifra o tráfego, mas os túneis passam pela internet.",
+          },
         },
         flow: ["Rede da indústria", "Circuito Direct Connect", "Interface virtual privada", "Gateway da VPC"],
       },
@@ -37,11 +41,26 @@ export default [
         keywords: ["IPsec", "dois túneis", "customer gateway", "rede local"],
         scenario: {
           situation: "Uma equipe precisa conectar um escritório temporário à VPC durante um piloto de duas semanas.",
-          reason: "Site-to-Site VPN reutiliza a internet do escritório e oferece túneis criptografados sem esperar pela instalação de um circuito.",
+          reason: "A Site-to-Site VPN usa a internet do escritório e cria túneis cifrados, sem esperar a instalação de um circuito.",
+          clue: "Conexão rápida, pela internet que já existe, para um uso curto.",
+          whyNot: {
+            "direct-connect": "Uma conexão do Direct Connect é criada num local do Direct Connect ou com um parceiro, o que não combina com um piloto de duas semanas.",
+          },
         },
         flow: ["Rede do escritório", "Customer gateway", "Túneis IPsec", "Gateway AWS", "VPC"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["site-to-site-vpn", "direct-connect", {
+      id: "reserva-cifrada",
+      answer: "site-to-site-vpn",
+      situation: "Uma empresa já usa um enlace privado com a AWS e quer uma conexão de reserva, cifrada e pela internet, para o caso de esse enlace cair.",
+      reason: "Uma Site-to-Site VPN pode servir de reserva para o enlace privado: os túneis cifrados usam a internet quando o enlace principal cai.",
+      clue: "Reserva cifrada, pela internet, para um enlace privado.",
+      whyNot: {
+        "direct-connect": "Uma segunda conexão do Direct Connect também daria redundância, mas não passa pela internet, como o cenário pede.",
+      },
+    }],
     analogy: {
       comparison: "Direct Connect se parece com uma pista contratada entre dois centros de distribuição. A VPN se parece com um veículo lacrado que pode usar rodovias públicas.",
       limit: "A pista não protege sozinha o conteúdo da carga. A VPN pode passar pela pista contratada, e os dois caminhos podem coexistir.",
@@ -74,6 +93,10 @@ export default [
         scenario: {
           situation: "Um banco deve aceitar conexões somente dos servidores de backend, que mudam de endereço ao escalar.",
           reason: "A regra do Security Group pode referenciar o grupo do backend, mantendo a intenção sem listar cada IP de servidor.",
+          clue: "A regra precisa acompanhar os servidores, e não endereços fixos.",
+          whyNot: {
+            "network-acls": "As regras de uma Network ACL usam intervalos de endereços IP. Como os servidores mudam de endereço, a lista teria de ser refeita a cada mudança.",
+          },
         },
         flow: ["Conexão do backend", "Regra de entrada do banco", "Banco", "Resposta rastreada"],
       },
@@ -89,12 +112,27 @@ export default [
         limits: "O filtro vale para a sub-rede inteira. Para políticas distintas entre recursos da mesma sub-rede, prefira Security Groups.",
         keywords: ["stateless", "sub-rede", "allow e deny", "ordem de regras"],
         scenario: {
-          situation: "A equipe de rede precisa aplicar o mesmo bloqueio de origem a todos os recursos em duas sub-redes.",
-          reason: "A NACL compartilhada aplica o bloqueio na fronteira de ambas. A equipe revisa as regras de retorno para o tráfego legítimo.",
+          situation: "A equipe de rede precisa negar um intervalo de endereços IP de origem para todos os recursos de duas sub-redes, com uma única regra.",
+          reason: "Uma Network ACL associada às duas sub-redes nega o intervalo na fronteira de ambas. Como ela é stateless, a equipe confere também as regras de saída do tráfego legítimo.",
+          clue: "Uma regra que nega uma origem na fronteira de várias sub-redes.",
+          whyNot: {
+            "security-groups": "Security Groups só têm regras de permissão e valem para cada recurso associado. Não existe regra para negar um intervalo de endereços.",
+          },
         },
         flow: ["Origem", "NACL de entrada", "Sub-rede", "NACL de saída", "Resposta permitida"],
       },
     ],
+    // #189: ordem das situações da prática. A terceira repete Security Groups para a resposta não sair por eliminação.
+    practice: ["network-acls", "security-groups", {
+      id: "retorno-automatico",
+      answer: "security-groups",
+      situation: "Servidores web recebem acessos HTTPS da internet. A equipe quer permitir só a entrada na porta 443, sem criar regras de saída para as respostas.",
+      reason: "Security Groups são stateful: a resposta a uma conexão permitida na entrada sai sozinha, sem regra de saída para ela.",
+      clue: "Respostas liberadas sem regra própria indicam um filtro stateful.",
+      whyNot: {
+        "network-acls": "Network ACLs são stateless. A resposta a uma entrada permitida não é liberada sozinha e precisa de uma regra de saída para as portas temporárias do cliente.",
+      },
+    }],
     analogy: {
       comparison: "Em um prédio, a NACL é a portaria do andar, que verifica entradas e saídas separadamente. O Security Group é a regra da sala, que reconhece o retorno de uma visita autorizada.",
       limit: "Os filtros aplicam regras a tráfego de rede. A portaria do andar e a regra da sala ainda precisam permitir a passagem.",
@@ -128,6 +166,11 @@ export default [
         scenario: {
           situation: "Um fornecedor oferece uma API de notas fiscais a clientes cujas VPCs podem repetir faixas de IP.",
           reason: "Com PrivateLink, cada cliente acessa a API por um endpoint em sua própria rede e o acesso se limita ao serviço.",
+          clue: "Expor um único serviço a muitas redes, mesmo com faixas de IP repetidas.",
+          whyNot: {
+            "transit-gateway": "O Transit Gateway liga redes inteiras por rotas. O cenário pede expor só a API a cada cliente.",
+            "vpc-peering": "O peering não aceita faixas de IP que se sobreponham e liga as redes inteiras, e não só a API.",
+          },
         },
         flow: ["VPC do cliente", "Endpoint privado", "Serviço do fornecedor"],
       },
@@ -143,8 +186,13 @@ export default [
         limits: "Para acessar somente uma API de um fornecedor, uma conexão por endpoint expõe um alcance menor e dispensa roteamento amplo.",
         keywords: ["hub regional", "attachments", "roteamento transitivo", "segmentação"],
         scenario: {
-          situation: "Uma empresa precisa rotear quinze VPCs, com produção e desenvolvimento em segmentos diferentes.",
+          situation: "Uma empresa precisa rotear quinze VPCs, com produção e testes em segmentos diferentes, e quer administrar todo o roteamento num ponto central.",
           reason: "O Transit Gateway concentra os attachments e oferece tabelas de rotas para controlar a comunicação entre segmentos.",
+          clue: "Muitas redes ligadas por um ponto central, com rotas por segmento.",
+          whyNot: {
+            privatelink: "O PrivateLink expõe um serviço por um endpoint e não roteia o tráfego entre redes inteiras.",
+            "vpc-peering": "O peering exigiria conexões diretas para cada par de VPCs que precisa se comunicar, e o cenário pede um ponto central.",
+          },
         },
         flow: ["VPC de origem", "Attachment", "Transit Gateway e rotas", "VPC de destino"],
       },
@@ -160,12 +208,19 @@ export default [
         limits: "Uma malha de pares aumenta a manutenção conforme as redes crescem. Peering não resolve sobreposição de endereços.",
         keywords: ["ponto a ponto", "duas VPCs", "rotas de ida e volta", "sem trânsito"],
         scenario: {
-          situation: "Duas equipes precisam permitir comunicação privada direta entre seus backends e usam faixas de IP distintas.",
+          situation: "Duas equipes querem ligar diretamente só duas VPCs, com faixas de IP distintas, sem um componente central no meio.",
           reason: "Um peering com rotas e regras de segurança adequadas conecta as duas redes sem criar um hub.",
+          clue: "Só duas redes, ligadas diretamente, sem ponto central.",
+          whyNot: {
+            privatelink: "O PrivateLink expõe um serviço por um endpoint, e não liga as duas redes por inteiro.",
+            "transit-gateway": "O Transit Gateway também ligaria as duas VPCs, mas é o ponto central que as equipes querem evitar.",
+          },
         },
         flow: ["VPC A", "Rotas para o peering", "Conexão de peering", "VPC B"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["transit-gateway", "vpc-peering", "privatelink"],
     analogy: {
       comparison: "Em um condomínio, PrivateLink é um guichê que atende um pedido específico. Transit Gateway é um terminal que interliga vários prédios. Peering é uma passarela entre dois prédios.",
       limit: "Chegar a um prédio pela passarela não dá direito de atravessar outra passarela por ele. O acesso pelo terminal depende das rotas autorizadas.",
@@ -197,8 +252,13 @@ export default [
         limits: "Para armazenar respostas da aplicação em cache próximo aos usuários, use uma CDN. O TTL influencia a reação a mudanças de DNS.",
         keywords: ["DNS", "domínio", "alias", "TTL", "failover por DNS"],
         scenario: {
-          situation: "Uma empresa tem duas páginas de status e quer direcionar novas resoluções de nome à página secundária quando a principal falhar.",
-          reason: "Route 53 pode retornar o destino saudável com política de failover e verificação de integridade configuradas.",
+          situation: "Uma empresa quer registrar o nome do site da marca e apontar esse nome para um balanceador de carga na AWS.",
+          reason: "O Route 53 registra domínios e responde às consultas do nome com o destino configurado, como o balanceador.",
+          clue: "Registrar o nome do site e escolher para onde ele aponta.",
+          whyNot: {
+            cloudfront: "O CloudFront entrega conteúdo pelas localizações de borda, mas não registra nomes de domínio.",
+            "global-accelerator": "O Global Accelerator oferece endereços IP fixos para aplicações, mas não registra nomes de domínio.",
+          },
         },
         flow: ["Consulta de domínio", "Route 53 e política DNS", "Resposta com destino"],
       },
@@ -214,8 +274,13 @@ export default [
         limits: "Para acelerar um protocolo de jogo UDP, o serviço é de outra camada. Planeje as políticas de cache para respostas que variam entre usuários.",
         keywords: ["CDN", "borda", "cache HTTP", "origem", "distribuição"],
         scenario: {
-          situation: "Usuários em vários países baixam repetidamente os mesmos vídeos de treinamento.",
+          situation: "Usuários em vários países baixam muitas vezes os mesmos vídeos de treinamento. A equipe quer servir cópias perto deles e aliviar a origem.",
           reason: "CloudFront pode servir conteúdo reutilizável próximo aos usuários, reduzindo latência e solicitações à origem.",
+          clue: "Conteúdo repetido, guardado perto dos usuários.",
+          whyNot: {
+            "route-53": "O Route 53 responde ao nome do site, mas não guarda nem entrega os vídeos.",
+            "global-accelerator": "O Global Accelerator leva as conexões pela rede da AWS, mas não guarda cópias do conteúdo.",
+          },
         },
         flow: ["GET do vídeo", "Cache do CloudFront", "Origem se necessário"],
       },
@@ -233,10 +298,17 @@ export default [
         scenario: {
           situation: "Um jogo multijogador usa UDP e precisa oferecer endereços de entrada estáveis para jogadores em vários países.",
           reason: "Global Accelerator recebe as conexões na borda e usa a rede AWS para chegar aos endpoints regionais definidos.",
+          clue: "Endereços IP fixos na entrada, para tráfego UDP.",
+          whyNot: {
+            "route-53": "O Route 53 responde com o destino do nome, mas não oferece endereços fixos de entrada nem carrega o tráfego do jogo.",
+            cloudfront: "O CloudFront entrega conteúdo web pelas localizações de borda. O cenário pede endereços fixos de entrada para tráfego UDP.",
+          },
         },
         flow: ["Cliente UDP", "IP anycast na borda", "Rede global AWS", "Endpoint regional"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudfront", "global-accelerator", "route-53"],
     analogy: {
       comparison: "Para receber uma encomenda, Route 53 indica o endereço do depósito. CloudFront mantém produtos procurados em centros locais. Global Accelerator oferece pontos de entrada fixos para uma rede de transporte até o depósito.",
       limit: "DNS retorna informações, sem transportar a encomenda. A rota acelerada continua levando ao destino, enquanto o cache pode responder antes de chegar à origem.",
@@ -271,6 +343,10 @@ export default [
         scenario: {
           situation: "Um backend em sub-rede privada precisa baixar atualizações, preservando a configuração sem IP público nas instâncias.",
           reason: "O NAT público encaminha chamadas iniciadas no backend e as respostas. A rota do NAT à internet passa pelo Internet Gateway.",
+          clue: "Saída para a internet sem IP público nas instâncias.",
+          whyNot: {
+            "internet-gateway": "Sozinho, o Internet Gateway só atende recursos com IP público. Instâncias sem IP público precisam de tradução de endereços para sair.",
+          },
         },
         flow: ["Backend privado", "Rota para NAT público", "Internet Gateway", "Repositório"],
       },
@@ -288,10 +364,25 @@ export default [
         scenario: {
           situation: "Um portal público precisa receber requisições HTTPS em seu balanceador.",
           reason: "O Internet Gateway faz parte da rota pública para o balanceador. As instâncias por trás dele podem permanecer privadas.",
+          clue: "Conexões que começam na internet e chegam à VPC.",
+          whyNot: {
+            "nat-gateway": "O NAT Gateway só leva para fora as conexões iniciadas dentro da VPC. Ele não recebe conexões que começam na internet.",
+          },
         },
         flow: ["Cliente na internet", "Internet Gateway", "Balanceador público", "Aplicação privada"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["internet-gateway", "nat-gateway", {
+      id: "ip-de-origem-fixo",
+      answer: "nat-gateway",
+      situation: "Servidores em sub-redes privadas chamam a API de um parceiro, que só aceita um endereço IP de origem fixo.",
+      reason: "O NAT Gateway público usa o próprio IP elástico como origem das chamadas que saem das sub-redes privadas.",
+      clue: "Saída das sub-redes privadas com um único IP de origem.",
+      whyNot: {
+        "internet-gateway": "O Internet Gateway não dá um IP de origem comum às instâncias privadas. Cada uma precisaria de IP público próprio.",
+      },
+    }],
     analogy: {
       comparison: "O Internet Gateway é a ligação da rua do prédio com a avenida. Um NAT público é a central que despacha pedidos de salas internas sob um endereço compartilhado e devolve as respostas à sala que fez o pedido.",
       limit: "A avenida não torna todas as salas públicas. Endereços, rotas e regras de segurança determinam quem pode se comunicar.",
@@ -323,8 +414,12 @@ export default [
         limits: "Um serviço diferente de S3 ou DynamoDB exige outro tipo de acesso. Para acesso direto a partir da rede local, avalie um Interface Endpoint compatível.",
         keywords: ["S3 e DynamoDB", "route table", "prefix list", "sem PrivateLink"],
         scenario: {
-          situation: "Um processamento em EC2 acessa objetos em um bucket na mesma Região sem saída pública.",
+          situation: "Uma rotina em instâncias EC2 lê objetos de um bucket da mesma Região, sem saída pública, e a equipe quer a opção sem custo pelo endpoint.",
           reason: "Um Gateway Endpoint leva as chamadas ao S3 por uma rota das sub-redes envolvidas, sem NAT ou Internet Gateway.",
+          clue: "Acesso privado ao S3 por rota, sem custo pelo endpoint.",
+          whyNot: {
+            "interface-endpoint": "Um interface endpoint também acessa o S3 de forma privada, mas é cobrado por hora e por dados processados.",
+          },
         },
         flow: ["EC2 privada", "Tabela de rotas", "Gateway Endpoint", "Amazon S3"],
       },
@@ -342,10 +437,25 @@ export default [
         scenario: {
           situation: "Aplicações em um centro de dados conectado precisam consultar o Secrets Manager sem sair para a internet.",
           reason: "Um Interface Endpoint oferece IPs privados para o serviço, alcançáveis pela conexão híbrida com rotas e DNS adequados.",
+          clue: "Serviço sem opção de gateway, alcançado por IPs privados.",
+          whyNot: {
+            "gateway-endpoint": "Gateway endpoints existem só para S3 e DynamoDB, e o cenário pede o Secrets Manager.",
+          },
         },
         flow: ["Rede corporativa", "Conexão híbrida", "Interface privada do endpoint", "Secrets Manager"],
       },
     ],
+    // #189 (fatia 2): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["interface-endpoint", "gateway-endpoint", {
+      id: "servico-de-parceiro",
+      answer: "interface-endpoint",
+      situation: "Uma VPC consome um serviço oferecido por outra empresa e quer acessá-lo por endereços IP privados dentro das próprias sub-redes.",
+      reason: "Um interface endpoint cria interfaces de rede com IPs privados na sub-rede e alcança serviços de outras empresas oferecidos pelo PrivateLink.",
+      clue: "IPs privados na sub-rede para o serviço de outra empresa.",
+      whyNot: {
+        "gateway-endpoint": "Gateway endpoints existem só para S3 e DynamoDB e usam rotas, e não IPs na sub-rede.",
+      },
+    }],
     analogy: {
       comparison: "O Gateway Endpoint funciona como uma rota interna sinalizada para dois depósitos conhecidos. O Interface Endpoint oferece um balcão com endereço local para um serviço específico.",
       limit: "A rota interna só vale no contexto da VPC e das tabelas selecionadas. O balcão continua sujeito às regras de rede, identidade e acesso do serviço.",
@@ -380,7 +490,13 @@ export default [
         keywords: ["ameaça", "atividade anômala", "credencial comprometida", "finding"],
         scenario: {
           situation: "Uma conta que normalmente opera em um conjunto restrito de locais passa a apresentar atividade incomum.",
-          reason: "GuardDuty analisa os sinais disponíveis e gera um achado quando o comportamento corresponde a uma ameaça detectada.",
+          reason: "O GuardDuty analisa os registros da conta e gera um achado quando a atividade parece suspeita.",
+          clue: "Atividade suspeita ou incomum nas contas.",
+          whyNot: {
+            inspector: "O Inspector procura falhas de software e exposição de rede, e não atividade incomum na conta.",
+            macie: "O Macie procura dados sensíveis no S3, e não atividade incomum na conta.",
+            "security-hub": "O Security Hub reúne achados, mas a detecção da atividade incomum vem do GuardDuty.",
+          },
         },
         flow: ["Atividade da conta", "Análise do GuardDuty", "Achado de ameaça"],
       },
@@ -398,6 +514,12 @@ export default [
         scenario: {
           situation: "Uma equipe precisa localizar quais imagens de contêiner usam uma dependência afetada por uma falha conhecida.",
           reason: "A verificação de imagens ECR do Inspector identifica pacotes afetados e oferece achados para organizar a correção.",
+          clue: "Software com falha conhecida nas imagens.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita nas contas e cargas, e não pacotes com falhas nas imagens.",
+            macie: "O Macie procura dados pessoais e sensíveis no S3, e não falhas de software.",
+            "security-hub": "O Security Hub reúne achados de vários serviços, mas quem examina as imagens em busca de falhas é o Inspector.",
+          },
         },
         flow: ["Imagem no ECR", "Varredura do Inspector", "Achado de vulnerabilidade"],
       },
@@ -415,6 +537,12 @@ export default [
         scenario: {
           situation: "Uma empresa quer identificar exportações que contêm informações pessoais em seu data lake no S3.",
           reason: "Macie procura padrões de dados sensíveis nos objetos elegíveis e aponta quais achados devem ser revisados.",
+          clue: "Dados pessoais guardados no S3.",
+          whyNot: {
+            guardduty: "O GuardDuty detecta atividade suspeita, e não classifica dados pessoais nos objetos.",
+            inspector: "O Inspector procura falhas de software, e não dados pessoais.",
+            "security-hub": "O Security Hub reúne achados, mas quem procura dados pessoais nos objetos é o Macie.",
+          },
         },
         flow: ["Objetos no S3", "Descoberta do Macie", "Achado de dado sensível"],
       },
@@ -430,12 +558,20 @@ export default [
         limits: "A visão depende da cobertura e das integrações habilitadas. Mantenha ativos os serviços que produzem os sinais necessários.",
         keywords: ["triagem", "correlação", "achados de exposição", "postura"],
         scenario: {
-          situation: "A equipe precisa identificar uma carga vulnerável que também apresenta exposição de rede e outros sinais preocupantes.",
-          reason: "Security Hub correlaciona sinais disponíveis para priorizar a investigação desse recurso com mais contexto.",
+          situation: "A equipe recebe achados de vários serviços de segurança, em formatos diferentes, e quer reuni-los numa visão única para priorizar a investigação.",
+          reason: "O Security Hub reúne e correlaciona os achados de vários serviços de segurança da AWS e de parceiros numa visão única, para priorizar.",
+          clue: "Uma visão única dos achados de vários serviços.",
+          whyNot: {
+            guardduty: "O GuardDuty gera achados de ameaças, mas não é a visão que reúne os achados dos outros serviços.",
+            inspector: "O Inspector gera achados de falhas de software, mas não reúne os achados dos outros serviços.",
+            macie: "O Macie gera achados sobre dados sensíveis, mas não reúne os achados dos outros serviços.",
+          },
         },
         flow: ["Achados dos serviços", "Correlação no Security Hub", "Triagem de riscos"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["inspector", "security-hub", "guardduty", "macie"],
     analogy: {
       comparison: "Em uma inspeção de instalações, GuardDuty observa ocorrências suspeitas, Inspector lista defeitos que exigem reparo, Macie localiza documentos sensíveis e Security Hub reúne sinais para montar a fila de atendimento.",
       limit: "Um achado é evidência para investigar ou corrigir. O tipo de dado examinado e a cobertura dependem do serviço e do que foi habilitado.",
@@ -468,8 +604,12 @@ export default [
         limits: "Para definir regras que leem campos da requisição web, use o WAF no recurso compatível.",
         keywords: ["DDoS", "disponibilidade", "Shield Standard", "Shield Advanced"],
         scenario: {
-          situation: "Um serviço público tem risco elevado de ataques volumétricos e precisa de mais visibilidade dos eventos.",
+          situation: "Um serviço público tem risco elevado de ataques volumétricos de rede e precisa de mais visibilidade dos eventos.",
           reason: "Shield Advanced pode ampliar a proteção de recursos compatíveis e dar visibilidade adicional, conforme a configuração.",
+          clue: "Ataques volumétricos tentam esgotar a rede, abaixo das requisições HTTP.",
+          whyNot: {
+            waf: "O AWS WAF inspeciona requisições HTTP e HTTPS na camada de aplicação. Ataques volumétricos de rede e de transporte são o alvo do AWS Shield.",
+          },
         },
       },
       {
@@ -484,12 +624,27 @@ export default [
         limits: "Proteja também a rede quando o risco envolve ataques abaixo da camada HTTP. Filtragem web complementa correções feitas no código.",
         keywords: ["web ACL", "camada 7", "HTTP", "rate-based rules", "SQL injection"],
         scenario: {
-          situation: "Uma aplicação pública quer barrar padrões conhecidos de injeção em requisições antes de elas chegarem ao backend.",
+          situation: "Uma aplicação pública quer barrar, nas requisições HTTP, padrões conhecidos de injeção antes que cheguem ao backend.",
           reason: "AWS WAF pode inspecionar as requisições e aplicar regras gerenciadas no ponto de entrada compatível.",
+          clue: "Regras sobre o conteúdo das requisições HTTP, como padrões de injeção de SQL.",
+          whyNot: {
+            shield: "O AWS Shield protege o serviço contra ataques de negação de serviço. Ler o conteúdo de cada requisição cabe ao AWS WAF, mesmo para quem assina o Shield Advanced.",
+          },
         },
         flow: ["Requisição HTTP", "Web ACL do WAF", "Requisição permitida segue à aplicação"],
       },
     ],
+    // #189: a terceira situação repete o WAF, agora com limite de taxa por endereço IP.
+    practice: ["waf", "shield", {
+      id: "limite-por-ip",
+      answer: "waf",
+      situation: "Um formulário de login recebe milhares de tentativas por minuto vindas de poucos endereços IP. A equipe quer limitar quantas requisições cada endereço pode enviar em um intervalo de tempo.",
+      reason: "Uma regra baseada em taxa do AWS WAF conta as requisições de cada endereço IP e aplica a ação escolhida quando o limite é ultrapassado.",
+      clue: "Um limite de requisições por endereço IP, definido pela equipe.",
+      whyNot: {
+        shield: "O Shield Standard atua contra ataques comuns de rede e de transporte. O Shield Advanced pode criar regras no WAF durante um ataque detectado, mas o limite por endereço que a equipe define é uma regra baseada em taxa do AWS WAF.",
+      },
+    }],
     analogy: {
       comparison: "Em um estádio, Shield ajuda a manter as vias de acesso operacionais quando há uma multidão tentando interromper a entrada. WAF examina ingressos e aplica regras no portão.",
       limit: "Um pico de requisições HTTP pode exigir as duas proteções. O filtro de ingressos pode limitar a taxa e o Shield Advanced pode atuar por meio dele.",
@@ -522,6 +677,11 @@ export default [
         scenario: {
           situation: "Uma função Lambda precisa consultar apenas uma tabela do DynamoDB.",
           reason: "Uma role de execução permite o acesso à tabela necessária com credenciais temporárias fornecidas à função.",
+          clue: "Permissão de um serviço da AWS para acessar outro recurso.",
+          whyNot: {
+            cognito: "O Cognito autentica usuários de aplicações, e não dá permissão a uma função para acessar a tabela.",
+            "iam-identity-center": "O IAM Identity Center organiza o acesso de pessoas às contas, e não a permissão da função.",
+          },
         },
         flow: ["Função Lambda", "Role de execução", "Credenciais temporárias", "Tabela autorizada"],
       },
@@ -539,6 +699,11 @@ export default [
         scenario: {
           situation: "Uma plataforma de cursos precisa de cadastro para alunos e login para acessar a API de aulas.",
           reason: "Um user pool do Cognito autentica os alunos e emite tokens que a API pode validar.",
+          clue: "Cadastro e login dos usuários de uma aplicação.",
+          whyNot: {
+            iam: "Usuários e roles do IAM dão acesso a recursos da AWS, e não cadastro e login para os alunos da plataforma.",
+            "iam-identity-center": "O IAM Identity Center dá acesso à equipe da própria empresa, e não aos clientes de uma aplicação.",
+          },
         },
         flow: ["Aluno", "User pool do Cognito", "Token", "API autorizada"],
       },
@@ -548,18 +713,25 @@ export default [
           "Pessoas da organização que acessam contas e aplicações autorizadas.",
           "Acesso centralizado a várias contas AWS e a aplicações compatíveis.",
           "Pode usar diretório próprio ou provedor externo. Conjuntos de permissões definem o acesso por conta com sessões temporárias.",
-          "Provisiona roles IAM nas contas vinculadas a atribuições e pode usar AWS Organizations no acesso a várias contas.",
+          "Provisiona roles IAM nas contas vinculadas a atribuições. O acesso a várias contas AWS exige uma instância de organização, habilitada na conta de gerenciamento do AWS Organizations.",
         ],
         when: "Dê a equipes acesso a várias contas AWS conforme função e ambiente, usando um portal central.",
         limits: "Use uma role para permissões de uma carga de trabalho. Para cadastro de clientes de um aplicativo, use Cognito ou outro provedor adequado.",
         keywords: ["workforce", "SSO", "múltiplas contas", "permission set", "federação"],
         scenario: {
-          situation: "Analistas precisam consultar produção e administrar desenvolvimento sem receber chaves permanentes.",
-          reason: "Identity Center atribui conjuntos de permissões diferentes por conta e oferece sessões temporárias.",
+          situation: "Analistas da empresa entram uma vez num portal central para consultar produção e administrar testes em várias contas da organização, sem chaves permanentes.",
+          reason: "O IAM Identity Center dá acesso central às várias contas pelo portal de acesso, com conjuntos de permissões e sessões temporárias.",
+          clue: "Login central da equipe para várias contas.",
+          whyNot: {
+            iam: "Roles do IAM também evitam chaves permanentes, mas o acesso teria de ser configurado conta por conta. O portal único para várias contas é do IAM Identity Center.",
+            cognito: "O Cognito autentica usuários de aplicações, e não a equipe que acessa as contas da AWS.",
+          },
         },
         flow: ["Analista", "Portal de acesso AWS", "Conta e conjunto de permissões", "Sessão na role"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cognito", "iam-identity-center", "iam"],
     analogy: {
       comparison: "Em uma universidade, IAM define quais portas cada crachá pode abrir. Cognito cadastra alunos no portal de matrícula. Identity Center dá aos funcionários um acesso único a sistemas e contas de trabalho.",
       limit: "Uma identidade pode participar de mais de um fluxo. Tokens de aplicação, sessões de funcionário e permissões IAM têm finalidades e durações próprias.",
@@ -591,8 +763,13 @@ export default [
         limits: "Para armazenar e alternar senhas ou tokens de aplicação, use um gerenciador de segredos. Lojas de chaves personalizadas têm restrições adicionais.",
         keywords: ["chave criptográfica", "key policy", "criptografia por envelope", "SSE-KMS"],
         scenario: {
-          situation: "Uma equipe precisa criptografar objetos de um bucket e restringir o uso da chave à equipe de dados.",
+          situation: "Uma equipe quer que o próprio S3 criptografe os objetos de um bucket ao gravá-los, com permissões que limitem o uso da chave à equipe de dados, sem operar equipamento dedicado.",
           reason: "Uma chave KMS gerenciada pelo cliente permite definir permissões de uso e integrá-la ao S3.",
+          clue: "Chave gerenciada, integrada ao S3, com permissões de uso.",
+          whyNot: {
+            cloudhsm: "O CloudHSM exigiria operar um cluster de HSMs dedicados. Mesmo quando o S3 usa uma chave do KMS guardada nesse cluster, a equipe continua operando o equipamento, e o cenário não quer isso.",
+            "secrets-manager": "O Secrets Manager guarda segredos, e não é a chave que cifra os objetos.",
+          },
         },
         flow: ["Gravação no S3", "Solicitação de chave de dados ao KMS", "Objeto criptografado"],
       },
@@ -608,8 +785,13 @@ export default [
         limits: "Para criptografar recursos AWS com gerenciamento operacional mais simples, comece pelo KMS padrão. CloudHSM exige operação planejada do cluster.",
         keywords: ["HSM dedicado", "single-tenant", "cluster", "PKCS #11"],
         scenario: {
-          situation: "Uma instituição precisa levar para a AWS sua aplicação de assinatura que já opera com uma interface PKCS #11.",
-          reason: "CloudHSM fornece o hardware dedicado e a interface criptográfica exigida pelo sistema.",
+          situation: "A política de uma instituição exige que as chaves de assinatura fiquem em equipamento de uso exclusivo dela, sob controle total da equipe. A aplicação deve continuar com a mesma interface padrão de criptografia.",
+          reason: "O CloudHSM entrega módulos de hardware de uso exclusivo do cliente, sob controle total da equipe, com interfaces padrão como PKCS #11.",
+          clue: "Hardware de chaves de uso exclusivo, sob controle total do cliente.",
+          whyNot: {
+            kms: "O KMS também usa hardware validado, mas é um serviço gerenciado que atende muitos clientes, e a aplicação passaria a usar a API do KMS, e não a interface padrão que já usa.",
+            "secrets-manager": "O Secrets Manager guarda e troca segredos, e não oferece hardware de chaves de uso exclusivo.",
+          },
         },
         flow: ["Aplicação de assinatura", "Interface PKCS #11", "HSM executa a assinatura"],
       },
@@ -625,12 +807,19 @@ export default [
         limits: "Para acesso de cargas de trabalho às APIs AWS, prefira credenciais temporárias de IAM roles quando aplicável. Guardar uma senha sem configurar rotação deixa a troca a cargo da equipe.",
         keywords: ["segredo", "senha de banco", "rotação", "versões", "token de API"],
         scenario: {
-          situation: "Um backend usa uma senha de banco que a equipe precisa mudar periodicamente sem colocá-la no código.",
-          reason: "Secrets Manager disponibiliza o segredo pela API e, quando a rotação está configurada, coordena a troca da senha com o destino.",
+          situation: "Um backend usa uma senha de banco que a equipe precisa trocar de tempos em tempos, sem colocá-la no código.",
+          reason: "O Secrets Manager entrega o segredo pela API e pode trocar a senha de forma automática, em conjunto com o banco.",
+          clue: "Guardar a senha fora do código e trocá-la de tempos em tempos.",
+          whyNot: {
+            kms: "O KMS protege chaves de criptografia, mas não guarda nem troca a senha do banco.",
+            cloudhsm: "O CloudHSM guarda chaves em hardware dedicado, e não senhas de banco com troca automática.",
+          },
         },
         flow: ["Aplicação autorizada", "Secrets Manager", "Versão atual do segredo", "Conexão ao banco"],
       },
     ],
+    // #189 (fatia 3): ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudhsm", "secrets-manager", "kms"],
     analogy: {
       comparison: "Em um laboratório, KMS oferece um serviço que usa chaves sob regras. CloudHSM é a máquina criptográfica dedicada do laboratório. Secrets Manager é o cofre de senhas de acesso aos equipamentos.",
       limit: "O cofre pode proteger seu conteúdo com uma chave do KMS. Trocar a senha do equipamento e mudar o material criptográfico são operações independentes.",
@@ -663,8 +852,14 @@ export default [
         limits: "Para atribuir uma alteração administrativa a uma identidade, consulte a trilha de auditoria do CloudTrail.",
         keywords: ["métrica", "alarme", "logs de aplicação", "painel"],
         scenario: {
-          situation: "O time de suporte precisa ser avisado quando a taxa de erros subir no portal.",
+          situation: "O time de suporte precisa ser avisado sempre que a taxa de erros do portal passar de um limite definido pela equipe.",
           reason: "Um alarme do CloudWatch avalia a métrica de erros e pode notificar a equipe no limite definido.",
+          clue: "Uma métrica com alarme num limite definido.",
+          whyNot: {
+            cloudtrail: "O CloudTrail registra quem fez cada chamada, e não avisa sobre a taxa de erros.",
+            config: "O AWS Config avalia o estado dos recursos, e não métricas de erro.",
+            "x-ray": "O X-Ray mostra traços de requisições. Um aviso num limite definido pela equipe é um alarme do CloudWatch.",
+          },
         },
         flow: ["Aplicação gera métrica", "CloudWatch avalia limite", "Alarme notifica o plantão"],
       },
@@ -681,7 +876,13 @@ export default [
         keywords: ["auditoria", "chamada de API", "identidade", "evento de gerenciamento"],
         scenario: {
           situation: "Uma regra de acesso foi alterada e o time precisa identificar qual role fez a alteração.",
-          reason: "O evento de gerenciamento registrado pelo CloudTrail contém dados de identidade e horário da chamada.",
+          reason: "O evento registrado pelo CloudTrail mostra a identidade, o horário e a chamada que alterou a regra.",
+          clue: "O registro de quem fez cada chamada, e quando.",
+          whyNot: {
+            cloudwatch: "O CloudWatch Logs pode receber uma cópia dos eventos, mas o registro original de quem fez a chamada é do CloudTrail.",
+            config: "O AWS Config mostra como a configuração mudou, mas a identidade de quem fez a chamada vem do CloudTrail.",
+            "x-ray": "O X-Ray acompanha requisições da aplicação, e não chamadas de API de gestão.",
+          },
         },
         flow: ["Chamada de API", "Evento do CloudTrail", "Auditoria da identidade"],
       },
@@ -699,6 +900,12 @@ export default [
         scenario: {
           situation: "A equipe de governança precisa localizar volumes EBS sem criptografia nas contas monitoradas.",
           reason: "Uma regra do AWS Config pode avaliar os volumes gravados e mostrar quais estão fora da política.",
+          clue: "Avaliar a configuração dos recursos contra uma regra.",
+          whyNot: {
+            cloudwatch: "O CloudWatch acompanha métricas e logs, e não avalia a configuração dos volumes.",
+            cloudtrail: "O CloudTrail registra chamadas, mas não avalia se cada volume está conforme a regra.",
+            "x-ray": "O X-Ray acompanha requisições, e não a configuração dos recursos.",
+          },
         },
         flow: ["Configuração do volume", "Registro do AWS Config", "Avaliação da regra", "Resultado de conformidade"],
       },
@@ -708,18 +915,26 @@ export default [
           "Por quais componentes passou esta requisição e onde ela ficou lenta?",
           "Traces e segmentos de componentes instrumentados, com amostragem conforme a configuração.",
           "Rastreamento distribuído, visão de dependências e tempos por componente.",
-          "A cobertura depende da instrumentação. Os SDKs próprios e o daemon estão em manutenção. AWS recomenda OpenTelemetry para novas instrumentações.",
+          "A cobertura depende da instrumentação. Desde 25/02/2026, os SDKs do X-Ray e o daemon só recebem correções de segurança. A AWS recomenda migrar para OpenTelemetry.",
         ],
         when: "Investigue gargalos ou erros que só aparecem ao seguir o caminho de uma requisição em vários componentes.",
         limits: "Para monitorar uma tendência agregada, combine os traces com métricas. Para atribuição de mudanças administrativas, consulte CloudTrail.",
         keywords: ["trace", "segmento", "latência por dependência", "OpenTelemetry"],
         scenario: {
-          situation: "Poucas requisições do checkout estão lentas e a média geral esconde o problema.",
-          reason: "Um trace amostrado e instrumentado permite ver que chamadas ao serviço de estoque concentram a latência.",
+          situation: "Poucas requisições do checkout estão lentas, e a média geral esconde o problema. O time precisa descobrir em qual serviço chamado pelo checkout essas requisições perdem tempo.",
+          reason: "Os traços das requisições amostradas mostram que as chamadas ao serviço de estoque concentram a lentidão.",
+          clue: "Seguir requisições individuais para achar o trecho lento.",
+          whyNot: {
+            cloudwatch: "Os percentis do CloudWatch, como o p95, mostram que há requisições lentas, mas não em qual serviço cada uma perde tempo. Isso vem dos traços do X-Ray.",
+            cloudtrail: "O CloudTrail registra chamadas de API, e não o tempo de cada requisição da aplicação.",
+            config: "O AWS Config registra o estado dos recursos, e não o desempenho das requisições.",
+          },
         },
         flow: ["Requisição de checkout", "Serviços instrumentados", "Trace no X-Ray", "Identificação do gargalo"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["cloudtrail", "x-ray", "cloudwatch", "config"],
     analogy: {
       comparison: "Em um hospital, CloudWatch acompanha os sinais vitais da operação, CloudTrail registra quem autorizou cada procedimento, Config mantém o histórico das condições de cada sala e X-Ray reconstitui o caminho percorrido por um paciente.",
       limit: "Os registros podem se complementar na mesma investigação. Cada fonte depende da coleta e do período configurados.",

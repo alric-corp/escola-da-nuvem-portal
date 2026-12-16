@@ -43,7 +43,8 @@ const table = (page) => page.getByRole("table", { name: "Características dos pa
 const selected = (page) => page.locator("[data-aws-compare-participant]:checked")
   .evaluateAll((checkboxes) => checkboxes.map((item) => item.dataset.awsCompareParticipant));
 const breadcrumb = (page) => page.getByRole("navigation", { name: "Caminho na Biblioteca AWS" });
-const studyNav = (page) => page.getByRole("navigation", { name: "Áreas do Cloud Practitioner" });
+// #164 fatia 2: as áreas da Biblioteca ficam só no menu contextual da barra lateral (gaveta no celular).
+const studyNav = (page) => page.locator(".sidebar").getByRole("navigation", { name: "Biblioteca AWS" });
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const libraryUrl = (route) => origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: route });
 const practiceUrl = (exam) => origin + prefix + "?" + new URLSearchParams({ demo: "1", simulados: practiceExamPath(exam) });
@@ -290,10 +291,10 @@ test("Tabelas e fluxos com quatro participantes são legíveis a 320 px e 200%, 
   assert.equal(libraryPath(page), "clf-c02/fundamentos/elasticidade-e-resiliencia");
   await page.getByRole("region", { name: "Comparações relacionadas" }).getByRole("link", { name: "Scale up × Scale out" }).waitFor();
   assert.ok(await fits(page));
-  const areas = studyNav(page).getByText("Áreas", { exact: true });
+  // No celular, as áreas não ocupam a página: ficam na gaveta aberta pelo botão "Menu da Biblioteca" da barra inferior.
   assert.equal(await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).count(), 0);
-  await areas.press("Enter");
-  await studyNav(page).getByRole("link", { name: "Comparador", exact: true }).press("Enter");
+  await page.locator("#library-menu-toggle").press("Enter");
+  await page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Comparador", exact: true }).press("Enter");
   await waitForCatalog(page);
   assert.ok(await fits(page));
 });
@@ -486,3 +487,202 @@ for (const profile of transferProfiles) {
     assert.equal(libraryPath(page), "clf-c02/fundamentos/estrategias-de-migracao");
   });
 }
+
+const s3Foundation = "clf-c02/fundamentos/classes-do-s3";
+const s3Comparison = getComparison("classes-do-s3");
+
+test("S3 · teclado percorre leitura, arquivo opcional, restauração e a regra por idade", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl(s3Foundation));
+  const access = page.getByRole("radio", { name: "Abrir na hora" });
+  await access.waitFor();
+  assert.ok(await access.isChecked());
+  assert.equal(await page.locator(".s3-branches:visible dd").count(), 5);
+  assert.match(await page.locator(".s3-branches:visible").innerText(), /Glacier Instant Retrieval/);
+  async function advance(controlled) {
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator("input:focus:checked").getAttribute("aria-controls"), controlled);
+    assert.ok(await page.locator("#" + controlled).isVisible());
+    assert.ok(await page.locator("label:has(input:focus-visible)").evaluate((node) =>
+      getComputedStyle(node).outlineStyle !== "none"));
+  }
+  await access.focus();
+  await advance("s3-access-1");
+  assert.equal(await page.locator(".s3-branches:visible dd").count(), 1);
+  const automatic = page.locator("#s3-access-1");
+  assert.match(await automatic.innerText(), /90 dias.*imediato/);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  assert.match(await automatic.innerText(), /180 dias.*restauração/s);
+  assert.match(await automatic.innerText(), /não há cópia temporária/);
+  await page.keyboard.press("Shift+Tab");
+  await advance("s3-access-2");
+  assert.equal(await page.locator(".s3-branches:visible dd").count(), 2);
+  assert.doesNotMatch(await page.locator(".s3-branches:visible").innerText(), /Instant Retrieval/);
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator("input:focus").getAttribute("aria-controls"), "s3-restore-0");
+  for (const index of [1, 2, 3]) await advance("s3-restore-" + index);
+  assert.match(await page.locator("#s3-restore-3").innerText(), /temporária.*original continua/);
+  await page.locator("#s3-access-2 summary").press("Enter");
+  assert.deepEqual(await page.locator("#s3-access-2 tbody tr:first-child td").allInnerTexts(),
+    ["1 a 5 minutos", "Indisponível"]);
+  await page.getByRole("radio", { name: "Envio", exact: true }).focus();
+  await advance("s3-lifecycle-1");
+  await advance("s3-lifecycle-2");
+  assert.deepEqual(await page.locator(".s3-lane:visible strong").allTextContents(), ["S3 Standard-IA", "Acesso frequente"]);
+  await advance("s3-lifecycle-3");
+  assert.deepEqual(await page.locator(".s3-lane:visible strong").allTextContents(), ["Expiração", "Acesso raro"]);
+  assert.equal(await page.locator('[data-study-reading="studied"]').getAttribute("aria-pressed"), "false");
+  assert.ok(await fits(page));
+});
+
+test("S3 · o mesmo status está acessível antes de confirmar, após o retorno e ao mudar de escolha", async (t) => {
+  const page = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark" });
+  await page.goto(libraryUrl(s3Foundation));
+  const first = page.locator(".s3-case").first();
+  const button = first.getByRole("button");
+  await button.waitFor();
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument");
+  const selector = ".s3-case [role=status]";
+  async function status() {
+    const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { nodes: [region] } = await session.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+    assert.equal(region.ignored, false);
+    assert.equal(region.role.value, "status");
+    assert.equal(region.properties.find((p) => p.name === "live")?.value.value, "polite");
+    return region.backendDOMNodeId;
+  }
+  const initial = await status();
+  for (const key of ["standard", "ia"]) {
+    await first.locator(`input[value="${key}"]`).press("Space");
+    assert.equal(await first.locator("[role=status]").textContent(), "");
+    assert.equal(await status(), initial);
+    await page.keyboard.press("Tab");
+    assert.ok(await button.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    assert.ok(await button.evaluate((el) => el === document.activeElement));
+    assert.equal(await status(), initial);
+    assert.equal(await first.locator("[role=status]").getAttribute("data-result"), key === "standard" ? "correct" : "incorrect");
+  }
+});
+
+test("S3 · toque nas oito decisões só dá feedback após verificar e limpa o resultado ao mudar a escolha", async (t) => {
+  const page = await open(t, { width: 390, height: 844, colorScheme: "dark", hasTouch: true });
+  await page.goto(libraryUrl(s3Foundation));
+  const first = page.locator(".s3-case").first();
+  await first.getByRole("button").tap();
+  assert.equal(await first.locator("[role=status]").innerText(), "Escolha uma classe antes de verificar.");
+  await first.locator('label:has([value="ia"])').tap();
+  assert.equal(await first.locator("[role=status]").textContent(), "");
+  await first.getByRole("button").tap();
+  assert.match(await first.locator("[role=status]").innerText(), /Ainda não.*Sua escolha, S3 Standard-IA/s);
+  for (const [i, key] of ["standard", "auto", "one", "ia", "express", "instant", "flexible", "deep"].entries()) {
+    const scenario = page.locator(".s3-case").nth(i);
+    if (i) await scenario.locator("summary").tap();
+    const feedback = scenario.locator("[role=status]");
+    if (key === "express") {
+      await scenario.locator('label:has([value="one"])').tap();
+      assert.equal(await feedback.textContent(), "");
+      await scenario.getByRole("button").tap();
+      assert.equal(await feedback.getAttribute("data-result"), "incorrect");
+      assert.match(await feedback.innerText(), /One Zone-IA.*escolhe a Região.*sem garantir que seja a mesma das instâncias EC2/s);
+    }
+    await scenario.locator(`label:has([value="${key}"])`).tap();
+    assert.equal(await feedback.textContent(), "");
+    await scenario.getByRole("button").tap();
+    assert.equal(await feedback.getAttribute("data-result"), "correct");
+    assert.equal(await feedback.locator("li").count(), 2);
+  }
+  assert.equal(await page.locator('[data-study-reading="studied"]').getAttribute("aria-pressed"), "false");
+  assert.ok(await fits(page));
+});
+
+// Range distingue uma palavra partida de uma frase que ocupou mais de uma linha.
+async function s3Readable(page) {
+  assert.ok(await fits(page));
+  const split = await page.locator("article.aws-library-detail").evaluate((root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const words = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const head = node.parentElement.closest("thead");
+      if (head && head.clientWidth <= 1) continue;
+      for (const match of node.data.matchAll(/[\p{L}\p{M}]+/gu)) {
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+        if (new Set(lines.map((rect) => Math.round(rect.top))).size > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  assert.deepEqual(split, []);
+}
+
+test("S3 · 320 px a 200%, movimento reduzido, vínculos e Comparador em Claro e Escuro", async (t) => {
+  const page = await open(t, { width: 320, height: 844, zoom: 2, hasTouch: true, colorScheme: "dark" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(libraryUrl(s3Foundation));
+  await page.locator(".s3-branches").first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), "32px");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await s3Readable(page);
+  await page.getByRole("radio", { name: "O uso varia", exact: true }).tap();
+  await page.locator("#s3-access-1 summary").tap();
+  await s3Readable(page);
+  await page.getByRole("radio", { name: "Posso esperar", exact: true }).tap();
+  await page.getByRole("radio", { name: "Leitura", exact: true }).tap();
+  await page.locator("#s3-access-2 summary").tap();
+  await page.getByText("Ver as oito classes juntas").tap();
+  assert.equal(await page.locator(".s3-lab > details tbody tr:visible").count(), 8);
+  await page.getByRole("radio", { name: "Leitura no dia 46", exact: true }).tap();
+  assert.ok(await page.locator("#s3-restore-3").isVisible());
+  assert.equal(await page.locator(".s3-rail:visible").count(), 2);
+  assert.equal(await page.locator(".s3-rail:visible").evaluateAll((rails) =>
+    rails.every((rail) => getComputedStyle(rail, "::after").transitionDuration === "0s"
+      && rail.scrollWidth === rail.clientWidth)), true);
+  const rules = page.getByText("Quais regras posso usar?", { exact: true });
+  await rules.tap();
+  const explanation = await rules.locator("..").innerText();
+  assert.match(explanation, /Standard-IA ou One Zone-IA.*zero dias/);
+  assert.match(explanation, /cobrança mínima.*30 dias/);
+  await s3Readable(page);
+  for (const target of ["clf-c02/flashcards/relacionados/f:classes-do-s3", "clf-c02/desafios/clf-armazenamento-custos"]) {
+    await page.locator(`main [data-aws-library-path="${target}"]:visible`).first().tap();
+    assert.equal(libraryPath(page), target);
+    await page.goBack();
+    await page.locator(".s3-lab").first().waitFor();
+  }
+  await page.locator('article a[data-aws-library-path*="comparador/classes-do-s3"]').first().tap();
+  await comparisonHeading(page, s3Comparison).waitFor();
+  assert.deepEqual(await selected(page), s3Comparison.initial);
+  for (const index of s3Comparison.dimensions.keys()) {
+    await page.locator(`[data-dimension-choice="${index}"]`).tap();
+    assert.deepEqual(await table(page).locator("tbody tr:visible").evaluateAll((rows) =>
+      rows.map((row) => row.dataset.dimension)), [String(index)]);
+  }
+  await page.locator('[data-dimension-choice="all"]').tap();
+  assert.equal(await table(page).locator("tbody tr:visible").count(), 8);
+  await s3Readable(page);
+  await page.getByLabel("Aparência").selectOption("light");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  await s3Readable(page);
+  await page.locator(".aws-compare-participant a").first().tap();
+  await page.locator(".s3-lab").first().waitFor();
+  assert.equal(libraryPath(page), s3Foundation);
+});
+
+test("S3 · a matriz com quatro participantes acompanha a largura disponível em desktop com texto a 200%", async (t) => {
+  const page = await open(t, { width: 1440, zoom: 2 });
+  const ids = s3Comparison.participants.map(({ id }) => id).filter((id) => !s3Comparison.initial.includes(id));
+  await page.goto(libraryUrl(comparisonPath(s3Comparison, ids)));
+  await comparisonHeading(page, s3Comparison).waitFor();
+  assert.deepEqual(await selected(page), ids);
+  assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), "32px");
+  assert.equal(await table(page).locator("tbody td:visible").count(), 32);
+  assert.ok(await table(page).locator(".aws-library-table-mobile-label").first().isVisible());
+  await s3Readable(page);
+});

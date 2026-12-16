@@ -36,7 +36,21 @@ def decode(item):
 
 
 def public(record):
-    return {key: record[key] for key in ("kind", "id", "version", "updatedAt", "data")}
+    result = {key: record[key] for key in ("kind", "id", "version", "updatedAt", "data")}
+    if result["kind"] == "adaptive-attempt":
+        # The private fingerprint is derived from the answer key.
+        result["data"] = {key: value for key, value in record["data"].items() if key != "_gradingFingerprint"}
+    return result
+
+
+def adaptive_generation(control):
+    generation = control.get("adaptiveStartGeneration")
+    return generation if integer(generation, 1) else None
+
+
+def admit_adaptive_start(control, expected):
+    if control.get("adaptiveStartEnabled") is not True or adaptive_generation(control) != expected:
+        raise LearningError(409, "adaptive_start_suspended")
 
 
 class LearningStore:
@@ -52,15 +66,28 @@ class LearningStore:
         result = self.client.get_item(TableName=self.table, Key=encode(self._key(sk)), ConsistentRead=True)
         return decode(result["Item"]) if "Item" in result else None
 
-    def write_generation(self):
+    def _control(self):
         result = self.client.get_item(
             TableName=self.table, Key=encode(WRITE_CONTROL_KEY), ConsistentRead=True,
         )
-        control = decode(result.get("Item", {}))
-        generation = control.get("generation")
-        if control.get("enabled") is not True or not integer(generation, 1):
+        return decode(result.get("Item", {}))
+
+    def write_control(self):
+        control = self._control()
+        if control.get("enabled") is not True or not integer(control.get("generation"), 1):
             raise LearningError(503, "learning_writes_paused")
-        return generation
+        return control
+
+    def adaptive_capabilities(self):
+        control = self._control()
+        generation = adaptive_generation(control)
+        return {
+            "canStart": (
+                control.get("enabled") is True and integer(control.get("generation"), 1)
+                and control.get("adaptiveStartEnabled") is True and generation is not None
+            ),
+            "startGeneration": generation,
+        }
 
     def read(self, kind, record_id):
         record = self._get(f"{kind}#{record_id}")
@@ -92,8 +119,9 @@ class LearningStore:
             raise LearningError(409, "operation_id_reused")
         return item["ack"]
 
-    def mutate(self, command, clock, generation):
+    def mutate(self, command, clock, control):
         kind, record_id, action = (command[key] for key in ("kind", "id", "action"))
+        generation = control["generation"]
         operation_id = command["operationId"]
         operation_sk = f"op#{operation_id}"
         record_sk = f"{kind}#{record_id}"
@@ -101,11 +129,14 @@ class LearningStore:
         replay = self._receipt(operation_sk, digest)
         if replay is not None:
             return replay
+        data = command["data"]
+        starting_adaptive = kind == "adaptive-attempt" and action == "create"
+        if starting_adaptive:
+            admit_adaptive_start(control, data["expectedStartGeneration"])
 
         current = self._get(record_sk)
         now = clock()
         version = current["version"] if current else 0
-        data = command["data"]
         if current and action == "import":
             # Re-run the same conversion at the record's write time so that an imported
             # active attempt does not turn into a divergent history as time passes.
@@ -175,6 +206,13 @@ class LearningStore:
             "ExpressionAttributeNames": {"#enabled": "enabled", "#generation": "generation"},
             "ExpressionAttributeValues": encode({":enabled": True, ":generation": generation}),
         }}
+        if starting_adaptive:
+            check = control_check["ConditionCheck"]
+            check["ConditionExpression"] += " AND #adaptiveEnabled = :enabled AND #adaptiveGeneration = :start"
+            check["ExpressionAttributeNames"].update(
+                {"#adaptiveEnabled": "adaptiveStartEnabled", "#adaptiveGeneration": "adaptiveStartGeneration"},
+            )
+            check["ExpressionAttributeValues"].update(encode({":start": data["expectedStartGeneration"]}))
         try:
             self.client.transact_write_items(TransactItems=[record_write, {"Put": {
                 "TableName": self.table,
@@ -184,11 +222,14 @@ class LearningStore:
         except ClientError as error:
             if error.response["Error"]["Code"] not in ("TransactionCanceledException", "TransactionConflictException"):
                 raise
-            if self.write_generation() != generation:
+            latest_control = self.write_control()
+            if latest_control["generation"] != generation:
                 raise LearningError(503, "learning_writes_paused") from None
             replay = self._receipt(operation_sk, digest)
             if replay is not None:
                 return replay
+            if starting_adaptive:
+                admit_adaptive_start(latest_control, data["expectedStartGeneration"])
             latest = self._get(record_sk)
             latest_version = latest["version"] if latest else 0
             if latest_version != version:

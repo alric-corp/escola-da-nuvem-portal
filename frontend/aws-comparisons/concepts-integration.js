@@ -26,8 +26,16 @@ export default [
         limits: "Se cada consumidor precisa absorver picos no próprio ritmo, envie uma cópia para uma fila SQS por consumidor. Para acompanhar etapas dependentes, use um workflow.",
         keywords: ["tópico", "pub/sub", "fan-out", "assinantes", "notificação push"],
         scenario: {
-          situation: "Ao registrar uma devolução, atendimento e estoque precisam receber a mesma atualização e agir independentemente.",
+          situation: "Ao registrar uma devolução, atendimento e estoque precisam receber a mesma atualização, e cada equipe deve agir sem esperar a outra.",
           reason: "Um tópico SNS encaminha cópias às duas filas inscritas. Cada equipe processa sua fila sem bloquear a outra.",
+          clue: "A mesma mensagem para vários assinantes ao mesmo tempo.",
+          alsoValid: {
+            eventbridge: "Uma regra do EventBridge também pode entregar o mesmo evento a vários destinos. Para só distribuir a mesma mensagem a assinantes, o tópico do SNS é o caminho direto.",
+          },
+          whyNot: {
+            sqs: "Uma fila do SQS entrega cada mensagem a um consumidor. Para as duas equipes receberem a mesma atualização, é preciso distribuir para duas filas.",
+            "step-functions": "O Step Functions coordena etapas de um processo, e não distribui a mesma mensagem a vários assinantes.",
+          },
         },
         flow: ["Publicador", "Tópico SNS", "Filas de atendimento e estoque (uma cópia para cada)"],
       },
@@ -49,6 +57,12 @@ export default [
         scenario: {
           situation: "Uma escola recebe muitos trabalhos em poucos minutos. A geração de recibos pode acontecer depois.",
           reason: "A aplicação coloca cada recibo na fila SQS e responde ao aluno. Os consumidores processam a fila conforme a própria capacidade.",
+          clue: "Guardar o trabalho para processar depois, no ritmo do consumidor.",
+          whyNot: {
+            sns: "O SNS envia cada mensagem aos assinantes e tenta de novo se a entrega falhar, mas não guarda o trabalho pendente para o consumidor buscar no próprio ritmo. Isso é papel da fila do SQS.",
+            eventbridge: "O EventBridge roteia eventos para destinos, mas não é a fila que guarda o trabalho até o consumidor pegar.",
+            "step-functions": "O Step Functions coordena um fluxo de etapas, e não acomoda um pico de trabalhos numa fila.",
+          },
         },
         flow: ["Portal envia pedido", "Fila SQS", "Consumidor gera recibo", "Consumidor remove a mensagem"],
       },
@@ -68,8 +82,16 @@ export default [
         limits: "Para manter um volume de pendências até os consumidores poderem processá-las, encaminhe os eventos apropriados a uma fila. Para controlar a sequência de um processo, inicie um workflow.",
         keywords: ["barramento", "event bus", "event pattern", "regras", "destinos", "replay"],
         scenario: {
-          situation: "Uma locadora quer encaminhar eventos de veículos devolvidos para destinos diferentes conforme a unidade e o estado do contrato.",
-          reason: "Regras no EventBridge combinam o conteúdo de cada evento e encaminham a ocorrência ao destino apropriado.",
+          situation: "Uma locadora recebe um aviso a cada veículo devolvido. O destino de cada aviso depende de campos dele, como a unidade e o estado do contrato, e a equipe não quer escrever código só para decidir para onde enviar.",
+          reason: "Regras do EventBridge comparam o conteúdo de cada evento e o entregam ao destino certo.",
+          clue: "Escolher o destino pelo conteúdo de cada evento, por regras.",
+          alsoValid: {
+            sns: "O SNS também atende, com uma política de filtro em cada assinatura sobre os atributos ou o corpo da mensagem.",
+          },
+          whyNot: {
+            sqs: "Uma fila do SQS guarda mensagens para um consumidor, e não escolhe destinos pelo conteúdo.",
+            "step-functions": "O Step Functions coordena etapas de um processo, e não roteia cada evento por regras.",
+          },
         },
         flow: ["Evento VeículoDevolvido", "Barramento EventBridge", "Regras por unidade e contrato", "Destinos correspondentes"],
       },
@@ -89,12 +111,20 @@ export default [
         limits: "Um único aviso para vários destinatários ou um buffer de tarefas independentes costuma exigir apenas um tópico ou uma fila.",
         keywords: ["workflow", "máquina de estados", "ramificação", "decisão", "etapa", "retry"],
         scenario: {
-          situation: "A análise de uma solicitação de bolsa consulta a documentação e abre revisão humana somente quando há divergência.",
+          situation: "A análise de um pedido de bolsa confere os documentos e abre revisão humana só quando há divergência.",
           reason: "Step Functions coloca a validação antes da decisão e define como o processo continua quando a revisão termina.",
+          clue: "Um processo em etapas, com decisão e revisão humana.",
+          whyNot: {
+            sns: "O SNS distribui mensagens, mas não coordena etapas nem espera a revisão humana.",
+            sqs: "O SQS guarda mensagens, mas não define a ordem das etapas nem a decisão.",
+            eventbridge: "O EventBridge roteia eventos, mas não acompanha o estado de um processo com várias etapas.",
+          },
         },
         flow: ["Pedido inicia workflow", "Validação de documentos", "Decisão sobre divergência", "Revisão ou conclusão"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["eventbridge", "step-functions", "sns", "sqs"],
     analogy: {
       comparison: "Em uma feira, o SNS é o grupo de avisos que envia uma cópia a cada inscrito. O SQS é a bandeja de comandas que a cozinha esvazia no seu ritmo. O EventBridge é a triagem que lê a comanda e a encaminha conforme regras. Step Functions é o roteiro de um pedido especial, com validação, aprovação condicional e entrega.",
       limit: "As pessoas interpretam recados e improvisam. Na AWS, tipos de assinatura, ordem de entrega, persistência e repetição dependem do produto e da configuração.",
@@ -134,6 +164,11 @@ export default [
         scenario: {
           situation: "Um museu tem descrições acessíveis em português e quer oferecer a opção de ouvir cada uma.",
           reason: "Polly transforma o texto aprovado em narração, com uma voz compatível com português do Brasil.",
+          clue: "Transformar texto em fala.",
+          whyNot: {
+            transcribe: "O Transcribe faz o caminho inverso: transforma fala em texto.",
+            translate: "O Translate traduz texto entre idiomas, e não gera áudio.",
+          },
         },
         flow: ["Descrição escrita", "Polly sintetiza a voz", "Visitante ouve a narração"],
       },
@@ -152,8 +187,13 @@ export default [
         limits: "A transcrição conserva o idioma da fala. Tradução e revisão editorial são etapas separadas.",
         keywords: ["speech-to-text", "ASR", "legenda", "transcrição", "marcas de tempo"],
         scenario: {
-          situation: "Uma cooperativa grava treinamentos e precisa disponibilizar legendas no idioma original.",
+          situation: "Uma cooperativa grava treinamentos e precisa gerar legendas no idioma original a partir do áudio.",
           reason: "Transcribe reconhece a fala da gravação e produz texto temporizado para revisão pela equipe.",
+          clue: "Transformar fala gravada em texto.",
+          whyNot: {
+            polly: "O Polly gera fala a partir de texto, e não legendas a partir do áudio.",
+            translate: "O Translate traduz texto pronto, e aqui o texto ainda não existe.",
+          },
         },
         flow: ["Gravação do treinamento", "Transcribe reconhece a fala", "Legenda para revisão"],
       },
@@ -172,12 +212,19 @@ export default [
         limits: "O serviço recebe texto. Conteúdo falado exige transcrição antes, enquanto a narração do resultado exige uma etapa de síntese.",
         keywords: ["localização", "tradução automática", "idioma de destino", "texto para texto", "terminologia"],
         scenario: {
-          situation: "Um portal tem sua central de ajuda em espanhol e quer disponibilizar artigos em português.",
+          situation: "Um portal tem a central de ajuda em espanhol e quer oferecer os mesmos artigos em português.",
           reason: "Translate produz uma versão escrita em português para a equipe validar antes da publicação.",
+          clue: "Passar texto de um idioma para outro.",
+          whyNot: {
+            polly: "O Polly gera áudio a partir de texto, e não traduz.",
+            transcribe: "O Transcribe transforma fala em texto, e os artigos já estão escritos.",
+          },
         },
         flow: ["Artigo em espanhol", "Translate converte o idioma", "Artigo em português para revisão"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["transcribe", "translate", "polly"],
     analogy: {
       comparison: "Em uma rádio, Polly faz o papel de locutor que lê um roteiro. Transcribe é quem registra o que foi falado. Translate é quem adapta o roteiro escrito para outro idioma.",
       limit: "A tecnologia pode errar nomes, sotaques ou expressões. Uma tarefa que muda tanto o formato quanto o idioma pode combinar os três serviços e ainda precisar de revisão humana.",
@@ -219,6 +266,11 @@ export default [
         scenario: {
           situation: "Um laboratório precisa instalar módulos específicos do sistema operacional em uma ferramenta de simulação própria.",
           reason: "IaaS oferece controle sobre a máquina virtual para a equipe configurar o sistema e manter seus componentes.",
+          clue: "Controle do sistema operacional.",
+          whyNot: {
+            paas: "No PaaS, o provedor cuida do sistema operacional, e a equipe só entrega a aplicação.",
+            saas: "No SaaS, a aplicação vem pronta, sem acesso ao sistema operacional.",
+          },
         },
         flow: ["Infraestrutura virtual", "Equipe configura o sistema", "Equipe instala e opera a aplicação"],
       },
@@ -239,6 +291,11 @@ export default [
         scenario: {
           situation: "Uma clínica criou um formulário web em Python e quer implantar novas versões sem montar manualmente o ambiente web.",
           reason: "PaaS fornece uma plataforma compatível, deixando lógica, dependências e configuração do formulário com a clínica.",
+          clue: "Entregar o código e receber a plataforma pronta.",
+          whyNot: {
+            iaas: "No IaaS, a equipe montaria e manteria o ambiente web, o que a clínica quer evitar.",
+            saas: "No SaaS, a aplicação já vem pronta, e aqui o formulário é próprio da clínica.",
+          },
         },
         flow: ["Equipe envia o código", "Plataforma implanta", "Aplicação atende os usuários"],
       },
@@ -259,10 +316,17 @@ export default [
         scenario: {
           situation: "Uma associação precisa registrar atendimentos e acompanhar o prazo das solicitações com um fluxo padrão.",
           reason: "Um SaaS de chamados entrega a aplicação completa. A equipe configura papéis e regras disponíveis.",
+          clue: "Usar uma aplicação pronta, só configurando.",
+          whyNot: {
+            iaas: "No IaaS, a associação teria de instalar e manter a aplicação nas próprias máquinas virtuais.",
+            paas: "No PaaS, a associação teria de desenvolver a própria aplicação.",
+          },
         },
         flow: ["Fornecedor opera o produto", "Equipe configura acessos", "Usuários usam o software"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["paas", "saas", "iaas"],
     analogy: {
       comparison: "Num estúdio, IaaS é alugar o espaço e montar sua estação. PaaS é reservar uma estação equipada e levar seu projeto. SaaS é usar um serviço de edição pronto e escolher os ajustes oferecidos.",
       limit: "O modelo descreve a divisão típica do trabalho. A responsabilidade por dados, permissões, ajustes e atualizações depende da oferta contratada.",
@@ -328,7 +392,7 @@ export default [
         values: [
           "Como restaurar a carga ou redirecionar o atendimento quando o ambiente principal é afetado?",
           "A retomada segue o RTO. O ponto aceitável de restauração dos dados segue o RPO.",
-          "Usar backup e restauração, ambiente mínimo, espera aquecida ou múltiplos locais ativos, conforme os objetivos.",
+          "Usar uma estratégia definida, como backup e restauração, pilot light, warm standby ou multi-site active/active, conforme os objetivos.",
           "Ensaiar a recuperação, medir tempo e verificar a idade e a consistência dos dados restaurados.",
         ],
         when: "Prepare a retomada para incidentes de grande impacto, como perda regional, corrupção de dados ou comprometimento do ambiente.",
@@ -348,7 +412,7 @@ export default [
     sources: [
       ["Objetivos de disponibilidade e recuperação", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html"],
       ["Tolerância e isolamento de falhas", "https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/fault-tolerance-and-fault-isolation.html"],
-      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html"],
+      ["Planejamento de recuperação de desastres", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"],
     ],
   },
   {
@@ -364,6 +428,7 @@ export default [
       {
         id: "escalabilidade",
         label: "Escalabilidade",
+        practiceLabel: "Escala\u00adbilidade",
         ref: ["fundamental", "elasticidade-e-resiliencia"],
         values: [
           "O volume de trabalho que o sistema consegue suportar quando se acrescenta capacidade.",
@@ -377,6 +442,11 @@ export default [
         scenario: {
           situation: "Uma plataforma passará de cinco para quinze escolas no semestre e prevê uma carga sustentada maior.",
           reason: "A equipe testa se adicionar instâncias mantém o tempo de resposta dentro do objetivo com o novo volume.",
+          clue: "Crescimento sustentado da carga.",
+          whyNot: {
+            elasticidade: "Elasticidade é ajustar a capacidade para cima e para baixo conforme a demanda varia. Aqui a carga cresce e fica maior.",
+            agilidade: "Agilidade é a rapidez para experimentar e entregar, e não a capacidade para mais carga.",
+          },
         },
       },
       {
@@ -394,7 +464,12 @@ export default [
         keywords: ["pico", "scale in", "capacidade ociosa", "ajuste à demanda", "Auto Scaling"],
         scenario: {
           situation: "O portal de matrícula fica movimentado na abertura das inscrições e volta ao volume normal no mesmo dia.",
-          reason: "Uma política baseada em uma métrica representativa expande a camada web e libera instâncias quando o tráfego diminui.",
+          reason: "Uma política de escala automática aumenta a camada web no pico e libera instâncias quando o tráfego cai.",
+          clue: "Capacidade que sobe e desce com a demanda.",
+          whyNot: {
+            escalabilidade: "Ser escalável é suportar mais carga ao crescer. Aqui o pico passa no mesmo dia, e a capacidade precisa voltar.",
+            agilidade: "Agilidade é a rapidez para experimentar, e não o ajuste da capacidade ao pico.",
+          },
         },
         flow: ["Métrica sinaliza pico", "Capacidade aumenta", "Demanda volta ao normal", "Capacidade excedente é liberada"],
       },
@@ -412,11 +487,18 @@ export default [
         limits: "Obter infraestrutura rapidamente ajuda na entrega. Testes, revisão e controles continuam necessários para publicar com segurança.",
         keywords: ["experimentação", "provisionamento rápido", "tempo de entrega", "ambiente temporário"],
         scenario: {
-          situation: "Uma biblioteca quer testar um catálogo novo esta semana, sem esperar a compra de equipamentos.",
+          situation: "Uma biblioteca quer testar um catálogo novo esta semana, sem esperar a compra de servidores.",
           reason: "A equipe cria um ambiente isolado por template, valida o catálogo com usuários e desmonta o teste quando termina.",
+          clue: "Experimentar rápido, sem esperar compras.",
+          whyNot: {
+            escalabilidade: "Ser escalável trata de carga maior, e o cenário pede rapidez para testar.",
+            elasticidade: "Elasticidade trata de ajustar a capacidade à demanda, e o cenário pede rapidez para testar.",
+          },
         },
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["elasticidade", "agilidade", "escalabilidade"],
     analogy: {
       comparison: "Uma oficina é escalável se consegue ampliar a produção montando mais bancadas. É elástica se ativa ou libera bancadas conforme os pedidos oscilam. Tem agilidade se prepara em pouco tempo uma bancada para testar um produto novo.",
       limit: "Em software, os recursos demoram para iniciar e o trabalho precisa poder ser distribuído. O ajuste da capacidade e a velocidade de experimentar são medidos separadamente.",
@@ -455,6 +537,10 @@ export default [
         scenario: {
           situation: "Um renderizador existente precisa carregar um arquivo em memória e processá-lo em uma única máquina.",
           reason: "Uma instância com memória suficiente atende a exigência por execução sem reescrever o renderizador.",
+          clue: "Uma máquina maior para um processo que não se divide.",
+          whyNot: {
+            "scale-out": "Mais máquinas não ajudam um processo que precisa rodar inteiro numa única máquina.",
+          },
         },
         flow: ["Uma instância menor", "Alterar o tamanho", "Uma instância com mais memória"],
       },
@@ -473,12 +559,27 @@ export default [
         limits: "Uma sessão ou um dado gravado apenas no disco local pode prejudicar a distribuição. Trate o estado compartilhado e a capacidade das dependências.",
         keywords: ["horizontal scaling", "mais instâncias", "balanceamento", "paralelismo", "réplicas"],
         scenario: {
-          situation: "Uma gráfica precisa exportar vários documentos independentes e a fila cresce no fim do expediente.",
+          situation: "Uma gráfica exporta documentos que não dependem uns dos outros. A fila cresce no fim do expediente, e a equipe quer acrescentar e retirar servidores conforme o tamanho dela.",
           reason: "Mais consumidores retiram documentos da fila em paralelo, aumentando a capacidade total sem ampliar cada processo.",
+          clue: "Trabalho em partes paralelas, com servidores que entram e saem.",
+          whyNot: {
+            "scale-up": "Trocar por uma máquina maior não acompanha a fila com servidores que entram e saem, e costuma exigir parar a máquina.",
+          },
         },
         flow: ["Fila de documentos", "Consumidores passam de dois a quatro", "Exportações avançam em paralelo"],
       },
     ],
+    // #189: ordem das situações da prática, diferente da ordem das opções.
+    practice: ["scale-out", "scale-up", {
+      id: "banco-legado",
+      answer: "scale-up",
+      situation: "Um banco de dados legado só roda num servidor e ficou lento por falta de memória. A equipe aceita uma breve parada para trocar a máquina.",
+      reason: "Trocar a instância por um tipo com mais memória resolve o gargalo sem mudar o banco.",
+      clue: "Mais recursos numa única máquina, com uma parada breve.",
+      whyNot: {
+        "scale-out": "O banco legado só roda num servidor, então acrescentar máquinas não divide a carga dele.",
+      },
+    }],
     analogy: {
       comparison: "Uma padaria pode trocar um forno por outro maior para assar uma forma grande. Também pode ligar mais fornos para dividir várias formas entre eles.",
       limit: "Unidades de software podem disputar uma dependência, como o banco de dados ou a rede. Quatro servidores raramente significam quatro vezes o desempenho.",
@@ -648,6 +749,91 @@ export default [
       ["Estratégias de migração e os 7 Rs", "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"],
       ["Migração de servidores com AWS Transform MGN", "https://aws.amazon.com/application-migration-service/"],
       ["Amazon RDS para PostgreSQL", "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html"],
+    ],
+  },
+  // O5 (#188, especificação v2 da Claude Code OP 3), integrado pela O1 (#189). A prática segue as quatro situações da
+  // especificação. Na quarta, as duas escolhas atendem, cada uma com a sua justificativa.
+  {
+    id: "capacidade-propria-sob-demanda",
+    category: "conceitos",
+    title: "Capacidade própria × capacidade sob demanda",
+    description: "Compare comprar servidores para o pico com obter e liberar capacidade conforme o uso.",
+    objective: "Reconhecer como o custo se comporta, onde surge a ociosidade e quem opera a infraestrutura física em cada modelo, sem supor que a nuvem sempre sai mais barata.",
+    reviewedAt: "2026-12-13",
+    relatedRefs: [["fundamental", "economia-da-nuvem"]],
+    dimensions: ["Quando o gasto acontece", "Comportamento do custo", "Como a capacidade aumenta", "Pico e ociosidade", "Quem opera a infraestrutura física"],
+    participants: [
+      {
+        id: "capacidade-propria", label: "Capacidade própria", ref: ["fundamental", "economia-da-nuvem"],
+        values: [
+          "Antes do uso, na compra de equipamento. Em geral, a organização registra como despesa de capital.",
+          "Boa parte não muda com o uso: equipamento, espaço e equipe.",
+          "Nova compra e instalação.",
+          "Dimensionada pela previsão do pico. Sobra fora dele e falta se a previsão errar.",
+          "A própria organização: instalações, energia, equipamento e renovação.",
+        ],
+        when: "Requisitos que exigem manter a carga nas instalações da empresa, ou demanda estável atendida por capacidade que já existe.",
+        limits: "Ampliar exige nova compra e instalação. Comprar para o pico gera ociosidade; comprar menos limita o atendimento.",
+        keywords: ["data center próprio", "investimento antecipado", "capacidade ociosa", "on-premises", "previsão de capacidade"],
+        scenario: {
+          situation: "Um contrato exige que o sistema de pesquisa e os dados fiquem nas instalações do laboratório.",
+          reason: "O requisito de local decide, e a própria organização opera os equipamentos e as instalações.",
+          clue: "A carga precisa ficar nas instalações da organização.",
+          whyNot: {
+            "sob-demanda": "Nesta comparação, a capacidade sob demanda roda nas Regiões da AWS. O contrato pede as instalações do laboratório.",
+          },
+        },
+      },
+      {
+        id: "sob-demanda", label: "Capacidade sob demanda", ref: ["fundamental", "beneficios-da-nuvem"],
+        values: [
+          "Durante o uso, em cobrança periódica. Em geral, a organização registra como despesa operacional.",
+          "Acompanha o consumo. O que continua provisionado continua sendo cobrado.",
+          "Provisionamento quando necessário, sem compra de equipamento.",
+          "Acompanha o pico e volta ao normal depois, quando a arquitetura escala e libera recursos.",
+          "A AWS opera instalações e equipamento. O cliente configura e opera o que provisiona.",
+        ],
+        when: "Demanda variável ou incerta, testes temporários e crescimento sem previsão segura.",
+        limits: "Não é automaticamente mais barata: ociosidade, transferência de dados e desenho ineficiente elevam o gasto. Para uso estável e contínuo, compromissos de uso podem reduzir o custo.",
+        keywords: ["pague pelo uso", "custo variável", "provisionamento rápido", "liberar capacidade", "sem compra antecipada"],
+        scenario: {
+          situation: "Uma bilheteria on-line vende quase tudo em três dias por ano e não quer pagar por servidores parados no resto do tempo.",
+          reason: "A capacidade extra existe só nos dias de pico e é liberada depois.",
+          clue: "Pico curto e capacidade parada no resto do tempo.",
+          whyNot: {
+            "capacidade-propria": "Comprar para os três dias deixa a capacidade parada no resto do ano, e equipamento, espaço e equipe continuam custando.",
+          },
+        },
+      },
+    ],
+    practice: ["sob-demanda", "capacidade-propria", {
+      id: "teste-curto",
+      answer: "sob-demanda",
+      situation: "Uma equipe vai validar um produto por duas semanas e ainda não sabe se haverá usuários.",
+      reason: "O ambiente é criado para o teste e liberado no fim.",
+      clue: "Teste temporário com demanda incerta.",
+      whyNot: {
+        "capacidade-propria": "Comprar equipamento para um teste curto e incerto antecipa o gasto e pode deixar capacidade sem uso.",
+      },
+    }, {
+      id: "carga-estavel",
+      answer: "capacidade-propria",
+      situation: "Uma carga estável roda o dia todo em servidores que a empresa já possui e que ainda atendem ao desempenho. A diretoria quer saber se migrar reduz o custo.",
+      reason: "Manter pode ser adequado enquanto o equipamento atende e o custo total for menor.",
+      clue: "Em carga estável com capacidade existente, quem decide é o custo total, não o modelo.",
+      alsoValid: {
+        "sob-demanda": "Pode reduzir custos de instalações e operação, mas não sai mais barata por si só. Compare o custo total no mesmo horizonte e avalie um compromisso de uso para a carga estável.",
+      },
+    }],
+    practicePremise: "Os dois lados atendem à mesma carga, com o mesmo nível de serviço. Capacidade sob demanda significa recursos nas Regiões da AWS, pagos conforme o uso. A natureza do gasto (de capital ou operacional) depende de como a organização o registra e não define se o custo é fixo ou variável. Os valores dos exemplos são ilustrativos, e não preços da AWS.",
+    analogy: {
+      comparison: "Ter capacidade própria é como comprar ônibus para o dia mais movimentado do ano. A capacidade sob demanda é como contratar viagens conforme os passageiros aparecem.",
+      limit: "Na nuvem, a cobrança segue o que continua provisionado. Esquecer recursos ligados equivale a manter a viagem contratada com o ônibus vazio.",
+    },
+    sources: [
+      ["Seis vantagens da computação em nuvem", "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"],
+      ["Caso de negócio, dimensionamento e licenças", "https://docs.aws.amazon.com/prescriptive-guidance/latest/application-portfolio-assessment-guide/directional-business-case.html"],
+      ["Pilar de otimização de custos", "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html"],
     ],
   },
 ];
