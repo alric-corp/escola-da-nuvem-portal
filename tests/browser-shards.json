@@ -69,7 +69,8 @@
     "tests/cert-guide-browser.mjs": 12.4,
     "tests/cert-guide-sync-browser.mjs": 10.3,
     "tests/aws-comparisons-table-browser.mjs": 6.0,
-    "tests/study-confirmation-journey-browser.mjs": 5.0
+    "tests/study-confirmation-journey-browser.mjs": 5.0,
+    "tests/practice-domain-report-browser.mjs": 12.0
   },
   "shards": [
     [
@@ -114,6 +115,7 @@
       "tests/o3-confusions-journey-browser.mjs",
       "tests/participation-browser.mjs",
       "tests/practice-browser.mjs",
+      "tests/practice-domain-report-browser.mjs",
       "tests/recovery-prescription-browser.mjs",
       "tests/reminders-batch-browser.mjs",
       "tests/shell-a11y-browser.mjs",
