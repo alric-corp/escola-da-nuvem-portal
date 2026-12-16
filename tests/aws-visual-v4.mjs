@@ -234,7 +234,9 @@ test("preservação do conteúdo: fundamentos e comparações reorganizados mant
   for (const group of comparisons) {
     const html = comparisonsPage(certification, group.id, group.participants.slice(0, 4).map(({ id }) => id), {});
     for (const item of group.participants.slice(0, 4)) {
-      for (const text of [item.label, item.when, item.limits, ...item.values, item.scenario.situation, item.scenario.reason, ...(item.flow ?? [])]) {
+      // #189 (6b): com `practiceAt`, a prática fica na ficha do fundamento, e o Comparador não repete os cenários do grupo.
+      const scenario = group.practiceAt ? [] : [item.scenario.situation, item.scenario.reason];
+      for (const text of [item.label, item.when, item.limits, ...item.values, ...scenario, ...(item.flow ?? [])]) {
         assert.ok(html.includes(escape(text)), `${group.id}/${item.id}: ${text}`);
       }
     }

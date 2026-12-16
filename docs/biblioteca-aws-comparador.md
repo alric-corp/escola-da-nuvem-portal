@@ -28,6 +28,8 @@ Nos grupos com `practice`, a seção **Pratique a escolha** substitui **Cenário
 - `practice` lista as situações na ordem de apresentação. O ID de um participante usa o `scenario` dele. Um objeto com `id` e `answer` traz uma situação extra.
 - No cenário, `clue` é a pista decisiva e `whyNot[id]` explica por que cada alternativa não atende. `alsoValid[id]` aceita outra resposta e explica por quê.
 - `practicePremise`, opcional no grupo, fixa uma premissa que vale para todas as situações e aparece antes delas. Exemplo: o Lambda no modelo padrão.
+- `practiceLabel`, opcional no participante, é o nome de apresentação na prática. Ele só acrescenta hífens opcionais (U+00AD) a um nome longo em português, como "Escalabilidade", para caber a 320 px com texto a 200%. Nomes de serviço e de recurso em inglês não são hifenizados.
+- `practiceAt`, opcional no grupo, leva a uma prática que já existe na ficha de um fundamento (`decisionScenarios` em `frontend/data/aws-library/visual/decisions.js`), em vez de repetir as situações. A seção **Pratique a escolha** informa quantas situações há e abre a ficha, cujo índice tem a entrada da prática. O grupo mantém os cenários nos dados, mas não os mostra. Exemplo: os 7 Rs.
 - A situação não cita o nome de nenhum participante nem o jargão curado da resposta. A ordem das situações não repete a das opções. Grupos com dois participantes têm uma terceira situação, para a segunda resposta não sair por eliminação.
 - `node --test tests/aws-comparisons-practice.mjs` verifica:
   - o contrato e o vazamento por nome ou por jargão curado;
