@@ -151,9 +151,7 @@ function mountAdaptive() {
       adaptiveSubject() === current.owner && canMountAdaptive(current) && current.sync === connection.sync &&
       learningSession(current.owner) === connection.sync;
     const selectionInput = async () => {
-      const response = await fetch(new URL("../learning-editorial/v1/catalog.json", import.meta.url), { signal: controller.signal });
-      if (!response.ok) throw new Error("Catálogo adaptativo indisponível.");
-      const catalog = await response.json();
+      const catalog = await adaptive.module.loadPreviewCatalog(controller.signal);
       if (!stillCurrent()) throw new DOMException("Sessão alterada", "AbortError");
       return { model: current.adaptiveModel, catalog };
     };

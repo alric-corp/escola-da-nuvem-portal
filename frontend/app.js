@@ -94,9 +94,10 @@ const challengeModule = { load: () => import("./pages/aws-challenges.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
+const adaptiveLearningEnabled = () => config.adaptiveLearning === true && config.learningSync === true;
 studyJourney.configure({
   render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress,
-  adaptiveEnabled: () => config.adaptiveLearning === true && config.learningSync === true,
+  adaptiveEnabled: adaptiveLearningEnabled,
 });
 
 function cachedJourneyFlashcards(me, certification) {

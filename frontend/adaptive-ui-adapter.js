@@ -27,6 +27,12 @@ const methods = ["readiness", "preview", "confirm", "read", "patch", "check", "f
 // Sem adapter válido a UI não aparece na Jornada.
 export const isAdapter = (adapter) => Boolean(adapter) && methods.every((name) => typeof adapter[name] === "function");
 
+export async function loadPreviewCatalog(signal) {
+  const response = await fetch(new URL("./learning-editorial/v1/catalog.json", import.meta.url), { signal });
+  if (!response.ok) throw new Error("Catálogo adaptativo indisponível.");
+  return response.json();
+}
+
 // ---- Adapter HTTP ----------------------------------------------------------------------------------------------------------
 // Consome o contrato do kind `adaptive-attempt` de /learning/clf-c02/progress (OpenAPI do PR #172) pelo cliente `learning` de
 // api.js. Seleção é do motor local (adaptive-selection.js); prazo, correção, manifesto e localizadores são do servidor.
