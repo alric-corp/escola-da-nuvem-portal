@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/", pathname: "/", origin: "https://portal.test" };
-const { comparisonPath, getComparison } = await import("../frontend/aws-comparisons/index.js");
+const { comparisonPath, comparisons, getComparison } = await import("../frontend/aws-comparisons/index.js");
 const { practiceSituations } = await import("../frontend/aws-comparisons/transfer-decisions.js");
 
 const require = createRequire(import.meta.url);
@@ -214,6 +214,10 @@ const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-e
   "texto-fala-e-traducao", "modelos-de-servico", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
   "iam-cognito-identity-center", "cloudwatch-cloudtrail-config-x-ray", "disponibilidade-e-recuperacao",
   "capacidade-propria-sob-demanda"];
+// Guarda, sem navegador: a lista é exatamente o conjunto dos grupos com prática nos dados, então nenhum grupo fica fora da medida.
+test("A lista do teste a 320 px com texto a 200% tem exatamente os grupos com prática dos dados", () => {
+  assert.deepEqual([...practiceIds].sort(), comparisons.filter((group) => group.practice).map(({ id }) => id).sort());
+});
 test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
   for (const id of practiceIds) {
