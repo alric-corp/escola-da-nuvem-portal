@@ -656,7 +656,8 @@ test("7 Rs: o Comparador oferece as sete estratégias, mantém a seleção inici
   assert.deepEqual(await page.locator("#aws-compare-selection thead th").allTextContents().then((cells) => cells.map((cell) => cell.trim())),
     ["Dimensão", "Retain", "Rehost", "Relocate", "Refactor"]);
   assert.equal(await page.getByLabel("Repurchase").getAttribute("aria-disabled"), "true");
-  assert.match(await page.locator("#aws-compare-selection").textContent(), /Centenas de máquinas virtuais/);
+  // #189 (6b): os 7 Rs levam à prática da ficha e não mostram mais os cenários; o cartão de Relocate prova a seleção.
+  assert.match(await page.locator("#aws-compare-selection").textContent(), /A equipe quer mudar a carga de lugar sem mudar a forma de operar/);
 });
 
 // #108 · Criptografia do S3: exploração dos cinco métodos e cenários de escolha em f:criptografia.
