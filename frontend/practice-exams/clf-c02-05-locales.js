@@ -133,7 +133,7 @@ export const locales = {
   11: {
     en: {
       prompt: "Consider the historical AWS offerings before AWS Snowmobile ended in March 2024. A company needed to migrate 50 PB of files to AWS through physical transportation with minimal operational effort. Which option best met those requirements?",
-      note: "This question compares historical options. AWS Snowmobile could transport up to 100 PB per unit. Support for the service ended on March 14, 2024.",
+      note: "This question compares historical options. AWS Snowmobile could transport up to 100 PB per unit. Support for the service ended in March 2024.",
       options: {
         A: ["AWS Snowball Edge", "Snowball Edge devices physically transported data. A 50 PB project would require many devices and more logistics coordination than one Snowmobile."],
         B: ["AWS Database Migration Service (AWS DMS)", "AWS DMS manages migration and replication for supported databases through connections between source and target. This scenario requires physically transporting an archive of files."],
@@ -420,7 +420,7 @@ export const locales = {
   33: {
     en: {
       prompt: "A company already has a discovery project in AWS Migration Hub. Before replicating its on-premises servers, it wants an agent to collect hostnames and IP and MAC addresses. Which service receives this discovery inventory?",
-      note: "AWS Application Discovery Agent collects server inventory for AWS Application Discovery Service. The service stopped accepting new customers on November 7, 2025. For new projects, AWS recommends AWS Transform.",
+      note: "AWS Application Discovery Agent collects server inventory for AWS Application Discovery Service. The service stopped accepting new customers on November 7, 2025. The service will be retired on March 31, 2027. For new projects, AWS recommends AWS Transform.",
       options: {
         A: ["AWS DataSync", "DataSync transfers data between storage systems. The discovery agent in the question sends inventory to Application Discovery Service."],
         B: ["AWS Application Migration Service", "Application Migration Service replicates servers to AWS and collects information about servers it manages. The named discovery agent is specific to Application Discovery Service."],
@@ -551,7 +551,7 @@ export const locales = {
   43: {
     en: {
       prompt: "Which service provides a pre-authenticated shell launched directly in the browser from the AWS Management Console?",
-      note: "AWS CloudShell provides a browser-based shell and uses the authenticated console session's credentials for AWS CLI commands.",
+      note: "AWS CloudShell provides a browser-based shell and uses the authenticated console session's credentials for AWS CLI commands. The CLF-C02 guide lists AWS CloudShell outside the exam scope, so this item is supplementary practice.",
       options: {
         A: ["AWS CloudShell", "CloudShell opens a browser shell with integrated access to the AWS Management Console session's credentials."],
         B: ["AWS Cloud9", "Cloud9 provides a browser-based integrated development environment that can include a terminal. CloudShell is a direct console shell that does not require a development environment."],

@@ -178,6 +178,7 @@ export const teamStations = {
     title: "Monte as soluções das quatro equipes",
     diagramLabel: "Quatro estações: entrega, atendimento, acesso remoto e sensores com painel",
     paletteTitle: "Serviços AWS",
+    reuseNote: "Uma peça da paleta pode ocupar mais de uma posição.",
     paletteOrder: [
       "x-ray", "workspaces-secure-browser", "sns", "amplify", "cloudtrail", "ec2", "connect", "kinesis", "codepipeline", "client-vpn",
       "ses", "iot-core", "cloudwatch", "workspaces", "direct-connect", "s3", "codebuild", "lex", "workspaces-applications", "cloudfront",
