@@ -97,18 +97,30 @@ async function choose(page, profile, summary) {
   return page.keyboard.press("Enter");
 }
 
-// Uma palavra partida aparece em mais de uma linha. Nomes compostos podem quebrar entre as palavras, nunca dentro delas.
+// Uma palavra partida aparece em mais de uma linha. Nomes compostos podem quebrar entre as palavras, e uma palavra só pode
+// quebrar logo depois de um hífen, visível ou opcional (U+00AD, que o navegador mostra como hífen ao quebrar). A linha de
+// cada caractere vem do último retângulo dele, porque o Chromium atribui o hífen desenhado ao caractere seguinte.
 const brokenWords = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility())
   .flatMap((node) => {
     const broken = [];
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       for (const match of text.data.matchAll(/[^\s]+/g)) {
-        const range = document.createRange();
-        range.setStart(text, match.index);
-        range.setEnd(text, match.index + match[0].length);
-        const tops = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
-        if (tops.size > 1 && !match[0].includes("-")) broken.push(match[0]);
+        let previousTop = null;
+        let afterHyphen = false;
+        for (let index = 0; index < match[0].length; index += 1) {
+          const char = match[0][index];
+          if (char === "-" || char === "\u00ad") { afterHyphen = true; continue; }
+          const range = document.createRange();
+          range.setStart(text, match.index + index);
+          range.setEnd(text, match.index + index + 1);
+          const rect = [...range.getClientRects()].filter((item) => item.width > 0).at(-1);
+          if (!rect) continue;
+          const top = Math.round(rect.top);
+          if (previousTop !== null && top !== previousTop && !afterHyphen) { broken.push(match[0]); break; }
+          previousTop = top;
+          afterHyphen = false;
+        }
       }
     }
     return broken;
@@ -197,7 +209,10 @@ test("Armazenamento: outra resposta aceita aparece como \"Também atende\", com 
 const verdicts = { correct: "Atende ao requisito.", also: "Também atende.", incorrect: "Não atende ao requisito." };
 const practiceIds = ["shield-waf", "security-groups-network-acls", "computacao-elastica", "armazenamento-aws", "bancos-gerenciados",
   "direct-connect-vpn", "privatelink-transit-gateway-peering", "route-53-cloudfront-global-accelerator", "nat-internet-gateway",
-  "gateway-interface-endpoint"];
+  "gateway-interface-endpoint", "containers-na-aws", "backup-e-recuperacao", "ferramentas-de-custos", "modelos-de-compra",
+  "analytics-aws", "guardduty-inspector-macie-security-hub", "kms-cloudhsm-secrets-manager", "mensageria-e-eventos",
+  "texto-fala-e-traducao", "modelos-de-servico", "escala-elasticidade-e-agilidade", "escala-vertical-e-horizontal",
+  "iam-cognito-identity-center", "cloudwatch-cloudtrail-config-x-ray"];
 test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre o retorno certo, por teclado, sem palavras partidas", async (t) => {
   const profile = profiles[4];
   for (const id of practiceIds) {

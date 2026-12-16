@@ -67,6 +67,8 @@
     "tests/aws-comparisons-practice-browser.mjs": 36.1,
     "tests/cert-guide-browser.mjs": 12.4,
     "tests/cert-guide-sync-browser.mjs": 10.3,
+    "tests/aws-comparisons-table-browser.mjs": 6.0,
+    "tests/study-confirmation-journey-browser.mjs": 5.0,
     "tests/practice-domain-report-browser.mjs": 12.0
   },
   "shards": [
@@ -90,6 +92,7 @@
       "tests/stale-browser.mjs",
       "tests/student-feedback-browser.mjs",
       "tests/student-home-v2-browser.mjs",
+      "tests/study-confirmation-journey-browser.mjs",
       "tests/teacher-home-browser.mjs",
       "tests/teacher-reminders-browser.mjs"
     ],
@@ -110,6 +113,7 @@
       "tests/o3-confusions-journey-browser.mjs",
       "tests/participation-browser.mjs",
       "tests/practice-browser.mjs",
+      "tests/practice-domain-report-browser.mjs",
       "tests/recovery-prescription-browser.mjs",
       "tests/reminders-batch-browser.mjs",
       "tests/shell-a11y-browser.mjs",
@@ -131,7 +135,6 @@
       "tests/journey-browser.mjs",
       "tests/learning-journey-browser.mjs",
       "tests/participation-actions-browser.mjs",
-      "tests/practice-domain-report-browser.mjs",
       "tests/recovery-journey-browser.mjs",
       "tests/release-cache-browser.mjs",
       "tests/report-context-browser.mjs",
@@ -141,7 +144,8 @@
       "tests/student-view-browser.mjs",
       "tests/study-journey-storage-browser.mjs",
       "tests/teacher-import-browser.mjs",
-      "tests/teacher-publications-browser.mjs"
+      "tests/teacher-publications-browser.mjs",
+      "tests/aws-comparisons-table-browser.mjs"
     ]
   ]
 }
