@@ -47,39 +47,79 @@ function statList(entries, className = "") {
     `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>`;
 }
 
-function nextActions(certification, actions, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle = "" }) {
+// N5 (#65): uma ação principal por vez. A ordem das classes é a de recommendationPlan (retomar, Flashcards devidos, tema
+// com erro, próxima leitura, treino) com a O4 da #225 na vaga livre ou no lugar do Treino rápido. Não há pontuação
+// combinada: a página só aplica as portas e a deduplicação por tema e por destino.
+const queueMessages = {
+  "history-loading": "Confirmando seu histórico de simulados. A próxima ação aparece quando a confirmação terminar.",
+  "history-unavailable": "Não foi possível confirmar seu histórico de simulados agora. As sugestões voltam quando ele for confirmado; a Biblioteca, os Simulados e os Flashcards continuam no menu.",
+};
+
+/**
+ * Portas e deduplicação da fila (N5). Exame em andamento conhecido: só a retomada (D-1). Histórico de tentativas não
+ * confirmado, inclusive offline ou indisponível: fila suspensa (G-1, opção A). Com histórico confirmado: cada tema e cada
+ * destino aparecem uma vez, e o tema com trilha individual da #165 fica com a trilha.
+ */
+export function journeyNextActions(recommendations, { examResume = null, attemptHistoryReady = true, attemptHistoryUnavailable = false,
+  prescribed = new Set() } = {}) {
+  if (examResume) return { state: "exam", actions: [examResume] };
+  if (!attemptHistoryReady) return { state: attemptHistoryUnavailable ? "history-unavailable" : "history-loading", actions: [] };
+  const topics = new Set(), destinations = new Set();
+  const actions = recommendations.filter((item) => {
+    const topic = item.topicRef ?? (item.area === "library" && /^[sfc]:/.test(item.key) ? item.key : null);
+    const destination = `${item.area}:${item.path}:${item.kind === "study-confirmation" ? JSON.stringify(item.questionIds) : ""}`;
+    if ((topic && (topics.has(topic) || (prescribed.has(topic) && item.kind !== "resume"))) || destinations.has(destination)) return false;
+    if (topic) topics.add(topic);
+    destinations.add(destination);
+    return true;
+  });
+  return { state: actions.length ? "ready" : "empty", actions };
+}
+
+function nextActions(certification, { state, actions }, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle = "",
+  pendingExpanded = false, attemptsCompleted = 0, prescribed = new Set() }) {
   const [first, ...other] = actions;
+  const open = state === "ready";
   const readingListed = nextReading && actions.some(({ key }) => key === nextReading.key);
-  const pathProgress = nextReading && `${nextReading.completed} de ${nextReading.total} leituras concluídas no percurso inicial.`;
-  const additionalReading = nextReading && !readingListed && { ...nextReading, area: "library" };
+  const pathProgress = open && nextReading && `${nextReading.completed} de ${nextReading.total} leituras concluídas no percurso inicial.`;
+  const additionalReading = open && nextReading && !readingListed && !prescribed.has(nextReading.key) && { ...nextReading, area: "library" };
   const caption = { resume: first?.entry === "resume" ? "Retomar simulado" : "Retomar Flashcards",
     review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino",
     "study-confirmation": "Começar confirmação", "study-confirmation-practice": "Configurar treino" };
   const kind = { resume: "Em andamento", review: "Revisão programada", difficulty: "Tema ligado a erros recentes", reading: "Leitura", quick: "Prática",
     "study-confirmation": "Confirmação espaçada", "study-confirmation-practice": "Prática" };
-  return `<section class="study-journey-plan" aria-labelledby="study-journey-plan-title">
+  const pendingCount = other.length + (additionalReading ? 1 : 0);
+  const difficultyNote = open && actions.some(({ kind: itemKind }) => itemKind === "difficulty");
+  const libraryNote = open && !pathProgress && readingLoaded && library;
+  const details = pendingCount || pathProgress || difficultyNote || libraryNote;
+  const empty = state === "empty" && (attemptsCompleted
+    ? "Nada pendente agora. Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca."
+    : "Ainda não há tentativas concluídas para indicar um tema. Conclua um treino ou simulado, ou escolha um tema na Biblioteca.");
+  return `<section class="study-journey-plan" aria-labelledby="study-journey-plan-title" data-study-journey-queue="${e(state)}">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
-      <div><h3>${e(first.title)}</h3><p>${e(first.reason)}</p></div>
+      <div><p class="study-journey-action-kind">${e(kind[first.kind])}</p><h3>${e(first.title)}</h3>
+        <p class="study-journey-why"><span>Por que esta ação:</span> ${e(first.reason)}</p></div>
       ${actionLink(first, caption[first.kind], "button primary")}
-    </div>` : `<p>Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca.</p>
+    </div>` : queueMessages[state] ? `<p class="study-journey-empty" role="status" data-study-journey-wait>${e(queueMessages[state])}</p>`
+      : `<p>${e(empty)}</p>
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
-    ${other.length || additionalReading ? `<div class="study-journey-following">
-      <h3>Em seguida</h3>
-      <ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
+    ${state === "exam" ? '<p class="study-journey-note">Durante um simulado em modo exame, a Jornada mostra só a retomada. As outras atividades voltam quando ele terminar.</p>' : ""}
+    ${details ? `<details id="study-journey-pending" class="study-journey-disclosure study-journey-pending"${pendingExpanded ? " open" : ""}>
+      <summary>${pendingCount ? e(`Outras atividades (${pendingCount}) e progresso`) : "Progresso do percurso"}</summary>
+      ${pendingCount ? `<ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
         `<li data-study-recommendation><p class="study-journey-action-kind">${kind[item.kind]}</p>
           ${actionLink(item, item.title)}<p>${e(item.reason)}</p></li>`).join("")}
         ${additionalReading ? `<li><p class="study-journey-action-kind">Percurso inicial</p>
           ${actionLink(additionalReading, additionalReading.title)}
-          <p>Leitura ${additionalReading.position} de ${additionalReading.total} em “Comece por aqui”.</p></li>` : ""}</ul>
-    </div>` : ""}
+          <p>Leitura ${additionalReading.position} de ${additionalReading.total} em “Comece por aqui”.</p></li>` : ""}</ul>` : ""}
+      ${pathProgress ? `<p class="study-journey-note">${e(pathProgress)}</p>` : libraryNote ? '<p class="study-journey-note">Percurso inicial concluído.</p>' : ""}
+      ${difficultyNote ?
+        `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
+    </details>` : ""}
     ${confirmationCycle}
-    ${pathProgress ? `<p class="study-journey-note">${e(pathProgress)}</p>` : !readingLoaded ?
-      `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` :
-      library ? '<p class="study-journey-note">Percurso inicial concluído.</p>' : ""}
-    ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
-    ${actions.some(({ kind }) => kind === "difficulty") ?
-      `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
+    ${!readingLoaded && open ? `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` : ""}
+    ${challenge && open ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
   </section>`;
 }
 
@@ -176,7 +216,10 @@ export function studyConfirmationPlan(recommendations, { studyConfirmation, exam
   const plan = withStudyConfirmation({ recommendations, topics: decorated, activeExam: examActive, prescription });
   const offered = new Set(plan.filter(({ kind }) => kind === "study-confirmation").map(({ topicRef }) => topicRef));
   const prescribed = new Set(prescription?.topicRefs ?? []);
-  const pending = topics.filter(({ topicRef }) => !offered.has(topicRef) && !prescribed.has(topicRef));
+  // N5: o erro ainda sem estudo de um tema que já é ação da fila (Ler conteúdo) não se repete como linha do ciclo.
+  const planned = new Set(plan.map(({ topicRef, key }) => topicRef ?? key));
+  const pending = topics.filter(({ topicRef, state }) => !offered.has(topicRef) && !prescribed.has(topicRef) &&
+    !(state === "erro-recente" && planned.has(topicRef)));
   const lines = studyConfirmation.history === "unavailable"
     ? [historyUnavailableLine(pending.slice(0, 3), contentEntry, plan)].filter(Boolean)
     : pending.map((topic) => confirmationLine(topic, contentEntry(topic.topicRef))).filter(Boolean).slice(0, 3);
@@ -716,6 +759,8 @@ function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnava
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
   attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, contentEntry, adaptive = false,
+  // N5: estado aberto de «Outras atividades e progresso», preservado na re-renderização.
+  pendingExpanded = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
   recoveryPlan, recoveryContents, recoveryVersions, recoveryState,
   // #192 (O4): saída do adaptador da Jornada; recoverySynced indica que a fonte da #165 está ativa nesta conta.
@@ -725,9 +770,12 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   const { certification, recommendations: basePlan, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
-  const { recommendations, cycle: confirmationCycle } = studyConfirmationPlan(basePlan, { studyConfirmation, examActive,
+  const { recommendations: composed, cycle: confirmationCycle } = studyConfirmationPlan(basePlan, { studyConfirmation, examActive,
     recoveryState, recoveryPlan, recoverySynced, contentEntry });
-  const challenge = attemptHistoryReady && exams.available && !examActive &&
+  const prescribed = recoveryState === "ready" ? prescribedRefs(recoveryPlan) : new Set();
+  const queue = journeyNextActions(composed, { examResume: model.examResume, attemptHistoryReady, attemptHistoryUnavailable, prescribed });
+  const recommendations = queue.actions;
+  const challenge = queue.state === "ready" && attemptHistoryReady && exams.available && !examActive &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
   const planned = new Set([nextReading?.key, ...recommendations.map(({ key }) => key)]);
@@ -737,7 +785,8 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
       ${practiceGuideCertifications.includes(certification.id) ? guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnavailable, examActive }) : ""}
     </header>
-    ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle })}
+    ${nextActions(certification, queue, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle,
+      pendingExpanded, attemptsCompleted: exams.completed, prescribed })}
     ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,

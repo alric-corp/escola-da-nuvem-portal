@@ -348,3 +348,7 @@
     white-space: nowrap;
   }
 }
+
+/* N5 (#65): uma ação principal com o motivo; as demais atividades e o progresso ficam sob demanda. */
+.study-journey-why > span { font-weight: 650; }
+.study-journey-next h3 { overflow-wrap: break-word; }

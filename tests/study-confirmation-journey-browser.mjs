@@ -100,8 +100,17 @@ async function open(t, { records, width = 1440, height = 1000, zoom = 1 } = {}) 
 const plan = (page) => page.getByRole("region", { name: "O que estudar hoje" });
 const confirmationLink = (page) => plan(page).getByRole("link", { name: /^(Confirmar o estudo de Responsabilidade compartilhada|Começar confirmação)$/ });
 
+// N5 (#65): a confirmação continua na vaga livre ou no lugar do Treino rápido (#225); fora da ação principal, ela fica em
+// «Outras atividades e progresso», aberta sob demanda.
+async function openPending(page) {
+  const pending = plan(page).locator("#study-journey-pending");
+  if (await pending.count() && await pending.getAttribute("open") === null) await pending.locator("summary").click();
+}
+
 test("O4: depois de 24 h do estudo, «O que estudar hoje» oferece a confirmação e abre o treino com as questões escolhidas", async (t) => {
   const page = await open(t, { records: seed() });
+  await plan(page).locator(".study-journey-why").waitFor();
+  await openPending(page);
   const link = confirmationLink(page).first();
   await link.waitFor();
   const item = plan(page).locator("[data-practice-plan]").first();
@@ -132,10 +141,12 @@ test("O4: dentro do intervalo, a Jornada mostra quando a confirmação fica disp
 
 test("O4: erro sem estudo orienta o estudo; exame ativo suprime a confirmação", async (t) => {
   const page = await open(t, { records: seed({ studiedAgo: null }) });
-  const line = plan(page).locator('[data-study-confirmation-state="erro"]');
-  await line.waitFor();
-  assert.match(await line.innerText(), /erro em \d{2}\/\d{2}\. Estude o tema; a confirmação fica disponível 24 horas depois do estudo\./);
-  await line.getByRole("link", { name: "Reestudar Responsabilidade compartilhada" }).click();
+  // N5: o tema com erro já é a ação da fila («Ler conteúdo»), então a linha «erro» da O4 não repete o mesmo tema.
+  const next = plan(page).locator(".study-journey-next");
+  await next.locator(".study-journey-action-kind", { hasText: "Tema ligado a erros recentes" }).waitFor();
+  await plan(page).locator("[data-study-confirmation]").or(page.locator("#study-journey-pending")).first().waitFor();
+  assert.equal(await plan(page).locator('[data-study-confirmation-state="erro"]').count(), 0);
+  await next.getByRole("link", { name: "Ler conteúdo", exact: true }).click();
   await page.getByRole("heading", { level: 1, name: /Responsabilidade compartilhada/ }).waitFor();
 
   const exam = await open(t, { records: seed({ activeExam: true }) });

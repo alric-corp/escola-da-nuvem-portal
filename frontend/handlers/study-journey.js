@@ -230,6 +230,7 @@ export function content() {
     attentionExpanded: $("#study-journey-attention-more")?.open,
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
+    pendingExpanded: $("#study-journey-pending")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     studyConfirmation, recoverySynced: Boolean(source && current.sync),
