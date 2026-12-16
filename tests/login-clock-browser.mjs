@@ -69,7 +69,7 @@ try {
   browser = await chromium.launch({ headless: true });
   for (const skew of [0, 20, 180, -180]) {
     const { page, errors, exchanged } = await login(browser, skew);
-    await page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" }).waitFor();
+    await page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true }).waitFor();
     assert.equal(exchanged(), 1);
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("avanca.session"))).accessToken, "acesso");
     assert.deepEqual(errors, [], `relógio deslocado em ${skew} min`);
