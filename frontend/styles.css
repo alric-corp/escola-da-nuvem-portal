@@ -4866,6 +4866,22 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-page .practice-result-next .practice-actions .button { white-space: normal; }
 .practice-page .practice-breakdown li { padding-block: var(--space-3); }
 .practice-page .practice-breakdown li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.practice-page .practice-domain-report :is(.practice-domain-report-overall, .practice-domain-report-note) { max-width: 75ch; margin-block: 0 var(--space-3); overflow-wrap: anywhere; }
+.practice-page .practice-domain-report-note { font-size: .875rem; color: var(--color-text-muted); }
+.practice-page .practice-domain-report-item { display: grid; gap: var(--space-2); min-width: 0; padding-block: var(--space-4); border-bottom: 1px solid var(--color-line-soft); overflow-wrap: anywhere; }
+.practice-page .practice-domain-report-item > * { margin: 0; min-width: 0; }
+.practice-page .practice-domain-report-item h3 { font-size: 1.0625rem; }
+.practice-page .practice-domain-report-state { color: var(--color-text); font-weight: 600; }
+.practice-page .practice-domain-report-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2) var(--space-4); }
+.practice-page .practice-domain-report-facts > div { display: grid; gap: var(--space-1); min-width: 0; }
+.practice-page .practice-domain-report-facts dt { font-size: .875rem; color: var(--color-text-muted); }
+.practice-page .practice-domain-report-facts dd { margin: 0; font-weight: 650; }
+.practice-page .practice-domain-report-study-mount:empty { display: none; }
+.practice-page .practice-domain-report-rec { display: grid; align-content: start; min-width: 0; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-bg); }
+.practice-page .practice-domain-report-rec p { margin: 0; font-size: var(--type-body-small); color: var(--color-text-muted); }
+.practice-page .practice-domain-report-study { padding: 0; border: 0; background: none; }
+.practice-page .practice-domain-report-rec { padding: var(--space-2); }
+.practice-page .practice-domain-report-study h4 { margin: 0; font-size: 1rem; }
 .practice-page .practice-review-actions { margin-bottom: var(--space-5); }
 .practice-page .practice-review > details { border-bottom: 1px solid var(--color-line-soft); }
 .practice-page .practice-review > details > summary {
