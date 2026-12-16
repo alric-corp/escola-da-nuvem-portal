@@ -15,7 +15,7 @@ Em cada variante, as capturas são:
 - `<variante>-diagrama.jpg`: os seis blocos, os cartões dos pilares e os três pares que se confundem;
 - `<variante>-cenario.jpg`: o cenário 1, verificado depois da escolha errada (Reliability), por toque a 390 px e por clique nas demais.
 
-`arvore-acessibilidade-cenario.txt` traz a árvore de acessibilidade do Chromium (Playwright `ariaSnapshot`) do cenário 1 a 390 px com toque, depois da verificação. Ela só apoia a leitura da estrutura (grupo, rádios, botão e região `status`) e **não substitui o teste com leitor de tela**, que não foi feito.
+`arvore-acessibilidade-cenario.txt` traz a árvore de acessibilidade do Chromium (Playwright `ariaSnapshot`) do cenário 1 a 390 px com toque, depois da verificação. Ela mostra o grupo, os rádios, o botão, o parágrafo da região de anúncio com o veredito e a caixa `status`. A árvore só apoia a leitura da estrutura e **não substitui o teste com leitor de tela**, que é da Codex OP 1 na #96.
 
 ## O que `medicoes.json` registra
 
@@ -38,6 +38,7 @@ Resultado da execução: `OK: 6 variantes, 18 retornos cada, sem rolagem lateral
 - **Alvos:** menor bloco com 88 px de altura a 1440 px, 106 px a 390 px e 93 px a 320 px com texto a 200%. Opções com pelo menos 44 px (55 px a 320 px com texto a 200%) e botões com pelo menos 44 px (51 px a 390 px e 74 px a 320 px com texto a 200%).
 - **Teclado e foco:** nas seis variantes, o Tab percorre os blocos na ordem visual, com contorno de foco de 3 px sólido e deslocamento de 3 px. Enter no bloco Segurança leva o foco ao título do cartão de Segurança.
 - **Cenários:** seis cenários, seis regiões `role="status"`, todas vazias antes da tentativa, e nenhuma resposta no HTML inicial. A escolha errada no cenário 1, por toque ou clique, dá "Ainda não". No cenário 2, Espaço no botão sem escolha pede uma escolha; Espaço, seta e Tab levam a Operational excellence e ao botão, Enter dá o retorno com "Sua escolha", e o foco fica no botão.
+- **Região de anúncio (corretivo do FAIL do Orca):** cada cenário já carrega uma região vazia, fora da tela, com `aria-live="polite"` e `aria-atomic="true"`, que recebe só o veredito a cada verificação. A caixa visível mantém o papel `status`, com `aria-live="off"`. Depois do corretivo, uma nova execução do script deu as 12 capturas e o `medicoes.json` byte a byte iguais aos anteriores. Só a árvore de acessibilidade mudou: ela ganhou o parágrafo do anúncio.
 
 ## Limites
 

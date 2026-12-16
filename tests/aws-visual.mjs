@@ -744,3 +744,108 @@ test("#96 corretivo: resposta fixada por cenário, explicação com o pilar em p
   assert.match(fundamentalsPage(certification, "well-architected", { query: "", domain: "" }),
     /Revisado em <time datetime="2026-12-15">15\/12\/2026<\/time>/);
 });
+
+// #96 corretivo do anúncio (FAIL do Orca no primeiro retorno). Asserções novas, acrescentadas ao fim do arquivo.
+const announcementTag = '<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>';
+
+test("#96 anúncio: nos quatro Fundamentos, cada cenário já carrega uma região de anúncio vazia, e a caixa visível deixa de ser região viva", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  assert.deepEqual(Object.keys(decisionScenarios).sort(), ["classes-do-s3", "criptografia", "estrategias-de-migracao", "well-architected"]);
+  for (const [topicId, practice] of Object.entries(decisionScenarios)) {
+    const page = fundamentalsPage(certification, topicId, { query: "", domain: "" });
+    for (const item of practice.items) {
+      // Ordem dentro do cenário: botão, região de anúncio vazia e caixa visível, que mantém o papel status.
+      const block = new RegExp(`data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button>\\s*${announcementTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+        + `\\s*<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div>`);
+      assert.match(page, block, `${topicId}/${item.id}`);
+    }
+    // Na lista de cenários, uma só região viva por cenário: a de anúncio. Nenhuma é assertiva.
+    const start = page.indexOf('<ol class="aws-decisions">');
+    const list = page.slice(start, page.indexOf("</ol>", start));
+    assert.equal(list.split(announcementTag).length - 1, practice.items.length, topicId);
+    assert.equal((list.match(/aria-live="polite"/g) ?? []).length, practice.items.length, topicId);
+    assert.equal((list.match(/role="status" aria-live="off"/g) ?? []).length, practice.items.length, topicId);
+    assert.equal((list.match(/role="status"/g) ?? []).length, practice.items.length, topicId);
+    assert.doesNotMatch(list, /aria-live="assertive"|role="alert"/, topicId);
+  }
+});
+
+// Região falsa: textContent decodifica o HTML como o navegador faria nos casos usados aqui.
+function fakeRegion() {
+  let html = "";
+  const decode = (value) => value.replace(/<[^>]+>/g, "").replaceAll("&nbsp;", "\u00a0").replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  return {
+    get innerHTML() { return html; },
+    set innerHTML(value) { html = value; },
+    get textContent() { return decode(html); },
+    set textContent(value) { html = value; },
+  };
+}
+function fakeScenario() {
+  const feedback = { dataset: {}, innerHTML: "", replaceChildren() { this.innerHTML = ""; } };
+  const region = fakeRegion();
+  const state = { checked: undefined, listeners: [] };
+  const container = {
+    querySelector: (selector) => ({ ".aws-decision-feedback": feedback, "[data-aws-decision-announce]": region })[selector]
+      ?? (selector === "input[type=radio]:checked" && state.checked ? { value: state.checked } : null),
+    addEventListener: (type, listener) => state.listeners.push([type, listener]),
+  };
+  return { feedback, region, state, container };
+}
+
+test("#96 anúncio: checkDecision escreve só o veredito, uma mensagem por verificação, e a caixa visível continua igual", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { checkDecision } = await import("../frontend/pages/aws-fundamentals.js");
+  const expectations = {
+    "well-architected": "Escolha um pilar antes de verificar.",
+    "estrategias-de-migracao": "Escolha uma estratégia antes de verificar.",
+    criptografia: "Escolha uma opção antes de verificar.",
+    "classes-do-s3": "Escolha uma classe antes de verificar.",
+  };
+  for (const [topicId, empty] of Object.entries(expectations)) {
+    const practice = decisionScenarios[topicId];
+    for (const item of practice.items) {
+      const { feedback, region, state, container } = fakeScenario();
+      const check = () => checkDecision({ dataset: { awsDecisionCheck: `${topicId}/${item.id}` }, closest: () => container });
+      const label = practice.labels[item.answer];
+      const where = `${topicId}/${item.id}`;
+      // Sem escolha: o mesmo pedido na caixa e no anúncio.
+      check();
+      assert.equal(region.textContent, empty, where);
+      assert.equal(feedback.innerHTML, `<p>${empty}</p>`, where);
+      // Primeiro erro: o anúncio traz só o veredito e a resposta. As justificativas ficam na caixa visível.
+      state.checked = item.options.find((option) => option !== item.answer);
+      check();
+      assert.equal(region.textContent, `Ainda não. A resposta é ${label}.`, where);
+      assert.ok(region.innerHTML.includes(`<span lang="en">${label.replaceAll("&", "&amp;")}</span>`), where);
+      assert.ok(feedback.innerHTML.startsWith("<p><strong>Ainda não.</strong> A resposta é "), where);
+      assert.ok(feedback.innerHTML.includes("Sua escolha, "), where);
+      for (const text of [item.explanation, ...Object.values(item.others)]) {
+        assert.ok(!region.textContent.includes(text), `${where}: justificativa no anúncio`);
+        assert.ok(feedback.innerHTML.includes(text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")), `${where}: justificativa fora da caixa`);
+      }
+      // A mesma verificação de novo muda o texto (espaço sem quebra alternado), para gerar uma nova mensagem.
+      const first = region.textContent;
+      check();
+      assert.notEqual(region.textContent, first, where);
+      assert.equal(region.textContent.trimEnd(), first, where);
+      check();
+      assert.equal(region.textContent, first, where);
+      // Acerto posterior.
+      state.checked = item.answer;
+      check();
+      assert.equal(region.textContent, `Correto. A resposta é ${label}.`, where);
+      assert.ok(feedback.innerHTML.startsWith("<p><strong>Correto.</strong> A resposta é "), where);
+      // Nas classes do S3, mudar a escolha limpa a caixa e o anúncio. Nos outros, não há limpeza.
+      const changes = state.listeners.filter(([type]) => type === "change");
+      assert.equal(changes.length, topicId === "classes-do-s3" ? 1 : 0, where);
+      for (const [, listener] of changes) listener();
+      if (topicId === "classes-do-s3") {
+        assert.equal(region.textContent, "", where);
+        assert.equal(feedback.innerHTML, "", where);
+        assert.equal(feedback.dataset.result, undefined, where);
+      }
+    }
+  }
+});

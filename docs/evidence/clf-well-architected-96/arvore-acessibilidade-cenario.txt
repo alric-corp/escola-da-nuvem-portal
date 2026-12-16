@@ -10,6 +10,7 @@
     - radio "Performance efficiency"
     - text: Performance efficiency
   - button "Verificar resposta"
+  - paragraph: Ainda não. A resposta é Operational excellence.
   - status:
     - paragraph:
       - strong: Ainda não.

@@ -547,3 +547,87 @@ test("#96: cenários dos pilares só revelam a resposta depois da tentativa, por
     assert.deepEqual(await splitWords(page, ".aws-decisions > li:first-child .aws-decision-feedback > p"), [], `${options.width} px, retorno`);
   }
 });
+
+// #96 corretivo do anúncio do primeiro retorno (FAIL do Orca). Bloco acrescentado ao fim do arquivo.
+// A árvore de acessibilidade do Chromium confere a região de anúncio; ela não substitui o teste com leitor de tela.
+const announceRoutes = [
+  ["well-architected", "Escolha um pilar antes de verificar."],
+  ["estrategias-de-migracao", "Escolha uma estratégia antes de verificar."],
+  ["criptografia", "Escolha uma opção antes de verificar."],
+  ["classes-do-s3", "Escolha uma classe antes de verificar."],
+];
+// Regiões vivas do cenário que podem falar: aria-live explícito diferente de "off", ou status, log e alert sem aria-live.
+const speakingRegions = (scenario) => scenario.evaluate((root) => [...root.querySelectorAll("[aria-live], [role=status], [role=log], [role=alert]")]
+  .filter((node) => (node.getAttribute("aria-live") ?? (node.getAttribute("role") === "alert" ? "assertive" : "polite")) !== "off").length);
+
+test("#96 anúncio: região montada antes da ação, uma mensagem por verificação e foco no botão, nos quatro Fundamentos", async (t) => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  for (const options of [{ width: 1440, height: 900 }, { width: 320, height: 844, colorScheme: "dark", zoom: 2 }]) {
+    const page = await open(t, options);
+    const session = await page.context().newCDPSession(page);
+    for (const [topicId, empty] of announceRoutes) {
+      const practice = decisionScenarios[topicId];
+      const item = practice.items[0];
+      const answer = practice.labels[item.answer];
+      const wrong = item.options.find((option) => option !== item.answer);
+      const where = `${topicId} a ${options.width} px`;
+      await page.goto(libraryUrl(`clf-c02/fundamentos/${topicId}`));
+      const scenario = page.locator(`[data-decision="${item.id}"]`);
+      await scenario.waitFor();
+      const region = scenario.locator("[data-aws-decision-announce]");
+      const feedback = scenario.locator(".aws-decision-feedback");
+      const button = scenario.getByRole("button", { name: "Verificar resposta" });
+      const { root } = await session.send("DOM.getDocument", { depth: 0 });
+      const ax = async (selector) => {
+        const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+        const { nodes: [node] } = await session.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+        const property = (name) => node.properties?.find((entry) => entry.name === name)?.value.value;
+        return { id: node.backendDOMNodeId, ignored: node.ignored, live: property("live"), atomic: property("atomic") };
+      };
+      const regionSelector = `[data-decision="${item.id}"] [data-aws-decision-announce]`;
+      // Antes da ação: a região já está na árvore de acessibilidade, vazia, polida e atômica; nenhuma tem texto.
+      const mounted = await ax(regionSelector);
+      assert.deepEqual({ ignored: mounted.ignored, live: mounted.live, atomic: mounted.atomic }, { ignored: false, live: "polite", atomic: true }, where);
+      assert.notEqual((await ax(`[data-decision="${item.id}"] .aws-decision-feedback`)).live, "polite", where);
+      assert.deepEqual([...new Set(await page.locator("[data-aws-decision-announce]").allTextContents())], [""], where);
+      assert.equal(await feedback.textContent(), "", where);
+      // A caixa vazia e a região de anúncio não ocupam área.
+      const area = (box) => (box ? box.width * box.height : 0);
+      assert.ok(area(await feedback.boundingBox()) <= 1, where);
+      assert.ok(area(await region.boundingBox()) <= 1, where);
+      assert.equal(await speakingRegions(scenario), 1, where);
+      // 1. Verificar sem escolha: o pedido de escolha.
+      await button.click();
+      assert.equal(await region.textContent(), empty, where);
+      assert.ok(await button.evaluate((node) => node === document.activeElement), where);
+      // 2. Primeiro erro, pelo teclado: só o veredito no anúncio; as justificativas ficam na caixa visível.
+      await scenario.locator(`input[value="${wrong}"]`).focus();
+      await page.keyboard.press("Space");
+      if (topicId === "classes-do-s3") assert.equal(await region.textContent(), "", `${where}: mudar a escolha limpa o anúncio`);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await region.textContent(), `Ainda não. A resposta é ${answer}.`, where);
+      assert.ok(await button.evaluate((node) => node === document.activeElement), where);
+      assert.match(await feedback.innerText(), new RegExp(`^Ainda não\\. A resposta é ${answer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.`), where);
+      assert.match(await feedback.innerText(), /Sua escolha, /, where);
+      // 3. A mesma verificação de novo: o texto muda, para dar uma nova mensagem.
+      const first = await region.textContent();
+      await page.keyboard.press("Enter");
+      const again = await region.textContent();
+      assert.notEqual(again, first, where);
+      assert.equal(again.trimEnd(), first, where);
+      // 4. Acerto posterior.
+      await scenario.locator(`input[value="${item.answer}"]`).focus();
+      await page.keyboard.press("Space");
+      if (topicId === "classes-do-s3") assert.equal(await region.textContent(), "", `${where}: mudar a escolha limpa o anúncio`);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await region.textContent(), `Correto. A resposta é ${answer}.`, where);
+      assert.ok(await button.evaluate((node) => node === document.activeElement), where);
+      // A mesma região do começo ao fim, ainda a única que fala, e a página sem rolagem lateral.
+      assert.equal((await ax(regionSelector)).id, mounted.id, where);
+      assert.equal(await speakingRegions(scenario), 1, where);
+      assert.ok(await fits(page), where);
+    }
+  }
+});
