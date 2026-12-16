@@ -629,7 +629,7 @@ test("F9: troca de usuário durante o upload e durante o carregamento da lista n
   await pick(page, page.locator(".student-feedback .feedback-list > li").first().getByRole("button", { name: "Adicionar imagem" }), [image("a-item.png")]);
   await hold.arrived.promise;
   // Troca: A sai para o primeiro acesso e o boot recebe B.
-  await selectAcademic(page, "Meu desempenho");
+  await selectAcademic(page, "Acompanhamento acadêmico");
   await page.getByRole("button", { name: "Verificar novamente" }).click();
   await page.waitForFunction((b) => window.__state.me?.email === b, B);
   hold.gate.resolve();
@@ -655,7 +655,7 @@ test("F9: troca de usuário durante o upload e durante o carregamento da lista n
   const held = late.api.holdMine = { arrived: deferred(), gate: deferred() };
   await selectAcademic(late.page, "Feedback");
   await held.arrived.promise;
-  await selectAcademic(late.page, "Meu desempenho");
+  await selectAcademic(late.page, "Acompanhamento acadêmico");
   await late.page.getByRole("button", { name: "Verificar novamente" }).click();
   await late.page.waitForFunction((b) => window.__state.me?.email === b, B);
   held.gate.resolve();
@@ -865,7 +865,7 @@ test("C4: troca de usuário — mensagens abertas, motivo de falha e arquivos re
   const hold = api.holdPost = { arrived: deferred(), gate: deferred() };
   await submit(page).click();
   await hold.arrived.promise;
-  await selectAcademic(page, "Meu desempenho");
+  await selectAcademic(page, "Acompanhamento acadêmico");
   await page.getByRole("button", { name: "Verificar novamente" }).click();
   await page.waitForFunction((b) => window.__state.me?.email === b, B);
   // B já está no Feedback quando a resposta (429) do envio de A chega.

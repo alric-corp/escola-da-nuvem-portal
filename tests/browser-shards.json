@@ -69,7 +69,8 @@
     "tests/cert-guide-sync-browser.mjs": 10.3,
     "tests/aws-comparisons-table-browser.mjs": 6.0,
     "tests/study-confirmation-journey-browser.mjs": 5.0,
-    "tests/practice-domain-report-browser.mjs": 12.0
+    "tests/practice-domain-report-browser.mjs": 12.0,
+    "tests/onboarding-sem-turma-browser.mjs": 20.0
   },
   "shards": [
     [
@@ -134,6 +135,7 @@
       "tests/import-lifecycle-browser.mjs",
       "tests/journey-browser.mjs",
       "tests/learning-journey-browser.mjs",
+      "tests/onboarding-sem-turma-browser.mjs",
       "tests/participation-actions-browser.mjs",
       "tests/recovery-journey-browser.mjs",
       "tests/release-cache-browser.mjs",
