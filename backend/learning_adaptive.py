@@ -168,10 +168,14 @@ def _valid_profile(profile):
     )
 
 
+def _revisions():
+    revisions = REGISTRY.get("revisions") if isinstance(REGISTRY, dict) else None
+    return revisions if isinstance(revisions, dict) else {}
+
+
 def _catalog(catalog_revision):
     """Resolve exact published revisions, including rows retired from new starts."""
-    revisions = REGISTRY.get("revisions", {}) if isinstance(REGISTRY, dict) else {}
-    revision = revisions.get(catalog_revision, {}) if isinstance(revisions, dict) else {}
+    revision = _revisions().get(catalog_revision, {})
     revision = revision if isinstance(revision, dict) else {}
     questions = revision.get("questions", [])
     profiles = {}
@@ -181,6 +185,17 @@ def _catalog(catalog_revision):
             # Ambiguous keys and malformed rows are unavailable.
             profiles[key] = profile if key not in profiles and _valid_profile(profile) else None
     return revision.get("available") is True, profiles
+
+
+def has_published_questions():
+    """An open start control is usable only with a published editorial revision."""
+    for key, revision in _revisions().items():
+        if not isinstance(revision, dict) or revision.get("available") is not True:
+            continue
+        _, profiles = _catalog(key)
+        if any(profile is not None and profile.get("available") is True for profile in profiles.values()):
+            return True
+    return False
 
 
 def _grading_question(profile):
