@@ -36,7 +36,7 @@ test("fundamentos têm páginas canônicas, conteúdo revisado e referências bi
     assert.equal(getFundamental(id), topic);
     // Fundamentos com nova revisão editorial têm data própria. Os demais herdam a do guia.
     assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(reviewedAt) && reviewedAt >= fundamentalsGuide.reviewedAt, id);
-    const revision = { criptografia: "2026-12-11", "classes-do-s3": "2026-12-12" };
+    const revision = { criptografia: "2026-12-11", "classes-do-s3": "2026-12-12", "well-architected": "2026-12-15" };
     assert.equal(reviewedAt, revision[id] ?? fundamentalsGuide.reviewedAt, id);
     assert.ok(tasks.some((task) => task.startsWith(`${topic.domain}.`)), id);
     for (const field of ["title", "english", "summary", "example"]) assert.ok(topic[field].trim(), `${id} ${field}`);
@@ -255,7 +255,7 @@ test("#237: a página abre o caso resolvido só por ação, aninha as pistas e n
     const hints = scenario.indexOf(hintsMarkup(item.hints));
     assert.ok(hints > scenario.indexOf("</fieldset>") && hints < scenario.indexOf("data-aws-decision-check="), item.id);
     assert.ok(scenario.includes(`data-aws-decision-check="${messagingId}/${item.id}"`), item.id);
-    assert.ok(scenario.includes(`id="aws-decision-${messagingId}-${item.id}-feedback" role="status"></div>`), item.id);
+    assert.ok(scenario.includes(`id="aws-decision-${messagingId}-${item.id}-feedback" role="status" aria-live="off"></div>`), item.id);
     // Nada do retorno no HTML inicial, nem a fonte do retorno, cujo título indicaria a resposta.
     for (const text of [item.explanation, ...Object.values(item.others), item.reference.label, item.reference.url])
       assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);

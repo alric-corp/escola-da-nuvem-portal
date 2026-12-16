@@ -550,7 +550,7 @@ test("S3 · o mesmo status está acessível antes de confirmar, após o retorno 
     const { nodes: [region] } = await session.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
     assert.equal(region.ignored, false);
     assert.equal(region.role.value, "status");
-    assert.equal(region.properties.find((p) => p.name === "live")?.value.value, "polite");
+    assert.equal(region.properties.find((p) => p.name === "live")?.value.value, undefined);
     return region.backendDOMNodeId;
   }
   const initial = await status();

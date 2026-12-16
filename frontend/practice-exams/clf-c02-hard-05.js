@@ -876,8 +876,8 @@ const questions = [
   { ...q(61, "3.7", "Uma empresa de streaming quer recomendações gerenciadas de filmes com base no histórico de interações dos usuários, sem projetar e treinar do zero seu próprio modelo. Qual serviço da AWS é especializado nesse requisito?", "D", [
     { id: "A", key: "amazon-comprehend", text: "Amazon Comprehend",
       explanation: "Identifica entidades, sentimentos e outras informações em texto. A geração de uma lista personalizada de filmes com base em interações é a função descrita para o Personalize.", references: [refs["amazon-comprehend-overview"], refs["recommendations-with-amazon-personalize"]] },
-    { id: "B", key: "amazon-customize", text: "Amazon Customize",
-      explanation: "O serviço AWS especializado em recomendações com esse tipo de histórico se chama Amazon Personalize.", references: [refs["recommendations-with-amazon-personalize"]] },
+    { id: "B", key: "amazon-lex", text: "Amazon Lex",
+      explanation: "O Amazon Lex cria interfaces conversacionais por voz e texto. Ele não gera recomendações de filmes a partir do histórico de interações, função do Amazon Personalize.", references: [refs["amazon-lex-v2-overview"], refs["recommendations-with-amazon-personalize"]] },
     { id: "C", key: "amazon-sagemaker-ai", text: "Amazon SageMaker AI",
       explanation: "A equipe poderia desenvolver seu próprio recomendador com o SageMaker AI. O Personalize fornece fluxos gerenciados especializados na recomendação.", references: [refs["amazon-sagemaker-ai-overview"], refs["recommendations-with-amazon-personalize"]] },
     { id: "D", key: "amazon-personalize", text: "Amazon Personalize",

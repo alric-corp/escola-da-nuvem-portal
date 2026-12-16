@@ -2,7 +2,7 @@
 
 No menu do portal, abra **Minha jornada de estudos**, ao lado de Simulados AWS e Biblioteca AWS. O endereço `?jornada=clf-c02` também abre o painel da conta autenticada. Na Biblioteca, as páginas de serviço, fundamento e comparação oferecem os controles de leitura e favoritos.
 
-No primeiro acesso, **Começar minha preparação** abre a Jornada mesmo enquanto a turma ainda não aparece. A verificação acadêmica continua disponível nessa tela.
+No primeiro acesso de uma conta de aluno sem turma vinculada, a tela começa pela preparação, que já está disponível. **Começar minha preparação** é a ação principal e abre a Jornada. O **Acompanhamento acadêmico** aparece num bloco secundário, sem tom de erro: explica que notas, atividades e histórico dependem do vínculo com uma turma da Escola da Nuvem e mantém **Verificar novamente**, **Entrar com outra conta** e o pedido de acesso de instrutor. No menu, o grupo **Minha turma** dessa conta tem uma entrada só para esse bloco, mais o Guia do curso e o Feedback (#230). Aluno com turma, instrutor e administrador continuam como antes.
 
 ## Origem dos indicadores
 
