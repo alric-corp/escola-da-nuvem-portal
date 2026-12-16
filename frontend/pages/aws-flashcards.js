@@ -29,6 +29,7 @@ const answerTitle = (card) => {
   return term && card.answer.startsWith(term) ? `<span class="flashcard-hyphenate">${e(term)}</span>${e(card.answer.slice(term.length))}` : e(card.answer);
 };
 const localTimeNote = "(horário deste dispositivo)";
+const invalidRatingMessage = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
 let current;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
@@ -289,16 +290,22 @@ function home(certification, ui, getMissedQuestions) {
     ${storageNotice(ui)}`;
 }
 
-function recordMessage(ui) {
-  if (ui.message) return `<p role="status" class="flashcards-notice">${e(ui.message)}</p>`;
+function recordText(ui) {
+  if (ui.message) return e(ui.message);
   if (ui.lastReview) {
     const { card, token } = ui.lastReview;
     const { status, record } = ui.store.confirmation(card, token);
-    if (status === "conflict") return '<p role="status" class="flashcards-notice">O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.</p>';
-    if (status === "pending") return '<p role="status" class="flashcards-notice">Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.</p>';
-    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.</p>`;
+    if (status === "conflict") return "O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.";
+    if (status === "pending") return "Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.";
+    return `Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.`;
   }
-  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.</p>` : "";
+  return ui.nextAt ? `Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.` : "";
+}
+
+// previous: o aviso fala do cartão avaliado antes do atual e aparece depois dele (modo foco, #116).
+function recordMessage(ui, previous = false) {
+  const text = recordText(ui);
+  return text ? `<p role="status" class="flashcards-notice">${previous ? '<span class="flashcards-notice-context">Cartão anterior:</span> ' : ""}${text}</p>` : "";
 }
 
 function duration(ms) {
@@ -321,15 +328,18 @@ function study(certification, ui) {
   const position = next.attempt ? `Reaprendizagem ${next.attempt} de ${flashReentryLimit}` : `Cartão ${session.outcomes.length + 1} de ${total}`;
   const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
+  // Modo foco (#116): o aviso da avaliação anterior desce para depois do cartão, e a pergunta sobe na tela.
+  // A avaliação recusada é do cartão atual: o aviso dela continua acima.
+  const previous = session.focus && ui.message !== invalidRatingMessage;
   return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
-  <div class="flash-session">
+  <div class="flash-session${session.focus ? " flash-session-focus" : ""}">
     <header class="flash-session-header">
       <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
       <div class="flash-session-progress"><strong>${e(position)}</strong>
         <span>${e(plural(reviewed, "revisado", "revisados"))}</span></div>
       <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da primeira passagem pelos cartões"></progress>
     </header>
-    ${recordMessage(ui)}
+    ${previous ? "" : recordMessage(ui)}
     <p class="flashcard-kind" data-flashcard-kind="${practice ? "practice" : "review"}"${next.attempt ? ` data-flashcard-relearning="${next.attempt}"` : ""}>${next.attempt
       ? "Tente lembrar de novo antes de revelar. A agenda do cartão fica como está."
       : practice ? "Prática: não altera a agenda deste cartão." : `Revisão programada (${ui.store.review(card) ? "cartão vencido" : "cartão novo"}).`}</p>
@@ -364,6 +374,7 @@ function study(certification, ui) {
         <span class="flashcard-keyboard-hint" aria-hidden="true"><kbd>Espaço</kbd></span>
       </div>`}
     </article>
+    ${previous ? recordMessage(ui, true) : ""}
     <div class="flashcards-actions">
       ${button("focus", "Modo foco", "secondary", `aria-pressed="${session.focus}"`)}
       ${button("end", "Encerrar sessão")}
@@ -579,7 +590,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     return completeVisit(ui, next, rating, render);
   }
   if (result.status === "invalid") {
-    ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
+    ui.message = invalidRatingMessage;
     if (current === ui) render("#flashcard-response");
     return;
   }

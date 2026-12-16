@@ -254,6 +254,37 @@
 .flashcards-agenda h2 { font-size: var(--type-h3); }
 .flashcards-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .flashcards-actions [aria-pressed="true"] { border-color: var(--color-action); }
+/* Modo foco (#116): progresso compacto e a pergunta mais perto do alto da tela, também a 320 px com texto a 200%.
+   Mesmo recorte da barra superior da tentativa de Simulado. O título continua para tecnologias assistivas;
+   "Pausar sessão" fica na linha do progresso e desce inteiro para a linha seguinte quando falta espaço. */
+.practice-focus:has(.flash-session-focus) .topline { padding-block: var(--space-2) 0; border: 0; }
+.practice-focus:has(.flash-session-focus) .topline :is(.location-context, .session-context) { display: none; }
+.flash-session-focus .flash-session-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.flash-session-focus .flash-session-progress { flex: 1 1 auto; justify-content: flex-start; }
+.flash-session-focus .flash-session-heading { order: 1; margin-inline-start: auto; }
+.flash-session-focus .flash-session-header progress { order: 2; flex-basis: 100%; }
+.flash-session-focus .flash-session-heading h1 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.flashcards-notice-context { font-weight: 650; color: var(--color-text); }
+/* Toque fantasma (#116): depois de uma avaliação, o segundo toque de um toque duplo pode cair onde
+   "Revelar resposta" do cartão seguinte acabou de aparecer. Em tela de toque, por 400 ms depois de surgir,
+   o botão não recebe toque; Espaço e Enter não passam por aqui. Não é movimento: vale também com
+   prefers-reduced-motion (especificidade maior que a regra dela). */
+@media (pointer: coarse) {
+  .flashcard-reveal .button { animation: flashcard-reveal-arm .4s step-end; }
+}
+@keyframes flashcard-reveal-arm { from { pointer-events: none; } }
 .flashcard-learning-link { justify-self: start; gap: var(--space-1); white-space: normal; min-block-size: 44px; }
 .flashcard-learning-link svg { flex: none; }
 

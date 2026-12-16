@@ -1,0 +1,440 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { day, flashCardKey, flashReviewDelay, flashReviewStage, minute, recallLabels } from "../frontend/aws-flashcards.js";
+import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
+
+// #116 (FC-2) · Modo foco e avaliações acessíveis: estados da sessão, alvos móveis, prazos da regra vigente,
+// toque duplo, recarga, conclusão e o modo foco compacto. Os dados são sintéticos; o agendador e a persistência não mudam.
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const dist = path.resolve("frontend/dist");
+const release = "/releases/flashcards-foco/";
+const learner = { userId: "conta-teste-foco-116", email: "foco.116@example.test", roles: ["student"] };
+const prefix = flashStoragePrefix(learner.userId, "clf-c02");
+const evidence = process.env.AWS_FLASHCARDS_EVIDENCE;
+const mime = {
+  ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
+  ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css", ".woff2": "font/woff2",
+};
+
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(release)) return response.writeHead(404).end();
+  const file = path.resolve(dist, pathname.slice(release.length) || "index.html");
+  if (!file.startsWith(dist + path.sep)) return response.writeHead(403).end();
+  try {
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" }).end(await readFile(file));
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+
+let browser, origin, deck;
+before(async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = "http://127.0.0.1:" + server.address().port;
+  deck = JSON.parse(await readFile(path.join(dist, "data/aws-flashcards/deck.json"), "utf8"));
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const profiles = {
+  "1440-claro": { width: 1440, height: 1000, colorScheme: "light" },
+  "390-claro": { width: 390, height: 844, colorScheme: "light", touch: true },
+  "390-escuro": { width: 390, height: 844, colorScheme: "dark", touch: true },
+  "320-escuro-200": { width: 320, height: 844, colorScheme: "dark", zoom: 2, touch: true },
+  "320-claro-200": { width: 320, height: 844, colorScheme: "light", zoom: 2, touch: true },
+};
+const libraryUrl = () => origin + release + "?" + new URLSearchParams({ biblioteca: "clf-c02/flashcards" });
+const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
+const prompt = (page) => page.locator("[data-flashcard-question]");
+const answer = (page) => page.locator("[data-flashcard-answer]");
+const ratings = (page) => page.locator("[data-flashcard-rating]");
+const reveal = (page) => button(page, "Revelar resposta");
+const sessionState = (page) => page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)), prefix + ".session");
+const records = (page) => page.evaluate((scope) => Object.fromEntries(Object.entries(localStorage)
+  .filter(([key]) => key.startsWith(scope + ".") && !key.endsWith(".session"))
+  .map(([key, value]) => [key.slice(scope.length + 1), JSON.parse(value)])), prefix);
+
+async function open(t, { width, height, colorScheme, zoom = 1, touch = false, reducedMotion = "no-preference" }) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, reducedMotion, hasTouch: touch });
+  const errors = [], external = [];
+  context.on("page", (tab) => tab.on("pageerror", (error) => errors.push(error.message)));
+  const page = await context.newPage();
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+  });
+  if (zoom > 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
+  }
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("avanca.session")) {
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "flashcards-foco", expires: Date.now() + 86400000 }));
+    }
+  });
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) { external.push(url.href); return route.abort(); }
+    if (url.pathname === release + "config.json") return route.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname === "/api/me") return route.fulfill({ json: learner });
+    if (url.pathname === "/api/cohorts") return route.fulfill({ json: { cohorts: [{ code: "DEMO101", canTeach: false }] } });
+    return route.fulfill({ status: 404, json: { error: "Rota de teste indisponível" } });
+  });
+  return page;
+}
+
+async function capture(name, page) {
+  if (!evidence) return;
+  await mkdir(evidence, { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(evidence, name + ".png"), animations: "disabled" });
+}
+
+async function startDaily(page) {
+  await page.goto(libraryUrl());
+  await button(page, /^Começar (revisão|prática)$/).click();
+  await prompt(page).waitFor();
+}
+
+// Busca o cartão no estudo livre; a sessão pode ter outros cartões antes dele.
+async function startWith(page, card) {
+  await page.goto(libraryUrl());
+  const modes = page.locator(".flashcards-modes");
+  if (!(await modes.evaluate((node) => node.open))) await modes.locator("summary").click();
+  await button(page, /^Explorar todos os cartões/).click();
+  await page.getByLabel("Buscar cartões", { exact: true }).fill(card.question);
+  await button(page, /^Começar (revisão|prática)$/).click();
+  await prompt(page).waitFor();
+  assert.equal(await prompt(page).innerText(), card.question);
+}
+
+async function rate(page, label) {
+  await reveal(page).click();
+  await answer(page).waitFor();
+  await button(page, label).click();
+  await answer(page).waitFor({ state: "detached" });
+}
+
+// Rolagem lateral e texto fora da caixa em todos os blocos; palavras partidas só nos controles e estados da sessão.
+// O texto canônico dos cartões (pergunta, resposta e explicação) segue a revisão editorial da #118.
+const chrome = ".flash-session-header, .flashcards-notice, .flashcard-kind, .flashcard-ratings, .flashcards-actions";
+function layout(chrome) {
+  const box = (node) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
+  // Texto só para tecnologias assistivas (caixa de 1 px, como o título no modo foco) não ocupa a tela.
+  const assistive = (element) => element.closest("h1") && element.closest("h1").getBoundingClientRect().width <= 1;
+  const broken = [], outside = [];
+  for (const node of document.querySelectorAll(chrome + ", .flashcard-topic, [data-flashcard-question], #flashcard-response, .flashcard-answer > p")) {
+    const bounds = node.getBoundingClientRect();
+    const session = node.matches(chrome);
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (text.parentElement.closest(".flashcard-hyphenate") || assistive(text.parentElement)) continue;
+      for (const match of text.data.matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
+        const range = new Range();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        const rects = [...range.getClientRects()];
+        if (session && new Set(rects.map(({ top }) => Math.round(top))).size > 1) broken.push(match[0]);
+        if (rects.some(({ left, right }) => left < bounds.left - 1 || right > bounds.right + 1)) outside.push(match[0]);
+      }
+    }
+  }
+  const fieldset = document.querySelector(".flashcard-ratings");
+  return {
+    root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    ratings: fieldset ? box(fieldset) : null,
+    buttons: [...document.querySelectorAll("[data-flashcard-rating]")].map((node) => ({
+      ...box(node), label: parseFloat(getComputedStyle(node.firstElementChild).fontSize),
+    })),
+    broken, outside,
+  };
+}
+
+test("#116: pergunta e resposta em estados distintos e as três avaliações só depois de revelar, com nomes, atalhos e critérios", async (t) => {
+  const page = await open(t, profiles["1440-claro"]);
+  await startDaily(page);
+  assert.equal(await answer(page).count(), 0);
+  assert.equal(await ratings(page).count(), 0);
+  assert.equal(await reveal(page).getAttribute("aria-keyshortcuts"), "Space");
+  assert.equal(await prompt(page).evaluate((node) => node === document.activeElement), true);
+  // Atalhos 1–3 não avaliam antes da revelação.
+  for (const key of ["1", "2", "3"]) await page.keyboard.press(key);
+  assert.equal(await answer(page).count(), 0);
+  assert.deepEqual((await sessionState(page)).outcomes, []);
+
+  await page.keyboard.press("Space");
+  await answer(page).waitFor();
+  assert.equal(await page.locator("#flashcard-response").evaluate((node) => node === document.activeElement), true);
+  assert.equal(await page.locator(".flashcard-references").evaluate((node) => node.open), false, "fontes recolhidas");
+  assert.equal(await reveal(page).count(), 0);
+  const expected = Object.entries(recallLabels);
+  assert.deepEqual(await ratings(page).evaluateAll((nodes) => nodes.map((node) => node.dataset.flashcardRating)), expected.map(([id]) => id));
+  for (const [index, [id, label]] of expected.entries()) {
+    const control = page.locator(`#flashcard-rate-${id}`);
+    assert.equal(await control.getAttribute("aria-keyshortcuts"), String(index + 1));
+    await button(page, label).waitFor();
+    const description = await control.evaluate((node) => node.getAttribute("aria-describedby").split(" ")
+      .map((idref) => document.getElementById(idref).textContent.trim()).join(" "));
+    assert.match(description, /\S+.*Em \d+ (minutos?|horas?|dias?)/, id);
+  }
+  await page.keyboard.press("2");
+  await answer(page).waitFor({ state: "detached" });
+  assert.deepEqual((await sessionState(page)).outcomes, ["hard"]);
+});
+
+test("#116: três avaliações em coluna, alvos de 56 px, fonte sem redução e palavras inteiras de 390 px a 320 px com texto a 200%", async (t) => {
+  const desk = await open(t, profiles["1440-claro"]);
+  await startDaily(desk);
+  await reveal(desk).click();
+  const wide = await desk.evaluate(layout, chrome);
+  assert.equal(new Set(wide.buttons.map(({ y }) => Math.round(y))).size, 1, "linha única a 1440 px");
+
+  for (const name of ["390-claro", "390-escuro", "320-escuro-200", "320-claro-200"]) {
+    const page = await open(t, profiles[name]);
+    await startDaily(page);
+    const question = await page.evaluate(layout, chrome);
+    assert.equal(question.overflow, 0, name);
+    assert.deepEqual([question.broken, question.outside], [[], []], name);
+    await capture(`116-${name}-pergunta`, page);
+    await reveal(page).tap();
+    await answer(page).waitFor();
+    const result = await page.evaluate(layout, chrome);
+    assert.equal(result.overflow, 0, name);
+    assert.deepEqual([result.broken, result.outside], [[], []], name);
+    const [first] = result.buttons;
+    for (const [index, control] of result.buttons.entries()) {
+      assert.ok(control.height >= 56, `${name}: alvo ${index} com ${control.height} px`);
+      assert.ok(Math.abs(control.x - first.x) <= 1 && control.width >= result.ratings.width - 2, `${name}: coluna`);
+      if (index) assert.ok(control.y >= result.buttons[index - 1].y + result.buttons[index - 1].height, `${name}: ordem`);
+      // Sem redução: o rótulo mantém, em rem, pelo menos o tamanho que tem na tela larga.
+      assert.ok(control.label / result.root >= wide.buttons[0].label / wide.root - 0.001, `${name}: fonte do rótulo`);
+    }
+    // Foco visível ao chegar às avaliações pelo teclado.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const focus = await page.evaluate(() => {
+      const node = document.activeElement, style = getComputedStyle(node);
+      return { rating: node.dataset.flashcardRating, visible: node.matches(":focus-visible"), outline: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+    });
+    assert.deepEqual([focus.rating, focus.visible], ["missed", true], name);
+    assert.ok(focus.outline !== "none" && focus.width >= 2, `${name}: contorno de foco ${focus.outline} ${focus.width}`);
+    await page.locator(".flashcard-ratings").evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await capture(`116-${name}-avaliacoes`, page);
+  }
+});
+
+test("#116: prazos mostrados seguem a regra vigente, a data confirmada é a gravada e prática ou reaprendizagem não mostram prazo", async (t) => {
+  const page = await open(t, profiles["1440-claro"]);
+  await startDaily(page);
+  const firstQuestion = await prompt(page).innerText();
+  const first = deck.cards.find(({ question }) => question === firstQuestion);
+  await reveal(page).click();
+  const delays = { missed: 10 * minute, hard: day / 2, recalled: day };
+  for (const [id, delay] of Object.entries(delays)) assert.equal(flashReviewDelay(flashReviewStage(null, id), id), delay, id);
+  assert.deepEqual(await page.locator(".flashcard-rate small").allInnerTexts(), ["Em 10 minutos", "Em 12 horas", "Em 1 dia"]);
+  await button(page, "Lembrei com esforço").click();
+  await answer(page).waitFor({ state: "detached" });
+  const record = (await records(page))[flashCardKey(first)];
+  assert.equal(record.rating, "hard");
+  assert.equal(record.dueAt - record.reviewedAt, day / 2);
+  const notice = page.locator(".flashcards-notice[role=status]");
+  assert.match(await notice.innerText(), /^Cartão anterior: Próxima revisão programada para .+ \(horário deste dispositivo\)\.$/);
+  assert.equal(await notice.locator("time").getAttribute("datetime"), new Date(record.dueAt).toISOString());
+
+  // "Não lembrei" devolve o cartão na mesma sessão como reaprendizagem, sem prazo novo.
+  await rate(page, "Não lembrei");
+  let relearning = page.locator('[data-flashcard-relearning="1"]');
+  for (let guard = 0; guard < 8 && !(await relearning.count()); guard++) await rate(page, "Lembrei");
+  assert.equal(await relearning.getAttribute("data-flashcard-kind"), "practice");
+  assert.equal(await page.locator(".flashcard-kind").innerText(), "Tente lembrar de novo antes de revelar. A agenda do cartão fica como está.");
+  await reveal(page).click();
+  assert.deepEqual(await page.locator(".flashcard-rate small").allInnerTexts(), Array(3).fill("Prática: agenda inalterada"));
+  await button(page, "Encerrar sessão").click();
+  await page.getByRole("heading", { level: 1, name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+
+  // Um cartão ainda não vencido entra como prática e não muda a agenda gravada.
+  const before = await records(page);
+  await startWith(page, first);
+  assert.equal(await page.locator(".flashcard-kind").innerText(), "Prática: não altera a agenda deste cartão.");
+  await reveal(page).click();
+  assert.deepEqual(await page.locator(".flashcard-rate small").allInnerTexts(), Array(3).fill("Prática: agenda inalterada"));
+  await button(page, "Lembrei").click();
+  await page.getByRole("heading", { level: 1, name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+  assert.deepEqual(await records(page), before);
+});
+
+test("#116: toque duplo, clique duplo, tecla repetida e toque durante a gravação registram uma única avaliação", async (t) => {
+  for (const name of ["390-claro", "320-escuro-200"]) {
+    const page = await open(t, profiles[name]);
+    await startDaily(page);
+    for (const [index, rating] of ["recalled", "hard"].entries()) {
+      await reveal(page).tap();
+      await answer(page).waitFor();
+      const target = page.locator(`[data-flashcard-rating="${rating}"]`);
+      await target.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await target.boundingBox();
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.waitForTimeout(150);
+      assert.equal((await sessionState(page)).outcomes.length, index + 1, `${name} ${rating}`);
+      assert.equal(await answer(page).count(), 0, `${name}: o segundo toque não revela o cartão seguinte`);
+    }
+  }
+
+  const page = await open(t, profiles["1440-claro"]);
+  await startDaily(page);
+  await reveal(page).click();
+  await button(page, "Lembrei").dblclick();
+  await page.waitForTimeout(150);
+  assert.equal((await sessionState(page)).outcomes.length, 1, "clique duplo");
+  assert.equal(await answer(page).count(), 0, "o segundo clique não revela o cartão seguinte");
+  await page.keyboard.press("Space");
+  await answer(page).waitFor();
+  await page.keyboard.down("3");
+  await page.keyboard.down("3");
+  await page.keyboard.up("3");
+  await page.keyboard.press("3");
+  await page.waitForTimeout(150);
+  assert.equal((await sessionState(page)).outcomes.length, 2, "tecla repetida");
+  assert.equal(await answer(page).count(), 0);
+
+  // A gravação local espera a trava do cartão; um toque nessa janela não gera outra avaliação.
+  const question = await prompt(page).innerText();
+  const card = deck.cards.find((entry) => entry.question === question);
+  await page.keyboard.press("Space");
+  await answer(page).waitFor();
+  await page.evaluate((key) => new Promise((locked) => {
+    navigator.locks.request(key, () => new Promise((release) => { window.releaseFlashLock = release; locked(); }));
+  }), prefix + "." + flashCardKey(card));
+  await button(page, "Lembrei").click();
+  await button(page, "Lembrei com esforço").click();
+  await page.keyboard.press("1");
+  assert.equal(await answer(page).count(), 1, "a sessão espera a gravação");
+  await page.evaluate(() => window.releaseFlashLock());
+  await answer(page).waitFor({ state: "detached" });
+  assert.deepEqual((await sessionState(page)).outcomes.slice(2), ["recalled"]);
+  assert.equal((await records(page))[flashCardKey(card)].rating, "recalled");
+});
+
+test("#116: a recarga preserva a sessão, o cartão sem revelar, a avaliação feita e o modo foco", async (t) => {
+  const page = await open(t, profiles["390-escuro"]);
+  await startDaily(page);
+  const focusToggle = button(page, "Modo foco");
+  assert.equal(await focusToggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".layout.practice-focus").count(), 1);
+  const first = await prompt(page).innerText();
+  await reveal(page).tap();
+  await answer(page).waitFor();
+
+  await page.reload();
+  await button(page, "Retomar sessão").tap();
+  await prompt(page).waitFor();
+  assert.equal(await prompt(page).innerText(), first);
+  assert.equal(await answer(page).count(), 0, "a resposta volta oculta");
+  assert.deepEqual((await sessionState(page)).outcomes, []);
+  await rate(page, "Lembrei");
+  await prompt(page).waitFor();
+  const second = await prompt(page).innerText();
+  assert.notEqual(second, first);
+
+  await focusToggle.tap();
+  assert.equal(await focusToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator(".layout.practice-focus").count(), 0);
+  await page.reload();
+  await button(page, "Retomar sessão").tap();
+  await prompt(page).waitFor();
+  assert.equal(await prompt(page).innerText(), second);
+  assert.equal(await button(page, "Modo foco").getAttribute("aria-pressed"), "false");
+  assert.deepEqual((await sessionState(page)).outcomes, ["recalled"]);
+  assert.equal(Object.values(await records(page)).filter(({ rating }) => rating === "recalled").length, 1);
+});
+
+test("#116: a conclusão leva ao resumo com foco no título e descarta a sessão salva", async (t) => {
+  const page = await open(t, profiles["390-claro"]);
+  await startDaily(page);
+  const { queue } = await sessionState(page);
+  for (let guard = 0; guard < queue.length + 4 && await prompt(page).count(); guard++) {
+    await rate(page, "Lembrei");
+    await page.locator("[data-flashcard-question], #flashcard-session-summary").first().waitFor();
+  }
+  const heading = page.getByRole("heading", { level: 1, name: "Sessão concluída", exact: true });
+  await heading.waitFor();
+  assert.equal(await heading.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await sessionState(page), null);
+  assert.equal(Object.keys(await records(page)).length, queue.length);
+});
+
+test("#116: os cartões mais longos mantêm a sessão sem rolagem lateral e os controles inteiros a 320 px com texto a 200%", async (t) => {
+  const longest = (field) => [...deck.cards].sort((a, b) => b[field].length - a[field].length)[0];
+  const cards = [...new Set([longest("question"), longest("answer"), longest("explanation")])];
+  for (const card of cards) {
+    const page = await open(t, profiles["320-escuro-200"]);
+    await startWith(page, card);
+    await reveal(page).tap();
+    await answer(page).waitFor();
+    const result = await page.evaluate(layout, chrome);
+    assert.equal(result.overflow, 0, card.id);
+    assert.deepEqual([result.broken, result.outside], [[], []], card.id);
+    for (const control of result.buttons) assert.ok(control.height >= 56 && control.x === result.buttons[0].x, card.id);
+  }
+});
+
+test("#116: modo foco compacto, com a pergunta na primeira tela e o aviso do cartão anterior depois do cartão", async (t) => {
+  const position = (page, selector) => page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().top + scrollY, selector);
+  for (const name of ["1440-claro", "390-claro", "390-escuro", "320-claro-200", "320-escuro-200"]) {
+    const page = await open(t, profiles[name]);
+    await startDaily(page);
+    // O título continua para tecnologias assistivas; na tela, o progresso compacto ocupa o lugar dele.
+    const title = page.getByRole("heading", { level: 1, name: "Sessão de Flashcards", exact: true });
+    assert.equal(await title.count(), 1, name);
+    const box = await title.boundingBox();
+    assert.ok(box.width <= 1 && box.height <= 1, `${name}: título visível`);
+    assert.equal(await button(page, "Pausar sessão").isVisible(), true, name);
+    assert.equal(await page.locator(".topline :is(.location-context, .session-context)")
+      .evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility()).length), 0, `${name}: contexto na barra superior`);
+    const first = { kind: await position(page, ".flashcard-kind"), question: await position(page, "[data-flashcard-question]") };
+    assert.ok(first.question < profiles[name].height, `${name}: a pergunta começa em ${first.question} px`);
+    await capture(`116-${name}-foco-compacto-1`, page);
+
+    await rate(page, "Lembrei");
+    await prompt(page).waitFor();
+    const second = { kind: await position(page, ".flashcard-kind"), question: await position(page, "[data-flashcard-question]") };
+    assert.ok(second.kind <= first.kind + 1, `${name}: o aviso empurrou o cartão de ${first.kind} para ${second.kind} px`);
+    assert.ok(second.question < profiles[name].height, `${name}: depois da avaliação, a pergunta começa em ${second.question} px`);
+    const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+    assert.match(await notice.innerText(), /^Cartão anterior: Próxima revisão programada para /, name);
+    assert.equal(await notice.evaluate((node) => Boolean(document.querySelector(".flashcard-surface")
+      .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), true, `${name}: aviso depois do cartão`);
+    const result = await page.evaluate(layout, chrome);
+    assert.equal(result.overflow, 0, name);
+    assert.deepEqual([result.broken, result.outside], [[], []], name);
+    await capture(`116-${name}-foco-compacto-2`, page);
+  }
+
+  // Sem o modo foco, a sessão fica como antes: título visível e o aviso antes do cartão, sem o rótulo.
+  const page = await open(t, profiles["390-claro"]);
+  await startDaily(page);
+  await button(page, "Modo foco").tap();
+  assert.equal(await button(page, "Modo foco").getAttribute("aria-pressed"), "false");
+  const title = await page.getByRole("heading", { level: 1, name: "Sessão de Flashcards", exact: true }).boundingBox();
+  assert.ok(title.width > 1 && title.height > 1);
+  await rate(page, "Lembrei");
+  await prompt(page).waitFor();
+  const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+  assert.match(await notice.innerText(), /^Próxima revisão programada para /);
+  assert.equal(await notice.evaluate((node) => Boolean(document.querySelector(".flashcard-surface")
+    .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)), true);
+});
