@@ -195,6 +195,67 @@ test("#116: pergunta e resposta em estados distintos e as três avaliações só
   assert.deepEqual((await sessionState(page)).outcomes, ["hard"]);
 });
 
+test("#116: o anúncio é atualizado após o foco e lê a pergunta, a revelação e a data realmente gravada", async (t) => {
+  const page = await open(t, profiles["1440-claro"]);
+  await page.addInitScript(() => {
+    // Observa o DOM antes dos repaints: um status inserido já preenchido
+    // não anunciou a informação no reteste com Orca e Firefox.
+    window.flashcardAnnouncements = [];
+    const selector = "[data-flashcard-announcement]";
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        if (change.target.matches?.(selector)) {
+          window.flashcardAnnouncements.push({ kind: "update", text: change.target.textContent, focus: document.activeElement.id });
+          continue;
+        }
+        for (const node of change.addedNodes) {
+          const status = node.querySelector?.(selector);
+          if (status) window.flashcardAnnouncements.push({ kind: "mount", text: status.textContent });
+        }
+      }
+    }).observe(document, { subtree: true, childList: true });
+  });
+  const status = page.locator("[data-flashcard-announcement]");
+  const nextAnnouncement = async () => {
+    await page.waitForFunction(() => document.querySelector("[data-flashcard-announcement]")?.textContent);
+    return status.textContent();
+  };
+
+  await startDaily(page);
+  const firstQuestion = await prompt(page).innerText();
+  assert.equal(await nextAnnouncement(), firstQuestion);
+  assert.equal(await status.getAttribute("role"), "status");
+  assert.equal(await status.getAttribute("aria-live"), "polite");
+  assert.equal(await status.getAttribute("aria-atomic"), "true");
+
+  await page.keyboard.press("Space");
+  const response = await page.locator("#flashcard-response").textContent();
+  assert.equal(await nextAnnouncement(), "Resposta: " + response);
+  await page.keyboard.press("2");
+  await answer(page).waitFor({ state: "detached" });
+  const notice = page.locator(".flashcards-notice");
+  const noticeText = await notice.textContent();
+  const nextQuestion = await prompt(page).innerText();
+  const first = deck.cards.find(({ question }) => question === firstQuestion);
+  const record = (await records(page))[flashCardKey(first)];
+  assert.equal(await notice.locator("time").getAttribute("datetime"), new Date(record.dueAt).toISOString());
+  assert.equal(await nextAnnouncement(), noticeText + " " + nextQuestion);
+  assert.deepEqual(await page.evaluate(() => window.flashcardAnnouncements), [
+    { kind: "mount", text: "" },
+    { kind: "update", text: firstQuestion, focus: "flashcard-question" },
+    { kind: "mount", text: "" },
+    { kind: "update", text: "Resposta: " + response, focus: "flashcard-response" },
+    { kind: "mount", text: "" },
+    { kind: "update", text: noticeText + " " + nextQuestion, focus: "flashcard-question" },
+  ]);
+  assert.equal(await page.locator(".flash-session [role=status]").count(), 1);
+
+  await button(page, "Pausar sessão").click();
+  await status.waitFor({ state: "detached" });
+  await button(page, "Retomar sessão").click();
+  assert.equal(await nextAnnouncement(), nextQuestion, "ao retomar só fala a pergunta atual");
+});
+
 test("#116: três avaliações em coluna, alvos de 56 px, fonte sem redução e palavras inteiras de 390 px a 320 px com texto a 200%", async (t) => {
   const desk = await open(t, profiles["1440-claro"]);
   await startDaily(desk);
@@ -258,7 +319,7 @@ test("#116: prazos mostrados seguem a regra vigente, a data confirmada é a grav
   const record = (await records(page))[flashCardKey(first)];
   assert.equal(record.rating, "hard");
   assert.equal(record.dueAt - record.reviewedAt, day / 2);
-  const notice = page.locator(".flashcards-notice[role=status]");
+  const notice = page.locator(".flashcards-notice");
   assert.match(await notice.innerText(), /^Cartão anterior: Próxima revisão programada para .+ \(horário deste dispositivo\)\.$/);
   assert.equal(await notice.locator("time").getAttribute("datetime"), new Date(record.dueAt).toISOString());
 
@@ -383,6 +444,9 @@ test("#116: a conclusão leva ao resumo com foco no título e descarta a sessão
   const heading = page.getByRole("heading", { level: 1, name: "Sessão concluída", exact: true });
   await heading.waitFor();
   assert.equal(await heading.evaluate((node) => node === document.activeElement), true);
+  const schedule = await page.locator("[data-flashcard-next-review]").textContent();
+  await page.waitForFunction(() => document.querySelector("[data-flashcard-announcement]")?.textContent);
+  assert.equal(await page.locator("[data-flashcard-announcement]").textContent(), schedule.trim() + " Sessão concluída");
   assert.equal(await sessionState(page), null);
   assert.equal(Object.keys(await records(page)).length, queue.length);
 });
@@ -424,7 +488,7 @@ test("#116: modo foco compacto, com a pergunta na primeira tela e o aviso do car
     const second = { kind: await position(page, ".flashcard-kind"), question: await position(page, "[data-flashcard-question]") };
     assert.ok(second.kind <= first.kind + 1, `${name}: o aviso empurrou o cartão de ${first.kind} para ${second.kind} px`);
     assert.ok(second.question < profiles[name].height, `${name}: depois da avaliação, a pergunta começa em ${second.question} px`);
-    const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+    const notice = page.locator(".flash-session > .flashcards-notice");
     assert.match(await notice.innerText(), /^Cartão anterior: Próxima revisão programada para /, name);
     assert.equal(await notice.evaluate((node) => Boolean(document.querySelector(".flashcard-surface")
       .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), true, `${name}: aviso depois do cartão`);
@@ -443,7 +507,7 @@ test("#116: modo foco compacto, com a pergunta na primeira tela e o aviso do car
   assert.ok(title.width > 1 && title.height > 1);
   await rate(page, "Lembrei");
   await prompt(page).waitFor();
-  const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+  const notice = page.locator(".flash-session > .flashcards-notice");
   assert.match(await notice.innerText(), /^Próxima revisão programada para /);
   assert.equal(await notice.evaluate((node) => Boolean(document.querySelector(".flashcard-surface")
     .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)), true);
@@ -460,7 +524,7 @@ test("#116: ao concluir a reaprendizagem, o aviso não usa o prazo de outro cart
   const before = await records(page);
   await rate(page, "Lembrei");
   assert.notEqual(await prompt(page).innerText(), missed);
-  const notice = page.locator(".flash-session > .flashcards-notice[role=status]");
+  const notice = page.locator(".flash-session > .flashcards-notice");
   assert.equal(await notice.innerText(), "Cartão anterior: Prática registrada nesta sessão. A agenda permanece igual.");
   assert.equal(await notice.locator("time").count(), 0);
   assert.deepEqual(await records(page), before);
