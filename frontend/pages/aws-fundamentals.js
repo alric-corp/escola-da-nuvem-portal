@@ -292,6 +292,9 @@ function visualExample(topic) {
 
 // Cenários de decisão: rádios nativos e um botão por cenário. A resposta não está no HTML inicial; ela é escrita
 // na região de status do cenário somente depois que o aluno escolhe uma opção e pede a verificação.
+// #96: o leitor de tela não anuncia uma região viva que aparece já com o texto (Orca com Firefox). Por isso cada
+// cenário tem, desde o carregamento, uma região de anúncio vazia e fora da tela, que recebe só o veredito. A caixa
+// visível mantém o papel status e as justificativas, com aria-live="off", para que cada verificação dê uma só mensagem.
 function decisionPractice(topic) {
   const practice = decisionScenarios[topic.id];
   const total = practice.items.length;
@@ -303,7 +306,8 @@ function decisionPractice(topic) {
           <span lang="en">${e(practice.labels[option])}</span></label>`).join("")}</div>
       </fieldset>
       <button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
-      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status"></div>`;
+      <p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>
+      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status" aria-live="off"></div>`;
     if (topic.id === "classes-do-s3") {
       return `<li class="s3-case"><details${index === 0 ? " open" : ""}>
         <summary>${e(item.title)}</summary>
@@ -321,23 +325,34 @@ export function checkDecision(button) {
   const container = button.closest(".aws-decision");
   const feedback = container?.querySelector(".aws-decision-feedback");
   if (!item || !feedback) return;
+  const region = container.querySelector("[data-aws-decision-announce]");
+  // Só o veredito vai para a região de anúncio. Repetir o mesmo texto não gera anúncio: um espaço sem quebra no fim,
+  // alternado, muda o texto a cada verificação.
+  const announce = (text, html = e(text)) => {
+    if (region) region.innerHTML = region.textContent === text ? `${html}&nbsp;` : html;
+  };
   if (topicId === "classes-do-s3" && !feedback.dataset.result) {
     container.addEventListener("change", () => {
       feedback.replaceChildren();
       delete feedback.dataset.result;
+      if (region) region.textContent = "";
     }, { once: true });
   }
   const chosen = container.querySelector("input[type=radio]:checked")?.value;
   const label = (id) => `<span lang="en">${e(practice.labels[id])}</span>`;
   if (!chosen) {
+    const empty = practice.empty ?? "Escolha uma estratégia antes de verificar.";
     feedback.dataset.result = "empty";
-    feedback.innerHTML = `<p>${e(practice.empty ?? "Escolha uma estratégia antes de verificar.")}</p>`;
+    feedback.innerHTML = `<p>${e(empty)}</p>`;
+    announce(empty);
     return;
   }
   const correct = chosen === item.answer;
+  const verdict = correct ? "Correto." : "Ainda não.";
   feedback.dataset.result = correct ? "correct" : "incorrect";
-  feedback.innerHTML = `<p><strong>${correct ? "Correto." : "Ainda não."}</strong> A resposta é ${label(item.answer)}. ${e(item.explanation)}</p>
+  feedback.innerHTML = `<p><strong>${verdict}</strong> A resposta é ${label(item.answer)}. ${e(item.explanation)}</p>
     <ul>${Object.entries(item.others).map(([id, text]) => `<li><strong>${id === chosen ? "Sua escolha, " : ""}${label(id)}:</strong> ${e(text)}</li>`).join("")}</ul>`;
+  announce(`${verdict} A resposta é ${practice.labels[item.answer]}.`, `${verdict} A resposta é ${label(item.answer)}.`);
 }
 
 function taskLabels(topic) {

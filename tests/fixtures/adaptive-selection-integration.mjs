@@ -47,7 +47,9 @@ export function realQuestionFixture() {
   traditional.current.answers[first] = exam.questions.find(({ id }) => id === first).correct.slice();
   finishPractice(traditional, asOf - 45 * day + 60_000);
   const [complete] = traditional.history;
-  const history = { source: "confirmed", status: "ready", attempts: [...attempts, { ...complete, bankVersion: exam.bankId }] };
+  // O GET tradicional inclui o estado terminal, inclusive fora do período do ranking.
+  const completed = { ...complete, bankVersion: exam.bankId, status: "completed" };
+  const history = { source: "confirmed", status: "ready", attempts: [...attempts, completed] };
   const analyticsFor = () => buildLearningAnalytics({ history, exams, learning, now: asOf, filters: { days: 30 } });
   const input = {
     ownerId, certificationId, model: { ...modelFor([]), analytics: analyticsFor() }, count: 20, asOf, seed: vectors.seed,

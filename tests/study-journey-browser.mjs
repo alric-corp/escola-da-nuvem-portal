@@ -129,9 +129,9 @@ async function open(t, { records = {}, width = 1440, height = 1000, zoom = 1, sc
 test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", async (t) => {
   const { page, requested } = await open(t);
   await page.goto(origin + prefix);
-  await page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" }).waitFor();
+  await page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true }).waitFor();
   assert.ok(!requested.some((url) => url.includes("study-journey-resources.js") || url.endsWith("schedule.json")));
-  await page.getByText("Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner.", { exact: true }).waitFor();
+  await page.getByText("Sua preparação para o Cloud Practitioner já está disponível.", { exact: true }).waitFor();
   await page.getByRole("link", { name: "Explorar a Biblioteca AWS", exact: true }).waitFor();
   await page.getByRole("button", { name: "Verificar novamente", exact: true }).waitFor();
   assert.equal(await page.locator("main .button.primary").count(), 1);
@@ -438,7 +438,8 @@ test("o shell do aluno com turma mantém rótulos inteiros a 320 px e texto a 20
 });
 
 test("no celular a folha da turma é modal, devolve o foco e preserva o acesso acadêmico por teclado", async (t) => {
-  const { page } = await open(t, { width: 390, height: 844 });
+  // #230: a folha completa (cinco destinos) é a da conta com turma; a de quem não tem turma tem a suíte própria.
+  const { page } = await open(t, { width: 390, height: 844, cohorts: [{ code: "BRSA0267", canTeach: false }] });
   await page.goto(journey());
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
@@ -483,7 +484,7 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
 });
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
-  const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2, cohorts: [{ code: "BRSA0267", canTeach: false }] });
   const { promise: resources, resolve: release } = Promise.withResolvers();
   await page.route("**/study-journey-resources.js", async (route) => { await resources; await route.continue(); });
   const trigger = page.getByRole("button", { name: "Minha turma", exact: true });

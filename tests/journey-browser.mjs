@@ -108,7 +108,7 @@ try {
   assert.equal(refreshes, 1);
   hasCohort = false;
   await page.reload();
-  await page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" }).waitFor();
+  await page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true }).waitFor();
   assert.match(await page.locator(".onboarding").innerText(), /student@escoladanuvem.org/);
   assert.equal(await page.getByRole("button", { name: "Entrar com outra conta" }).count(), 1);
   hasCohort = true; role = "instructor";

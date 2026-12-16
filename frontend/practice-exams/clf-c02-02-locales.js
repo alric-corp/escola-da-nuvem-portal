@@ -494,7 +494,7 @@ export const locales = {
         A: ["AWS Organizations", "Organizations lets you manage multiple accounts centrally. Consolidated billing brings participating accounts' charges and payment together in the management account."],
         B: ["AWS Budgets", "Budgets tracks costs and usage against defined limits and can generate alerts and actions. It does not create an organization with consolidated billing."],
         C: ["Amazon Macie", "Macie uses machine learning and pattern matching to discover and classify sensitive data in S3."],
-        D: ["Amazon QuickSight", "QuickSight provides data visualization and business intelligence dashboards. It does not establish consolidated billing relationships between accounts."],
+        D: ["Amazon QuickSight (now AWS Quick Sight)", "QuickSight provides data visualization and business intelligence dashboards. It does not establish consolidated billing relationships between accounts."],
       },
     },
     highlights: {

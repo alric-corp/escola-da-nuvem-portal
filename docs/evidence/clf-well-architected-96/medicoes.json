@@ -1,0 +1,854 @@
+[
+  {
+    "variante": "1440-claro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 2,
+      "blocosPorLinha": [
+        3,
+        3
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 88,
+        "largura": 336
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 44,
+        "largura": 114
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 44,
+        "largura": 146
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "clique",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [],
+      "lista": []
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "1440-escuro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 2,
+      "blocosPorLinha": [
+        3,
+        3
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 88,
+        "largura": 336
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 44,
+        "largura": 114
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 44,
+        "largura": 146
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "clique",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [],
+      "lista": []
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-toque-claro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 3,
+      "blocosPorLinha": [
+        2,
+        2,
+        2
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 106,
+        "largura": 176
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 44,
+        "largura": 114
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 51,
+        "largura": 161
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "toque",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [],
+      "lista": []
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "390-toque-escuro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 3,
+      "blocosPorLinha": [
+        2,
+        2,
+        2
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 106,
+        "largura": 176
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 44,
+        "largura": 114
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 51,
+        "largura": 161
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "toque",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [],
+      "lista": []
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-texto-200-claro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 6,
+      "blocosPorLinha": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 93,
+        "largura": 290
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 55,
+        "largura": 189
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 74,
+        "largura": 282
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "clique",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [
+        {
+          "cenario": 6,
+          "opcao": "cost",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        },
+        {
+          "cenario": 6,
+          "opcao": "sustainability",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        },
+        {
+          "cenario": 6,
+          "opcao": "performance",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        }
+      ],
+      "lista": [
+        {
+          "cenario": 1,
+          "opcao": "reliability",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "reliability",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "operational",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "operational",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "performance",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "performance",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "cost",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "cost",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "performance",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "performance",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "reliability",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "reliability",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "sustainability",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "operational",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "cost",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        }
+      ]
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  },
+  {
+    "variante": "320-texto-200-escuro",
+    "diagrama": {
+      "blocos": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "linhas": 6,
+      "blocosPorLinha": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "nomeAbaixoDoIcone": [
+        "Excelência operacional",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "ordemVisual": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "alvoMinimoDosBlocos": {
+        "altura": 93,
+        "largura": 290
+      },
+      "cartoes": 6,
+      "pares": [
+        "Excelência operacional × Confiabilidade",
+        "Confiabilidade × Eficiência de desempenho",
+        "Otimização de custos × Sustentabilidade"
+      ],
+      "palavrasPartidas": []
+    },
+    "teclado": {
+      "ordemDoTab": [
+        "Excelência operacional",
+        "Segurança",
+        "Confiabilidade",
+        "Eficiência de desempenho",
+        "Otimização de custos",
+        "Sustentabilidade"
+      ],
+      "contornoDoFoco": [
+        "3px solid, deslocamento 3px"
+      ],
+      "enterLevaAoCartao": {
+        "elemento": "h4",
+        "id": "aws-concept-well-architected-seguranca",
+        "pilar": "Segurança"
+      }
+    },
+    "cenarios": {
+      "quantidade": 6,
+      "regioesStatus": 6,
+      "retornosVaziosAntes": true,
+      "respostaNoHtmlInicial": false,
+      "alvoMinimoDasOpcoes": {
+        "altura": 55,
+        "largura": 189
+      },
+      "alvoMinimoDosBotoes": {
+        "altura": 74,
+        "largura": 282
+      },
+      "primeiroPorToqueOuClique": {
+        "modo": "clique",
+        "resultado": "incorrect",
+        "inicio": "Ainda não. A resposta é Operational excellence. Excelência operacional: a recome"
+      },
+      "tecladoNoSegundo": {
+        "espacoSemEscolha": "empty",
+        "escolhaDepoisDaSeta": "operational",
+        "tabLevaAoBotao": "Verificar resposta",
+        "resultado": "incorrect",
+        "citaSuaEscolha": true,
+        "focoDepoisDoEnter": "Verificar resposta"
+      },
+      "palavrasPartidasNoTextoENasOpcoes": []
+    },
+    "retornos": {
+      "estados": 18,
+      "paragrafo": [
+        {
+          "cenario": 6,
+          "opcao": "cost",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        },
+        {
+          "cenario": 6,
+          "opcao": "sustainability",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        },
+        {
+          "cenario": 6,
+          "opcao": "performance",
+          "palavra": "Sustentabilidade:",
+          "larguraPx": 244,
+          "colunaPx": 221
+        }
+      ],
+      "lista": [
+        {
+          "cenario": 1,
+          "opcao": "reliability",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "reliability",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "operational",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "operational",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "performance",
+          "palavra": "Confiabilidade",
+          "larguraPx": 204,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 1,
+          "opcao": "performance",
+          "palavra": "automatizadas,",
+          "larguraPx": 215,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "cost",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "cost",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "performance",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "performance",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "reliability",
+          "palavra": "recomendação",
+          "larguraPx": 212,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 4,
+          "opcao": "reliability",
+          "palavra": "confiabilidade",
+          "larguraPx": 199,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "sustainability",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "operational",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        },
+        {
+          "cenario": 5,
+          "opcao": "cost",
+          "palavra": "sustentabilidade,",
+          "larguraPx": 241,
+          "colunaPx": 194
+        }
+      ]
+    },
+    "rolagemHorizontal": 0,
+    "errosDePagina": []
+  }
+]

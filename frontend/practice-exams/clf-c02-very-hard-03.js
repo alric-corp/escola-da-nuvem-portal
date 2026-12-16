@@ -912,7 +912,7 @@ const questions = [
       explanation: "O CloudShell fornece um terminal no navegador para administrar recursos da AWS.", references: [refs["aws-cloudshell-overview"]] },
     { id: "D", key: "aws-control-tower", text: "AWS Control Tower",
       explanation: "O Control Tower ajuda a estabelecer e governar um ambiente com múltiplas contas.", references: [refs["aws-control-tower-overview"]] },
-  ], "https://docs.aws.amazon.com/wavelength/latest/developerguide/what-is-wavelength.html", "O Wavelength permite colocar componentes de uma aplicação dentro da infraestrutura da operadora. O benefício depende da localização, da rede e dos serviços disponíveis."),
+  ], "https://docs.aws.amazon.com/wavelength/latest/developerguide/what-is-wavelength.html", "O Wavelength permite colocar componentes de uma aplicação dentro da infraestrutura da operadora. O benefício depende da localização, da rede e dos serviços disponíveis. O guia do CLF-C02 lista o AWS Wavelength fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["Computação na borda","AWS Wavelength","Rede de operadora"] },
   { ...q(65, "2.3", "Uma equipe de administração da AWS quer proteger o usuário raiz e realizar as operações diárias com acesso individual e credenciais temporárias. Qual prática atende ao requisito?", "D", [
     { id: "A", key: "give-all-users-broad-administrative-access-by-default", text: "Conceder acesso administrativo amplo a todos os usuários por padrão.",
