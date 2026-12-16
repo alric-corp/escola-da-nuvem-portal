@@ -324,3 +324,16 @@ test("layout · só um nível de ramos, para o botão de escolha caber a 390 px 
   const depth = (steps) => Math.max(0, ...steps.map((step) => (step.branches ? 1 + depth(step.branches) : 0)));
   assert.equal(depth(definition.layout.steps), 1);
 });
+
+// Disponibilidade das peças (#257): o desafio declara a reutilização com o texto da premissa "Montagem" que o aluno lê. A
+// necessidade vem do conjunto de soluções válidas (as opções aceitas em cada elemento), não de um gabarito fixo.
+test("disponibilidade · toda solução válida repete escolha, então o desafio declara a reutilização com o texto da premissa Montagem", () => {
+  const accepted = challengeSolutions(definition);
+  const slotsPerOption = new Map();
+  for (const options of Object.values(accepted)) for (const option of options) slotsPerOption.set(option, (slotsPerOption.get(option) ?? 0) + 1);
+  const distinct = new Set(Object.values(accepted).flat()).size;
+  // Pelo princípio da casa dos pombos: menos opções aceitas distintas do que elementos obriga a repetir em toda solução válida.
+  assert.ok(distinct < definition.slots.length, `${distinct} opções aceitas para ${definition.slots.length} elementos`);
+  assert.deepEqual([...slotsPerOption].filter(([, count]) => count > 1).map(([option]) => option).sort(), ["adequado", "ponto-unico"]);
+  assert.equal(definition.layout.reuseNote, Object.fromEntries(definition.assumptions).Montagem);
+});

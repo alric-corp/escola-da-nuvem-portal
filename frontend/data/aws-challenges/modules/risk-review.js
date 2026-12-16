@@ -131,6 +131,7 @@ export const riskReview = {
     title: "Revise os oito elementos da conta",
     diagramLabel: "Conta da Livraria Ipê: caminho das compras, dados, acesso, operação e custos",
     paletteTitle: "Riscos e «Adequado»",
+    reuseNote: "Cada elemento recebe uma escolha, e a mesma escolha pode servir a vários elementos. É uma revisão fictícia: não há comandos nem recursos reais.",
     paletteOrder: ["silenciosa", "adequado", "privilegio", "sem-copia", "ociosa", "ponto-unico"],
     // Uma raiz e um só nível de ramos: o título de cada grupo e as suas posições, em sequência (como na #154). Um segundo
     // nível de recuo reduzia o botão de escolha e partia as palavras a 390 px com texto a 200%.
