@@ -22,7 +22,7 @@ const expanded = {
   "clf-ferramentas-da-equipe": { ses: "Amazon SES (Simple Email Service)", sns: "Amazon SNS (Simple Notification Service)", ec2: "Amazon EC2 (Elastic Compute Cloud)", s3: "Amazon S3 (Simple Storage Service)" },
 };
 
-test("nomes · as 20 peças que são o próprio serviço mostram o título da ficha da Biblioteca, e as demais 184 não mudam", () => {
+test("nomes · as 20 peças que são o próprio serviço mostram o título da ficha da Biblioteca, e as demais 190 não mudam", () => {
   const seen = {};
   for (const challenge of definitions) {
     for (const item of challenge.options) {
@@ -35,7 +35,7 @@ test("nomes · as 20 peças que são o próprio serviço mostram o título da fi
     }
   }
   assert.deepEqual(seen, expanded);
-  assert.equal(definitions.reduce((total, { options }) => total + options.length, 0), 204);
+  assert.equal(definitions.reduce((total, { options }) => total + options.length, 0), 210);
 });
 
 test("nomes · a expansão vem da ficha: nome curto e nome oficial por extenso da Biblioteca, sem texto inventado", () => {
