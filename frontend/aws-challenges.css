@@ -228,6 +228,16 @@
 
 .aws-challenge-toolbox h3 { font-size: var(--type-body); }
 
+.aws-challenge-palette-rule { color: var(--color-text-muted); }
+
+/* Paleta sem peças de uso único (#257): estado neutro, com o mesmo traço da posição vazia e sem cor de acerto ou erro. */
+.aws-challenge-palette-empty {
+  padding: var(--space-2);
+  border: 1px dashed var(--color-field-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
 .aws-challenge-palette {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.75rem), 1fr));
@@ -565,6 +575,15 @@
     justify-items: start;
     align-content: start;
   }
+}
+
+/* Diagrama em colunas estreitas (contêiner entre 45rem e 58rem): os cartões devolvem 8 px de recuo lateral ao texto. Sem isso,
+   a 1024 px, "processamento" de clf-escolha-computacao não cabe na coluna no Chromium do Linux (#257, achado da Codex OP 1).
+   O título da posição que ainda não cabe é hifenizado (pt-BR) em vez de partido no meio: "armazenamento" e "antecipadamente"
+   (clf-infraestrutura-global e clf-economia-da-nuvem) não cabem nem com o recuo. A descrição e o nome da peça não hifenizam. */
+@container (45rem < width < 58rem) {
+  [data-layout="diagram"] .aws-challenge-slot-card { padding-inline: var(--space-2); }
+  [data-layout="diagram"] .aws-challenge-slot-copy h3 { hyphens: auto; }
 }
 
 @container (max-width: 45rem) {

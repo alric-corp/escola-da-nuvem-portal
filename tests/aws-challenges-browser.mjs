@@ -317,7 +317,8 @@ test("tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, rem
     await pointer(true, page, cdp, option(page, firstChoice), target(page, first));
     await pointer(true, page, cdp, option(page, secondChoice), target(page, second));
     await pointer(true, page, cdp, target(page, first), target(page, second));
-    assert.equal((await target(page, first).textContent()).trim(), definition.options.find(({ id }) => id === secondChoice).name);
+    assert.equal((await target(page, first).textContent()).trim(), (await option(page, secondChoice).textContent()).trim());
+    assert.ok((await target(page, first).textContent()).includes(definition.options.find(({ id }) => id === secondChoice).name));
     await target(page, second).tap();
     await target(page, first).tap();
     await dropArea(page, second).getByRole("button", { name: /^Remover/ }).tap();
