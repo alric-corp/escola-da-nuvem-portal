@@ -388,14 +388,18 @@ function reviewQuestion(attempt, result, id, neighboring, learning) {
 }
 
 const domainStates = {
-  not_evaluated: "Não avaliado: nenhuma questão deste domínio entrou nesta tentativa.",
-  insufficient_evidence: "Evidência insuficiente: poucas questões deste domínio para tirar conclusões.",
-  meets: "Atende ao critério de estudo do portal.",
-  needs_improvement: "Precisa melhorar segundo o critério de estudo do portal.",
+  not_evaluated: "Não avaliado. Nenhuma questão deste domínio entrou nesta tentativa.",
+  insufficient_evidence: "Evidência insuficiente. Este domínio teve poucas questões para aplicar o critério do portal.",
+  meets: "Atende ao critério do portal.",
+  needs_improvement: "Precisa melhorar.",
 };
 // Seção «Desempenho por domínio»: peso oficial, distribuição real das questões e aproveitamento ficam em campos separados.
 export function domainReportSection(report, attempt, learning) {
   const { overall } = report;
+  const classificationNotice = {
+    unconfirmed: "A classificação aguarda a confirmação do resultado.",
+    unavailable: "Classificação indisponível. Não foi possível confirmar a associação das questões aos domínios.",
+  }[report.classification];
   // Erros e «sem resposta completa» só se separam quando a divisão local fecha com os totais do resultado (que pode ser o do servidor).
   // Sem fechar, o domínio mostra só o total de erros e sem resposta completa, nunca um número negativo.
   const known = report.domains.reduce((sum, { unanswered }) => sum + (unanswered ?? 0), 0);
@@ -422,7 +426,7 @@ export function domainReportSection(report, attempt, learning) {
   return `<section class="practice-section practice-domain-report" aria-labelledby="practice-breakdown-title">
     <h2 id="practice-breakdown-title">Desempenho por domínio</h2>
     <p class="practice-domain-report-overall">Aproveitamento geral: <strong>${overall.percent}%</strong> · ${e(plural(overall.correct, "acerto", "acertos"))} · ${e(plural(overall.incorrect, "erro ou questão sem resposta completa", "erros ou questões sem resposta completa"))}.</p>
-    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${report.criteria.classified ? ` Critério do portal: atende com ${report.criteria.meetsPercent}% ou mais, com pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio.` : ""}</p>
+    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${classificationNotice ? ` ${classificationNotice}` : report.criteria.classified ? ` O critério do portal exige ${report.criteria.meetsPercent}% de aproveitamento e pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio. A decisão usa a proporção exata de acertos.` : ""}</p>
     <ul class="practice-breakdown practice-domain-report-list">${rows}</ul>
   </section>`;
 }
@@ -432,6 +436,9 @@ function resultPage(ui, supplied, learning) {
   if (!attempt?.completedAt) return examPage(ui);
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
+  const confirmedRecord = ui.sync?.record("attempt", attempt.id);
+  const confirmed = !ui.sync || Boolean(confirmedRecord?.data?.result && confirmedRecord.version === attempt.syncVersion &&
+    confirmedRecord.data.completedAt === attempt.completedAt && ["completed", "expired"].includes(confirmedRecord.data.status));
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
@@ -443,7 +450,7 @@ function resultPage(ui, supplied, learning) {
       <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
       <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     </section>
-    ${domainReportSection(domainReport(result, certification, attempt), attempt, learning)}
+    ${domainReportSection(domainReport(result, certification, attempt, { confirmed }), attempt, learning)}
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
