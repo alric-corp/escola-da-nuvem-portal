@@ -144,8 +144,10 @@ let attentionFocus = null;
 
 function keepAttentionFocus() {
   const focused = document.activeElement;
+  // QA-N5-01: o resumo de «Outras atividades e progresso» também é substituído pelo render (sincronização de outra sessão).
   attentionFocus = focused?.id && focused.closest(".study-journey-attention")
-    ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id } : null;
+    ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id }
+    : focused?.id === "study-journey-pending-toggle" ? { id: focused.id, queue: true } : null;
 }
 
 function restoreAttentionFocus() {
@@ -153,6 +155,13 @@ function restoreAttentionFocus() {
   attentionFocus = null;
   if (!kept || !active() || (document.activeElement && document.activeElement !== document.body)) return;
   const target = document.getElementById(kept.id);
+  if (kept.queue) {
+    // Se a guarda removeu a região (exame aberto em outra sessão), o foco vai à ação da fila; nunca a um link bloqueado.
+    const next = [target, $(".study-journey-next a"), $(".study-journey-plan a"), $("h1[tabindex='-1']")]
+      .find((node) => node?.checkVisibility());
+    next?.focus({ preventScroll: true });
+    return;
+  }
   const toggle = kept.toggle && document.getElementById(kept.toggle);
   const next = target?.checkVisibility() ? target : toggle?.checkVisibility() ? toggle : $("#study-journey-filter-attention-days");
   next?.focus({ preventScroll: true });

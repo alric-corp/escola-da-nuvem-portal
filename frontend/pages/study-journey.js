@@ -106,7 +106,7 @@ function nextActions(certification, { state, actions }, { nextReading, library, 
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
     ${state === "exam" ? '<p class="study-journey-note">Durante um simulado em modo exame, a Jornada mostra só a retomada. As outras atividades voltam quando ele terminar.</p>' : ""}
     ${details ? `<details id="study-journey-pending" class="study-journey-disclosure study-journey-pending"${pendingExpanded ? " open" : ""}>
-      <summary>${pendingCount ? e(`Outras atividades (${pendingCount}) e progresso`) : "Progresso do percurso"}</summary>
+      <summary id="study-journey-pending-toggle">${pendingCount ? e(`Outras atividades (${pendingCount}) e progresso`) : "Progresso do percurso"}</summary>
       ${pendingCount ? `<ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
         `<li data-study-recommendation><p class="study-journey-action-kind">${kind[item.kind]}</p>
           ${actionLink(item, item.title)}<p>${e(item.reason)}</p></li>`).join("")}

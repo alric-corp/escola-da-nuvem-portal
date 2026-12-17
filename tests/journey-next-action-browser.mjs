@@ -201,3 +201,53 @@ test("N5: enquanto o histórico é confirmado, a fila espera sem oferecer ação
   await region.locator(".button.primary").waitFor();
   assert.equal(await region.locator("[data-study-journey-wait]").count(), 0);
 });
+
+// QA-N5-01 (#65): outra sessão da mesma conta grava no navegador e o render substitui o nó. O teclado não pode perder o lugar.
+async function otherSessionWrites(page, records) {
+  const peer = await page.context().newPage();
+  await peer.goto(origin + prefix + "?jornada=clf-c02");
+  await peer.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).waitFor();
+  await peer.evaluate((entries) => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
+  }, records);
+  await peer.close();
+}
+
+test("QA-N5-01: com o resumo aberto, a atualização por outra sessão devolve o foco visível ao novo resumo", async (t) => {
+  const page = await open(t);
+  await queue(page, "ready").waitFor();
+  await plan(page).locator(".study-journey-next .study-journey-action-kind", { hasText: "Tema ligado a erros recentes" }).waitFor();
+  const summary = pending(page).locator("summary");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await pending(page).locator("[data-study-recommendation]").first().waitFor();
+  await pending(page).evaluate((node) => { node.dataset.n5Marker = "antes"; });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "study-journey-pending-toggle");
+  // Outra sessão conclui uma tentativa mais antiga: o histórico muda, o conteúdo da fila não.
+  await otherSessionWrites(page, seed({ now: Date.now() - hour }));
+  await page.waitForFunction(() => !document.querySelector("#study-journey-pending")?.dataset.n5Marker);
+  await page.waitForFunction(() => document.activeElement?.id === "study-journey-pending-toggle");
+  const state = await page.evaluate(() => ({ open: document.querySelector("#study-journey-pending").open,
+    focused: document.activeElement?.id, visible: document.activeElement.checkVisibility(),
+    inside: document.querySelector("#study-journey-pending").contains(document.activeElement) }));
+  assert.deepEqual(state, { open: true, focused: "study-journey-pending-toggle", visible: true, inside: true });
+});
+
+test("QA-N5-01: se um exame aberto em outra sessão remove a região, o foco vai à retomada e não ao corpo da página", async (t) => {
+  const page = await open(t);
+  await queue(page, "ready").waitFor();
+  await plan(page).locator(".study-journey-next .study-journey-action-kind", { hasText: "Tema ligado a erros recentes" }).waitFor();
+  const summary = pending(page).locator("summary");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await pending(page).locator("[data-study-recommendation]").first().waitFor();
+  await otherSessionWrites(page, seed({ activeExam: true }));
+  await queue(page, "exam").waitFor();
+  await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body);
+  const state = await page.evaluate(() => {
+    const active = document.activeElement;
+    return { tag: active.tagName, name: active.textContent.trim(), inQueue: !!active.closest(".study-journey-next"),
+      visible: active.checkVisibility(), pending: !!document.querySelector("#study-journey-pending") };
+  });
+  assert.deepEqual(state, { tag: "A", name: "Retomar simulado", inQueue: true, visible: true, pending: false });
+});
