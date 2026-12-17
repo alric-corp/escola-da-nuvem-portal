@@ -278,8 +278,9 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
   await page.getByRole("heading", { name: "Sessão encerrada", exact: true }).waitFor();
 
-  const agenda = page.locator("[data-flashcard-next-review]");
-  await page.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
+  const summaryAgenda = page.locator(".flashcards-agenda");
+  const agenda = summaryAgenda.locator("[data-flashcard-next-review]");
+  await summaryAgenda.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
   assert.equal(await agenda.locator("time").count(), 0);
   const elsewhere = await fixture.api(subject, null, {
     kind: "flashcard", id, action: "review", expectedVersion: 0, operationId: randomUUID(), data: { rating: "recalled" },
@@ -287,10 +288,10 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   assert.equal(elsewhere.status, 200);
   await context.setOffline(false);
   await syncStatus(page, "Conflito que precisa de atenção");
-  await page.getByText(/1 cartão com avaliação em conflito/).waitFor();
+  await summaryAgenda.getByText(/1 cartão com avaliação em conflito/).waitFor();
   const current = (await review(fixture, subject, id)).body.record;
   assert.equal(await agenda.locator("time").getAttribute("datetime"), new Date(current.data.dueAt).toISOString());
-  assert.equal(await page.getByText("1 cartão com avaliação pendente.", { exact: true }).count(), 0);
+  assert.equal(await summaryAgenda.getByText("1 cartão com avaliação pendente.", { exact: true }).count(), 0);
 
   assert.equal((await fixture.api(subject, null, {
     kind: "flashcard", id, action: "review", expectedVersion: current.version, operationId: randomUUID(), data: { rating: "hard" },

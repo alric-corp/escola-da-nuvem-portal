@@ -29,7 +29,25 @@ const answerTitle = (card) => {
   return term && card.answer.startsWith(term) ? `<span class="flashcard-hyphenate">${e(term)}</span>${e(card.answer.slice(term.length))}` : e(card.answer);
 };
 const localTimeNote = "(horário deste dispositivo)";
+const flashcardQuestion = "[data-flashcard-question]";
+const flashcardResponse = "#flashcard-response";
+const flashcardSummary = "#flashcard-session-summary";
+const ratingReplayWindowMs = 400;
+const ratingReplayDistancePx = 16;
+const ratingPointers = new WeakMap();
+
+// O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
+// da ativação real, antes que a avaliação possa substituir o cartão.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("button[data-flashcard-rating]");
+  if (button && event.isTrusted && event.detail > 0) {
+    ratingPointers.set(button, { x: event.clientX, y: event.clientY });
+  }
+}, { capture: true });
+const practiceRatingMessage = "Prática registrada nesta sessão. A agenda permanece igual.";
+const invalidRatingMessage = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
 let current;
+let announcer;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
 const flashClock = (sync) => sync?.now() ?? Date.now();
@@ -289,16 +307,23 @@ function home(certification, ui, getMissedQuestions) {
     ${storageNotice(ui)}`;
 }
 
-function recordMessage(ui) {
-  if (ui.message) return `<p role="status" class="flashcards-notice">${e(ui.message)}</p>`;
+function recordText(ui) {
+  if (ui.message) return e(ui.message);
   if (ui.lastReview) {
     const { card, token } = ui.lastReview;
     const { status, record } = ui.store.confirmation(card, token);
-    if (status === "conflict") return '<p role="status" class="flashcards-notice">O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.</p>';
-    if (status === "pending") return '<p role="status" class="flashcards-notice">Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.</p>';
-    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.</p>`;
+    if (status === "conflict") return "O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.";
+    if (status === "pending") return "Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.";
+    return `Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.`;
   }
-  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.</p>` : "";
+  return ui.nextAt ? `Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.` : "";
+}
+
+// previous: o aviso fala do cartão avaliado antes do atual e aparece depois dele (modo foco, #116).
+function recordMessage(ui, previous = false) {
+  const text = recordText(ui);
+  trackReviewAnnouncement(ui, text, ".flashcards-notice");
+  return text ? `<p class="flashcards-notice">${previous ? '<span class="flashcards-notice-context">Cartão anterior:</span> ' : ""}${text}</p>` : "";
 }
 
 function duration(ms) {
@@ -321,15 +346,18 @@ function study(certification, ui) {
   const position = next.attempt ? `Reaprendizagem ${next.attempt} de ${flashReentryLimit}` : `Cartão ${session.outcomes.length + 1} de ${total}`;
   const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
+  // Modo foco (#116): o aviso da avaliação anterior desce para depois do cartão, e a pergunta sobe na tela.
+  // A avaliação recusada é do cartão atual: o aviso dela continua acima.
+  const previous = session.focus && ui.message !== invalidRatingMessage;
   return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
-  <div class="flash-session">
+  <div class="flash-session${session.focus ? " flash-session-focus" : ""}">
     <header class="flash-session-header">
       <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
       <div class="flash-session-progress"><strong>${e(position)}</strong>
         <span>${e(plural(reviewed, "revisado", "revisados"))}</span></div>
       <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da primeira passagem pelos cartões"></progress>
     </header>
-    ${recordMessage(ui)}
+    ${previous ? "" : recordMessage(ui)}
     <p class="flashcard-kind" data-flashcard-kind="${practice ? "practice" : "review"}"${next.attempt ? ` data-flashcard-relearning="${next.attempt}"` : ""}>${next.attempt
       ? "Tente lembrar de novo antes de revelar. A agenda do cartão fica como está."
       : practice ? "Prática: não altera a agenda deste cartão." : `Revisão programada (${ui.store.review(card) ? "cartão vencido" : "cartão novo"}).`}</p>
@@ -364,6 +392,7 @@ function study(certification, ui) {
         <span class="flashcard-keyboard-hint" aria-hidden="true"><kbd>Espaço</kbd></span>
       </div>`}
     </article>
+    ${previous ? recordMessage(ui, true) : ""}
     <div class="flashcards-actions">
       ${button("focus", "Modo foco", "secondary", `aria-pressed="${session.focus}"`)}
       ${button("end", "Encerrar sessão")}
@@ -409,11 +438,14 @@ function summarySchedule(ui) {
   const schedule = available ? `${e(plural(available, "cartão disponível", "cartões disponíveis"))} agora.`
     : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)} ${localTimeNote}.`
       : pending ? "Aguardando a confirmação de um horário." : "Nenhum horário disponível para estes cartões.";
+  const pendingText = pending ? `${e(plural(pending, "cartão com avaliação pendente", "cartões com avaliações pendentes"))}.` : "";
+  const conflictText = conflicts ? `${e(plural(conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito"))}. Confira o painel de sincronização.` : "";
+  trackReviewAnnouncement(ui, [schedule, pendingText, conflictText].join(" "), ".flashcards-agenda");
   return `<section class="flashcards-agenda" aria-labelledby="flashcard-agenda-title">
     <h2 id="flashcard-agenda-title">${label}</h2>
-    <p role="status" data-flashcard-next-review>${schedule}</p>
-    ${pending ? `<p>${e(plural(pending, "cartão com avaliação pendente", "cartões com avaliações pendentes"))}.</p>` : ""}
-    ${conflicts ? `<p>${e(plural(conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito"))}. Confira o painel de sincronização.</p>` : ""}
+    <p data-flashcard-next-review>${schedule}</p>
+    ${pendingText ? `<p>${pendingText}</p>` : ""}
+    ${conflictText ? `<p>${conflictText}</p>` : ""}
   </section>`;
 }
 
@@ -485,10 +517,96 @@ function resumeSession(ui) {
   advanceSession(ui);
 }
 
-function completeVisit(ui, visit, rating, render) {
+function announcementRegion(ui) {
+  if (announcer?.ui === ui) return announcer.node;
+  announcer?.close();
+  const node = document.createElement("span");
+  node.className = "sr-only";
+  node.dataset.flashcardAnnouncement = "";
+  node.setAttribute("role", "status");
+  node.setAttribute("aria-live", "polite");
+  node.setAttribute("aria-atomic", "true");
+  // Os eventos da fila podem reconstruir #app mais de uma vez por revisão.
+  // A região é mantida até sair da sessão ou do resumo para que o anúncio termine.
+  const observer = new MutationObserver(() => {
+    if (current !== ui || !document.querySelector(".flash-session")) close();
+  });
+  const close = () => {
+    observer.disconnect();
+    node.remove();
+    announcer = null;
+  };
+  observer.observe(document.getElementById("app"), { childList: true });
+  document.body.append(node);
+  announcer = { ui, node, close };
+  return node;
+}
+
+function announceAfterRender(ui, announcementText) {
+  const { session, route, screen } = ui;
+  const status = announcementRegion(ui);
+  const announcement = Symbol();
+  ui.studyAnnouncement = announcement;
+  // A região vazia precisa chegar à árvore acessível antes da primeira fala.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (ui.studyAnnouncement !== announcement) return;
+    ui.studyAnnouncement = null;
+    if (!status.isConnected || current !== ui || ui.session !== session || ui.route !== route || ui.screen !== screen) return;
+    const surface = document.querySelector(".flash-session");
+    const message = surface && announcementText(surface);
+    if (message && status.textContent !== message) status.textContent = message;
+  }));
+}
+
+function trackReviewAnnouncement(ui, text, selector) {
+  if (!ui.sync) return;
+  const { session, screen, reviewAnnouncement } = ui;
+  ui.reviewAnnouncement = { session, screen, text };
+  // Confirmação e conflito podem chegar depois da avaliação. Fala apenas a
+  // mudança visível desta sessão, sem tomar o foco nem reler a pergunta.
+  if (!text || reviewAnnouncement?.session !== session || reviewAnnouncement.screen !== screen ||
+      reviewAnnouncement.text === text || ui.studyAnnouncement) return;
+  announceAfterRender(ui, surface => surface.querySelector(selector)?.textContent.replace(/\s+/g, " ").trim());
+}
+
+function renderStudyTransition(ui, render, selector, announceReview = false) {
+  render(selector);
+  announceAfterRender(ui, surface => {
+    const heading = document.activeElement;
+    if (!heading?.matches(selector) || !surface.contains(heading)) return "";
+    const review = announceReview ? surface.querySelector(".flashcards-notice, [data-flashcard-next-review]") : null;
+    const title = selector === flashcardResponse ? `Resposta: ${heading.textContent.trim()}` : heading.textContent.trim();
+    return [review?.textContent.trim(), title].filter(Boolean).join(" ");
+  });
+}
+
+function completeVisit(ui, visit, rating, pointer, render) {
   recordFlashcardOutcome(ui.session, visit, rating);
   advanceSession(ui);
-  if (current === ui) return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+  if (current !== ui) return;
+  const selector = ui.screen === "study" ? flashcardQuestion : flashcardSummary;
+  renderStudyTransition(ui, render, selector, true);
+
+  if (!pointer) return;
+  // A próxima tela pode ter outro botão sob o mesmo ponto. A raiz do listener
+  // precisa sobreviver às renderizações da confirmação da sincronização.
+  const session = ui.session;
+  const options = { capture: true, signal: AbortSignal.timeout(ratingReplayWindowMs) };
+  let repeatedMouseDown = false;
+  const ignoreRepeatedPointer = (event) => {
+    if (!event.isTrusted || (event.type === "click" && event.detail === 0)) return;
+    const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
+    if (!touch && event.detail < 2 && !(event.type === "click" && repeatedMouseDown)) return;
+    if (current !== ui || current.session !== session || !event.target.closest?.(".aws-library-page")?.querySelector(selector)) return;
+    if (ui.screen === "study" && ui.revealed) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > ratingReplayDistancePx) return;
+    repeatedMouseDown = !touch && event.type === "mousedown";
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("pointerdown", ignoreRepeatedPointer, options);
+  document.addEventListener("mousedown", ignoreRepeatedPointer, options);
+  document.addEventListener("click", ignoreRepeatedPointer, options);
 }
 
 export async function flashcardAction(target, getMissedQuestions, render) {
@@ -514,15 +632,15 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.session.practice = selected.filter((card) => presentation(ui, card, ui.clock) === "practice").map(flashCardKey);
     ui.message = ""; ui.nextAt = null; ui.lastReview = null; ui.localRatings = new Map();
     resumeSession(ui);
-    return render("[data-flashcard-question]");
+    return renderStudyTransition(ui, render, flashcardQuestion);
   }
   if (ui.screen === "home" && action === "resume" && ui.session && !ui.session.finished) {
     resumeSession(ui);
-    return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+    return renderStudyTransition(ui, render, ui.screen === "study" ? flashcardQuestion : flashcardSummary);
   }
   if (["home", "study"].includes(ui.screen) && action === "end" && ui.session && !ui.session.finished) {
     finishSession(ui);
-    return render("#flashcard-session-summary");
+    return renderStudyTransition(ui, render, flashcardSummary);
   }
   if (ui.screen === "summary" && action === "home") {
     ui.screen = "home"; ui.session = null; ui.clock = flashClock(ui.sync);
@@ -551,19 +669,24 @@ export async function flashcardAction(target, getMissedQuestions, render) {
       ui.expected = ui.store.review(card);
     }
     ui.revealed = true;
-    return render("#flashcard-response");
+    return renderStudyTransition(ui, render, flashcardResponse);
   }
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
+  const pointer = ratingPointers.get(target);
+  ratingPointers.delete(target);
   // Uma reapresentação é local à sessão, mesmo que a revisão tenha vencido desde a primeira passagem.
-  if (next.attempt) return completeVisit(ui, next, rating, render);
+  if (next.attempt) {
+    ui.message = practiceRatingMessage;
+    return completeVisit(ui, next, rating, pointer, render);
+  }
 
   const locked = ui.session.practice?.includes(next.key);
   if (locked || (presentation(ui, card) === "practice" && sameFlashRevision(ui.store.review(card), ui.expected))) {
     markPractice(ui, next.key);
     ui.nextAt = null; ui.lastReview = null;
-    ui.message = locked ? "" : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    ui.message = locked ? practiceRatingMessage : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    return completeVisit(ui, next, rating, pointer, render);
   }
   ui.busy = true;
   const token = `${ui.session.id}-${ui.session.outcomes.length}`;
@@ -576,18 +699,18 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.message = result.status === "stale"
       ? "A agenda mais recente foi mantida. Sua resposta ficou como prática nesta sessão."
       : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    return completeVisit(ui, next, rating, pointer, render);
   }
   if (result.status === "invalid") {
-    ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
-    if (current === ui) render("#flashcard-response");
+    ui.message = invalidRatingMessage;
+    if (current === ui) renderStudyTransition(ui, render, flashcardResponse, true);
     return;
   }
   ui.nextAt = result.record?.dueAt;
   ui.lastReview = result.status === "pending" ? { card, token } : null;
   if (result.status === "local") (ui.localRatings ??= new Map()).set(flashCardKey(card), result.record);
   ui.message = result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
-  return completeVisit(ui, next, result.rating ?? result.record.rating, render);
+  return completeVisit(ui, next, result.rating ?? result.record.rating, pointer, render);
 }
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {

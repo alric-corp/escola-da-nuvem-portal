@@ -15,7 +15,7 @@ const exclusions = new Set(["fora-da-fatia", "composta", "contextual"]);
 test("O3 · a fatia por alternativa usa o banco versionado e tem uma decisão por opção", () => {
   assert.equal(clfConfusionChoiceMap.certificationId, "clf-c02");
   assert.equal(clfConfusionChoiceMap.version, 1);
-  assert.equal(clfConfusionChoiceReview.length, 18);
+  assert.equal(clfConfusionChoiceReview.length, 33);
   const visited = new Set();
   for (const [examId, bankVersion, questionId, decisions] of clfConfusionChoiceReview) {
     const exam = exams.get(JSON.stringify([examId, bankVersion]));
@@ -32,7 +32,7 @@ test("O3 · a fatia por alternativa usa o banco versionado e tem uma decisão po
     }
   }
   assert.equal(rows.size, clfConfusionChoiceMap.rows.length);
-  assert.equal(rows.size, 16);
+  assert.equal(rows.size, 30);
 });
 
 test("O3 · só chega ao motor o conceito explícito de opções com um par comparável", () => {
@@ -75,5 +75,41 @@ test("O3 · destinos de contraste são canônicos, sem duplicar o par inverso", 
       return refs.includes(chosenRef) && refs.includes(correctRef);
     }), key);
   }
-  assert.equal(seen.size, 12);
+  assert.equal(seen.size, 16);
+});
+
+test("O3 · Intermediários 3 a 6 registram as opções comprovadas e excluem a consulta com premissa aberta", () => {
+  const expectedByExam = {
+    "clf-c02-03-v1": {
+      2: { B: "s:inspector", D: "s:guardduty" },
+      31: { A: "s:sns", D: "s:sqs" },
+      41: { A: "s:cloudtrail", D: "s:x-ray" },
+      58: { A: "s:macie", C: "s:guardduty" },
+    },
+    "clf-c02-04-v1": {
+      16: { A: "s:ebs", B: "s:s3", C: "s:efs" },
+      40: { A: "s:cloudtrail", C: "s:cloudwatch" },
+      46: { C: "s:inspector", D: "s:guardduty" },
+    },
+    "clf-c02-05-v1": {
+      14: { B: "s:config", D: "s:cloudtrail" },
+      18: { B: "s:inspector", C: "s:macie", D: "s:guardduty" },
+      42: { A: "s:sqs", D: "s:sns" },
+    },
+    "clf-c02-06-v1": {
+      7: { A: "s:inspector", C: "s:macie" },
+      22: { C: "s:cloudtrail", D: "s:cloudwatch" },
+      54: { A: "s:macie", B: "s:security-hub", C: "s:guardduty", D: "s:inspector" },
+      56: { A: "s:macie", B: "s:guardduty" },
+    },
+  };
+  for (const [examId, expected] of Object.entries(expectedByExam)) {
+    const actual = clfConfusionChoiceMap.rows.filter((row) => row.examId === examId);
+    assert.ok(actual.every(({ bankVersion }) => bankVersion === examId), examId);
+    assert.deepEqual(Object.fromEntries(actual.map(({ questionId, options }) => [questionId, options])), expected, examId);
+  }
+  const exclusion = clfConfusionChoiceReview.find(([examId, , questionId]) => examId === "clf-c02-05-v1" && questionId === 13);
+  assert.ok(exclusion, "a avaliação editorial da questão 13 precisa ficar registrada");
+  assert.deepEqual(Object.values(exclusion[3]).map(([decision]) => decision), ["contextual", "contextual", "fora-da-fatia", "contextual"]);
+  assert.equal(rows.has(identity("clf-c02-03-v1", "clf-c02-03-v2", 31)), false);
 });
