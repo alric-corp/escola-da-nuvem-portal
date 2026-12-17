@@ -9,7 +9,7 @@ import {
   challengesForReference, challengesForTask, createChallengeLookup, filterChallenges,
 } from "../frontend/aws-challenges-navigation.js";
 import {
-  challengeCatalog, challengeCatalogOrdered, challengeDomains, challengeSummary, challengeTaskDomainId, challengeTasks, orderChallenges,
+  challengeCatalog, challengeCatalogOrdered, challengeDomains, challengeNewerIds, challengeSummary, challengeTaskDomainId, challengeTasks, orderChallenges,
 } from "../frontend/data/aws-challenges/catalog.js";
 import {
   challengeMatrix, challengeSolutions, validateChallengeDefinition, validateChallengeRegistry, validateChallengeSummary,
@@ -42,6 +42,8 @@ const wave2 = ["clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade",
 // Terceira onda (#140, #141, #146, #147, #153, #154): os seis entram sem mudar os 15 anteriores.
 const wave3 = ["clf-pilares-well-architected", "clf-adocao-migracao", "clf-criptografia-chaves-segredos", "clf-implantacao-operacao",
   "clf-dados-analytics-ia", "clf-ferramentas-da-equipe"];
+// O6 (#236): entra sem mudar os 21 anteriores.
+const wave4 = ["clf-encontre-o-risco"];
 
 test("os dois desafios V1 mantêm ID, versão, tarefa, rota, ícone e referências", () => {
   assert.deepEqual(challengeCatalog.slice(0, 2).map(({ id }) => id), v1.map(([id]) => id));
@@ -126,7 +128,7 @@ test("a ordem é determinística: V1 primeiro, depois ID", () => {
   const extra = (id, task, extraProps = {}) => ({ ...modelSummary, id, task, related: ["s:ec2"], ...extraProps });
   const shuffled = [extra("clf-zeta", "3.3"), challengeCatalog[1], extra("clf-alfa", "3.3"), challengeCatalog[0]];
   assert.deepEqual(orderChallenges(shuffled).map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-armazenamento-custos", "clf-alfa", "clf-zeta"]);
-  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...[...wave1, ...wave2, ...wave3].sort()]);
+  assert.deepEqual(challengeCatalogOrdered.map(({ id }) => id), [...v1.map(([id]) => id), ...[...wave1, ...wave2, ...wave3, ...wave4].sort()]);
 });
 
 // 1:N. As quatro rotas de uso (app.js, aws-library.js, study-journey.js e aws-library-discovery.js) chamam as funções no
@@ -152,7 +154,7 @@ test("challengeForReference e challengeForTask mantêm o primeiro resultado e as
   assert.equal(challengeForTask("3.6").id, "clf-armazenamento-custos");
   assert.deepEqual(challengesForReference("s:s3").map(({ id }) => id), ["clf-armazenamento-custos", "clf-armazenamento-objetos-blocos-arquivos", "clf-responsabilidade-compartilhada"]);
   assert.deepEqual(challengesForTask("3.8").map(({ id }) => id), ["clf-integracao-aplicacoes", "clf-ferramentas-da-equipe"]);
-  assert.equal(filterChallenges().length, 21);
+  assert.equal(filterChallenges().length, 22);
 });
 
 test("os quatro chamadores continuam compatíveis com o retorno no singular", () => {
@@ -276,4 +278,22 @@ test("o primeiro destino de cada referência e tarefa da main com 15 desafios n�
   assert.equal(challengeForTask("3.1").id, "clf-implantacao-operacao");
   assert.equal(challengeForTask("3.7").id, "clf-dados-analytics-ia");
   assert.equal(challengeForReference("s:kms").id, "clf-criptografia-chaves-segredos");
+});
+
+test("O6 (#236): entre os desafios mais novos vale a ordem de publicação, não o ID, e nenhum primeiro destino da main muda", () => {
+  const o6 = "clf-encontre-o-risco";
+  assert.deepEqual(challengeNewerIds.slice(-1), [o6]);
+  assert.deepEqual([...challengeNewerIds].sort(), [...wave2, ...wave3, ...wave4].sort());
+  const main = createChallengeLookup(orderChallenges(challengeCatalog.filter(({ id }) => id !== o6)));
+  const refs = new Set(challengeCatalog.flatMap(({ related }) => related));
+  const tasks = new Set(challengeCatalog.flatMap(({ task, secondaryTasks }) => [task, ...secondaryTasks]));
+  for (const ref of refs) assert.equal(challengeForReference(ref)?.id, main.challengeForReference(ref)?.id, ref);
+  for (const task of tasks) assert.equal(challengeForTask(task)?.id, main.challengeForTask(task)?.id, task);
+  // O ID da O6 vem antes do de pilares; a ordem de publicação a mantém depois.
+  assert.equal(challengeForTask("1.2").id, "clf-pilares-well-architected");
+  assert.equal(challengeForReference("f:well-architected").id, "clf-pilares-well-architected");
+  // Sem desafio publicado, o mais novo na lista vence; um ID fora da lista fica por último.
+  const entry = (id) => ({ ...modelSummary, id, related: ["s:ec2"] });
+  const tie = createChallengeLookup(orderChallenges([entry("clf-a"), entry("clf-b"), entry("clf-c")]), new Set(), ["clf-c", "clf-b"]);
+  assert.equal(tie.challengeForReference("s:ec2").id, "clf-c");
 });
