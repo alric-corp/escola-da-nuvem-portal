@@ -828,7 +828,7 @@ export const locales = {
   },
   64: {
     en: {
-      prompt: "Which of the following are advantages of the AWS Cloud? (Select TWO.)",
+      prompt: "Which advantages of the AWS Cloud relate to global reach and unit cost? (Select TWO.)",
       options: {
         A: ["Launch globally in minutes.","Resources can be provisioned quickly in Regions that meet the application's requirements."],
         B: ["Overprovision to ensure capacity.","The cloud lets teams adjust capacity to demand, which can reduce the need for idle resources."],
@@ -838,7 +838,7 @@ export const locales = {
       },
       note: "Global infrastructure allows customers to launch environments quickly in new Regions. Aggregated usage across many customers creates economies of scale that can reduce unit costs.",
     },
-    highlights: { "pt-BR": ["nuvem AWS","vantagens"], en: ["AWS Cloud","advantages"] },
+    highlights: { "pt-BR": ["nuvem AWS","vantagens","alcance global","custo unitário"], en: ["AWS Cloud","advantages","global reach","unit cost"] },
   },
   65: {
     en: {

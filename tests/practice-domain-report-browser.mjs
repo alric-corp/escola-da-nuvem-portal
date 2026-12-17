@@ -1,13 +1,16 @@
 // Desempenho por domínio na tela de resultado (#241, R-UI): layout, temas, teclado e estados, em release estática.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { practiceCertificationForExam, practiceExams } from "../frontend/practice-content.js";
-import { finishPractice, freshPractice, practiceKey, practiceResult, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practiceResult, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -43,6 +46,19 @@ function completedModel(ids) {
   return model;
 }
 const idsOf = (domain, limit = Infinity) => exam.questions.filter((question) => !domain || question.domain === domain).slice(0, limit).map(({ id }) => id);
+
+function boundaryModel(groups) {
+  const ids = groups.flatMap(([domain, count]) => idsOf(domain, count));
+  const hits = new Set(groups.flatMap(([domain, , correct]) => idsOf(domain, correct)));
+  const model = freshPractice(exam.id), now = Date.now() - 60_000;
+  startPractice(model, { mode: "study", questionIds: ids, shuffle: false, timeLimitMinutes: null }, now);
+  for (const question of exam.questions.filter(({ id }) => ids.includes(id)))
+    model.current.answers[question.id] = hits.has(question.id) ? question.correct : wrongAnswer(question);
+  finishPractice(model, now + 1000);
+  return model;
+}
+
+const domainStates = (root) => root.locator("[data-domain-state]").evaluateAll((nodes) => nodes.map((node) => node.dataset.domainState));
 
 async function open(model, { width = 1440, height = 900, text = 1, colorScheme = "light" } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
@@ -108,7 +124,7 @@ const views = [
 ];
 const viewLabel = ({ width, text = 1, colorScheme = "light" }) => `${width}px ${text * 100}% ${colorScheme}`;
 
-test("tentativa completa mostra peso oficial, distribuição, acertos, erros e aproveitamento por domínio, sem classificação pendente", async () => {
+test("tentativa completa mostra peso oficial, distribuição, acertos, erros, aproveitamento e classificação por domínio", async () => {
   const model = completedModel(idsOf(null));
   const result = practiceResult(model.history[0]);
   for (const view of views) {
@@ -130,15 +146,78 @@ test("tentativa completa mostra peso oficial, distribuição, acertos, erros e a
       }
       assert.match(text, new RegExp(`Aproveitamento geral: ${result.percent}%`), label);
       assert.match(text, /não é um relatório oficial da AWS e não indica aprovação/, label);
-      // Critério pendente de decisão do Owner: sem classificação, sem «evidência insuficiente».
-      assert.doesNotMatch(text, /Atende ao critério|Precisa melhorar|Evidência insuficiente|probabilidade/i, label);
-      assert.equal(await page.locator("[data-domain-state]").evaluateAll((nodes) => nodes.every((node) => node.dataset.domainState === "measured")), true, label);
+      assert.match(text, /critério do portal exige 75% de aproveitamento e pelo menos 8 questões/i, label);
+      assert.doesNotMatch(text, /probabilidade/i, label);
+      assert.deepEqual(await domainStates(page), ["needs_improvement", "meets", "needs_improvement", "meets"], label);
       await checkLayout(page, label);
       await evidence(page, `desempenho-dominio-${label.replaceAll(" ", "-")}`);
       assert.deepEqual(c.errors, [], label);
       assert.deepEqual(c.external, [], label);
     } finally { await c.close(); }
   }
+});
+
+test("6/8, 5/8, 5/7 e zero têm estados distintos na revisão e após recarregar", async () => {
+  const c = await open(boundaryModel([["1", 8, 6], ["2", 8, 5], ["3", 7, 5]]), { width: 320, height: 640, text: 2 });
+  const { page } = c, expected = ["meets", "needs_improvement", "insufficient_evidence", "not_evaluated"];
+  try {
+    assert.equal(await page.locator("html").evaluate((html) => getComputedStyle(html).fontSize), "32px");
+    assert.deepEqual(await domainStates(page), expected);
+    assert.match(await page.locator(".practice-domain-report-overall").innerText(), /70%.*16 acertos/);
+    await checkLayout(page, "fronteira dos quatro estados");
+    await evidence(page, "classificacao-fronteiras-320px-texto-200");
+    await page.reload();
+    await page.locator(".practice-history li").first().getByRole("button", { name: "Ver resultado" }).click();
+    assert.deepEqual(await domainStates(page), expected);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("o resultado sincronizado classifica só depois da confirmação e um vínculo inconsistente preserva os totais", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "practice-domain-fixture", route = "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+  const attempt = boundaryModel([["1", 8, 6], ["2", 8, 5]]).history[0];
+  const key = ownedPracticePrefix(subject, exam.id) + attempt.id;
+  const read = (account = subject) => fixture.api(account, { kind: "attempt", id: attempt.id });
+  const openResult = async (page) => {
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).click();
+    await page.getByRole("heading", { name: "Revisão comentada" }).waitFor();
+    return page.locator(".practice-domain-report");
+  };
+  await fixture.control({ writesEnabled: false });
+  const { page } = await fixture.open(subject, route, { [key]: attempt });
+  const pending = await openResult(page);
+  assert.equal((await read()).status, 404);
+  assert.deepEqual(await domainStates(pending), Array(4).fill("measured"));
+  assert.match(await pending.innerText(), /classificação aguarda a confirmação/i);
+
+  await fixture.control({ writesEnabled: true });
+  await fixture.api(subject, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(),
+    action: "import", data: importPracticeData(attempt) });
+  const stored = await waitFor(async () => (await read()).body.record);
+  await page.reload();
+  await page.locator("#learning-sync-status").getByRole("status").filter({ hasText: /^Sincronizado$/ }).waitFor();
+  assert.deepEqual(await domainStates(await openResult(page)), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+
+  const otherContext = await fixture.context(subject);
+  await otherContext.route("**/learning/clf-c02/progress?*", async (request) => {
+    const response = await request.fetch(), body = await response.json();
+    for (const item of body.items ?? [body.record]) {
+      if (item?.id !== attempt.id || !item.data?.result) continue;
+      const [first, second] = item.data.result.domains;
+      [first.correct, second.correct] = [second.correct, first.correct];
+      [first.percent, second.percent] = [second.percent, first.percent];
+    }
+    await request.fulfill({ response, json: body });
+  });
+  const moved = await otherContext.newPage();
+  await moved.goto(fixture.origin + "/" + route);
+  const inconsistent = await openResult(moved);
+  assert.deepEqual(await domainStates(inconsistent), Array(4).fill("measured"));
+  assert.match(await inconsistent.innerText(), /Classificação indisponível.*associação das questões/);
+  assert.match(await inconsistent.locator(".practice-domain-report-overall").innerText(), /69%.*11 acertos/);
+  assert.equal((await read("different-practice-domain-fixture")).status, 404);
+  assert.deepEqual((await read()).body.record.data.result, stored.data.result);
 });
 
 test("domínio sem questões aparece como não avaliado, sem barra nem aproveitamento", async () => {
@@ -203,8 +282,8 @@ test("todos os estados de classificação cabem nas telas e nos temas", async ()
         document.querySelector(".practice-domain-report").outerHTML = domainReportSection(report, null, null);
       }, fixture);
       const text = await page.locator(".practice-domain-report").innerText();
-      for (const expected of [/Atende ao critério de estudo do portal/, /Precisa melhorar/, /Evidência insuficiente/, /Não avaliado/,
-        /Critério do portal: atende com 70% ou mais, com pelo menos 5 questões/, /Erros e sem resposta completa\s+2/, /Sem resposta completa\s+2/])
+      for (const expected of [/Atende ao critério do portal/, /Precisa melhorar/, /Evidência insuficiente/, /Não avaliado/,
+        /critério do portal exige 70% de aproveitamento e pelo menos 5 questões/i, /Erros e sem resposta completa\s+2/, /Sem resposta completa\s+2/])
         assert.match(text, expected, label);
       assert.equal(await page.locator(".practice-breakdown progress").count(), 3, label);
       await checkLayout(page, label);
@@ -263,7 +342,7 @@ test("erros e sem resposta completa batem com as respostas locais, e rótulos, d
       assert.equal(await item.locator("progress").getAttribute("max"), String(row.total));
       assert.equal(await item.evaluate((node) => getComputedStyle(node).overflowWrap), "anywhere");
     }
-    assert.doesNotMatch(await page.locator(".practice-domain-report").innerText(), /Critério do portal/);
+    assert.match(await page.locator(".practice-domain-report").innerText(), /critério do portal exige 75%/i);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -299,9 +378,9 @@ test("texto do critério só aparece quando a classificação está definida", a
       return domainReportSection(report, null, null);
     }, { overall: { total: 4, correct: 2, incorrect: 2, answered: 4, unanswered: 0, percent: 50 }, criteria,
       domains: [{ id: "1", title: "Domínio", weight: 100, total: 4, share: 100, correct: 2, incorrect: 2, unanswered: 0, percent: 50, state: "measured" }] });
-    assert.doesNotMatch(await render({ meetsPercent: 70, minEvaluated: 5, classified: false }), /Critério do portal/);
-    assert.doesNotMatch(await render({ meetsPercent: null, minEvaluated: null, classified: false }), /Critério do portal/);
-    assert.match(await render({ meetsPercent: 70, minEvaluated: 5, classified: true }), /Critério do portal: atende com 70% ou mais, com pelo menos 5 questões/);
+    assert.doesNotMatch(await render({ meetsPercent: 70, minEvaluated: 5, classified: false }), /critério do portal exige/i);
+    assert.doesNotMatch(await render({ meetsPercent: null, minEvaluated: null, classified: false }), /critério do portal exige/i);
+    assert.match(await render({ meetsPercent: 70, minEvaluated: 5, classified: true }), /critério do portal exige 70% de aproveitamento e pelo menos 5 questões/i);
   } finally { await c.close(); }
 });
 
