@@ -12,7 +12,7 @@ const deck = buildFlashcards(); // mesmo gerador do build; nada é escrito em di
 const stepsOf = (plan) => plan.topics.flatMap((topic) => topic.steps);
 const clone = (value) => structuredClone(value);
 
-test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, os quatro da segunda e os seis da terceira", () => {
+test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, os quatro da segunda, os seis da terceira e a O6", () => {
   const expected = [
     "clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-responsabilidade-compartilhada",
     "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global",
@@ -20,7 +20,7 @@ test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, o
     "clf-modelos-de-preco", "clf-gerenciamento-financeiro",
     "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
     "clf-pilares-well-architected", "clf-adocao-migracao", "clf-criptografia-chaves-segredos", "clf-implantacao-operacao",
-    "clf-dados-analytics-ia", "clf-ferramentas-da-equipe",
+    "clf-dados-analytics-ia", "clf-ferramentas-da-equipe", "clf-encontre-o-risco",
   ];
   assert.deepEqual(challengeCatalog.map(({ id }) => id), expected);
   for (const ref of expected) {

@@ -9,7 +9,7 @@ const examId = exam.id;
 const certification = practiceCertificationForExam(examId);
 const rule = { meetsPercent: 70, minEvaluated: 5 };
 const byDomain = (id) => exam.questions.filter((question) => question.domain === id);
-const attemptOf = (questions, pick) => ({ examId, questionIds: questions.map(({ id }) => id),
+const attemptOf = (questions, pick) => ({ examId, completedAt: 1, questionIds: questions.map(({ id }) => id),
   answers: Object.fromEntries(questions.flatMap((question) => { const given = pick(question); return given ? [[question.id, given]] : []; })) });
 const right = (question) => question.correct;
 const wrong = (question) => [question.options.find(({ id }) => !question.correct.includes(id)).id];
@@ -17,12 +17,58 @@ const none = () => null;
 const report = (attempt, options) => domainReport(practiceResult(attempt), certification, attempt, options);
 const mixed = [...byDomain("1").slice(0, 6), ...byDomain("2").slice(0, 3), ...byDomain("3").slice(0, 10)];
 
-test("o critério pedagógico segue pendente: constantes nulas e nenhum domínio classificado", () => {
-  assert.equal(DOMAIN_MEETS_PERCENT, null);
-  assert.equal(DOMAIN_MIN_EVALUATED, null);
-  const result = report(attemptOf(mixed, right));
-  assert.deepEqual(result.criteria, { meetsPercent: null, minEvaluated: null, classified: false });
-  assert.deepEqual(result.domains.map(({ state }) => state), ["measured", "measured", "measured", "not_evaluated"]);
+test("o critério aprovado usa 75% e oito questões avaliáveis com as quatro fronteiras no mesmo relatório", () => {
+  assert.equal(DOMAIN_MEETS_PERCENT, 75);
+  assert.equal(DOMAIN_MIN_EVALUATED, 8);
+  const samples = [["1", 8, 6], ["2", 8, 5], ["3", 7, 5]];
+  const groups = samples.map(([id, total, correct]) => ({ questions: byDomain(id).slice(0, total), correct }));
+  const hits = new Set(groups.flatMap(({ questions, correct }) => questions.slice(0, correct)));
+  const result = report(attemptOf(groups.flatMap(({ questions }) => questions), (question) => hits.has(question) ? right(question) : wrong(question)));
+  assert.deepEqual(result.criteria, { meetsPercent: 75, minEvaluated: 8, classified: true });
+  assert.equal(result.classification, "ready");
+  assert.deepEqual(result.domains.map(({ correct, total, state }) => [correct, total, state]), [
+    [6, 8, "meets"], [5, 8, "needs_improvement"], [5, 7, "insufficient_evidence"], [0, 0, "not_evaluated"],
+  ]);
+  const one = report(attemptOf(byDomain("1").slice(0, 1), right));
+  assert.equal(one.domains[0].state, "insufficient_evidence");
+});
+
+test("a classificação usa a proporção exata mesmo se a exibição arredonda para o limiar", () => {
+  const seven = byDomain("1").slice(0, 7);
+  const three = (question) => seven.indexOf(question) < 3 ? right(question) : wrong(question);
+  const result = report(attemptOf(seven, three), { meetsPercent: 43, minEvaluated: 1 });
+  assert.deepEqual([result.domains[0].percent, result.domains[0].state], [43, "needs_improvement"]);
+});
+
+test("tentativa aberta ou conclusão local aguardando servidor mantém o relatório neutro", () => {
+  const closed = attemptOf(byDomain("1").slice(0, 8), right);
+  const transitional = { ...closed, transitionPending: "finalize" };
+  for (const result of [report({ ...closed, completedAt: null }), report(closed, { confirmed: false }), report(transitional)]) {
+    assert.equal(result.classification, "unconfirmed");
+    assert.deepEqual(result.domains.map(({ state }) => state), Array(4).fill("measured"));
+    assert.equal(result.overall.correct, 8);
+  }
+});
+
+test("uma associação incorreta por domínio deixa a classificação indisponível e preserva o resultado do servidor", () => {
+  const one = byDomain("1").slice(0, 8);
+  const two = byDomain("2").slice(0, 8);
+  const attempt = attemptOf([...one, ...two], (question) => one.includes(question) ? right(question) : wrong(question));
+  const valid = practiceResult(attempt);
+  const inconsistent = structuredClone(valid);
+  [inconsistent.domains[0].correct, inconsistent.domains[1].correct] = [0, 8];
+  [inconsistent.domains[0].percent, inconsistent.domains[1].percent] = [0, 100];
+  const untrusted = report({ ...attempt, remoteResult: inconsistent });
+  assert.equal(untrusted.classification, "unavailable");
+  assert.deepEqual(untrusted.domains.map(({ correct, state }) => [correct, state]), [[0, "measured"], [8, "measured"], [0, "measured"], [0, "measured"]]);
+  assert.equal(untrusted.overall.correct, valid.correct);
+  assert.equal(report({ ...attempt, bankVersion: "outra-versao" }).classification, "unavailable");
+  const malformed = structuredClone(valid);
+  malformed.domains[0].percent = "100";
+  assert.equal(report({ ...attempt, remoteResult: malformed }).classification, "unavailable");
+  const confirmed = report({ ...attempt, answers: {}, remoteResult: valid });
+  assert.equal(confirmed.classification, "ready");
+  assert.deepEqual(confirmed.domains.map(({ state }) => state), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
 });
 
 test("os pesos oficiais vêm dos metadados e somam 100, separados da distribuição real", () => {
@@ -104,6 +150,7 @@ test("questão sem domínio nos metadados aparece em unassigned e não entra em 
   assert.equal(result.domains.length, 3);
   assert.equal(result.unassigned, 10);
   assert.equal(result.overall.total, mixed.length);
+  assert.equal(result.classification, "unavailable");
 });
 
 test("resultado confirmado pelo servidor é usado como está e unanswered por domínio vira null sem tentativa", () => {
@@ -120,7 +167,8 @@ test("entrada vazia ou malformada não lança e devolve zeros", () => {
   assert.deepEqual(result.domains, []);
   assert.deepEqual(result.overall, { total: 0, correct: 0, incorrect: 0, answered: 0, unanswered: 0, percent: null });
   const empty = domainReport({ total: 0, domains: [] }, certification, null);
-  assert.ok(empty.domains.every(({ share, percent, state }) => share === null && percent === null && state === "not_evaluated"));
+  assert.equal(empty.classification, "unconfirmed");
+  assert.ok(empty.domains.every(({ share, percent, state }) => share === null && percent === null && state === "measured"));
 });
 
 test("resposta parcial em questão de múltipla escolha conta como sem resposta", () => {
