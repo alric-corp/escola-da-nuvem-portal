@@ -72,6 +72,7 @@
     "tests/cert-guide-sync-browser.mjs": 10.3,
     "tests/aws-comparisons-table-browser.mjs": 6.0,
     "tests/study-confirmation-journey-browser.mjs": 5.0,
+    "tests/journey-next-action-browser.mjs": 5.0,
     "tests/practice-domain-report-browser.mjs": 12.0,
     "tests/onboarding-sem-turma-browser.mjs": 20.0
   },
@@ -98,6 +99,7 @@
       "tests/student-feedback-browser.mjs",
       "tests/student-home-v2-browser.mjs",
       "tests/study-confirmation-journey-browser.mjs",
+      "tests/journey-next-action-browser.mjs",
       "tests/teacher-home-browser.mjs",
       "tests/teacher-reminders-browser.mjs"
     ],
