@@ -213,6 +213,13 @@ async function otherSessionWrites(page, records) {
   await peer.close();
 }
 
+// Caixa do foco dentro da janela (checkVisibility não considera a janela) e :focus-visible.
+const focusReport = (page) => page.evaluate(() => {
+  const active = document.activeElement, box = active.getBoundingClientRect();
+  return { id: active.id, tag: active.tagName, visible: active.checkVisibility(), focusVisible: active.matches(":focus-visible"),
+    inWindow: box.top >= 0 && box.bottom <= innerHeight && box.width > 0 };
+});
+
 test("QA-N5-01: com o resumo aberto, a atualização por outra sessão devolve o foco visível ao novo resumo", async (t) => {
   const page = await open(t);
   await queue(page, "ready").waitFor();
@@ -231,6 +238,11 @@ test("QA-N5-01: com o resumo aberto, a atualização por outra sessão devolve o
     focused: document.activeElement?.id, visible: document.activeElement.checkVisibility(),
     inside: document.querySelector("#study-journey-pending").contains(document.activeElement) }));
   assert.deepEqual(state, { open: true, focused: "study-journey-pending-toggle", visible: true, inside: true });
+  assert.deepEqual(await focusReport(page), { id: "study-journey-pending-toggle", tag: "SUMMARY", visible: true, focusVisible: true, inWindow: true });
+  // O resumo novo continua operável pelo teclado: Enter fecha e o foco permanece nele.
+  await page.keyboard.press("Enter");
+  assert.equal(await pending(page).getAttribute("open"), null);
+  assert.equal((await focusReport(page)).id, "study-journey-pending-toggle");
 });
 
 test("QA-N5-01: se um exame aberto em outra sessão remove a região, o foco vai à retomada e não ao corpo da página", async (t) => {
@@ -250,4 +262,39 @@ test("QA-N5-01: se um exame aberto em outra sessão remove a região, o foco vai
       visible: active.checkVisibility(), pending: !!document.querySelector("#study-journey-pending") };
   });
   assert.deepEqual(state, { tag: "A", name: "Retomar simulado", inQueue: true, visible: true, pending: false });
+});
+
+async function examFromOtherSession(t, options) {
+  const page = await open(t, options);
+  await queue(page, "ready").waitFor();
+  await plan(page).locator(".study-journey-next .study-journey-action-kind", { hasText: "Tema ligado a erros recentes" }).waitFor();
+  await pending(page).locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await pending(page).locator("[data-study-recommendation]").first().waitFor();
+  await otherSessionWrites(page, seed({ activeExam: true }));
+  await queue(page, "exam").waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === "study-journey-next-action");
+  return page;
+}
+
+test("QA-N5-01 (A1): a 320 px com texto a 200% no tema escuro, o foco do fallback fica dentro da janela e com :focus-visible", async (t) => {
+  const page = await examFromOtherSession(t, { width: 320, height: 700, zoom: 2, scheme: "dark" });
+  assert.deepEqual(await focusReport(page),
+    { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  assert.equal(await fits(page), true);
+});
+
+test("QA-N5-01 (A2): um segundo render com o exame ainda ativo mantém o foco na ação da fila e não o devolve ao body", async (t) => {
+  for (const options of [{}, { width: 320, height: 700, zoom: 2, scheme: "dark" }]) {
+    const page = await examFromOtherSession(t, options);
+    const link = plan(page).getByRole("link", { name: "Retomar simulado", exact: true });
+    await link.evaluate((node) => { node.dataset.n5Marker = "antes"; });
+    // Segunda gravação de outra sessão (o exame segue ativo, em outro instante) e um evento de foco da janela.
+    await otherSessionWrites(page, seed({ activeExam: true, now: Date.now() - hour }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => !document.querySelector("#study-journey-next-action")?.dataset.n5Marker);
+    await page.waitForFunction(() => document.activeElement?.id === "study-journey-next-action");
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  }
 });

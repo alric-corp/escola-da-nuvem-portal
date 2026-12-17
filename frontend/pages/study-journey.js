@@ -100,7 +100,7 @@ function nextActions(certification, { state, actions }, { nextReading, library, 
     ${first ? `<div class="study-journey-next">
       <div><p class="study-journey-action-kind">${e(kind[first.kind])}</p><h3>${e(first.title)}</h3>
         <p class="study-journey-why"><span>Por que esta ação:</span> ${e(first.reason)}</p></div>
-      ${actionLink(first, caption[first.kind], "button primary")}
+      ${actionLink(first, caption[first.kind], "button primary", "", "study-journey-next-action")}
     </div>` : queueMessages[state] ? `<p class="study-journey-empty" role="status" data-study-journey-wait>${e(queueMessages[state])}</p>`
       : `<p>${e(empty)}</p>
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
