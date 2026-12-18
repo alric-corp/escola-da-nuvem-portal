@@ -45,6 +45,12 @@ after(async () => {
 const journey = () => origin + prefix + "?jornada=clf-c02";
 const dashboard = (page) => page.locator(".study-journey");
 const plan = (page) => page.getByRole("region", { name: "O que estudar hoje" });
+// N5 (#65): uma ação principal; as outras atividades, o percurso e a nota de erros ficam em «Outras atividades e progresso».
+async function openPending(page) {
+  const pending = plan(page).locator("#study-journey-pending");
+  await pending.waitFor({ state: "attached" });
+  if (await pending.getAttribute("open") === null) await pending.locator("summary").click();
+}
 const history = (page, mode) => page.locator(`[data-study-history-mode="${mode}"]`);
 const score = (page, mode) => history(page, mode).locator("header .study-journey-result-value");
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -254,15 +260,17 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
   await page.goto(journey());
-  await plan(page).getByText("Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
+  await plan(page).getByText("Por que esta ação: Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
+  assert.equal(await plan(page).locator(".button.primary").count(), 1);
+  // Espera o índice de temas: a contagem inclui o tema com erro, os cartões e a leitura do percurso.
+  await plan(page).locator("#study-journey-pending > summary", { hasText: "Outras atividades (3) e progresso" }).waitFor();
+  await openPending(page);
   await plan(page).getByText("1 cartão chegou ao horário de revisão.").waitFor();
   await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
   await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
-  await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
-  assert.equal(await plan(page).locator(".button.primary").count(), 1);
   assert.equal(await plan(page).locator("[data-study-recommendation]").count(), 2);
   assert.equal(await plan(page).locator(".study-journey-plan-list li").count(), 3);
-  await plan(page).getByRole("heading", { name: "Em seguida", exact: true }).waitFor();
   const summary = dashboard(page).getByRole("region", { name: "Resultados por domínio", exact: true });
   await summary.locator("li").first().waitFor();
   assert.equal(await summary.locator("li").count(), 4);
@@ -318,7 +326,8 @@ test("a recomendação explica erros recentes mesmo após a questão sair da rev
   answer(question.correct[0], now - 60_000);
   const { page } = await open(t, { records: { [practiceKey(learner.email, exam.id)]: model } });
   await page.goto(journey());
-  await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await plan(page).getByText("Por que esta ação: 1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await openPending(page);
   await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
   await openEvidence(page);
   assert.equal(await page.getByRole("link", { name: "Revisar meus erros", exact: true }).count(), 0);

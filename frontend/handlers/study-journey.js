@@ -141,11 +141,16 @@ export function libraryProgress() {
 // #105: foco dentro de "Temas que precisam de atenção" antes do render. Se o destino sumir ou ficar recolhido, o foco
 // vai ao resumo do bloco que o continha ou ao seletor de período, em vez de cair no body.
 let attentionFocus = null;
+// QA-N5-01 (A2): o resumo e a ação principal da fila têm id estável e entram na guarda; assim um segundo render depois do
+// fallback (exame ainda ativo) também devolve o foco à ação, e não ao body.
+const queueFocusIds = new Set(["study-journey-pending-toggle", "study-journey-next-action"]);
 
 function keepAttentionFocus() {
   const focused = document.activeElement;
+  // QA-N5-01: o resumo de «Outras atividades e progresso» também é substituído pelo render (sincronização de outra sessão).
   attentionFocus = focused?.id && focused.closest(".study-journey-attention")
-    ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id } : null;
+    ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id }
+    : queueFocusIds.has(focused?.id) ? { id: focused.id, queue: true } : null;
 }
 
 function restoreAttentionFocus() {
@@ -153,13 +158,25 @@ function restoreAttentionFocus() {
   attentionFocus = null;
   if (!kept || !active() || (document.activeElement && document.activeElement !== document.body)) return;
   const target = document.getElementById(kept.id);
+  if (kept.queue) {
+    // Se a guarda removeu a região (exame aberto em outra sessão), o foco vai à ação da fila; nunca a um link bloqueado.
+    const next = [target, $(".study-journey-next a"), $(".study-journey-plan a"), $("h1[tabindex='-1']")]
+      .find((node) => node?.checkVisibility());
+    next?.focus({ preventScroll: true });
+    scrollIntoWindow(next);
+    return;
+  }
   const toggle = kept.toggle && document.getElementById(kept.toggle);
   const next = target?.checkVisibility() ? target : toggle?.checkVisibility() ? toggle : $("#study-journey-filter-attention-days");
   next?.focus({ preventScroll: true });
-  // QA-105-03: preventScroll evita saltos, mas o render pode encolher a página (outra aba apagou o histórico, texto
-  // ampliado) e deixar o destino fora da janela. Só nesse caso rola até ele; a folga vem do scroll-padding da raiz.
-  const box = next?.getBoundingClientRect();
-  if (box && (box.top < 0 || box.bottom > innerHeight)) next.scrollIntoView({ block: "center" });
+  scrollIntoWindow(next);
+}
+
+// QA-105-03: preventScroll evita saltos, mas o render pode encolher a página (outra aba apagou o histórico, texto
+// ampliado) e deixar o destino fora da janela. Só nesse caso rola até ele; a folga vem do scroll-padding da raiz.
+function scrollIntoWindow(node) {
+  const box = node?.getBoundingClientRect();
+  if (box && (box.top < 0 || box.bottom > innerHeight)) node.scrollIntoView({ block: "center" });
 }
 
 export function content() {
@@ -230,6 +247,7 @@ export function content() {
     attentionExpanded: $("#study-journey-attention-more")?.open,
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
+    pendingExpanded: $("#study-journey-pending")?.open,
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     studyConfirmation, recoverySynced: Boolean(source && current.sync),

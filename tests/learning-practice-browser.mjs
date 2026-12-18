@@ -97,9 +97,11 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   const journeySuggestion = nextContent.locator('a[data-aws-library-path*="/desafios/clf-"]');
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
-    await continueExam.waitFor();
     await nextContent.waitFor();
-    assert.equal(await continueExam.getAttribute("data-practice-result"), local.current.id);
+    // N5 (#65), G-1 opção A: sem exame local e com o histórico ainda não confirmado, a fila espera, inclusive a retomada da
+    // prática local, porque um exame da conta ainda desconhecido pode estar em andamento.
+    await nextContent.locator("[data-study-journey-wait]").filter({ hasText: "Confirmando seu histórico de simulados." }).waitFor();
+    assert.equal(await continueExam.count(), 0);
     assert.equal(await journeySuggestion.count(), 0,
       "Uma prática local não confirma a ausência de exame ativo na conta.");
   } finally { release(); }
