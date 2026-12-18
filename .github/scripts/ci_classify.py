@@ -184,12 +184,13 @@ RULES = tuple((re.compile(pattern), domain) for pattern, domain in (
     (r"^\.github/|^scripts/ci/|^tests/contracts/(?!openapi)|^\.gitignore$|^infra/(?:cicd-bootstrap|bootstrap)/"
      r"|^scripts/(?:build_frontend\.py|deploy_frontend\.sh)$|^tests/(?:release-pipeline|release-cache-browser)\.mjs$"
      r"|^tests/browser-shards\.json$|^tests/integration/(?:test_ci_|release_fixtures|test_frontend_|test_publication_)", "ci_cd"),
-    (r"^backend/(?:auth_trigger|identity|derived_access|test_identity)\.py$|^frontend/auth\.js$"
+    (r"^backend/(?:auth_trigger|identity|derived_access|test_identity)\.py$|^frontend/(?:auth|api)\.js$"
      r"|^frontend/(?:handlers|pages)/(?:access|signup-confirmation)\.js$|^infra/terraform/(?:auth|auth-trigger)\.tf$"
      r"|^infra/terraform/(?:cognito-branding\.json|verification-email\.html\.tftpl)$"
      r"|^tests/(?:auth-refresh|admin-access[\w-]*|signup-confirmation-browser|login-clock-browser)\.mjs$"
      r"|^tests/integration/test_derived_access\.py$|^scripts/(?:migrate|benchmark)_derived_access\.py$"
-     # Código que APLICA acesso (P2 do #247): autorização por turma/escopo/grupo, authorizer JWT e políticas IAM ou de bucket.
+     # Código que APLICA acesso (P2 do #247): autorização por turma/escopo/grupo, authorizer JWT, políticas IAM ou de bucket e
+     # frontend/api.js (transporte autenticado: contexto de sessão, 401 e renovação).
      # shortcut: vale por arquivo inteiro, não por trecho; refinar quando houver um mapa de funções de acesso.
      r"|^backend/(?:portal|learning|learning_prescriptions|automatic_reminders)\.py$"
      r"|^infra/terraform/(?:api|automatic-reminders|canvas-sync|reminders|manual-recovery|storage|cdn)\.tf$"

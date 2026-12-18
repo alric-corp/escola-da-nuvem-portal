@@ -561,6 +561,7 @@ AUTHORIZATION_FILES = (
     "infra/terraform/manual-recovery.tf",  # políticas IAM e permissões de invocação
     "infra/terraform/storage.tf", "infra/terraform/cdn.tf",  # políticas de bucket
     "infra/terraform-learning/learning.tf", "infra/terraform-learning/portal.tf",  # authorizer/escopo e IAM do aprendizado
+    "frontend/api.js",  # transporte autenticado: contexto de sessão, 401 e renovação (pendência da OP 4, #217/7834378534)
 )
 # Marcadores que, num arquivo de código de produção, indicam que ele aplica acesso. A varredura abaixo falha se algum
 # arquivo com marcador ficar fora do domínio crítico (arquivo novo ou movido não escapa do FULL_CI por omissão do mapa).
@@ -608,6 +609,21 @@ class AuthorizationIsFullCiTests(unittest.TestCase):
                 outside.append(path)
         self.assertGreater(scanned, 30)
         self.assertEqual(outside, [], "arquivo que aplica acesso fora de um domínio crítico: adicione ao mapa (auth)")
+
+    def test_content_and_common_backend_stay_partial_next_to_the_authenticated_transport(self):
+        """Controle da OP 4: o fechamento de frontend/api.js não pode puxar conteúdo nem backend comum para FULL_CI."""
+        self.assertEqual(impact("frontend/ui.js").mode, cc.TARGETED_CI)
+        self.assertEqual(impact("backend/grades.py").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact(first("flashcards", "data/")).jobs, FRONT)
+        self.assertEqual(impact("README.md").mode, cc.DOCS_ONLY)
+        self.assertEqual(impact("frontend/api.js", "README.md").mode, cc.FULL_CI)
+
+    def test_only_the_session_modules_use_the_session_api_outside_the_shell(self):
+        """Quem chama as funções de sessão de auth.js além de auth.js e do shell app.js tem de ser crítico (arquivo novo acusa)."""
+        calls = re.compile(r"\b(?:validSession|discardSession|clearSession)\(")
+        outside = [p for p in sorted(TREE) if p.startswith("frontend/") and p.endswith(".js") and p != "frontend/app.js"
+                   and calls.search((ROOT / p).read_text(encoding="utf-8")) and cc.domain_of(p) not in CRITICAL]
+        self.assertEqual(outside, [])
 
     def test_the_sweep_detects_a_file_outside_the_map(self):
         self.assertTrue(AUTHORIZATION_MARKERS.search('resource "aws_iam_role_policy" "x" {}'))
