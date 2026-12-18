@@ -575,6 +575,29 @@ test("recarga de sessão legada recupera a primeira avaliação e conserva o lim
   assert.deepEqual(await reviewRecords(page), [[prefix + "." + key, original]]);
 });
 
+// #213: o módulo de aprendizado chega depois do de Flashcards e redesenha #app com o botão já focado. O foco volta ao botão
+// equivalente; antes ele ia ao corpo e o Enter seguinte era perdido (o teste esperava 30 s por um painel que nunca abria).
+test("#213: um redesenho tardio do #app mantém o foco em Retomar sessão e o Enter retoma a sessão", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844 });
+  const key = flashCardKey(deck.cards[0]);
+  const stored = { schema: 1, id: "sessao-redesenho", queue: [key], outcomes: [], focus: true, finished: false };
+  await page.addInitScript(({ prefix, stored }) => sessionStorage.setItem(prefix + ".session", JSON.stringify(stored)), { prefix, stored });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/pages/aws-learning.js*", async (route) => { await held; await route.continue(); });
+  await page.goto(libraryUrl());
+  const resume = button(page, "Retomar sessão");
+  await resume.waitFor();
+  await resume.focus();
+  await page.evaluate(() => { window.__antes = document.activeElement; });
+  release();
+  await page.waitForFunction(() => window.__antes && !window.__antes.isConnected);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Retomar sessão");
+  await page.keyboard.press("Enter");
+  await prompt(page).waitFor({ timeout: 5000 });
+  assert.equal((await session(page)).id, "sessao-redesenho");
+});
+
 test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles legíveis em 320 px", async (t) => {
   const { page } = await open(t, { width: 320, height: 900, zoom: 2, colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto(libraryUrl());
