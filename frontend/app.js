@@ -645,10 +645,12 @@ function render(options) {
   shellObserver?.disconnect();
   shellObserver?.observe($(".sidebar nav"));
   syncShell();
-  // O destino extra pode levar o menu ao fluxo com texto ampliado. O título recém-focado continua inteiro visível.
-  if ((changedView || titleFocused) && matchMedia("(max-width: 760px)").matches && document.documentElement.dataset.bottomNav === "fluxo") {
-    const title = $("main h1");
-    if (title && title.getBoundingClientRect().bottom > innerHeight) title.scrollIntoView({ block: "nearest" });
+  // O título recém-focado continua inteiro visível: acima da barra inferior, quando fixa (UX-3), ou da janela, com o menu
+  // no fluxo (o destino extra pode levar o menu ao fluxo com texto ampliado).
+  if ((changedView || titleFocused) && matchMedia("(max-width: 760px)").matches) {
+    const title = $("main h1"), bar = $(".sidebar nav");
+    const limit = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight;
+    if (title && title.getBoundingClientRect().bottom > limit) title.scrollIntoView({ block: "nearest" });
   }
   messageObserver?.disconnect();
   const messages = $(".student-feedback #my-feedback-heading");
