@@ -994,6 +994,8 @@ for (const [name, viewport] of [["1440 px", { height: 900 }], ["320 px com texto
     assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(), "É uma previsão: novas avaliações mudam as datas.");
     assert.equal(await forecast.locator('[role="status"]').count(), 0);
     assert.deepEqual(await forecast.evaluate(brokenWords), []);
+    // A grade das avaliações do resumo também não parte «Não lembrei» nem «Lembrei» com texto a 200%.
+    assert.deepEqual(await page.locator(".flashcards-summary").evaluate(brokenWords), []);
     const layout = await page.evaluate(() => {
       const bottom = (selector) => document.querySelector(selector).getBoundingClientRect().bottom + scrollY;
       return { home: bottom("#flashcard-summary-home"), forecast: document.querySelector(".flashcards-forecast").offsetHeight, screen: innerHeight };

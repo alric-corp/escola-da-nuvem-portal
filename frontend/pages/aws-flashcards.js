@@ -474,7 +474,7 @@ function forecast(ui, agendaShown) {
   const plan = flashForecast(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock);
   // A indisponibilidade com a agenda já carregada fica só no painel de sincronização: o fim dela não notifica os
   // Flashcards, e um aviso aqui ficaria velho depois da recuperação.
-  const note = agenda && (agenda.pending || agenda.conflicts || agenda.localOnly)
+  const note = agenda && (agenda.pending || agenda.conflicts)
     ? "Avaliações pendentes ou em conflito entram na previsão depois de confirmadas." : "";
   const cardsText = (value) => e(plural(value, "cartão", "cartões"));
   const days = plan.days.filter(({ count }) => count);

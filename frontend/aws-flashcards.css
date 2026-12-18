@@ -237,7 +237,9 @@
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
 }
 @container flash-session (max-width: 20rem) {
-  .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
+  /* #119: a regra de três colunas (:is(.flashcard-ratings > div, .flashcards-summary), especificidade 0,1,1) vencia esta,
+     e a 320 e 390 px com texto a 200% «Não lembrei» e «Lembrei» partiam no meio. */
+  .flash-session .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
 }
 .flashcards-notice {
   padding: var(--space-2) var(--space-3);
