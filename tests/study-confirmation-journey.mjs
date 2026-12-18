@@ -271,3 +271,15 @@ test("adaptador: o limite de doze temas conta só leituras confirmadas, da mais 
   assert.deepEqual(output.topics.map(({ topicRef: ref }) => ref).slice(0, 2), ["s:lido-13", "s:lido-12"]);
   assert.equal(output.topics.at(-1).topicRef, "s:lido-02");
 });
+
+test("N5: o erro sem estudo de um tema que já é ação da fila não se repete como linha do ciclo", () => {
+  const recent = only(derive({ contents: {} }));
+  assert.equal(recent.state, "erro-recente");
+  assert.match(present([recent]).cycle, /data-study-confirmation-state="erro"/, "sem a ação do tema, a linha orienta o estudo");
+  const withReading = [plan[0], { key: topicRef, kind: "difficulty", area: "library", path: "p", title: "t", reason: "r" }];
+  const output = studyConfirmationPlan(withReading, { studyConfirmation: { status: "ready", topics: [recent] }, examActive: false, contentEntry: entry });
+  assert.equal(output.cycle, "");
+  const spacing = only(derive());
+  assert.match(studyConfirmationPlan(withReading, { studyConfirmation: { status: "ready", topics: [spacing] }, examActive: false,
+    contentEntry: entry }).cycle, /data-study-confirmation-state="intervalo"/, "os demais estados do ciclo continuam");
+});
