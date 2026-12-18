@@ -614,8 +614,8 @@ const questions = [
       explanation: "O Business Support+ inclui suporte a sistemas operacionais de instâncias EC2, à sua configuração e a componentes de software de terceiros amplamente utilizados na AWS.", references: [refs["aws-support-plans-and-transition"], refs["aws-support-comparison"]] },
     { id: "D", key: "aws-basic-support", text: "AWS Basic Support",
       explanation: "O Basic Support oferece ajuda com conta e faturamento, informações sobre a saúde dos serviços e materiais de autoatendimento. Não inclui casos técnicos para interoperabilidade com terceiros.", references: [refs["aws-support-plans-and-transition"]] },
-    { id: "E", key: "aws-corporate-support", text: "AWS Corporate Support",
-      explanation: "A comparação oficial de planos não lista um nível com esse nome.", references: [refs["aws-support-comparison"]] },
+    { id: "E", key: "aws-enterprise-on-ramp-support", text: "AWS Enterprise On-Ramp Support",
+      explanation: "O Enterprise On-Ramp é um plano legado que não está entre os planos atualmente oferecidos e cujo fim está marcado para 1º de janeiro de 2027. Por isso não atende ao critério de plano atualmente oferecido para novas assinaturas.", references: [refs["aws-support-plans-and-transition"], refs["aws-support-comparison"]] },
   ], "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html", "O Business Support+ inclui ajuda com a interoperabilidade de softwares de terceiros compatíveis, como sistemas operacionais de EC2 e componentes comuns de aplicações. O Enterprise Support inclui esse benefício e acrescenta recursos corporativos. Unified Operations também o inclui e não está entre as alternativas."),
     concepts: ["AWS Support","AWS Business Support+","AWS Enterprise Support","Interoperabilidade","Software de terceiros"] },
   { ...q(38, "1.3", "Uma startup quer migrar seus dados e aplicações do datacenter local para a Nuvem AWS. Quais das seguintes opções oferecem serviços profissionais com atuação direta no planejamento e na execução dessa migração? (Selecione duas)", "AC", [

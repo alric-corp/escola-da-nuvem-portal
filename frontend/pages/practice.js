@@ -286,11 +286,11 @@ function questionActions(index, total, confirm, complete) {
   </div>`;
 }
 
-function attemptPage(ui, learning) {
+function attemptPage(ui, learning, review) {
   const attempt = ui.model.current;
   const breadcrumbs = practiceBreadcrumbs(ui.route, "Tentativa");
   if (!attempt) return breadcrumbs + examPage(ui);
-  if (attempt.completedAt) return breadcrumbs + resultPage(ui, attempt, learning);
+  if (attempt.completedAt) return breadcrumbs + resultPage(ui, attempt, learning, review);
   if (attempt.transitionPending) {
     const message = { import: "Aguardando a confirmação da importação.", finalize: "Aguardando o resultado do servidor.",
       expire: "O tempo terminou. Aguardando o resultado do servidor.", discard: "Aguardando a confirmação do descarte." };
@@ -368,19 +368,23 @@ function resultSummary(attempt, result) {
   </section>`;
 }
 
-function reviewQuestion(attempt, result, id, neighboring, learning) {
+function reviewQuestion(attempt, result, id, neighboring, learning, review) {
   const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
   const correct = !result.wrongIds.includes(id);
   const complete = (attempt.answers[id] || []).length === question.correct.length;
+  const extraOpen = review?.openSupports.has(id);
+  const study = correct || !complete ? questionLearning(attempt, id, learning) : review?.guidance === "ready"
+    ? `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`
+    : "";
   const nextLink = (target, label) => target === undefined ? "" : `<a class="button secondary" href="#practice-review-item-${target}" data-practice-review-section>${label}</a>`;
   const [previous, next] = neighboring;
-  return `<details data-practice-item="${id}">
+  return `<details data-practice-item="${id}"${review?.openQuestions.has(id) ? " open" : ""}>
     <summary id="practice-review-item-${id}">
       <span><span class="practice-review-caption">Questão ${attempt.questionIds.indexOf(id) + 1} · ${correct ? "Correta" : complete ? "Incorreta" : "Sem resposta completa"}</span>
         <span class="practice-review-prompt" data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></span>
     </summary>
     <div class="practice-review-body">
-      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${questionLearning(attempt, id, learning)}
+      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${study}
       ${previous === undefined && next === undefined ? "" : `<nav class="practice-review-neighbors" aria-label="Navegação da revisão">
         ${nextLink(previous, "Revisar questão anterior")}${nextLink(next, "Revisar próxima questão")}</nav>`}
     </div>
@@ -388,14 +392,18 @@ function reviewQuestion(attempt, result, id, neighboring, learning) {
 }
 
 const domainStates = {
-  not_evaluated: "Não avaliado: nenhuma questão deste domínio entrou nesta tentativa.",
-  insufficient_evidence: "Evidência insuficiente: poucas questões deste domínio para tirar conclusões.",
-  meets: "Atende ao critério de estudo do portal.",
-  needs_improvement: "Precisa melhorar segundo o critério de estudo do portal.",
+  not_evaluated: "Não avaliado. Nenhuma questão deste domínio entrou nesta tentativa.",
+  insufficient_evidence: "Evidência insuficiente. Este domínio teve poucas questões para aplicar o critério do portal.",
+  meets: "Atende ao critério do portal.",
+  needs_improvement: "Precisa melhorar.",
 };
 // Seção «Desempenho por domínio»: peso oficial, distribuição real das questões e aproveitamento ficam em campos separados.
 export function domainReportSection(report, attempt, learning) {
   const { overall } = report;
+  const classificationNotice = {
+    unconfirmed: "A classificação aguarda a confirmação do resultado.",
+    unavailable: "Classificação indisponível. Não foi possível confirmar a associação das questões aos domínios.",
+  }[report.classification];
   // Erros e «sem resposta completa» só se separam quando a divisão local fecha com os totais do resultado (que pode ser o do servidor).
   // Sem fechar, o domínio mostra só o total de erros e sem resposta completa, nunca um número negativo.
   const known = report.domains.reduce((sum, { unanswered }) => sum + (unanswered ?? 0), 0);
@@ -422,18 +430,28 @@ export function domainReportSection(report, attempt, learning) {
   return `<section class="practice-section practice-domain-report" aria-labelledby="practice-breakdown-title">
     <h2 id="practice-breakdown-title">Desempenho por domínio</h2>
     <p class="practice-domain-report-overall">Aproveitamento geral: <strong>${overall.percent}%</strong> · ${e(plural(overall.correct, "acerto", "acertos"))} · ${e(plural(overall.incorrect, "erro ou questão sem resposta completa", "erros ou questões sem resposta completa"))}.</p>
-    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${report.criteria.classified ? ` Critério do portal: atende com ${report.criteria.meetsPercent}% ou mais, com pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio.` : ""}</p>
+    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${classificationNotice ? ` ${classificationNotice}` : report.criteria.classified ? ` O critério do portal exige ${report.criteria.meetsPercent}% de aproveitamento e pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio. A decisão usa a proporção exata de acertos.` : ""}</p>
     <ul class="practice-breakdown practice-domain-report-list">${rows}</ul>
   </section>`;
 }
 
-function resultPage(ui, supplied, learning) {
+function resultPage(ui, supplied, learning, review) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
   if (!attempt?.completedAt) return examPage(ui);
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
+  const confirmedRecord = ui.sync?.record("attempt", attempt.id);
+  const confirmed = !ui.sync || Boolean(confirmedRecord?.data?.result && confirmedRecord.version === attempt.syncVersion &&
+    confirmedRecord.data.completedAt === attempt.completedAt && ["completed", "expired"].includes(confirmedRecord.data.status));
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
+  const blockedReason = {
+    exam: "Os apoios desta revisão ficam disponíveis após o término do exame em andamento.",
+    history: "Os apoios desta revisão ficam disponíveis quando o histórico de simulados for confirmado.",
+  }[review?.guidance];
+  const recoveryNotice = blockedReason && result.wrongIds.some((id) =>
+    (attempt.answers[id] || []).length === questionById(id, attempt.examId).correct.length)
+    ? `<p class="practice-content-note" role="status" data-learning-recovery-notice>${blockedReason}</p>` : "";
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
     ${resultSummary(attempt, result)}
     <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
@@ -443,11 +461,12 @@ function resultPage(ui, supplied, learning) {
       <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
       <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
     </section>
-    ${domainReportSection(domainReport(result, certification, attempt), attempt, learning)}
+    ${domainReportSection(domainReport(result, certification, attempt, { confirmed }), attempt, learning)}
     <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
-    ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning)).join("")}</div>` :
+    ${recoveryNotice}
+    ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning, review)).join("")}</div>` :
       `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }
 function legacyImport(ui) {
@@ -528,9 +547,9 @@ export function practicePage(ui, learning, modes) {
   const content = ui.screen === "guide" ? practiceBreadcrumbs(ui.route, "Guia da certificação") + guidePage(ui, modes) :
     ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
     practiceModesPage(ui.route, modes) : !ui.route.exam ? practiceCatalogPage(ui, modes) :
-    ui.screen === "attempt" ? attemptPage(ui, learning) : practiceBreadcrumbs(ui.route, step) +
+    ui.screen === "attempt" ? attemptPage(ui, learning, modes?.errorReview) : practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui, modes?.history) :
-      ui.screen === "result" ? resultPage(ui, undefined, learning) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
+      ui.screen === "result" ? resultPage(ui, undefined, learning, modes?.errorReview) : ui.screen === "waiting" ? waitingPage(ui) : examPage(ui));
   return `<div class="practice-page"><p class="practice-content-note" role="status" data-practice-storage-warning${ui.storageError ? "" : " hidden"}>${storageWarning}</p>${content}
     ${ui.syncMessage ? `<p role="status">${e(ui.syncMessage)}</p>` : ""}${legacyImport(ui)}${attemptConflicts(ui)}</div>`;
 }

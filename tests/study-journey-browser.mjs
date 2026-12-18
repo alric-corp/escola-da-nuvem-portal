@@ -45,6 +45,12 @@ after(async () => {
 const journey = () => origin + prefix + "?jornada=clf-c02";
 const dashboard = (page) => page.locator(".study-journey");
 const plan = (page) => page.getByRole("region", { name: "O que estudar hoje" });
+// N5 (#65): uma ação principal; as outras atividades, o percurso e a nota de erros ficam em «Outras atividades e progresso».
+async function openPending(page) {
+  const pending = plan(page).locator("#study-journey-pending");
+  await pending.waitFor({ state: "attached" });
+  if (await pending.getAttribute("open") === null) await pending.locator("summary").click();
+}
 const history = (page, mode) => page.locator(`[data-study-history-mode="${mode}"]`);
 const score = (page, mode) => history(page, mode).locator("header .study-journey-result-value");
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -129,9 +135,9 @@ async function open(t, { records = {}, width = 1440, height = 1000, zoom = 1, sc
 test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", async (t) => {
   const { page, requested } = await open(t);
   await page.goto(origin + prefix);
-  await page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" }).waitFor();
+  await page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true }).waitFor();
   assert.ok(!requested.some((url) => url.includes("study-journey-resources.js") || url.endsWith("schedule.json")));
-  await page.getByText("Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner.", { exact: true }).waitFor();
+  await page.getByText("Sua preparação para o Cloud Practitioner já está disponível.", { exact: true }).waitFor();
   await page.getByRole("link", { name: "Explorar a Biblioteca AWS", exact: true }).waitFor();
   await page.getByRole("button", { name: "Verificar novamente", exact: true }).waitFor();
   assert.equal(await page.locator("main .button.primary").count(), 1);
@@ -254,15 +260,17 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
   await page.goto(journey());
-  await plan(page).getByText("Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
+  await plan(page).getByText("Por que esta ação: Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
+  assert.equal(await plan(page).locator(".button.primary").count(), 1);
+  // Espera o índice de temas: a contagem inclui o tema com erro, os cartões e a leitura do percurso.
+  await plan(page).locator("#study-journey-pending > summary", { hasText: "Outras atividades (3) e progresso" }).waitFor();
+  await openPending(page);
   await plan(page).getByText("1 cartão chegou ao horário de revisão.").waitFor();
   await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
   await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
-  await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
-  assert.equal(await plan(page).locator(".button.primary").count(), 1);
   assert.equal(await plan(page).locator("[data-study-recommendation]").count(), 2);
   assert.equal(await plan(page).locator(".study-journey-plan-list li").count(), 3);
-  await plan(page).getByRole("heading", { name: "Em seguida", exact: true }).waitFor();
   const summary = dashboard(page).getByRole("region", { name: "Resultados por domínio", exact: true });
   await summary.locator("li").first().waitFor();
   assert.equal(await summary.locator("li").count(), 4);
@@ -318,7 +326,8 @@ test("a recomendação explica erros recentes mesmo após a questão sair da rev
   answer(question.correct[0], now - 60_000);
   const { page } = await open(t, { records: { [practiceKey(learner.email, exam.id)]: model } });
   await page.goto(journey());
-  await plan(page).getByText("1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await plan(page).getByText("Por que esta ação: 1 erro ligado a este conteúdo em 1 tentativa nos últimos 30 dias.", { exact: true }).waitFor();
+  await openPending(page);
   await plan(page).getByText(/Acertar a mesma questão em uma nova tentativa concluída/).waitFor();
   await openEvidence(page);
   assert.equal(await page.getByRole("link", { name: "Revisar meus erros", exact: true }).count(), 0);
@@ -438,7 +447,8 @@ test("o shell do aluno com turma mantém rótulos inteiros a 320 px e texto a 20
 });
 
 test("no celular a folha da turma é modal, devolve o foco e preserva o acesso acadêmico por teclado", async (t) => {
-  const { page } = await open(t, { width: 390, height: 844 });
+  // #230: a folha completa (cinco destinos) é a da conta com turma; a de quem não tem turma tem a suíte própria.
+  const { page } = await open(t, { width: 390, height: 844, cohorts: [{ code: "BRSA0267", canTeach: false }] });
   await page.goto(journey());
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   const trigger = menu.getByRole("button", { name: "Minha turma", exact: true });
@@ -483,7 +493,7 @@ test("no celular a folha da turma é modal, devolve o foco e preserva o acesso a
 });
 
 test("em 320 px e com texto a 200%, todos os destinos da folha da turma entram na área visível ao receber foco", async (t) => {
-  const { page } = await open(t, { width: 320, height: 640, zoom: 2 });
+  const { page } = await open(t, { width: 320, height: 640, zoom: 2, cohorts: [{ code: "BRSA0267", canTeach: false }] });
   const { promise: resources, resolve: release } = Promise.withResolvers();
   await page.route("**/study-journey-resources.js", async (route) => { await resources; await route.continue(); });
   const trigger = page.getByRole("button", { name: "Minha turma", exact: true });

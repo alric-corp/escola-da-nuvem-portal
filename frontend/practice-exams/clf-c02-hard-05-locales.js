@@ -796,7 +796,7 @@ export const locales = {
       prompt: "A streaming company wants managed recommendations for movies based on user interaction history, without designing and training its own recommendation model from scratch. Which AWS service is purpose-built for this requirement?",
       options: {
         A: ["Amazon Comprehend","It identifies entities, sentiment, and other information in text. Generating personalized movie lists from interactions is the Personalize use case described here."],
-        B: ["Amazon Customize","The AWS recommendation service for this kind of interaction history is called Amazon Personalize."],
+        B: ["Amazon Lex","Amazon Lex builds voice and text conversational interfaces. It does not generate movie recommendations from interaction history, which is the Amazon Personalize use case."],
         C: ["Amazon SageMaker AI","The team could develop its own recommender with SageMaker AI. Personalize provides managed workflows specialized for recommendations."],
         D: ["Amazon Personalize","It trains managed solutions on company data and provides personalized item recommendations to users."],
       },

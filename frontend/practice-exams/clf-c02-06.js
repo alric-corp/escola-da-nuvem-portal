@@ -123,7 +123,7 @@ const questions = [
   ], "https://docs.aws.amazon.com/health/latest/ug/doc-history.html", "As duas visualizações fazem parte do AWS Health Dashboard. A visão autenticada é específica da conta e a visão pública acompanha eventos de serviços e Regiões."), sourcePoints: 20 },
   { ...q(5, "3.4", "Uma empresa precisa migrar dados de um banco PostgreSQL local para uma instância compatível do Amazon RDS for PostgreSQL. Qual serviço realiza a migração dos dados do banco?", "B", [
     { id: "A", key: "aws-migration-hub", text: "AWS Migration Hub",
-      explanation: "O Migration Hub acompanha o progresso de migrações realizadas por outras ferramentas. A disponibilidade para novos clientes foi encerrada em novembro de 2025.", references: [refs["disponibilidade-do-aws-migration-hub"]] },
+      explanation: "O Migration Hub acompanha o progresso de migrações realizadas por outras ferramentas. A disponibilidade para novos clientes foi encerrada em novembro de 2025, e o serviço será desativado em 31 de março de 2027.", references: [refs["disponibilidade-do-aws-migration-hub"]] },
     { id: "B", key: "aws-database-migration-service-aws-dms", text: "AWS Database Migration Service (AWS DMS)",
       explanation: "O DMS executa a transferência de dados entre origem e destino compatíveis, incluindo PostgreSQL local e Amazon RDS for PostgreSQL.", references: [refs["migracao-de-bancos-para-o-amazon-rds-com-aws-dms"], refs.dms] },
     { id: "C", key: "aws-cloud-adoption-readiness-tool-cart", text: "AWS Cloud Adoption Readiness Tool (CART)",
@@ -230,7 +230,7 @@ const questions = [
       explanation: "O Infrastructure Composer usa uma tela visual para adicionar e conectar recursos e editar modelos do AWS SAM e do CloudFormation.", references: [refs["infrastructure-composer-no-aws-toolkit-e-encerramento-do-console-independente"], refs["mudanca-de-nome-para-aws-infrastructure-composer"]] },
     { id: "D", key: "aws-app-runner", text: "AWS App Runner",
       explanation: "O App Runner foi projetado para implantação gerenciada de aplicações web e APIs. O cenário pede a edição visual de modelos de infraestrutura.", references: [refs["servico-de-implantacao-do-aws-app-runner"]] },
-  ], "https://docs.aws.amazon.com/infrastructure-composer/latest/dg/infrastructure-composer-end-of-support.html", "O Infrastructure Composer oferece edição visual de modelos AWS SAM e CloudFormation no AWS Toolkit para VS Code. Essa integração continua disponível com o encerramento do console independente."), sourcePoints: 15 },
+  ], "https://docs.aws.amazon.com/infrastructure-composer/latest/dg/infrastructure-composer-end-of-support.html", "O Infrastructure Composer oferece edição visual de modelos AWS SAM e CloudFormation no AWS Toolkit para VS Code. Essa integração continua disponível com o encerramento do console independente. O guia do CLF-C02 lista o AWS Application Composer (hoje AWS Infrastructure Composer) fora do escopo do exame, então este item serve como prática complementar."), sourcePoints: 15 },
   { ...q(16, "4.3", "Uma empresa quer adquirir uma assinatura de software como serviço (SaaS) de um fornecedor externo por um canal comercial da AWS. Qual opção permite localizar a oferta do fornecedor e contratá-la?", "D", [
     { id: "A", key: "aws-partner-solutions-finder", text: "AWS Partner Solutions Finder",
       explanation: "O diretório ajuda a descobrir parceiros e soluções. A contratação de listagens comerciais SaaS da AWS ocorre pelo Marketplace.", references: [refs.partners, refs["catalogo-de-software-do-aws-marketplace"]] },
@@ -433,7 +433,7 @@ const questions = [
     { id: "D", key: "amazon-s3", text: "Amazon S3",
       explanation: "O S3 armazena objetos e pode servir como fonte ou destino de ETL. A definição e a execução das tarefas são recursos do Glue.", references: [refs.s3, refs["integracao-e-etl-gerenciados-com-aws-glue"]] },
   ], "https://docs.aws.amazon.com/pt_br/glue/latest/dg/what-is-glue.html", "O AWS Glue é um serviço gerenciado de integração de dados que permite criar e executar tarefas de ETL, além de catalogar dados."), sourcePoints: 15 },
-  { ...q(36, "1.3", "Em um cenário histórico anterior a 14 de março de 2024, uma empresa precisava migrar petabytes de dados de seu data center para a AWS sem um enlace de rede até a AWS. Qual serviço oferecia o transporte físico em um contêiner de grande capacidade?", "B", [
+  { ...q(36, "1.3", "Em um cenário histórico anterior a março de 2024, uma empresa precisava migrar petabytes de dados de seu data center para a AWS sem um enlace de rede até a AWS. Qual serviço oferecia o transporte físico em um contêiner de grande capacidade?", "B", [
     { id: "A", key: "aws-datasync", text: "AWS DataSync",
       explanation: "O DataSync transfere dados entre sistemas de armazenamento por rede. O requisito do cenário era transportar os dados fisicamente.", references: [refs["transferencias-com-aws-datasync"], refs["ferramentas-de-migracao-e-transporte-fisico-com-o-aws-snowmobile"]] },
     { id: "B", key: "aws-snowmobile", text: "AWS Snowmobile",
@@ -442,7 +442,7 @@ const questions = [
       explanation: "O Direct Connect pode transferir dados sem usar a internet pública, mas requer um enlace dedicado. O cenário exclui um enlace para a transferência até a AWS.", references: [refs.directConnect, refs["ferramentas-de-migracao-e-transporte-fisico-com-o-aws-snowmobile"]] },
     { id: "D", key: "amazon-connect", text: "Amazon Connect",
       explanation: "O Amazon Connect é um serviço de central de atendimento na nuvem. O transporte físico era uma capacidade do AWS Snowmobile.", references: [refs.connect, refs["ferramentas-de-migracao-e-transporte-fisico-com-o-aws-snowmobile"]] },
-  ], "https://docs.aws.amazon.com/pt_br/whitepapers/latest/overview-aws-cloud-data-migration-services/aws-managed-migration-tools.html", "O AWS Snowmobile transportava grandes volumes de dados em um contêiner físico para importação na AWS. A AWS encerrou o serviço em 14 de março de 2024."), sourcePoints: 15 },
+  ], "https://docs.aws.amazon.com/pt_br/whitepapers/latest/overview-aws-cloud-data-migration-services/aws-managed-migration-tools.html", "O AWS Snowmobile transportava grandes volumes de dados em um contêiner físico para importação na AWS. A AWS encerrou o serviço em março de 2024."), sourcePoints: 15 },
   { ...q(37, "4.2", "Uma empresa quer definir um limite para o gasto total com seus serviços na Nuvem AWS e receber um alerta ao excedê-lo. Qual ferramenta atende a esse requisito?", "A", [
     { id: "A", key: "aws-budgets", text: "AWS Budgets",
       explanation: "A empresa pode definir um orçamento de custo e ser notificada quando a cobrança efetiva ou prevista atingir o limite configurado.", references: [refs.budgets] },

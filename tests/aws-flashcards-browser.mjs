@@ -520,7 +520,7 @@ test("uma segunda aba pode reaprender após Não lembrei e a agenda da primeira 
 
   await button(other, "Não lembrei").click();
   await other.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor({ timeout: 5000 });
-  await other.getByText(/A agenda mais recente foi mantida/).waitFor();
+  await other.locator(".flashcards-notice").filter({ hasText: /A agenda mais recente foi mantida/ }).waitFor();
   assert.deepEqual((await session(other)).outcomes, ["missed"]);
   assert.deepEqual((await session(other)).practice, [flashCardKey(card)]);
   assert.deepEqual(await reviewRecords(other), [record]);

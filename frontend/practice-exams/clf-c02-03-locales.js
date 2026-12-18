@@ -400,10 +400,10 @@ export const locales = {
       prompt: "Which AWS service lets distributed applications publish notifications to subscribers by SMS and email?",
       note: "Amazon SNS distributes messages published by applications and supports SMS and email subscriptions on standard topics.",
       options: {
-        A: ["Amazon Simple Notification Service (Amazon SNS)", "SNS delivers notifications to recipients using multiple protocols, including email and SMS, depending on recipient configuration."],
+        A: ["Amazon Simple Notification Service (Amazon SNS)", "The application publishes the notification to a standard SNS topic. The topic routes notifications to each destination according to its subscription settings, using protocols such as email or SMS."],
         B: ["Amazon Simple Email Service (Amazon SES)", "SES focuses on sending and receiving email. SNS distributes notifications over both SMS and email."],
         C: ["Amazon CloudWatch alarms", "Alarms evaluate metrics or other alarm states and can invoke SNS. SNS publishes application notifications to subscribers."],
-        D: ["Amazon Simple Queue Service (Amazon SQS)", "SQS stores messages in queues for consumers to retrieve and process."],
+        D: ["Amazon Simple Queue Service (Amazon SQS)", "SQS retains messages in a queue for consumers to retrieve and process at their own pace. Delivering notifications to subscribers by email or SMS is the SNS topic's role in this scenario."],
       },
     },
     highlights: { "pt-BR": ["notificações para assinantes", "SMS e por e-mail"], en: ["notifications to subscribers", "SMS and email"] },
@@ -754,7 +754,7 @@ export const locales = {
       prompt: "Which AWS service helps discover sensitive data stored in Amazon S3 buckets and provides findings to guide its protection?",
       note: "Amazon Macie analyzes S3 objects for sensitive data and generates findings for the team to investigate and address.",
       options: {
-        A: ["Amazon Macie", "Macie inspects S3 object contents and reports sensitive data such as personally identifiable information."],
+        A: ["Amazon Macie", "When Macie detects sensitive data, such as personal information, in a supported S3 object, it generates a finding. Amazon EventBridge can route the finding event to an Amazon SNS topic to notify the team."],
         B: ["Amazon Detective", "Detective organizes event data and findings to help investigate security incidents."],
         C: ["Amazon GuardDuty", "GuardDuty detects suspicious activity, including events related to S3. Macie classifies sensitive content in S3 objects."],
         D: ["AWS IAM Access Analyzer", "IAM Access Analyzer analyzes permissions, including resource exposure to external identities."],

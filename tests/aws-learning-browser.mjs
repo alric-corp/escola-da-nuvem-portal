@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
-import { finishPractice, freshPractice, practiceKey, practiceResult, questionById, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practiceResult, questionById, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -40,7 +43,8 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-const practiceUrl = () => origin + release + "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+const practiceRoute = (bank) => "?" + new URLSearchParams({ simulados: practiceExamPath(bank) });
+const practiceUrl = (bank = exam) => origin + release + practiceRoute(bank);
 const libraryUrl = (biblioteca) => origin + release + "?" + new URLSearchParams({ biblioteca });
 const recommendations = (scope) => scope.getByRole("region", { name: "Reforce seu conhecimento" });
 const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
@@ -104,7 +108,7 @@ async function open(t, { entry = null, width = 1440, height = 1000, colorScheme 
       localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "aprendizagem-teste", expires: Date.now() + 86400000 }));
     }
     if (entry && !localStorage.getItem(modelKey)) localStorage.setItem(modelKey, JSON.stringify(entry));
-  }, { modelKey, entry });
+  }, { modelKey: entry ? practiceKey(email, entry.bank) : modelKey, entry });
 
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -112,7 +116,7 @@ async function open(t, { entry = null, width = 1440, height = 1000, colorScheme 
     if (url.pathname === release + "config.json") return route.fulfill({ json: { apiUrl: origin + "/api" } });
     if (omitLearning && url.pathname === release + "data/aws-learning/learning-index.json") {
       const index = JSON.parse(await readFile(path.join(dist, "data/aws-learning/learning-index.json"), "utf8"));
-      delete index.questions[exam.id];
+      delete index.questions[entry?.bank ?? exam.id];
       return route.fulfill({ json: index });
     }
     if (!url.pathname.startsWith("/api/")) return route.continue();
@@ -127,6 +131,23 @@ async function open(t, { entry = null, width = 1440, height = 1000, colorScheme 
   });
   return { page, context };
 }
+
+function recoveryFixture(bank, questions, answers) {
+  const entry = freshPractice(bank.id), time = Date.now() - 60_000;
+  assert.ok(startPractice(entry, { questionIds: questions, mode: "study", shuffle: false }, time));
+  Object.assign(entry.current.answers, answers);
+  finishPractice(entry, time + 1_000);
+  return entry;
+}
+
+async function openRecoveryResult(page) {
+  await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).click();
+  await page.getByRole("heading", { name: "Revisão comentada" }).waitFor();
+}
+
+const reviewRow = (page, id) => page.locator(`details[data-practice-item="${id}"]`);
+const recovery = (row) => row.locator("[data-learning-recovery-panel]");
+const recoveryAction = (row) => row.locator("[data-learning-recovery-action]");
 
 async function resume(page) {
   await page.goto(practiceUrl());
@@ -301,13 +322,144 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   await capture("05-plano-revisao", plan(page));
 
   const reviewed = page.locator('details[data-practice-item="43"]');
-  await reviewed.locator("summary").click();
+  await reviewed.locator(":scope > summary").click();
   const study = recommendations(reviewed);
   await study.waitFor();
-  assert.equal(await study.locator(".learning-list a").count(), 3);
+  assert.equal(await recoveryAction(reviewed).count(), 1);
+  assert.equal(await recoveryAction(reviewed).isVisible(), true);
+  assert.equal(await study.locator("[data-learning-contrast]").count(), 0);
+  assert.equal(await study.locator(".learning-list a").count(), 2);
+  const other = study.locator("[data-learning-recovery-supports]");
+  assert.equal(await other.getAttribute("open"), null);
+  await other.getByText("Outros apoios", { exact: true }).click();
   await page.locator("#practice-language").click();
   assert.equal(await reviewed.locator("[data-practice-prompt]").getAttribute("lang"), "en");
-  assert.equal(await study.locator(".learning-list a").count(), 3);
+  assert.equal(await other.evaluate((details) => details.open), true);
+  assert.equal(await study.locator(".learning-list a").count(), 2);
+});
+
+test("N3 mostra o contraste de um erro e conserva questão, filtro e explicação após a prática", async (t) => {
+  const bank = practiceExamById("clf-c02-02-v1");
+  const entry = recoveryFixture(bank, [5, 9, 43], { 5: ["D"], 43: questionById(43, bank.id).correct });
+  const { page, context } = await open(t, { entry, width: 320, height: 680, zoom: 2 });
+  await page.goto(practiceUrl(bank));
+  await openRecoveryResult(page);
+  const filter = page.getByRole("button", { name: "Todas (3)" });
+  await filter.click();
+  const row = reviewRow(page, 5);
+  await row.locator(":scope > summary").press("Enter");
+  const panel = recovery(row);
+  await panel.waitFor();
+  assert.match(await panel.locator("[data-learning-contrast]").textContent(), /você escolheu Amazon SNS.*requisito pedia Amazon SQS/i);
+  assert.equal(await panel.getByText(/recorrent|em duas tentativas/i).count(), 0);
+  assert.ok(await row.locator(".practice-option-feedback").count());
+  assert.equal(await recovery(reviewRow(page, 9)).count(), 0);
+  assert.equal(await recovery(reviewRow(page, 43)).count(), 0);
+  assert.equal(await page.locator("html").evaluate((html) => getComputedStyle(html).fontSize), "32px");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  const extra = panel.locator("[data-learning-recovery-supports]");
+  assert.equal(await extra.evaluate((details) => details.open), false);
+  await extra.locator(":scope > summary").press("Enter");
+  assert.ok(await extra.getByRole("link", { name: /Flashcards/ }).isVisible());
+  assert.equal(await panel.locator("[data-learning-recovery-action]").count(), 1);
+  const link = recoveryAction(row);
+  await capture("n3-mensageria-320px-texto-200", panel);
+  const [tab] = await Promise.all([context.waitForEvent("page"), link.press("Enter")]);
+  const practice = tab.locator("#aws-library-compare-scenarios");
+  await practice.waitFor();
+  const navigated = new URL(tab.url());
+  assert.equal(navigated.searchParams.get("biblioteca"), "clf-c02/comparador/mensageria-e-eventos/sns,sqs");
+  assert.equal(navigated.hash, "#aws-library-compare-scenarios");
+  await tab.waitForFunction(() => {
+    const target = document.getElementById("aws-library-compare-scenarios");
+    const box = target?.getBoundingClientRect();
+    return box && box.top >= 0 && box.bottom <= innerHeight;
+  });
+  assert.equal(await practice.getAttribute("tabindex"), "-1");
+  assert.equal(await tab.evaluate(() => window.opener), null);
+  const choice = tab.locator('[data-practice-situation="sqs"] [data-practice-option="sqs"] > summary');
+  await choice.press("Enter");
+  assert.ok(await tab.locator('[data-practice-situation="sqs"] [data-result="correct"]').first().isVisible());
+  await tab.close();
+  await page.bringToFront();
+  assert.equal(await filter.getAttribute("aria-pressed"), "true");
+  assert.equal(await row.evaluate((details) => details.open), true);
+  assert.equal(await extra.evaluate((details) => details.open), true);
+  assert.ok(await link.isVisible());
+  assert.equal(await page.evaluate(() => document.activeElement.id), "practice-recovery-action-5");
+});
+
+test("N3 mantém a direção do mapa e omite contraste sem concordância da resposta", async (t) => {
+  const bank = practiceExamById("clf-c02-easy-01-v1");
+  const entry = recoveryFixture(bank, [45], { 45: ["A"] });
+  const { page } = await open(t, { entry });
+  await page.goto(practiceUrl(bank));
+  await openRecoveryResult(page);
+  const row = reviewRow(page, 45);
+  await row.locator(":scope > summary").click();
+  assert.match(await recovery(row).locator("[data-learning-contrast]").innerText(), /você escolheu Amazon SQS.*requisito pedia Amazon SNS/i);
+
+  // A revisão ainda usa o desfecho do servidor, mesmo se a escolha no navegador contradiz o gabarito desse resultado.
+  const disagreement = structuredClone(entry);
+  disagreement.history[0].remoteResult = practiceResult(entry.history[0]);
+  disagreement.history[0].answers[45] = questionById(45, bank.id).correct;
+  const second = await open(t, { entry: disagreement });
+  await second.page.goto(practiceUrl(bank));
+  await openRecoveryResult(second.page);
+  const disagreementRow = reviewRow(second.page, 45);
+  await disagreementRow.locator(":scope > summary").click();
+  await recovery(disagreementRow).waitFor();
+  assert.match(await disagreementRow.locator(":scope > summary").innerText(), /Incorreta/);
+  assert.equal(await recovery(disagreementRow).locator("[data-learning-contrast]").count(), 0);
+});
+
+test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega a revisão para outra conta", async (t) => {
+  const f = await learningFixture(t);
+  const bank = practiceExamById("clf-c02-02-v1"), account = "fixture-n3-owner";
+  const completed = recoveryFixture(bank, [5], { 5: ["D"] }).history[0];
+  await f.api(account, null, { kind: "attempt", id: completed.id, operationId: randomUUID(), action: "import",
+    data: importPracticeData(completed) });
+  const context = await f.context(account, { [ownedPracticePrefix(account, bank.id) + completed.id]: completed });
+  let allowHistory = false;
+  await context.route((url) => url.pathname === "/learning/clf-c02/progress" && url.searchParams.get("kind") === "attempt" &&
+    !url.searchParams.has("id"), (request) => !allowHistory && request.request().method() === "GET"
+    ? request.fulfill({ status: 503, json: { error: "history_unavailable" } }) : request.continue());
+  const page = await context.newPage();
+  await page.goto(f.origin + "/" + practiceRoute(bank));
+  await openRecoveryResult(page);
+  const row = reviewRow(page, 5);
+  await row.locator(":scope > summary").click();
+  assert.equal(await recovery(row).count(), 0);
+  const notice = page.locator("[data-learning-recovery-notice]");
+  assert.match(await notice.innerText(), /quando o histórico de simulados for confirmado/);
+  assert.ok(await row.locator(".practice-option-feedback").count());
+  allowHistory = true;
+  await page.locator('[data-action="refresh-learning-sync"]').click();
+  await recovery(row).waitFor();
+  assert.equal(await notice.count(), 0);
+  await recoveryAction(row).focus();
+  assert.equal(await row.evaluate((details) => details.open), true);
+
+  const other = await f.open(account, practiceRoute(exam));
+  await other.page.locator('[data-practice-action="setup"]').click();
+  await other.page.locator('[data-practice-action="start"]').click();
+  await other.page.locator("#practice-question-title").waitFor();
+  assert.equal(await recovery(other.page).count(), 0);
+  await waitFor(async () => (await f.api(account, { kind: "attempt" })).body.items
+    .some(({ data }) => data.status === "active" && data.mode === "exam" && data.examId === exam.id));
+  await page.locator('[data-action="refresh-learning-sync"]').click();
+  await recovery(row).waitFor({ state: "detached" });
+  assert.match(await notice.innerText(), /após o término do exame/);
+  assert.equal(await row.evaluate((details) => details.open), true);
+  assert.ok(await row.locator(".practice-option-feedback").count());
+
+  await page.evaluate((accessToken) => localStorage.setItem("avanca.session",
+    JSON.stringify({ accessToken, expires: Date.now() + 60_000 })), token("fixture-n3-other"));
+  await page.reload();
+  await page.getByRole("heading", { name: bank.title, exact: true }).waitFor();
+  assert.equal(await page.locator('[data-practice-action="open-result"]').count(), 0);
+  assert.equal(await recovery(page).count(), 0);
 });
 
 test("As três áreas da Biblioteca listam simulados por nível sem iniciar tentativa", async (t) => {
@@ -364,7 +516,7 @@ test("Histórico mantém pontuação e revisão com 100% de acertos ou sem vínc
   assert.equal(await plan(legacy.page).getByRole("link").count(), 0);
   await legacy.page.getByRole("heading", { name: "0 de 1 questões corretas" }).waitFor();
   const review = legacy.page.locator('details[data-practice-item="43"]');
-  await review.locator("summary").click();
+  await review.locator(":scope > summary").click();
   assert.match(await recommendations(review).innerText(), /recomendações desta versão.*indisponíveis/);
   assert.equal(await review.locator(".practice-option-feedback").count(), 4);
 });
@@ -390,7 +542,7 @@ test("Recomendações são legíveis no mobile, na ampliação de texto e nos te
   await page.addStyleTag({ content: ':root { --font-ui: Verdana, "DejaVu Sans", sans-serif; }' });
   await page.getByRole("button", { name: "Todas (1)", exact: true }).click();
   const review = page.locator('details[data-practice-item="43"]');
-  await review.locator("summary").click();
+  await review.locator(":scope > summary").click();
   await recommendations(review).waitFor();
   assert.ok(await fits());
   if (evidence) {

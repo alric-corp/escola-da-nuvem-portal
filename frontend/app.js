@@ -337,14 +337,20 @@ function renderTeacherStudents() {
 }
 
 
+// #230: conta de aluno ainda sem turma vinculada (a lista de turmas da conta veio vazia).
+const withoutClass = () => studentOnly() && !state.studentView && !state.code;
+
 function academicNavigation() {
-  return [
-    nav("overview", "Meu desempenho", "grid", "Desempenho"),
-    nav("activities", "Minhas atividades", "book", "Atividades"),
-    nav("history", "Histórico", "clock", "Histórico", { accessibleLabel: "Meu histórico" }),
-    nav("course-guide", "Guia do curso", "book", "Guia"),
-    nav("feedback", "Feedback", "message"),
-  ].join("");
+  // #230: sem turma, Desempenho, Atividades e Histórico levavam todos ao mesmo painel. Fica uma entrada só, para o
+  // bloco do acompanhamento acadêmico. Guia do curso e Feedback funcionam sem turma e continuam.
+  const academic = withoutClass()
+    ? [nav("overview", "Acompanhamento", "grid", "Turma", { accessibleLabel: "Acompanhamento acadêmico", active: ["overview", "activities", "history"].includes(state.view) })]
+    : [
+      nav("overview", "Meu desempenho", "grid", "Desempenho"),
+      nav("activities", "Minhas atividades", "book", "Atividades"),
+      nav("history", "Histórico", "clock", "Histórico", { accessibleLabel: "Meu histórico" }),
+    ];
+  return [...academic, nav("course-guide", "Guia do curso", "book", "Guia"), nav("feedback", "Feedback", "message")].join("");
 }
 
 function portalNavigation(compact, flashRoute) {
@@ -602,7 +608,7 @@ function render(options) {
   <div class="sidebar-bottom"><div class="support-card">${icon("network", 28)}<strong>Aprender abre caminhos.</strong><p>Cada atividade é mais um passo na sua jornada.</p></div><div class="account"><span class="avatar">${e(accountName.slice(0, 2).toUpperCase())}</span><div><strong>${e(accountName)}</strong><small>${roleLabel()}</small></div><button class="icon-button" data-action="logout" aria-label="Sair da conta">${icon("out")}</button></div></div></aside>
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
-  <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(pageLabel())}</strong></div>${sessionContext()}</header>
+  <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(withoutClass() && ["overview", "activities", "history"].includes(state.view) ? "Acompanhamento acadêmico" : pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
   challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
@@ -817,23 +823,35 @@ function fitFeedbackMessages() {
 
 function onboarding(name) {
   const prepares = studentOnly() && !state.studentView;
-  const description = prepares ?
-    "Sua turma ainda não aparece. Você já pode começar sua preparação para Cloud Practitioner." :
-    "Sua conta está confirmada. Vamos localizar sua turma.";
-  const preparationLinks = prepares ? `<div class="study-onboarding-actions">
-    <button type="button" class="button primary" data-view="study-journey">Começar minha preparação</button>
-    <a class="button secondary" href="${e(awsLibraryHref(awsLibraryLegacyHome))}" data-aws-library-path="${e(awsLibraryLegacyHome)}">Explorar a Biblioteca AWS</a>
-  </div>` : "";
-  return `${heading(prepares ? "PREPARAÇÃO CLF-C02" : "PRIMEIRO ACESSO", `Olá, ${e(name)}.`, description, preparationLinks)}
+  const instructorRequest = state.me.instructorCandidate ? `<p>É instrutor? Solicite seu acesso e aguarde o vínculo com a turma.</p><button class="button secondary" data-action="request" ${state.me.request ? "disabled" : ""}>${state.me.request ? "Solicitação enviada ao administrador" : "Solicitar acesso de instrutor"}</button>` : "";
+  // #230: sem turma vinculada, a conta de aluno começa pela preparação, que já está disponível. O acompanhamento
+  // acadêmico vira um bloco secundário que explica o vínculo, sem o tom de erro da ausência de notas.
+  if (prepares) return `${heading("PREPARAÇÃO CLF-C02", `Olá, ${e(name)}.`,
+    "Sua preparação para o Cloud Practitioner já está disponível.",
+    `<div class="study-onboarding-actions">
+      <button type="button" class="button primary" data-view="study-journey">Começar minha preparação</button>
+      <a class="button secondary" href="${e(awsLibraryHref(awsLibraryLegacyHome))}" data-aws-library-path="${e(awsLibraryLegacyHome)}">Explorar a Biblioteca AWS</a>
+    </div>`)}
+    <section class="panel onboarding onboarding-academic" aria-labelledby="onboarding-academic-title">
+      <h2 id="onboarding-academic-title">Acompanhamento acadêmico</h2>
+      <p>Notas, atividades e histórico aparecem aqui quando a conta está vinculada a uma turma da Escola da Nuvem.</p>
+      <p>Você entrou com <strong>${e(state.me.email)}</strong>. Se você é aluno de uma turma, o vínculo usa o mesmo e-mail do Canvas e aparece depois da primeira publicação de notas pelo instrutor.</p>
+      <div class="form-footer">
+        <button class="button secondary" data-action="retry-boot">Verificar novamente</button>
+        <button class="button secondary" data-action="switch-account">Entrar com outra conta</button>
+      </div>
+      ${instructorRequest}
+    </section>`;
+  return `${heading("PRIMEIRO ACESSO", `Olá, ${e(name)}.`, "Sua conta está confirmada. Vamos localizar sua turma.")}
     <section class="panel onboarding">
       <h2>Ainda não encontramos notas para esta conta</h2>
       <p>Você entrou com <strong>${e(state.me.email)}</strong>.</p>
       <ol><li>Confira se este é o mesmo e-mail cadastrado no Canvas.</li><li>Se estiver correto, peça ao instrutor para conferir sua matrícula e a primeira publicação de notas.</li><li>Uma conta confirmada não cria automaticamente uma matrícula.</li></ol>
       <div class="form-footer">
-        <button class="button ${prepares ? "secondary" : "primary"}" data-action="retry-boot">Verificar novamente</button>
+        <button class="button primary" data-action="retry-boot">Verificar novamente</button>
         <button class="button secondary" data-action="switch-account">Entrar com outra conta</button>
       </div>
-      ${state.me.instructorCandidate ? `<p>É instrutor? Solicite seu acesso e aguarde o vínculo com a turma.</p><button class="button secondary" data-action="request" ${state.me.request ? "disabled" : ""}>${state.me.request ? "Solicitação enviada ao administrador" : "Solicitar acesso de instrutor"}</button>` : ""}
+      ${instructorRequest}
     </section>`;
 }
 
@@ -861,7 +879,7 @@ function content(name) {
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
-      challengeHintsVisible: route.challenge ? challengeGuidanceVisible(route.certification) : true,
+      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification) : true,
       showChallengeLinks: showChallengeLinks(route),
     });
   }
