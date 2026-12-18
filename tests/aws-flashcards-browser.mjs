@@ -965,3 +965,31 @@ test("#118: títulos de serviços ficam inteiros e Sustentabilidade só é hifen
     }
   }
 });
+
+// #119 · Previsão de 14 dias no resumo: leitura da agenda gravada, sem gravar nada e sem avaliações fictícias.
+for (const [name, viewport] of [["1440 px", {}], ["320 px com texto a 200%", { width: 320, height: 900, zoom: 2 }]]) {
+  test(`#119: o resumo mostra a previsão de 14 dias da agenda do navegador sem alterá-la (${name})`, async (t) => {
+    const { page } = await open(t, viewport);
+    await seedReviews(page, { due: 3, future: 4 });
+    await page.goto(libraryUrl());
+    await button(page, "Começar revisão").waitFor();
+    await start(page);
+    await answerCard(page);
+    await button(page, "Encerrar sessão").click();
+    await heading(page, "Sessão encerrada").waitFor();
+    const forecast = page.locator(".flashcards-forecast");
+    await forecast.getByRole("heading", { name: "Próximos 14 dias", level: 2 }).waitFor();
+    const rows = await forecast.locator(".flashcards-forecast-days li").allInnerTexts();
+    assert.equal(rows.length, 14);
+    // Duas revisões seguem vencidas; a avaliada foi para a data do agendador (3 dias) e as quatro semeadas para 5 dias.
+    assert.deepEqual(rows.filter((row) => !row.endsWith("sem revisões")).map((row) => row.replace(/^.*: /, "")), ["1 cartão", "4 cartões"]);
+    assert.equal(await forecast.locator("[data-flashcard-forecast-total]").innerText(), "7 cartões agendados · 2 disponíveis agora · 0 depois dos 14 dias.");
+    assert.match(await forecast.innerText(), /novas avaliações mudam as datas.*Fonte: agenda neste navegador/s);
+    const stored = await reviewRecords(page);
+    assert.equal(stored.length, 7, "só os 7 registros semeados: cartões novos sem registro não entram na previsão");
+    await page.reload();
+    await button(page, /^Começar (revisão|prática)$/).waitFor();
+    assert.deepEqual(await reviewRecords(page), stored);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  });
+}

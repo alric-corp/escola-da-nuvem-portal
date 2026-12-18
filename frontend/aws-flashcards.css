@@ -244,14 +244,18 @@
   border-inline-start: 2px solid var(--color-action);
   background: var(--color-surface);
 }
-.flashcards-agenda {
+.flashcards-agenda,
+.flashcards-forecast {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3);
   border-inline-start: 3px solid var(--color-action);
   background: var(--color-bg);
 }
-.flashcards-agenda h2 { font-size: var(--type-h3); }
+.flashcards-agenda h2,
+.flashcards-forecast h2 { font-size: var(--type-h3); }
+.flashcards-forecast-days { margin: 0; padding-inline-start: var(--space-3); }
+.flashcards-forecast-empty { color: var(--color-text-muted); }
 .flashcards-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .flashcards-actions [aria-pressed="true"] { border-color: var(--color-action); }
 /* Modo foco (#116): progresso compacto e a pergunta mais perto do alto da tela, também a 320 px com texto a 200%.

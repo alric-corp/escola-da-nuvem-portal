@@ -148,6 +148,31 @@ export function flashStats(cards, progress, now) {
   return { newCards, due, today, upcoming };
 }
 
+/**
+ * #119 · Previsão de revisões, leitura pura de `dueAt` já gravado (nenhum prazo é calculado). Cada cartão conta uma vez,
+ * por id. `due` são os cartões já disponíveis (`dueAt <= now`); `days` cobre os `span` dias seguintes no calendário local
+ * (o dia de hoje vai até a meia-noite, inclusive em dias de 23 ou 25 horas); `later` fica depois da janela.
+ * Conciliação: due + Σ days + later = scheduled. Cartões sem registro válido não entram (sem avaliações fictícias).
+ */
+export function flashForecast(cards, progress, now, span = 14) {
+  const starts = [];
+  const cursor = new Date(now);
+  cursor.setHours(0, 0, 0, 0);
+  for (let index = 0; index <= span; index++, cursor.setDate(cursor.getDate() + 1)) starts.push(cursor.getTime());
+  const days = starts.slice(0, span).map((start) => ({ start, count: 0 }));
+  let due = 0, later = 0, scheduled = 0;
+  for (const id of new Set(cards.map((card) => card.id))) {
+    const dueAt = progress.get(id)?.dueAt;
+    if (!Number.isSafeInteger(dueAt)) continue;
+    scheduled++;
+    if (dueAt <= now) { due++; continue; }
+    const index = days.findIndex((_, position) => dueAt < starts[position + 1]);
+    if (index < 0) later++;
+    else days[index].count++;
+  }
+  return { due, days, later, scheduled };
+}
+
 export function selectFlashcards(pool, mode, progress, now, limit, misses = new Map()) {
   if (!sessionSizes.includes(limit)) return [];
   if (mode === "daily") {

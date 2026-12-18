@@ -282,6 +282,10 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   const agenda = summaryAgenda.locator("[data-flashcard-next-review]");
   await summaryAgenda.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
   assert.equal(await agenda.locator("time").count(), 0);
+  // #119: a previsão não inclui a avaliação pendente e avisa que ela entra depois de confirmada.
+  const forecast = page.locator(".flashcards-forecast");
+  await forecast.getByText("Ainda não há revisões agendadas.", { exact: true }).waitFor();
+  await forecast.getByText("Avaliações pendentes ou em conflito entram na previsão depois de confirmadas.", { exact: true }).waitFor();
   const elsewhere = await fixture.api(subject, null, {
     kind: "flashcard", id, action: "review", expectedVersion: 0, operationId: randomUUID(), data: { rating: "recalled" },
   });
@@ -300,6 +304,9 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
   await agenda.locator(`time[datetime="${new Date(latest.data.dueAt).toISOString()}"]`).waitFor();
   assert.notEqual(latest.data.dueAt, current.data.dueAt);
+  // #119: com a data confirmada pelo servidor, a previsão conta o cartão uma vez, na agenda confirmada.
+  await forecast.locator("[data-flashcard-forecast-total]").getByText(/^1 cartão agendado/).waitFor();
+  await forecast.getByText(/Fonte: agenda confirmada\./).waitFor();
   // #115: o painel inicial mostra o conflito como estado próprio, separado de pendência e de carregamento.
   await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
   await page.locator(".flashcards-states").getByText("1 avaliação em conflito. Confira o painel de sincronização.", { exact: true }).waitFor();
