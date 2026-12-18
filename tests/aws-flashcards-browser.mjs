@@ -9,6 +9,7 @@ import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
+import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -967,7 +968,10 @@ test("#118: títulos de serviços ficam inteiros e Sustentabilidade só é hifen
 });
 
 // #119 · Previsão de 14 dias no resumo: leitura da agenda gravada, sem gravar nada e sem avaliações fictícias.
-for (const [name, viewport] of [["1440 px", {}], ["320 px com texto a 200%", { width: 320, height: 900, zoom: 2 }]]) {
+// P2-271-1: uma linha por dia com revisão (e os disponíveis agora à parte), os dias vazios resumidos numa linha e a ação
+// principal perto. Com os 14 dias listados, "Voltar aos Flashcards" ficava a 960 px numa tela de 900 px, e a previsão
+// tinha 4,7 telas a 320 px com texto a 200%; o limite abaixo só barra a volta da lista longa.
+for (const [name, viewport] of [["1440 px", { height: 900 }], ["320 px com texto a 200%", { width: 320, height: 640, zoom: 2 }]]) {
   test(`#119: o resumo mostra a previsão de 14 dias da agenda do navegador sem alterá-la (${name})`, async (t) => {
     const { page } = await open(t, viewport);
     await seedReviews(page, { due: 3, future: 4 });
@@ -979,12 +983,23 @@ for (const [name, viewport] of [["1440 px", {}], ["320 px com texto a 200%", { w
     await heading(page, "Sessão encerrada").waitFor();
     const forecast = page.locator(".flashcards-forecast");
     await forecast.getByRole("heading", { name: "Próximos 14 dias", level: 2 }).waitFor();
-    const rows = await forecast.locator(".flashcards-forecast-days li").allInnerTexts();
-    assert.equal(rows.length, 14);
+    const rows = await forecast.getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
     // Duas revisões seguem vencidas; a avaliada foi para a data do agendador (3 dias) e as quatro semeadas para 5 dias.
-    assert.deepEqual(rows.filter((row) => !row.endsWith("sem revisões")).map((row) => row.replace(/^.*: /, "")), ["1 cartão", "4 cartões"]);
-    assert.equal(await forecast.locator("[data-flashcard-forecast-total]").innerText(), "7 cartões agendados · 2 disponíveis agora · 0 depois dos 14 dias.");
-    assert.match(await forecast.innerText(), /novas avaliações mudam as datas.*Fonte: agenda neste navegador/s);
+    assert.equal(rows[0], "Disponíveis agora: 2 cartões");
+    assert.deepEqual(rows.map((row) => row.replace(/^.*: /, "")), ["2 cartões", "1 cartão", "4 cartões"]);
+    assert.equal(await forecast.locator("li time[datetime]").count(), 2);
+    assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 12 dias.");
+    // Fonte e horário já estão na agenda da sessão, logo acima: a previsão não os repete.
+    await page.locator(".flashcards-agenda").getByRole("heading", { name: "Agenda neste navegador", level: 2 }).waitFor();
+    assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(), "É uma previsão: novas avaliações mudam as datas.");
+    assert.equal(await forecast.locator('[role="status"]').count(), 0);
+    assert.deepEqual(await forecast.evaluate(brokenWords), []);
+    const layout = await page.evaluate(() => {
+      const bottom = (selector) => document.querySelector(selector).getBoundingClientRect().bottom + scrollY;
+      return { home: bottom("#flashcard-summary-home"), forecast: document.querySelector(".flashcards-forecast").offsetHeight, screen: innerHeight };
+    });
+    if (!viewport.zoom) assert.ok(layout.home <= layout.screen, `"Voltar aos Flashcards" visível sem rolar: ${layout.home} px`);
+    else assert.ok(layout.forecast <= 1.5 * layout.screen, `previsão em cerca de uma tela: ${layout.forecast} px`);
     const stored = await reviewRecords(page);
     assert.equal(stored.length, 7, "só os 7 registros semeados: cartões novos sem registro não entram na previsão");
     await page.reload();
@@ -993,3 +1008,60 @@ for (const [name, viewport] of [["1440 px", {}], ["320 px com texto a 200%", { w
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   });
 }
+
+// #119 (P3): sem avaliação na sessão não há agenda da sessão, e a previsão diz a fonte e o horário. Cada linha concorda
+// com o próprio número, inclusive no singular; o que vence depois da janela fica numa linha à parte.
+test("#119: sem a agenda da sessão, a previsão diz a fonte e o horário e concorda no singular", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844, zoom: 2 });
+  const seeded = deck.cards.slice(0, 3);
+  await page.addInitScript(({ prefix, keys, versions }) => {
+    if (sessionStorage.getItem("seeded-119")) return;
+    sessionStorage.setItem("seeded-119", "1");
+    const now = Date.now(), hour = 3600000, dayMs = 24 * hour;
+    // Vencido há 1 hora (estágio 0, 1 dia), em 5 dias (estágio 2, 7 dias) e em 20 dias (estágio 4, 30 dias).
+    [[now - 25 * hour, 0, now - hour], [now - 2 * dayMs, 2, now + 5 * dayMs], [now - 10 * dayMs, 4, now + 20 * dayMs]]
+      .forEach(([reviewedAt, stage, dueAt], index) => localStorage.setItem(`${prefix}.${keys[index]}`, JSON.stringify({
+        schema: 1, version: versions[index], stage, rating: "recalled", token: `sintetico-119-${index}`, reviewedAt, dueAt, count: 1,
+      })));
+  }, { prefix, keys: seeded.map(flashCardKey), versions: seeded.map(({ version }) => version) });
+  await page.goto(libraryUrl());
+  await button(page, "Começar revisão").waitFor();
+  await start(page);
+  await button(page, "Encerrar sessão").click();
+  await heading(page, "Sessão encerrada").waitFor();
+  assert.equal(await page.locator(".flashcards-agenda").count(), 0);
+  const forecast = page.locator(".flashcards-forecast");
+  const rows = await forecast.getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0], "Disponível agora: 1 cartão");
+  assert.match(rows[1], /^\S+, \d+ de \S+: 1 cartão$/);
+  assert.equal(rows[2], "Depois dos 14 dias: 1 cartão");
+  assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 13 dias.");
+  assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(),
+    "É uma previsão: novas avaliações mudam as datas. Fonte: agenda neste navegador, no horário deste dispositivo.");
+  assert.doesNotMatch(await page.locator(".flash-session").innerText(), /\b1 (disponíveis|cartões)\b/);
+  assert.deepEqual(await forecast.evaluate(brokenWords), []);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+});
+
+// #119 · Reentradas sem dupla contagem: a reapresentação é prática, aparece à parte no resumo e não muda a agenda; a
+// previsão conta cada cartão revisado uma vez, na data gravada pela primeira avaliação.
+test("#119: a reapresentação fica à parte no resumo e não muda nem duplica a previsão", async (t) => {
+  const { page } = await open(t);
+  await seedReviews(page, { due: 1 });
+  await page.goto(libraryUrl());
+  await button(page, "Começar revisão").waitFor();
+  await start(page);
+  await answerCard(page, "Não lembrei");
+  const [[missedKey, missed]] = await reviewRecords(page);
+  for (let index = 0; index < 3; index++) await answerCard(page);
+  await page.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor();
+  await answerCard(page);
+  await button(page, "Encerrar sessão").click();
+  await heading(page, "Sessão encerrada").waitFor();
+  assert.match(await page.locator(".flash-session > p").first().innerText(), /^4 cartões com primeira avaliação · 4 revisões programadas · /);
+  assert.match(await page.locator("[data-flashcard-relearning-summary]").innerText(), /^1 reapresentação em prática\./);
+  assert.deepEqual(Object.fromEntries(await reviewRecords(page))[missedKey], missed, "a reapresentação não muda a agenda");
+  const rows = await page.locator(".flashcards-forecast").getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
+  assert.equal(rows.reduce((sum, row) => sum + Number(row.match(/: (\d+) cart/)[1]), 0), 4, "4 cartões revisados, cada um uma vez");
+});

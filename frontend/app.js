@@ -125,6 +125,7 @@ function startLearningSync() {
   if (learningSession(me.userId)) return;
   const local = learningLocal();
   const stillAuthenticated = () => state.me?.userId === me.userId && !state.studentView && sessionSubject() === me.userId;
+  let flashcardAgendaStatus = null;
   const sync = createLearningSync({
     subject: me.userId, api: api.learning, local, locks: navigator.locks, stillAuthenticated,
     onChange(kinds) {
@@ -132,11 +133,18 @@ function startLearningSync() {
       if (kinds.includes("flashcard")) {
         void mirrorConfirmedFlashReviews(sync, { local, locks: navigator.locks, certificationId: sync.certification });
       }
+      // #119: antes da primeira leitura da agenda dos Flashcards, uma falha ou a retomada só mudam o estado, sem tipo
+      // alterado. O painel e o resumo dos Flashcards (não a sessão) são redesenhados para trocar o carregamento pelo
+      // aviso de indisponibilidade, sem esperar a próxima leitura.
+      const agendaStatus = sync.hasLoaded("flashcard") ? null : sync.status();
+      const agendaStatusChanged = agendaStatus !== flashcardAgendaStatus;
+      flashcardAgendaStatus = agendaStatus;
       // A meta diária do painel de Flashcards vem do tipo journey (#115).
       if ((kinds.includes("flashcard") || kinds.includes("journey")) && activeFlashcardRoute() && flashcardModule.module) {
         flashcardModule.module.refreshFlashcardDashboard();
         render();
-      }
+      } else if (agendaStatus && agendaStatusChanged && activeFlashcardRoute() &&
+        flashcardModule.module?.refreshFlashcardDashboard()) render();
       if (kinds.includes("attempt")) practiceHandlers.syncChanged();
       else practiceHandlers.historyStatusChanged();
       if (kinds.length) studyJourney.syncChanged();
