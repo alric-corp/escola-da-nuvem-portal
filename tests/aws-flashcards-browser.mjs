@@ -9,7 +9,6 @@ import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, questionById, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
-import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -1090,3 +1089,17 @@ test("#119: a reapresentação fica à parte no resumo e não muda nem duplica a
   const rows = await page.locator(".flashcards-forecast").getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
   assert.equal(rows.reduce((sum, row) => sum + Number(row.match(/: (\d+) cart/)[1]), 0), 4, "4 cartões revisados, cada um uma vez");
 });
+
+// Executado na página: palavras visíveis do bloco que mudam de linha no meio (sem hífen no próprio texto).
+// shortcut: não admite quebra por hifenização automática; aceitável porque as palavras medidas são curtas.
+function brokenWords(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = new Range(), broken = [];
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    for (const match of text.data.matchAll(/\p{L}[\p{L}\p{M}\p{N}]*/gu)) {
+      range.setStart(text, match.index);
+      range.setEnd(text, match.index + match[0].length);
+      if (new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map(({ top }) => Math.round(top))).size > 1) broken.push(match[0]);
+    }
+  }
+  return broken;
+}
