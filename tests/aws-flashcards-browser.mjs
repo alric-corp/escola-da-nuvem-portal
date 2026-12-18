@@ -58,6 +58,24 @@ const practiceUrl = () => origin + release + "?" + new URLSearchParams({ simulad
 const libraryUrl = (biblioteca = home) => origin + release + "?" + new URLSearchParams({ biblioteca });
 const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
+// Mede o elemento atual numa única leitura dentro da página; uma leitura de elemento
+// substituído ou invisível é descartada e refeita. A primeira medição válida é a usada.
+async function currentBox(locator, timeout = 5000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    try {
+      const box = await locator.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return element.isConnected && width > 0 && height > 0 ? { x, y, width, height } : null;
+      }, undefined, { timeout: Math.max(1, deadline - Date.now()) });
+      if (box) return box;
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+    }
+    if (Date.now() >= deadline) throw new Error("Elemento sem geometria visível e conectada");
+    await locator.page().waitForTimeout(25);
+  }
+}
 const panel = (page) => page.getByRole("region", { name: "Estude com Flashcards" });
 const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
 const prompt = (page) => page.locator("[data-flashcard-question]");
@@ -641,7 +659,7 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
   await mobile.page.goto(libraryUrl(home + "/relacionados/s:sqs"));
   const mobileStart = button(mobile.page, "Começar revisão");
   await mobileStart.waitFor();
-  const mobileBox = await mobileStart.boundingBox();
+  const mobileBox = await currentBox(mobileStart);
   assert.ok(mobileBox.y + mobileBox.height <= 960);
   await capture("13-revisao-mobile", mobile.page);
   await start(mobile.page);
@@ -653,6 +671,34 @@ test("Temas, teclado, movimento reduzido e texto ampliado mantêm os controles l
     return [...range.getClientRects()].every(({ left, right }) => left >= bounds.left - 1 && right <= bounds.right + 1);
   })));
   await capture("12-mobile", mobile.page, mobile.page.locator(".flashcard-ratings"));
+});
+
+test("a medição geométrica usa o elemento atual e continua rejeitando o que passa de 960 px", async (t) => {
+  const { page } = await open(t, { width: 390, height: 960 });
+  const place = (top) => page.setContent(`<button id="b" style="position:absolute;left:0;top:${top}px;width:100px;height:40px">Começar revisão</button>`);
+  const fits = (box) => box.y + box.height <= 960;
+  await place(100);
+  assert.ok(fits(await currentBox(button(page, "Começar revisão"))));
+  await place(930);
+  const low = await currentBox(button(page, "Começar revisão"));
+  assert.equal(fits(low), false);
+  assert.throws(() => assert.ok(fits(low)));
+  await place(100);
+  await page.evaluate(() => {
+    const original = Element.prototype.getBoundingClientRect;
+    let replaced = false;
+    Element.prototype.getBoundingClientRect = function () {
+      if (!replaced && this.id === "b") {
+        replaced = true;
+        this.replaceWith(this.cloneNode(true));
+        window.__replaced = true;
+      }
+      return original.call(this);
+    };
+  });
+  const box = await currentBox(button(page, "Começar revisão"));
+  assert.equal(await page.evaluate(() => window.__replaced), true);
+  assert.ok(fits(box) && box.width === 100);
 });
 
 test("a revisão passa a pendente no horário agendado com o painel aberto", async (t) => {
