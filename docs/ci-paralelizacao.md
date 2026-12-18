@@ -32,6 +32,10 @@ O agregador só aprova o resultado compatível com o modo classificado:
 em `FULL_CI` se a opção não existir, a saída for incoerente (por exemplo `jobs=` fora de `TARGETED_CI`) ou houver qualquer erro.
 Impacto desconhecido, autenticação, CI/CD, dependências, contrato da API e o próprio classificador dão `FULL_CI`. A tabela modo →
 jobs exigidos (`required_jobs`) fica só em `.github/scripts/ci_frontend_contract.py`; o agregador, o gate e os testes a importam.
+Em "autenticação" entram os arquivos que **aplicam** acesso, por arquivo inteiro: `backend/portal.py`, `backend/learning.py`,
+`backend/learning_prescriptions.py`, `backend/automatic_reminders.py`, o authorizer, as políticas IAM e as de bucket em
+`infra/terraform/` e `infra/terraform-learning/` (lista no domínio `auth` do mapa; `AuthorizationIsFullCiTests` varre o código
+atrás de arquivo novo com marcador de acesso fora do mapa).
 Nenhum job foi criado: mudaram só as condições `if` das suítes. Os quatro checks obrigatórios continuam reportando em todos os
 modos, porque os agregadores rodam com `always()` e aceitam `skipped` só nas suítes fora da seleção.
 

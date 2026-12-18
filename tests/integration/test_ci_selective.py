@@ -145,7 +145,7 @@ class TargetedGateTests(unittest.TestCase):
         for label, selected, files in (
             ("job pesado fora do domínio", ("frontend-unit",), [FLASH]),
             ("recibo vazio de browser", ("frontend-browser",), [FLASH]),
-            ("arquivo em dois domínios", FRONT, [FLASH, "backend/portal.py"]),
+            ("arquivo em dois domínios", FRONT, [FLASH, "backend/grades.py"]),
             ("leitura cruzada (rotas lidas pelo openapi)", ("backend-tests", "terraform-tests"), ["backend/portal.py"]),
         ):
             with self.subTest(label=label):
@@ -187,14 +187,14 @@ class TargetedGateTests(unittest.TestCase):
             if path.endswith("/git/commits/" + other_base):
                 return 200, {"sha": other_base, "tree": {"sha": other_tree}, "parents": []}
             if "/git/trees/" + other_tree in path:  # contra esta base, o diff também toca o backend
-                return 200, tree_document(**{**base_files(), "backend/portal.py": "d4" * 20})
+                return 200, tree_document(**{**base_files(), "backend/grades.py": "d4" * 20})
             return original(path)
         self.assertIn("integrada", " | ".join(pr_approval_problems(auto_env(), call)))
 
     def test_tested_context_is_recomputed_even_when_the_integrated_base_would_cover(self):
         # Contra a base TESTADA o diff toca o backend; contra a base da integração só o conteúdo. O recibo só do frontend
         # cobre a integração, mas não o que foi de fato testado: recusa pela árvore testada.
-        github = targeted_github(FRONT, [FLASH, "backend/portal.py"])
+        github = targeted_github(FRONT, [FLASH, "backend/grades.py"])
         other_base, other_tree = "7" * 40, "6" * 40
         github.documents["final"]["parents"][0]["sha"] = other_base
         original = github.__call__
@@ -203,7 +203,7 @@ class TargetedGateTests(unittest.TestCase):
             if path.endswith("/git/commits/" + other_base):
                 return 200, {"sha": other_base, "tree": {"sha": other_tree}, "parents": []}
             if "/git/trees/" + other_tree in path:
-                return 200, tree_document(**{**base_files(), "backend/portal.py": "c3" * 20})
+                return 200, tree_document(**{**base_files(), "backend/grades.py": "c3" * 20})
             return original(path)
         self.assertIn("testada", " | ".join(pr_approval_problems(auto_env(), call)))
 
@@ -298,7 +298,7 @@ class ClassifyStepTests(unittest.TestCase):
             "package.json": ({"package.json": "{}"}, "FULL_CI", ""),
             "arquivo desconhecido": ({"LICENSE": "x"}, "FULL_CI", ""),
             "conteúdo e workflow (dois domínios)": ({**flash, ".github/workflows/ci.yml": "x"}, "FULL_CI", ""),
-            "conteúdo e backend (dois domínios)": ({**flash, "backend/portal.py": "x"}, "TARGETED_CI",
+            "conteúdo e backend (dois domínios)": ({**flash, "backend/grades.py": "x"}, "TARGETED_CI",
                                                     "backend-tests,frontend-unit,frontend-browser,terraform-tests"),
             "docs e conteúdo": ({**flash, "docs/guia.md": "x"}, "TARGETED_CI", "frontend-unit,frontend-browser"),
         }

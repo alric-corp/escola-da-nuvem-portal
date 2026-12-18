@@ -188,7 +188,12 @@ RULES = tuple((re.compile(pattern), domain) for pattern, domain in (
      r"|^frontend/(?:handlers|pages)/(?:access|signup-confirmation)\.js$|^infra/terraform/(?:auth|auth-trigger)\.tf$"
      r"|^infra/terraform/(?:cognito-branding\.json|verification-email\.html\.tftpl)$"
      r"|^tests/(?:auth-refresh|admin-access[\w-]*|signup-confirmation-browser|login-clock-browser)\.mjs$"
-     r"|^tests/integration/test_derived_access\.py$|^scripts/(?:migrate|benchmark)_derived_access\.py$", "auth"),
+     r"|^tests/integration/test_derived_access\.py$|^scripts/(?:migrate|benchmark)_derived_access\.py$"
+     # Código que APLICA acesso (P2 do #247): autorização por turma/escopo/grupo, authorizer JWT e políticas IAM ou de bucket.
+     # shortcut: vale por arquivo inteiro, não por trecho; refinar quando houver um mapa de funções de acesso.
+     r"|^backend/(?:portal|learning|learning_prescriptions|automatic_reminders)\.py$"
+     r"|^infra/terraform/(?:api|automatic-reminders|canvas-sync|reminders|manual-recovery|storage|cdn)\.tf$"
+     r"|^infra/terraform-learning/(?:learning|portal)\.tf$", "auth"),
     (r"^openapi/|^scripts/(?:bundle_openapi|openapi_offline)\.mjs$|^tests/(?:openapi[\w-]*\.mjs|contracts/openapi[\w-]*\.mjs)$"
      r"|^tests/integration/test_(?:api_routes|report_schemas)\.py$", "api_contract"),
     (r"^frontend/practice-exams/.+" + _EDU_EXT + r"", "questions"),
