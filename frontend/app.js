@@ -587,9 +587,11 @@ function render(options) {
   else if (learningFocus) lastFocusSelector = "";
   else if (focusId) lastFocusSelector = `#${CSS.escape(focusId)}`;
   else if (focused?.matches("button")) {
-    const attr = ["data-action", "data-view", "data-filter", "data-student-pending", "data-practice-action"].find((name) => focused.hasAttribute(name));
+    const attr = ["data-action", "data-view", "data-filter", "data-student-pending", "data-practice-action", "data-flashcard-action"].find((name) => focused.hasAttribute(name));
     if (attr) lastFocusSelector = `button[${attr}="${CSS.escape(focused.getAttribute(attr))}"]`;
     if (attr === "data-practice-action") lastFocusSelector += `[data-practice-value="${CSS.escape(focused.dataset.practiceValue || "")}"]`;
+    // #213: o módulo de aprendizado chega depois do de Flashcards e redesenha a tela; Retomar sessão e os modos voltam a ter o foco.
+    else if (attr === "data-flashcard-action" && focused.dataset.value) lastFocusSelector += `[data-value="${CSS.escape(focused.dataset.value)}"]`;
     else if (!attr && focused.hasAttribute("data-library-main-menu")) lastFocusSelector = "[data-library-items] [data-library-main-menu]";
   } else if (focused?.matches("[data-library-items] a[data-aws-library-path]"))
     // #164: um render no meio da navegação pelo teclado (a sincronização que responde, por exemplo) devolve o foco ao link.

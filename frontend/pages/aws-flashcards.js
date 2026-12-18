@@ -83,7 +83,7 @@ function viewFor(me, certificationId, segments) {
       ownerId: me.userId || "local", certificationId, local: storage("localStorage"), session: storage("sessionStorage"),
       locks: navigator.locks, memoryOnly: demo || !me.userId, sync,
     });
-    current = { owner, certificationId, store, sync, screen: "home", size: defaultSessionSize,
+    current = { owner, certificationId, store, sync, tutorialPersist: !demo && Boolean(me.userId), screen: "home", size: defaultSessionSize,
       session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: flashClock(sync) };
   }
   const route = routeKey(segments);
@@ -92,7 +92,7 @@ function viewFor(me, certificationId, segments) {
     Object.assign(current, {
       route, screen: "home", mode: selection?.mode || "daily", refs: selection?.refs || [],
       invalid: !selection || selection.refs.some((ref) => !flashcardReferences[ref]?.count),
-      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: flashClock(sync),
+      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: flashClock(sync), tutorial: null,
     });
     if (current.invalid) Object.assign(current, { mode: "daily", refs: [] });
   }
@@ -274,7 +274,9 @@ function home(certification, ui, getMissedQuestions) {
     <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
       <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
       <p>Tente responder de memória, revele a resposta e avalie o quanto você lembrou.</p>
+      ${ui.tutorial ? "" : button("tutorial-open", "Como estudar com Flashcards")}
     </div></header>
+    ${ui.tutorial ? tutorialPanel(ui) : ""}
     ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
     ${ui.session && !ui.session.finished ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
       <h2 id="flashcard-resume-heading" tabindex="-1">Sessão pausada</h2>
@@ -297,6 +299,7 @@ function home(certification, ui, getMissedQuestions) {
         <p class="flashcards-note">${daily ? "Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. " : ""}Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
       </details>
     </section>
+    ${tutorialInvite(ui)}
     ${upcoming(ui, agenda, schedule)}
     <details class="flashcards-modes" ${disclosure("modes")}>
       <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
@@ -471,6 +474,96 @@ function summary(certification, ui) {
     </section>`;
 }
 
+// #117 · Tutorial interativo. O cartão de exemplo fica fora do baralho, e nada daqui grava avaliação, agenda,
+// progresso ou sessão: só o "visto", no navegador, em chave própria (fora do prefixo das avaliações).
+// shortcut: o "visto" não é sincronizado entre dispositivos; promover a campo de backend só se o produto pedir.
+const tutorialExample = {
+  question: "O que é o Amazon S3?",
+  title: "Armazenamento de objetos",
+  explanation: "O Amazon S3 guarda dados como objetos dentro de buckets, e as permissões controlam quem acessa cada um.",
+};
+const tutorialSteps = ["Tente responder de memória", "Revele e compare", "Avalie a sua lembrança"];
+const tutorialSeenMemory = new Set();
+const tutorialKey = (ui) => `avanca.flashcards-tutorial.v1.${encodeURIComponent(ui.owner)}.${encodeURIComponent(ui.certificationId)}`;
+const tutorialPersisted = (ui) => ui.tutorialPersist;
+
+function tutorialSeen(ui) {
+  const key = tutorialKey(ui);
+  if (tutorialSeenMemory.has(key)) return true;
+  if (!tutorialPersisted(ui)) return false;
+  try { return storage("localStorage")?.getItem(key) === "1"; } catch { return false; }
+}
+
+function markTutorialSeen(ui) {
+  const key = tutorialKey(ui);
+  tutorialSeenMemory.add(key);
+  if (!tutorialPersisted(ui)) return;
+  try { storage("localStorage")?.setItem(key, "1"); } catch { /* o aviso fica só na página */ }
+}
+
+function tutorialHeader(step) {
+  return `<p class="flashcards-tutorial-step">Passo ${step} de ${tutorialSteps.length}</p>
+    <h2 id="flashcard-tutorial-heading" tabindex="-1">${e(tutorialSteps[step - 1])}</h2>`;
+}
+
+function tutorialResult(rating) {
+  const delay = duration(flashReviewDelay(flashReviewStage(null, rating), rating));
+  const relearn = rating === "missed" ? ` Na sessão, ele voltaria até ${flashReentryLimit} vezes para reaprendizagem.` : "";
+  return `Numa revisão de verdade, o cartão voltaria em ${e(delay)}.${relearn} Nada foi salvo: a agenda e o progresso continuam como estavam.`;
+}
+
+function tutorialPanel(ui) {
+  const { step, rating } = ui.tutorial;
+  const card = `<div class="flashcards-tutorial-card"><p class="flashcard-answer-label">Cartão de exemplo</p>
+      <p class="flashcards-tutorial-question">${e(tutorialExample.question)}</p>
+      ${step > 1 ? `<div class="flashcards-tutorial-answer"><p class="flashcard-answer-label">Resposta</p>
+        <p class="flashcards-tutorial-title">${e(tutorialExample.title)}</p><p>${e(tutorialExample.explanation)}</p></div>` : ""}</div>`;
+  let body;
+  if (step === 1) body = `<p>Antes de revelar, tente lembrar a resposta sem olhar. Esse esforço é o que ajuda a fixar o conteúdo.</p>${card}
+    <div class="flashcards-actions">${button("tutorial-reveal", "Revelar resposta")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  else if (step === 2) body = `<p>Compare a ideia central, não as palavras exatas.</p>${card}
+    <div class="flashcards-actions">${button("tutorial-rate-step", "Continuar")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  else body = `<p>Escolha o quanto você lembrou. Cada botão mostra o prazo de um cartão novo, calculado pela mesma regra da sessão.</p>${card}
+    <fieldset class="flashcards-tutorial-choices"><legend>Como foi lembrar?</legend><div>
+      ${Object.entries(recallLabels).map(([id, label]) => {
+        const delay = duration(flashReviewDelay(flashReviewStage(null, id), id));
+        return `<button type="button" class="button secondary flashcards-tutorial-choice" data-flashcard-action="tutorial-rate" data-value="${id}"
+          aria-pressed="${rating === id}" aria-describedby="flashcard-tutorial-delay-${id}"><span>${e(label)}</span>
+          <small id="flashcard-tutorial-delay-${id}">Em ${e(delay)}</small></button>`;
+      }).join("")}</div></fieldset>
+    <p>Na sessão, a revisão programada atualiza a agenda. A prática, de um cartão ainda não vencido, não atualiza. O prazo é uma orientação de estudo, não uma promessa de retenção.</p>
+    ${rating ? `<p id="flashcard-tutorial-result" class="flashcards-tutorial-result" tabindex="-1">${tutorialResult(rating)}</p>` : ""}
+    <div class="flashcards-actions">${rating ? button("tutorial-done", "Concluir tutorial") : ""}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  return `<section class="flashcards-panel flashcards-tutorial" aria-labelledby="flashcard-tutorial-heading">${tutorialHeader(step)}${body}</section>`;
+}
+
+// O convite fica depois do painel de estudo: o início da revisão continua visível sem rolagem em 390 px.
+function tutorialInvite(ui) {
+  if (ui.tutorial || tutorialSeen(ui) || (ui.session && !ui.session.finished)) return "";
+  return `<section class="flashcards-panel flashcards-tutorial-invite" aria-labelledby="flashcard-tutorial-invite-heading">
+    <h2 id="flashcard-tutorial-invite-heading" tabindex="-1">Primeira vez nos Flashcards?</h2>
+    <p>Veja em três passos, com um cartão de exemplo, como estudar. Nada é salvo e nenhuma sessão começa sozinha.</p>
+    <div class="flashcards-actions">${button("tutorial-start", "Começar tutorial")}${button("tutorial-skip", "Pular")}</div></section>`;
+}
+
+function tutorialAction(ui, action, target, render) {
+  const value = target.dataset.value;
+  if (action === "tutorial-start") ui.tutorial = { step: 1, rating: null };
+  else if (action === "tutorial-open") { if (!ui.tutorial) ui.tutorial = { step: 1, rating: null }; }
+  else if (!ui.tutorial && action !== "tutorial-skip") return;
+  else if (action === "tutorial-reveal" && ui.tutorial.step === 1) ui.tutorial.step = 2;
+  else if (action === "tutorial-rate-step" && ui.tutorial.step === 2) ui.tutorial.step = 3;
+  else if (action === "tutorial-rate" && ui.tutorial.step === 3 && Object.hasOwn(recallLabels, value)) {
+    ui.tutorial.rating = value;
+    return render("#flashcard-tutorial-result");
+  } else if (["tutorial-skip", "tutorial-exit", "tutorial-done"].includes(action)) {
+    ui.tutorial = null;
+    markTutorialSeen(ui);
+    return render("#flashcard-setup-heading");
+  } else return;
+  return render("#flashcard-tutorial-heading");
+}
+
 export function renderFlashcards(certification, segments, me, getMissedQuestions) {
   const ui = viewFor(me, certification.id, segments);
   if (ui.screen === "study") return study(certification, ui);
@@ -613,6 +706,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const ui = current;
   if (!ui || ui.busy) return;
   const action = target.dataset.flashcardAction;
+  if (ui.screen === "home" && action.startsWith("tutorial-")) return tutorialAction(ui, action, target, render);
   if (ui.screen === "home" && action === "mode" && Object.hasOwn(flashcardModes, target.dataset.value)) {
     ui.mode = target.dataset.value;
     ui.clock = flashClock(ui.sync);
