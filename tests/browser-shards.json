@@ -75,7 +75,8 @@
     "tests/study-confirmation-journey-browser.mjs": 5.0,
     "tests/journey-next-action-browser.mjs": 5.0,
     "tests/practice-domain-report-browser.mjs": 12.0,
-    "tests/onboarding-sem-turma-browser.mjs": 20.0
+    "tests/onboarding-sem-turma-browser.mjs": 20.0,
+    "tests/mobile-legibility-browser.mjs": 28.4
   },
   "shards": [
     [
@@ -103,7 +104,8 @@
       "tests/study-confirmation-journey-browser.mjs",
       "tests/journey-next-action-browser.mjs",
       "tests/teacher-home-browser.mjs",
-      "tests/teacher-reminders-browser.mjs"
+      "tests/teacher-reminders-browser.mjs",
+      "tests/mobile-legibility-browser.mjs"
     ],
     [
       "tests/admin-access-browser.mjs",
