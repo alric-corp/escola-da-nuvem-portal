@@ -224,6 +224,10 @@ test("cancelamento: pular e sair marcam como visto, devolvem o foco e valem só 
   assert.equal(await stored(page), before);
   assert.deepEqual(page.writes, []);
 
+  const [key] = await tutorialKeys(page);
+  assert.equal(key, `avanca.flashcards-tutorial.v1.${learners.a.userId}.clf-c02`, "o visto é por conta e certificação");
+  assert.ok(!key.startsWith("avanca.flashcards.v1."), "a chave fica fora do prefixo das avaliações");
+
   const other = await open(t, profiles["1440-claro"], learners.b);
   await other.goto(libraryUrl());
   await invite(other).waitFor();
@@ -312,3 +316,15 @@ for (const [name, profile] of Object.entries(profiles).filter(([name]) => name !
     await capture(`tutorial-passo3-${name}`, page);
   });
 }
+
+test("demonstração: o visto dura só a página e não grava no navegador", async (t) => {
+  const page = await open(t, profiles["1440-claro"]);
+  await page.goto(origin + release + "?" + new URLSearchParams({ demo: "1", biblioteca: "clf-c02/flashcards" }));
+  await invite(page).waitFor();
+  await button(page, "Pular").click();
+  await page.locator("#flashcard-modes-toggle").click();
+  await button(page, /^Estudar por categoria/u).click();
+  await page.getByRole("heading", { name: "Estudar por categoria" }).waitFor();
+  assert.equal(await invite(page).count(), 0, "o visto vale enquanto a página está aberta");
+  assert.deepEqual(await tutorialKeys(page), []);
+});
