@@ -883,8 +883,8 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
     await finish(page);
     await page.getByRole("heading", { name: "Desempenho por domínio", exact: true }).waitFor();
     assert.equal(await page.locator(".practice-breakdown li").count(), 4);
-    await page.locator(".practice-review details").first().locator("summary").click();
-    assert.ok(await page.locator(".practice-review details[open] .practice-option-feedback a").count());
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
+    assert.ok(await page.locator(".practice-review > details[open] .practice-option-feedback a").count());
     assert.equal((await saved(page, hardExam.id)).history[0].examId, hardExam.id);
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.close(); }
@@ -1019,8 +1019,8 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
     assert.equal((await saved(page, sixthIntermediateExam.id)).current.timeLimitMinutes, 90);
     await finish(page);
     await page.getByRole("heading", { name: "Revisão comentada", exact: true }).waitFor();
-    await page.locator(".practice-review details").first().locator("summary").click();
-    assert.ok(await page.locator(".practice-review details[open] .practice-option-feedback a").count());
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
+    assert.ok(await page.locator(".practice-review > details[open] .practice-option-feedback a").count());
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -1135,7 +1135,7 @@ test("exame não revela gabarito, comentários ou referências antes da finaliza
     assert.equal(await page.locator(".practice-option-feedback").count(), 0);
     await finish(page);
     await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    const details = page.locator(".practice-review details").first(); await details.locator("summary").click();
+    const details = page.locator(".practice-review > details").first(); await details.locator(":scope > summary").click();
     const attempt = (await saved(page)).current, question = practiceQuestions.find(({ id }) => id === attempt.questionIds[0]);
     assert.equal(await details.locator(".practice-option-feedback").count(), question.options.length);
     assert.equal(await details.locator(".practice-answer-summary").count(), 1);
@@ -1159,7 +1159,7 @@ test("revisão de alternativa legada sem referências mostra a falta sem usar o 
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.ok((await card.innerText()).includes(practiceQuestions[0].options[0].explanation));
     await finish(page); await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    await page.locator(".practice-review details").first().locator("summary").click();
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
@@ -1319,9 +1319,9 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
     assert.equal(await page.getByRole("button", { name: "Marcada para revisar", exact: true }).getAttribute("aria-pressed"), "true");
     await finish(page);
     await page.getByRole("heading", { name: "2 de 65 questões corretas", exact: true }).waitFor();
-    assert.equal(await page.locator(".practice-review details").count(), 63);
+    assert.equal(await page.locator(".practice-review > details").count(), 63);
     await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    assert.equal(await page.locator(".practice-review details").count(), 65);
+    assert.equal(await page.locator(".practice-review > details").count(), 65);
     await evidence(page, "result-desktop");
     await page.getByRole("button", { name: "Repetir estas questões", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha seu modo de teste", exact: true }).waitFor();
@@ -1426,10 +1426,10 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
     assert.deepEqual(await counts.allTextContents(), ["10", "8", "6", "2", "2"]);
     assert.deepEqual(await rates.allTextContents(), ["60%", "75%"]);
     assert.match(await page.locator(".practice-score-note").innerText(), /nota oficial usa uma escala de 100 a 1.000/);
-    const details = page.locator(".practice-review details");
-    assert.match(await details.nth(0).locator("summary").innerText(), /Questão 7 · Incorreta/);
-    assert.match(await details.nth(2).locator("summary").innerText(), /Questão 9 · Sem resposta completa/);
-    await details.nth(0).locator("summary").press("Enter");
+    const details = page.locator(".practice-review > details");
+    assert.match(await details.nth(0).locator(":scope > summary").innerText(), /Questão 7 · Incorreta/);
+    assert.match(await details.nth(2).locator(":scope > summary").innerText(), /Questão 9 · Sem resposta completa/);
+    await details.nth(0).locator(":scope > summary").press("Enter");
     await details.nth(0).getByRole("link", { name: "Revisar próxima questão" }).press("Enter");
     assert.equal(await details.nth(1).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
     await details.nth(1).getByRole("link", { name: "Revisar questão anterior" }).click();
@@ -1660,7 +1660,7 @@ test("interface em celular e texto ampliado não transborda no início, configur
       if (options.width === 1440) await evidence(page, "feedback-desktop-text-200", { fullPage: false });
       await finish(page); await fits();
       await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-      await page.locator(".practice-review details").first().locator("summary").click(); await fits();
+      await page.locator(".practice-review > details").first().locator(":scope > summary").click(); await fits();
       if (options.width === 390) await evidence(page, "result-mobile");
       assert.deepEqual(c.errors, []);
     } finally { await c.close(); }
@@ -1687,7 +1687,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     const overview = library.locator(".aws-library-cert-card");
     assert.equal(await overview.count(), 4);
     assert.equal(await overview.filter({ hasText: "Em preparação" }).count(), 3);
-    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "30", "232"]);
+    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "30", "274"]);
     await library.getByRole("link", { name: "Ver detalhes para AIF-C01", exact: true }).press("Enter");
     assert.equal(studyRoute(), "aif-c01");
     assert.equal(await library.getByText("Em preparação · 0 conteúdos revisados", { exact: true }).count(), 1);

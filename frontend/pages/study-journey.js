@@ -8,6 +8,7 @@ import { challengeForReference, challengePath } from "../aws-challenges-navigati
 import { studyStartProgressMessage } from "./aws-library.js";
 import { recoveryStepKey, renderRecoveryTrack } from "../recovery-track.js";
 import { resolveStep } from "../recovery-content.js";
+import { withStudyConfirmation } from "../study-confirmation.js";
 
 const modeLabels = { study: "Modo prática", exam: "Modo exame" };
 const modes = Object.entries(modeLabels);
@@ -20,11 +21,13 @@ const goalFields = [
 
 const nextReviewFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-function actionAttrs({ area, path, entry, resultId }) {
+function actionAttrs({ area, path, entry, resultId, kind, examId, questionIds }) {
   if (area === "practice") {
     const entryAttr = entry ? ` data-practice-entry="${e(entry)}"` : "";
     const resultAttr = resultId ? ` data-practice-result="${e(resultId)}"` : "";
-    return `href="${e(practiceHref(path))}" data-practice-route="${e(path)}"${entryAttr}${resultAttr}`;
+    // #192: o treino de confirmação leva as questões escolhidas pela máquina O4 (modo estudo, sem tempo).
+    const planAttr = kind === "study-confirmation" ? ` data-practice-plan="${e(JSON.stringify([examId, questionIds]))}"` : "";
+    return `href="${e(practiceHref(path))}" data-practice-route="${e(path)}"${entryAttr}${resultAttr}${planAttr}`;
   }
   return `href="${e(awsLibraryHref(path))}" data-aws-library-path="${e(path)}"`;
 }
@@ -44,37 +47,188 @@ function statList(entries, className = "") {
     `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>`;
 }
 
-function nextActions(certification, actions, { nextReading, library, challenge, readingLoaded, readingStatus }) {
+// N5 (#65): uma ação principal por vez. A ordem das classes é a de recommendationPlan (retomar, Flashcards devidos, tema
+// com erro, próxima leitura, treino) com a O4 da #225 na vaga livre ou no lugar do Treino rápido. Não há pontuação
+// combinada: a página só aplica as portas e a deduplicação por tema e por destino.
+const queueMessages = {
+  "history-loading": "Confirmando seu histórico de simulados. A próxima ação aparece quando a confirmação terminar.",
+  "history-unavailable": "Não foi possível confirmar seu histórico de simulados agora. As sugestões voltam quando ele for confirmado; a Biblioteca, os Simulados e os Flashcards continuam no menu.",
+};
+
+/**
+ * Portas e deduplicação da fila (N5). Exame em andamento conhecido: só a retomada (D-1). Histórico de tentativas não
+ * confirmado, inclusive offline ou indisponível: fila suspensa (G-1, opção A). Com histórico confirmado: cada tema e cada
+ * destino aparecem uma vez, e o tema com trilha individual da #165 fica com a trilha.
+ */
+export function journeyNextActions(recommendations, { examResume = null, attemptHistoryReady = true, attemptHistoryUnavailable = false,
+  prescribed = new Set() } = {}) {
+  if (examResume) return { state: "exam", actions: [examResume] };
+  if (!attemptHistoryReady) return { state: attemptHistoryUnavailable ? "history-unavailable" : "history-loading", actions: [] };
+  const topics = new Set(), destinations = new Set();
+  const actions = recommendations.filter((item) => {
+    const topic = item.topicRef ?? (item.area === "library" && /^[sfc]:/.test(item.key) ? item.key : null);
+    const destination = `${item.area}:${item.path}:${item.kind === "study-confirmation" ? JSON.stringify(item.questionIds) : ""}`;
+    if ((topic && (topics.has(topic) || (prescribed.has(topic) && item.kind !== "resume"))) || destinations.has(destination)) return false;
+    if (topic) topics.add(topic);
+    destinations.add(destination);
+    return true;
+  });
+  return { state: actions.length ? "ready" : "empty", actions };
+}
+
+function nextActions(certification, { state, actions }, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle = "",
+  pendingExpanded = false, attemptsCompleted = 0, prescribed = new Set() }) {
   const [first, ...other] = actions;
+  const open = state === "ready";
   const readingListed = nextReading && actions.some(({ key }) => key === nextReading.key);
-  const pathProgress = nextReading && `${nextReading.completed} de ${nextReading.total} leituras concluídas no percurso inicial.`;
-  const additionalReading = nextReading && !readingListed && { ...nextReading, area: "library" };
+  const pathProgress = open && nextReading && `${nextReading.completed} de ${nextReading.total} leituras concluídas no percurso inicial.`;
+  const additionalReading = open && nextReading && !readingListed && !prescribed.has(nextReading.key) && { ...nextReading, area: "library" };
   const caption = { resume: first?.entry === "resume" ? "Retomar simulado" : "Retomar Flashcards",
-    review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino" };
-  const kind = { resume: "Em andamento", review: "Revisão programada", difficulty: "Tema ligado a erros recentes", reading: "Leitura", quick: "Prática" };
-  return `<section class="study-journey-plan" aria-labelledby="study-journey-plan-title">
+    review: "Revisar cartões", difficulty: "Ler conteúdo", reading: "Ler conteúdo", quick: "Configurar treino",
+    "study-confirmation": "Começar confirmação", "study-confirmation-practice": "Configurar treino" };
+  const kind = { resume: "Em andamento", review: "Revisão programada", difficulty: "Tema ligado a erros recentes", reading: "Leitura", quick: "Prática",
+    "study-confirmation": "Confirmação espaçada", "study-confirmation-practice": "Prática" };
+  const pendingCount = other.length + (additionalReading ? 1 : 0);
+  const difficultyNote = open && actions.some(({ kind: itemKind }) => itemKind === "difficulty");
+  const libraryNote = open && !pathProgress && readingLoaded && library;
+  const details = pendingCount || pathProgress || difficultyNote || libraryNote;
+  const empty = state === "empty" && (attemptsCompleted
+    ? "Nada pendente agora. Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca."
+    : "Ainda não há tentativas concluídas para indicar um tema. Conclua um treino ou simulado, ou escolha um tema na Biblioteca.");
+  return `<section class="study-journey-plan" aria-labelledby="study-journey-plan-title" data-study-journey-queue="${e(state)}">
     <h2 id="study-journey-plan-title">O que estudar hoje</h2>
     ${first ? `<div class="study-journey-next">
-      <div><h3>${e(first.title)}</h3><p>${e(first.reason)}</p></div>
-      ${actionLink(first, caption[first.kind], "button primary")}
-    </div>` : `<p>Quando houver uma revisão ou atividade em andamento, ela aparece aqui. Você pode escolher um tema na Biblioteca.</p>
+      <div><p class="study-journey-action-kind">${e(kind[first.kind])}</p><h3>${e(first.title)}</h3>
+        <p class="study-journey-why"><span>Por que esta ação:</span> ${e(first.reason)}</p></div>
+      ${actionLink(first, caption[first.kind], "button primary", "", "study-journey-next-action")}
+    </div>` : queueMessages[state] ? `<p class="study-journey-empty" role="status" data-study-journey-wait>${e(queueMessages[state])}</p>`
+      : `<p>${e(empty)}</p>
       ${actionLink({ area: "library", path: certification.id }, "Explorar a Biblioteca AWS", "button primary")}`}
-    ${other.length || additionalReading ? `<div class="study-journey-following">
-      <h3>Em seguida</h3>
-      <ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
+    ${state === "exam" ? '<p class="study-journey-note">Durante um simulado em modo exame, a Jornada mostra só a retomada. As outras atividades voltam quando ele terminar.</p>' : ""}
+    ${details ? `<details id="study-journey-pending" class="study-journey-disclosure study-journey-pending"${pendingExpanded ? " open" : ""}>
+      <summary id="study-journey-pending-toggle">${pendingCount ? e(`Outras atividades (${pendingCount}) e progresso`) : "Progresso do percurso"}</summary>
+      ${pendingCount ? `<ul class="study-journey-list study-journey-plan-list">${other.map((item) =>
         `<li data-study-recommendation><p class="study-journey-action-kind">${kind[item.kind]}</p>
           ${actionLink(item, item.title)}<p>${e(item.reason)}</p></li>`).join("")}
         ${additionalReading ? `<li><p class="study-journey-action-kind">Percurso inicial</p>
           ${actionLink(additionalReading, additionalReading.title)}
-          <p>Leitura ${additionalReading.position} de ${additionalReading.total} em “Comece por aqui”.</p></li>` : ""}</ul>
-    </div>` : ""}
-    ${pathProgress ? `<p class="study-journey-note">${e(pathProgress)}</p>` : !readingLoaded ?
-      `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` :
-      library ? '<p class="study-journey-note">Percurso inicial concluído.</p>' : ""}
-    ${challenge ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
-    ${actions.some(({ kind }) => kind === "difficulty") ?
-      `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
+          <p>Leitura ${additionalReading.position} de ${additionalReading.total} em “Comece por aqui”.</p></li>` : ""}</ul>` : ""}
+      ${pathProgress ? `<p class="study-journey-note">${e(pathProgress)}</p>` : libraryNote ? '<p class="study-journey-note">Percurso inicial concluído.</p>' : ""}
+      ${difficultyNote ?
+        `<p class="study-journey-note">Acertar a mesma questão em uma nova tentativa concluída retira a questão de “Revisar meus erros”. O tema ainda pode aparecer aqui por causa dos erros recentes.</p>` : ""}
+    </details>` : ""}
+    ${confirmationCycle}
+    ${!readingLoaded && open ? `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` : ""}
+    ${challenge && open ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
   </section>`;
+}
+
+// #192 (O4) · confirmação espaçada. A máquina (study-confirmation.js) decide estado, intervalo, amostra e acerto;
+// aqui só se descreve o que ela devolveu, dentro de «O que estudar hoje», sem painel próprio.
+const confirmationTime = (at) => e(formatOperationalDate(new Date(at), "dateTime", ""));
+
+// Estado da #165 no formato que withStudyConfirmation espera. Prescrição em resolução ou indisponível suprime a O4.
+function prescriptionStatus(recoveryState, recoveryPlan, recoverySynced) {
+  if (recoveryState === "ready") return { status: "ready", topicRefs: [...prescribedRefs(recoveryPlan)] };
+  if (recoveryState === "error") return { status: "unavailable" };
+  if (recoveryState === "loading" || (recoveryState === "idle" && recoverySynced)) return { status: "loading" };
+  return null;
+}
+
+function confirmationAction(action, topic, entry) {
+  const name = entry.title;
+  if (action.kind === "study-confirmation") {
+    return { ...action, title: `Confirmar o estudo de ${name}`,
+      reason: `${plural(action.questionIds.length, "questão", "questões")} deste tema, sem evidência de exposição no histórico disponível. Estudo em ${formatOperationalDate(new Date(topic.studiedAt), "dayShort", "")}, depois do erro de ${formatOperationalDate(new Date(topic.errorAt), "dayShort", "")}.` };
+  }
+  return { ...action, title: "Treino rápido · prática comum",
+    reason: `${fallbackCause(topic.reason, name)} O treino ajuda a praticar, mas não conta como confirmação.` };
+}
+
+// Motivo do fallback em palavras do aluno. «Questões insuficientes» só quando o estoque foi de fato verificado;
+// histórico pendente, em conflito, sem início datado ou indisponível é dito como verificação impossível agora.
+function fallbackCause(reason, name) {
+  if (reason === "insufficient-stock") return `Não há questões suficientes de ${name} sem evidência de exposição no histórico disponível.`;
+  if (reason === "history-unavailable") return "Não foi possível consultar suas tentativas agora, então a confirmação não pode ser montada.";
+  if (reason === "reading-unavailable") return "Não foi possível consultar suas leituras agora, então a confirmação não pode ser montada.";
+  return `Seu histórico de tentativas ainda não permite verificar quais questões de ${name} você já viu, então a confirmação aguarda essa verificação.`;
+}
+
+const unverified = ["exposure-unavailable", "start-time-unavailable"];
+
+// Uma linha por tema, no máximo três, em ordem do erro mais recente. O tema já oferecido como ação não se repete.
+function confirmationLine(topic, entry) {
+  const name = e(entry.title);
+  const reread = entry.path ? actionLink({ area: "library", path: entry.path }, `Reestudar ${entry.title}`) : "";
+  const { state, reason, result } = topic;
+  if (state === "resultado-posterior" && result) {
+    const sample = `${result.correct} de ${plural(result.total, "questão", "questões")} com acerto`;
+    return reason === "reestudo"
+      ? `<li data-study-confirmation-state="reestudo"><p><strong>${name}</strong>: ${e(sample)} na confirmação de ${e(result.date)}. Reestude o tema; uma nova confirmação fica disponível 24 horas depois do novo estudo.</p>${reread ? `<p>${reread}</p>` : ""}</li>`
+      : `<li data-study-confirmation-state="confirmado"><p><strong>${name}</strong>: confirmado em ${e(result.date)}, ${e(sample)}.</p></li>`;
+  }
+  if (state === "estudado" && reason === "spacing") {
+    return `<li data-study-confirmation-state="intervalo"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. A confirmação fica disponível a partir de ${confirmationTime(topic.eligibleAt)}.</p></li>`;
+  }
+  const practice = topic.action?.kind === "study-confirmation-practice" ? " A prática comum continua disponível." : "";
+  if (state === "estudado" && reason === "insufficient-stock") {
+    return `<li data-study-confirmation-state="pratica-comum"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. Ainda não há questões suficientes deste tema sem evidência de exposição no histórico disponível.${practice}</p></li>`;
+  }
+  if (state === "estudado" && unverified.includes(reason)) {
+    return `<li data-study-confirmation-state="nao-verificado"><p><strong>${name}</strong>: estudado em ${attentionDate(topic.studiedAt)}. Seu histórico de tentativas tem alterações ainda não confirmadas ou sem horário de início, e o portal não conseguiu verificar quais questões você já viu. A confirmação aguarda essa verificação.${practice}</p></li>`;
+  }
+  if (state === "estudado" && reason === "reading-unavailable") {
+    return `<li data-study-confirmation-state="leitura-indisponivel"><p><strong>${name}</strong>: praticado em ${attentionDate(topic.studiedAt)}. Não foi possível consultar suas leituras agora; a confirmação volta a ser calculada quando elas estiverem disponíveis.${practice}</p></li>`;
+  }
+  if (state === "elegivel") {
+    return `<li data-study-confirmation-state="elegivel"><p><strong>${name}</strong>: confirmação disponível desde ${confirmationTime(topic.eligibleAt)}.</p></li>`;
+  }
+  if (state === "erro-recente" && reason === "need-study") {
+    return `<li data-study-confirmation-state="erro"><p><strong>${name}</strong>: erro em ${attentionDate(topic.errorAt)}. Estude o tema; a confirmação fica disponível 24 horas depois do estudo.</p>${reread ? `<p>${reread}</p>` : ""}</li>`;
+  }
+  return "";
+}
+
+// Histórico de tentativas indisponível: uma linha só, com as leituras confirmadas conhecidas e a prática comum
+// (a do plano ou a oferecida pela máquina). Nenhuma amostra nem resultado é apresentado.
+function historyUnavailableLine(topics, contentEntry, plan) {
+  if (!topics.length) return "";
+  const studied = topics.map(({ topicRef, studiedAt }) => `<strong>${e(contentEntry(topicRef).title)}</strong> em ${attentionDate(studiedAt)}`);
+  const practice = plan.some(({ area, kind }) => area === "practice" && ["quick", "study-confirmation-practice"].includes(kind))
+    ? " A prática comum continua disponível, mas não conta como confirmação." : "";
+  return `<li data-study-confirmation-state="historico-indisponivel"><p>Não foi possível consultar suas tentativas agora, então a confirmação do que você estudou não pode ser calculada. Estudo registrado: ${studied.join("; ")}.${practice}</p></li>`;
+}
+
+// Integra a O4 ao plano existente: ação na vaga livre (ou no lugar do Treino rápido genérico) e o ciclo em lista compacta.
+export function studyConfirmationPlan(recommendations, { studyConfirmation, examActive, recoveryState, recoveryPlan, recoverySynced,
+  contentEntry = () => null }) {
+  const prescription = prescriptionStatus(recoveryState, recoveryPlan, recoverySynced);
+  // Prescrição da #165 em resolução suprime a O4. Exceção: com o histórico de tentativas indisponível (em geral a mesma
+  // falha que impede a prescrição), a Jornada ainda informa a leitura confirmada, sem ação nova: withStudyConfirmation
+  // não acrescenta nada ao plano enquanto a prescrição não está resolvida.
+  const unresolved = ["loading", "unavailable"].includes(prescription?.status);
+  if (studyConfirmation?.status !== "ready" || examActive || (unresolved && studyConfirmation.history !== "unavailable")) {
+    return { recommendations, cycle: "" };
+  }
+  const topics = studyConfirmation.topics.filter(({ topicRef }) => contentEntry(topicRef)?.title);
+  const decorated = topics.map((topic) => topic.action
+    ? { ...topic, action: confirmationAction(topic.action, topic, contentEntry(topic.topicRef)) } : topic);
+  const plan = withStudyConfirmation({ recommendations, topics: decorated, activeExam: examActive, prescription });
+  const offered = new Set(plan.filter(({ kind }) => kind === "study-confirmation").map(({ topicRef }) => topicRef));
+  const prescribed = new Set(prescription?.topicRefs ?? []);
+  // N5: o erro ainda sem estudo de um tema que já é ação da fila (Ler conteúdo) não se repete como linha do ciclo.
+  const planned = new Set(plan.map(({ topicRef, key }) => topicRef ?? key));
+  const pending = topics.filter(({ topicRef, state }) => !offered.has(topicRef) && !prescribed.has(topicRef) &&
+    !(state === "erro-recente" && planned.has(topicRef)));
+  const lines = studyConfirmation.history === "unavailable"
+    ? [historyUnavailableLine(pending.slice(0, 3), contentEntry, plan)].filter(Boolean)
+    : pending.map((topic) => confirmationLine(topic, contentEntry(topic.topicRef))).filter(Boolean).slice(0, 3);
+  const cycle = lines.length ? `<div class="study-journey-confirmation" data-study-confirmation>
+      <h3>Confirmação do que você estudou</h3>
+      <ul class="study-journey-list">${lines.join("")}</ul>
+      <p class="study-journey-note">A confirmação usa questões do tema sem evidência de exposição no seu histórico disponível, pelo menos 24 horas depois do estudo.</p>
+    </div>` : "";
+  return { recommendations: plan, cycle };
 }
 
 // #165: rotas reais da Jornada para os passos do plano. Passo sem recurso existente não recebe link.
@@ -605,14 +759,23 @@ function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnava
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
   attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, contentEntry, adaptive = false,
+  // N5: estado aberto de «Outras atividades e progresso», preservado na re-renderização.
+  pendingExpanded = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
   recoveryPlan, recoveryContents, recoveryVersions, recoveryState,
+  // #192 (O4): saída do adaptador da Jornada; recoverySynced indica que a fonte da #165 está ativa nesta conta.
+  studyConfirmation, recoverySynced = false,
   // QA-168-01: leitura do histórico de tentativas indisponível (offline ou erro), sem confirmação.
   attemptHistoryUnavailable = false } = {}) {
-  const { certification, recommendations, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
+  const { certification, recommendations: basePlan, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
-  const challenge = attemptHistoryReady && exams.available && !examActive &&
+  const { recommendations: composed, cycle: confirmationCycle } = studyConfirmationPlan(basePlan, { studyConfirmation, examActive,
+    recoveryState, recoveryPlan, recoverySynced, contentEntry });
+  const prescribed = recoveryState === "ready" ? prescribedRefs(recoveryPlan) : new Set();
+  const queue = journeyNextActions(composed, { examResume: model.examResume, attemptHistoryReady, attemptHistoryUnavailable, prescribed });
+  const recommendations = queue.actions;
+  const challenge = queue.state === "ready" && attemptHistoryReady && exams.available && !examActive &&
     [nextReading?.key, ...recommendations.map(({ key }) => key), library?.lastViewed?.key]
       .map(challengeForReference).find(Boolean);
   const planned = new Set([nextReading?.key, ...recommendations.map(({ key }) => key)]);
@@ -622,7 +785,8 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
       <h1 tabindex="-1">Minha jornada de estudos</h1>
       ${practiceGuideCertifications.includes(certification.id) ? guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnavailable, examActive }) : ""}
     </header>
-    ${nextActions(certification, recommendations, { nextReading, library, challenge, readingLoaded, readingStatus })}
+    ${nextActions(certification, queue, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle,
+      pendingExpanded, attemptsCompleted: exams.completed, prescribed })}
     ${recoveryPanel(recoveryPlan, { contents: recoveryContents, exams, versions: recoveryVersions, state: recoveryState })}
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,

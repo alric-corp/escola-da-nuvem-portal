@@ -1,18 +1,22 @@
 """Build estático sem dependências npm. Nunca copia CSV, Terraform ou credenciais."""
 import argparse
+import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
 from package_aws_library_assets import package_aws_icons, validate_svg
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+EDITORIAL_DIR = "learning-editorial/v1"
+EDITORIAL_FILENAME = re.compile(r"[0-9a-f]{64}\.json")
 FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "learning-sync-view.js", "study-dates.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
           "pages/landing.js", "pages/class-report.js", "pages/student.js", "pages/teacher.js", "pages/reminders.js",
           "pages/history.js", "pages/import.js", "pages/access.js", "pages/activities-overview.js",
           "pages/feedback.js", "pages/admin-feedback.js", "pages/signup-confirmation.js", "pages/course-guide.js",
-          "practice.js", "practice-sync.js", "practice-content.js", "practice-navigation.js", "practice-shortcuts.js",
+          "practice.js", "practice-sync.js", "practice-content.js", "practice-navigation.js", "practice-shortcuts.js", "practice-domain-report.js",
           "practice-catalog.js", "practice-focus.js", "pages/practice.js", "pages/practice-modes.js", "handlers/practice.js",
           "cert-guide-view.js", "cert-guide.css", "data/cert-guide/contract.js", "data/cert-guide/facts.js",
           "data/cert-guide/sources.js", "data/cert-guide/index.js", "data/cert-guide/exam.js", "data/cert-guide/scheduling.js", "data/cert-guide/policies.js",
@@ -20,7 +24,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",
           "study-journey.js", "study-journey-navigation.js", "study-journey-resources.js",
-          "study-journey-storage.js", "study-journey.css", "recovery-contract.js", "recovery-content.js", "recovery-track.js", "recovery-track.css", "recovery-source.js", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js",
+          "study-journey-storage.js", "study-journey.css", "recovery-contract.js", "recovery-content.js", "recovery-track.js", "recovery-track.css", "recovery-source.js", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js", "study-confirmation.js", "study-confirmation-journey.js",
           "adaptive-learning-v2.js", "adaptive-learning-v2.css", "adaptive-ui-model.js", "adaptive-ui-view.js",
           "adaptive-ui-adapter.js", "adaptive-ui-fixtures.js",
           "adaptive-identity.js", "adaptive-exposure.js", "adaptive-selection.js",
@@ -58,6 +62,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-challenges/modules/deploy-operate.js",
           "data/aws-challenges/modules/data-analytics-ai.js",
           "data/aws-challenges/modules/team-stations.js",
+          "data/aws-challenges/modules/risk-review.js",
           "data/clf-confusion-choices.js",
           "pages/aws-comparisons.js", "aws-comparisons/index.js", "aws-comparisons/infrastructure.js",
           "aws-comparisons/network-security.js", "aws-comparisons/concepts-integration.js",
@@ -271,6 +276,23 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "documents/normativa-abono-faltas.pdf"]
 
 
+def editorial_assets(source):
+    if source.is_symlink() or (source.exists() and not source.is_dir()):
+        raise ValueError("Diretório editorial adaptativo inválido.")
+    if not source.exists():
+        return {}
+    assets = {}
+    for path in sorted(source.iterdir()):
+        if (path.is_symlink() or not path.is_file() or
+                (path.name != "catalog.json" and not EDITORIAL_FILENAME.fullmatch(path.name))):
+            raise ValueError("Nome inválido no diretório editorial adaptativo.")
+        data = path.read_bytes()
+        if path.name != "catalog.json" and hashlib.sha256(data).hexdigest() != path.stem:
+            raise ValueError("Hash divergente no diretório editorial adaptativo.")
+        assets[path.name] = data
+    return assets
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=pathlib.Path, help="JSON do output frontend_config do Terraform")
@@ -280,10 +302,17 @@ def main():
         required = {"apiUrl", "authDomain", "userPoolClientId", "redirectUri", "logoutUri", "scopes"}
         if not required.issubset(config):
             parser.error("Configuração incompleta: use terraform output -json frontend_config.")
-        if "learningSync" in config and type(config["learningSync"]) is not bool:
-            parser.error("learningSync precisa ser booleano.")
+        for key in ("learningSync", "adaptiveLearning"):
+            if key in config and type(config[key]) is not bool:
+                parser.error(f"{key} precisa ser booleano.")
         if any(not config[k].startswith("https://") for k in ("apiUrl", "authDomain", "redirectUri", "logoutUri")):
             parser.error("Os endpoints publicados devem usar HTTPS.")
+    try:
+        editorial = editorial_assets(ROOT / "frontend" / EDITORIAL_DIR)
+    except ValueError as err:
+        parser.error(str(err))
+    if config.get("adaptiveLearning") and "catalog.json" not in editorial:
+        parser.error("adaptiveLearning exige o índice editorial adaptativo.")
     dest = ROOT / "frontend" / "dist"
     dest.mkdir(exist_ok=True)
     # Retirar também a cópia de um build anterior: o pacote atual não oferece
@@ -306,6 +335,13 @@ def main():
         if source.suffix == ".svg":
             validate_svg(source.read_bytes(), name)
         shutil.copyfile(source, dest / name)
+    editorial_dest = dest / EDITORIAL_DIR
+    if editorial_dest.exists():
+        shutil.rmtree(editorial_dest)
+    if editorial:
+        editorial_dest.mkdir(parents=True)
+        for name, data in editorial.items():
+            (editorial_dest / name).write_bytes(data)
     (dest / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     print(f"Build concluído: {dest}")
     if not args.config:

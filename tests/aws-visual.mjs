@@ -258,7 +258,7 @@ test("ilustrações conceituais preservam os textos das exibições anteriores e
     for (const row of topic.visual.rows ?? []) for (const cell of row) assert.ok(page.includes(cell.replaceAll("&", "&amp;")), `${id}: ${cell}`);
   }
   assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "estrategias-de-migracao", "infraestrutura-global", "integracao-e-eventos",
-    "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento"]);
+    "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento", "well-architected"]);
   for (const { rows, columns, parties } of Object.values(conceptVisuals).filter(({ type }) => type === "matrix")) {
     for (const [, cells] of rows) assert.ok(cells.length === columns.length && [...cells].every((cell) => Object.hasOwn(parties, cell)));
   }
@@ -602,4 +602,250 @@ test("#93 corretivo residual: Fundamento e Comparador enunciam o mesmo critério
     if (/plataforma de virtualização/.test(value)) assert.match(value, /No caso ilustrado/, value);
   assert.match(relocate.limits, /^Quando o destino não oferece um ambiente equivalente.*No caso ilustrado, sem a mesma plataforma/);
   assert.doesNotMatch(relocate.limits, /^Sem a mesma plataforma/);
+});
+
+// #96: Well-Architected visual e interativo. Os testes abaixo foram acrescentados ao fim do arquivo.
+const waPillarIds = ["excelencia-operacional", "seguranca", "confiabilidade", "eficiencia-de-desempenho", "otimizacao-de-custos", "sustentabilidade"];
+
+test("#96: o diagrama dos seis pilares traz pergunta, propósito e exemplos, e a pergunta é a da tabela do fundamento", () => {
+  const visual = conceptVisuals["well-architected"];
+  const topic = fundamentals.find(({ id }) => id === "well-architected");
+  assert.equal(visual.type, "pillars");
+  assert.deepEqual(visual.pillars.map(({ id }) => id), waPillarIds);
+  // A pergunta de cada cartão é a mesma da tabela, na mesma ordem: se uma mudar, o teste acusa a divergência.
+  assert.deepEqual(visual.pillars.map(({ question }) => question), topic.visual.rows.map(([, question]) => question));
+  for (const item of visual.pillars) {
+    assert.ok(item.purpose.length > 40 && item.examples.length >= 2, item.id);
+    for (const text of item.examples) assert.ok(text.endsWith("."), `${item.id}: ${text}`);
+  }
+  const html = conceptVisual("well-architected");
+  assert.equal((html.match(/class="aws-wa-tile"/g) ?? []).length, 6);
+  assert.equal((html.match(/class="aws-wa-card"/g) ?? []).length, 6);
+  for (const id of waPillarIds) {
+    // Cada bloco leva ao cartão do mesmo pilar pelo mesmo mecanismo do CAF e dos 7 Rs.
+    assert.match(html, new RegExp(`href="#aws-concept-well-architected-${id}" data-aws-library-section="aws-concept-well-architected-${id}"`), id);
+    assert.match(html, new RegExp(`<h4 id="aws-concept-well-architected-${id}">`), id);
+  }
+  for (const item of visual.pillars) for (const text of [item.name, item.english, item.question, item.purpose, ...item.examples])
+    assert.ok(html.includes(text.replaceAll("&", "&amp;")), `${item.id}: ${text}`);
+  assert.match(html, /<span class="aws-wa-english" lang="en">Performance efficiency<\/span>/);
+  assert.match(html, /também diz eficiência de performance/);
+  // Só texto e pictogramas decorativos: nenhum ícone de serviço faz um pilar parecer um serviço.
+  assert.doesNotMatch(html, /services\//);
+});
+
+test("#96: os três pares de pilares confundidos são os do desafio de arquitetura e dizem que o objetivo declarado decide", async () => {
+  const { wellArchitectedNearPillars } = await import("../frontend/data/aws-challenges/modules/well-architected.js");
+  const { pairs } = conceptVisuals["well-architected"];
+  assert.deepEqual(pairs.map(([title]) => title), ["Excelência operacional × Confiabilidade", "Confiabilidade × Eficiência de desempenho", "Otimização de custos × Sustentabilidade"]);
+  // Cada par do diagrama existe no desafio: algum pilar aceito de uma recomendação tem o outro como pilar próximo.
+  const { wellArchitected } = await import("../frontend/data/aws-challenges/modules/well-architected.js");
+  const challengeId = { "excelencia-operacional": "excelencia-operacional", confiabilidade: "confiabilidade", "eficiencia-de-desempenho": "eficiencia-performance",
+    "otimizacao-de-custos": "otimizacao-custos", sustentabilidade: "sustentabilidade" };
+  const contrasts = new Set(wellArchitected.slots.flatMap(({ id, assessments }) => Object.entries(assessments)
+    .filter(([, { fails }]) => fails.length === 0).map(([accepted]) => `${accepted}|${wellArchitectedNearPillars[id]}`)));
+  for (const [a, b] of [["excelencia-operacional", "confiabilidade"], ["confiabilidade", "eficiencia-de-desempenho"], ["otimizacao-de-custos", "sustentabilidade"]])
+    assert.ok(contrasts.has(`${challengeId[a]}|${challengeId[b]}`) || contrasts.has(`${challengeId[b]}|${challengeId[a]}`), `${a} × ${b}`);
+  for (const [, text] of pairs) assert.ok(text.length > 80);
+  assert.match(pairs[2][1], /objetivo declarado na pergunta decide/);
+  const html = conceptVisual("well-architected");
+  assert.match(html, /<h4 id="aws-concept-well-architected-pares">Pilares que se confundem<\/h4>/);
+  for (const [title] of pairs) assert.ok(html.includes(title), title);
+});
+
+test("#96: seis cenários, um por pilar, sem revelar respostas no HTML inicial e com rótulos que combinam com lang=en", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const practice = decisionScenarios["well-architected"];
+  assert.deepEqual(Object.keys(practice.labels).sort(), ["cost", "operational", "performance", "reliability", "security", "sustainability"]);
+  // Os rótulos são os nomes em inglês dos pilares, porque a página marca todo rótulo com lang="en".
+  const english = conceptVisuals["well-architected"].pillars.map(({ english: name }) => name).sort();
+  assert.deepEqual(Object.values(practice.labels).sort(), english);
+  assert.deepEqual(practice.items.map(({ answer }) => answer).sort(), Object.keys(practice.labels).sort());
+  for (const { id, options, answer, others, explanation, situation } of practice.items) {
+    assert.equal(new Set(options).size, 3, id);
+    assert.ok(options.includes(answer), id);
+    assert.deepEqual(Object.keys(others).sort(), options.filter((option) => option !== answer).sort(), id);
+    assert.ok(explanation.length > 40 && situation.length > 80, id);
+  }
+  assert.ok(new Set(practice.items.map(({ options, answer }) => options.indexOf(answer))).size > 1, "a resposta não fica sempre na mesma posição");
+  const page = fundamentalsPage(certification, "well-architected", { query: "", domain: "" });
+  assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 6);
+  assert.equal((page.match(/role="status"/g) ?? []).length >= 6, true);
+  assert.equal((page.match(/<input type="radio"/g) ?? []).length, 18);
+  for (const { explanation, others } of practice.items) for (const text of [explanation, ...Object.values(others)])
+    assert.ok(!page.includes(text), `explicação no HTML inicial: ${text}`);
+  assert.doesNotMatch(page, /A resposta é/);
+  assert.match(page, /foundation-practice/);
+});
+
+test("#96: verificar sem escolher pede uma escolha e, depois de escolher, mostra o retorno de cada alternativa", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { checkDecision } = await import("../frontend/pages/aws-fundamentals.js");
+  const item = decisionScenarios["well-architected"].items[0];
+  const feedback = { dataset: {}, innerHTML: "" };
+  let checked;
+  const container = { querySelector: (selector) => selector === ".aws-decision-feedback" ? feedback : selector === "input[type=radio]:checked" && checked ? { value: checked } : null };
+  const button = { dataset: { awsDecisionCheck: `well-architected/${item.id}` }, closest: () => container };
+  checkDecision(button);
+  assert.equal(feedback.innerHTML, "<p>Escolha um pilar antes de verificar.</p>");
+  assert.equal(feedback.dataset.result, "empty");
+  checked = item.options.find((option) => option !== item.answer);
+  checkDecision(button);
+  assert.equal(feedback.dataset.result, "incorrect");
+  assert.match(feedback.innerHTML, /Ainda não\./);
+  assert.match(feedback.innerHTML, /Sua escolha, /);
+  for (const text of Object.values(item.others)) assert.ok(feedback.innerHTML.includes(text));
+  checked = item.answer;
+  checkDecision(button);
+  assert.equal(feedback.dataset.result, "correct");
+  assert.match(feedback.innerHTML, /Correto\./);
+});
+
+test("#96: o atalho do desafio usa challengeForReference e o fundamento mantém tabela, referências oficiais e a página dos 7 Rs", async () => {
+  const { challengeForReference, challengePath } = await import("../frontend/aws-challenges-navigation.js");
+  const entry = challengeForReference("f:well-architected");
+  assert.equal(entry?.id, "clf-pilares-well-architected");
+  const page = awsLibraryPage({ certification, foundation: "well-architected", study: { fundamentalsPage }, showChallengeLinks: true });
+  assert.ok(page.includes(challengePath(entry.id)), "link do desafio vindo do catálogo");
+  assert.equal((page.match(/data-aws-challenge-suggestion/g) ?? []).length, 1);
+  assert.doesNotMatch(awsLibraryPage({ certification, foundation: "estrategias-de-migracao", study: { fundamentalsPage }, showChallengeLinks: true }), /clf-pilares-well-architected/);
+  const topic = fundamentals.find(({ id }) => id === "well-architected");
+  assert.equal(topic.visual.type, "table");
+  assert.equal(topic.visual.rows.length, 6);
+  assert.deepEqual(topic.references.map(({ url }) => url), [
+    "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/userguide/tool.html"]);
+  const html = fundamentalsPage(certification, "well-architected", { query: "", domain: "" });
+  for (const { url } of topic.references) assert.ok(html.includes(url), url);
+  for (const row of topic.visual.rows) for (const cell of row) assert.ok(html.includes(cell), cell);
+});
+
+// #96 corretivo da revisão do #255 (F1, F2, F3 e F6). Asserções novas, acrescentadas ao fim do arquivo.
+test("#96 corretivo: resposta fixada por cenário, explicação com o pilar em português, pictogramas do catálogo e data própria", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { pictogramNames } = await import("../frontend/aws-visual-pictograms.js");
+  const practice = decisionScenarios["well-architected"];
+  const { pillars } = conceptVisuals["well-architected"];
+  // F2: a resposta de cada cenário, pelo id. Trocar as respostas de dois cenários mantém o conjunto, mas não passa aqui.
+  assert.deepEqual(Object.fromEntries(practice.items.map(({ id, answer }) => [id, answer])), {
+    "publicacao-manual": "operational", "acesso-aos-dados": "security", "servidor-unico": "reliability",
+    "videos-lentos": "performance", "fatura-crescente": "cost", "meta-ambiental": "sustainability",
+  });
+  // F1: o retorno diz "A resposta é Reliability." em inglês; a explicação começa pelo nome do mesmo pilar em português.
+  const portuguese = Object.fromEntries(pillars.map(({ name, english }) => [english, name]));
+  for (const { id, answer, explanation } of practice.items)
+    assert.ok(explanation.startsWith(`${portuguese[practice.labels[answer]]}: `), `${id}: ${explanation}`);
+  // F3: um nome inexistente gera um SVG vazio, sem erro. Cada pilar precisa de um desenho do catálogo de pictogramas.
+  for (const { id, pictogram: name } of pillars) assert.ok(pictogramNames.includes(name), `${id}: ${name}`);
+  // F6: a data da conferência das referências do item, no lugar da data geral do guia.
+  const topic = fundamentals.find(({ id }) => id === "well-architected");
+  assert.equal(topic.reviewedAt, "2026-12-15");
+  assert.match(fundamentalsPage(certification, "well-architected", { query: "", domain: "" }),
+    /Revisado em <time datetime="2026-12-15">15\/12\/2026<\/time>/);
+});
+
+// #96 corretivo do anúncio (FAIL do Orca no primeiro retorno). Asserções novas, acrescentadas ao fim do arquivo.
+const announcementTag = '<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>';
+
+test("#96 anúncio: nos quatro Fundamentos, cada cenário já carrega uma região de anúncio vazia, e a caixa visível deixa de ser região viva", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  assert.deepEqual(Object.keys(decisionScenarios).sort(), ["classes-do-s3", "criptografia", "estrategias-de-migracao", "integracao-e-eventos", "well-architected"]);
+  for (const [topicId, practice] of Object.entries(decisionScenarios)) {
+    const page = fundamentalsPage(certification, topicId, { query: "", domain: "" });
+    for (const item of practice.items) {
+      // Ordem dentro do cenário: botão, região de anúncio vazia e caixa visível, que mantém o papel status.
+      const block = new RegExp(`data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button>\\s*${announcementTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+        + `\\s*<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div>`);
+      assert.match(page, block, `${topicId}/${item.id}`);
+    }
+    // Na lista de cenários, uma só região viva por cenário: a de anúncio. Nenhuma é assertiva.
+    const start = page.indexOf('<ol class="aws-decisions">');
+    const list = page.slice(start, page.indexOf("</ol>", start));
+    assert.equal(list.split(announcementTag).length - 1, practice.items.length, topicId);
+    assert.equal((list.match(/aria-live="polite"/g) ?? []).length, practice.items.length, topicId);
+    assert.equal((list.match(/role="status" aria-live="off"/g) ?? []).length, practice.items.length, topicId);
+    assert.equal((list.match(/role="status"/g) ?? []).length, practice.items.length, topicId);
+    assert.doesNotMatch(list, /aria-live="assertive"|role="alert"/, topicId);
+  }
+});
+
+// Região falsa: textContent decodifica o HTML como o navegador faria nos casos usados aqui.
+function fakeRegion() {
+  let html = "";
+  const decode = (value) => value.replace(/<[^>]+>/g, "").replaceAll("&nbsp;", "\u00a0").replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  return {
+    get innerHTML() { return html; },
+    set innerHTML(value) { html = value; },
+    get textContent() { return decode(html); },
+    set textContent(value) { html = value; },
+  };
+}
+function fakeScenario() {
+  const feedback = { dataset: {}, innerHTML: "", replaceChildren() { this.innerHTML = ""; } };
+  const region = fakeRegion();
+  const state = { checked: undefined, listeners: [] };
+  const container = {
+    querySelector: (selector) => ({ ".aws-decision-feedback": feedback, "[data-aws-decision-announce]": region })[selector]
+      ?? (selector === "input[type=radio]:checked" && state.checked ? { value: state.checked } : null),
+    addEventListener: (type, listener) => state.listeners.push([type, listener]),
+  };
+  return { feedback, region, state, container };
+}
+
+test("#96 anúncio: checkDecision escreve só o veredito, uma mensagem por verificação, e a caixa visível continua igual", async () => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { checkDecision } = await import("../frontend/pages/aws-fundamentals.js");
+  const expectations = {
+    "well-architected": "Escolha um pilar antes de verificar.",
+    "estrategias-de-migracao": "Escolha uma estratégia antes de verificar.",
+    criptografia: "Escolha uma opção antes de verificar.",
+    "classes-do-s3": "Escolha uma classe antes de verificar.",
+  };
+  for (const [topicId, empty] of Object.entries(expectations)) {
+    const practice = decisionScenarios[topicId];
+    for (const item of practice.items) {
+      const { feedback, region, state, container } = fakeScenario();
+      const check = () => checkDecision({ dataset: { awsDecisionCheck: `${topicId}/${item.id}` }, closest: () => container });
+      const label = practice.labels[item.answer];
+      const where = `${topicId}/${item.id}`;
+      // Sem escolha: o mesmo pedido na caixa e no anúncio.
+      check();
+      assert.equal(region.textContent, empty, where);
+      assert.equal(feedback.innerHTML, `<p>${empty}</p>`, where);
+      // Primeiro erro: o anúncio traz só o veredito e a resposta. As justificativas ficam na caixa visível.
+      state.checked = item.options.find((option) => option !== item.answer);
+      check();
+      assert.equal(region.textContent, `Ainda não. A resposta é ${label}.`, where);
+      assert.ok(region.innerHTML.includes(`<span lang="en">${label.replaceAll("&", "&amp;")}</span>`), where);
+      assert.ok(feedback.innerHTML.startsWith("<p><strong>Ainda não.</strong> A resposta é "), where);
+      assert.ok(feedback.innerHTML.includes("Sua escolha, "), where);
+      for (const text of [item.explanation, ...Object.values(item.others)]) {
+        assert.ok(!region.textContent.includes(text), `${where}: justificativa no anúncio`);
+        assert.ok(feedback.innerHTML.includes(text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")), `${where}: justificativa fora da caixa`);
+      }
+      // A mesma verificação de novo muda o texto (espaço sem quebra alternado), para gerar uma nova mensagem.
+      const first = region.textContent;
+      check();
+      assert.notEqual(region.textContent, first, where);
+      assert.equal(region.textContent.trimEnd(), first, where);
+      check();
+      assert.equal(region.textContent, first, where);
+      // Acerto posterior.
+      state.checked = item.answer;
+      check();
+      assert.equal(region.textContent, `Correto. A resposta é ${label}.`, where);
+      assert.ok(feedback.innerHTML.startsWith("<p><strong>Correto.</strong> A resposta é "), where);
+      // Nas classes do S3, mudar a escolha limpa a caixa e o anúncio. Nos outros, não há limpeza.
+      const changes = state.listeners.filter(([type]) => type === "change");
+      assert.equal(changes.length, topicId === "classes-do-s3" ? 1 : 0, where);
+      for (const [, listener] of changes) listener();
+      if (topicId === "classes-do-s3") {
+        assert.equal(region.textContent, "", where);
+        assert.equal(feedback.innerHTML, "", where);
+        assert.equal(feedback.dataset.result, undefined, where);
+      }
+    }
+  }
 });

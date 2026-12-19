@@ -282,7 +282,7 @@ const questions = [
       explanation: "O Ground Station é voltado à comunicação com satélites e à transferência dos dados recebidos.", references: [refs["aws-ground-station-overview"]] },
     { id: "D", key: "aws-quick-sight", text: "AWS Quick Sight",
       explanation: "O Quick Sight oferece análise visual e painéis de inteligência de negócios.", references: [refs["business-intelligence-with-aws-quick-sight"]] },
-  ], "https://docs.aws.amazon.com/devicefarm/latest/developerguide/welcome.html", "O AWS Device Farm permite selecionar aparelhos de teste e executar testes simultâneos de acordo com a capacidade disponível. O serviço centraliza os resultados das execuções."),
+  ], "https://docs.aws.amazon.com/devicefarm/latest/developerguide/welcome.html", "O AWS Device Farm permite selecionar aparelhos de teste e executar testes simultâneos de acordo com a capacidade disponível. O serviço centraliza os resultados das execuções. O guia do CLF-C02 lista o AWS Device Farm fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["Testes móveis","AWS Device Farm","Dispositivos físicos"] },
   { ...q(6, "3.5", "Um jogo usa um protocolo próprio sobre UDP e tem endpoints em várias Regiões. Os clientes precisam de IPs estáticos anycast como ponto de entrada e de encaminhamento pela rede global da AWS até um endpoint regional saudável. Qual serviço atende aos requisitos?", "B", [
     { id: "A", key: "amazon-elasticache", text: "Amazon ElastiCache",
@@ -372,7 +372,7 @@ const questions = [
       explanation: "O Kinesis Data Streams recebe e disponibiliza fluxos de registros para aplicações consumidoras.", references: [refs["amazon-kinesis-data-streams-overview"]] },
     { id: "D", key: "aws-codedeploy", text: "AWS CodeDeploy",
       explanation: "A implantação para EC2 aceita a revisão no GitHub e envia os arquivos às instâncias do grupo de implantação conforme o AppSpec.", references: [refs["codedeploy-revision-repository-types"], refs["aws-codedeploy-overview"]] },
-  ], "https://docs.aws.amazon.com/codedeploy/latest/userguide/application-revisions-repository-type.html", "O AWS CodeDeploy aceita revisões de repositórios GitHub na plataforma EC2/On-Premises. O grupo de implantação identifica os destinos que recebem a revisão."),
+  ], "https://docs.aws.amazon.com/codedeploy/latest/userguide/application-revisions-repository-type.html", "O AWS CodeDeploy aceita revisões de repositórios GitHub na plataforma EC2/On-Premises. O grupo de implantação identifica os destinos que recebem a revisão. O guia do CLF-C02 lista o AWS CodeDeploy fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["AWS CodeDeploy","Revisão de aplicação","Grupo de implantação"] },
   { ...q(14, "1.1", "Uma equipe compara serviços gerenciados, como Amazon RDS, Amazon ElastiCache e Amazon OpenSearch Service, com a execução do software em servidores autogerenciados. Qual vantagem operacional pode motivar a adoção dos serviços gerenciados?", "C", [
     { id: "A", key: "performance-that-always-exceeds-a-self-managed-server", text: "Desempenho sempre superior ao de um servidor autogerenciado.",
@@ -879,7 +879,7 @@ const questions = [
       explanation: "O Signer ajuda a assinar código para verificar autenticidade e integridade de artefatos.", references: [refs["aws-signer-overview"]] },
     { id: "D", key: "aws-partner-network-software-path", text: "Trilha de Software do AWS Partner Network",
       explanation: "A trilha é voltada a organizações que desenvolvem software que executa na AWS ou se integra a ela.", references: [refs["aws-partner-network-paths"]] },
-  ], "https://docs.aws.amazon.com/managedservices/latest/userguide/what-is-ams.html", "O AMS complementa a equipe do cliente com capacidades operacionais sobre os ambientes cobertos. O escopo do serviço define as atividades assumidas pela AWS."),
+  ], "https://docs.aws.amazon.com/managedservices/latest/userguide/what-is-ams.html", "O AMS complementa a equipe do cliente com capacidades operacionais sobre os ambientes cobertos. O escopo do serviço define as atividades assumidas pela AWS. O guia do CLF-C02 lista o Amazon Managed Services (AMS) fora do escopo do exame, então este item serve como prática complementar."),
     concepts: ["AWS Managed Services","Operação da infraestrutura","Rede de parceiros"] },
   { ...q(59, "2.2", "Uma equipe quer centralizar registros operacionais no Amazon CloudWatch Logs. Quais duas ações pode realizar diretamente usando esse recurso? Selecione duas opções.", "CD", [
     { id: "A", key: "configure-metric-alarm-actions-that-reboot-ec2-instances", text: "Configurar ações de alarmes de métricas que reiniciam instâncias EC2.",

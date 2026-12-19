@@ -395,13 +395,13 @@ const questions = [
   ], "https://aws.amazon.com/pt/architecture/well-architected/", "Os seis pilares são Excelência operacional, Segurança, Confiabilidade, Eficiência de desempenho, Otimização de custos e Sustentabilidade."), sourcePoints: 15 },
   { ...q(31, "3.8", "Qual serviço da AWS permite que aplicações distribuídas publiquem notificações para assinantes por SMS e por e-mail?", "A", [
     { id: "A", key: "amazon-simple-notification-service-amazon-sns", text: "Amazon Simple Notification Service (Amazon SNS)",
-      explanation: "O SNS entrega notificações a destinatários por vários protocolos, incluindo e-mail e SMS, conforme a configuração dos destinatários.", references: [refs["notificacoes-para-usuarios-com-amazon-sns"]] },
+      explanation: "A aplicação publica a notificação em um tópico Standard do SNS. O tópico encaminha notificações aos destinos conforme a configuração de cada assinatura, por protocolos como e-mail ou SMS.", references: [refs["notificacoes-para-usuarios-com-amazon-sns"]] },
     { id: "B", key: "amazon-simple-email-service-amazon-ses", text: "Amazon Simple Email Service (Amazon SES)",
       explanation: "O SES é voltado ao envio e ao recebimento de e-mails. Para distribuir notificações tanto por SMS quanto por e-mail, use o SNS.", references: [refs.ses, refs["notificacoes-para-usuarios-com-amazon-sns"]] },
     { id: "C", key: "alarmes-do-amazon-cloudwatch", text: "Alarmes do Amazon CloudWatch",
       explanation: "Os alarmes avaliam métricas ou o estado de outros alarmes e podem acionar o SNS. A publicação de notificações da aplicação para assinantes é função do SNS.", references: [refs.cloudwatch, refs["notificacoes-para-usuarios-com-amazon-sns"]] },
     { id: "D", key: "amazon-simple-queue-service-amazon-sqs", text: "Amazon Simple Queue Service (Amazon SQS)",
-      explanation: "O SQS armazena mensagens em filas para processamento por consumidores, que as recuperam da fila.", references: [refs.sqs] },
+      explanation: "O SQS retém mensagens na fila para os consumidores buscarem e processarem no próprio ritmo. A entrega por e-mail ou SMS a assinantes é o papel do tópico do SNS neste cenário.", references: [refs.sqs] },
   ], "https://docs.aws.amazon.com/pt_br/sns/latest/dg/sns-user-notifications.html", "O Amazon SNS distribui mensagens publicadas por aplicações e permite assinaturas por SMS e e-mail em tópicos padrão."), sourcePoints: 15 },
   { ...q(32, "2.3", "Um usuário precisa assinar solicitações programáticas a recursos da AWS por meio da AWS CLI ou das APIs da AWS. Qual tipo de credencial é usado para essa autenticação?", "B", [
     { id: "A", key: "amazon-inspector", text: "Amazon Inspector",
@@ -671,7 +671,7 @@ const questions = [
   ], "https://aws.amazon.com/pt/ec2/spot/", "Instâncias Spot aproveitam capacidade ociosa do EC2 a preços reduzidos. A tolerância a interrupções permite escolher essa opção para o ambiente de testes."), sourcePoints: 15 },
   { ...q(58, "2.4", "Qual serviço da AWS ajuda a descobrir dados confidenciais armazenados em buckets do Amazon S3 e fornece alertas para orientar sua proteção?", "A", [
     { id: "A", key: "amazon-macie", text: "Amazon Macie",
-      explanation: "O Macie inspeciona o conteúdo de objetos do S3 e sinaliza dados sensíveis, como informações de identificação pessoal.", references: [refs.macie] },
+      explanation: "Quando identifica dados sensíveis, como informações pessoais, em um objeto compatível do S3, o Macie gera uma descoberta. O Amazon EventBridge pode encaminhar o evento da descoberta a um tópico do Amazon SNS para avisar a equipe.", references: [refs.macie] },
     { id: "B", key: "amazon-detective", text: "Amazon Detective",
       explanation: "O Detective organiza dados de eventos e descobertas para investigar incidentes de segurança.", references: [refs["investigacao-com-amazon-detective"]] },
     { id: "C", key: "amazon-guardduty", text: "Amazon GuardDuty",
