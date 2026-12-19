@@ -17,7 +17,7 @@ const {
 } = await import("../frontend/aws-animations-schema.js");
 const { createAnimationMachine } = await import("../frontend/aws-animations-machine.js");
 const { activeTimelineCount, createTimelineController, disposeAllTimelines } = await import("../frontend/aws-animations-timeline.js");
-const { pointAlongPolyline, renderPacketsMarkup, renderWorkbenchShell } = await import("../frontend/aws-animations-renderer.js");
+const { pointAlongPolyline, renderPacketsMarkup, renderPredictionResult, renderWorkbenchShell } = await import("../frontend/aws-animations-renderer.js");
 const {
   animationsForReference,
   hasInteractiveAnimations,
@@ -102,6 +102,60 @@ test("validador rejeita modelos incompletos, referências não oficiais e topolo
     }),
     /fora da área segura/,
   );
+});
+
+test("a previsão é opcional e rejeita perguntas ambíguas e roteiros fora da sequência", () => {
+  const model = route53DnsFailoverAnimation;
+  const { prediction, ...without } = model;
+  assert.equal(validateExperienceModel(without), without);
+  const invalid = [
+    { sequenceId: "desconhecida" }, { stepId: "inexistente" }, { question: " " },
+    { options: ["só"] }, { options: ["A", "B", "C", "D"] }, { options: ["A", " A"] },
+    { correct: -1 }, { correct: prediction.options.length }, { correct: 0.5 }, { explanation: "" },
+    { events: [] }, { events: ["reset-scenario"] }, { events: ["query-failover"] },
+    { observed: {} }, { observed: { semRegistro: true } }, { observed: { mode: 1 } },
+    { variation: { ...prediction.variation, correct: 9 } },
+    { variation: { ...prediction.variation, stepId: prediction.stepId } },
+  ];
+  for (const change of invalid) {
+    assert.throws(() => validateExperienceModel({ ...model, prediction: { ...prediction, ...change } }),
+      /prediction|previsão|variação/, JSON.stringify(change));
+  }
+});
+
+test("as duas previsões em cada experiência dependem do estado real, inclusive sem movimento", () => {
+  for (const model of ALL_MODELS) {
+    const { prediction } = model;
+    for (const viewMode of ["interactive", "static"]) {
+      for (const reducedMotion of [false, true]) {
+        const machine = createAnimationMachine(model, { viewMode, reducedMotion });
+        const start = machine.getSnapshot();
+        assert.equal(start.sequenceId, prediction.sequenceId);
+        if (prediction.stepId) machine.goToStep(start.sequence.steps.findIndex((s) => s.id === prediction.stepId));
+        for (const round of [prediction, prediction.variation]) {
+          for (const id of round.events) {
+            assert.equal(machine.dispatch(id).validationError, null, `${model.id}: ${id}`);
+          }
+          const result = machine.getSnapshot();
+          assert.equal(result.playing, false);
+          assert.equal(result.viewMode, viewMode);
+          for (const [key, value] of Object.entries(round.observed)) {
+            assert.equal(result.params[key], value, `${model.id}: ${key}`);
+          }
+          for (const choice of round.options.keys()) {
+            const html = renderPredictionResult(round, choice, result);
+            assert.match(html, /data-prediction-result/);
+            assert.ok(html.includes(round.explanation));
+            assert.equal(html.includes("Você previu o resultado"), choice === round.correct);
+          }
+          const unexpected = renderPredictionResult(round, round.correct, { ...result, params: {} });
+          assert.match(unexpected, /data-prediction-error/);
+          assert.ok(!unexpected.includes(round.explanation));
+        }
+        assert.deepEqual(machine.restart().params, start.params);
+      }
+    }
+  }
 });
 
 test("renderização SVG emite ícones oficiais com variantes Dark, sem placas artificiais, sem scripts e com equivalente estático", () => {
