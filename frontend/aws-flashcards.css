@@ -237,21 +237,34 @@
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
 }
 @container flash-session (max-width: 20rem) {
-  .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
+  /* #119: a regra de três colunas (:is(.flashcard-ratings > div, .flashcards-summary), especificidade 0,1,1) vencia esta,
+     e a 320 e 390 px com texto a 200% «Não lembrei» e «Lembrei» partiam no meio. */
+  .flash-session .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
 }
 .flashcards-notice {
   padding: var(--space-2) var(--space-3);
   border-inline-start: 2px solid var(--color-action);
   background: var(--color-surface);
 }
-.flashcards-agenda {
+.flashcards-agenda,
+.flashcards-forecast {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3);
   border-inline-start: 3px solid var(--color-action);
   background: var(--color-bg);
 }
-.flashcards-agenda h2 { font-size: var(--type-h3); }
+.flashcards-agenda h2,
+.flashcards-forecast h2 { font-size: var(--type-h3); }
+.flashcards-forecast-days { margin: 0; padding-inline-start: var(--space-3); }
+.flashcards-forecast-empty { color: var(--color-text-muted); }
+/* #119 (P2-271-1): a 320 px com texto a 200%, a agenda e a previsão cedem o preenchimento lateral ao texto, como a
+   superfície do cartão; cada dia cabe em duas linhas em vez de três, e o marcador da lista não encosta na borda.
+   Fica depois da regra base para prevalecer. */
+@container flash-session (max-width: max(320px, 20rem)) {
+  :is(.flashcards-agenda, .flashcards-forecast) { padding-inline: var(--space-2) var(--space-1); }
+  .flashcards-forecast-days { padding-inline-start: var(--space-2); }
+}
 .flashcards-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .flashcards-actions [aria-pressed="true"] { border-color: var(--color-action); }
 /* Modo foco (#116): progresso compacto e a pergunta mais perto do alto da tela, também a 320 px com texto a 200%.
