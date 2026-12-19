@@ -235,7 +235,7 @@ export const conceptVisuals = {
   "identidades-e-permissoes": {
     type: "policyTypes",
     title: "Tipos de política e onde se associam",
-    description: "Cada política fica associada a uma identidade ou a um recurso. A role tem as duas: a política de confiança, baseada em recurso, e as políticas de permissões, baseadas em identidade.",
+    description: "Neste quadro, as políticas que concedem permissões ficam associadas a uma identidade ou a um recurso. A role tem as duas: a política de confiança, baseada em recurso, e as políticas de permissões, baseadas em identidade.",
     groups: [
       {
         id: "identidade", title: "Políticas baseadas em identidade", english: "Identity-based policies",
@@ -259,19 +259,19 @@ export const conceptVisuals = {
         id: "recurso", title: "Políticas baseadas em recurso", english: "Resource-based policies",
         focus: "Associadas a um recurso. Dizem quais entidades principais podem fazer quais ações nele.",
         cards: [
-          { id: "do-recurso", name: "Política do recurso, como a de bucket do Amazon S3", english: "Bucket policy", pictogram: "folder",
+          { id: "do-recurso", name: "Política do recurso, como a de bucket do Amazon S3", english: "Resource-based policy (bucket policy)", pictogram: "folder",
             where: "Ao próprio recurso, como um bucket do Amazon S3, uma fila do Amazon SQS ou uma chave do AWS KMS.",
             who: "O cliente. É sempre em linha: não existe política baseada em recurso gerenciada.",
             purpose: "Dizer quais entidades principais (principals) podem fazer quais ações no recurso. Um grupo IAM não pode ser a entidade principal." },
           { id: "confianca", name: "Política de confiança da role", english: "Trust policy", pictogram: "lock",
-            where: "À role. A role é uma identidade e também um recurso, por isso tem os dois tipos de política.",
-            who: "O cliente. É obrigatória, e cada role tem uma só.",
-            purpose: "Definir quais entidades principais podem assumir a role: usuários, roles, contas ou serviços, como o Amazon EC2. O que a sessão faz depois vem das políticas de permissões da role, baseadas em identidade." },
+            where: "À role. A política de confiança, baseada em recurso, fica anexada à role. As políticas de permissões, baseadas em identidade, também se associam a ela, por isso a role tem os dois tipos.",
+            who: "O cliente. A política de confiança é obrigatória.",
+            purpose: "Definir quais entidades principais podem assumir a role: usuários, roles, contas, identidades federadas ou serviços, como o Amazon EC2. O que a sessão faz depois vem das políticas de permissões da role, baseadas em identidade." },
         ],
       },
     ],
     pairs: [
-      ["Baseada em identidade × baseada em recurso", "A primeira fica na identidade e diz o que ela pode fazer. A segunda fica no recurso e diz quem pode usá-lo. Um Deny aplicável em qualquer uma das duas prevalece. A política de confiança da role e a política de chave do AWS KMS (AWS Key Management Service) são exceções à regra do Allow, não à do Deny: elas próprias precisam permitir explicitamente a entidade principal. Para assumir uma role, um Allow só na política da identidade não basta. Quando um Allow numa das duas basta está no aprofundamento abaixo."],
+      ["Baseada em identidade × baseada em recurso", "A primeira fica na identidade e diz o que ela pode fazer. A segunda fica no recurso e diz quem pode usá-lo. Um Deny aplicável em qualquer uma das duas prevalece. Na mesma conta, para a maioria dos recursos, um Allow numa das duas já libera o acesso: essa é a regra do Allow. A política de confiança da role e a política de chave do AWS KMS (AWS Key Management Service) são exceções à regra do Allow, não à do Deny: elas próprias precisam permitir explicitamente a entidade principal. Para assumir uma role, um Allow só na política da identidade não basta. Os casos em que a regra muda estão em Quando um Allow basta, no aprofundamento abaixo."],
       ["Gerenciada pela AWS × gerenciada pelo cliente", "As duas podem ser associadas a várias identidades. A AWS mantém a primeira, e o cliente não a altera. O cliente cria e altera a segunda."],
       ["Gerenciada × em linha", "Uma política gerenciada pode ser associada a várias identidades. Uma política em linha pertence a uma só e é excluída com ela."],
       ["Política de confiança × política de permissões", "A de confiança, baseada em recurso, diz quem pode assumir a role. As de permissões, baseadas em identidade, dizem o que a sessão pode fazer."],

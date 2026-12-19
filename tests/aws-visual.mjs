@@ -907,9 +907,31 @@ test("#274 T-C10: a política gerenciada pela AWS não promete menor privilégio
 });
 
 test("#274 T-C11: sem menção ao usuário raiz, ou 'usuário raiz (root user)' na primeira ocorrência", () => {
-  const text = policyText(policyFigure());
-  const first = text.search(/usuário raiz|usuário-raiz|root user|\broot\b/i);
-  if (first >= 0) assert.ok(text.slice(first).startsWith("usuário raiz (root user)"), text.slice(first, first + 40));
+  const rootRule = (text) => {
+    const first = text.search(/usuário raiz|usuário-raiz|root user|\broot\b/i);
+    return first < 0 || text.slice(first).startsWith("usuário raiz (root user)");
+  };
+  // Controles positivos: a regra rejeita a primeira ocorrência sem o termo em inglês e aceita a forma correta.
+  assert.equal(rootRule("O usuário raiz pode tudo."), false);
+  assert.equal(rootRule("O root user pode tudo."), false);
+  assert.equal(rootRule("O usuário raiz (root user) pode tudo."), true);
+  assert.equal(rootRule("Sem menção."), true);
+  assert.equal(rootRule(policyText(policyFigure())), true);
+});
+
+test("#274 P3: a regra do Allow é enunciada antes da exceção, sem generalizar os tipos e sem unicidade não sustentada", () => {
+  const html = policyFigure();
+  const text = policyText(html);
+  const pair = html.match(/<dt>Baseada em identidade × baseada em recurso<\/dt><dd>([^<]*)<\/dd>/)[1];
+  const rule = pair.indexOf("essa é a regra do Allow");
+  assert.ok(rule > 0 && rule < pair.indexOf("exceções à regra do Allow"), "a regra vem antes da exceção");
+  assert.match(text, /Neste quadro, as políticas que concedem permissões ficam associadas a uma identidade ou a um recurso\./);
+  assert.doesNotMatch(text, /Cada política fica associada/);
+  // A documentação oficial diz que a política de confiança é obrigatória, mas não que cada role tem só uma.
+  assert.doesNotMatch(text, /cada role tem uma só|uma só política de confiança/);
+  assert.doesNotMatch(text, /A role é uma identidade e também um recurso/);
+  assert.ok(html.includes('lang="en">Resource-based policy (bucket policy)</span>'));
+  assert.match(text, /usuários, roles, contas, identidades federadas ou serviços/);
 });
 
 test("#274 T-A7: títulos em ordem h3 > h4, nomes acessíveis, alvos de toque de 44 px e sem animação", () => {
