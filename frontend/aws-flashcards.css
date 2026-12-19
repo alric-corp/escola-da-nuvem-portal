@@ -148,7 +148,13 @@
 .flashcard-surface h2 {
   max-inline-size: 36ch;
   margin: 0;
-  font-size: clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem);
+  /* #118: em tela estreita a pergunta e o título da resposta (abaixo) usam o menor entre o valor de sempre e uma reta
+     a + b·rem + c·vw, com a, b e c não negativos. Cada termo cresce com o tamanho de texto (rem), então o tamanho cresce a
+     cada passo da preferência de texto, sem patamar. No zoom do navegador o rem fica fixo e a vw encolhe, mas o tamanho
+     visual (tamanho × zoom) é b·16·zoom + c·largura da janela, que também só cresce. Não há teto em cqi nem em px
+     (um teto proporcional à largura do contêiner, que perde a margem fixa, diminuía o texto ao ampliar). Os termos
+     oficiais longos como "responsabilidade" cabem a 320 px com texto a 200% porque a reta chega a 32,6 px e não a 40 px. */
+  font-size: min(clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem), calc(0.7rem + 3.2vw));
   line-height: 1.35;
 }
 .flashcard-topic, .flashcard-answer-label {
@@ -191,7 +197,7 @@
   max-inline-size: 64ch;
   line-height: var(--leading-reading);
 }
-.flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+.flashcard-answer h3 { font-size: min(var(--type-h2), calc(0.66rem + 3.3vw)); margin: 0; } /* reta crescente, como na pergunta (#118) */
 /* Decisão do Owner (#118): só "Sustentabilidade" pode ser hifenizada, e só na apresentação (o texto não ganha
    caracteres). A marcação envolve apenas esse termo, então nomes de serviços ficam inteiros em qualquer navegador.
    shortcut: lista fixa em aws-flashcards.js (hyphenatedTitles); ampliar só com nova decisão do Owner. */
