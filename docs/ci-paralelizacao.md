@@ -33,7 +33,7 @@ em `FULL_CI` se a opção não existir, a saída for incoerente (por exemplo `jo
 Impacto desconhecido, autenticação, CI/CD, dependências, contrato da API e o próprio classificador dão `FULL_CI`. A tabela modo →
 jobs exigidos (`required_jobs`) fica só em `.github/scripts/ci_frontend_contract.py`; o agregador, o gate e os testes a importam.
 Em "autenticação" entram os arquivos que **aplicam** acesso, por arquivo inteiro: `backend/portal.py`, `backend/learning.py`,
-`backend/learning_prescriptions.py`, `backend/automatic_reminders.py`, `frontend/api.js` (transporte autenticado), o authorizer, as políticas IAM e as de bucket em
+`backend/learning_prescriptions.py`, `backend/automatic_reminders.py`, `frontend/api.js` (transporte autenticado), `frontend/app.js` (shell: vínculo entre identidade e sincronização, troca de conta, callback e expiração), o authorizer, as políticas IAM e as de bucket em
 `infra/terraform/` e `infra/terraform-learning/` (lista no domínio `auth` do mapa; `AuthorizationIsFullCiTests` varre o código
 atrás de arquivo novo com marcador de acesso fora do mapa).
 Nenhum job foi criado: mudaram só as condições `if` das suítes. Os quatro checks obrigatórios continuam reportando em todos os
