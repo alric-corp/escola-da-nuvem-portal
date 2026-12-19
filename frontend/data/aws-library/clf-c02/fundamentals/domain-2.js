@@ -98,10 +98,11 @@ export const domain2Topics = [
     english: "Credentials, Federation and Multi-Factor Authentication",
     summary: "Escolha métodos de entrada e acesso programático para pessoas, aplicações e tarefas privilegiadas.",
     tasks: ["2.3"],
+    reviewedAt: "2026-12-19",
     explanation: [
       "A federação permite que a AWS confie no provedor de identidade da organização. O IAM Identity Center centraliza o acesso da força de trabalho a contas e aplicações. Com um conjunto de permissões atribuído, a pessoa pode iniciar uma sessão temporária na conta autorizada. O Amazon Cognito atende a identidades de usuários de aplicações.",
       "No acesso programático, a CLI e os SDKs usam credenciais para assinar solicitações. Uma sessão fornecida pelo AWS STS usa ID da chave, chave secreta e token de sessão com expiração. A chave de longa duração de um usuário IAM continua válida até ser desativada ou excluída. Prefira roles para aplicações e credenciais temporárias para pessoas.",
-      "Em contas autônomas, tarefas como alterar o e-mail do root ou fechar a conta exigem acesso root. Algumas ações de contas-membro podem ser gerenciadas centralmente pelo AWS Organizations. Proteja o root com MFA e reserve seu uso às tarefas que o exigem. Onde houver usuários IAM com senha, a política de senha da conta estabelece requisitos para essas senhas."
+      "Em contas autônomas, tarefas como alterar o e-mail do usuário raiz (root user) ou fechar a conta exigem entrar como usuário raiz. Algumas ações de contas-membro podem ser gerenciadas centralmente pelo AWS Organizations. Proteja o usuário raiz com MFA e reserve seu uso às tarefas que o exigem. Onde houver usuários IAM com senha, a política de senha da conta estabelece requisitos para essas senhas."
     ],
     how: [
       "Para a equipe, associe a identidade corporativa a permissões específicas via IAM Identity Center.",
@@ -124,10 +125,10 @@ export const domain2Topics = [
       "MFA combina fatores para reforçar a autenticação. Permissões e limites da sessão continuam sendo definidos por políticas.",
       "AWS STS fornece credenciais para ações em recursos AWS. Secrets Manager e Parameter Store armazenam valores usados por aplicações, com recursos de gestão diferentes."
     ],
-    keywords: ["root", "MFA", "AWS STS", "AssumeRole", "session token", "access key", "AWS SSO", "IAM Identity Center", "SAML", "OIDC", "single sign-on"],
+    keywords: ["root", "root user", "usuário raiz", "MFA", "AWS STS", "AssumeRole", "session token", "access key", "AWS SSO", "IAM Identity Center", "SAML", "OIDC", "single sign-on"],
     pitfalls: [
       "Proteja separadamente a chave de acesso usada para assinar solicitações e a senha usada para entrar no console.",
-      "Criar chaves de acesso para a conta root amplia a exposição. As tarefas de rotina podem ser delegadas a identidades com acesso restrito.",
+      "Criar chaves de acesso para o usuário raiz da conta amplia a exposição. As tarefas de rotina podem ser delegadas a identidades com acesso restrito.",
       "Federação resolve a origem e a entrada da identidade. As políticas continuam determinando o que fica permitido."
     ],
     services: ["iam", "iam-identity-center", "cognito", "organizations", "secrets-manager", "systems-manager", "cli"],
@@ -248,7 +249,7 @@ export const domain2Topics = [
     explanation: [
       "O AWS CloudTrail registra eventos de atividade na conta, incluindo chamadas de API. Para eventos de gerenciamento dos últimos 90 dias, consulte o histórico de eventos na Região relevante. Para guardar eventos além desse prazo, crie uma trilha, que entrega os eventos a um bucket do S3. O CloudTrail Lake não aceita novos clientes desde 31/05/2026, e quem já o usa continua com o serviço. Operações sobre os dados, como ler um objeto do S3, só são registradas quando você habilita eventos de dados, e o histórico de eventos não os mostra.",
       "O AWS Config registra estados e mudanças de configuração dos recursos cobertos e pode avaliá-los contra regras. O CloudWatch acompanha métricas, alarmes e logs operacionais, como erros registrados por uma função Lambda.",
-      "Relatórios de acesso ajudam a revisar permissões. O relatório de credenciais do IAM mostra o estado das credenciais do root e dos usuários IAM. Informações de último acesso ajudam a investigar permissões sem uso recente."
+      "Relatórios de acesso ajudam a revisar permissões. O relatório de credenciais do IAM mostra o estado das credenciais do usuário raiz da conta e dos usuários IAM. Informações de último acesso ajudam a investigar permissões sem uso recente."
     ],
     how: [
       "Defina se precisa de autoria de uma ação, histórico de configuração, sinal operacional ou relatório de acesso.",
@@ -265,7 +266,7 @@ export const domain2Topics = [
         ["Quem modificou o recurso?", "AWS CloudTrail", "Evento com a ação e a identidade"],
         ["Qual era a configuração antes da mudança?", "AWS Config", "Histórico de configuração e avaliação de regra"],
         ["Quando o serviço começou a falhar?", "Amazon CloudWatch", "Logs, métricas e sinais de alarme"],
-        ["Quais usuários IAM têm chaves ativas ou MFA?", "Relatório de credenciais do IAM", "Estado das credenciais do root e dos usuários IAM"]
+        ["Quais usuários IAM têm chaves ativas ou MFA?", "Relatório de credenciais do IAM", "Estado das credenciais do usuário raiz da conta e dos usuários IAM"]
       ]
     },
     comparisons: [
