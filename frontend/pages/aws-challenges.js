@@ -1,12 +1,13 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
 import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
+import { challengeOptionName, challengeOptionService, challengeReuseNote } from "../aws-challenges.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
 import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
 import { challengeDefinitions } from "../data/aws-challenges/registry.js";
 import { demo, e } from "../ui.js";
-import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs } from "./aws-library.js";
+import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs, serviceTitle } from "./aws-library.js";
 
 const definitions = challengeDefinitions;
 const mounted = new WeakMap();
@@ -24,7 +25,13 @@ function progressStore(me) {
 }
 
 const tile = (item, size) => awsIconTile(...item.icon, { size, eager: true });
-const optionVisual = (item) => `${tile(item, 34)}<span>${e(item.name)}</span>`;
+// Peça da paleta, peça posicionada, prévia do arrasto e retorno usam a marcação da ficha da Biblioteca (#103): nome curto e
+// expansão em inglês com lang="en".
+const optionLabel = (item) => {
+  const service = challengeOptionService(item);
+  return service?.fullName ? serviceTitle(service) : e(item.name);
+};
+const optionVisual = (item) => `${tile(item, 34)}<span>${optionLabel(item)}</span>`;
 
 const countLabel = (count) => `${count} ${count === 1 ? "desafio" : "desafios"}`;
 
@@ -99,7 +106,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? `<p>${e(definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.")}</p>` : ""}
+      ${!scenarioRequirements ? `<p>${e(challengeReuseNote(definition))}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>
@@ -169,10 +176,14 @@ function workspace(definition, hintsVisible) {
     <p class="aws-challenge-workspace-guide">Arraste uma peça até a posição ou selecione primeiro a peça, depois a posição. Para mover ou trocar, selecione a peça já posicionada e o destino. Use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
-      <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette">
+      <p class="aws-challenge-palette-rule" id="aws-challenge-palette-rule">${challengeReuseNote(definition) === null ?
+        "Cada peça ocupa uma posição. Ela sai da paleta ao ser posicionada e volta quando deixa a posição." :
+        "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada."}</p>
+      <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette" aria-describedby="aws-challenge-palette-rule">
         ${palette.map((item) => `<button type="button" class="aws-challenge-option" id="aws-challenge-option-${e(item.id)}"
           data-challenge-option="${e(item.id)}" aria-pressed="false">${optionVisual(item)}</button>`).join("")}
       </div>
+      <p class="aws-challenge-palette-empty" data-challenge-palette-empty hidden>Todas as peças foram posicionadas.</p>
       <p class="aws-challenge-selected" data-challenge-selection hidden></p>
     </div>
     <div class="aws-challenge-canvas" data-layout="${e(layout.kind)}">
@@ -183,8 +194,8 @@ function workspace(definition, hintsVisible) {
       <summary>Responder por lista</summary>
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
         <span>${e(title)}</span><select id="aws-challenge-list-${e(id)}" data-challenge-list="${e(id)}">
-          <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(option.name)}</option>`).join("")}
-        </select></label>`).join("")}</div>
+          <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(challengeOptionName(option))}</option>`).join("")}
+        </select><small class="aws-challenge-list-choice" data-challenge-list-choice="${e(id)}" aria-hidden="true" hidden></small></label>`).join("")}</div>
     </details>
     <details class="aws-challenge-disclosure"${definition.legacy ? "" : ` data-challenge-hints${hintsVisible ? "" : " hidden"}`}>
       <summary>Ver dicas</summary>
@@ -219,7 +230,7 @@ function resultCard({ slot, option, ok, explanation, rows, validOptions }) {
       <p><strong>${ok ? "Atendido" : "Não atendido"}</strong> <span>${e(label)}</span></p>
       <p>${e(text)}</p>${detail ? `<p>${e(detail)}</p>` : ""}
     </li>`).join("")}</ul>
-    <p><strong>Opções que atendem aos requisitos</strong> ${e(validOptions.map(({ name }) => name).join(" ou "))}.</p>
+    <p><strong>Opções que atendem aos requisitos</strong> ${e(validOptions.map(challengeOptionName).join(" ou "))}.</p>
   </article>`;
 }
 

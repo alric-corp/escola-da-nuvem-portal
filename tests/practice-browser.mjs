@@ -6,12 +6,17 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
-import { practiceExams } from "../frontend/practice-content.js";
+import { practiceExams, practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, practiceResult, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 import { practiceExamPath, practiceModePath, practicePath } from "../frontend/practice-navigation.js";
 import { portalMenu } from "./fixtures/student-navigation.mjs";
 const require = createRequire(import.meta.url);
 const practiceQuestions = practiceExams[0].questions;
+const thirdIntermediateExam = practiceExams.find(({ id }) => id === "clf-c02-03-v1");
+const fourthIntermediateExam = practiceExams.find(({ id }) => id === "clf-c02-04-v1");
+const fifthIntermediateExam = practiceExams.find(({ id }) => id === "clf-c02-05-v1");
+const sixthIntermediateExam = practiceExams.find(({ id }) => id === "clf-c02-06-v1");
+const intermediateTitles = ["Simulado 1", "Simulado 2", "Simulado 3", "Simulado 4", "Simulado 5", "Simulado 6"];
 const easyExam = practiceExams.find(({ difficultyId }) => difficultyId === "easy");
 const secondEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-02-v1");
 const thirdEasyExam = practiceExams.find(({ id }) => id === "clf-c02-easy-03-v1");
@@ -308,7 +313,7 @@ test("V3 SIM-01–03: finalidades, nota oficial e estratégia de eliminação an
     const preparationText = await preparation.innerText();
     assert.match(preparationText, /preparação para o CLF-C02.*além do escopo principal/);
     assert.match(preparationText, /critérios editoriais do portal.*sem calibração oficial da AWS/);
-    assert.equal(await page.locator(".practice-cert-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
+    assert.equal(await page.locator(".practice-cert-totals").innerText(), "24 simulados · 1.560 questões cadastradas");
     assert.match(await guide.innerText(), /65 questões.*50 contam[\s\S]*outras 15.*possível uso futuro/);
     assert.match(await guide.innerText(), /todas as questões da tentativa[\s\S]*100 a 1\.000.*700/);
     assert.match(await guide.getByRole("link", { name: /guia oficial/ }).getAttribute("href"), /aws-certification\/latest\/cloud-practitioner-02/);
@@ -418,7 +423,8 @@ test("B6, B8 e B9: resultados completos separados, revisão por grupo e bancos o
   try {
     await page.getByRole("link", { name: "Revisar meus erros", exact: true }).click();
     await page.getByText(/Nenhum erro pendente/).waitFor();
-    const [exam, other] = practiceExams;
+    const banks = practiceExamsFor("clf-c02", "intermediate");
+    const [exam, ...others] = banks;
     const model = freshPractice(exam.id);
     const all = exam.questions.map(({ id }) => id);
     const now = Date.now() - 10_000;
@@ -434,10 +440,13 @@ test("B6, B8 e B9: resultados completos separados, revisão por grupo e bancos o
     model.current.answers = Object.fromEntries(subset.map(({ id, correct }) => [id, correct]));
     finishPractice(model, now + 3000);
     startPractice(model, { timeLimitMinutes: null }, now + 4000);
-    const another = freshPractice(other.id);
-    startPractice(another, { timeLimitMinutes: null }, now + 5000);
+    const occupied = others.map(({ id }) => {
+      const draft = freshPractice(id);
+      startPractice(draft, { timeLimitMinutes: null }, now + 5000);
+      return [practiceKey(email, id), draft];
+    });
     await page.evaluate((models) => models.forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value))),
-      [[practiceKey(email, exam.id), model], [practiceKey(email, other.id), another]]);
+      [[practiceKey(email, exam.id), model], ...occupied]);
     await page.reload();
     const group = page.locator(".practice-review-groups li");
     await group.getByRole("heading", { name: "Intermediário · Simulado 1" }).waitFor();
@@ -446,13 +455,13 @@ test("B6, B8 e B9: resultados completos separados, revisão por grupo e bancos o
     await group.getByRole("combobox", { name: "Questões para revisar" }).selectOption("20");
     assert.ok(await group.getByRole("button", { name: /Revisar 20 questões/ }).isDisabled());
     await page.getByRole("navigation", { name: "Caminho dos simulados" }).getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
-    assert.equal(await page.getByRole("region", { name: "Em andamento" }).getByRole("link").count(), 2);
+    assert.equal(await page.getByRole("region", { name: "Em andamento" }).getByRole("link").count(), banks.length);
     await page.getByRole("link", { name: "Treino rápido", exact: true }).click();
     await page.getByText(/Nenhum simulado livre neste nível/).waitFor();
     assert.ok(await page.getByRole("button", { name: "Iniciar treino", exact: true }).isDisabled());
     await page.getByText("Escolher banco", { exact: true }).click();
     const disabled = page.locator("#practice-shortcut-bank option:disabled");
-    assert.deepEqual(await disabled.evaluateAll((items) => items.map(({ value }) => value)), [exam.id, other.id]);
+    assert.deepEqual(await disabled.evaluateAll((items) => items.map(({ value }) => value)), banks.map(({ id }) => id));
     await page.getByRole("link", { name: "Ver bancos e tentativas em andamento" }).click();
     await intermediateLink(page).click();
     const card = page.locator(".practice-exam-card").first();
@@ -739,7 +748,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-catalog-card.is-upcoming :is(a, button, [tabindex])").count(), 0);
       assert.equal(await page.locator(".practice-certification-card.is-available .practice-catalog-status").innerText(), "Disponível");
       assert.match(await page.locator(".practice-certification-cta").innerText(), /^Ver certificação\b/);
-      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "20 simulados · 1.300 questões cadastradas");
+      assert.equal(await page.locator(".practice-catalog-card.is-available .practice-card-totals").innerText(), "24 simulados · 1.560 questões cadastradas");
       const contrast = await page.locator(".practice-certification-card :is(.practice-certification-tier, .practice-catalog-status, .practice-certification-cta)")
         .evaluateAll((elements) => {
           const canvas = document.createElement("canvas");
@@ -795,7 +804,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
       assert.equal(await page.locator(".practice-level-card .practice-catalog-status").count(), 0);
       assert.equal(await page.locator(".practice-level-card a, .practice-level-card button").count(), 4);
       assert.equal(await page.locator(".practice-level-card.is-easy .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
-      assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "2 simulados · 130 questões cadastradas");
+      assert.equal(await page.locator(".practice-level-card.is-intermediate .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
       assert.equal(await page.locator(".practice-level-card.is-hard .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
       assert.equal(await page.locator(".practice-level-card.is-very-hard .practice-card-totals").innerText(), "6 simulados · 390 questões cadastradas");
       assert.equal(await page.getByText("Simulados com classificação pendente", { exact: true }).count(), 0);
@@ -806,7 +815,7 @@ test("catálogo responsivo carrega badges da release, diferencia níveis e abre 
         await evidence(page, "levels-desktop");
       }
       await intermediateLink(page).click();
-      assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2"]);
+      assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), intermediateTitles);
       assert.equal(await page.getByRole("link", { name: /^Refazer/ }).count(), 0);
       assert.ok(await fits(), JSON.stringify(options));
       if (options.width === 390) await evidence(page, "exams-mobile", { fullPage: false });
@@ -874,8 +883,8 @@ test("Difícil usa o mesmo fluxo bilíngue de prática, retomada, exame e revis�
     await finish(page);
     await page.getByRole("heading", { name: "Desempenho por domínio", exact: true }).waitFor();
     assert.equal(await page.locator(".practice-breakdown li").count(), 4);
-    await page.locator(".practice-review details").first().locator("summary").click();
-    assert.ok(await page.locator(".practice-review details[open] .practice-option-feedback a").count());
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
+    assert.ok(await page.locator(".practice-review > details[open] .practice-option-feedback a").count());
     assert.equal((await saved(page, hardExam.id)).history[0].examId, hardExam.id);
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.close(); }
@@ -899,6 +908,10 @@ for (const [exam, answers, capture] of [
   [fourthVeryHardExam, "B", "muito-dificil-04-pratica-mobile"],
   [fifthVeryHardExam, "C", "muito-dificil-05-pratica-mobile"],
   [sixthVeryHardExam, "A", "muito-dificil-06-pratica-mobile"],
+  [thirdIntermediateExam, "C", "intermediario-03-pratica-mobile"],
+  [fourthIntermediateExam, "C", "intermediario-04-pratica-mobile"],
+  [fifthIntermediateExam, "AC", "intermediario-05-pratica-mobile"],
+  [sixthIntermediateExam, "C", "intermediario-06-pratica-mobile"],
 ]) test(`${exam.title} (${exam.difficultyId}) corrige a primeira questão bilíngue e salva a tentativa no próprio banco`, async () => {
   const c = await open({ requestedPath: `clf-c02/${exam.difficultyId}`, width: 390, height: 844 }), { page } = c;
   try {
@@ -998,16 +1011,16 @@ test("níveis com conteúdo separam os conjuntos e permitem os modos de prática
 
     await page.getByRole("link", { name: "Cloud Practitioner", exact: true }).click();
     await intermediateLink(page).click();
-    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), ["Simulado 1", "Simulado 2"]);
-    await openExamCard(page, practiceExams[1]);
+    assert.deepEqual(await page.locator(".practice-exam-card h2").allTextContents(), intermediateTitles);
+    await openExamCard(page, sixthIntermediateExam);
     await startExam(page);
     assert.equal(await page.locator(".practice-option-feedback").count(), 0);
-    assert.equal((await saved(page, practiceExams[1].id)).current.mode, "exam");
-    assert.equal((await saved(page, practiceExams[1].id)).current.timeLimitMinutes, 90);
+    assert.equal((await saved(page, sixthIntermediateExam.id)).current.mode, "exam");
+    assert.equal((await saved(page, sixthIntermediateExam.id)).current.timeLimitMinutes, 90);
     await finish(page);
     await page.getByRole("heading", { name: "Revisão comentada", exact: true }).waitFor();
-    await page.locator(".practice-review details").first().locator("summary").click();
-    assert.ok(await page.locator(".practice-review details[open] .practice-option-feedback a").count());
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
+    assert.ok(await page.locator(".practice-review > details[open] .practice-option-feedback a").count());
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -1122,7 +1135,7 @@ test("exame não revela gabarito, comentários ou referências antes da finaliza
     assert.equal(await page.locator(".practice-option-feedback").count(), 0);
     await finish(page);
     await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    const details = page.locator(".practice-review details").first(); await details.locator("summary").click();
+    const details = page.locator(".practice-review > details").first(); await details.locator(":scope > summary").click();
     const attempt = (await saved(page)).current, question = practiceQuestions.find(({ id }) => id === attempt.questionIds[0]);
     assert.equal(await details.locator(".practice-option-feedback").count(), question.options.length);
     assert.equal(await details.locator(".practice-answer-summary").count(), 1);
@@ -1146,7 +1159,7 @@ test("revisão de alternativa legada sem referências mostra a falta sem usar o 
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.ok((await card.innerText()).includes(practiceQuestions[0].options[0].explanation));
     await finish(page); await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    await page.locator(".practice-review details").first().locator("summary").click();
+    await page.locator(".practice-review > details").first().locator(":scope > summary").click();
     assert.match(await card.innerText(), /Referência específica indisponível/);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
@@ -1306,9 +1319,9 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
     assert.equal(await page.getByRole("button", { name: "Marcada para revisar", exact: true }).getAttribute("aria-pressed"), "true");
     await finish(page);
     await page.getByRole("heading", { name: "2 de 65 questões corretas", exact: true }).waitFor();
-    assert.equal(await page.locator(".practice-review details").count(), 63);
+    assert.equal(await page.locator(".practice-review > details").count(), 63);
     await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-    assert.equal(await page.locator(".practice-review details").count(), 65);
+    assert.equal(await page.locator(".practice-review > details").count(), 65);
     await evidence(page, "result-desktop");
     await page.getByRole("button", { name: "Repetir estas questões", exact: true }).click();
     await page.getByRole("heading", { name: "Escolha seu modo de teste", exact: true }).waitFor();
@@ -1413,10 +1426,10 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
     assert.deepEqual(await counts.allTextContents(), ["10", "8", "6", "2", "2"]);
     assert.deepEqual(await rates.allTextContents(), ["60%", "75%"]);
     assert.match(await page.locator(".practice-score-note").innerText(), /nota oficial usa uma escala de 100 a 1.000/);
-    const details = page.locator(".practice-review details");
-    assert.match(await details.nth(0).locator("summary").innerText(), /Questão 7 · Incorreta/);
-    assert.match(await details.nth(2).locator("summary").innerText(), /Questão 9 · Sem resposta completa/);
-    await details.nth(0).locator("summary").press("Enter");
+    const details = page.locator(".practice-review > details");
+    assert.match(await details.nth(0).locator(":scope > summary").innerText(), /Questão 7 · Incorreta/);
+    assert.match(await details.nth(2).locator(":scope > summary").innerText(), /Questão 9 · Sem resposta completa/);
+    await details.nth(0).locator(":scope > summary").press("Enter");
     await details.nth(0).getByRole("link", { name: "Revisar próxima questão" }).press("Enter");
     assert.equal(await details.nth(1).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
     await details.nth(1).getByRole("link", { name: "Revisar questão anterior" }).click();
@@ -1544,7 +1557,7 @@ test("dois simulados têm seleção, gabaritos, retomada e históricos independe
   const [first, second] = practiceExams;
   try {
     await backToIntermediateList(page);
-    assert.equal(await page.locator(".practice-exam-card").count(), 2);
+    assert.equal(await page.locator(".practice-exam-card").count(), intermediateTitles.length);
     await openExamCard(page, first);
     await startStudy(page);
     await page.locator("#practice-option-A").check(); await page.locator("#practice-option-B").check();
@@ -1647,7 +1660,7 @@ test("interface em celular e texto ampliado não transborda no início, configur
       if (options.width === 1440) await evidence(page, "feedback-desktop-text-200", { fullPage: false });
       await finish(page); await fits();
       await page.getByRole("button", { name: "Todas (65)", exact: true }).click();
-      await page.locator(".practice-review details").first().locator("summary").click(); await fits();
+      await page.locator(".practice-review > details").first().locator(":scope > summary").click(); await fits();
       if (options.width === 390) await evidence(page, "result-mobile");
       assert.deepEqual(c.errors, []);
     } finally { await c.close(); }
@@ -1674,7 +1687,7 @@ test("Biblioteca AWS no menu, busca instantânea, filtros e navegação entre se
     const overview = library.locator(".aws-library-cert-card");
     assert.equal(await overview.count(), 4);
     assert.equal(await overview.filter({ hasText: "Em preparação" }).count(), 3);
-    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "29", "231"]);
+    assert.deepEqual(await overview.first().locator("dd").allTextContents(), ["111", "34", "30", "255"]);
     await library.getByRole("link", { name: "Ver detalhes para AIF-C01", exact: true }).press("Enter");
     assert.equal(studyRoute(), "aif-c01");
     assert.equal(await library.getByText("Em preparação · 0 conteúdos revisados", { exact: true }).count(), 1);

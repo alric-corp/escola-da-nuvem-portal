@@ -88,6 +88,10 @@ try {
     await tab.getByRole("heading", { name: "Participação na turma", exact: true }).waitFor();
   };
   const button = (tab, name) => tab.getByRole("button", { name, exact: true });
+  // O aviso só aparece depois que o app recarrega detalhe e relatório (reloadParticipation em app.js): esperar por ele
+  // garante que o GET report já passou pela rota do teste. O botão novo aparece antes, ao fim da recarga do detalhe,
+  // e a chegada do GET report ao handler de rota pode atrasar em relação a ele (falha intermitente no CI do #210).
+  const reloaded = (tab, text) => tab.locator("#notices .notice span").getByText(text, { exact: true }).waitFor();
   const noticeTexts = (tab) => tab.locator("#notices .notice").evaluateAll((els) => els.map((el) => ({ error: el.classList.contains("error"), text: el.querySelector("span").textContent })));
   const opsSince = (log, n) => log.requests.slice(n).map((r) => `${r.method} ${r.op}`);
   // Uma ida e volta de rede feita pela própria página: qualquer requisição que o app fosse disparar já teria saído.
@@ -106,6 +110,7 @@ try {
     let mark = log.requests.length;
     await button(tab, "Marcar como desistente").click();
     await button(tab, "Reativar aluno").waitFor();
+    await reloaded(tab, "Aluno marcado como desistente.");
     assert.deepEqual(log.dialogs, [{ type: "confirm", message: "Marcar Ana Ativa como desistente?\n\nO aluno deixará de participar das métricas e dos lembretes da turma. Os dados e notas do Canvas não serão removidos." }]);
     assert.deepEqual(log.posts, [{ canvasId: "1", status: "WITHDRAWN", expectedStatus: "ACTIVE" }]);
     assert.deepEqual(opsSince(log, mark), ["POST participation", "POST pending-preview", "GET report"]);
@@ -125,6 +130,7 @@ try {
     mark = log.requests.length;
     await button(tab, "Reativar aluno").click();
     await button(tab, "Marcar como desistente").waitFor();
+    await reloaded(tab, "Aluno reativado.");
     assert.deepEqual(log.dialogs[1], { type: "confirm", message: "Reativar Ana Ativa?\n\nO aluno voltará a participar das métricas e poderá receber lembretes. Nada é alterado no Canvas." });
     assert.deepEqual(log.posts[1], { canvasId: "1", status: "ACTIVE", expectedStatus: "WITHDRAWN" });
     assert.deepEqual(opsSince(log, mark), ["POST participation", "POST pending-preview", "GET report"]);
@@ -199,6 +205,7 @@ try {
     const before = log.requests.length;
     await button(tab, clickLabel).click();
     await button(tab, expectedAfter).waitFor();
+    await reloaded(tab, "A participação deste aluno foi alterada por outra pessoa. Os dados foram atualizados.");
     assert.deepEqual(log.posts, [body], clickLabel);
     assert.deepEqual(opsSince(log, before), ["POST participation", "POST pending-preview", "GET report"], clickLabel);
     assert.deepEqual(await noticeTexts(tab), [{ error: true, text: "A participação deste aluno foi alterada por outra pessoa. Os dados foram atualizados." }]);

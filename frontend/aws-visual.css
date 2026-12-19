@@ -622,6 +622,40 @@
 .aws-migration-pairs dl > div { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
 .aws-migration-pairs dt { color: var(--color-text); font-size: var(--type-body); }
 
+/* Well-Architected: seis blocos que levam aos cartões dos pilares. O nome está no texto de cada bloco e de cada cartão;
+   o realce lateral é o mesmo para todos, então a cor não distingue pilares. */
+.aws-wa-overview { container-type: inline-size; }
+.aws-wa-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-wa-tile { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-block-size: 5.5rem; block-size: 100%; padding: var(--space-1); border: 1px solid var(--color-line); border-block-start: 4px solid var(--color-info); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-weight: 650; text-align: center; text-decoration: none; overflow-wrap: break-word; }
+.aws-wa-tile:hover { border-color: var(--color-info); }
+.aws-wa-tile:is(:hover, :focus-visible) span { text-decoration: underline; }
+.aws-library-detail-section :is(.aws-wa-tiles, .aws-wa-cards) > li { margin: 0; }
+.aws-wa-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.aws-wa-card { display: grid; align-content: start; gap: var(--space-2); min-inline-size: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); border: 1px solid var(--color-line); border-inline-start: 4px solid var(--color-info); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-wa-card h4 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); scroll-margin-block-start: var(--space-4); }
+.aws-wa-card h4 > span:last-child { flex: 1 1 8rem; min-inline-size: 0; }
+.aws-wa-tile > span { min-inline-size: 0; }
+.aws-wa-english, .aws-wa-alias, .aws-wa-examples-title, .aws-wa-facts dt, .aws-wa-pairs dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-wa-english { display: block; font-weight: 500; }
+.aws-wa-alias { margin: 0; font-weight: 500; }
+.aws-wa-facts { margin: 0; font-size: var(--type-body-small); }
+.aws-wa-facts dd, .aws-wa-pairs dd { margin: 0; }
+.aws-wa-card ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; font-size: var(--type-body-small); }
+.aws-wa-pairs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-start: var(--space-4); }
+.aws-wa-pairs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin: 0; }
+.aws-wa-pairs dl > div { padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-wa-pairs dt { color: var(--color-text); font-size: var(--type-compact); }
+/* Contêiner de até 34rem (celular a 390 px): dois blocos por linha, com o nome abaixo do ícone, como no desktop.
+   Até 22rem (320 px com texto a 200%): um bloco por linha. O nome fica ao lado do ícone quando cabe; quando não cabe,
+   desce inteiro para baixo dele, como em cinco dos seis pilares nessa medida. */
+@container (max-width: 34rem) {
+  .aws-wa-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 22rem) {
+  .aws-wa-tiles { grid-template-columns: minmax(0, 1fr); }
+  .aws-wa-tile { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 44px; text-align: start; font-size: var(--type-compact); }
+}
+
 /* Cenários de decisão: rádios nativos, alvo de toque de 44 px e retorno em texto ("Correto." ou "Ainda não."), com
    a borda apenas reforçando o resultado. */
 .aws-decisions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; container-type: inline-size; }
@@ -640,9 +674,30 @@
 .aws-decision-feedback[data-result="correct"] { border-color: var(--color-success); background: var(--success-bg); }
 .aws-decision-feedback[data-result="incorrect"] { border-color: var(--color-warning); background: var(--warning-bg); }
 .aws-decision-feedback ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; }
+/* #189 · Pratique a escolha no Comparador. Cada opção é um <details> com ícone e nome, empilhado numa coluna. A opção
+   aberta ganha a borda de ação, e o retorno ocupa a largura da situação, logo abaixo dela. "Também atende" usa o tom
+   de acerto. O resultado é escrito em texto e marcado por ícone. */
+.aws-decisions-compare .aws-decision-options { display: grid; grid-template-columns: minmax(0, 1fr); }
+.aws-decision-choice { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 600; list-style: none; }
+.aws-decision-choice::-webkit-details-marker { display: none; }
+/* O nome não encolhe abaixo da palavra mais longa. Só quebra dentro dela se ela não couber sozinha na linha, o que vale
+   também para nomes em português, sem lang="en". */
+.aws-decision-choice > span:last-child { overflow-wrap: break-word; }
+details[open] > .aws-decision-choice { border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-decisions-compare details > .aws-decision-feedback { margin-block-start: var(--space-2); }
+.aws-decision-feedback[data-result="also"] { border-color: var(--color-success); background: var(--success-bg); }
+.aws-decisions-compare .aws-decision-feedback > p { margin: 0; }
+.aws-decisions-compare .aws-decision-feedback > .text-link { justify-self: start; }
+.aws-decision-verdict { display: flex; align-items: center; gap: var(--space-1); }
+.aws-decision-verdict > svg { flex: none; }
 @container (max-width: 20rem) {
   .aws-decision { padding: var(--space-2); }
   .aws-decision-options label { padding-inline: var(--space-2); }
+  .aws-decision-choice { padding-inline: var(--space-2); }
+  /* #189: em 320 px com texto a 200%, a situação e o retorno usam a largura toda da seção. */
+  .aws-decisions-compare > .aws-decision { padding-inline: 0; border-inline: 0; border-radius: 0; background: none; }
+  .aws-decisions-compare h3 { font-size: var(--type-body); }
+  .aws-decisions-compare .aws-decision-feedback { padding-inline: var(--space-2) 0; }
   .aws-decision-feedback { padding-inline: var(--space-2); border-inline-start-width: 3px; }
   .aws-decision-feedback ul { padding-inline-start: 0.9em; }
 }

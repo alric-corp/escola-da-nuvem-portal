@@ -2,13 +2,17 @@
 
 O SHA do merge temporário vem dos passos de checkout dos quatro jobs da mesma tentativa.
 A API Git confirma pais/árvore; a API de PR confirma a integração. Nenhum artefato é autoridade.
+
+Rerun parcial legítimo (decisão do Owner, #213): um job de sucesso de tentativa anterior do MESMO run pode ser
+reaproveitado, desde que a API prove (veja `_reused_problems`) que ele é uma execução real, terminou na janela
+[início da tentativa 1, início da tentativa N] e não foi superado por uma execução posterior do mesmo job.
 """
 import base64
 import re
 from datetime import datetime, timedelta
 
 import ci_classify
-from ci_frontend_contract import (ALWAYS_JOBS, CHECKS, CLASSIFY_JOB, DOCS_JOB, HEAVY_JOBS, HEAVY_KEYS, LEGACY_JOBS,
+from ci_frontend_contract import (AGGREGATORS, ALWAYS_JOBS, CHECKS, CLASSIFY_JOB, DOCS_JOB, HEAVY_JOBS, HEAVY_KEYS, LEGACY_JOBS,
                                   PLACEHOLDERS)
 from frontend_release import SHA_RE
 
@@ -21,6 +25,8 @@ CLASSIFIED_KEYS = SERIAL_KEYS | frozenset(HEAVY_KEYS) | {"classify", "docs"}
 LEGACY, CLASSIFIED = "serial", "classificado"
 # Folga máxima entre fim e início de um job `skipped` (o GitHub registra o fim até ~1 s antes do início).
 SKIPPED_CLOCK_SKEW = timedelta(seconds=60)
+# Tolerância explícita de relógio na janela de reaproveitamento (início da tentativa 1 até início da tentativa N).
+REUSE_CLOCK_TOLERANCE = timedelta(seconds=60)
 
 
 class ApprovalError(ValueError):
@@ -122,6 +128,66 @@ def _in_attempt(job, run_id, attempt, started):
     return started <= begin <= end
 
 
+def _reused_problems(get, repo, run_id, attempt, final_start, reused, reevaluated=()):
+    """Valida os jobs reaproveitados de um rerun parcial e devolve [(nome, tentativa de origem)].
+
+    Cada job reaproveitado: (1) aparece, com o mesmo nome, início, fim e conclusão, na lista de uma tentativa anterior
+    do mesmo run, onde ele de fato executou (começou depois do início daquela tentativa); (2) começou depois do início
+    da tentativa 1 e terminou antes do início da tentativa N, com REUSE_CLOCK_TOLERANCE; (3) é a execução mais recente
+    desse job entre as tentativas anteriores, de modo que um sucesso antigo não esconde uma falha posterior.
+
+    `reevaluated`: jobs `skipped` reavaliados nesta tentativa. O GitHub mantém o fim antigo e grava o início novo
+    (observado no run 49148722873); como não carregam evidência, basta o fim estar depois do início da tentativa 1.
+    """
+    if attempt <= 1:
+        raise ApprovalError(f"Job reaproveitado na tentativa 1: {reused[0].get('name')}.")
+    history = {}
+    for number in range(1, attempt):
+        header = _document(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{number}")
+        if header.get("id") != run_id or header.get("run_attempt") != number:
+            raise ApprovalError(f"Tentativa {number} do CI ilegível ou de outro run.")
+        history[number] = (_timestamp(header.get("run_started_at")),
+                           _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{number}/jobs", "jobs"))
+    first_start = history[1][0]
+    result = []
+    for job in reevaluated:
+        if _timestamp(job.get("completed_at")) < first_start - REUSE_CLOCK_TOLERANCE:
+            raise ApprovalError(f"Job ignorado fora da janela do run: {job.get('name')}.")
+    for job in reused:
+        name = job.get("name")
+        begin, end = _timestamp(job.get("started_at")), _timestamp(job.get("completed_at"))
+        if job.get("status") != "completed" or job.get("conclusion") not in ("success", "skipped"):
+            raise ApprovalError(f"Job reaproveitado sem success: {name}.")
+        if begin < first_start - REUSE_CLOCK_TOLERANCE or begin - end > SKIPPED_CLOCK_SKEW:
+            raise ApprovalError(f"Job reaproveitado fora da janela do run: {name}.")
+        if begin >= final_start or end > final_start + REUSE_CLOCK_TOLERANCE:
+            raise ApprovalError(f"Job reaproveitado terminou depois do início da tentativa {attempt}: {name}.")
+        origin, latest = None, None
+        for number, (attempt_start, rows) in history.items():
+            for row in rows:
+                if row.get("name") != name or row.get("run_id") != run_id:
+                    continue
+                row_end = _timestamp(row.get("completed_at"))
+                if latest is None or row_end > latest:
+                    latest = row_end
+                if (origin is None and row.get("started_at") == job.get("started_at")
+                        and row.get("completed_at") == job.get("completed_at")
+                        and row.get("conclusion") == job.get("conclusion")
+                        and _timestamp(row.get("started_at")) >= attempt_start - REUSE_CLOCK_TOLERANCE):
+                    origin = number
+        if origin is None:
+            raise ApprovalError(f"Job reaproveitado sem execução correspondente numa tentativa anterior: {name}.")
+        if latest > end:
+            raise ApprovalError(f"Job reaproveitado superado por execução posterior: {name}.")
+        result.append((name, origin))
+    return result, history
+
+
+def _receipt_names(jobs):
+    return {step.get("name") for job in jobs if job.get("name") == CLASSIFY_JOB
+            for step in job.get("steps", []) if step.get("name", "").startswith("Recibo de classificação")}
+
+
 def _legacy_manual(env, get):
     """Compatibilidade de recuperação: somente uma revisão cujo CI ainda era push/main.
 
@@ -198,10 +264,21 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
         raise ApprovalError("Identidade/tentativa do CI inválida.")
     attempt_started = _timestamp(run.get("run_started_at"))
     jobs = _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
-    # Todo job listado, executado ou ignorado, precisa ser desta tentativa: um rerun parcial lista jobs antigos.
+    # Job de outro run ou de outra tentativa recusa. Job desta tentativa que começou antes dela é reaproveitado de
+    # um rerun parcial e precisa passar por _reused_problems; o resto executou na tentativa.
+    executed_jobs, reused_jobs, reevaluated = [], [], []
     for job in jobs:
-        if not _in_attempt(job, run_id, attempt, attempt_started):
-            raise ApprovalError(f"Job não executado nesta tentativa de CI: {job.get('name')}.")
+        if (job.get("run_id"), job.get("run_attempt")) != (run_id, attempt):
+            raise ApprovalError(f"Job de outro run ou de outra tentativa de CI: {job.get('name')}.")
+        if _in_attempt(job, run_id, attempt, attempt_started):
+            executed_jobs.append(job)
+        elif attempt > 1 and job.get("conclusion") == "skipped" and _timestamp(job.get("started_at")) >= attempt_started:
+            reevaluated.append(job)
+        else:
+            reused_jobs.append(job)
+    reused = []
+    if reused_jobs or reevaluated:
+        reused, history = _reused_problems(get, repo, run_id, attempt, attempt_started, reused_jobs, reevaluated)
     names = [job.get("name") for job in jobs]
     receipt = None
     if len(names) == len(LEGACY_JOBS) and set(names) == LEGACY_JOBS:
@@ -209,6 +286,8 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
     else:
         _, receipt = _classified_problem(jobs)
         executed, shape = [job for job in jobs if job.get("conclusion") != "skipped"], CLASSIFIED
+        if reused:
+            _aggregators_and_receipt(executed_jobs, reused_jobs, reused, history, jobs)
     tested = set()
     for job in executed:
         if job.get("status") != "completed" or job.get("conclusion") != "success":
@@ -228,7 +307,26 @@ def _jobs(get, repo, run, *, pr_number=None, legacy=False):
     # O workflow do checkout testado define o contrato exigido; o formato dos resultados não pode escolhê-lo.
     if not legacy and _contract(_workflow(get, repo, tested_sha)) != shape:
         raise ApprovalError("O CI não contém exatamente os jobs exigidos pelo workflow do checkout testado.")
-    return tested_sha, receipt
+    return tested_sha, receipt, reused
+
+
+def _aggregators_and_receipt(executed_jobs, reused_jobs, reused, history, jobs):
+    """Regras do rerun parcial no contrato classificado.
+
+    Um agregador obrigatório só pode ser reaproveitado se nenhum job de que ele depende rodou na tentativa final
+    (senão ele aprovaria um resultado que já mudou); um rerun parcial real reexecuta só o agregador do que falhou.
+    Os jobs reaproveitados vêm de uma classificação com recibo idêntico ao da classificação final.
+    """
+    ran = {job.get("name") for job in executed_jobs}
+    reused_names = {job.get("name") for job in reused_jobs}
+    for check, deps in AGGREGATORS.values():
+        parts = {name for key in deps for name in HEAVY_KEYS[key]} | {PLACEHOLDERS[k] for k in deps if k in PLACEHOLDERS}
+        if check in reused_names and parts & ran:
+            raise ApprovalError(f"Agregador reaproveitado com job reexecutado na tentativa final: {check}.")
+    final = _receipt_names(jobs)
+    for _, origin in reused:
+        if _receipt_names(history[origin][1]) != final:
+            raise ApprovalError("O recibo de classificação da tentativa de origem difere do da tentativa final.")
 
 
 def _tree_entries(get, repo, tree_sha):
@@ -278,9 +376,10 @@ def pr_approval_problems(env, get, evidence=None):
                     and r.get("head_repository", {}).get("full_name") == pr.get("head", {}).get("repo", {}).get("full_name"))]
         if not matching:
             raise ApprovalError("CI pull_request pertinente não encontrado para o head integrado.")
-        # API devolve runs mais recentes primeiro; não usa um verde antigo para esconder a falha atual.
-        run = _document(get, f"/repos/{repo}/actions/runs/{matching[0]['id']}")
-        if (run.get("id") != matching[0]["id"] or run.get("head_sha") != head or run.get("event") != "pull_request"
+        # O run mais recente do head decide (maior id); um verde antigo não esconde a falha atual.
+        latest = max(matching, key=lambda r: r["id"] if isinstance(r.get("id"), int) else 0)
+        run = _document(get, f"/repos/{repo}/actions/runs/{latest['id']}")
+        if (run.get("id") != latest["id"] or run.get("head_sha") != head or run.get("event") != "pull_request"
                 or str(run.get("path", "")).split("@")[0] != CI_PATH
                 or run.get("repository", {}).get("full_name") != repo
                 or run.get("head_repository", {}).get("full_name") != pr.get("head", {}).get("repo", {}).get("full_name")
@@ -292,7 +391,7 @@ def pr_approval_problems(env, get, evidence=None):
                 and item.get("head", {}).get("sha") == head for item in associated)):
             raise ApprovalError("O CI está associado a outro PR/head.")
         # Depois do merge a API pode esvaziar pull_requests; o número no passo usa o contexto do evento do runner.
-        tested_sha, receipt = _jobs(get, repo, run, pr_number=pr["number"])
+        tested_sha, receipt, reused = _jobs(get, repo, run, pr_number=pr["number"])
         tested_tree, tested_parents = _commit(get, repo, tested_sha)
         final_tree, final_parents = _commit(get, repo, sha)
         if receipt is not None and (receipt[2] != tested_sha or receipt[3] != (tested_parents[0] if tested_parents else "")
@@ -315,6 +414,9 @@ def pr_approval_problems(env, get, evidence=None):
             _docs_only_or_raise(get, repo, tested_parents[0], tested_tree, "testada")
             _docs_only_or_raise(get, repo, final_parents[0], final_tree, "integrada")
         if evidence is not None:
+            if reused:  # só um rerun parcial acrescenta chaves; a tentativa integral mantém só a certificação
+                evidence["ci_run"] = f"{run['id']}, tentativa {run['run_attempt']}"
+                evidence["reused"] = [f"{name}: tentativa {origin}" for name, origin in reused]
             # Modo da certificação: o Selective CD só aceita publicar com DOCS_ONLY o conteúdo da release ativa.
             evidence["certification"] = ci_classify.DOCS_ONLY if receipt is not None and receipt[1] == ci_classify.DOCS_ONLY \
                 else ci_classify.FULL_CI
@@ -323,6 +425,8 @@ def pr_approval_problems(env, get, evidence=None):
                 print("A base avançou; equivalência comprovada pela árvore Git integral idêntica, sem repetir a suíte.")
             print(f"CI do PR #{pr['number']}: run {run['id']}, tentativa {run['run_attempt']}; "
                   f"quatro checks success; checkout {tested_sha}; árvore {tested_tree}; integrado {sha}.")
+            for name, origin in reused:
+                print(f"Job reaproveitado de rerun parcial: {name}, tentativa {origin}.")
         return []
     except (ApprovalError, KeyError, TypeError, AttributeError) as err:
         if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
