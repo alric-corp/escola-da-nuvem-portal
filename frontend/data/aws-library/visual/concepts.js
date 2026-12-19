@@ -190,4 +190,76 @@ export const conceptVisuals = {
     title: "Chamada síncrona e mensagem assíncrona",
     description: "Na chamada síncrona, quem chama espera a resposta. Com uma fila, o produtor entrega a mensagem e segue, enquanto o consumidor processa no próprio ritmo.",
   },
+  // Os seis pilares do AWS Well-Architected Framework. As perguntas da revisão vêm da tabela do fundamento e um teste confere
+  // que continuam iguais; os propósitos resumem a descrição de cada pilar na documentação oficial. Os pilares não são serviços,
+  // por isso o diagrama usa só pictogramas conceituais, sem ícones de serviços.
+  "well-architected": {
+    type: "pillars",
+    title: "Os seis pilares do AWS Well-Architected",
+    description: "Cada pilar faz uma pergunta diferente sobre a mesma carga de trabalho. Uma mesma ação pode ajudar mais de um pilar, por isso vale observar a finalidade imediata da decisão.",
+    pillars: [
+      { id: "excelencia-operacional", name: "Excelência operacional", english: "Operational excellence", pictogram: "process",
+        question: "A equipe consegue operar, observar e melhorar a carga?",
+        purpose: "Operar e evoluir a carga, entender como ela se comporta e melhorar continuamente os processos que a sustentam.",
+        examples: ["Publicar por um processo automatizado, em mudanças pequenas e reversíveis.", "Revisar cada incidente e atualizar os procedimentos."] },
+      { id: "seguranca", name: "Segurança", english: "Security", pictogram: "lock",
+        question: "Como protegemos dados, sistemas e identidades?",
+        purpose: "Proteger dados, sistemas e ativos, controlar quem acessa o quê e detectar e responder a eventos de segurança.",
+        examples: ["Dar a cada pessoa só as permissões de que precisa.", "Criptografar os dados e registrar quem os acessou."] },
+      { id: "confiabilidade", name: "Confiabilidade", english: "Reliability", pictogram: "restore",
+        question: "A carga continua correta ou se recupera quando algo falha?",
+        purpose: "Fazer a carga cumprir a função de forma correta e consistente e se recuperar de falhas com o mínimo de impacto.",
+        examples: ["Distribuir a carga entre zonas de disponibilidade.", "Testar a restauração dos dados e a recuperação de falhas."] },
+      { id: "eficiencia-de-desempenho", name: "Eficiência de desempenho", english: "Performance efficiency", pictogram: "resize",
+        alias: "A documentação em português também diz eficiência de performance.",
+        question: "A combinação de recursos atende à carga à medida que ela muda?",
+        purpose: "Usar os recursos de computação com eficiência para atender aos requisitos e manter essa eficiência quando a demanda e as tecnologias mudam.",
+        examples: ["Medir a latência e escolher o tipo de recurso com melhor desempenho para o caso.", "Servir o conteúdo de locais próximos de quem o acessa."] },
+      { id: "otimizacao-de-custos", name: "Otimização de custos", english: "Cost optimization", pictogram: "billing",
+        question: "O gasto atende aos resultados esperados com pouco desperdício?",
+        purpose: "Entregar valor de negócio pelo menor preço adequado e evitar ou remover custos que deixaram de se justificar.",
+        examples: ["Dimensionar os recursos pelo uso real.", "Acompanhar o custo por resultado, como o custo por matrícula."] },
+      { id: "sustentabilidade", name: "Sustentabilidade", english: "Sustainability", pictogram: "globe",
+        question: "Como reduzimos o impacto ambiental da carga?",
+        purpose: "Reduzir a energia e os recursos que a carga consome e o impacto ambiental de executá-la.",
+        examples: ["Desligar o que fica ocioso e aumentar a utilização dos recursos.", "Medir os recursos usados por unidade de trabalho."] },
+    ],
+    // Os três pares do desafio de arquitetura da loja: o objetivo declarado decide.
+    pairs: [
+      ["Excelência operacional × Confiabilidade", "As duas usam automação. Excelência operacional trata de como a equipe publica, observa e melhora a carga. Confiabilidade trata de a carga continuar correta e se recuperar quando algo falha."],
+      ["Confiabilidade × Eficiência de desempenho", "As duas lidam com capacidade. Se a falta de capacidade derruba a carga, o risco é de confiabilidade. Se a carga funciona, mas responde devagar ou usa um recurso inadequado, é eficiência de desempenho."],
+      ["Otimização de custos × Sustentabilidade", "Eliminar sobras ajuda as duas. Otimização de custos busca valor de negócio pelo menor preço. Sustentabilidade busca menos energia e recursos para o mesmo trabalho. O objetivo declarado na pergunta decide."],
+    ],
+  },
 };
+
+// f:classes-do-s3 tem controles próprios. Cada posição descreve o mesmo objeto nos dois percursos.
+export const s3Lifecycle = [
+  {
+    event: "Envio",
+    rule: ["s3-standard", "S3 Standard", "A contagem começa quando a equipe envia a gravação."],
+    usage: ["s3-intelligent-tiering", "Acesso frequente", "O vídeo entra na camada Frequent Access."],
+  },
+  {
+    event: "Dia 45",
+    rule: ["s3-standard-ia", "S3 Standard-IA", "A regra prevê a troca de classe aos 30 dias de idade, mesmo que haja leituras."],
+    usage: ["s3-intelligent-tiering", "Acesso raro", "Após 30 dias sem leitura, o S3 move o vídeo para Infrequent Access."],
+  },
+  {
+    event: "Leitura no dia 46",
+    rule: ["s3-standard-ia", "S3 Standard-IA", "O aluno assiste ao vídeo. A leitura pode gerar tarifa de recuperação e a classe continua igual."],
+    usage: ["s3-intelligent-tiering", "Acesso frequente", "A leitura do vídeo leva o objeto de volta a Frequent Access. A contagem de dias sem uso recomeça."],
+  },
+  {
+    event: "Dia 120",
+    rule: ["", "Expiração", "A regra põe o vídeo na fila de exclusão. Neste bucket sem versões, a remoção é definitiva."],
+    usage: ["s3-intelligent-tiering", "Acesso raro", "Após 74 dias sem nova leitura, o vídeo está em Infrequent Access. A troca de camada mantém o objeto."],
+  },
+];
+
+export const s3Restore = [
+  ["Arquivo", "s3-glacier-flexible-retrieval", "O vídeo está arquivado. Você consegue ver o nome e o tamanho, mas ainda não pode ler o conteúdo."],
+  ["Pedido", "request", "Peça a restauração. Escolha a modalidade de recuperação e por quantos dias quer manter a cópia disponível."],
+  ["Espera", "clock", "O S3 processa o pedido. Com a opção Standard, a espera típica é de 3 a 5 horas no Flexible Retrieval e de até 12 horas no Deep Archive."],
+  ["Leitura", "document", "Com o pedido concluído, leia a cópia temporária. Ao fim do prazo, a cópia expira. O original continua na classe de arquivo."],
+];

@@ -58,6 +58,8 @@ export const brokenWords = (root) => {
     const style = getComputedStyle(host);
     for (const match of text.data.matchAll(/\S{2,}/g)) {
       const word = match[0];
+      // Segunda onda (#139): a barra de texto de ■ e □ não é palavra; os números do enunciado trazem o mesmo dado. Ela pode ocupar duas linhas.
+      if (/^[■□]+$/.test(word)) continue;
       const breaks = lines(text, match.index, word.length);
       if (!breaks.length) continue;
       const points = allowed(word, style);

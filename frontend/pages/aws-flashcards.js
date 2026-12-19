@@ -1,6 +1,6 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import {
-  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
+  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStats, flashcardModes, flashcardTypes,
   flashReentryLimit, flashSessionPlan, flashSessionSchema, matchingFlashcards, minute, recallLabels, recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
@@ -29,7 +29,25 @@ const answerTitle = (card) => {
   return term && card.answer.startsWith(term) ? `<span class="flashcard-hyphenate">${e(term)}</span>${e(card.answer.slice(term.length))}` : e(card.answer);
 };
 const localTimeNote = "(horário deste dispositivo)";
+const flashcardQuestion = "[data-flashcard-question]";
+const flashcardResponse = "#flashcard-response";
+const flashcardSummary = "#flashcard-session-summary";
+const ratingReplayWindowMs = 400;
+const ratingReplayDistancePx = 16;
+const ratingPointers = new WeakMap();
+
+// O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
+// da ativação real, antes que a avaliação possa substituir o cartão.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("button[data-flashcard-rating]");
+  if (button && event.isTrusted && event.detail > 0) {
+    ratingPointers.set(button, { x: event.clientX, y: event.clientY });
+  }
+}, { capture: true });
+const practiceRatingMessage = "Prática registrada nesta sessão. A agenda permanece igual.";
+const invalidRatingMessage = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
 let current;
+let announcer;
 
 const time = (value) => `<time datetime="${new Date(value).toISOString()}">${e(dateTime.format(value))}</time>`;
 const flashClock = (sync) => sync?.now() ?? Date.now();
@@ -65,7 +83,7 @@ function viewFor(me, certificationId, segments) {
       ownerId: me.userId || "local", certificationId, local: storage("localStorage"), session: storage("sessionStorage"),
       locks: navigator.locks, memoryOnly: demo || !me.userId, sync,
     });
-    current = { owner, certificationId, store, sync, screen: "home", size: defaultSessionSize,
+    current = { owner, certificationId, store, sync, tutorialPersist: !demo && Boolean(me.userId), screen: "home", size: defaultSessionSize,
       session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: flashClock(sync) };
   }
   const route = routeKey(segments);
@@ -74,7 +92,7 @@ function viewFor(me, certificationId, segments) {
     Object.assign(current, {
       route, screen: "home", mode: selection?.mode || "daily", refs: selection?.refs || [],
       invalid: !selection || selection.refs.some((ref) => !flashcardReferences[ref]?.count),
-      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: flashClock(sync),
+      category: "", domain: "", query: "", message: "", revealed: false, missed: null, clock: flashClock(sync), tutorial: null,
     });
     if (current.invalid) Object.assign(current, { mode: "daily", refs: [] });
   }
@@ -256,7 +274,9 @@ function home(certification, ui, getMissedQuestions) {
     <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
       <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
       <p>Tente responder de memória, revele a resposta e avalie o quanto você lembrou.</p>
+      ${ui.tutorial ? "" : button("tutorial-open", "Como estudar com Flashcards")}
     </div></header>
+    ${ui.tutorial ? tutorialPanel(ui) : ""}
     ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
     ${ui.session && !ui.session.finished ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
       <h2 id="flashcard-resume-heading" tabindex="-1">Sessão pausada</h2>
@@ -279,6 +299,7 @@ function home(certification, ui, getMissedQuestions) {
         <p class="flashcards-note">${daily ? "Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. " : ""}Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
       </details>
     </section>
+    ${tutorialInvite(ui)}
     ${upcoming(ui, agenda, schedule)}
     <details class="flashcards-modes" ${disclosure("modes")}>
       <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
@@ -289,16 +310,23 @@ function home(certification, ui, getMissedQuestions) {
     ${storageNotice(ui)}`;
 }
 
-function recordMessage(ui) {
-  if (ui.message) return `<p role="status" class="flashcards-notice">${e(ui.message)}</p>`;
+function recordText(ui) {
+  if (ui.message) return e(ui.message);
   if (ui.lastReview) {
     const { card, token } = ui.lastReview;
     const { status, record } = ui.store.confirmation(card, token);
-    if (status === "conflict") return '<p role="status" class="flashcards-notice">O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.</p>';
-    if (status === "pending") return '<p role="status" class="flashcards-notice">Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.</p>';
-    return `<p role="status" class="flashcards-notice">Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.</p>`;
+    if (status === "conflict") return "O cartão tem uma avaliação diferente em outro dispositivo. Sua avaliação ficou guardada para conciliação.";
+    if (status === "pending") return "Avaliação pendente. O horário da próxima revisão será confirmado na sincronização.";
+    return `Próxima revisão confirmada para ${time(record.dueAt)} ${localTimeNote}.`;
   }
-  return ui.nextAt ? `<p role="status" class="flashcards-notice">Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.</p>` : "";
+  return ui.nextAt ? `Próxima revisão programada para ${time(ui.nextAt)} ${localTimeNote}.` : "";
+}
+
+// previous: o aviso fala do cartão avaliado antes do atual e aparece depois dele (modo foco, #116).
+function recordMessage(ui, previous = false) {
+  const text = recordText(ui);
+  trackReviewAnnouncement(ui, text, ".flashcards-notice");
+  return text ? `<p class="flashcards-notice">${previous ? '<span class="flashcards-notice-context">Cartão anterior:</span> ' : ""}${text}</p>` : "";
 }
 
 function duration(ms) {
@@ -321,15 +349,18 @@ function study(certification, ui) {
   const position = next.attempt ? `Reaprendizagem ${next.attempt} de ${flashReentryLimit}` : `Cartão ${session.outcomes.length + 1} de ${total}`;
   const domain = domains.find(({ id }) => id === card.domain);
   const serviceId = ui.revealed && card.refs.find((ref) => ref.startsWith("s:"))?.slice(2);
+  // Modo foco (#116): o aviso da avaliação anterior desce para depois do cartão, e a pergunta sobe na tela.
+  // A avaliação recusada é do cartão atual: o aviso dela continua acima.
+  const previous = session.focus && ui.message !== invalidRatingMessage;
   return `${session.focus ? "" : flashBreadcrumbs(certification, "Sessão")}
-  <div class="flash-session">
+  <div class="flash-session${session.focus ? " flash-session-focus" : ""}">
     <header class="flash-session-header">
       <div class="flash-session-heading"><h1 tabindex="-1">Sessão de Flashcards</h1>${button("pause", "Pausar sessão")}</div>
       <div class="flash-session-progress"><strong>${e(position)}</strong>
         <span>${e(plural(reviewed, "revisado", "revisados"))}</span></div>
       <progress value="${session.outcomes.length}" max="${total}" aria-label="Progresso da primeira passagem pelos cartões"></progress>
     </header>
-    ${recordMessage(ui)}
+    ${previous ? "" : recordMessage(ui)}
     <p class="flashcard-kind" data-flashcard-kind="${practice ? "practice" : "review"}"${next.attempt ? ` data-flashcard-relearning="${next.attempt}"` : ""}>${next.attempt
       ? "Tente lembrar de novo antes de revelar. A agenda do cartão fica como está."
       : practice ? "Prática: não altera a agenda deste cartão." : `Revisão programada (${ui.store.review(card) ? "cartão vencido" : "cartão novo"}).`}</p>
@@ -364,6 +395,7 @@ function study(certification, ui) {
         <span class="flashcard-keyboard-hint" aria-hidden="true"><kbd>Espaço</kbd></span>
       </div>`}
     </article>
+    ${previous ? recordMessage(ui, true) : ""}
     <div class="flashcards-actions">
       ${button("focus", "Modo foco", "secondary", `aria-pressed="${session.focus}"`)}
       ${button("end", "Encerrar sessão")}
@@ -409,12 +441,58 @@ function summarySchedule(ui) {
   const schedule = available ? `${e(plural(available, "cartão disponível", "cartões disponíveis"))} agora.`
     : Number.isFinite(nextAt) ? `Próxima revisão em ${time(nextAt)} ${localTimeNote}.`
       : pending ? "Aguardando a confirmação de um horário." : "Nenhum horário disponível para estes cartões.";
+  const pendingText = pending ? `${e(plural(pending, "cartão com avaliação pendente", "cartões com avaliações pendentes"))}.` : "";
+  const conflictText = conflicts ? `${e(plural(conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito"))}. Confira o painel de sincronização.` : "";
+  trackReviewAnnouncement(ui, [schedule, pendingText, conflictText].join(" "), ".flashcards-agenda");
   return `<section class="flashcards-agenda" aria-labelledby="flashcard-agenda-title">
     <h2 id="flashcard-agenda-title">${label}</h2>
-    <p role="status" data-flashcard-next-review>${schedule}</p>
-    ${pending ? `<p>${e(plural(pending, "cartão com avaliação pendente", "cartões com avaliações pendentes"))}.</p>` : ""}
-    ${conflicts ? `<p>${e(plural(conflicts, "cartão com avaliação em conflito", "cartões com avaliações em conflito"))}. Confira o painel de sincronização.</p>` : ""}
+    <p data-flashcard-next-review>${schedule}</p>
+    ${pendingText ? `<p>${pendingText}</p>` : ""}
+    ${conflictText ? `<p>${conflictText}</p>` : ""}
   </section>`;
+}
+
+const forecastDay = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+
+// #119 · Previsão dos próximos 14 dias, só leitura. Com sincronização, usa apenas a agenda confirmada pelo servidor;
+// avaliações pendentes ou em conflito entram depois de confirmadas. Sem sincronização, a agenda deste navegador.
+// Compacta (P2-271-1): uma linha por dia com revisão, entre os disponíveis agora e os de depois da janela (só quando
+// existem), e os dias vazios resumidos numa linha. As linhas somam todos os cartões agendados, cada um uma vez.
+// Um fato, um aviso: conexão e indisponibilidade já aparecem no painel de sincronização, e pendências, conflitos, fonte e
+// horário na agenda da sessão logo acima. Aqui fica só o efeito na previsão; fonte e horário, quando a agenda não aparece.
+function forecast(ui, agendaShown) {
+  const available = cards.filter((card) => card.certification === ui.certificationId);
+  const agenda = ui.store.confirmedAgenda(available);
+  const heading = '<h2 id="flashcard-forecast-title">Próximos 14 dias</h2>';
+  const wrap = (body) => `<section class="flashcards-forecast" aria-labelledby="flashcard-forecast-title">${heading}${body}</section>`;
+  // `loading` aqui é "a agenda confirmada ainda não foi lida". Sem ela nada é contado (nem zero), e uma primeira leitura
+  // que falhou ou ficou sem conexão não continua parecendo carregamento. A troca só de estado redesenha este resumo
+  // pelo app.js (#119); com a agenda já lida, uma falha posterior mantém a agenda confirmada.
+  if (agenda?.loading) return wrap(`<p role="status">${["offline", "unavailable"].includes(ui.sync?.status())
+    ? "A agenda confirmada está indisponível agora. A previsão aparece quando ela for carregada."
+    : "Carregando a agenda confirmada…"}</p>`);
+  const plan = flashForecast(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock);
+  // A indisponibilidade com a agenda já carregada fica só no painel de sincronização: o fim dela não notifica os
+  // Flashcards, e um aviso aqui ficaria velho depois da recuperação.
+  const note = agenda && (agenda.pending || agenda.conflicts)
+    ? "Avaliações pendentes ou em conflito entram na previsão depois de confirmadas." : "";
+  const cardsText = (value) => e(plural(value, "cartão", "cartões"));
+  const days = plan.days.filter(({ count }) => count);
+  const empty = plan.days.length - days.length;
+  const rows = [
+    plan.due && `<li>${plan.due === 1 ? "Disponível agora" : "Disponíveis agora"}: ${cardsText(plan.due)}</li>`,
+    ...days.map(({ start, count }) => `<li><time datetime="${new Date(start).toISOString()}">${e(forecastDay.format(start))}</time>: ${cardsText(count)}</li>`),
+    plan.later && `<li>Depois dos 14 dias: ${cardsText(plan.later)}</li>`,
+  ].filter(Boolean).join("");
+  const rest = !days.length ? "Nenhuma revisão nos próximos 14 dias."
+    : empty === 1 ? "Nenhuma revisão no dia restante." : `Nenhuma revisão nos outros ${empty} dias.`;
+  const source = agendaShown ? "" : ` Fonte: ${agenda ? "agenda confirmada" : "agenda neste navegador"}, no horário deste dispositivo.`;
+  return wrap(`${plan.scheduled ? `
+    <ul class="flashcards-forecast-days" aria-label="Revisões por dia">${rows}</ul>
+    ${empty ? `<p class="flashcards-forecast-empty" data-flashcard-forecast-empty>${rest}</p>` : ""}
+    <p data-flashcard-forecast-note>É uma previsão: novas avaliações mudam as datas.${source}</p>`
+    : "<p>Ainda não há revisões agendadas.</p>"}
+    ${note ? `<div class="flashcards-states" role="status"><p>${e(note)}</p></div>` : ""}`);
 }
 
 function summary(certification, ui) {
@@ -423,6 +501,8 @@ function summary(certification, ui) {
   const reviewed = session.outcomes.filter((outcome, index) => outcome && !isPractice(index)).length;
   const practiced = session.outcomes.filter((outcome, index) => outcome && isPractice(index)).length;
   const { remaining, exhausted } = flashSessionPlan(session);
+  // A agenda da sessão vem antes: ela atualiza o relógio usado pela previsão.
+  const schedule = summarySchedule(ui);
   return `${flashBreadcrumbs(certification, "Resumo")}
     <section class="flashcards-panel flash-session" aria-labelledby="flashcard-session-summary">
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
@@ -434,9 +514,100 @@ function summary(certification, ui) {
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
         `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating, index) => rating === id && !isPractice(index)).length}</dd></div>`).join("")}</dl>
       ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
-      ${summarySchedule(ui)}
+      ${schedule}
+      ${forecast(ui, Boolean(schedule))}
       ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
     </section>`;
+}
+
+// #117 · Tutorial interativo. O cartão de exemplo fica fora do baralho, e nada daqui grava avaliação, agenda,
+// progresso ou sessão: só o "visto", no navegador, em chave própria (fora do prefixo das avaliações).
+// shortcut: o "visto" não é sincronizado entre dispositivos; promover a campo de backend só se o produto pedir.
+const tutorialExample = {
+  question: "O que é o Amazon S3?",
+  title: "Armazenamento de objetos",
+  explanation: "O Amazon S3 guarda dados como objetos dentro de buckets, e as permissões controlam quem acessa cada um.",
+};
+const tutorialSteps = ["Tente responder de memória", "Revele e compare", "Avalie a sua lembrança"];
+const tutorialSeenMemory = new Set();
+const tutorialKey = (ui) => `avanca.flashcards-tutorial.v1.${encodeURIComponent(ui.owner)}.${encodeURIComponent(ui.certificationId)}`;
+const tutorialPersisted = (ui) => ui.tutorialPersist;
+
+function tutorialSeen(ui) {
+  const key = tutorialKey(ui);
+  if (tutorialSeenMemory.has(key)) return true;
+  if (!tutorialPersisted(ui)) return false;
+  try { return storage("localStorage")?.getItem(key) === "1"; } catch { return false; }
+}
+
+function markTutorialSeen(ui) {
+  const key = tutorialKey(ui);
+  tutorialSeenMemory.add(key);
+  if (!tutorialPersisted(ui)) return;
+  try { storage("localStorage")?.setItem(key, "1"); } catch { /* o aviso fica só na página */ }
+}
+
+function tutorialHeader(step) {
+  return `<p class="flashcards-tutorial-step">Passo ${step} de ${tutorialSteps.length}</p>
+    <h2 id="flashcard-tutorial-heading" tabindex="-1">${e(tutorialSteps[step - 1])}</h2>`;
+}
+
+function tutorialResult(rating) {
+  const delay = duration(flashReviewDelay(flashReviewStage(null, rating), rating));
+  const relearn = rating === "missed" ? ` Na sessão, ele voltaria até ${flashReentryLimit} vezes para reaprendizagem.` : "";
+  return `Numa revisão de verdade, o cartão voltaria em ${e(delay)}.${relearn} Nada foi salvo: a agenda e o progresso continuam como estavam.`;
+}
+
+function tutorialPanel(ui) {
+  const { step, rating } = ui.tutorial;
+  const card = `<div class="flashcards-tutorial-card"><p class="flashcard-answer-label">Cartão de exemplo</p>
+      <p class="flashcards-tutorial-question">${e(tutorialExample.question)}</p>
+      ${step > 1 ? `<div class="flashcards-tutorial-answer"><p class="flashcard-answer-label">Resposta</p>
+        <p class="flashcards-tutorial-title">${e(tutorialExample.title)}</p><p>${e(tutorialExample.explanation)}</p></div>` : ""}</div>`;
+  let body;
+  if (step === 1) body = `<p>Antes de revelar, tente lembrar a resposta sem olhar. Esse esforço é o que ajuda a fixar o conteúdo.</p>${card}
+    <div class="flashcards-actions">${button("tutorial-reveal", "Revelar resposta")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  else if (step === 2) body = `<p>Compare a ideia central, não as palavras exatas.</p>${card}
+    <div class="flashcards-actions">${button("tutorial-rate-step", "Continuar")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  else body = `<p>Escolha o quanto você lembrou. Cada botão mostra o prazo de um cartão novo, calculado pela mesma regra da sessão.</p>${card}
+    <fieldset class="flashcards-tutorial-choices"><legend>Como foi lembrar?</legend><div>
+      ${Object.entries(recallLabels).map(([id, label]) => {
+        const delay = duration(flashReviewDelay(flashReviewStage(null, id), id));
+        return `<button type="button" class="button secondary flashcards-tutorial-choice" data-flashcard-action="tutorial-rate" data-value="${id}"
+          aria-pressed="${rating === id}" aria-describedby="flashcard-tutorial-delay-${id}"><span>${e(label)}</span>
+          <small id="flashcard-tutorial-delay-${id}">Em ${e(delay)}</small></button>`;
+      }).join("")}</div></fieldset>
+    <p>Na sessão, a revisão programada atualiza a agenda. A prática, de um cartão ainda não vencido, não atualiza. O prazo é uma orientação de estudo, não uma promessa de retenção.</p>
+    ${rating ? `<p id="flashcard-tutorial-result" class="flashcards-tutorial-result" tabindex="-1">${tutorialResult(rating)}</p>` : ""}
+    <div class="flashcards-actions">${rating ? button("tutorial-done", "Concluir tutorial") : ""}${button("tutorial-exit", "Sair do tutorial")}</div>`;
+  return `<section class="flashcards-panel flashcards-tutorial" aria-labelledby="flashcard-tutorial-heading">${tutorialHeader(step)}${body}</section>`;
+}
+
+// O convite fica depois do painel de estudo: o início da revisão continua visível sem rolagem em 390 px.
+function tutorialInvite(ui) {
+  if (ui.tutorial || tutorialSeen(ui) || (ui.session && !ui.session.finished)) return "";
+  return `<section class="flashcards-panel flashcards-tutorial-invite" aria-labelledby="flashcard-tutorial-invite-heading">
+    <h2 id="flashcard-tutorial-invite-heading" tabindex="-1">Primeira vez nos Flashcards?</h2>
+    <p>Veja em três passos, com um cartão de exemplo, como estudar. Nada é salvo e nenhuma sessão começa sozinha.</p>
+    <div class="flashcards-actions">${button("tutorial-start", "Começar tutorial")}${button("tutorial-skip", "Pular")}</div></section>`;
+}
+
+function tutorialAction(ui, action, target, render) {
+  const value = target.dataset.value;
+  if (action === "tutorial-start") ui.tutorial = { step: 1, rating: null };
+  else if (action === "tutorial-open") { if (!ui.tutorial) ui.tutorial = { step: 1, rating: null }; }
+  else if (!ui.tutorial && action !== "tutorial-skip") return;
+  else if (action === "tutorial-reveal" && ui.tutorial.step === 1) ui.tutorial.step = 2;
+  else if (action === "tutorial-rate-step" && ui.tutorial.step === 2) ui.tutorial.step = 3;
+  else if (action === "tutorial-rate" && ui.tutorial.step === 3 && Object.hasOwn(recallLabels, value)) {
+    ui.tutorial.rating = value;
+    return render("#flashcard-tutorial-result");
+  } else if (["tutorial-skip", "tutorial-exit", "tutorial-done"].includes(action)) {
+    ui.tutorial = null;
+    markTutorialSeen(ui);
+    return render("#flashcard-setup-heading");
+  } else return;
+  return render("#flashcard-tutorial-heading");
 }
 
 export function renderFlashcards(certification, segments, me, getMissedQuestions) {
@@ -485,16 +656,103 @@ function resumeSession(ui) {
   advanceSession(ui);
 }
 
-function completeVisit(ui, visit, rating, render) {
+function announcementRegion(ui) {
+  if (announcer?.ui === ui) return announcer.node;
+  announcer?.close();
+  const node = document.createElement("span");
+  node.className = "sr-only";
+  node.dataset.flashcardAnnouncement = "";
+  node.setAttribute("role", "status");
+  node.setAttribute("aria-live", "polite");
+  node.setAttribute("aria-atomic", "true");
+  // Os eventos da fila podem reconstruir #app mais de uma vez por revisão.
+  // A região é mantida até sair da sessão ou do resumo para que o anúncio termine.
+  const observer = new MutationObserver(() => {
+    if (current !== ui || !document.querySelector(".flash-session")) close();
+  });
+  const close = () => {
+    observer.disconnect();
+    node.remove();
+    announcer = null;
+  };
+  observer.observe(document.getElementById("app"), { childList: true });
+  document.body.append(node);
+  announcer = { ui, node, close };
+  return node;
+}
+
+function announceAfterRender(ui, announcementText) {
+  const { session, route, screen } = ui;
+  const status = announcementRegion(ui);
+  const announcement = Symbol();
+  ui.studyAnnouncement = announcement;
+  // A região vazia precisa chegar à árvore acessível antes da primeira fala.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (ui.studyAnnouncement !== announcement) return;
+    ui.studyAnnouncement = null;
+    if (!status.isConnected || current !== ui || ui.session !== session || ui.route !== route || ui.screen !== screen) return;
+    const surface = document.querySelector(".flash-session");
+    const message = surface && announcementText(surface);
+    if (message && status.textContent !== message) status.textContent = message;
+  }));
+}
+
+function trackReviewAnnouncement(ui, text, selector) {
+  if (!ui.sync) return;
+  const { session, screen, reviewAnnouncement } = ui;
+  ui.reviewAnnouncement = { session, screen, text };
+  // Confirmação e conflito podem chegar depois da avaliação. Fala apenas a
+  // mudança visível desta sessão, sem tomar o foco nem reler a pergunta.
+  if (!text || reviewAnnouncement?.session !== session || reviewAnnouncement.screen !== screen ||
+      reviewAnnouncement.text === text || ui.studyAnnouncement) return;
+  announceAfterRender(ui, surface => surface.querySelector(selector)?.textContent.replace(/\s+/g, " ").trim());
+}
+
+function renderStudyTransition(ui, render, selector, announceReview = false) {
+  render(selector);
+  announceAfterRender(ui, surface => {
+    const heading = document.activeElement;
+    if (!heading?.matches(selector) || !surface.contains(heading)) return "";
+    const review = announceReview ? surface.querySelector(".flashcards-notice, [data-flashcard-next-review]") : null;
+    const title = selector === flashcardResponse ? `Resposta: ${heading.textContent.trim()}` : heading.textContent.trim();
+    return [review?.textContent.trim(), title].filter(Boolean).join(" ");
+  });
+}
+
+function completeVisit(ui, visit, rating, pointer, render) {
   recordFlashcardOutcome(ui.session, visit, rating);
   advanceSession(ui);
-  if (current === ui) return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+  if (current !== ui) return;
+  const selector = ui.screen === "study" ? flashcardQuestion : flashcardSummary;
+  renderStudyTransition(ui, render, selector, true);
+
+  if (!pointer) return;
+  // A próxima tela pode ter outro botão sob o mesmo ponto. A raiz do listener
+  // precisa sobreviver às renderizações da confirmação da sincronização.
+  const session = ui.session;
+  const options = { capture: true, signal: AbortSignal.timeout(ratingReplayWindowMs) };
+  let repeatedMouseDown = false;
+  const ignoreRepeatedPointer = (event) => {
+    if (!event.isTrusted || (event.type === "click" && event.detail === 0)) return;
+    const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
+    if (!touch && event.detail < 2 && !(event.type === "click" && repeatedMouseDown)) return;
+    if (current !== ui || current.session !== session || !event.target.closest?.(".aws-library-page")?.querySelector(selector)) return;
+    if (ui.screen === "study" && ui.revealed) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > ratingReplayDistancePx) return;
+    repeatedMouseDown = !touch && event.type === "mousedown";
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("pointerdown", ignoreRepeatedPointer, options);
+  document.addEventListener("mousedown", ignoreRepeatedPointer, options);
+  document.addEventListener("click", ignoreRepeatedPointer, options);
 }
 
 export async function flashcardAction(target, getMissedQuestions, render) {
   const ui = current;
   if (!ui || ui.busy) return;
   const action = target.dataset.flashcardAction;
+  if (ui.screen === "home" && action.startsWith("tutorial-")) return tutorialAction(ui, action, target, render);
   if (ui.screen === "home" && action === "mode" && Object.hasOwn(flashcardModes, target.dataset.value)) {
     ui.mode = target.dataset.value;
     ui.clock = flashClock(ui.sync);
@@ -514,15 +772,15 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.session.practice = selected.filter((card) => presentation(ui, card, ui.clock) === "practice").map(flashCardKey);
     ui.message = ""; ui.nextAt = null; ui.lastReview = null; ui.localRatings = new Map();
     resumeSession(ui);
-    return render("[data-flashcard-question]");
+    return renderStudyTransition(ui, render, flashcardQuestion);
   }
   if (ui.screen === "home" && action === "resume" && ui.session && !ui.session.finished) {
     resumeSession(ui);
-    return render(ui.screen === "study" ? "[data-flashcard-question]" : "#flashcard-session-summary");
+    return renderStudyTransition(ui, render, ui.screen === "study" ? flashcardQuestion : flashcardSummary);
   }
   if (["home", "study"].includes(ui.screen) && action === "end" && ui.session && !ui.session.finished) {
     finishSession(ui);
-    return render("#flashcard-session-summary");
+    return renderStudyTransition(ui, render, flashcardSummary);
   }
   if (ui.screen === "summary" && action === "home") {
     ui.screen = "home"; ui.session = null; ui.clock = flashClock(ui.sync);
@@ -551,19 +809,24 @@ export async function flashcardAction(target, getMissedQuestions, render) {
       ui.expected = ui.store.review(card);
     }
     ui.revealed = true;
-    return render("#flashcard-response");
+    return renderStudyTransition(ui, render, flashcardResponse);
   }
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
+  const pointer = ratingPointers.get(target);
+  ratingPointers.delete(target);
   // Uma reapresentação é local à sessão, mesmo que a revisão tenha vencido desde a primeira passagem.
-  if (next.attempt) return completeVisit(ui, next, rating, render);
+  if (next.attempt) {
+    ui.message = practiceRatingMessage;
+    return completeVisit(ui, next, rating, pointer, render);
+  }
 
   const locked = ui.session.practice?.includes(next.key);
   if (locked || (presentation(ui, card) === "practice" && sameFlashRevision(ui.store.review(card), ui.expected))) {
     markPractice(ui, next.key);
     ui.nextAt = null; ui.lastReview = null;
-    ui.message = locked ? "" : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    ui.message = locked ? practiceRatingMessage : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
+    return completeVisit(ui, next, rating, pointer, render);
   }
   ui.busy = true;
   const token = `${ui.session.id}-${ui.session.outcomes.length}`;
@@ -576,18 +839,18 @@ export async function flashcardAction(target, getMissedQuestions, render) {
     ui.message = result.status === "stale"
       ? "A agenda mais recente foi mantida. Sua resposta ficou como prática nesta sessão."
       : "A agenda deste cartão mudou. A avaliação ficou como prática e não alterou a agenda.";
-    return completeVisit(ui, next, rating, render);
+    return completeVisit(ui, next, rating, pointer, render);
   }
   if (result.status === "invalid") {
-    ui.message = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
-    if (current === ui) render("#flashcard-response");
+    ui.message = invalidRatingMessage;
+    if (current === ui) renderStudyTransition(ui, render, flashcardResponse, true);
     return;
   }
   ui.nextAt = result.record?.dueAt;
   ui.lastReview = result.status === "pending" ? { card, token } : null;
   if (result.status === "local") (ui.localRatings ??= new Map()).set(flashCardKey(card), result.record);
   ui.message = result.status === "local" ? "A avaliação ficou neste navegador e ainda precisa ser sincronizada." : "";
-  return completeVisit(ui, next, result.rating ?? result.record.rating, render);
+  return completeVisit(ui, next, result.rating ?? result.record.rating, pointer, render);
 }
 
 export function refreshFlashcardDashboard(deadlineOnly = false) {

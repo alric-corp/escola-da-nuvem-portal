@@ -12,12 +12,15 @@ const deck = buildFlashcards(); // mesmo gerador do build; nada é escrito em di
 const stepsOf = (plan) => plan.topics.flatMap((topic) => topic.steps);
 const clone = (value) => structuredClone(value);
 
-test("o mapa resolve exatamente os dois desafios V1 e os nove da primeira onda", () => {
+test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, os quatro da segunda, os seis da terceira e a O6", () => {
   const expected = [
     "clf-armazenamento-custos", "clf-integracao-aplicacoes", "clf-responsabilidade-compartilhada",
     "clf-identidades-menor-privilegio", "clf-central-seguranca", "clf-infraestrutura-global",
     "clf-escolha-computacao", "clf-escolha-bancos-de-dados", "clf-redes-conectividade",
     "clf-modelos-de-preco", "clf-gerenciamento-financeiro",
+    "clf-economia-da-nuvem", "clf-auditoria-governanca-conformidade", "clf-armazenamento-objetos-blocos-arquivos", "clf-suporte-recursos",
+    "clf-pilares-well-architected", "clf-adocao-migracao", "clf-criptografia-chaves-segredos", "clf-implantacao-operacao",
+    "clf-dados-analytics-ia", "clf-ferramentas-da-equipe", "clf-encontre-o-risco",
   ];
   assert.deepEqual(challengeCatalog.map(({ id }) => id), expected);
   for (const ref of expected) {
@@ -26,8 +29,12 @@ test("o mapa resolve exatamente os dois desafios V1 e os nove da primeira onda",
   }
   assert.equal(resolveStep({ kind: "challenge", ref: "clf-inventado" }), null);
   assert.ok(resolveRef("s:cloudwatch"));
-  assert.equal(challengeFor("s:cloudwatch"), null);
+  assert.equal(challengeFor("c:bancos-gerenciados"), null);
+  // Terceira onda: s:kms deixou de ser lacuna.
+  assert.equal(challengeFor("s:kms").id, "clf-criptografia-chaves-segredos");
   assert.equal(challengeFor("s:ec2").id, "clf-escolha-computacao");
+  // Segunda onda: um desafio novo só é o primeiro onde a referência não tinha nenhum.
+  assert.equal(challengeFor("s:cloudwatch").id, "clf-auditoria-governanca-conformidade");
   assert.equal(challengeFor("s:s3").id, "clf-armazenamento-custos");
 });
 
@@ -84,6 +91,13 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     ["elb-autoscaling", "clf-escolha-computacao"],
     ["classes-s3", "clf-armazenamento-custos"],
     ["mensageria", "clf-integracao-aplicacoes"],
+    ["observabilidade", "clf-auditoria-governanca-conformidade"],
+    ["suporte", "clf-suporte-recursos"],
+    ["criptografia", "clf-criptografia-chaves-segredos"],
+    ["well-architected", "clf-pilares-well-architected"],
+    ["migracao", "clf-adocao-migracao"],
+    ["operacao-aws", "clf-implantacao-operacao"],
+    ["modelos-nuvem", "clf-implantacao-operacao"],
   ]);
   const seen = new Set();
   for (const plan of syntheticPlans) for (const topic of plan.topics) {
@@ -91,7 +105,8 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     seen.add(topic.topicId);
     const refs = [read.ref, compare.ref, flash.ref].filter(Boolean);
     // Exceção editorial da #177: o desafio de classes do S3 não é prática de "tipos de armazenamento" (ver vínculos abaixo).
-    const excluded = topic.topicId === "armazenamento";
+    // Exceção editorial da segunda onda: o desafio de suporte só lista o AWS Marketplace como opção, não treina compras nele.
+    const excluded = topic.topicId === "armazenamento" || topic.topicId === "marketplace";
     assert.equal(challenge.ref, covered.get(topic.topicId) ?? null, topic.topicId);
     if (partial.has(topic.topicId)) {
       assert.equal(flash.ref, partial.get(topic.topicId));
