@@ -526,7 +526,7 @@ export const platformServices = {
       aliases: ["ACM", "certificado TLS", "SSL", "HTTPS"],
       examRelevance: "essencial",
       summary: "Emite, importa e gerencia certificados usados pelo HTTPS.",
-      whatIs: "ACM gerencia o ciclo de vida de certificados TLS. Você pode associá-los a serviços integrados, como CloudFront e Elastic Load Balancing, ou usar opções exportáveis quando aplicáveis.",
+      whatIs: "O nome oficial é AWS Certificate Manager (ACM). O título desta ficha segue o padrão da Biblioteca e aparece como AWS ACM (Certificate Manager). ACM gerencia o ciclo de vida de certificados TLS. Você pode associá-los a serviços integrados, como CloudFront e Elastic Load Balancing, ou usar opções exportáveis quando aplicáveis.",
       useCases: ["Configurar HTTPS no domínio de uma aplicação.", "Administrar a renovação de certificados emitidos pelo ACM e elegíveis ao processo."],
       analogy: "É uma central que emite e acompanha a validade das credenciais usadas para provar a identidade de um site.",
       concreteExample: "Uma loja solicita um certificado para seu domínio e o associa à distribuição CloudFront.",
