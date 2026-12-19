@@ -458,9 +458,42 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
     ${stageMarkup}`;
 }
 
+export function renderPredictionQuestion(modelId, round, variation = false) {
+  return `<fieldset class="aws-anim-forecast">
+    <legend><span>${variation ? "E se…?" : "Antes de começar, preveja"}</span> ${e(round.question)}</legend>
+    ${round.options.map((option, index) => `<label>
+      <input type="radio" name="forecast-${e(modelId)}" value="${index}">
+      <span>${e(option)}</span>
+    </label>`).join("")}
+    <div class="aws-anim-forecast-actions">
+      <button type="button" class="button primary" data-prediction-test disabled>Testar previsão</button>
+      <button type="button" class="button secondary" data-prediction-skip>Pular previsão</button>
+    </div>
+  </fieldset>`;
+}
+
+export function renderPredictionResult(round, choice, snapshot) {
+  const observed = !snapshot.validationError && snapshot.outcome
+    && Object.entries(round.observed).every(([key, value]) => snapshot.params[key] === value);
+  if (!observed) {
+    return '<p tabindex="-1" data-prediction-error>O cenário mudou. Reinicie para testar a previsão.</p>';
+  }
+  const matched = choice === round.correct;
+  return `<div data-prediction-result>
+    <h4 tabindex="-1">${matched ? "Você previu o resultado" : "O resultado foi diferente"}</h4>
+    <dl>
+      <div><dt>Sua previsão</dt><dd>${e(round.options[choice])}</dd></div>
+      <div><dt>O que aconteceu</dt><dd>${e(matched ? snapshot.outcome.title : round.options[round.correct])}</dd></div>
+    </dl>
+    <p>${e(round.explanation)}</p>
+    ${round.variation ? '<button type="button" class="button secondary" data-prediction-vary>E se…? Mudar uma condição</button>' : ""}
+  </div>`;
+}
+
 export function renderWorkbenchShell(snapshot) {
   const { model } = snapshot;
   const headingId = `aws-anim-heading-${model.id}`;
+  const predict = model.prediction?.sequenceId === snapshot.sequenceId;
   return `<article class="aws-anim-workbench" data-aws-anim-workbench="${e(model.id)}" aria-labelledby="${e(headingId)}">
     <header class="aws-anim-header">
       <div class="aws-anim-header-copy">
@@ -471,12 +504,15 @@ export function renderWorkbenchShell(snapshot) {
             <h3 id="${e(headingId)}" tabindex="-1">${e(model.title)}</h3>
           </div>
         </div>
-        <p class="aws-anim-objective"><strong>Objetivo de aprendizagem:</strong> ${e(model.learningObjective)}</p>
-        <p class="aws-anim-intro">${e(model.intro)} <span class="aws-anim-illustrative-note">Tempos e métricas são ilustrativos para estudo conceitual.</span></p>
       </div>
       <button type="button" class="button secondary aws-anim-close" data-anim-cmd="close" aria-label="Fechar demonstração de ${e(model.title)}">Fechar demonstração</button>
     </header>
-    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-anim-live>${e(snapshot.announcement)}</div>
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-anim-live>${predict ? "" : e(snapshot.announcement)}</div>
+    <div data-anim-prediction${predict ? "" : " hidden"}>${predict ? renderPredictionQuestion(model.id, model.prediction) : ""}</div>
+    <div data-anim-introduction${predict ? " hidden" : ""}>
+      <p class="aws-anim-objective"><strong>Objetivo de aprendizagem:</strong> ${e(model.learningObjective)}</p>
+      <p class="aws-anim-intro">${e(model.intro)} <span class="aws-anim-illustrative-note">Tempos e métricas são ilustrativos para estudo conceitual.</span></p>
+    </div>
     <div class="aws-anim-body" data-anim-body>${renderWorkbenchBodyMarkup(snapshot)}</div>
     <footer class="aws-anim-footer">
       <details class="aws-anim-details">
