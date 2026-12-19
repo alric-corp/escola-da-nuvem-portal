@@ -24,7 +24,26 @@ O agregador só aprova o resultado compatível com o modo classificado:
 | Modo | `classify` | `docs` | Suítes do check |
 |---|---|---|---|
 | `FULL_CI` | success | skipped | todas com success |
+| `TARGETED_CI` | success | skipped | as selecionadas pelo classificador com success, as demais skipped |
 | `DOCS_ONLY` | success | success | todas skipped |
+
+`TARGETED_CI` (F4, #217) usa a classificação por impacto do `ci_classify.py --impact`: seleciona **jobs inteiros** por domínio
+(`jobs=` do classificador, nunca arquivos dentro de um shard). O passo `classify` roda o classificador da base com `--impact` e cai
+em `FULL_CI` se a opção não existir, a saída for incoerente (por exemplo `jobs=` fora de `TARGETED_CI`) ou houver qualquer erro.
+Impacto desconhecido, autenticação, CI/CD, dependências, contrato da API e o próprio classificador dão `FULL_CI`. A tabela modo →
+jobs exigidos (`required_jobs`) fica só em `.github/scripts/ci_frontend_contract.py`; o agregador, o gate e os testes a importam.
+Em "autenticação" entram os arquivos que **aplicam** acesso, por arquivo inteiro: `backend/portal.py`, `backend/learning.py`,
+`backend/learning_prescriptions.py`, `backend/automatic_reminders.py`, `frontend/api.js` (transporte autenticado), o authorizer, as políticas IAM e as de bucket em
+`infra/terraform/` e `infra/terraform-learning/` (lista no domínio `auth` do mapa; `AuthorizationIsFullCiTests` varre o código
+atrás de arquivo novo com marcador de acesso fora do mapa).
+Nenhum job foi criado: mudaram só as condições `if` das suítes. Os quatro checks obrigatórios continuam reportando em todos os
+modos, porque os agregadores rodam com `always()` e aceitam `skipped` só nas suítes fora da seleção.
+
+O recibo de classificação (nome do passo) leva `jobs=<chaves>` só em `TARGETED_CI`. O gate de deploy **recalcula** os jobs
+exigidos pela árvore testada e pela integrada (classificador da main, `classify_impact`) e exige que sejam subconjunto dos que
+rodaram com success: um recibo parcial sem um job pesado que a árvore exige é recusado. Quando cobre, o gate certifica a
+publicação como `FULL_CI` para o Selective CD (o modo real aparece no log do gate); `DOCS_ONLY` continua só documental.
+A regressão integral agendada ([ci-regressao-agendada.md](ci-regressao-agendada.md)) cobre o que um modo parcial não roda.
 
 Qualquer outra combinação recusa: classificação ausente, inválida ou de outro SHA, job ausente ou extra, falha, cancelamento,
 timeout ou `skipped` fora do modo. O resumo do agregador diz o que foi executado. Em `DOCS_ONLY` ele lista as suítes

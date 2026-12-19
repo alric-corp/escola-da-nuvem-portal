@@ -371,8 +371,8 @@ class ImpactDomainTests(unittest.TestCase):
 
     def test_terraform_selects_the_terraform_job_and_the_package_test_of_the_backend_job(self):
         """test_lambda_package.py (backend-tests e terraform-tests) copia infra/terraform e lê api.tf e learning.tf."""
-        self.assertEqual(impact("infra/terraform/storage.tf").jobs, ("backend-tests", "terraform-tests"))
-        self.assertEqual(impact("infra/terraform-learning/learning.tf").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact("infra/terraform/monitoring.tf").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact("infra/terraform-learning/variables.tf").jobs, ("backend-tests", "terraform-tests"))
 
     def test_critical_domains_are_full_ci(self):
         cases = {
@@ -396,9 +396,9 @@ class ImpactDomainTests(unittest.TestCase):
         self.assertEqual(impact(".github/scripts/ci_classify.py", "README.md").mode, cc.FULL_CI)
 
     def test_mixed_domains_give_the_union(self):
-        result = impact(first("flashcards", "data/"), "infra/terraform/storage.tf")
+        result = impact(first("flashcards", "data/"), "infra/terraform/monitoring.tf")
         self.assertEqual((result.mode, result.jobs), (cc.TARGETED_CI, ("backend-tests", *FRONT, "terraform-tests")))
-        result = impact(first("questions", "practice-exams/"), "backend/portal.py", "frontend/ui.js")
+        result = impact(first("questions", "practice-exams/"), "backend/grades.py", "frontend/ui.js")
         self.assertEqual(result.jobs, ("backend-tests", *FRONT, "frontend-release-mutations", "terraform-tests"))
 
     def test_documents_next_to_content_add_no_jobs(self):
@@ -550,6 +550,87 @@ EXEMPT_READS = {
 }
 
 
+# Arquivos que implementam autenticação e autorização (regra da #213: FULL_CI). Fonte da lista: leitura do código em #217/P2.
+AUTHORIZATION_FILES = (
+    "backend/portal.py",  # can_teach/admin: 403 por turma, aprovação e revogação de instrutor
+    "backend/learning.py",  # account(): token_use, sub e escopo portal/access (401/403)
+    "backend/learning_prescriptions.py",  # admin_claim: cognito:groups
+    "backend/automatic_reminders.py",  # ManualAuthorization: escopo, estado e validade da autorização manual
+    "infra/terraform/api.tf",  # authorizer JWT, escopos por rota, políticas IAM da API e permissão da Lambda
+    "infra/terraform/automatic-reminders.tf", "infra/terraform/canvas-sync.tf", "infra/terraform/reminders.tf",
+    "infra/terraform/manual-recovery.tf",  # políticas IAM e permissões de invocação
+    "infra/terraform/storage.tf", "infra/terraform/cdn.tf",  # políticas de bucket
+    "infra/terraform-learning/learning.tf", "infra/terraform-learning/portal.tf",  # authorizer/escopo e IAM do aprendizado
+    "frontend/api.js",  # transporte autenticado: contexto de sessão, 401 e renovação (pendência da OP 4, #217/7834378534)
+)
+# Marcadores que, num arquivo de código de produção, indicam que ele aplica acesso. A varredura abaixo falha se algum
+# arquivo com marcador ficar fora do domínio crítico (arquivo novo ou movido não escapa do FULL_CI por omissão do mapa).
+AUTHORIZATION_MARKERS = re.compile(
+    r'resource "aws_(?:iam_role_policy|iam_policy|lambda_permission|s3_bucket_policy|apigatewayv2_authorizer|cognito_\w+)"'
+    r'|authorization_scopes|cognito:groups|"insufficient_scope"|requestContext.{0,40}authorizer')
+
+
+class AuthorizationIsFullCiTests(unittest.TestCase):
+    """P2 do parecer HOLD da OP 4 no #247: nenhuma alteração isolada em código de autenticação/autorização é parcial."""
+
+    def test_each_authorization_file_alone_is_full_ci_in_the_auth_domain(self):
+        for path in AUTHORIZATION_FILES:
+            with self.subTest(path=path):
+                self.assertIn(path, TREE)
+                self.assertEqual(cc.domain_of(path), "auth")
+                result = impact(path)
+                self.assertEqual((result.mode, result.jobs), (cc.FULL_CI, ()))
+
+    def test_authorization_next_to_content_or_docs_is_full(self):
+        for path in AUTHORIZATION_FILES:
+            with self.subTest(path=path):
+                self.assertEqual(impact(path, first("flashcards", "data/"), "README.md").mode, cc.FULL_CI)
+
+    def test_deleting_or_changing_the_type_of_an_authorization_file_is_full(self):
+        self.assertEqual(impact(remove=["backend/learning.py"]).mode, cc.FULL_CI)
+        for special in (("120000", "blob"), ("100755", "blob")):
+            self.assertEqual(impact(special={"infra/terraform/api.tf": (*special, "e" * 40)}).mode, cc.FULL_CI)
+
+    def test_fail_closed_when_the_candidate_cannot_be_classified(self):
+        result, base, _tree = cc.classify_commit("0" * 40, ROOT)
+        self.assertEqual((result.mode, base), (cc.FULL_CI, ""))
+        self.assertEqual(cc.impact_commit("not-a-sha", ROOT).mode, cc.FULL_CI)
+        self.assertEqual(cc.classify_impact(TREE, touch("backend/portal.py"), truncated=True).mode, cc.FULL_CI)
+
+    def test_no_production_file_that_enforces_access_is_left_outside_the_critical_domain(self):
+        scanned, outside = 0, []
+        for path in sorted(TREE):
+            if not (path.endswith((".tf", ".py")) and path.startswith(("backend/", "infra/terraform"))):
+                continue
+            if "/tests/" in path or posixpath.basename(path).startswith("test_"):
+                continue
+            scanned += 1
+            if AUTHORIZATION_MARKERS.search((ROOT / path).read_text(encoding="utf-8")) and cc.domain_of(path) not in CRITICAL:
+                outside.append(path)
+        self.assertGreater(scanned, 30)
+        self.assertEqual(outside, [], "arquivo que aplica acesso fora de um domínio crítico: adicione ao mapa (auth)")
+
+    def test_content_and_common_backend_stay_partial_next_to_the_authenticated_transport(self):
+        """Controle da OP 4: o fechamento de frontend/api.js não pode puxar conteúdo nem backend comum para FULL_CI."""
+        self.assertEqual(impact("frontend/ui.js").mode, cc.TARGETED_CI)
+        self.assertEqual(impact("backend/grades.py").jobs, ("backend-tests", "terraform-tests"))
+        self.assertEqual(impact(first("flashcards", "data/")).jobs, FRONT)
+        self.assertEqual(impact("README.md").mode, cc.DOCS_ONLY)
+        self.assertEqual(impact("frontend/api.js", "README.md").mode, cc.FULL_CI)
+
+    def test_only_the_session_modules_use_the_session_api_outside_the_shell(self):
+        """Quem chama as funções de sessão de auth.js além de auth.js e do shell app.js tem de ser crítico (arquivo novo acusa)."""
+        calls = re.compile(r"\b(?:validSession|discardSession|clearSession)\(")
+        outside = [p for p in sorted(TREE) if p.startswith("frontend/") and p.endswith(".js") and p != "frontend/app.js"
+                   and calls.search((ROOT / p).read_text(encoding="utf-8")) and cc.domain_of(p) not in CRITICAL]
+        self.assertEqual(outside, [])
+
+    def test_the_sweep_detects_a_file_outside_the_map(self):
+        self.assertTrue(AUTHORIZATION_MARKERS.search('resource "aws_iam_role_policy" "x" {}'))
+        self.assertTrue(AUTHORIZATION_MARKERS.search('if "portal/access" not in s: raise E("insufficient_scope")'))
+        self.assertFalse(AUTHORIZATION_MARKERS.search("def total(a, b):\n    return a + b\n"))
+
+
 class DataReadsTests(unittest.TestCase):
     """Teste que lê arquivo de outro domínio como dado (readFileSync, read_text, extração de rotas, Terraform, OpenAPI) sem
     importar: o mapa de importações não vê isso. Quando o arquivo lido muda, o job do teste precisa estar no impacto."""
@@ -559,9 +640,8 @@ class DataReadsTests(unittest.TestCase):
         for path in ("backend/portal.py", "backend/learning.py", "infra/terraform/api.tf"):
             with self.subTest(path=path):
                 result = impact(path)
-                self.assertEqual(result.mode, cc.TARGETED_CI)
-                self.assertIn("frontend-unit", result.jobs)
-        self.assertEqual(impact("backend/portal.py").jobs, ("backend-tests", "frontend-unit", "terraform-tests"))
+                # Desde o P2 do #247 estes arquivos são código de autorização: FULL_CI roda todos os jobs, frontend-unit incluso.
+                self.assertEqual((result.mode, result.jobs), (cc.FULL_CI, ()))
         self.assertNotIn("frontend-unit", impact("backend/grades.py").jobs, "o escopo da leitura é só o que o teste lê")
 
     def test_a_document_read_by_a_test_is_never_docs_only(self):
@@ -625,7 +705,7 @@ class ImportBoundaryTests(unittest.TestCase):
 
     def test_the_boundary_check_fails_on_an_undeclared_import(self):
         fake = [(first("flashcards", "data/"), first("questions", "practice-exams/")),
-                ("backend/portal.py", first("library", "data/"))]
+                ("backend/grades.py", first("library", "data/"))]
         self.assertEqual(len(undeclared(fake)), 2)
         declared = [(first("flashcards", "data/"), first("library", "data/"))]
         self.assertEqual(undeclared(declared), [])
@@ -750,10 +830,10 @@ class ImpactCliTests(RepoCase):
         self.assertEqual(self.run_cli("--impact", script=self.isolated).returncode, 2)
 
     def test_flag_position_does_not_matter(self):
-        sha = self.candidate(("backend/portal.py", "x = 1\n"))
+        sha = self.candidate(("backend/grades.py", "x = 1\n"))
         done = subprocess.run([sys.executable, "-B", str(self.isolated), sha, "--impact"], cwd=self.dir, capture_output=True, text=True)
         self.assertIn("impact=TARGETED_CI", done.stdout.splitlines())
-        self.assertIn("jobs=backend-tests,frontend-unit,terraform-tests", done.stdout.splitlines())
+        self.assertIn("jobs=backend-tests,terraform-tests", done.stdout.splitlines())
 
 
 class GateImportContractTests(unittest.TestCase):
