@@ -14,13 +14,13 @@ import {
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const requiredGroups = {
   computacao: 2, armazenamento: 4, "bancos-de-dados": 2, redes: 6, integracao: 1, seguranca: 5,
-  finops: 2, "inteligencia-artificial": 1, analytics: 1, conceitos: 5,
+  finops: 2, "inteligencia-artificial": 1, analytics: 1, conceitos: 6,
 };
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
 
-test("o comparador possui as 29 comparações editoriais e referências canônicas", () => {
-  assert.equal(comparisons.length, 29);
-  assert.equal(new Set(comparisons.map(({ id }) => id)).size, 29);
+test("o comparador possui as 30 comparações editoriais e referências canônicas", () => {
+  assert.equal(comparisons.length, 30);
+  assert.equal(new Set(comparisons.map(({ id }) => id)).size, 30);
   assert.ok(comparisons.some(({ recommended }) => recommended));
   assert.deepEqual(Object.fromEntries(comparisonCategories.map(({ id }) =>
     [id, comparisons.filter(({ category }) => category === id).length])), requiredGroups);

@@ -17,8 +17,8 @@ const wrong = (id) => {
 };
 
 test("os bancos ativos têm vínculos por versão e a matriz confere com a fonte", () => {
-  assert.deepEqual(practiceContentCount(exams), { exams: 20, questions: 1300 });
-  assert.equal(Object.values(index.questions).reduce((count, bank) => count + Object.keys(bank).length, 0), 1300);
+  assert.deepEqual(practiceContentCount(exams), { exams: 24, questions: 1560 });
+  assert.equal(Object.values(index.questions).reduce((count, bank) => count + Object.keys(bank).length, 0), 1560);
   assert.equal(readFileSync(new URL("../docs/matriz-aprendizagem-clf-c02.tsv", import.meta.url), "utf8"), coverageMatrix(index));
   for (const exam of exams) {
     for (const { id } of exam.questions) {

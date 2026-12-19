@@ -104,26 +104,26 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **231 cartões** e **560 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 29 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
+O baralho tem **274 cartões** e **643 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 30 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
 
 | Domínio | Cartões |
 | --- | ---: |
-| Conceitos da nuvem | 27 |
-| Segurança e conformidade | 50 |
-| Tecnologia e serviços da nuvem | 130 |
-| Cobrança, preços e suporte | 24 |
+| Conceitos da nuvem | 42 |
+| Segurança e conformidade | 55 |
+| Tecnologia e serviços da nuvem | 135 |
+| Cobrança, preços e suporte | 42 |
 
 | Categoria | Cartões |
 | --- | ---: |
-| Computação | 18 |
-| Armazenamento | 23 |
+| Computação | 29 |
+| Armazenamento | 26 |
 | Bancos de dados | 13 |
-| Redes e entrega de conteúdo | 28 |
+| Redes e entrega de conteúdo | 31 |
 | Segurança, identidade e conformidade | 35 |
-| Serverless | 3 |
+| Serverless | 4 |
 | Containers | 6 |
-| Gerenciamento e governança | 30 |
-| Gestão financeira e custos | 11 |
+| Gerenciamento e governança | 46 |
+| Gestão financeira e custos | 18 |
 | Integração de aplicações | 10 |
 | Analytics | 8 |
 | Machine Learning e IA | 11 |
@@ -133,8 +133,8 @@ O baralho tem **231 cartões** e **560 associações**. A matriz cobre 111 ficha
 | Internet das Coisas (IoT) | 1 |
 | Aplicações empresariais | 3 |
 | Computação para usuário final | 3 |
-| Capacitação e suporte | 4 |
-| Conceitos transversais | 5 |
+| Capacitação e suporte | 5 |
+| Conceitos transversais | 6 |
 
 ### Padrão editorial das respostas de cenário
 

@@ -1718,12 +1718,72 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+  /learning/clf-c02/prescriptions:
+    post:
+      operationId: prescribeLearningRecovery
+      summary: Gravar a prescrição pedagógica de um aluno (somente grupo admin)
+      description: |
+        Somente o grupo Cognito admin grava, e nunca para o próprio sub. O sub do aluno vem do Owner. A gravação exige o controle operacional de prescrições habilitado (ausente nega). A revisão é expectedVersion + 1. Revogar é gravar nova revisão com topics vazio. O recibo fica fora da partição do aluno. A resposta não contém sub nem autor. O aluno lê a prescrição por GET /learning/clf-c02/progress com kind prescription e id current.
+      tags:
+        - learning
+      security:
+        - PortalJwt: []
+      x-portal-authorization-scopes:
+        - portal/access
+      x-portal-integration: learning
+      x-portal-backend-operation: learning.write_prescription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningPrescriptionCommand'
+      responses:
+        '200':
+          description: Recibo persistido, inclusive para replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPrescriptionAck'
+        '400':
+          $ref: '#/components/responses/InvalidLearningRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            Sem o grupo admin (forbidden), prescrição para o próprio sub (self_prescription_denied) ou controle de prescrições desabilitado ou ausente (prescriptions_disabled).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '409':
+          description: version_conflict (inclui currentVersion) ou operation_id_reused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '413':
+          description: Corpo acima do limite de 32768 bytes após decodificação.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/LearningFailure'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/LearningWriteRetry'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /learning/clf-c02/progress:
     get:
       operationId: readLearningProgress
       summary: Consultar o progresso CLF-C02 da conta autenticada
       description: |
-        Consultas usam a partição do sub autenticado. Com id, retorna o registro individual. Sem id, lista registros de um tipo em ordem de chave. Inclui remoções sincronizáveis. O cursor é posicional e não representa um snapshot ou um feed de alterações.
+        Consultas usam a partição do sub autenticado. Com id, retorna o registro individual. Sem id, lista registros de um tipo em ordem de chave. O tipo prescription é somente leitura, exige id current e não aceita listagem nem paginação. Inclui remoções sincronizáveis. O cursor é posicional e não representa um snapshot ou um feed de alterações. Use kind=adaptive-attempt para consultar tentativas adaptativas e UUID v4 ao pedir um registro individual. Somente as páginas desse tipo incluem capabilities. Elas permanecem disponíveis quando novos inícios estão suspensos.
       tags:
         - learning
       security:
@@ -1737,7 +1797,7 @@ paths:
           name: kind
           required: true
           schema:
-            $ref: '#/components/schemas/LearningKind'
+            $ref: '#/components/schemas/LearningReadKind'
         - in: query
           name: id
           description: Chave do registro. Mutuamente exclusiva com limit e cursor.
@@ -1767,6 +1827,7 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/LearningSingle'
                   - $ref: '#/components/schemas/LearningPage'
+                  - $ref: '#/components/schemas/LearningAdaptivePage'
         '400':
           $ref: '#/components/responses/InvalidLearningRequest'
         '401':
@@ -1789,7 +1850,7 @@ paths:
       operationId: mutateLearningProgress
       summary: Aplicar uma operação incremental ao progresso CLF-C02
       description: |
-        Corpo JSON UTF-8 de até 32768 bytes. O recibo e a revisão são gravados juntos. Repetir a operação com o mesmo UUID e conteúdo retorna o recibo original enquanto disponível (TTL de 30 dias). expectedVersion é zero para criar ou importar. Uma importação idêntica retorna unchanged, uma divergente retorna 409. Para atualizar, use a revisão lida no servidor. Ao receber 409, consulte o estado atual antes de reconciliar. Reenvie a mesma operação em caso de erro transitório ou resposta perdida. A ordem de chegada das respostas não determina a revisão atual. A pausa operacional mantém as leituras disponíveis. Durante a pausa ou se o controle mudar antes da transação, preserve a operação pendente e reenvie o mesmo UUID e conteúdo.
+        Corpo JSON UTF-8 de até 32768 bytes. O recibo e a revisão são gravados juntos. Repetir a operação com o mesmo UUID e conteúdo retorna o recibo original enquanto disponível (TTL de 30 dias). expectedVersion é zero para criar ou importar. Uma importação idêntica retorna unchanged, uma divergente retorna 409. Para atualizar, use a revisão lida no servidor. Ao receber 409, consulte o estado atual antes de reconciliar. Reenvie a mesma operação em caso de erro transitório ou resposta perdida. A ordem de chegada das respostas não determina a revisão atual. A pausa operacional mantém as leituras disponíveis. Durante a pausa ou se o controle mudar antes da transação, preserve a operação pendente e reenvie o mesmo UUID e conteúdo. A tentativa adaptativa começa somente após a confirmação explícita da prévia. Consulte o mesmo ID após o recibo para confirmar manifesto e revisão. O prazo, a correção e o manifesto da tentativa são definidos pelo servidor. Após um conflito de revisão, mantenha a intenção local separada do estado confirmado por GET consistente. Após expirar a retenção do recibo, consulte o ID original antes de decidir como prosseguir.
       tags:
         - learning
       security:
@@ -1821,7 +1882,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: |
-            version_conflict ou import_conflict inclui currentVersion. operation_id_reused indica mudança no conteúdo de um UUID já utilizado. Outros conflitos incluem attempt_closed, attempt_expired, attempt_not_expired, journey_schema_conflict, version_limit e review_limit.
+            version_conflict ou import_conflict inclui currentVersion. operation_id_reused indica mudança no conteúdo de um UUID já utilizado. Outros conflitos incluem attempt_closed, attempt_expired, attempt_not_expired, journey_schema_conflict, version_limit e review_limit. Para adaptive-attempt, adaptive_start_suspended significa que novos inícios estão fechados ou que a geração confirmada deixou de ser válida. adaptive_catalog_conflict indica que a composição precisa de nova prévia. Em ambos os casos, um novo início exige nova confirmação.
           content:
             application/json:
               schema:
@@ -2036,7 +2097,8 @@ components:
     GatewayTimeout:
       description: Timeout de integração tratado pelo frontend (api.js e tests/api.mjs). Corpo não caracterizado nesta fase; não há resposta 504 explícita de portal.handler.
     InvalidLearningRequest:
-      description: JSON, parâmetros ou dados incompatíveis com a operação, o catálogo ou a agenda.
+      description: |
+        JSON, parâmetros ou dados incompatíveis com a operação, o catálogo ou a agenda. invalid_adaptive_attempt indica que data não atende ao formato da operação adaptativa.
       content:
         application/json:
           schema:
@@ -2047,15 +2109,9 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/LearningError'
-    LearningRetry:
-      description: Persistência temporariamente indisponível. Reenvie a mesma operação.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/LearningError'
     LearningWriteRetry:
       description: |
-        Gravações temporariamente pausadas ou controle alterado durante a operação (learning_writes_paused), ou falha transitória de persistência (storage_unavailable). A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando.
+        Gravações temporariamente pausadas ou controle alterado durante a operação (learning_writes_paused), ou falha transitória de persistência (storage_unavailable). A sessão e as operações pendentes ficam preservadas. Reenvie o mesmo comando. adaptive_grading_unavailable indica que falta a revisão exata do perfil de correção. A tentativa mantém seu progresso, prazo e resultado confirmado, se houver.
       content:
         application/json:
           schema:
@@ -2069,6 +2125,13 @@ components:
                 enum:
                   - learning_writes_paused
                   - storage_unavailable
+                  - adaptive_grading_unavailable
+    LearningRetry:
+      description: Persistência temporariamente indisponível. Reenvie a mesma operação.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LearningError'
   schemas:
     ErrorResponse:
       type: object
@@ -3182,17 +3245,127 @@ components:
               - canvasEngagement
             properties:
               canvasEngagement: {}
-    LearningKind:
+    LearningOperationId:
       type: string
-      enum:
-        - attempt
-        - flashcard
-        - favorite
-        - reading
-        - journey
-    LearningId:
-      type: string
-      pattern: ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$
+      description: UUID v4 ou v5 canônico, em minúsculas. Persistir antes do primeiro envio.
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    LearningPrescriptionStep:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - ref
+        - gap
+      properties:
+        kind:
+          type: string
+          enum:
+            - read
+            - compare
+            - flashcards
+            - challenge
+            - training
+        ref:
+          type: string
+          nullable: true
+          maxLength: 160
+        gap:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required:
+            - code
+          properties:
+            code:
+              type: string
+              enum:
+                - no-challenge
+                - no-theme-filter
+                - no-reference
+    LearningPrescriptionTopic:
+      type: object
+      additionalProperties: false
+      required:
+        - topicId
+        - title
+        - reason
+        - estimateMinutes
+        - steps
+      properties:
+        topicId:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        estimateMinutes:
+          type: integer
+          minimum: 1
+          maximum: 240
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/LearningPrescriptionStep'
+    LearningPrescriptionPlan:
+      type: object
+      description: Plano pedagógico sem identidade. topics vazio indica revogação.
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - certification
+        - planId
+        - revision
+        - topics
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        certification:
+          type: string
+          enum:
+            - clf-c02
+        planId:
+          type: string
+          pattern: ^plan-[a-z0-9-]{1,48}$
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        topics:
+          type: array
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/LearningPrescriptionTopic'
+    LearningPrescriptionCommand:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - studentSub
+        - expectedVersion
+        - plan
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LearningOperationId'
+        studentSub:
+          type: string
+          description: Subject Cognito do aluno, informado pelo Owner. Nunca derivado de e-mail.
+          pattern: ^[a-zA-Z0-9-]{1,128}$
+        expectedVersion:
+          type: integer
+          description: Versão atual da prescrição do aluno (0 para criar). plan.revision é expectedVersion + 1.
+          minimum: 0
+          maximum: 9007199254740990
+        plan:
+          $ref: '#/components/schemas/LearningPrescriptionPlan'
     LearningVersion:
       type: integer
       minimum: 1
@@ -3201,6 +3374,63 @@ components:
       type: integer
       minimum: 1
       maximum: 8640000000000000
+    LearningPrescriptionAck:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - kind
+        - id
+        - version
+        - updatedAt
+        - outcome
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LearningOperationId'
+        kind:
+          type: string
+          enum:
+            - prescription
+        id:
+          type: string
+          enum:
+            - current
+        version:
+          $ref: '#/components/schemas/LearningVersion'
+        updatedAt:
+          $ref: '#/components/schemas/LearningTime'
+        outcome:
+          type: string
+          enum:
+            - applied
+    LearningExpectedVersion:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    LearningError:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        currentVersion:
+          $ref: '#/components/schemas/LearningExpectedVersion'
+    LearningReadKind:
+      type: string
+      description: Tipos legíveis por GET. prescription é somente leitura para a conta e só existe com id current.
+      enum:
+        - attempt
+        - flashcard
+        - favorite
+        - reading
+        - journey
+        - adaptive-attempt
+        - prescription
+    LearningId:
+      type: string
+      pattern: ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$
     LearningExamVersion:
       type: string
       description: ID publicado no catálogo imutável de bancos CLF-C02.
@@ -3395,6 +3625,362 @@ components:
             - discarded
         result:
           $ref: '#/components/schemas/LearningAttemptResult'
+    LearningAdaptiveId:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    LearningAdaptiveHash:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    LearningAdaptiveCount:
+      type: integer
+      enum:
+        - 10
+        - 20
+    LearningAdaptiveSelection:
+      type: object
+      description: Origem declarada da seleção local. O período usa início inclusivo e fim exclusivo, com from menor que until.
+      additionalProperties: false
+      required:
+        - source
+        - from
+        - until
+        - filters
+        - catalogRevision
+        - policyVersion
+      properties:
+        source:
+          type: string
+          enum:
+            - local-analytics
+        from:
+          $ref: '#/components/schemas/LearningTime'
+        until:
+          $ref: '#/components/schemas/LearningTime'
+        filters:
+          type: object
+          additionalProperties: false
+          required:
+            - mode
+            - difficulty
+            - type
+          properties:
+            mode:
+              type: string
+              enum:
+                - all
+                - study
+                - exam
+            difficulty:
+              type: string
+              enum:
+                - all
+                - easy
+                - intermediate
+                - hard
+                - very-hard
+            type:
+              type: string
+              enum:
+                - all
+                - complete
+                - training
+        catalogRevision:
+          $ref: '#/components/schemas/LearningId'
+        policyVersion:
+          type: string
+          enum:
+            - clf-adaptive-selection/1
+        seed:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+    LearningAdaptiveSlotNumber:
+      type: integer
+      minimum: 1
+      maximum: 20
+    LearningAdaptiveTheme:
+      type: string
+      maxLength: 128
+      pattern: ^[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*$
+    LearningAdaptiveOptionIds:
+      type: array
+      maxItems: 6
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+    LearningAdaptivePermutation:
+      description: Permutação completa das alternativas da revisão editorial.
+      allOf:
+        - $ref: '#/components/schemas/LearningAdaptiveOptionIds'
+        - type: array
+          minItems: 1
+          items:
+            type: string
+    LearningAdaptiveSlot:
+      type: object
+      additionalProperties: false
+      required:
+        - slot
+        - sourceExamId
+        - bankVersion
+        - questionId
+        - editorialRevision
+        - optionOrder
+        - editorialAsset
+      properties:
+        slot:
+          $ref: '#/components/schemas/LearningAdaptiveSlotNumber'
+        sourceExamId:
+          $ref: '#/components/schemas/LearningId'
+        bankVersion:
+          $ref: '#/components/schemas/LearningId'
+        questionId:
+          $ref: '#/components/schemas/LearningVersion'
+        editorialRevision:
+          $ref: '#/components/schemas/LearningAdaptiveHash'
+        creditedTheme:
+          $ref: '#/components/schemas/LearningAdaptiveTheme'
+        optionOrder:
+          $ref: '#/components/schemas/LearningAdaptivePermutation'
+        editorialAsset:
+          type: object
+          description: Localizador atribuído pelo servidor na release de conteúdo.
+          additionalProperties: false
+          required:
+            - releaseId
+            - sha256
+          properties:
+            releaseId:
+              type: string
+              pattern: ^[0-9a-f]{12}-[0-9a-f]{12}$
+            sha256:
+              $ref: '#/components/schemas/LearningAdaptiveHash'
+    LearningAdaptiveIndex:
+      type: integer
+      minimum: 0
+      maximum: 19
+    LearningAdaptiveAnswers:
+      type: object
+      maxProperties: 20
+      description: Chaves decimais dos slots do manifesto. Uma lista vazia limpa a resposta do slot.
+      additionalProperties:
+        $ref: '#/components/schemas/LearningAdaptiveOptionIds'
+    LearningAdaptiveSlotNumbers:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/LearningAdaptiveSlotNumber'
+    LearningAdaptiveResult:
+      type: object
+      nullable: true
+      description: |
+        Resultado consolidado pelo servidor. answered soma acertos e erros completos. incomplete soma respostas parciais e omitidas. O percentual considera todas as questões.
+      additionalProperties: false
+      required:
+        - total
+        - answered
+        - incomplete
+        - correct
+        - incorrect
+        - partial
+        - omitted
+        - percent
+        - domains
+        - slots
+      properties:
+        total:
+          $ref: '#/components/schemas/LearningAdaptiveCount'
+        answered:
+          type: integer
+          minimum: 0
+          maximum: 20
+        incomplete:
+          type: integer
+          minimum: 0
+          maximum: 20
+        correct:
+          type: integer
+          minimum: 0
+          maximum: 20
+        incorrect:
+          type: integer
+          minimum: 0
+          maximum: 20
+        partial:
+          type: integer
+          minimum: 0
+          maximum: 20
+        omitted:
+          type: integer
+          minimum: 0
+          maximum: 20
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        domains:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - total
+              - correct
+              - percent
+            properties:
+              id:
+                type: string
+                enum:
+                  - '1'
+                  - '2'
+                  - '3'
+                  - '4'
+              total:
+                type: integer
+                minimum: 0
+                maximum: 20
+              correct:
+                type: integer
+                minimum: 0
+                maximum: 20
+              percent:
+                type: integer
+                nullable: true
+                minimum: 0
+                maximum: 100
+        slots:
+          type: array
+          minItems: 10
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - slot
+              - outcome
+            properties:
+              slot:
+                $ref: '#/components/schemas/LearningAdaptiveSlotNumber'
+              outcome:
+                type: string
+                enum:
+                  - correct
+                  - incorrect
+                  - partial
+                  - omitted
+    LearningAdaptiveState:
+      type: object
+      additionalProperties: false
+      required:
+        - manifestVersion
+        - gradingVersion
+        - manifestHash
+        - mode
+        - timeLimitMinutes
+        - requestedCount
+        - effectiveCount
+        - selection
+        - questionRefs
+        - optionOrder
+        - index
+        - answers
+        - checked
+        - flagged
+        - checks
+        - timerVisible
+        - contentLanguage
+        - startedAt
+        - deadline
+        - completedAt
+        - timedOut
+        - status
+        - result
+      properties:
+        manifestVersion:
+          type: integer
+          enum:
+            - 1
+        gradingVersion:
+          type: integer
+          enum:
+            - 1
+        manifestHash:
+          $ref: '#/components/schemas/LearningAdaptiveHash'
+        mode:
+          $ref: '#/components/schemas/LearningExamMode'
+        timeLimitMinutes:
+          $ref: '#/components/schemas/LearningExamDuration'
+        requestedCount:
+          $ref: '#/components/schemas/LearningAdaptiveCount'
+        effectiveCount:
+          $ref: '#/components/schemas/LearningAdaptiveCount'
+        selection:
+          $ref: '#/components/schemas/LearningAdaptiveSelection'
+        questionRefs:
+          type: array
+          minItems: 10
+          maxItems: 20
+          description: Manifesto imutável em ordem de apresentação. O slot começa em 1, enquanto index começa em 0.
+          items:
+            $ref: '#/components/schemas/LearningAdaptiveSlot'
+        optionOrder:
+          type: object
+          minProperties: 10
+          maxProperties: 20
+          description: Ordem efetiva por chave decimal de slot.
+          additionalProperties:
+            $ref: '#/components/schemas/LearningAdaptivePermutation'
+        index:
+          $ref: '#/components/schemas/LearningAdaptiveIndex'
+        answers:
+          $ref: '#/components/schemas/LearningAdaptiveAnswers'
+        checked:
+          $ref: '#/components/schemas/LearningAdaptiveSlotNumbers'
+        flagged:
+          $ref: '#/components/schemas/LearningAdaptiveSlotNumbers'
+        checks:
+          type: object
+          maxProperties: 20
+          description: Correções por chave decimal, somente para slots explicitamente checados durante estudo.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required:
+              - correct
+            properties:
+              correct:
+                type: boolean
+        timerVisible:
+          type: boolean
+        contentLanguage:
+          $ref: '#/components/schemas/LearningExamLanguage'
+        startedAt:
+          $ref: '#/components/schemas/LearningTime'
+        deadline:
+          $ref: '#/components/schemas/LearningNullableTime'
+        completedAt:
+          $ref: '#/components/schemas/LearningNullableTime'
+        timedOut:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - active
+            - completed
+            - expired
+            - discarded
+        result:
+          $ref: '#/components/schemas/LearningAdaptiveResult'
     LearningFlashcardId:
       type: string
       description: Identificador estável do cartão seguido de .v e sua versão editorial.
@@ -3548,7 +4134,7 @@ components:
             - data
           properties:
             kind:
-              $ref: '#/components/schemas/LearningKind'
+              $ref: '#/components/schemas/LearningReadKind'
             id:
               $ref: '#/components/schemas/LearningId'
             version:
@@ -3565,6 +4151,15 @@ components:
                     - attempt
                 data:
                   $ref: '#/components/schemas/LearningAttemptState'
+            - properties:
+                kind:
+                  type: string
+                  enum:
+                    - adaptive-attempt
+                id:
+                  $ref: '#/components/schemas/LearningAdaptiveId'
+                data:
+                  $ref: '#/components/schemas/LearningAdaptiveState'
             - properties:
                 kind:
                   type: string
@@ -3611,6 +4206,17 @@ components:
                     - study-goals
                 data:
                   $ref: '#/components/schemas/LearningStudyGoals'
+            - properties:
+                kind:
+                  type: string
+                  enum:
+                    - prescription
+                id:
+                  type: string
+                  enum:
+                    - current
+                data:
+                  $ref: '#/components/schemas/LearningPrescriptionPlan'
     LearningSingle:
       type: object
       additionalProperties: false
@@ -3634,31 +4240,76 @@ components:
           type: array
           maxItems: 50
           items:
-            $ref: '#/components/schemas/LearningRecord'
+            allOf:
+              - $ref: '#/components/schemas/LearningRecord'
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - attempt
+                      - flashcard
+                      - favorite
+                      - reading
+                      - journey
         nextCursor:
           type: string
           nullable: true
           maxLength: 144
         serverTime:
           $ref: '#/components/schemas/LearningTime'
-    LearningExpectedVersion:
-      type: integer
-      minimum: 0
-      maximum: 9007199254740991
-    LearningError:
+    LearningAdaptivePage:
       type: object
+      description: Página exclusiva de adaptive-attempt, inclusive quando não há tentativas.
       additionalProperties: false
       required:
-        - error
+        - items
+        - nextCursor
+        - serverTime
+        - capabilities
       properties:
-        error:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            allOf:
+              - $ref: '#/components/schemas/LearningRecord'
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - adaptive-attempt
+        nextCursor:
           type: string
-        currentVersion:
-          $ref: '#/components/schemas/LearningExpectedVersion'
-    LearningOperationId:
+          nullable: true
+          maxLength: 144
+        serverTime:
+          $ref: '#/components/schemas/LearningTime'
+        capabilities:
+          type: object
+          description: Indicação para a interface. A decisão de início é transacional.
+          additionalProperties: false
+          required:
+            - canStart
+            - startGeneration
+          properties:
+            canStart:
+              type: boolean
+            startGeneration:
+              type: integer
+              nullable: true
+              minimum: 1
+              maximum: 9007199254740991
+    LearningKind:
       type: string
-      description: UUID v4 ou v5 canônico, em minúsculas. Persistir antes do primeiro envio.
-      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      enum:
+        - attempt
+        - flashcard
+        - favorite
+        - reading
+        - journey
+        - adaptive-attempt
     LearningZero:
       type: integer
       enum:
@@ -3773,6 +4424,135 @@ components:
           $ref: '#/components/schemas/LearningNullableTime'
         timedOut:
           type: boolean
+    LearningAdaptiveQuestionRef:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceExamId
+        - bankVersion
+        - questionId
+        - editorialRevision
+      properties:
+        sourceExamId:
+          $ref: '#/components/schemas/LearningId'
+        bankVersion:
+          $ref: '#/components/schemas/LearningId'
+        questionId:
+          $ref: '#/components/schemas/LearningVersion'
+        editorialRevision:
+          $ref: '#/components/schemas/LearningAdaptiveHash'
+        creditedTheme:
+          $ref: '#/components/schemas/LearningAdaptiveTheme'
+    LearningAdaptiveCreate:
+      type: object
+      description: |
+        A criação requer confirmação da prévia e a geração anunciada naquela confirmação. O servidor conserva a ordem de questionRefs, exige unicidade editorial e pelo menos dois bancos canônicos e atribui os localizadores da revisão. A duração de estudo é null. Em exame, é 90, 135 ou 180 minutos.
+      additionalProperties: false
+      required:
+        - manifestVersion
+        - expectedStartGeneration
+        - mode
+        - timeLimitMinutes
+        - requestedCount
+        - questionRefs
+        - selection
+      properties:
+        manifestVersion:
+          type: integer
+          enum:
+            - 1
+        expectedStartGeneration:
+          $ref: '#/components/schemas/LearningVersion'
+        mode:
+          $ref: '#/components/schemas/LearningExamMode'
+        timeLimitMinutes:
+          $ref: '#/components/schemas/LearningExamDuration'
+        requestedCount:
+          $ref: '#/components/schemas/LearningAdaptiveCount'
+        questionRefs:
+          type: array
+          minItems: 10
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LearningAdaptiveQuestionRef'
+        selection:
+          $ref: '#/components/schemas/LearningAdaptiveSelection'
+        optionOrder:
+          type: object
+          maxProperties: 20
+          description: Chaves decimais dos slots do manifesto, a partir de 1.
+          additionalProperties:
+            $ref: '#/components/schemas/LearningAdaptivePermutation'
+        timerVisible:
+          type: boolean
+          default: true
+        contentLanguage:
+          $ref: '#/components/schemas/LearningExamLanguage'
+      allOf:
+        - oneOf:
+            - properties:
+                mode:
+                  type: string
+                  enum:
+                    - study
+                timeLimitMinutes:
+                  type: integer
+                  nullable: true
+                  enum:
+                    - null
+            - properties:
+                mode:
+                  type: string
+                  enum:
+                    - exam
+                timeLimitMinutes:
+                  type: integer
+                  enum:
+                    - 90
+                    - 135
+                    - 180
+        - oneOf:
+            - properties:
+                requestedCount:
+                  type: integer
+                  enum:
+                    - 10
+                questionRefs:
+                  type: array
+                  minItems: 10
+                  maxItems: 10
+                  items:
+                    type: object
+            - properties:
+                requestedCount:
+                  type: integer
+                  enum:
+                    - 20
+                questionRefs:
+                  type: array
+                  minItems: 20
+                  maxItems: 20
+                  items:
+                    type: object
+    LearningAdaptivePatch:
+      type: object
+      description: |
+        answers altera apenas os slots enviados. checked e flagged, quando enviados, contêm a lista completa. Uma checagem exige resposta completa e só existe em estudo.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        index:
+          $ref: '#/components/schemas/LearningAdaptiveIndex'
+        answers:
+          $ref: '#/components/schemas/LearningAdaptiveAnswers'
+        checked:
+          $ref: '#/components/schemas/LearningAdaptiveSlotNumbers'
+        flagged:
+          $ref: '#/components/schemas/LearningAdaptiveSlotNumbers'
+        timerVisible:
+          type: boolean
+        contentLanguage:
+          $ref: '#/components/schemas/LearningExamLanguage'
     LearningFlashcardReview:
       type: object
       additionalProperties: false
@@ -3901,6 +4681,56 @@ components:
                   $ref: '#/components/schemas/LearningZero'
                 data:
                   $ref: '#/components/schemas/LearningAttemptImport'
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - adaptive-attempt
+                id:
+                  $ref: '#/components/schemas/LearningAdaptiveId'
+                action:
+                  type: string
+                  enum:
+                    - create
+                expectedVersion:
+                  $ref: '#/components/schemas/LearningZero'
+                data:
+                  $ref: '#/components/schemas/LearningAdaptiveCreate'
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - adaptive-attempt
+                id:
+                  $ref: '#/components/schemas/LearningAdaptiveId'
+                action:
+                  type: string
+                  enum:
+                    - patch
+                expectedVersion:
+                  $ref: '#/components/schemas/LearningVersion'
+                data:
+                  $ref: '#/components/schemas/LearningAdaptivePatch'
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - adaptive-attempt
+                id:
+                  $ref: '#/components/schemas/LearningAdaptiveId'
+                action:
+                  type: string
+                  enum:
+                    - finalize
+                    - expire
+                    - discard
+                expectedVersion:
+                  $ref: '#/components/schemas/LearningVersion'
+                data:
+                  $ref: '#/components/schemas/LearningEmpty'
             - type: object
               properties:
                 kind:

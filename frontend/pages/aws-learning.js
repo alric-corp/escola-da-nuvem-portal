@@ -1,7 +1,11 @@
 import { createLearningIndex } from "../aws-learning.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
+import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
+import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
+import { clfConfusionChoiceMap } from "../data/clf-confusion-choices.js";
+import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 import { practiceExamPath, practiceHref } from "../practice-navigation.js";
-import { practiceCertificationById, practiceCertificationForExam } from "../practice-content.js";
+import { practiceCertificationById, practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { questionById, sameAnswers } from "../practice.js";
 import { e, icon, plural } from "../ui.js";
 import { cleanFlashcardHref } from "../aws-flashcards-navigation.js";
@@ -10,14 +14,15 @@ const response = await fetch(new URL("../data/aws-learning/learning-index.json",
 if (!response.ok) throw new Error("Índice de estudo indisponível.");
 const learning = createLearningIndex(await response.json());
 
-function studyHref(path) {
+function studyHref(path, fragment = "") {
   const address = new URL(location.pathname, location.origin);
   if (new URLSearchParams(location.search).get("demo") === "1") address.searchParams.set("demo", "1");
-  return awsLibraryHref(path, address.href);
+  return awsLibraryHref(path, address.href) + (fragment ? `#${fragment}` : "");
 }
 
-function studyLink(item) {
-  return `<a class="text-link learning-title" href="${e(studyHref(item.path))}" target="_blank" rel="noopener noreferrer">
+function studyLink(item, actionId) {
+  const attributes = actionId ? `class="button primary" id="${e(actionId)}" data-learning-recovery-action` : 'class="text-link learning-title"';
+  return `<a ${attributes} href="${e(studyHref(item.path, item.fragment))}" target="_blank" rel="noopener noreferrer">
     ${e(item.title)} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
   </a>`;
 }
@@ -57,6 +62,63 @@ export function renderQuestionLearning(attempt, id) {
   </section>`;
 }
 
+function editorialContrast(attempt, exam, question, answers) {
+  const map = clfConfusionChoiceMap;
+  if (exam.certificationId !== map.certificationId || question.correct.length !== 1 ||
+      answers[0] === question.correct[0]) return null;
+  const row = map.rows.find(({ examId, bankVersion, questionId }) =>
+    examId === attempt.examId && bankVersion === exam.bankId && questionId === question.id);
+  const refs = [row?.options?.[answers[0]], row?.options?.[question.correct[0]]];
+  if (!refs.every(Boolean) || refs[0] === refs[1]) return null;
+  const [chosen, correct] = refs.map((ref) => {
+    const [kind, slug] = ref.split(":");
+    return kind === "s" || kind === "f" ? comparisonReference([kind === "s" ? "service" : "fundamental", slug]) : null;
+  });
+  if (!chosen || !correct) return null;
+  const comparison = map.contrasts.find(({ chosenRef, correctRef }) => refs.includes(chosenRef) && refs.includes(correctRef));
+  const group = comparison?.contrastRef.startsWith("c:") && getComparison(comparison.contrastRef.slice(2));
+  if (!group) return { chosen, correct, refs };
+  const ids = group.participants.filter(({ ref: [kind, slug] }) =>
+    refs.includes(`${kind === "service" ? "s" : "f"}:${slug}`)).map(({ id }) => id);
+  if (ids.length !== 2) return { chosen, correct, refs };
+  const key = comparison.contrastRef, path = comparisonPath(group, ids);
+  if (group.practice?.length || group.decisionScenarios?.length) {
+    return { chosen, correct, refs, action: { key, path, title: "Praticar a escolha no Comparador", fragment: "aws-library-compare-scenarios" } };
+  }
+  const topic = group.practiceAt && comparisonReference(["fundamental", group.practiceAt]);
+  const action = topic && Object.hasOwn(decisionScenarios, group.practiceAt)
+    ? { key: `f:${group.practiceAt}`, path: topic.path, title: "Praticar na ficha " + topic.title, fragment: "aws-library-foundation-practice" }
+    : { key, path, title: "Consultar o Comparador" };
+  return { chosen, correct, refs, action };
+}
+
+// A tela de resultado monta esta seção exclusivamente em erros completos, após consultar a guarda de histórico e exame.
+export function renderQuestionRecovery(attempt, id, moreOpen = false) {
+  if (!attempt?.completedAt) return "";
+  const exam = practiceExamById(attempt.examId), question = questionById(id, attempt.examId);
+  const answers = attempt.answers[id] ?? [];
+  if (!exam || !question || answers.length !== question.correct.length) return "";
+  const sameVersion = (attempt.bankVersion ?? attempt.examId) === exam.bankId;
+  const contrast = sameVersion ? editorialContrast(attempt, exam, question, answers) : null;
+  const items = sameVersion ? learning.recommendations(exam.id, id).filter(({ key, title, path }) => key && title && path) : [];
+  const action = contrast?.action ?? items[0];
+  const other = items.filter(({ key, path }) => key !== action?.key && path !== action?.path);
+  const refs = sameVersion ? learning.questionReferences(exam.id, id) : [];
+  const challenge = [...(contrast?.refs ?? []), ...refs].map(challengeForReference).find(Boolean);
+  const hasSupport = other.length || refs.length || challenge;
+  return `<section class="learning-panel learning-question" data-learning-recovery-panel aria-labelledby="learning-question-${id}">
+    <h3 id="learning-question-${id}">Reforce seu conhecimento</h3>
+    ${contrast ? `<p data-learning-contrast>Nesta questão, você escolheu ${e(contrast.chosen.title)}. O requisito pedia ${e(contrast.correct.title)}.</p>` : ""}
+    ${action ? `<p>${studyLink(action, `practice-recovery-action-${id}`)}</p>` : "<p>As recomendações desta versão da questão estão indisponíveis.</p>"}
+    ${hasSupport ? `<details data-learning-recovery-supports${moreOpen ? " open" : ""}>
+      <summary id="practice-recovery-supports-${id}">Outros apoios</summary>
+      ${other.length ? `<ul class="learning-list">${other.map((item) => `<li>${studyLink(item)}<p>${e(item.summary)}</p></li>`).join("")}</ul>` : ""}
+      ${renderPracticeFlashcards(exam.certificationId, refs, "Estudar com Flashcards")}
+      ${challenge ? `<p>${studyLink({ path: challengePath(challenge.id), title: challenge.title })}</p>` : ""}
+    </details>` : ""}
+  </section>`;
+}
+
 function planRows(items) {
   return `<ul class="learning-list learning-plan-list">${items.map((item) => `<li>
     ${studyLink(item)}
@@ -80,6 +142,26 @@ export function renderReviewPlan(attempt) {
     ${renderPracticeFlashcards(practiceCertificationForExam(attempt.examId)?.id || "clf-c02",
       [...new Set([...learning.missedQuestions([attempt]).values()].flat())], "Revisar com Flashcards")}
   </section>`;
+}
+
+// Sem <li>: a seção do domínio já fica dentro de uma lista (.practice-breakdown) e itens aninhados contariam como domínios.
+function domainRows(items) {
+  return `<div class="learning-list" role="list">${items.map((item) => `<div role="listitem" class="practice-domain-report-rec">
+    ${studyLink(item)}
+    <p>${e(item.label)} · ${e(plural(item.count, "erro relacionado", "erros relacionados"))}</p>
+  </div>`).join("")}</div>`;
+}
+
+// Recomendações de estudo de um domínio: reaproveita reviewPlan sobre as questões do domínio, sem alterá-lo.
+export function renderDomainRecommendations(attempt, domainId) {
+  if (!attempt?.completedAt) return "";
+  const examId = attempt.examId;
+  const ids = attempt.questionIds.filter((id) => questionById(id, examId)?.domain === domainId);
+  const { incorrect, items } = learning.reviewPlan({ ...attempt, questionIds: ids });
+  if (!incorrect || !items.length) return "";
+  const refs = [...new Set([...learning.missedQuestions([{ ...attempt, questionIds: ids }]).values()].flat())];
+  return `<div class="learning-panel practice-domain-report-study"><h4>Para reforçar neste domínio</h4>${domainRows(items.slice(0, 2))}
+    ${renderPracticeFlashcards(practiceCertificationForExam(examId)?.id || "clf-c02", refs, "Revisar este domínio com Flashcards")}</div>`;
 }
 
 function practiceRows(rows) {
@@ -116,10 +198,16 @@ export function renderRelatedPractice(ref, layout = "") {
 
 export function hydrateLearning(root, attempt) {
   if (!root) return;
-  for (const mount of root.querySelectorAll("[data-learning-question]"))
-    mount.innerHTML = renderQuestionLearning(attempt, Number(mount.dataset.learningQuestion));
+  for (const mount of root.querySelectorAll("[data-learning-question]")) {
+    const id = Number(mount.dataset.learningQuestion);
+    const open = mount.querySelector("[data-learning-recovery-supports]")?.open ?? mount.dataset.learningRecovery === "open";
+    mount.innerHTML = mount.hasAttribute("data-learning-recovery")
+      ? renderQuestionRecovery(attempt, id, open) : renderQuestionLearning(attempt, id);
+  }
   const plan = root.querySelector("[data-learning-plan]");
   if (plan) plan.innerHTML = renderReviewPlan(attempt);
+  for (const mount of root.querySelectorAll("[data-learning-domain]"))
+    mount.innerHTML = renderDomainRecommendations(attempt, mount.dataset.learningDomain);
   const reverse = root.querySelector("[data-learning-ref]");
   if (reverse) reverse.innerHTML = renderRelatedPractice(reverse.dataset.learningRef, reverse.dataset.practiceLayout);
 }

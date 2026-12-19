@@ -6,7 +6,7 @@ import { buildFlashcards, flashMatrix } from "../scripts/build-flashcards.mjs";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { createLearningSync } from "../frontend/learning-sync.js";
 import {
-  cardsForMistakes, day, flashCardKey, flashSessionPlan, flashSessionSchema, flashStats, matchingFlashcards, minute,
+  cardsForMistakes, day, flashCardKey, flashForecast, flashSessionPlan, flashSessionSchema, flashStats, matchingFlashcards, minute,
   nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards,
 } from "../frontend/aws-flashcards.js";
 import {
@@ -45,7 +45,7 @@ const browserStore = () => ({
 
 test("o catálogo cobre cada serviço, fundamento e comparação e a matriz vem da mesma fonte", () => {
   const deck = buildFlashcards();
-  const expected = { s: 111, f: 34, c: 29 };
+  const expected = { s: 111, f: 34, c: 30 };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((kind) => [
     kind, Object.keys(deck.references).filter((ref) => ref.startsWith(kind + ":")).length,
   ])), expected);
@@ -506,4 +506,30 @@ test("o adaptador real repete a avaliação inteira após perda do recibo e usa 
   assert.equal(store.confirmation(fixtureCard, token).status, "confirmed");
   assert.equal(store.review(fixtureCard).count, 1);
   assert.equal(store.review(fixtureCard).dueAt, appliedAt + day);
+});
+
+// #119 · Previsão de 14 dias: fronteiras dos dias, conciliação, duplicidade, registros inválidos e dia de 23 horas.
+test("flashForecast separa disponíveis, cada dia da janela e o que vem depois, sem contar duas vezes", () => {
+  const now = new Date(2026, 5, 10, 15, 0).getTime();
+  const midnight = (offset) => new Date(2026, 5, 10 + offset).getTime();
+  const cards = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "sem-registro"].map((id) => ({ id }));
+  const at = (dueAt) => ({ dueAt });
+  const progress = new Map([
+    ["a", at(now - day)], ["b", at(now)], ["c", at(now + minute)], ["d", at(midnight(1) - 1)],
+    ["e", at(midnight(1))], ["f", at(midnight(14) - 1)], ["g", at(midnight(14))], ["h", at(Number.NaN)], ["i", at(now + 60 * day)],
+  ]);
+  const forecast = flashForecast([...cards, cards[0]], progress, now);
+  assert.equal(forecast.days.length, 14);
+  assert.deepEqual(forecast.days.map(({ count }) => count), [2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  assert.equal(forecast.days[0].start, midnight(0));
+  assert.deepEqual([forecast.due, forecast.later, forecast.scheduled], [2, 2, 8]);
+  assert.equal(forecast.due + forecast.days.reduce((sum, { count }) => sum + count, 0) + forecast.later, forecast.scheduled);
+  assert.deepEqual(flashForecast(cards, new Map(), now), { due: 0, days: forecast.days.map(({ start }) => ({ start, count: 0 })), later: 0, scheduled: 0 });
+});
+
+test("flashForecast não muda a agenda recebida", () => {
+  const progress = new Map([["a", { dueAt: 5_000_000_000_000, stage: 1 }]]);
+  const before = JSON.stringify([...progress]);
+  flashForecast([{ id: "a" }], progress, 1_700_000_000_000);
+  assert.equal(JSON.stringify([...progress]), before);
 });

@@ -1,3 +1,4 @@
+import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -92,12 +93,15 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await phone.route(listRequest, async (request) => { await held; await request.continue(); }, { times: 1 });
   const continueExam = phone.getByRole("link", { name: "Retomar simulado", exact: true });
   const nextContent = phone.getByRole("region", { name: "O que estudar hoje", exact: true });
-  const journeySuggestion = nextContent.getByRole("link", { name: /integração de aplicações/i });
+  // Com mais desafios registrados, a leitura recomendada pode apontar para qualquer um deles: o teste exige o link de desafio, não um título.
+  const journeySuggestion = nextContent.locator('a[data-aws-library-path*="/desafios/clf-"]');
   try {
     await phone.goto(fixture.origin + "/?jornada=clf-c02");
-    await continueExam.waitFor();
     await nextContent.waitFor();
-    assert.equal(await continueExam.getAttribute("data-practice-result"), local.current.id);
+    // N5 (#65), G-1 opção A: sem exame local e com o histórico ainda não confirmado, a fila espera, inclusive a retomada da
+    // prática local, porque um exame da conta ainda desconhecido pode estar em andamento.
+    await nextContent.locator("[data-study-journey-wait]").filter({ hasText: "Confirmando seu histórico de simulados." }).waitFor();
+    assert.equal(await continueExam.count(), 0);
     assert.equal(await journeySuggestion.count(), 0,
       "Uma prática local não confirma a ausência de exame ativo na conta.");
   } finally { release(); }
@@ -132,6 +136,11 @@ test("CLF-C02 integrado preserva a participação local e oculta desafios durant
   await leaveLibrary(phone);
   await phone.getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
   await journeySuggestion.waitFor();
+  // A leitura recomendada decide qual desafio aparece. O teste exige um desafio registrado, com rota e título coerentes.
+  const suggestedPath = await journeySuggestion.first().getAttribute("data-aws-library-path");
+  const suggested = challengeCatalog.find(({ id }) => suggestedPath === `clf-c02/desafios/${id}`);
+  assert.ok(suggested, `desafio sugerido não registrado: ${suggestedPath}`);
+  assert.equal((await journeySuggestion.first().textContent()).trim(), suggested.title.toLocaleLowerCase("pt-BR"));
   assert.deepEqual(await savedParticipation(page), participation);
 });
 
