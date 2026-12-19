@@ -1,6 +1,6 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import {
-  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashStats, flashcardModes, flashcardTypes,
+  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStats, flashcardModes, flashcardTypes,
   flashReentryLimit, flashSessionPlan, flashSessionSchema, matchingFlashcards, minute, recallLabels, recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
@@ -452,12 +452,57 @@ function summarySchedule(ui) {
   </section>`;
 }
 
+const forecastDay = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+
+// #119 · Previsão dos próximos 14 dias, só leitura. Com sincronização, usa apenas a agenda confirmada pelo servidor;
+// avaliações pendentes ou em conflito entram depois de confirmadas. Sem sincronização, a agenda deste navegador.
+// Compacta (P2-271-1): uma linha por dia com revisão, entre os disponíveis agora e os de depois da janela (só quando
+// existem), e os dias vazios resumidos numa linha. As linhas somam todos os cartões agendados, cada um uma vez.
+// Um fato, um aviso: conexão e indisponibilidade já aparecem no painel de sincronização, e pendências, conflitos, fonte e
+// horário na agenda da sessão logo acima. Aqui fica só o efeito na previsão; fonte e horário, quando a agenda não aparece.
+function forecast(ui, agendaShown) {
+  const available = cards.filter((card) => card.certification === ui.certificationId);
+  const agenda = ui.store.confirmedAgenda(available);
+  const heading = '<h2 id="flashcard-forecast-title">Próximos 14 dias</h2>';
+  const wrap = (body) => `<section class="flashcards-forecast" aria-labelledby="flashcard-forecast-title">${heading}${body}</section>`;
+  // `loading` aqui é "a agenda confirmada ainda não foi lida". Sem ela nada é contado (nem zero), e uma primeira leitura
+  // que falhou ou ficou sem conexão não continua parecendo carregamento. A troca só de estado redesenha este resumo
+  // pelo app.js (#119); com a agenda já lida, uma falha posterior mantém a agenda confirmada.
+  if (agenda?.loading) return wrap(`<p role="status">${["offline", "unavailable"].includes(ui.sync?.status())
+    ? "A agenda confirmada está indisponível agora. A previsão aparece quando ela for carregada."
+    : "Carregando a agenda confirmada…"}</p>`);
+  const plan = flashForecast(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock);
+  // A indisponibilidade com a agenda já carregada fica só no painel de sincronização: o fim dela não notifica os
+  // Flashcards, e um aviso aqui ficaria velho depois da recuperação.
+  const note = agenda && (agenda.pending || agenda.conflicts)
+    ? "Avaliações pendentes ou em conflito entram na previsão depois de confirmadas." : "";
+  const cardsText = (value) => e(plural(value, "cartão", "cartões"));
+  const days = plan.days.filter(({ count }) => count);
+  const empty = plan.days.length - days.length;
+  const rows = [
+    plan.due && `<li>${plan.due === 1 ? "Disponível agora" : "Disponíveis agora"}: ${cardsText(plan.due)}</li>`,
+    ...days.map(({ start, count }) => `<li><time datetime="${new Date(start).toISOString()}">${e(forecastDay.format(start))}</time>: ${cardsText(count)}</li>`),
+    plan.later && `<li>Depois dos 14 dias: ${cardsText(plan.later)}</li>`,
+  ].filter(Boolean).join("");
+  const rest = !days.length ? "Nenhuma revisão nos próximos 14 dias."
+    : empty === 1 ? "Nenhuma revisão no dia restante." : `Nenhuma revisão nos outros ${empty} dias.`;
+  const source = agendaShown ? "" : ` Fonte: ${agenda ? "agenda confirmada" : "agenda neste navegador"}, no horário deste dispositivo.`;
+  return wrap(`${plan.scheduled ? `
+    <ul class="flashcards-forecast-days" aria-label="Revisões por dia">${rows}</ul>
+    ${empty ? `<p class="flashcards-forecast-empty" data-flashcard-forecast-empty>${rest}</p>` : ""}
+    <p data-flashcard-forecast-note>É uma previsão: novas avaliações mudam as datas.${source}</p>`
+    : "<p>Ainda não há revisões agendadas.</p>"}
+    ${note ? `<div class="flashcards-states" role="status"><p>${e(note)}</p></div>` : ""}`);
+}
+
 function summary(certification, ui) {
   const { session } = ui;
   const isPractice = (index) => session.practice?.includes(session.queue[index]);
   const reviewed = session.outcomes.filter((outcome, index) => outcome && !isPractice(index)).length;
   const practiced = session.outcomes.filter((outcome, index) => outcome && isPractice(index)).length;
   const { remaining, exhausted } = flashSessionPlan(session);
+  // A agenda da sessão vem antes: ela atualiza o relógio usado pela previsão.
+  const schedule = summarySchedule(ui);
   return `${flashBreadcrumbs(certification, "Resumo")}
     <section class="flashcards-panel flash-session" aria-labelledby="flashcard-session-summary">
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
@@ -469,7 +514,8 @@ function summary(certification, ui) {
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
         `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating, index) => rating === id && !isPractice(index)).length}</dd></div>`).join("")}</dl>
       ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
-      ${summarySchedule(ui)}
+      ${schedule}
+      ${forecast(ui, Boolean(schedule))}
       ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
     </section>`;
 }
