@@ -126,6 +126,61 @@ class PackageTests(unittest.TestCase):
         self.assertGreaterEqual(len(m["api"]["routes"]), 30)
         self.assertEqual(fr.validate_release(release, ORIGIN)["release_id"], release.name)
 
+    def test_adaptive_assets_are_optional_and_bound_to_the_modern_manifest(self):
+        app = copy_app(WORK / "adaptive-editorial")
+        cfg = dict(config(), adaptiveLearning=True)
+        with self.assertRaises(subprocess.CalledProcessError):
+            build(app, cfg)
+        directory = app / "frontend" / "learning-editorial" / "v1"
+        directory.mkdir(parents=True)
+        row = {"sourceExamId": "exam-a", "bankVersion": "n1", "questionId": 1,
+               "editorialRevision": "a" * 64, "primaryRefs": ["s:amazon-s3"]}
+        content = fr.canonical_json(dict(row, multi=False, stem={"pt": "Pergunta"},
+                                         options=[{"id": "A", "pt": "Opção"}]))
+        name = f"{fr.sha256_hex(content)}.json"
+        (directory / "catalog.json").write_bytes(fr.canonical_json({
+            "catalogRevision": "n1", "entries": [dict(row, bankId="bank-a")],
+        }))
+        (directory / name).write_bytes(content)
+        build(app, cfg)
+        packaged = self.make(app=app)
+        manifest = fr.validate_release(packaged, ORIGIN)
+        paths = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
+        self.assertIn(fr.EDITORIAL_INDEX, paths)
+        self.assertEqual(paths[f"learning-editorial/v1/{name}"], fr.sha256_hex(content))
+        self.assertTrue(json.loads((packaged / "config.json").read_text())["adaptiveLearning"])
+        with self.assertRaisesRegex(fr.ReleaseError, "mudança de config"):
+            fr.validate_release(packaged, ORIGIN, live_config=config())
+        shutil.rmtree(directory)
+        build(app, config())
+        self.assertFalse(any(entry["path"].startswith("learning-editorial/")
+                             for entry in self.manifest(self.make(app=app))["files"]))
+
+    def test_adaptive_public_schema_rejects_private_fields_unsafe_names_and_wrong_hash(self):
+        row = {"sourceExamId": "exam-a", "bankVersion": "n1", "questionId": 1,
+               "editorialRevision": "a" * 64, "primaryRefs": ["s:amazon-s3"]}
+        question = dict(row, multi=False, stem={"pt": "Pergunta"}, options=[{"id": "A", "pt": "Opção"}])
+        index = {"catalogRevision": "n1", "entries": [dict(row, bankId="bank-a")]}
+        content = fr.canonical_json(question)
+        valid_name = "learning-editorial/v1/" + fr.sha256_hex(content) + ".json"
+        fr.validate_editorial_assets({valid_name: content}, "modern")
+        invalid_content = fr.canonical_json(dict(question, options=[{"id": "A", "pt": "Opção", "correct": True}]))
+        invalid_name = "learning-editorial/v1/" + fr.sha256_hex(invalid_content) + ".json"
+        for assets, mode, enabled in (
+            ({}, "modern", True),
+            ({fr.EDITORIAL_INDEX: fr.canonical_json(dict(index, entries=[]))}, "modern", True),
+            ({fr.EDITORIAL_INDEX: fr.canonical_json(dict(index, entries=[dict(row, bankId="bank-a", correct=["A"])]))},
+             "modern", False),
+            ({invalid_name: invalid_content}, "modern", False),
+            ({invalid_name: content}, "modern", False),
+            ({"learning-editorial/v1/raw.json": content}, "modern", False),
+            ({valid_name: content}, "baseline", False),
+        ):
+            with self.subTest(paths=tuple(assets), mode=mode, enabled=enabled), self.assertRaises(fr.ReleaseError):
+                fr.validate_editorial_assets(assets, mode, enabled=enabled)
+        with self.assertRaisesRegex(fr.ReleaseError, "adaptiveLearning precisa ser booleano"):
+            fr.validate_config(dict(config(), adaptiveLearning="true"), ORIGIN)
+
     def test_historical_modern_release_can_still_validate_its_original_pptx(self):
         # Revisão anterior à remoção: compatibilidade do formato, sem reeditar
         # manifestos históricos ou banir genericamente assets PPTX aprovados.

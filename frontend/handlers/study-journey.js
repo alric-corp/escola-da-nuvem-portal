@@ -1,4 +1,5 @@
 import { learning } from "../api.js";
+import { sessionSubject } from "../auth.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
@@ -29,9 +30,13 @@ function confusionMapFor(certification) {
 }
 // #192 (O4): adaptador da confirmação espaçada, carregado à parte. Sem ele, a Jornada segue sem a O4.
 const confirmation = { load: () => import("../study-confirmation-journey.js") };
-// #106: treino personalizado só em desenvolvimento/teste. O fixture exige host de loopback e ?adaptiveFixture=<cenário>.
-// O adapter real entra por registerAdapter() em adaptive-learning-v2.js (ponto de integração do #106).
-const adaptive = { load: () => import("../adaptive-learning-v2.js") };
+// O fixture continua disponível só em loopback. A conexão HTTP exige opt-in da release.
+const adaptive = { load: async () => {
+  const [controller, transport] = await Promise.all([import("../adaptive-learning-v2.js"), import("../adaptive-ui-adapter.js")]);
+  return { ...controller, ...transport };
+} };
+let adaptiveConnection;
+let adaptiveEnabled;
 const adaptiveFixture = (() => {
   const where = globalThis.location;
   if (!where || !["localhost", "127.0.0.1", "[::1]"].includes(where.hostname)) return null;
@@ -47,6 +52,7 @@ export function configure(options) {
   cachedFlashcards = options.cachedFlashcards;
   learningForJourney = options.learningForJourney;
   refreshLibrary = options.refreshLibrary;
+  adaptiveEnabled = options.adaptiveEnabled;
 }
 
 const allowed = () => !!state.me && !state.studentView && !state.classReport;
@@ -81,7 +87,7 @@ export function reset() {
   recovery?.reset();
   errorNote = null;
   account = null;
-  adaptive.module?.reset();
+  disconnectAdaptive();
 }
 
 async function load(entry) {
@@ -106,10 +112,57 @@ export function loadPanel() {
   load(analytics);
   load(confusionMap);
   load(confirmation);
-  if (adaptiveFixture) load(adaptive);
+  if (adaptiveFixture || adaptiveSubject()) load(adaptive);
 }
 
 const active = () => allowed() && state.view === "study-journey";
+
+function adaptiveSubject() {
+  const subject = state.me?.userId;
+  return adaptiveEnabled?.() && !demo && allowed() && subject && sessionSubject() === subject ? subject : null;
+}
+
+function canMountAdaptive(current) {
+  return current && !current.examActive &&
+    (adaptiveFixture || (adaptiveSubject() === current.owner && current.sync?.hasLoaded("attempt")));
+}
+
+function disconnectAdaptive() {
+  adaptiveConnection?.controller.abort();
+  adaptiveConnection = null;
+  adaptive.module?.reset({ clearRegistration: true });
+}
+
+function mountAdaptive() {
+  const slot = $("[data-adaptive-slot]");
+  const current = active() && slot ? context() : null;
+  if (!adaptive.module || !canMountAdaptive(current)) {
+    if (adaptiveConnection) disconnectAdaptive();
+    return;
+  }
+  const options = { owner: current.owner, certificationId, fixture: adaptiveFixture, now: () => current.sync?.now() ?? Date.now() };
+  if (adaptiveFixture) return void adaptive.module.mount(slot, options);
+  if (adaptiveConnection?.account !== current || adaptiveConnection.sync !== current.sync) {
+    if (adaptiveConnection) disconnectAdaptive();
+    const controller = new AbortController();
+    const connection = { account: current, sync: current.sync, controller };
+    adaptiveConnection = connection;
+    const stillCurrent = () => adaptiveConnection === connection && account === current && active() &&
+      adaptiveSubject() === current.owner && canMountAdaptive(current) && current.sync === connection.sync &&
+      learningSession(current.owner) === connection.sync;
+    const selectionInput = async () => {
+      const catalog = await adaptive.module.loadPreviewCatalog(controller.signal);
+      if (!stillCurrent()) throw new DOMException("Sessão alterada", "AbortError");
+      return { model: current.adaptiveModel, catalog };
+    };
+    const adapter = adaptive.module.createHttpAdapter({
+      learning, selectionInput, ownerId: current.owner, subject: current.owner, certificationId,
+      current: stillCurrent, signal: controller.signal, now: options.now,
+    });
+    adaptive.module.registerAdapter(adapter, options);
+  }
+  void adaptive.module.mount(slot, options);
+}
 
 function readContentProgress(current) {
   for (const [key, { studyVersion }] of panel.module.journeyContent) {
@@ -228,6 +281,10 @@ export function content() {
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
   current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  if (adaptiveSubject() === current.owner) {
+    current.adaptiveModel = { ownerId: current.owner, certification: model.certification, analytics: model.analytics };
+    if (!adaptive.error) void load(adaptive);
+  }
   const busy = new Set([...(model.exams?.active ?? []), ...(model.exams?.expired ?? [])].map(({ examId }) => examId));
   const studyConfirmation = confirmation.module?.journeyStudyConfirmation({
     ownerId: current.owner, certificationId, now, history: analyticsHistory, learning, exams,
@@ -251,7 +308,7 @@ export function content() {
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     studyConfirmation, recoverySynced: Boolean(source && current.sync),
-    adaptive: Boolean(adaptiveFixture && adaptive.module),
+    adaptive: Boolean(adaptive.module && canMountAdaptive(current)),
   });
 }
 
@@ -308,9 +365,7 @@ function paintReading(slot, current) {
 export function syncDom() {
   restoreAttentionFocus();
   syncRecovery();
-  if (active() && adaptive.module && context()) {
-    adaptive.module.mount($("[data-adaptive-slot]"), { owner: account.owner, certificationId, fixture: adaptiveFixture });
-  }
+  mountAdaptive();
   if (active() && account?.draft) {
     const form = $("#study-journey-goals");
     if (form) for (const [name, value] of Object.entries(account.draft)) {
