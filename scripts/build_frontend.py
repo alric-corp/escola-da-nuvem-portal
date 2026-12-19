@@ -40,6 +40,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-library/visual/concepts.js", "data/aws-library/visual/decisions.js", "aws-encryption-explorer.js", "data/aws-library/visual/encryption-methods.js", "aws-reading-layers.js", "data/aws-library/visual/reading-layers.js",
           "data/aws-library/visual/comparison-flows.js", "data/aws-library/visual/foundation-flows.js",
           "pages/aws-library-discovery.js", "pages/aws-fundamentals.js",
+          "aws-scp-ceiling.js", "data/aws-library/visual/scp-ceiling.js",
           "aws-challenges.js", "aws-challenges-interaction.js", "aws-challenges-storage.js",
           "aws-challenges-navigation.js", "aws-challenges.css", "pages/aws-challenges.js",
           "data/aws-challenges/catalog.js", "data/aws-challenges/registry.js", "data/aws-challenges/storage-costs.js", "data/aws-challenges/application-integration.js",
