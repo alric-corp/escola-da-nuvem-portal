@@ -213,13 +213,24 @@ test("UX-10: a data da prova é uma referência pessoal e o plano permanece igua
   assert.ok(await help.isVisible());
   assert.match(await help.innerText(), /referência pessoal.*atividades, revisões e leituras.*quantidade de estudo não muda automaticamente/);
 
-  for (const examDate of ["2026-12-07", "2027-03-06"]) {
+  // N1 (#65): datas relativas a hoje. No passado nada muda; a mais de 30 dias só aparece a linha dos dias restantes, e as
+  // atividades, revisões e leituras da fila continuam as mesmas. A orientação logística dos 30 dias é testada na N1.
+  const localDay = (days) => {
+    const day = new Date();
+    day.setDate(day.getDate() + days);
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  };
+  for (const [examDate, countdown] of [[localDay(-11), null], [localDay(78), "Faltam 78 dias"]]) {
     await date.fill(examDate);
     await goals.getByRole("button", { name: "Salvar metas", exact: true }).click();
     const saved = goals.locator(`time[datetime="${examDate}"]`);
     await saved.waitFor();
     assert.match(await saved.locator("..").innerText(), /referência pessoal$/);
-    assert.equal(await plan(page).innerText(), originalPlan);
+    const line = plan(page).locator(".study-journey-countdown");
+    if (countdown) await line.filter({ hasText: countdown }).waitFor();
+    else assert.equal(await line.count(), 0);
+    const studyPlan = (await plan(page).innerText()).replace(countdown ? await line.innerText() : "", "");
+    assert.equal(studyPlan.replace(/\s+/g, " ").trim(), originalPlan.replace(/\s+/g, " ").trim());
   }
 });
 
