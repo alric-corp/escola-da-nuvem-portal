@@ -348,3 +348,8 @@
     white-space: nowrap;
   }
 }
+
+/* N5 (#65): uma ação principal com o motivo; as demais atividades e o progresso ficam sob demanda.
+   O título da ação hifeniza em pt-BR em vez de partir a palavra a 320 px com texto a 200%. */
+.study-journey-why > span { font-weight: 650; }
+.study-journey-next h3 { hyphens: auto; }

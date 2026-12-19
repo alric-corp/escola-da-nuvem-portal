@@ -340,3 +340,72 @@ test("consulta nativa respeita a conta e retoma o estado mais recente sem regrav
   state.me = null;
   assert.equal(attempts.studyPracticeModels("clf-c02").size, 0);
 });
+
+// N5 (#65): uma próxima ação por vez. Portas (D-1 e G-1 opção A), deduplicação por tema e destino, #165 e estados.
+globalThis.location ??= new URL("http://localhost/");
+const { journeyNextActions, studyJourneyPage } = await import("../frontend/pages/study-journey.js");
+const plainText = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const planSection = (html) => html.slice(html.indexOf('<section class="study-journey-plan"'), html.indexOf("</section>", html.indexOf('<section class="study-journey-plan"')));
+const item = (key, kind, area = "library", path = key, extra = {}) => ({ key, kind, area, path, title: `Título ${key}`, reason: `Motivo ${key}.`, ...extra });
+
+test("N5 · portas: exame em andamento mostra só a retomada; histórico não confirmado suspende a fila (G-1, opção A)", () => {
+  const plan = [item("flashcards", "review", "library", "clf-c02/flashcards"), item("s:sqs", "difficulty")];
+  const resume = item("exam:x", "resume", "practice", "p", { entry: "resume" });
+  assert.deepEqual(journeyNextActions(plan, { examResume: resume }), { state: "exam", actions: [resume] });
+  assert.deepEqual(journeyNextActions(plan, { examResume: resume, attemptHistoryReady: false }), { state: "exam", actions: [resume] },
+    "exame local conhecido continua retomável com o histórico ainda não confirmado");
+  assert.deepEqual(journeyNextActions(plan, { attemptHistoryReady: false }), { state: "history-loading", actions: [] });
+  assert.deepEqual(journeyNextActions(plan, { attemptHistoryReady: false, attemptHistoryUnavailable: true }),
+    { state: "history-unavailable", actions: [] });
+  assert.deepEqual(journeyNextActions([], {}), { state: "empty", actions: [] });
+});
+
+test("N5 · deduplicação: um tema e um destino uma vez só; o tema da trilha individual (#165) fica com a trilha", () => {
+  const confirmation = item("study-confirmation:s:sqs", "study-confirmation", "practice", "exam-a", { topicRef: "s:sqs", questionIds: [1, 2, 3] });
+  const plan = [item("flashcards", "review", "library", "clf-c02/flashcards"), item("s:sqs", "difficulty", "library", "clf-c02/sqs"),
+    confirmation, item("f:outro", "reading", "library", "clf-c02/sqs"), item("quick", "quick", "practice", "quick")];
+  const { state, actions } = journeyNextActions(plan, {});
+  assert.equal(state, "ready");
+  assert.deepEqual(actions.map(({ key }) => key), ["flashcards", "s:sqs", "quick"],
+    "a O4 do mesmo tema e a leitura com o mesmo destino não se repetem; a ordem é a recebida");
+  const prescribed = journeyNextActions(plan, { prescribed: new Set(["s:sqs"]) }).actions.map(({ key }) => key);
+  assert.deepEqual(prescribed, ["flashcards", "f:outro", "quick"]);
+  // Determinismo: a mesma entrada dá a mesma saída, sem pontuação.
+  assert.deepEqual(journeyNextActions(plan, {}), journeyNextActions(structuredClone(plan), {}));
+});
+
+test("N5 · página: uma ação principal com o motivo; o resto e o progresso ficam sob demanda", () => {
+  const model = setup();
+  const html = planSection(studyJourneyPage(model, { contentEntry: () => null }));
+  assert.equal((html.match(/button primary/g) ?? []).length, 1);
+  assert.match(plainText(html), /Por que esta ação: Leitura 1 de \d+ em “Comece por aqui”\./);
+  assert.match(html, /<details id="study-journey-pending" class="study-journey-disclosure study-journey-pending">/);
+  assert.match(plainText(html), /0 de \d+ leituras concluídas no percurso inicial/);
+  assert.match(studyJourneyPage(model, { contentEntry: () => null, pendingExpanded: true }), /id="study-journey-pending"[^>]* open>/);
+  assert.match(html, /data-study-journey-queue="ready"/);
+});
+
+test("N5 · página: estados de histórico não confirmado, exame e falta de evidência", () => {
+  const loading = planSection(studyJourneyPage(setup(), { syncing: true, attemptHistoryReady: false, contentEntry: () => null }));
+  assert.match(loading, /data-study-journey-queue="history-loading"/);
+  assert.match(plainText(loading), /Confirmando seu histórico de simulados\./);
+  assert.doesNotMatch(loading, /button primary|study-journey-pending|data-study-recommendation/, "sem CTA substituto nem pendências");
+  const offline = planSection(studyJourneyPage(setup(), { syncing: true, attemptHistoryReady: false, attemptHistoryUnavailable: true,
+    contentEntry: () => null }));
+  assert.match(plainText(offline), /Não foi possível confirmar seu histórico de simulados agora\./);
+  assert.match(offline, /role="status" data-study-journey-wait/);
+
+  const model = freshPractice(intermediate.id);
+  addAttempt(model, { mode: "exam", questionIds: [1, 2], startedAt: now - 60_000 });
+  const examJourney = setup({ models: new Map([[intermediate.id, model]]) });
+  const exam = planSection(studyJourneyPage(examJourney, { syncing: true, attemptHistoryReady: false, contentEntry: () => null }));
+  assert.match(exam, /data-study-journey-queue="exam"/);
+  assert.equal((exam.match(/button primary/g) ?? []).length, 1);
+  assert.match(exam, /Retomar simulado/);
+  assert.doesNotMatch(exam, /study-journey-pending|Ler conteúdo|Revisar cartões/);
+
+  const done = { ...setup(), recommendations: [], nextReading: null };
+  const empty = plainText(planSection(studyJourneyPage(done, { contentEntry: () => null })));
+  assert.match(empty, /Ainda não há tentativas concluídas para indicar um tema\./);
+  assert.match(empty, /Explorar a Biblioteca AWS/);
+});

@@ -43,6 +43,28 @@ Regras verificadas por `validateChallengeDefinition`:
 - Um `layout.kind` novo exige reserva na #138 e mudança em `pages/aws-challenges.js` e no CSS.
 - Ícones: use os existentes em `assets/aws-icons/catalog.js` ou só texto. Ícone novo exige reserva compartilhada (catálogo de ícones, build e pacote).
 
+## Disponibilidade das peças
+
+A paleta e a lista seguem a regra de uso que o desafio declara ao aluno (#257). `challengeReuseNote` e `availableChallengeOptions`, em `frontend/aws-challenges.js`, calculam a regra e as peças oferecidas a partir da definição e da montagem atual. A regra nunca usa as opções aceitas em cada posição.
+
+- **Reutilizável:** o desafio declara `layout.reuseNote` ou não tem `scenarioRequirements`. Sem `scenarioRequirements`, o cenário mostra a nota (ou a nota padrão dos V1, "Uma classe pode ser usada em mais de um conjunto."). A peça continua na paleta depois de posicionada, e a regra aparece acima da paleta.
+- **Uso único:** o desafio não declara reutilização. A peça posicionada sai da paleta e fica desabilitada nas listas das outras posições, mesmo quando a posição está errada. Ela volta, na ordem original da paleta, quando é removida ou substituída e ao reiniciar. Mover ou trocar peças entre posições não muda a paleta. Com todas as peças posicionadas, a paleta mostra "Todas as peças foram posicionadas.", sem indicar acerto. O anúncio da posição diz quando a peça sai da paleta ou volta a ela.
+- Com `scenarioRequirements`, o cenário não mostra `layout.reuseNote`. Um desafio desse tipo que permite repetir peça declara a nota com o mesmo texto da premissa que o aluno já lê (por exemplo, a premissa "Montagem").
+- `tests/aws-challenges-palette.mjs` falha quando uma solução válida de um desafio de uso único repete peça, para todo desafio registrado. `tests/aws-challenges-palette-browser.mjs` cobre paleta, lista, mouse, toque, teclado, foco e anúncio nos dois tipos de layout e nos dois V1.
+- Não há quantidade finita maior que um: nenhum cenário publicado a prevê.
+
+## Nomes das peças
+
+O nome por extenso das peças vem da Biblioteca AWS (#103), e o módulo não guarda expansão própria. `challengeOptionService` e `challengeOptionName`, em `frontend/aws-challenges.js`, ligam a peça ao serviço da ficha e devolvem o título dela, como "Amazon SQS (Simple Queue Service)". A página usa `serviceTitle`, de `pages/aws-library.js`, com a expansão em `lang="en"`. Esse nome aparece na paleta, na peça posicionada, na prévia do arrasto, em "Responder por lista", no nome acessível da posição, nos anúncios e no retorno da validação.
+
+- Só a peça que é o próprio serviço recebe o título. Há três casos:
+  - o `name` é igual ao nome curto da Biblioteca (`Amazon SQS`);
+  - o `name` é esse nome sem a marca, com `icon` do mesmo serviço (`S3` com `["services", "s3"]`);
+  - o `name` já é o nome oficial por extenso com a sigla entre parênteses (`AWS Certificate Manager (ACM)`).
+- Uma peça que só cita um serviço, um conceito ou um recurso fica como o módulo escreveu ("Role IAM da instância", "S3 Standard-IA", "SSE-KMS"). Um serviço sem `fullName` na Biblioteca também fica como está ("AWS Lambda", "AWS WAF").
+- `name`, `id`, critérios e respostas aceitas não mudam. Para uma peça nova receber o título, escreva o `name` com o nome curto da ficha.
+- `tests/aws-challenges-names.mjs` fixa as peças com nome por extenso, e `tests/aws-challenges-names-browser.mjs` cobre os pontos em que o nome aparece e a legibilidade em 320, 390, 1024 e 1440 px.
+
 ## Filtros do catálogo
 
 - Domínio e tarefa são links da própria rota: `clf-c02/desafios/dominio/<domainId>[/<tarefa>]`. Domínio ou tarefa inexistente, ou tarefa de outro domínio, mostra a página "indisponível".
@@ -54,13 +76,13 @@ Regras verificadas por `validateChallengeDefinition`:
 
 ## Consultas 1:N
 
-`challengeForReference` e `challengeForTask` continuam no singular e devolvem o primeiro resultado na ordem determinística (V1 primeiro, depois ID). `challengesForReference`, `challengesForTask` e `filterChallenges` devolvem todos. A consulta por tarefa inclui desafios com a tarefa como secundária. As funções não aceitam parâmetro extra, porque `study-journey.js` as usa em `.map(...)`.
+`challengeForReference` e `challengeForTask` continuam no singular e devolvem o primeiro resultado na ordem determinística (V1 primeiro, depois ID), com uma regra de preservação: um desafio já publicado (`challengePublishedIds`, em `catalog.js`) vem antes de um mais novo, então o primeiro destino que o aluno já tinha não muda e um desafio novo só é o primeiro onde a referência ou a tarefa não tinha nenhum. Entre os mais novos, o desempate segue a ordem de publicação de `challengeNewerIds` (segunda onda, terceira onda, O6), não o ID. `challengesForReference`, `challengesForTask` e `filterChallenges` devolvem todos. A consulta por tarefa inclui desafios com a tarefa como secundária. As funções não aceitam parâmetro extra, porque `study-journey.js` as usa em `.map(...)`.
 
 ## Dicas e recomendações durante o exame
 
 - V1: nada muda. A página mostra "Ver dicas" e os links de sugestão seguem `hasActiveChallengeExam`.
-- Módulos novos: dicas e recomendações ficam ocultas durante exame ativo; os links de sugestão seguem a regra vigente. A implementação entra com o primeiro módulo novo que a exija, sem tocar nos V1.
+- Módulos novos (sem `legacy`): o "Ver dicas" fica oculto (`hidden`, `data-challenge-hints`) durante exame ativo ou enquanto o histórico de tentativas não carregou, e volta quando o exame termina; o conteúdo das dicas não muda. A atualização vale também se o exame começa em outra aba. Os links de sugestão seguem a regra vigente.
 
 ## Acessibilidade e limites
 
-Teclado, toque sem arrastar, foco, `aria-live`, 1440/390/320 px, texto a 200%, Claro/Escuro, troca de conta e armazenamento indisponível são cobertos por `tests/aws-challenges-browser.mjs`, que o integrador estende com o registro. Os desafios são simulações educacionais, sem equivalência com arquitetura real nem promessa de aprovação.
+`tests/aws-challenges-browser.mjs` cobre, para todo desafio registrado: abertura e resolução pela lista a 320 px com texto a 200% em Claro e Escuro, e (para os novos) teclado com Tab e Enter, foco no título, `aria-live` e dicas durante exame ativo. O teste de axe é opt-in (`AWS_CHALLENGES_AXE` com o caminho do `axe.min.js`) e também percorre todo o registro. Arrastar e toque seguem cobertos só nos V1, porque os componentes são os mesmos. Teclado, toque, 1440/390 px, troca de conta e armazenamento indisponível dos V1 continuam nos testes existentes. Os desafios são simulações educacionais, sem equivalência com arquitetura real nem promessa de aprovação.

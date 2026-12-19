@@ -12,12 +12,19 @@ import { questionContent, withQuestionLocales } from "../frontend/practice-exams
 import { checkPracticeAnswer, expirePractice, finishPractice, freshPractice, practiceKey, practiceOptions, practiceResult,
   questionById, remainingSeconds, restorePractice, sameAnswers, selectPracticeAnswer, startPractice } from "../frontend/practice.js";
 
+import { createLearningIndex } from "../frontend/aws-learning.js";
+import { buildStudyJourney } from "../frontend/study-journey.js";
 import { attemptFromRecord, buildSyncedPractice, compatiblePracticePatch, createPracticeData, diffPractice,
   importablePracticeAttempts, importPracticeData } from "../frontend/practice-sync.js";
 
 const now = Date.parse("2026-11-06T12:00:00Z");
 const practiceQuestions = practiceExams[0].questions;
-const legacyExams = practiceExamsFor("clf-c02", "intermediate");
+const thirdIntermediateExamId = "clf-c02-03-v1";
+const fourthIntermediateExamId = "clf-c02-04-v1";
+const fifthIntermediateExamId = "clf-c02-05-v1";
+const sixthIntermediateExamId = "clf-c02-06-v1";
+const legacyIds = ["clf-c02-65-v1", "clf-c02-02-v1"];
+const legacyExams = legacyIds.map((examId) => practiceExams.find(({ id }) => id === examId));
 const easyExamId = "clf-c02-easy-01-v1";
 const secondEasyExamId = "clf-c02-easy-02-v1";
 const thirdEasyExamId = "clf-c02-easy-03-v1";
@@ -54,7 +61,7 @@ test("U1–U4: banco automático desempata pela quantidade elegível e pela orde
   for (const [difficulty, domain, limit, bank, count] of [
     ["hard", "4", 20, fourthHardExamId, 17],
     ["hard", "1", 20, hardExamId, 13],
-    ["intermediate", "4", 10, defaultPracticeExamId, 9],
+    ["intermediate", "4", 10, sixthIntermediateExamId, 10],
     ["very-hard", "1", 20, thirdVeryHardExamId, 11],
   ]) {
     const selection = pickTrainingBank(trainingBanks(exams, { difficulty, domain }, [], new Set()));
@@ -167,8 +174,8 @@ test("U15: o melhor resultado do cartão separa treino perfeito e simulado compl
 
 test("os dois bancos originais preservam o conteúdo e agregam 130 traduções e dicas com 542 alternativas comentadas", () => {
   const banks = new Map([
-    ["clf-c02-65-v1", "3eaa83cd811286f06267679893d1470a50f62ce33fb0a0a6e182e0c171083cae"],
-    ["clf-c02-02-v1", "2d5c1e60381f92feb9d4d8ee3e9e1befc9c7cc8d89429e628ee5b9381a90285b"],
+    ["clf-c02-65-v1", "646ecf80dc328c49c3d545fcc3969393787af300d37f9bf69e93c6968221aa02"],
+    ["clf-c02-02-v1", "0b630e3c106fe54352e055dec800e73edc092e4b98d0fa5cf809cde559380ed7"],
   ]);
   let translated = 0, explained = 0, hints = 0, notes = 0;
   const referenceTitles = new Set();
@@ -265,16 +272,16 @@ test("Cloud Practitioner oferece simulados nas quatro dificuldades", () => {
   assert.deepEqual(practiceLevels.map(({ id, order }) => [id, order]), [
     ["easy", 1], ["intermediate", 2], ["hard", 3], ["very-hard", 4],
   ]);
-  const legacyIds = ["clf-c02-65-v1", "clf-c02-02-v1"];
-  assert.deepEqual(legacyExams.map(({ id }) => id), legacyIds);
-  assert.deepEqual(legacyExams.map(({ bankId }) => bankId), legacyIds);
-  assert.ok(legacyExams.every(({ alignedWithExam }) => !alignedWithExam));
-  assert.deepEqual(practiceContentCount(legacyExams), { exams: 2, questions: 130 });
-  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 20, questions: 1300 });
+  const intermediateExams = practiceExamsFor("clf-c02", "intermediate");
+  const intermediateIds = [...legacyIds, thirdIntermediateExamId, fourthIntermediateExamId, fifthIntermediateExamId, sixthIntermediateExamId];
+  assert.deepEqual(intermediateExams.map(({ bankId }) => bankId), intermediateIds);
+  assert.ok(intermediateExams.every(({ alignedWithExam }) => !alignedWithExam));
+  assert.deepEqual(practiceContentCount(intermediateExams), { exams: 6, questions: 390 });
+  assert.deepEqual(practiceContentCount(practiceExamsFor("clf-c02")), { exams: 24, questions: 1560 });
   assert.deepEqual(practiceExamsFor("clf-c02", "unclassified"), []);
   const idsByLevel = {
     easy: [easyExamId, secondEasyExamId, thirdEasyExamId, fourthEasyExamId, fifthEasyExamId, sixthEasyExamId],
-    intermediate: legacyIds,
+    intermediate: intermediateIds,
     hard: [hardExamId, secondHardExamId, thirdHardExamId, fourthHardExamId, fifthHardExamId, sixthHardExamId],
     "very-hard": [veryHardExamId, secondVeryHardExamId, thirdVeryHardExamId, fourthVeryHardExamId, fifthVeryHardExamId, sixthVeryHardExamId],
   };
@@ -286,6 +293,44 @@ test("Cloud Practitioner oferece simulados nas quatro dificuldades", () => {
 });
 
 for (const bank of [
+  {
+    id: thirdIntermediateExamId, difficultyId: "intermediate", title: "Simulado 3", optionCount: 271, domainCounts: [10, 20, 21, 14],
+    keys: [
+      "C", "B", "B", "C", "C", "C", "C", "C", "AE", "CD", "A", "B", "C", "AD", "B", "D",
+      "B", "B", "D", "B", "A", "B", "B", "B", "D", "C", "BD", "D", "AB", "BE", "A", "B",
+      "B", "AC", "A", "C", "B", "A", "C", "BE", "A", "A", "B", "C", "C", "CD", "C", "B",
+      "A", "C", "C", "C", "A", "B", "C", "C", "C", "A", "AC", "B", "D", "C", "C", "BC", "A",
+    ],
+  },
+  {
+    id: fourthIntermediateExamId, difficultyId: "intermediate", title: "Simulado 4", optionCount: 269, domainCounts: [11, 20, 23, 11],
+    keys: [
+      "C", "C", "A", "A", "CD", "B", "B", "B", "B", "B", "AB", "B", "A", "D", "B", "B",
+      "A", "AB", "D", "A", "B", "C", "B", "C", "A", "C", "BD", "B", "D", "B", "A", "D",
+      "B", "AD", "AD", "C", "B", "D", "A", "A", "B", "C", "A", "D", "A", "C", "D", "A",
+      "B", "C", "B", "A", "D", "A", "B", "CE", "B", "BD", "B", "B", "A", "D", "DE", "C", "B",
+    ],
+  },
+  {
+    id: fifthIntermediateExamId, difficultyId: "intermediate", title: "Simulado 5", optionCount: 266, domainCounts: [12, 19, 27, 7],
+    keys: [
+      "AC", "B", "A", "B", "B", "C", "D", "D", "C", "A", "D", "B", "D", "D", "D", "B",
+      "C", "C", "DE", "C", "D", "D", "B", "D", "C", "A", "B", "D", "D", "C", "A", "C",
+      "D", "D", "B", "D", "D", "AD", "A", "B", "A", "A", "A", "BE", "A", "D", "C", "C",
+      "A", "C", "D", "C", "A", "A", "A", "C", "C", "A", "AD", "D", "A", "C", "A", "C",
+      "CE",
+    ],
+  },
+  {
+    id: sixthIntermediateExamId, difficultyId: "intermediate", title: "Simulado 6", optionCount: 268, domainCounts: [12, 19, 16, 18],
+    keys: [
+      "C", "C", "C", "DE", "B", "D", "C", "A", "B", "B", "C", "B", "D", "B", "C", "D",
+      "C", "B", "AD", "C", "B", "C", "A", "B", "B", "A", "B", "B", "C", "A", "C", "C",
+      "D", "B", "C", "B", "A", "B", "C", "BD", "A", "D", "DE", "D", "A", "A", "C", "D",
+      "C", "C", "D", "AD", "B", "B", "C", "A", "B", "C", "B", "B", "AC", "CE", "B", "D",
+      "BD",
+    ],
+  },
   {
     id: secondHardExamId, title: "Simulado 2", optionCount: 275, domainCounts: [9, 13, 31, 12],
     keys: [
@@ -447,7 +492,8 @@ for (const bank of [
   assert.equal(exam.bankId, bank.id);
   assert.equal(exam.minutes, 90);
   assert.equal(exam.title, bank.title);
-  assert.equal(resolvePracticeRoute(`clf-c02/intermediate/${bank.id}`).exam, undefined);
+  const otherLevel = exam.difficultyId === "intermediate" ? "easy" : "intermediate";
+  assert.equal(resolvePracticeRoute(`clf-c02/${otherLevel}/${bank.id}`).exam, undefined);
   const { questions } = exam;
   assert.deepEqual(questions.map(({ id }) => id), Array.from({ length: bank.keys.length }, (_, index) => index + 1));
   assert.deepEqual(questions.map(({ correct }) => correct.join("")), bank.keys);
@@ -459,7 +505,7 @@ for (const bank of [
     assert.notEqual(pt.prompt, en.prompt, question.id);
     assert.ok(pt.note.trim() && en.note.trim(), question.id);
     assert.ok(pt.highlights.length && pt.highlights.length === en.highlights.length, question.id);
-    assert.ok(question.concepts.length >= 2, question.id);
+    if (exam.difficultyId !== "intermediate") assert.ok(question.concepts.length >= 2, question.id);
     assert.deepEqual(Object.keys(en.options), question.options.map(({ id }) => id));
     assert.doesNotMatch([pt.prompt, en.prompt, ...question.options.map(({ text }) => text)].join(" "),
       /Sua (?:resposta|seleção) está (?:in)?correta|Seleção correta:|^Ignorado$/im);
@@ -472,6 +518,18 @@ for (const bank of [
   for (const { id } of practiceExams.filter(({ id }) => id !== bank.id)) {
     assert.notEqual(practiceKey(user, bank.id), practiceKey(user, id));
   }
+});
+
+for (const [exam, tenPoints, twentyPoints] of [
+  [thirdIntermediateExamId, [8, 11], [9, 10, 27, 34, 40, 59, 64]],
+  [fourthIntermediateExamId, [4, 16, 28], [5, 18, 27, 34, 35, 56, 58, 63]],
+  [fifthIntermediateExamId, [40], [1, 19, 38, 44, 59, 65]],
+  [sixthIntermediateExamId, [6, 17, 20], [4, 19, 40, 43, 52, 61, 62, 65]],
+]) test(`${exam} preserva a pontuação do material de origem`, () => {
+  const { questions } = resolvePracticeRoute(`clf-c02/intermediate/${exam}`).exam;
+  const pointsById = new Map([...tenPoints.map((id) => [id, 10]), ...twentyPoints.map((id) => [id, 20])]);
+  for (const { id, sourcePoints } of questions) assert.equal(sourcePoints, pointsById.get(id) ?? 15, String(id));
+  assert.equal(questions.reduce((sum, { sourcePoints }) => sum + sourcePoints, 0), 1000);
 });
 
 test("o banco difícil preserva a sequência e os 65 gabaritos, com tradução, dicas e explicações completas", () => {
@@ -592,7 +650,7 @@ test("links da classificação anterior levam aos mesmos bancos no nível interm
   const fromOldList = resolvePracticeRoute("clf-c02/unclassified");
   assert.equal(fromOldList.screen, "level");
   assert.equal(fromOldList.path, "clf-c02/intermediate");
-  assert.deepEqual(fromOldList.exams, legacyExams);
+  assert.deepEqual(fromOldList.exams, practiceExamsFor("clf-c02", "intermediate"));
   for (const exam of legacyExams) {
     const canonical = `clf-c02/intermediate/${exam.id}`;
     const route = resolvePracticeRoute(`clf-c02/unclassified/${exam.id}`);
@@ -603,10 +661,10 @@ test("links da classificação anterior levam aos mesmos bancos no nível interm
   }
 });
 
-test("1300 questões e 5485 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
-  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 1300);
+test("1560 questões e 6559 alternativas têm chaves estáveis, explicações e referências oficiais específicas", () => {
+  assert.equal(practiceExams.flatMap((exam) => exam.questions).length, 1560);
   const options = practiceExams.flatMap((exam) => exam.questions.flatMap((question) => question.options));
-  assert.equal(options.length, 5485);
+  assert.equal(options.length, 6559);
   for (const exam of practiceExams) for (const question of exam.questions) {
     assert.equal(new Set(question.options.map(({ key }) => key)).size, question.options.length);
     for (const option of question.options) {
@@ -1056,4 +1114,46 @@ test("resultado confirmado usa totais de domínio do backend e mantém os rótul
   assert.equal(result.correct, 1);
   assert.equal(result.domains.find(({ id }) => id === domainOfQuestion).percent, 100);
   assert.equal(result.domains[0].title, practiceDomains[0].title);
+});
+
+// D2 (Owner, 14/12/2026): os intermediários 03 a 06 do #210 voltam a todas as superfícies de aluno
+// (lista, Jornada, índice da Biblioteca), sem tirar os 20 simulados anteriores.
+test("intermediários 03 a 06 aparecem na lista, na Jornada e na Biblioteca", () => {
+  const returned = ["clf-c02-03-v1", "clf-c02-04-v1", "clf-c02-05-v1", "clf-c02-06-v1"];
+  const earlier = ["clf-c02-65-v1", "clf-c02-02-v1"];
+  for (const id of returned) {
+    const exam = practiceExams.find((candidate) => candidate.id === id);
+    assert.equal(exam?.available, true, id);
+    assert.equal(exam.questions.length, 65, id);
+    assert.equal(startPractice(freshPractice(id), { mode: "exam" }, now), true, `${id}: inicia`);
+  }
+  assert.deepEqual(practiceExamsFor("clf-c02", "intermediate").map(({ id }) => id), [...earlier, ...returned]);
+  const started = (id) => {
+    const model = freshPractice(id);
+    assert.equal(startPractice(model, { mode: "study", questionIds: [1], timeLimitMinutes: null, shuffle: false }, now), true);
+    return model;
+  };
+  const models = new Map([...earlier, ...returned].map((id) => [id, started(id)]));
+  const certification = practiceCertifications.find(({ id }) => id === "clf-c02");
+  const journey = buildStudyJourney({ certification, levels: practiceLevels, exams: practiceExams, models, now });
+  assert.deepEqual(journey.exams.active.map(({ examId }) => examId).sort(), [...earlier, ...returned].sort());
+  const index = createLearningIndex({ content: { "s:teste": ["Teste", "Resumo", "clf-c02/teste"] },
+    questions: Object.fromEntries([earlier[0], returned[0]].map((bank) => [bank, { 1: [["s:teste"], []] }])) });
+  assert.deepEqual(index.relatedExams("s:teste").map(({ exam }) => exam.id).sort(), [earlier[0], returned[0]].sort());
+});
+
+test("nenhum simulado repete o mesmo enunciado em duas questões, em português e em inglês (#187)", () => {
+  const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const repeated = [];
+  for (const exam of practiceExams) {
+    for (const locale of ["pt-BR", "en"]) {
+      const seen = new Map();
+      for (const question of exam.questions) {
+        const key = normalize(questionContent(question, locale).prompt);
+        if (seen.has(key)) repeated.push(`${exam.id} ${locale}: #${seen.get(key)} e #${question.id}`);
+        else seen.set(key, question.id);
+      }
+    }
+  }
+  assert.deepEqual(repeated, []);
 });

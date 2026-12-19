@@ -6,6 +6,7 @@
 @import url("./aws-challenges.css");
 @import url("./aws-visual.css");
 @import url("./aws-animations.css");
+@import url("./cert-guide.css");
 
 /* =========================================================
    01. Design tokens (:root)
@@ -4865,6 +4866,22 @@ details ul, .onboarding ol { padding-left: 24px; }
 .practice-page .practice-result-next .practice-actions .button { white-space: normal; }
 .practice-page .practice-breakdown li { padding-block: var(--space-3); }
 .practice-page .practice-breakdown li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.practice-page .practice-domain-report :is(.practice-domain-report-overall, .practice-domain-report-note) { max-width: 75ch; margin-block: 0 var(--space-3); overflow-wrap: anywhere; }
+.practice-page .practice-domain-report-note { font-size: .875rem; color: var(--color-text-muted); }
+.practice-page .practice-domain-report-item { display: grid; gap: var(--space-2); min-width: 0; padding-block: var(--space-4); border-bottom: 1px solid var(--color-line-soft); overflow-wrap: anywhere; }
+.practice-page .practice-domain-report-item > * { margin: 0; min-width: 0; }
+.practice-page .practice-domain-report-item h3 { font-size: 1.0625rem; }
+.practice-page .practice-domain-report-state { color: var(--color-text); font-weight: 600; }
+.practice-page .practice-domain-report-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2) var(--space-4); }
+.practice-page .practice-domain-report-facts > div { display: grid; gap: var(--space-1); min-width: 0; }
+.practice-page .practice-domain-report-facts dt { font-size: .875rem; color: var(--color-text-muted); }
+.practice-page .practice-domain-report-facts dd { margin: 0; font-weight: 650; }
+.practice-page .practice-domain-report-study-mount:empty { display: none; }
+.practice-page .practice-domain-report-rec { display: grid; align-content: start; min-width: 0; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-bg); }
+.practice-page .practice-domain-report-rec p { margin: 0; font-size: var(--type-body-small); color: var(--color-text-muted); }
+.practice-page .practice-domain-report-study { padding: 0; border: 0; background: none; }
+.practice-page .practice-domain-report-rec { padding: var(--space-2); }
+.practice-page .practice-domain-report-study h4 { margin: 0; font-size: 1rem; }
 .practice-page .practice-review-actions { margin-bottom: var(--space-5); }
 .practice-page .practice-review > details { border-bottom: 1px solid var(--color-line-soft); }
 .practice-page .practice-review > details > summary {
@@ -5144,4 +5161,43 @@ details ul, .onboarding ol { padding-left: 24px; }
   .library-navigation-dialog :is(.nav-item, .library-context-back) { flex-direction: row; justify-content: flex-start; gap: var(--space-2); min-height: 44px; padding: var(--space-2); font-size: 0.875rem; }
   /* Nomes inteiros: com texto a 200% em 320 px, a palavra mais longa (Fundamentos) ainda cabe numa linha. */
   .library-navigation-dialog .nav-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; overflow-wrap: normal; hyphens: manual; }
+}
+
+/* =========================================================
+   Legibilidade em tela estreita com texto ampliado (#65, Batch 04 · D6)
+   Só vale quando a largura útil é de até 14 rem, por exemplo 320 a 390 px com texto a 200%. Com texto normal, a
+   consulta nunca é ativada. O texto corrido continua no tamanho escolhido pelo aluno: a largura é devolvida pelos
+   recuos laterais, pelo empilhamento de ícone e texto e pelo marcador das listas dentro da linha. O único ajuste de
+   tamanho aproxima os títulos de capa da Biblioteca do degrau dos títulos de seção, sem nunca diminuir quando a fonte
+   aumenta; eles continuam maiores que o texto.
+   Nomes de serviço e demais palavras não recebem hífen nem quebra artificial.
+   ========================================================= */
+@media (max-width: 14rem) {
+  .aws-library-hero, .aws-library-empty, .aws-library-home-heading,
+  .aws-library-detail-heading, .aws-library-detail-section { padding-inline: 8px; }
+  .aws-library-service-card { padding: var(--space-3) 8px; }
+  .aws-library-architecture { padding-inline: 0; }
+  .aws-library-detail-nav a { padding-inline: 8px; }
+  .aws-library-detail-section :is(ul, ol):not([class]), .aws-concept-notes,
+  .aws-library-architecture-fields :is(ul, ol) { padding-inline-start: 0; list-style-position: inside; }
+  .aws-library-cert-card { padding-inline: 8px; }
+  .aws-library-foundation-detail > .aws-library-foundation-exam { padding-inline-start: 8px; }
+  /* Título de capa: desce ao degrau de seção, mas nunca abaixo do tamanho que tinha logo antes de o bloco valer
+     (1,75 rem com 14 rem de largura = 12,5vw). Assim, aumentar a fonte nunca diminui o título. */
+  .aws-library-hero-copy h1, .aws-library-home-heading h1, .aws-discovery-heading h1, .aws-library-empty h1 { font-size: max(var(--type-h2), 12.5vw); }
+  /* Comparador: o ícone do participante sobe e o nome usa a largura inteira; os rótulos das dimensões perdem recuo. */
+  .aws-compare-participant h3 { flex-wrap: wrap; }
+  .aws-compare-dimensions label { gap: 4px; padding-inline: 8px; }
+  .aws-decision { padding-inline: 8px; }
+  /* Fundamentos: painéis de aprendizagem e fluxos ilustrados. A figura do fluxo fica acima do nome da etapa. */
+  .learning-panel, .learning-panel .learning-list li { padding-inline: 8px; }
+  .aws-library-flow[data-flow-visual="typed"] > li { grid-template-columns: minmax(0, 1fr); }
+  .aws-library-flow[data-flow-visual="typed"] > li > span:first-child { grid-column: 1; grid-row: 2; }
+  /* Diagramas: o número da etapa fica na primeira linha e a explicação ocupa a linha seguinte inteira. */
+  .aws-diagram-step-list label { grid-template-columns: auto minmax(0, 1fr); padding-inline: 4px; }
+  .aws-diagram-step-list label > span:last-child { grid-column: 1 / -1; }
+  .aws-diagram-legend li { flex-wrap: wrap; }
+  /* Animações: a grade de demonstrações não é lista com marcador e não recebe o recuo das listas da ficha. */
+  .aws-library-detail-section > ul.aws-anim-teaser-grid { padding-inline-start: 0; }
+  .aws-anim-teaser-card { padding-inline: 8px; }
 }

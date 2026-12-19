@@ -8,8 +8,7 @@ import { architectureFlow, componentList } from "../aws-visual-flows.js";
 import { exampleFlowVisuals } from "../data/aws-library/visual/example-flows.js";
 import { labeledLayerList, layeredBlock } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
-import { challengeCatalogPath, challengeForReference, challengePath } from "../aws-challenges-navigation.js";
-import { challengeCertification } from "../data/aws-challenges/catalog.js";
+import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { e, icon, plural } from "../ui.js";
 
 const detailPath = (certification, service) => `${certification.id}/${service.slug}`;
@@ -296,41 +295,17 @@ function detailPage(certification, service, study, comparator, visuals, startPat
     </article>`;
 }
 
-const studyAreas = {
-  services: ["/categorias", "Serviços"],
-  fundamentals: ["/fundamentos", "Fundamentos"],
-  comparison: ["/comparador", "Comparador"],
-  flashcards: ["/flashcards", "Flashcards"],
-};
-
-function studyNavigation(certification, area) {
-  if (!certification.areas.length) return "";
-  const links = certification.areas.map((id) => {
-    const [suffix, label] = studyAreas[id];
-    return `<a ${routeAttrs(certification.id + suffix)}${area === id ? ' aria-current="page"' : ""}>${label}</a>`;
-  }).join("");
-  const challenges = certification.id === challengeCertification
-    ? `<a ${routeAttrs(challengeCatalogPath)}${area === "challenges" ? ' aria-current="page"' : ""}>Desafios</a>` : "";
-  return `<nav class="aws-library-study-nav" aria-label="Áreas do ${e(certification.shortTitle)}">
-    <div class="aws-library-study-links">${links}${challenges}</div>
-    ${challenges ? `<div class="aws-library-study-compact">
-      <details><summary>Áreas</summary><div class="aws-library-study-compact-links">${links}</div></details>
-      ${challenges}
-    </div>` : ""}
-  </nav>`;
-}
-
 export function awsLibraryPage({
   home, certification, service, foundation, unknown = false, catalogView, catalogCategory,
   foundationQuery = "", domain = "", study, studyError = false,
   comparison, participants, comparisonQuery = "", comparisonCategory = "", comparator, comparisonError = false, learning, visuals, visualsPending = false,
   flashcards, flashcardPage, flashcardError, flashcardLinks,
   discovery, catalogOptions, startPathReading,
-  challenge, challengeFilter, challengeModule, challengeError, challengeAccount, showChallengeLinks,
+  challenge, challengeFilter, challengeModule, challengeError, challengeAccount, challengeHintsVisible = true, showChallengeLinks,
 }) {
   if (home) return libraryHomePage();
-  if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${studyNavigation(certification, "challenges")}${challengeModule ?
-    challengeModule.challengesPage(certification, challenge, challengeAccount, challengeFilter) :
+  if (challenge !== undefined) return `<div class="aws-library-page aws-challenges-page">${challengeModule ?
+    challengeModule.challengesPage(certification, challenge, challengeAccount, challengeFilter, challengeHintsVisible) :
     `${libraryBreadcrumbs(certification, [["Desafios conceituais"]])}
       <div class="aws-library-empty"><h1 tabindex="-1">Desafios conceituais AWS</h1>
         ${challengeError ? '<p role="alert">Não foi possível carregar os desafios.</p><button type="button" class="button secondary" data-aws-challenge-retry>Tentar novamente</button>' :
@@ -358,7 +333,7 @@ export function awsLibraryPage({
         '<p role="status">Carregando comparações…</p>'}
     </div>`;
   } else if (foundation !== undefined) {
-    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator, startPathReading) :
+    content = study ? study.fundamentalsPage(certification, foundation, { query: foundationQuery, domain }, comparator, startPathReading, challengeHintsVisible) :
       `<div class="aws-library-empty">
         <h1 tabindex="-1">Fundamentos do CLF-C02</h1>
         ${studyError ? '<p role="alert">Não foi possível carregar os fundamentos.</p><button type="button" class="button secondary" data-aws-foundations-retry>Tentar novamente</button>' :
@@ -382,7 +357,6 @@ export function awsLibraryPage({
   const layoutAttr = layout ? ` data-practice-layout="${layout}"` : "";
   const practice = ref ? `<div data-learning-ref="${e(ref)}"${layoutAttr}>${learning?.renderRelatedPractice(ref, layout) || ""}</div>` : "";
   const recall = ref ? `<div data-flashcard-ref="${e(ref)}" data-flashcard-certification="${e(certification.id)}"${layoutAttr}>${flashcardLinks?.renderFlashcardLink(ref, certification.id, layout) || ""}</div>` : "";
-  const area = flashcards !== undefined ? "flashcards" : comparison !== undefined ? "comparison" : foundation !== undefined ? "fundamentals" : "services";
   const relatedChallenge = showChallengeLinks !== undefined && challengeForReference(ref);
   const heading = service ? "h3" : "h2";
   const contextualChallenge = relatedChallenge ? `<section class="aws-challenge-context${service ? " aws-practice-item" : ""}" aria-labelledby="aws-challenge-context"
@@ -393,5 +367,5 @@ export function awsLibraryPage({
   // altura variável (mais de 2000 px a 390 px); se entrasse depois, empurraria para baixo a demonstração, a prática e
   // os demais controles já visíveis, e um toque mirado neles cairia em outro elemento.
   if (service) content = detailPage(certification, service, study, comparator, visuals, startPathReading, recall + practice + contextualChallenge, visualsPending);
-  return `<div class="aws-library-page">${studyNavigation(certification, area)}${content}${service ? "" : contextualChallenge + recall + practice}</div>`;
+  return `<div class="aws-library-page">${content}${service ? "" : contextualChallenge + recall + practice}</div>`;
 }

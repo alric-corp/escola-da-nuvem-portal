@@ -1,0 +1,99 @@
+{
+  "antes": {
+    "1440-claro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "O que é computação em nuvem",
+        "Treino rápido · Intermediário · 10 questões",
+        "Reestudar Responsabilidade compartilhada",
+        "quem é responsável?"
+      ],
+      "height": 647,
+      "horizontalScroll": false,
+      "overflowing": []
+    },
+    "390-claro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "O que é computação em nuvem",
+        "Treino rápido · Intermediário · 10 questões",
+        "Reestudar Responsabilidade compartilhada",
+        "quem é responsável?"
+      ],
+      "height": 962,
+      "horizontalScroll": false,
+      "overflowing": []
+    },
+    "320-200-escuro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "O que é computação em nuvem",
+        "Treino rápido · Intermediário · 10 questões",
+        "Reestudar Responsabilidade compartilhada",
+        "quem é responsável?"
+      ],
+      "height": 3390,
+      "horizontalScroll": false,
+      "overflowing": [
+        "strong. «Minha jornada de estudos» (direita 390 px)"
+      ]
+    },
+    "exame-ativo-1440": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Retomar simulado",
+        "Responsabilidade compartilhada",
+        "O que é computação em nuvem"
+      ],
+      "height": 454,
+      "horizontalScroll": false,
+      "overflowing": []
+    }
+  },
+  "depois": {
+    "1440-claro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "quem é responsável?"
+      ],
+      "height": 269,
+      "horizontalScroll": false,
+      "overflowing": []
+    },
+    "390-claro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "quem é responsável?"
+      ],
+      "height": 411,
+      "horizontalScroll": false,
+      "overflowing": []
+    },
+    "320-200-escuro": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Ler conteúdo",
+        "quem é responsável?"
+      ],
+      "height": 1252,
+      "horizontalScroll": false,
+      "overflowing": [
+        "strong. «Minha jornada de estudos» (direita 390 px)"
+      ]
+    },
+    "exame-ativo-1440": {
+      "primaryButtons": 1,
+      "visibleLinks": [
+        "Retomar simulado"
+      ],
+      "height": 188,
+      "horizontalScroll": false,
+      "overflowing": []
+    }
+  }
+}
