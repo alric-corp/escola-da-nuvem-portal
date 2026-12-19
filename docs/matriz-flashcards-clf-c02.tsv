@@ -59,7 +59,7 @@ Serviço	cloudtrail	AWS CloudTrail	4	svc-cloudtrail-autor-da-acao concept-compar
 Serviço	compute-optimizer	AWS Compute Optimizer	2	svc-compute-optimizer-dimensionamento concept-rightsizing-evidence
 Serviço	config	AWS Config	4	svc-config-historico-de-configuracao concept-config-baseline-evaluation concept-compare-four-operational-signals recall-config-mudanca-quem
 Serviço	control-tower	AWS Control Tower	1	svc-control-tower-landing-zone
-Serviço	health-dashboard	AWS Health Dashboard	1	svc-health-dashboard-impacto-na-conta
+Serviço	health-dashboard	AWS Health Dashboard	2	svc-health-dashboard-impacto-na-conta recall-health-api-chamados
 Serviço	license-manager	AWS License Manager	1	svc-license-manager-inventario-de-licencas
 Serviço	management-console	AWS Management Console	1	svc-management-console-interface-web
 Serviço	organizations	AWS Organizations	5	svc-firewall-manager-escopo-da-politica svc-control-tower-landing-zone svc-organizations-scp-limites recall-scp-permissoes recall-desconto-entre-contas
@@ -71,7 +71,7 @@ Serviço	service-quotas	Service Quotas	1	svc-service-quotas-limites
 Serviço	budgets	AWS Budgets	3	svc-budgets-alerta-previsto concept-compare-forecast-cost-data recall-budgets-limiar-explorer
 Serviço	cost-explorer	AWS Cost Explorer	5	svc-cost-explorer-variacao-do-mes concept-cost-allocation-tags concept-cost-forecast-vs-actual concept-compare-forecast-cost-data recall-budgets-limiar-explorer
 Serviço	cost-and-usage-reports	AWS CUR	3	svc-cost-and-usage-reports-custo-por-conta concept-compare-forecast-cost-data recall-cur-detalhe-consumo
-Serviço	marketplace	AWS Marketplace	1	svc-marketplace-compra-de-terceiros
+Serviço	marketplace	AWS Marketplace	3	svc-marketplace-compra-de-terceiros concept-isv-e-parceiro-de-servicos recall-catalogo-privado-marketplace
 Serviço	eventbridge	Amazon EventBridge	4	svc-eventbridge-roteamento-por-regra concept-compare-messaging-patterns recall-eventbridge-workflow recall-eventbridge-replay
 Serviço	sns	Amazon SNS	4	svc-sns-topico-com-assinantes concept-compare-messaging-patterns recall-sns-sqs-fanout-independente recall-cloudwatch-alarmes-metrica
 Serviço	sqs	Amazon SQS	5	svc-sqs-atraso-primeira-entrega concept-async-load-buffer concept-compare-messaging-patterns recall-sqs-visibilidade-e-delete recall-sns-sqs-fanout-independente
@@ -109,7 +109,7 @@ Serviço	ses	Amazon SES	1	svc-ses-confirmacoes-por-email
 Serviço	workspaces	Amazon WorkSpaces	1	svc-workspaces-desktop-virtual
 Serviço	workspaces-applications	Amazon WorkSpaces Applications	1	svc-workspaces-applications-transmissao-de-app
 Serviço	workspaces-secure-browser	Amazon WorkSpaces Secure Browser	1	svc-workspaces-secure-browser-isolamento
-Serviço	aws-support	AWS Support	5	svc-aws-support-caso-de-cobranca concept-support-domain-engineer concept-support-provider-abuse recall-suporte-business-plus-acesso recall-suporte-tam-planos
+Serviço	aws-support	AWS Support	7	svc-aws-support-caso-de-cobranca concept-support-domain-engineer concept-support-provider-abuse recall-suporte-business-plus-acesso recall-suporte-tam-planos recall-knowledge-center-erro-comum concept-professional-services-e-arquitetos
 Fundamento	beneficios-da-nuvem	O que é computação em nuvem	1	concept-cloud-on-demand
 Fundamento	elasticidade-e-resiliencia	Escalabilidade, elasticidade e resiliência	6	svc-auto-scaling-capacidade-variavel concept-resilient-rollback concept-compare-keep-serving-restore concept-compare-growth-demand-speed recall-escala-apos-pico recall-sessao-frota-ec2
 Fundamento	modelos-de-nuvem	Modelos de implantação e de serviço	2	concept-hybrid-workload-boundary concept-compare-service-management-layers
@@ -142,8 +142,8 @@ Fundamento	servicos-por-caso-de-uso	Outros serviços por caso de uso	1	concept-a
 Fundamento	modelos-de-compra	Modelos de compra de computação	12	concept-capacity-discount-dimensions concept-compare-ec2-pricing-tradeoffs recall-reserva-capacidade-az recall-plano-compute-fargate recall-spot-lote-checkpoint recall-licenca-por-nucleo-fisico recall-isolamento-sem-host concept-ri-regional-zonal recall-desconto-entre-contas recall-saida-para-internet recall-spot-sem-interrupcao recall-on-demand-teste-curto
 Fundamento	cobranca-e-custos	Cobrança, transferência e alocação de custos	6	svc-cost-and-usage-reports-custo-por-conta concept-cost-allocation-tags recall-desconto-entre-contas recall-saida-para-internet recall-copia-entre-regioes concept-trafego-entre-zonas
 Fundamento	ferramentas-de-custos	Ferramentas para estimar, analisar e otimizar gastos	5	svc-compute-optimizer-dimensionamento concept-cost-forecast-vs-actual recall-budgets-limiar-explorer recall-cost-calculadora-antes recall-cur-detalhe-consumo
-Fundamento	suporte-aws	Planos do AWS Support e saúde dos serviços	5	svc-health-dashboard-impacto-na-conta svc-aws-support-caso-de-cobranca concept-support-domain-engineer recall-suporte-business-plus-acesso recall-suporte-tam-planos
-Fundamento	orientacao-e-parceiros	Orientação técnica, parceiros e relato de abuso	3	svc-trusted-advisor-verificacoes svc-marketplace-compra-de-terceiros concept-support-provider-abuse
+Fundamento	suporte-aws	Planos do AWS Support e saúde dos serviços	6	svc-health-dashboard-impacto-na-conta svc-aws-support-caso-de-cobranca concept-support-domain-engineer recall-suporte-business-plus-acesso recall-suporte-tam-planos recall-health-api-chamados
+Fundamento	orientacao-e-parceiros	Orientação técnica, parceiros e relato de abuso	10	svc-trusted-advisor-verificacoes svc-marketplace-compra-de-terceiros concept-support-provider-abuse recall-knowledge-center-erro-comum concept-prescriptive-guidance concept-isv-e-parceiro-de-servicos concept-beneficios-de-parceiro concept-professional-services-e-arquitetos recall-catalogo-privado-marketplace recall-documentacao-limite-atual
 Comparação	computacao-elastica	EC2 × Lambda × Fargate × Elastic Beanstalk	4	svc-elastic-beanstalk-ambiente-web svc-lambda-execucao-por-evento concept-compare-compute-execution recall-lambda-temporario
 Comparação	containers-na-aws	ECS × EKS × Fargate × ECR	5	svc-ecr-imagem-versionada svc-ecs-quantidade-de-tarefas concept-compare-container-orchestrator-choice recall-ecs-ecr-fargate-papeis recall-eks-fargate-nos
 Comparação	armazenamento-aws	S3 × EBS × EFS × Instance Store	6	svc-ebs-persistencia-ao-parar svc-efs-arquivos-nfs concept-compare-storage-interfaces recall-ebs-single-az-vinculo recall-instancia-store-parada recall-efs-clientes-em-azs

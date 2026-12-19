@@ -205,6 +205,13 @@ function nextStudyReading(content, progress) {
   return key ? { ...content.get(key), key, path: studyStartRoute(key), position: position + 1, total: path.length, completed } : null;
 }
 
+// Retomada de uma tentativa em andamento. Também é a única ação da Jornada durante um simulado em modo exame (N5, D-1).
+function resumeAction(current) {
+  return { key: `exam:${current.examId}`, title: current.title, path: current.path,
+    kind: "resume", area: "practice", entry: "resume", resultId: current.id,
+    reason: `${current.mode === "exam" ? "Exame" : "Prática"} · questão ${current.index + 1} de ${current.total} · ${current.difficultyTitle}.` };
+}
+
 function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading, quickAvailable }) {
   const plans = new Map();
   const add = (plan) => { if (!plans.has(plan.key)) plans.set(plan.key, plan); };
@@ -212,9 +219,7 @@ function recommendationPlan({ certification, views, progress, flashcards, topics
   const flashPath = `${certification.id}/flashcards`;
   const [current] = views.active;
   if (current) {
-    add({ key: `exam:${current.examId}`, title: current.title, path: current.path,
-      kind: "resume", area: "practice", entry: "resume", resultId: current.id,
-      reason: `${current.mode === "exam" ? "Exame" : "Prática"} · questão ${current.index + 1} de ${current.total} · ${current.difficultyTitle}.` });
+    add(resumeAction(current));
   } else if (flashcards?.session) {
     add({ key: "flashcards", title: "Retomar sessão de Flashcards", path: flashPath, area: "library", kind: "resume",
       reason: "Você tem uma sessão de Flashcards em andamento." });
@@ -318,6 +323,11 @@ export function buildStudyJourney({
     },
     library, flashcards: status, nextReading, readingLoaded,
     evidence: domainEvidence(certification.domains, byMode, readingKnown ? content : null, progress, flashcards, selected.days, now),
+    // N5 (#65): exame em andamento conhecido neste navegador. A página mostra só esta retomada enquanto ele existir.
+    examResume: (() => {
+      const exam = views.active.find(({ mode }) => mode === "exam");
+      return exam ? resumeAction(exam) : null;
+    })(),
     recommendations: recommendationPlan({
       certification, views, progress, flashcards: status, topics: recentTopics, nextReading,
       quickAvailable: practiceModes && activeExams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),

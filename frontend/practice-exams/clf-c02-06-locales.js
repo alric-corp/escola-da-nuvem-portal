@@ -57,7 +57,7 @@ export const locales = {
       prompt: "A company needs to migrate data from an on-premises PostgreSQL database to a supported Amazon RDS for PostgreSQL instance. Which service performs the database migration?",
       note: "AWS DMS can load data from supported PostgreSQL sources into Amazon RDS. Depending on the task, it can also replicate changes during the transition.",
       options: {
-        A: ["AWS Migration Hub", "Migration Hub tracks progress for migrations carried out by other tools. It stopped accepting new customers in November 2025."],
+        A: ["AWS Migration Hub", "Migration Hub tracks progress for migrations carried out by other tools. It stopped accepting new customers in November 2025, and the service will be retired on March 31, 2027."],
         B: ["AWS Database Migration Service (AWS DMS)", "DMS transfers data between supported sources and targets, including on-premises PostgreSQL and Amazon RDS for PostgreSQL."],
         C: ["AWS Cloud Adoption Readiness Tool (CART)", "CART assesses organizational readiness for cloud adoption. Database data transfer is carried out by a migration tool such as DMS."],
         D: ["AWS Application Migration Service (now AWS Transform MGN)", "AWS Transform MGN replicates servers for application migration. Migrating data directly into the managed RDS engine is a DMS function."],
@@ -185,7 +185,7 @@ export const locales = {
   15: {
     en: {
       prompt: "Which visual tool in the AWS Toolkit for Visual Studio Code lets users design serverless applications on a drag-and-drop canvas that generates and edits infrastructure templates?",
-      note: "Infrastructure Composer provides visual editing of AWS SAM and CloudFormation templates in AWS Toolkit for VS Code. The integration remains available as the standalone console is discontinued.",
+      note: "Infrastructure Composer provides visual editing of AWS SAM and CloudFormation templates in AWS Toolkit for VS Code. The integration remains available as the standalone console is discontinued. The CLF-C02 guide lists AWS Application Composer (now AWS Infrastructure Composer) outside the exam scope, so this item is supplementary practice.",
       options: {
         A: ["AWS Lambda", "Lambda runs functions without provisioning servers. Infrastructure Composer is the visual editor for defining resources and their connections."],
         B: ["AWS Batch", "AWS Batch schedules and runs batch jobs. It serves batch processing workloads."],
@@ -458,8 +458,8 @@ export const locales = {
   },
   36: {
     en: {
-      prompt: "In a historical scenario before March 14, 2024, a company needed to migrate petabytes of data from its data center to AWS without a network link to AWS. Which service offered physical transport in a high-capacity shipping container?",
-      note: "AWS Snowmobile transported large volumes of data in a physical shipping container for import into AWS. AWS retired the service on March 14, 2024.",
+      prompt: "In a historical scenario before March 2024, a company needed to migrate petabytes of data from its data center to AWS without a network link to AWS. Which service offered physical transport in a high-capacity shipping container?",
+      note: "AWS Snowmobile transported large volumes of data in a physical shipping container for import into AWS. AWS retired the service in March 2024.",
       options: {
         A: ["AWS DataSync", "DataSync transfers data between storage systems over a network. The scenario required physical transport of the data."],
         B: ["AWS Snowmobile", "Snowmobile was a specialized shipping container brought to the data center to copy data locally and then transport it to AWS. The service has been retired."],

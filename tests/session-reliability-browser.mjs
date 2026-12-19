@@ -29,7 +29,7 @@ after(async () => {
 });
 
 const login = (page) => page.getByRole("button", { name: "Entrar no meu portal" });
-const authorized = (page) => page.getByRole("heading", { name: "Ainda não encontramos notas para esta conta" });
+const authorized = (page) => page.getByRole("heading", { name: "Acompanhamento acadêmico", exact: true });
 const retry = (page) => page.locator('[data-action="retry-boot"]');
 const savedSession = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("avanca.session")));
 const jwt = (claims) => "fixture." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".fixture";
