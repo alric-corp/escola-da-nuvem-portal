@@ -14,7 +14,7 @@ export const iamReviewedAt = "2026-12-19";
 // da organização e a seção da SCP; hoje a ligação leva à página, que já existe.
 export const iamLinks = {
   governance: { path: "clf-c02/fundamentos/governanca-e-conformidade", label: "Governança e conformidade na nuvem" },
-  // Seção "Veja o exemplo" da própria página de identidades: tabela dos elementos hoje, tipos de política depois.
+  // Seção "Veja o exemplo" da própria página de identidades: tabela dos elementos.
   policies: { section: "aws-library-foundation-visual", label: "Veja o exemplo" },
 };
 
@@ -69,7 +69,7 @@ export const iamMap = {
       what: "Não é uma identidade. É um documento que define ações, recursos e condições.",
       credential: "Não se aplica: a política não faz login.",
       who: "É de onde vêm as permissões das identidades.",
-      linkLead: "Os tipos de política e a forma de associá-las ficam em",
+      linkLead: "A tabela que relaciona usuário, grupo, role e política está em",
       link: "policies",
     },
   ],
@@ -154,7 +154,7 @@ export const rootProtection = {
     { id: "C5", text: "Conceda às identidades do dia a dia só as permissões necessárias à tarefa (menor privilégio)." },
     { id: "C6", text: "Use uma senha forte e única para o usuário raiz. A política de senha do IAM vale para usuários IAM e não se aplica à senha do usuário raiz." },
   ],
-  tasksTitle: "Três tarefas que exigem o usuário raiz",
+  tasksTitle: "Exemplos de tarefas que exigem o usuário raiz",
   tasks: [
     "Fechar uma conta autônoma.",
     "Restaurar permissões quando o único administrador IAM revogou as próprias.",
@@ -169,12 +169,12 @@ export const rootProtection = {
       [
         "Credenciais do usuário raiz",
         "Existem (e-mail e senha da criação da conta) e precisam de proteção, com MFA.",
-        "A conta de gerenciamento ou o administrador delegado do IAM pode removê-las. Contas novas criadas no Organizations não têm credenciais do usuário raiz por padrão. Sem elas, não há senha nem MFA de usuário raiz a proteger.",
+        "A conta de gerenciamento ou o administrador delegado do IAM pode removê-las. Contas novas criadas no Organizations não têm credenciais do usuário raiz por padrão.",
       ],
       [
         "Tarefas que exigem o usuário raiz",
         "Alterar o e-mail, a senha e as chaves do usuário raiz e fechar a conta exigem o usuário raiz.",
-        "A conta de gerenciamento ou o administrador delegado do IAM pode executar algumas tarefas privilegiadas na conta-membro. Com todos os recursos, usuários ou roles autorizados na conta de gerenciamento e no administrador delegado podem fechar contas-membro e atualizar o e-mail do usuário raiz delas.",
+        "A conta de gerenciamento ou o administrador delegado do IAM pode executar algumas tarefas privilegiadas na conta-membro. Separadamente, com todos os recursos do Organizations habilitados, usuários ou roles autorizados na conta de gerenciamento e no administrador delegado podem fechar contas-membro e atualizar o e-mail do usuário raiz delas.",
       ],
       [
         "SCP",

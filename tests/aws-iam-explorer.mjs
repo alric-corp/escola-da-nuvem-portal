@@ -137,6 +137,9 @@ test("CT-06: lista C1 a C6, três tarefas e comparação recolhida", () => {
   }
   const compare = text(credentialsExplore.match(/<details class="aws-library-deepen aws-iam-compare">[\s\S]*?<\/details>/)[0]);
   assert.match(compare, /conta autônoma.*conta-membro/i);
+  assert.doesNotMatch(compare, /nem MFA/);
+  assert.match(compare, /com todos os recursos do Organizations habilitados/);
+  assert.match(text(credentialsExplore), /Exemplos de tarefas que exigem o usuário raiz/);
   assert.match(compare, /As SCPs da organização restringem inclusive o usuário raiz\. Elas não afetam a conta de gerenciamento/);
   assert.match(compare, /Não há SCP, porque a conta não faz parte de uma organização/);
   assert.ok(credentialsExplore.includes('data-aws-library-path="clf-c02/fundamentos/governanca-e-conformidade"'));
