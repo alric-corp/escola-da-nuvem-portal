@@ -393,4 +393,81 @@ export const decisionScenarios = {
       },
     ],
   },
+  // #273 (SIGV1): do login ao resultado. Cenários fixos e escritos antes, numa conta autônoma fictícia, sem SCP e sem
+  // negação explícita. Os rótulos descrevem desfechos em português (labelLang). Nenhum cenário tem o usuário raiz como
+  // ator; a MFA reforça a autenticação e não concede permissão. O S5 é o aprofundamento, sobre a sessão de uma role.
+  "identidades-e-permissoes": {
+    title: "Do login ao resultado",
+    intro: "Premissa de todos os cenários: uma conta AWS autônoma e fictícia, fora de qualquer organização, onde só existem as políticas citadas em cada cenário. Escolha o desfecho de cada tentativa e verifique. A explicação só aparece depois.",
+    empty: "Escolha um desfecho antes de verificar.",
+    labelLang: "pt-BR",
+    labels: {
+      authn: "Falha na autenticação",
+      denied: "Autenticada; ação negada",
+      allowed: "Autenticada; ação permitida",
+    },
+    items: [
+      {
+        id: "mfa-incompleta",
+        situation: "Ana entra no console com o usuário IAM dela. A senha está correta, mas ela não consegue informar o código do dispositivo MFA registrado para ela.",
+        options: ["authn", "denied", "allowed"],
+        answer: "authn",
+        explanation: "Com MFA configurada, as credenciais e a resposta do dispositivo são exigidas para concluir a entrada. Sem o código, a autenticação não termina e nenhuma permissão chega a ser avaliada.",
+        others: {
+          denied: "Uma ação só é permitida ou negada depois da autenticação. Aqui a entrada não foi concluída.",
+          allowed: "Sem entrar, Ana não faz ação alguma. A senha correta sozinha não basta quando a MFA está configurada.",
+        },
+        reference: { label: "Autenticação multifator (MFA) no IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html" },
+      },
+      {
+        id: "grupo-com-permissao",
+        situation: "Ana entra com senha e MFA e abre o relatório do mês. O grupo Financeiro, do qual ela é membro, tem permissão para ler essa pasta.",
+        options: ["authn", "denied", "allowed"],
+        answer: "allowed",
+        explanation: "Depois de autenticada, a ação é avaliada pelas políticas aplicáveis. A permissão do grupo vale para cada membro, então a leitura é permitida.",
+        others: {
+          authn: "Ana concluiu a entrada com senha e MFA. A autenticação não falhou.",
+          denied: "Existe uma permissão aplicável, concedida ao grupo do qual Ana é membro.",
+        },
+        reference: { label: "Grupos de usuários do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html" },
+      },
+      {
+        id: "excluir-sem-permissao",
+        situation: "Ana, já autenticada com MFA, tenta excluir a pasta de relatórios. Nenhuma política aplicável a ela permite excluir.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A autenticação foi concluída. Sem permissão aplicável, o pedido é negado por padrão.",
+        others: {
+          authn: "Ana já está autenticada. O problema não está na entrada.",
+          allowed: "Nenhuma política permite a exclusão, e o que não foi permitido é negado por padrão.",
+        },
+        reference: { label: "Como o IAM funciona: autorização", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html#intro-structure-authorization" },
+      },
+      {
+        id: "mfa-nao-concede",
+        situation: "Caio ativou MFA ontem. Hoje ele entra com senha e MFA e tenta administrar usuários IAM. Nenhuma política aplicável a ele permite administrar usuários IAM.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A MFA reforça a autenticação. O que Caio pode fazer continua definido pelas políticas, e nenhuma concede essa ação.",
+        others: {
+          authn: "Caio concluiu a entrada com senha e MFA. A autenticação não falhou.",
+          allowed: "Ter MFA não concede permissão. Sem uma política que permita a ação, ela é negada por padrão.",
+        },
+        reference: { label: "Como o IAM funciona: autorização", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html#intro-structure-authorization" },
+      },
+      {
+        id: "role-fora-da-pasta",
+        deepen: true,
+        situation: "A aplicação de relatórios usa a sessão temporária da role dela e tenta gravar fora da única pasta em que as políticas de permissões da role concedem gravação.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A sessão da role só faz o que as políticas de permissões da role concedem. Gravar fora da pasta não foi concedido e, por isso, é negado por padrão.",
+        others: {
+          authn: "A sessão temporária da role já foi obtida. A autenticação foi concluída.",
+          allowed: "Só a pasta citada tem permissão de gravação. Fora dela, nenhuma política concede a ação.",
+        },
+        reference: { label: "Roles do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html" },
+      },
+    ],
+  },
 };
