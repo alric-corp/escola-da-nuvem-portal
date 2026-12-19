@@ -8,6 +8,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import test_learning as http
+import test_learning_prescriptions as prescriptions
 import learning_adaptive
 from learning_store import encode
 from learning_validation import MAX_INTEGER, MAX_TIME
@@ -134,6 +135,84 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
         self.assertEqual(self.post(command, 503)["error"], "learning_writes_paused")
         self.invoke(http.call("GET", {"kind": KIND}, scope="openid"), 403)
         self.invoke(http.call("POST", payload=command, token_use="id"), 401)
+
+    def test_start_capability_requires_published_editorial_questions(self):
+        start = self.create()
+        registries = {
+            "missing": {},
+            "retired": {"revisions": {CATALOG_REVISION: {"available": False, "questions": self.rows}}},
+            "empty": {"revisions": {CATALOG_REVISION: {"available": True, "questions": []}}},
+            "invalid": {"revisions": {CATALOG_REVISION: {"available": True, "questions": [{"available": True}]}}},
+            "unavailable": {"revisions": {CATALOG_REVISION: {"available": True, "questions": [
+                {**row, "available": False} for row in self.rows
+            ]}}},
+        }
+        for label, registry in registries.items():
+            with self.subTest(registry=label), patch.object(learning_adaptive, "REGISTRY", registry):
+                self.assertEqual(self.page()["capabilities"], {
+                    "canStart": False, "startGeneration": START_GENERATION,
+                })
+                self.assertEqual(self.post(start, 409)["error"], "adaptive_catalog_conflict")
+                self.assert_no_receipt_or_record(start)
+
+        self.assertTrue(self.page()["capabilities"]["canStart"])
+        self.assertEqual(self.post(start)["version"], 1)
+
+    def test_suspending_adaptive_starts_preserves_traditional_attempts_and_prescriptions(self):
+        traditional = []
+        for bank in (http.BANK, "clf-c02-03-v1"):
+            command = http.command("attempt", "traditional-" + bank, "create", {
+                "examId": bank, "bankVersion": bank, "mode": "exam",
+                "questionIds": [1, 2], "timeLimitMinutes": 90,
+            })
+            ack = self.post(command)
+            traditional.append((command, ack, self.get("attempt", command["id"])))
+
+        rx = prescriptions.event(
+            f"POST {prescriptions.RX_PATH}", prescriptions.ADMIN,
+            payload=prescriptions.body(student="student-1"),
+        )
+        self.assertEqual(self.invoke(rx, 403, check=False), {"error": "prescriptions_disabled"})
+        self.client.put_item(TableName=http.TABLE, Item=encode({
+            **prescriptions.CONTROL_KEY, "enabled": True, "generation": 1,
+        }))
+        ack = self.invoke(rx, check=False)
+        self.assertEqual(self.invoke(rx, check=False), ack)
+        assigned = self.get("prescription", "current")
+
+        exam = self.create()
+        study = self.create(mode="study", minutes=None)
+        exam_ack = self.post(exam)
+        self.post(study)
+        answer = {"1": self.rows[0]["correct"]}
+        patch_study = self.change(study, "patch", {"answers": answer})
+        saved = self.post(patch_study)
+        self.assertEqual(self.post(patch_study), saved)
+        self.assertEqual(self.post(self.change(study, "patch", {"index": 1}), 409)["error"], "version_conflict")
+        self.get(KIND, exam["id"], 404, subject="student-2")
+        self.get("prescription", "current", 404, subject="student-2")
+
+        self.control(admit=False, start=START_GENERATION + 1)
+        self.editorial_registry["revisions"][CATALOG_REVISION]["available"] = False
+        self.assertFalse(self.page()["capabilities"]["canStart"])
+        self.assertEqual(self.post(exam), exam_ack)
+        self.assertEqual(self.get(KIND, study["id"])["record"]["data"]["answers"], answer)
+        self.assertEqual(self.get("prescription", "current"), assigned)
+        for command, ack, snapshot in traditional:
+            self.assertEqual(self.post(command), ack)
+            self.assertEqual(self.get("attempt", command["id"]), snapshot)
+
+        finish = self.change(study, "finalize", {}, version=saved["version"])
+        self.assertEqual(self.post(finish)["version"], 3)
+        self.assertEqual(self.get(KIND, study["id"])["record"]["data"]["result"]["correct"], 1)
+        expiration = self.change(exam, "expire", {})
+        self.assertEqual(self.post(expiration, 409)["error"], "attempt_not_expired")
+        deadline = self.get(KIND, exam["id"])["record"]["data"]["deadline"]
+        self.clock.return_value = deadline
+        expired = self.post(expiration)
+        self.assertEqual(self.post(expiration), expired)
+        result = self.get(KIND, exam["id"])["record"]["data"]
+        self.assertEqual((result["status"], result["completedAt"]), ("expired", deadline))
 
     def test_js_selector_command_and_python_manifest_agree_for_twenty_slots(self):
         start = self.create(count=20, minutes=135, optionOrder={"1": list("DCBA")}, contentLanguage="en")
