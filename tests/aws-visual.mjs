@@ -238,7 +238,7 @@ test("o percurso visual preserva texto, ordem e contratos de leitura das 111 fic
   }
 });
 
-test("ilustrações conceituais preservam os textos das exibições anteriores e cobrem os doze conceitos", () => {
+test("ilustrações conceituais preservam os textos das exibições anteriores e cobrem os treze conceitos", () => {
   const preserved = {
     "responsabilidade-compartilhada": ["Cliente", "Segurança na nuvem", "Dados, identidades, permissões e configurações sob seu controle.",
       "AWS", "Segurança da nuvem", "Infraestrutura física, rede e virtualização que sustentam os serviços."],
@@ -257,7 +257,7 @@ test("ilustrações conceituais preservam os textos das exibições anteriores e
     assert.match(page, /class="aws-concept"/, id);
     for (const row of topic.visual.rows ?? []) for (const cell of row) assert.ok(page.includes(cell.replaceAll("&", "&amp;")), `${id}: ${cell}`);
   }
-  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "estrategias-de-migracao", "infraestrutura-global", "integracao-e-eventos",
+  assert.deepEqual(Object.keys(conceptVisuals).sort(), ["aws-caf", "economia-da-nuvem", "elasticidade-e-resiliencia", "estrategias-de-migracao", "identidades-e-permissoes", "infraestrutura-global", "integracao-e-eventos",
     "modelos-de-compra", "modelos-de-nuvem", "multi-az-e-recuperacao", "responsabilidade-compartilhada", "tipos-de-armazenamento", "well-architected"]);
   for (const { rows, columns, parties } of Object.values(conceptVisuals).filter(({ type }) => type === "matrix")) {
     for (const [, cells] of rows) assert.ok(cells.length === columns.length && [...cells].every((cell) => Object.hasOwn(parties, cell)));
@@ -848,4 +848,84 @@ test("#96 anúncio: checkDecision escreve só o veredito, uma mensagem por verif
       }
     }
   }
+});
+
+// #274 (entregas 1 e 5): seção "Tipos de política e onde se associam". Estática: sem interação, sem laboratório.
+const policyPage = () => fundamentalsPage(certification, "identidades-e-permissoes", { query: "", domain: "" });
+const policyFigure = () => conceptVisual("identidades-e-permissoes");
+const policyText = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+test("#274 T-C1: a seção traz os seis nomes com o nome oficial em inglês e cada cartão diz onde, quem e para quê", () => {
+  const html = policyFigure();
+  assert.match(html, /data-concept="policyTypes"/);
+  for (const english of ["Identity-based policies", "Resource-based policies", "AWS managed policy", "Customer managed policy", "Inline policy", "Trust policy"])
+    assert.ok(html.includes(`lang="en">${english}</span>`), english);
+  const cards = html.split('<li class="aws-policy-card">').slice(1);
+  assert.equal(cards.length, 5);
+  for (const card of cards) for (const label of ["Onde se associa", "Quem mantém", "Para que serve"]) assert.ok(card.includes(`<dt>${label}</dt>`), label);
+  // A página inclui a figura antes da tabela que já existia, sem rota, ID nem menu novos.
+  const page = policyPage();
+  assert.ok(page.indexOf('data-concept="policyTypes"') > 0 && page.indexOf('data-concept="policyTypes"') < page.indexOf("<table"));
+});
+
+test("#274 T-C2: a política de confiança é baseada em recurso e as de permissões são baseadas em identidade", () => {
+  const text = policyText(policyFigure());
+  assert.match(text, /A de confiança, baseada em recurso, diz quem pode assumir a role\. As de permissões, baseadas em identidade, dizem o que a sessão pode fazer\./);
+  assert.match(text, /Política de confiança da role .*Definir quais entidades principais podem assumir a role/);
+  assert.match(text, /a política de confiança, baseada em recurso, e as políticas de permissões, baseadas em identidade/);
+});
+
+test("#274 T-C3: sem JSON, ARN, número de conta, política gerenciada real, comando, credencial nem resultado de simulação", () => {
+  const html = policyFigure();
+  const text = policyText(html);
+  assert.doesNotMatch(html, /"Effect"|"Statement"|"Action"|arn:aws|AKIA[0-9A-Z]{8}|\b\d{12}\b|<script|\son\w+=|javascript:/);
+  assert.doesNotMatch(text, /AdministratorAccess|AmazonS3FullAccess|aws iam|aws sts|\bPermitido\b|Negado:/);
+  assert.doesNotMatch(html, /<(input|button|select|textarea|form)\b|aria-live|role="status"/);
+});
+
+test("#274 T-C9: a exceção da política de confiança é à regra do Allow, e o Deny aplicável prevalece", () => {
+  const html = policyFigure();
+  const pair = html.match(/<dt>Baseada em identidade × baseada em recurso<\/dt><dd>([^<]*)<\/dd>/)[1];
+  assert.match(pair, /Um Deny aplicável em qualquer uma das duas prevalece\./);
+  assert.match(pair, /exceções à regra do Allow, não à do Deny: elas próprias precisam permitir explicitamente a entidade principal/);
+  assert.match(pair, /política de chave do AWS KMS/);
+  assert.doesNotMatch(pair, /um Allow numa das duas basta\./i);
+  // A regra "um Allow basta" aparece só no aprofundamento recolhido, com "na mesma conta" e "para a maioria dos recursos".
+  const deepens = [...html.matchAll(/<details class="aws-library-deepen"><summary>([^<]*)<\/summary><p>([^<]*)<\/p><\/details>/g)];
+  assert.equal(deepens.length, 2);
+  const rule = deepens.find(([, summary]) => summary === "Quando um Allow basta")[2];
+  assert.match(rule, /Na mesma conta, para a maioria dos recursos, basta um Allow explícito/);
+  assert.equal(html.split("basta um Allow explícito").length, 2);
+});
+
+test("#274 T-C10: a política gerenciada pela AWS não promete menor privilégio e aponta a gerenciada pelo cliente", () => {
+  const html = policyFigure();
+  const card = html.split('<li class="aws-policy-card">')[1];
+  assert.match(card, /podem conceder mais do que o caso precisa/);
+  assert.match(card, /políticas gerenciadas pelo cliente, específicas do caso/);
+  assert.doesNotMatch(card, /segue(m)? o menor privilégio|garante(m)? o menor privilégio/);
+});
+
+test("#274 T-C11: sem menção ao usuário raiz, ou 'usuário raiz (root user)' na primeira ocorrência", () => {
+  const text = policyText(policyFigure());
+  const first = text.search(/usuário raiz|usuário-raiz|root user|\broot\b/i);
+  if (first >= 0) assert.ok(text.slice(first).startsWith("usuário raiz (root user)"), text.slice(first, first + 40));
+});
+
+test("#274 T-A7: títulos em ordem h3 > h4, nomes acessíveis, alvos de toque de 44 px e sem animação", () => {
+  const html = policyFigure();
+  assert.match(html, /aria-labelledby="aws-concept-identidades-e-permissoes-title" aria-describedby="aws-concept-identidades-e-permissoes-description"/);
+  const levels = [...html.matchAll(/<h([1-6])\b/g)].map(([, level]) => Number(level));
+  assert.deepEqual(levels.slice(0, 1), [3]);
+  assert.ok(levels.every((level, index) => index === 0 || level <= levels[index - 1] + 1), levels.join());
+  // Pictogramas decorativos; cada bloco leva a um cartão que existe.
+  assert.ok(!/<svg(?![^>]*aria-hidden="true")/.test(html));
+  for (const [, id] of html.matchAll(/class="aws-policy-tile" href="#([^"]+)"/g)) assert.ok(html.includes(`<h4 id="${id}">`), id);
+  const css = readFileSync(new URL("../frontend/aws-visual.css", import.meta.url), "utf8");
+  const block = css.slice(css.indexOf("#274 · Tipos de política"), css.indexOf("/* Cenários de decisão"));
+  assert.match(block, /\.aws-policy-tile \{[^}]*min-block-size: 44px/);
+  assert.doesNotMatch(block, /animation|transition/);
+  // A tabela existente continua na página.
+  const page = policyPage();
+  for (const row of fundamentals.find(({ id }) => id === "identidades-e-permissoes").visual.rows) for (const cell of row) assert.ok(page.includes(cell), cell);
 });

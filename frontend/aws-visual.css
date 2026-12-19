@@ -656,6 +656,38 @@
   .aws-wa-tile { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 44px; text-align: start; font-size: var(--type-compact); }
 }
 
+/* #274 · Tipos de política: dois grupos (identidade e recurso) com blocos que levam aos cartões. O nome do grupo e de cada
+   cartão está no texto; a cor só reforça. Alvos de toque de 44 px e uma coluna no contêiner estreito (320 px, texto a 200%). */
+.aws-policy-group, .aws-policy-cards { --policy-accent: var(--color-info); --policy-surface: var(--info-bg); }
+:is(.aws-policy-group, .aws-policy-cards)[data-group="recurso"] { --policy-accent: var(--color-success); --policy-surface: var(--success-bg); }
+.aws-policy-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); }
+.aws-policy-group { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3); border-block-start: 4px solid var(--policy-accent); border-radius: var(--radius-md); background: var(--policy-surface); }
+.aws-policy-group > p { color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-policy-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-policy-tile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 44px; block-size: 100%; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-weight: 650; text-decoration: none; }
+.aws-policy-tile:hover { border-color: var(--policy-accent); }
+.aws-policy-tile:is(:hover, :focus-visible) span { text-decoration: underline; }
+.aws-policy-tile > span:last-child { flex: 1 1 8rem; min-inline-size: 0; hyphens: manual; overflow-wrap: normal; }
+.aws-library-detail-section :is(.aws-policy-tiles, .aws-policy-cards) > li { margin: 0; }
+.aws-policy-details { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); }
+.aws-policy-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aws-policy-card { display: grid; align-content: start; gap: var(--space-2); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-inline-start: 4px solid var(--policy-accent); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-policy-card h4 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); scroll-margin-block-start: var(--space-4); }
+.aws-policy-card h4 > span:last-child { flex: 1 1 8rem; min-inline-size: 0; }
+.aws-policy-english { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 500; }
+.aws-policy-group h4 .aws-policy-english { display: block; }
+.aws-policy-card .aws-policy-english { display: block; }
+/* Nomes oficiais em inglês não são hifenizados nem quebrados no meio da palavra. */
+.aws-concept[data-concept="policyTypes"] [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-policy-facts { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-policy-facts dt, .aws-policy-pairs dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-policy-facts dd, .aws-policy-pairs dd { margin: 0; }
+.aws-policy-pairs { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
+.aws-policy-pairs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--space-3); margin: 0; }
+.aws-policy-pairs dl > div { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-policy-pairs dt { color: var(--color-text); font-size: var(--type-body); }
+.aws-concept[data-concept="policyTypes"] .aws-library-deepen { margin-block-start: var(--space-2); }
+
 /* Cenários de decisão: rádios nativos, alvo de toque de 44 px e retorno em texto ("Correto." ou "Ainda não."), com
    a borda apenas reforçando o resultado. */
 .aws-decisions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; container-type: inline-size; }
