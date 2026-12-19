@@ -141,7 +141,7 @@ Complementam a política e não a substituem. Não implicam Merge Queue nativa, 
 - **Reservas.** A reserva de arquivos na issue informa a Base. Reservar não autoriza merge fora da ordem da fila.
 - **Ordem declarada.** A ordem da fila é registrada na issue, com o critério usado (dependência, prioridade, maturidade).
 - **Prática operacional do Conductor** (registrada na [#65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7656436926), não é texto do Owner): se o PR da vez ainda estiver em desenvolvimento quando a janela abrir, assume o próximo pronto da lista, com registro na issue.
-- **CI verde de head antigo não cobre o novo head.** Cada head novo exige run integral próprio, e o rerun parcial continua sem valor de certificação (ver "Fluxo de revisão e publicação", item 5).
+- **CI verde de head antigo não cobre o novo head.** Cada head novo exige run integral próprio. Jobs reaproveitados de um rerun parcial legítimo valem só dentro desse run e nas condições do item 5 de "Fluxo de revisão e publicação"; resultado obsoleto ou de outro SHA não conta.
 
 ### Remoto do comando de atualização
 
