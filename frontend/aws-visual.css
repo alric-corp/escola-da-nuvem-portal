@@ -702,6 +702,51 @@ details[open] > .aws-decision-choice { border-color: var(--color-action); backgr
   .aws-decision-feedback ul { padding-inline-start: 0.9em; }
 }
 
+/* #273 · IAM: identidades e proteção do usuário raiz da conta (f:identidades-e-permissoes e f:credenciais-e-federacao).
+   Texto, listas e <details> nativos, sem animação nem transição. Todo estado e todo nome estão em texto; a cor e os
+   ícones só reforçam. Nomes em inglês não são hifenizados, e os cartões empilham em 320 px com texto a 200%. */
+.aws-iam { display: grid; gap: var(--space-5); min-inline-size: 0; }
+.aws-iam [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-iam p { margin: 0; }
+.aws-iam-map, .aws-iam-path { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-iam-map > figcaption, .aws-iam-path > figcaption { font-weight: 650; }
+.aws-iam-cards, .aws-iam-audience ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aws-library-detail-section :is(.aws-iam-cards, .aws-iam-audience ul) > li { margin: 0; }
+.aws-iam-card, .aws-iam-audience li { min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-iam-card { display: grid; align-content: start; gap: var(--space-2); }
+.aws-iam-card h3, .aws-iam-callout h3, .aws-iam-audience h3, .aws-iam-checklist h3, .aws-iam-tasks h3 { margin: 0; font-size: var(--type-body); }
+.aws-iam-card h3 { display: flex; align-items: flex-start; gap: var(--space-2); }
+.aws-iam-card h3 > span:last-child { min-inline-size: 0; }
+.aws-iam-icon { display: inline-flex; flex: none; }
+.aws-iam-english { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); font-weight: 500; }
+.aws-iam-card dl { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-iam-card dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-iam-card dd { margin: 0; }
+.aws-iam-audience { display: grid; gap: var(--space-2); }
+.aws-iam-audience li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.aws-iam-callout, .aws-iam-note { padding: var(--space-2) var(--space-3); border-inline-start: 4px solid var(--color-info); background: var(--info-bg); font-size: var(--type-body-small); }
+.aws-iam-callout { display: grid; gap: var(--space-1); }
+.aws-iam-flow { container-type: inline-size; }
+.aws-iam-facts, .aws-iam-notes, .aws-iam-checklist ul, .aws-iam-tasks ul { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-iam-checklist, .aws-iam-tasks { display: grid; gap: var(--space-2); }
+.aws-iam-checklist li > .aws-library-deepen { margin-block-start: var(--space-2); }
+.aws-iam-relations > * + * { margin-block-start: var(--space-3); }
+.aws-iam-notes { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-iam-relation-figure { display: grid; gap: var(--space-2); container-type: inline-size; }
+.aws-iam-relation-head, .aws-iam-relation-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.aws-iam-relation-head { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-iam-relation-row > span { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow-wrap: break-word; }
+.aws-iam-relation-row > span + span::before { content: "→"; flex: none; color: var(--color-text-muted); }
+@container (max-width: 30rem) {
+  .aws-iam-relation-head { display: none; }
+  .aws-iam-relation-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-block-end: var(--space-2); }
+  .aws-iam-relation-row > span + span::before { content: "↓"; }
+}
+.aws-iam-compare > * + * { margin-block-start: var(--space-3); }
+@media (max-width: 30rem) {
+  .aws-iam-card, .aws-iam-audience li { padding: var(--space-2); }
+}
+
 /* #108 · Criptografia do Amazon S3 (f:criptografia). Rádios nativos escolhem o método; com :has(), só o painel
    escolhido aparece. Sem suporte, os cinco painéis ficam visíveis em sequência. Nomes de métodos não são hifenizados. */
 .aws-crypto { display: grid; gap: var(--space-5); min-inline-size: 0; }
