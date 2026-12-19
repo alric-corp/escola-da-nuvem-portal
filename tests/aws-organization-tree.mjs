@@ -65,6 +65,24 @@ test("T-C1 · I11: o alcance de uma SCP são só as contas-membro; a de gerencia
   assert.equal(members.length, 6);
 });
 
+test("T-C16 · instantâneo do contrato: id, kind, role e parent dos 12 nós, para que renomear um id não passe despercebido", () => {
+  // Mudar uma linha daqui exige nova contractVersion e aviso aos consumidores (#277).
+  assert.deepEqual(nodes.map(({ id, kind, role, parent }) => [id, kind, role ?? null, parent]), [
+    ["raiz-organizacao", "root", null, null],
+    ["conta-gerenciamento", "account", "management", "raiz-organizacao"],
+    ["ou-seguranca", "ou", null, "raiz-organizacao"],
+    ["conta-auditoria", "account", "member", "ou-seguranca"],
+    ["conta-registros", "account", "member", "ou-seguranca"],
+    ["ou-desenvolvimento", "ou", null, "raiz-organizacao"],
+    ["conta-desenvolvimento", "account", "member", "ou-desenvolvimento"],
+    ["conta-testes", "account", "member", "ou-desenvolvimento"],
+    ["ou-producao", "ou", null, "raiz-organizacao"],
+    ["conta-producao", "account", "member", "ou-producao"],
+    ["ou-pagamentos", "ou", null, "ou-producao"],
+    ["conta-pagamentos", "account", "member", "ou-pagamentos"],
+  ]);
+});
+
 test("T-C15 · terms tem as cinco chaves, cada uma com o termo em português, o termo oficial em inglês e a fonte", () => {
   assert.deepEqual(Object.keys(terms).sort(), ["management", "member", "organization", "ou", "root"]);
   for (const [key, term] of Object.entries(terms)) {
