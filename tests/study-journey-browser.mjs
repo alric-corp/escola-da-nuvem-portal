@@ -227,9 +227,17 @@ test("UX-10: a data da prova é uma referência pessoal e o plano permanece igua
     await saved.waitFor();
     assert.match(await saved.locator("..").innerText(), /referência pessoal$/);
     const line = plan(page).locator(".study-journey-countdown");
-    if (countdown) await line.filter({ hasText: countdown }).waitFor();
-    else assert.equal(await line.count(), 0);
-    const studyPlan = (await plan(page).innerText()).replace(countdown ? await line.innerText() : "", "");
+    if (!countdown) {
+      assert.equal(await line.count(), 0);
+      assert.equal(await plan(page).innerText(), originalPlan);
+      continue;
+    }
+    // Uma única linha, com o texto completo e a data do <time>; a exceção vale só para essa linha ao comparar a fila.
+    assert.equal(await line.count(), 1);
+    assert.equal(await line.locator(`time[datetime="${examDate}"]`).count(), 1);
+    const lineText = await line.innerText();
+    assert.equal(lineText.replace(/\s+/g, " ").trim(), `${countdown} para a data pretendida da prova, ${examDate.split("-").reverse().join("/")}.`);
+    const studyPlan = (await plan(page).innerText()).replace(lineText, "");
     assert.equal(studyPlan.replace(/\s+/g, " ").trim(), originalPlan.replace(/\s+/g, " ").trim());
   }
 });
