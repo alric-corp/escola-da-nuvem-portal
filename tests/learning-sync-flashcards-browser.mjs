@@ -282,6 +282,14 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   const agenda = summaryAgenda.locator("[data-flashcard-next-review]");
   await summaryAgenda.getByText("1 cartão com avaliação pendente.", { exact: true }).waitFor();
   assert.equal(await agenda.locator("time").count(), 0);
+  // #119: a previsão não inclui a avaliação pendente e avisa que ela entra depois de confirmada.
+  const forecast = page.locator(".flashcards-forecast");
+  await forecast.getByText("Ainda não há revisões agendadas.", { exact: true }).waitFor();
+  await forecast.getByText("Avaliações pendentes ou em conflito entram na previsão depois de confirmadas.", { exact: true }).waitFor();
+  // P3 do PR #271: um aviso por fato. Sem conexão e a pendência já aparecem no painel de sincronização e na agenda da
+  // sessão; a previsão só diz o efeito deles nela.
+  assert.deepEqual(await forecast.locator('[role="status"]').allInnerTexts(),
+    ["Avaliações pendentes ou em conflito entram na previsão depois de confirmadas."]);
   const elsewhere = await fixture.api(subject, null, {
     kind: "flashcard", id, action: "review", expectedVersion: 0, operationId: randomUUID(), data: { rating: "recalled" },
   });
@@ -300,10 +308,64 @@ test("o resumo usa a agenda confirmada enquanto uma avaliação está pendente o
   await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
   await agenda.locator(`time[datetime="${new Date(latest.data.dueAt).toISOString()}"]`).waitFor();
   assert.notEqual(latest.data.dueAt, current.data.dueAt);
+  // #119: com a data confirmada pelo servidor, a previsão conta o cartão uma vez, no dia da agenda confirmada. A fonte é a
+  // da agenda da sessão, logo acima, e a previsão não a repete.
+  const forecastRows = forecast.getByRole("list", { name: "Revisões por dia" }).getByRole("listitem");
+  await forecastRows.filter({ hasText: /: 1 cartão$/ }).waitFor();
+  assert.equal(await forecastRows.count(), 1);
+  assert.equal(await forecastRows.locator("time").getAttribute("datetime"), await page.evaluate((dueAt) => {
+    const start = new Date(dueAt);
+    start.setHours(0, 0, 0, 0);
+    return start.toISOString();
+  }, latest.data.dueAt));
+  await summaryAgenda.getByRole("heading", { name: "Agenda confirmada", level: 2 }).waitFor();
+  assert.doesNotMatch(await forecast.innerText(), /Fonte/);
   // #115: o painel inicial mostra o conflito como estado próprio, separado de pendência e de carregamento.
   await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
   await page.locator(".flashcards-states").getByText("1 avaliação em conflito. Confira o painel de sincronização.", { exact: true }).waitFor();
   assert.equal(await page.locator(".flashcards-states").getByText(/pendente|Carregando/).count(), 0);
+});
+
+// #119 (P3 do PR #271 e FAIL do revisor Codex OP 1): a primeira leitura da agenda fica presa e depois responde 503 sem
+// parar. A previsão sai de "Carregando…" assim que o estado vira indisponível (antes do relógio de 15 s do painel), diz
+// que a agenda confirmada está indisponível e não conta nada, nem zero. Com a leitura confirmada e vazia, volta a contar.
+// Nenhuma avaliação é criada: nenhum POST e nenhum registro no servidor.
+test("#119: a previsão troca o carregamento pelo aviso de indisponibilidade sem contar nada", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "flash-forecast-unavailable";
+  const context = await fixture.context(subject);
+  const page = await context.newPage();
+  const posts = [];
+  page.on("request", (request) => { if (request.method() === "POST") posts.push(new URL(request.url()).pathname); });
+  const list = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "flashcard" && !url.searchParams.has("id");
+  const held = Promise.withResolvers();
+  let failing = true, failures = 0;
+  await page.route(list, async (route) => {
+    await held.promise;
+    if (!failing) return route.continue();
+    failures++;
+    return route.fulfill({ status: 503, json: { error: "Indisponível no teste" } });
+  });
+  await page.goto(fixture.origin + "/" + flashRoute);
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+  await endSession(page);
+  const forecast = page.locator(".flashcards-forecast");
+  await forecast.getByText("Carregando a agenda confirmada…", { exact: true }).waitFor();
+  held.resolve();
+  await syncStatus(page, "Sincronização indisponível");
+  await forecast.getByText("A agenda confirmada está indisponível agora. A previsão aparece quando ela for carregada.", { exact: true })
+    .waitFor({ timeout: 5_000 });
+  assert.ok(failures >= 1);
+  assert.equal(await forecast.getByText(/Carregando|cart(ão|ões)|Ainda não há|Nenhuma revisão/).count(), 0);
+  assert.equal(await forecast.getByRole("list").count(), 0);
+  failing = false;
+  await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
+  await syncStatus(page, "Sincronizado");
+  await forecast.getByText("Ainda não há revisões agendadas.", { exact: true }).waitFor();
+  assert.equal(await forecast.getByText(/indisponível|Carregando/).count(), 0);
+  assert.deepEqual(posts, [], "nenhum POST: a sessão sem avaliação não cria revisão");
+  assert.equal((await reviewCalls(fixture, subject)).length, 0);
 });
 
 test("Flashcards em contextos independentes preservam a agenda no retry e mostram a avaliação concorrente", async (t) => {
