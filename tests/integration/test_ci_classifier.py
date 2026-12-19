@@ -563,6 +563,7 @@ AUTHORIZATION_FILES = (
     "infra/terraform-learning/learning.tf", "infra/terraform-learning/portal.tf",  # authorizer/escopo e IAM do aprendizado
     "frontend/api.js",  # transporte autenticado: contexto de sessão, 401 e renovação (pendência da OP 4, #217/7834378534)
     "frontend/app.js",  # shell: sujeito autenticado x sincronização, troca de conta entre abas, callback e expiração (P2, #217/7868908906)
+    "frontend/handlers/study-journey.js",  # guarda de identidade da Jornada: sessionSubject() e stillCurrent (P2, #217/7874020901)
 )
 # Marcadores que, num arquivo de código de produção, indicam que ele aplica acesso. A varredura abaixo falha se algum
 # arquivo com marcador ficar fora do domínio crítico (arquivo novo ou movido não escapa do FULL_CI por omissão do mapa).
@@ -640,6 +641,30 @@ class AuthorizationIsFullCiTests(unittest.TestCase):
         self.assertEqual(impact(special={"frontend/app.js": ("120000", "blob", "e" * 40)}).mode, cc.FULL_CI)
         self.assertEqual(impact("frontend/ui.js").mode, cc.TARGETED_CI)
         self.assertEqual(impact("frontend/ui.js", "README.md").mode, cc.TARGETED_CI)
+
+    def test_the_journey_handler_is_full_ci_alone_and_mixed_while_the_ui_stays_partial(self):
+        """P2 da OP 4 (#217/7874020901): o handler da Jornada compara sujeito e dono do contexto; ui.js segue parcial."""
+        handler = "frontend/handlers/study-journey.js"
+        self.assertEqual(cc.domain_of(handler), "auth")
+        for combo in ((), ("README.md",), ("docs/README.md", "README.md"), (first("flashcards", "data/"),),
+                      (first("questions", "practice-exams/"),), ("frontend/ui.js",), ("frontend/ui.js", "README.md", first("library", "data/")),
+                      ("backend/grades.py", "frontend/ui.js"), ("frontend/app.js",)):
+            with self.subTest(combo=combo):
+                self.assertEqual(impact(handler, *combo).mode, cc.FULL_CI)
+                self.assertEqual(impact(handler, *combo).jobs, ())
+        self.assertEqual(impact(remove=[handler]).mode, cc.FULL_CI)
+        self.assertEqual(impact("README.md", remove=[handler]).mode, cc.FULL_CI)
+        self.assertEqual(impact(special={handler: ("120000", "blob", "e" * 40)}).mode, cc.FULL_CI)
+        self.assertEqual(impact("README.md", special={handler: ("120000", "blob", "e" * 40)}).mode, cc.FULL_CI)
+        self.assertEqual(impact("frontend/ui.js").mode, cc.TARGETED_CI)
+        self.assertEqual(impact("frontend/ui.js", "README.md").mode, cc.TARGETED_CI)
+
+    def test_every_frontend_module_that_reads_the_session_subject_is_critical(self):
+        """Varredura ampliada (OP 4, #217/7874020901): sessionSubject() e sameSession() também identificam o sujeito."""
+        calls = re.compile(r"\b(?:sessionSubject|sameSession|validSession|discardSession|clearSession)\(")
+        outside = [p for p in sorted(TREE) if p.startswith("frontend/") and p.endswith(".js")
+                   and calls.search((ROOT / p).read_text(encoding="utf-8")) and cc.domain_of(p) not in CRITICAL]
+        self.assertEqual(outside, [])
 
     def test_the_sweep_detects_a_file_outside_the_map(self):
         self.assertTrue(AUTHORIZATION_MARKERS.search('resource "aws_iam_role_policy" "x" {}'))
