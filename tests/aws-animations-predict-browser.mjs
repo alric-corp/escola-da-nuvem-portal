@@ -1,0 +1,211 @@
+// O2 usa os eventos reais da simulação. Os estados esperados abaixo independem da opção escolhida.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { elasticLoadBalancingAnimation as alb } from "../frontend/data/aws-library/animations/elastic-load-balancing.js";
+import { ec2AutoScalingAnimation as asg } from "../frontend/data/aws-library/animations/ec2-auto-scaling.js";
+import { route53DnsFailoverAnimation as dns } from "../frontend/data/aws-library/animations/route-53-dns-failover.js";
+import { vpcInternetGatewayAnimation as igw } from "../frontend/data/aws-library/animations/vpc-internet-gateway.js";
+import { vpcNatGatewayAnimation as nat } from "../frontend/data/aws-library/animations/vpc-nat-gateway.js";
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
+const release = "http://127.0.0.1/releases/o2/";
+const dist = path.resolve("frontend/dist");
+const cases = [
+  [alb, /B marcado como não saudável/, /B recuperado e reintegrado/],
+  [asg, /desejada para 4.*3 atendem/, /desejada para 5.*3 atendem/],
+  [dns, /consulta atendida pelo cache/, /consulta autoritativa realizada/],
+  [igw, /Conectividade bloqueada/, /Conectividade pública estabelecida/],
+  [nat, /Saída traduzida pelo Public NAT Gateway/, /Requisição de saída bloqueada/],
+];
+
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+async function openPage(t, mobile = false) {
+  const page = await browser.newPage(mobile ? {
+    viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion: "reduce",
+  } : { colorScheme: "light" });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  // O navegador só recebe os arquivos do build local, sem servidor ou tráfego externo.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.href.startsWith(release) || route.request().method() !== "GET") {
+      errors.push(url.pathname);
+      return route.abort();
+    }
+    const file = path.resolve(dist, url.pathname.slice(new URL(release).pathname.length) || "index.html");
+    assert.ok(file.startsWith(dist + path.sep));
+    return route.fulfill({ path: file });
+  });
+  if (mobile) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  }
+  return page;
+}
+
+async function openDemo(page, model) {
+  const route = "clf-c02/" + model.service.slug;
+  await page.goto(release + "?" + new URLSearchParams({ demo: "1", biblioteca: route }));
+  const opener = page.locator(`[data-aws-anim-open="${model.id}"]`);
+  await opener.waitFor(); // A ficha só libera o conteúdo quando o diagrama está pronto.
+  await opener.press("Enter");
+  const wb = page.locator(`[data-aws-anim-workbench="${model.id}"]`);
+  await wb.locator("[data-anim-prediction] fieldset").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), route);
+  assert.equal(await wb.locator('[data-anim-cmd="toggle-play"]').getAttribute("aria-pressed"), "false");
+  return wb;
+}
+
+async function assertReading(area) {
+  const metrics = await area.evaluate((node) => {
+    const lum = (color) => {
+      const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map((value) => {
+        const c = Number(value) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const text = node.querySelector("label, p");
+    let panel = text;
+    while (getComputedStyle(panel).backgroundColor === "rgba(0, 0, 0, 0)") panel = panel.parentElement;
+    const [dark, light] = [getComputedStyle(text).color, getComputedStyle(panel).backgroundColor].map(lum).sort((a, b) => a - b);
+    return {
+      contrast: (light + 0.05) / (dark + 0.05),
+      fits: node.scrollWidth <= node.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+  assert.ok(metrics.fits && metrics.contrast >= 4.5, JSON.stringify(metrics));
+}
+
+async function checkPrediction(wb, round, mobile) {
+  const area = wb.locator("[data-anim-prediction]");
+  const result = area.locator("[data-prediction-result]");
+  const run = area.locator("[data-prediction-test]");
+  const radios = area.getByRole("radio");
+  assert.equal(await radios.count(), round.options.length);
+  assert.equal(await area.locator("input:checked").count(), 0);
+  assert.ok(await run.isDisabled());
+  assert.ok((await area.innerText()).includes(round.question));
+  await assertReading(area);
+  const index = mobile ? round.correct : (round.correct + 1) % round.options.length;
+  const choice = area.getByRole("radio", { name: round.options[index], exact: true });
+  if (mobile) await choice.tap();
+  else {
+    await radios.nth((index + round.options.length - 1) % round.options.length).press("ArrowRight");
+    await wb.page().keyboard.press("Tab");
+    assert.ok(await run.evaluate((el) => document.activeElement === el));
+  }
+  assert.ok(await choice.isChecked());
+  assert.equal(await result.count(), 0);
+  assert.ok(!(await area.innerText()).includes(round.explanation));
+  const status = wb.locator('[data-anim-live][role="status"][aria-live="polite"]');
+  const liveNode = await status.elementHandle();
+  const before = await status.textContent();
+  assert.equal(before, "", "A previsão não deve anunciar o resultado anterior");
+  if (mobile) await run.tap();
+  else await wb.page().keyboard.press("Enter");
+  const comparison = await result.innerText();
+  for (const text of [round.options[index], round.options[round.correct], round.explanation]) {
+    assert.ok(comparison.includes(text), comparison);
+  }
+  assert.notEqual(await status.textContent(), before);
+  assert.ok(await status.evaluate((el, previous) => el === previous, liveNode));
+  assert.ok(await area.evaluate((node) => {
+    const focus = document.activeElement;
+    const rect = focus.getBoundingClientRect();
+    return node.contains(focus) && rect.top >= 0 && focus.contains(document.elementFromPoint(rect.x + 4, rect.top + 4));
+  }), "Foco visível após comparar");
+  await assertReading(result);
+  assert.equal(await wb.page().evaluate(async () => (await import("./aws-animations-timeline.js")).activeTimelineCount()), 0);
+}
+
+test("O2 · teclado nas cinco experiências compara hipóteses divergentes com o cenário em pausa", async (t) => {
+  const page = await openPage(t);
+  for (const [model, first, second] of cases) {
+    const wb = await openDemo(page, model);
+    const storage = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+    const original = await storage();
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+    for (const [round, outcome] of [[model.prediction, first], [model.prediction.variation, second]]) {
+      if (round !== model.prediction) await wb.locator("[data-prediction-vary]").press("Enter");
+      await checkPrediction(wb, round, false);
+      assert.match(await wb.locator(".aws-anim-experiment .aws-anim-outcome").innerText(), outcome);
+    }
+    assert.equal(await wb.locator("[data-prediction-vary]").count(), 0);
+    assert.equal(await storage(), original, "a previsão não deixa dados no navegador");
+    assert.ok((await wb.locator(".aws-anim-footer").innerText()).includes(model.reflectionQuestion.prompt));
+    if (model === dns) {
+      await wb.locator('[data-anim-cmd="restart"]').press("Enter");
+      await wb.locator('[data-anim-cmd="confirm-restart"]').press("Enter");
+      assert.equal(await wb.locator("[data-prediction-result], input:checked").count(), 0);
+      assert.equal(await wb.getByRole("radio").count(), model.prediction.options.length);
+      assert.match(await wb.locator("[data-anim-live]").textContent(), /Demonstração reiniciada.*Etapa 1/);
+    }
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.awsAnimOpen), model.id);
+  }
+});
+
+async function checkInspector(wb) {
+  const metrics = await wb.evaluate((node) => ({
+    width: document.documentElement.scrollWidth,
+    font: getComputedStyle(document.documentElement).fontSize,
+    clipped: [...node.querySelectorAll(".aws-anim-address")]
+      .filter((ip) => ip.getBoundingClientRect().width > ip.parentElement.clientWidth + 1)
+      .map((ip) => ip.textContent),
+  }));
+  assert.deepEqual(metrics, { width: 320, font: "32px", clipped: [] });
+}
+
+test("O2 · alternativa estática mantém as duas previsões por toque em 320 px, Escuro, 200% e movimento reduzido", async (t) => {
+  const page = await openPage(t, true);
+  for (const [model] of cases) {
+    const wb = await openDemo(page, model);
+    assert.deepEqual(await page.evaluate(() => [
+      innerWidth, getComputedStyle(document.documentElement).fontSize, document.documentElement.dataset.theme,
+    ]), [320, "32px", "dark"]);
+    assert.ok(await wb.locator('[data-anim-cmd="toggle-play"]').isDisabled());
+    const toggle = wb.locator('[data-anim-cmd="toggle-static"]');
+    await toggle.tap();
+    await checkPrediction(wb, model.prediction, true);
+    await toggle.tap();
+    await checkInspector(wb);
+    await toggle.tap();
+    await wb.locator("[data-prediction-vary]").tap();
+    await checkPrediction(wb, model.prediction.variation, true);
+    assert.ok(await wb.locator("[data-anim-static-equivalent]").isVisible());
+    await toggle.tap();
+    await checkInspector(wb);
+    assert.ok(await wb.locator("[data-prediction-result]").isVisible());
+    assert.ok(await wb.locator('[data-anim-cmd="toggle-play"]').isDisabled());
+  }
+});
+
+test("O2 · pular mantém os controles livres e reiniciar permite outra previsão sem vazamento entre sequências", async (t) => {
+  const page = await openPage(t);
+  const wb = await openDemo(page, dns);
+  await wb.locator("[data-prediction-skip]").press("Enter");
+  assert.equal(await wb.getByRole("radio").count(), 0);
+  assert.equal(await wb.locator("[data-prediction-result]").count(), 0);
+  assert.match(await wb.locator(".aws-anim-step-counter").innerText(), /Etapa 1 de/);
+  await wb.locator('[data-anim-cmd="next-step"]').press("Enter");
+  assert.match(await wb.locator(".aws-anim-step-counter").innerText(), /Etapa 2 de/);
+  await wb.locator('[data-anim-cmd="restart"]').press("Enter");
+  await wb.getByRole("radio").first().press("Space");
+  await wb.locator('[data-anim-sequence="dns-failover"]').press("Enter");
+  assert.equal(await wb.getByRole("radio").count(), 0);
+  await wb.locator('[data-anim-sequence="dns-resolution"]').press("Enter");
+  assert.equal(await wb.locator("[data-anim-live]").textContent(), "");
+  assert.equal(await wb.getByRole("radio").count(), dns.prediction.options.length);
+  assert.equal(await wb.locator("input:checked").count(), 0);
+});
