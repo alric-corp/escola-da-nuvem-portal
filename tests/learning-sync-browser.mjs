@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 import "./fixtures/adaptive-attempt-http.mjs";
+import "./fixtures/adaptive-activation-http.mjs";
 
 const status = (page) => page.locator("#learning-sync-status [role=status]");
 const studyKey = (sub) => `avanca.study-journey.v1:${sub}:clf-c02`;

@@ -148,7 +148,13 @@
 .flashcard-surface h2 {
   max-inline-size: 36ch;
   margin: 0;
-  font-size: clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem);
+  /* #118: em tela estreita a pergunta e o título da resposta (abaixo) usam o menor entre o valor de sempre e uma reta
+     a + b·rem + c·vw, com a, b e c não negativos. Cada termo cresce com o tamanho de texto (rem), então o tamanho cresce a
+     cada passo da preferência de texto, sem patamar. No zoom do navegador o rem fica fixo e a vw encolhe, mas o tamanho
+     visual (tamanho × zoom) é b·16·zoom + c·largura da janela, que também só cresce. Não há teto em cqi nem em px
+     (um teto proporcional à largura do contêiner, que perde a margem fixa, diminuía o texto ao ampliar). Os termos
+     oficiais longos como "responsabilidade" cabem a 320 px com texto a 200% porque a reta chega a 32,6 px e não a 40 px. */
+  font-size: min(clamp(1.25rem, 1.08rem + 1.25vw, 1.9rem), calc(0.7rem + 3.2vw));
   line-height: 1.35;
 }
 .flashcard-topic, .flashcard-answer-label {
@@ -191,7 +197,7 @@
   max-inline-size: 64ch;
   line-height: var(--leading-reading);
 }
-.flashcard-answer h3 { font-size: var(--type-h2); margin: 0; }
+.flashcard-answer h3 { font-size: min(var(--type-h2), calc(0.66rem + 3.3vw)); margin: 0; } /* reta crescente, como na pergunta (#118) */
 /* Decisão do Owner (#118): só "Sustentabilidade" pode ser hifenizada, e só na apresentação (o texto não ganha
    caracteres). A marcação envolve apenas esse termo, então nomes de serviços ficam inteiros em qualquer navegador.
    shortcut: lista fixa em aws-flashcards.js (hyphenatedTitles); ampliar só com nova decisão do Owner. */
@@ -237,21 +243,34 @@
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
 }
 @container flash-session (max-width: 20rem) {
-  .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
+  /* #119: a regra de três colunas (:is(.flashcard-ratings > div, .flashcards-summary), especificidade 0,1,1) vencia esta,
+     e a 320 e 390 px com texto a 200% «Não lembrei» e «Lembrei» partiam no meio. */
+  .flash-session .flashcards-summary { grid-template-columns: minmax(0, 1fr); }
 }
 .flashcards-notice {
   padding: var(--space-2) var(--space-3);
   border-inline-start: 2px solid var(--color-action);
   background: var(--color-surface);
 }
-.flashcards-agenda {
+.flashcards-agenda,
+.flashcards-forecast {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3);
   border-inline-start: 3px solid var(--color-action);
   background: var(--color-bg);
 }
-.flashcards-agenda h2 { font-size: var(--type-h3); }
+.flashcards-agenda h2,
+.flashcards-forecast h2 { font-size: var(--type-h3); }
+.flashcards-forecast-days { margin: 0; padding-inline-start: var(--space-3); }
+.flashcards-forecast-empty { color: var(--color-text-muted); }
+/* #119 (P2-271-1): a 320 px com texto a 200%, a agenda e a previsão cedem o preenchimento lateral ao texto, como a
+   superfície do cartão; cada dia cabe em duas linhas em vez de três, e o marcador da lista não encosta na borda.
+   Fica depois da regra base para prevalecer. */
+@container flash-session (max-width: max(320px, 20rem)) {
+  :is(.flashcards-agenda, .flashcards-forecast) { padding-inline: var(--space-2) var(--space-1); }
+  .flashcards-forecast-days { padding-inline-start: var(--space-2); }
+}
 .flashcards-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .flashcards-actions [aria-pressed="true"] { border-color: var(--color-action); }
 /* Modo foco (#116): progresso compacto e a pergunta mais perto do alto da tela, também a 320 px com texto a 200%.
@@ -313,4 +332,48 @@
    ao texto; o limite acompanha a ampliação (como no #160), sem reduzir a fonte nem mudar a fila. */
 @media (max-width: max(320px, 20rem)) {
   .flashcards-panel { padding-inline: var(--space-1); }
+}
+
+/* #117 · Tutorial interativo: o cartão de exemplo e as escolhas cedem a largura, sem reduzir a fonte. */
+.flashcards-tutorial-step { margin: 0; font-weight: 650; color: var(--color-action); }
+.flashcards-tutorial-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.flashcards-tutorial-answer { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.flashcards-tutorial-card p { margin: 0; }
+.flashcards-tutorial-question, .flashcards-tutorial-title { font-weight: 650; }
+.flashcards-tutorial-choices { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.flashcards-tutorial-choices legend { padding: 0; font-weight: 650; }
+.flashcards-tutorial-choices > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+.flashcards-tutorial-choice.button {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  text-align: start;
+  white-space: normal;
+  gap: var(--space-1);
+}
+.flashcards-tutorial-choice[aria-pressed="true"] { border-color: var(--color-action); background: var(--color-surface-selected); }
+.flashcards-tutorial-choice small { font-size: var(--type-compact); font-weight: 400; }
+.flashcards-tutorial-result { margin: 0; padding: var(--space-2); border-inline-start: 4px solid var(--color-action); }
+.flashcards-tutorial :is(.flashcards-actions .button), .flashcards-tutorial-invite .flashcards-actions .button { min-block-size: 44px; }
+:is(.flashcards-tutorial, .flashcards-tutorial-invite) .flashcards-actions .button { white-space: normal; }
+.flashcards-hero .button { margin-block-start: var(--space-2); min-block-size: 44px; white-space: normal; }
+@media (max-width: max(320px, 20rem)) {
+  /* Em largura mínima com texto a 200%, o cartão de exemplo cede o preenchimento lateral: "Armazenamento" e "reaprendizagem" cabem inteiras. */
+  .flashcards-tutorial-card { padding-inline: var(--space-1); }
+  .flashcards-tutorial-result { padding-inline: var(--space-1); border-inline-start-width: 2px; }
 }

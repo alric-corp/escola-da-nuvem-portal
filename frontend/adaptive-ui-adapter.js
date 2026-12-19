@@ -27,10 +27,16 @@ const methods = ["readiness", "preview", "confirm", "read", "patch", "check", "f
 // Sem adapter válido a UI não aparece na Jornada.
 export const isAdapter = (adapter) => Boolean(adapter) && methods.every((name) => typeof adapter[name] === "function");
 
+export async function loadPreviewCatalog(signal) {
+  const response = await fetch(new URL("./learning-editorial/v1/catalog.json", import.meta.url), { signal });
+  if (!response.ok) throw new Error("Catálogo adaptativo indisponível.");
+  return response.json();
+}
+
 // ---- Adapter HTTP ----------------------------------------------------------------------------------------------------------
 // Consome o contrato do kind `adaptive-attempt` de /learning/clf-c02/progress (OpenAPI do PR #172) pelo cliente `learning` de
 // api.js. Seleção é do motor local (adaptive-selection.js); prazo, correção, manifesto e localizadores são do servidor.
-// Não é ligado em lugar nenhum: a Jornada só chama registerAdapter() quando a guarda de ativação (hoje só fixture em loopback) abrir.
+// A Jornada registra este adapter após confirmar a sessão autenticada e o opt-in da release.
 const kind = "adaptive-attempt";
 const languages = { pt: "pt-BR", en: "en" };
 const uuid = () => globalThis.crypto.randomUUID();
@@ -76,9 +82,9 @@ function failureStatus(error) {
 export function createHttpAdapter({
   learning, selectionInput, ownerId, certificationId, now = () => Date.now(),
   fetchAsset = (url, signal) => fetch(url, { cache: "no-store", signal }),
-  newId = uuid, subject,
+  newId = uuid, subject, current, signal,
 }) {
-  const options = subject ? { subject } : undefined;
+  const options = subject ? { subject, current, signal } : undefined;
   const commands = new Map();
 
   async function pages(channel) {
@@ -113,9 +119,10 @@ export function createHttpAdapter({
     lang: data.contentLanguage === "en" ? "en" : "pt",
   });
 
-  async function verifiedAsset(slot, signal) {
+  async function verifiedAsset(slot, timeout) {
+    const cancellation = signal && timeout ? AbortSignal.any([signal, timeout]) : signal ?? timeout;
     const { releaseId, sha256 } = slot.editorialAsset;
-    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, signal);
+    const response = await fetchAsset(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, cancellation);
     if (!response.ok) return null;
     const bytes = await response.arrayBuffer();
     if (hex(await globalThis.crypto.subtle.digest("SHA-256", bytes)) !== sha256) return null;
