@@ -17,6 +17,7 @@ function captureFocusedControl(container) {
   const active = container?.ownerDocument?.activeElement;
   if (!active || !container.contains(active)) return null;
   if (active.matches(".aws-anim-svg-scroll")) return ".aws-anim-svg-scroll";
+  if (active.matches(".aws-anim-static-intro")) return ".aws-anim-static-intro";
   for (const attr of ["data-anim-cmd", "data-anim-event", "data-anim-step", "data-anim-sequence", "data-anim-speed"]) {
     if (active.hasAttribute(attr)) {
       const value = active.getAttribute(attr);
@@ -145,6 +146,10 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     if (restartFocus) {
       focusSelector = confirmingRestart ? '[data-anim-cmd="cancel-restart"]' : restartSelector;
     }
+    const observeBtn = predictionEl.querySelector("[data-prediction-observe]");
+    if (observeBtn) {
+      observeBtn.textContent = snapshot.viewMode === "static" ? "Ver equivalente estático" : "Ver no diagrama";
+    }
     const diagramScroll = bodyEl.querySelector(".aws-anim-svg-scroll")?.scrollLeft ?? 0;
     bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, { scenarioEvent, confirmingRestart, restarted });
     renderedVisualState = nextVisualState;
@@ -225,6 +230,16 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
         render(machine.getSnapshot(), "keep-configuration");
       }
       if (button.hasAttribute("data-prediction-test")) testPrediction();
+      if (button.hasAttribute("data-prediction-observe")) {
+        const target = bodyEl.querySelector("[data-anim-static-equivalent]")
+          ? bodyEl.querySelector(".aws-anim-static-intro") || bodyEl.querySelector("[data-anim-static-equivalent]")
+          : bodyEl.querySelector(".aws-anim-svg-scroll");
+        if (target) {
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+        }
+      }
       if (button.hasAttribute("data-prediction-vary")) {
         showPrediction(model.prediction.variation);
         reveal(predictionEl.querySelector("input"));

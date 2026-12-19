@@ -319,7 +319,7 @@ function renderScenarioControls(snapshot, eventId, feedback) {
 function renderStaticView(model, sequence) {
   const { staticAlternative } = model;
   return `<div class="aws-anim-static-view" data-anim-static-equivalent>
-    <p class="aws-anim-static-intro"><strong>Equivalente estático acessível.</strong> ${e(staticAlternative.summary)}</p>
+    <p class="aws-anim-static-intro" tabindex="-1"><strong>Equivalente estático acessível.</strong> ${e(staticAlternative.summary)}</p>
     <ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
       ${staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
         <h4>${e(stage)}</h4>
@@ -479,6 +479,7 @@ export function renderPredictionResult(round, choice, snapshot) {
     return '<p tabindex="-1" data-prediction-error>O cenário mudou. Reinicie para testar a previsão.</p>';
   }
   const matched = choice === round.correct;
+  const observeLabel = snapshot.viewMode === "static" ? "Ver equivalente estático" : "Ver no diagrama";
   return `<div data-prediction-result>
     <h4 tabindex="-1">${matched ? "Você previu o resultado" : "O resultado foi diferente"}</h4>
     <dl>
@@ -486,7 +487,10 @@ export function renderPredictionResult(round, choice, snapshot) {
       <div><dt>O que aconteceu</dt><dd>${e(matched ? snapshot.outcome.title : round.options[round.correct])}</dd></div>
     </dl>
     <p>${e(round.explanation)}</p>
-    ${round.variation ? '<button type="button" class="button secondary" data-prediction-vary>E se…? Mudar uma condição</button>' : ""}
+    <div class="aws-anim-forecast-actions">
+      <button type="button" class="button secondary" data-prediction-observe>${observeLabel}</button>
+      ${round.variation ? '<button type="button" class="button secondary" data-prediction-vary>E se…? Mudar uma condição</button>' : ""}
+    </div>
   </div>`;
 }
 
@@ -509,11 +513,11 @@ export function renderWorkbenchShell(snapshot) {
     </header>
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-anim-live>${predict ? "" : e(snapshot.announcement)}</div>
     <div data-anim-prediction${predict ? "" : " hidden"}>${predict ? renderPredictionQuestion(model.id, model.prediction) : ""}</div>
+    <div class="aws-anim-body" data-anim-body>${renderWorkbenchBodyMarkup(snapshot)}</div>
     <div data-anim-introduction${predict ? " hidden" : ""}>
       <p class="aws-anim-objective"><strong>Objetivo de aprendizagem:</strong> ${e(model.learningObjective)}</p>
       <p class="aws-anim-intro">${e(model.intro)} <span class="aws-anim-illustrative-note">Tempos e métricas são ilustrativos para estudo conceitual.</span></p>
     </div>
-    <div class="aws-anim-body" data-anim-body>${renderWorkbenchBodyMarkup(snapshot)}</div>
     <footer class="aws-anim-footer">
       <details class="aws-anim-details">
         <summary>Síntese do conceito, diferenciações e premissas</summary>

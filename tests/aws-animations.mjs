@@ -628,3 +628,38 @@ test("Experiência 05 (NAT Gateway): destaca rotas, traduz IP privado para Elast
   // Interpolação geométrica de polilinhas ortogonais
   assert.deepEqual(pointAlongPolyline([[0, 0], [100, 0], [100, 100]], 0.5), { x: 100, y: 0 });
 });
+
+test("P2-199-1 (#186 V1.1): resultado inclui acesso direto ao diagrama ou equivalente estático e preserva introdução após o corpo", () => {
+  for (const model of ALL_MODELS) {
+    const machine = createAnimationMachine(model);
+    const { prediction } = model;
+    const start = machine.getSnapshot();
+    if (prediction.stepId) {
+      machine.goToStep(start.sequence.steps.findIndex((step) => step.id === prediction.stepId));
+    }
+    for (const eventId of prediction.events) {
+      machine.dispatch(eventId);
+    }
+
+    const interactiveSnap = machine.getSnapshot();
+    const interactiveShell = renderWorkbenchShell(interactiveSnap);
+    const bodyIndex = interactiveShell.indexOf('data-anim-body');
+    const introIndex = interactiveShell.indexOf('data-anim-introduction');
+    const footerIndex = interactiveShell.indexOf('class="aws-anim-footer"');
+    assert.ok(bodyIndex > 0 && introIndex > bodyIndex && footerIndex > introIndex, `${model.id}: [data-anim-introduction] deve suceder .aws-anim-body antes do rodapé`);
+    assert.ok(interactiveShell.includes(model.learningObjective), `${model.id}: preserva Objetivo de aprendizagem`);
+    assert.ok(interactiveShell.includes(model.intro), `${model.id}: preserva introdução pedagógica`);
+    assert.ok(interactiveShell.includes("Tempos e métricas são ilustrativos"), `${model.id}: preserva nota ilustrativa`);
+
+    const interactiveResult = renderPredictionResult(prediction, prediction.correct, interactiveSnap);
+    assert.match(interactiveResult, /class="aws-anim-forecast-actions"/);
+    assert.match(interactiveResult, /<button[^>]*data-prediction-observe[^>]*>Ver no diagrama<\/button>/);
+    assert.match(interactiveResult, /data-prediction-vary/);
+
+    const staticSnap = machine.setViewMode("static");
+    const staticResult = renderPredictionResult(prediction, prediction.correct, staticSnap);
+    assert.match(staticResult, /<button[^>]*data-prediction-observe[^>]*>Ver equivalente estático<\/button>/);
+    const staticShell = renderWorkbenchShell(staticSnap);
+    assert.match(staticShell, /class="aws-anim-static-intro"[^>]*tabindex="-1"|tabindex="-1"[^>]*class="aws-anim-static-intro"/);
+  }
+});
