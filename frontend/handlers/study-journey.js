@@ -20,6 +20,7 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+const domainTrends = { load: () => import("../study-domain-trends.js") };
 // #191 (O3): mapa editorial por alternativa, carregado à parte. Falha vira "indisponível" na seção; nada é gravado.
 const confusionMap = { load: () => import("../data/clf-confusion-choices.js") };
 function confusionMapFor(certification) {
@@ -93,7 +94,7 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics && entry !== confusionMap) {
+    else if (entry !== analytics && entry !== confusionMap && entry !== domainTrends) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -235,6 +236,13 @@ export function content() {
     pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
     practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
   }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  if (model.filters.days && !current.examActive) {
+    if (!domainTrends.error) void load(domainTrends);
+    model.domainTrends = domainTrends.module?.buildStudyDomainTrends({
+      ownerId: current.owner, certification: model.certification, exams, filters: model.filters, now,
+      history: analytics.error ? null : analyticsHistory, period: model.analytics.period,
+    }) ?? { status: domainTrends.error ? "unavailable" : "loading", periods: null, domains: [] };
+  }
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
