@@ -293,6 +293,34 @@ test("V5: o índice leva ao bloco recolhido e o abre, inclusive para um alvo den
   await page.waitForFunction(() => document.querySelector("#study-reading-studied")?.getAttribute("aria-pressed") === "true");
 });
 
+test("NIV1 · endereços, VPC padrão e CIDR por teclado e toque, com texto ampliado", async (t) => {
+  for (const width of [390, 320]) {
+    const page = await open(t, { width, height: 844, colorScheme: width === 320 ? "dark" : "light",
+      zoom: width === 320 ? 2 : 1, hasTouch: true });
+    for (const [slug, ids] of [["conectividade-e-dns", ["296"]], ["vpc-e-rotas", ["297", "298"]]]) {
+      await page.goto(libraryUrl("clf-c02/fundamentos/" + slug));
+      await page.locator(".aws-address-topic").first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), width === 320 ? "32px" : "16px");
+      assert.deepEqual(await page.locator(".aws-address-topic").evaluateAll((items) => items.map((el) => el.dataset.niv1)), ids);
+      for (const id of ids) {
+        const selector = '[data-niv1="' + id + '"]';
+        const panel = page.locator(selector);
+        const action = panel.locator("summary");
+        assert.equal(await panel.evaluate((el) => el.open), false);
+        await action.press("Enter");
+        assert.equal(await action.evaluate((el) => document.activeElement === el && el.parentElement.open), true);
+        assert.equal(await fits(page), true);
+        assert.deepEqual(await panel.locator("code, .aws-address-slots span").evaluateAll((items) => items
+          .filter((el) => el.getClientRects().length > 1 || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)), []);
+        if (id === "298") assert.equal(await panel.locator(".aws-address-slots span").count(), 16);
+        await action.tap();
+        assert.equal(await panel.evaluate((el) => el.open), false);
+      }
+    }
+  }
+});
+
 test("V5: Fundamentos e Comparador mantêm os painéis de prática e as seções como antes", async (t) => {
   const page = await open(t, { width: 1440, height: 900 });
   for (const route of ["clf-c02/fundamentos/integracao-e-eventos", "clf-c02/comparador/mensageria-e-eventos"]) {

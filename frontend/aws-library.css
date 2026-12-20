@@ -1486,6 +1486,112 @@
 }
 .aws-library-service-detail .study-reading .button[data-study-reading="studied"][aria-pressed="false"]:hover { background: var(--primary-hover); }
 
+/* NIV1 · Endereços, topologias e tamanho dos blocos. */
+.aws-address-topic {
+  container: address / inline-size;
+  line-height: var(--leading-normal);
+  min-inline-size: 0;
+}
+.aws-address-topic :is(.aws-address-map, .aws-address-plan, dd) { margin: 0; }
+.aws-address-topic > :not(summary) + * { margin-block-start: var(--space-3); }
+.aws-address-topic code { font: 600 1em / var(--leading-normal) var(--font-code); }
+.aws-address-topic .aws-icon-tile { align-self: center; padding: 0; }
+.aws-address-topic :is(figcaption, .aws-address-route, .aws-address-boundary, .aws-address-instance, .aws-address-key) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.aws-address-map, .aws-address-pair, .aws-address-plan, .aws-address-prefixes {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.aws-address-map figcaption, .aws-address-map > p { max-inline-size: 100%; }
+.aws-address-map dd { margin-block-start: var(--space-1); }
+.aws-address-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
+.aws-address-pair > div { border-block-start: 2px solid var(--color-action); padding-block-start: var(--space-2); }
+.aws-address-pair dt strong, .aws-address-prefixes dt strong { color: var(--color-action); }
+.aws-address-link { position: relative; padding-inline-start: 22px; color: var(--color-text-muted); }
+.aws-address-link::before, .aws-address-link::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block: .3em;
+  border-inline-start: 2px solid var(--color-action);
+}
+.aws-address-link::after {
+  inline-size: 9px;
+  block-size: 9px;
+  inset: auto auto .3em 4.5px;
+  transform: rotate(-45deg);
+  border-block-end: 2px solid var(--color-action);
+}
+.aws-address-boundary, .aws-address-plan {
+  border: 1px solid var(--violet);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.aws-address-boundary { justify-content: center; }
+.aws-address-instance { border-inline-start: 2px solid var(--color-line); padding-inline-start: var(--space-2); }
+.aws-address-plan { grid-row: span 4; grid-template-rows: subgrid; }
+.aws-address-zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2);
+}
+.aws-address-zones > div {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  border: 1px dashed var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  padding-block: var(--space-2);
+}
+.aws-address-route { justify-content: center; color: var(--color-action); }
+.aws-address-key > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.aws-address-bits, .aws-address-slots { display: grid; gap: 2px; }
+.aws-address-bits { grid-template-columns: repeat(32, minmax(0, 1fr)); }
+.aws-address-bits span, .aws-address-key > span::before {
+  content: "";
+  background: var(--color-action);
+  block-size: 1.25em;
+  border-radius: 2px;
+}
+.aws-address-key > span::before { inline-size: .65em; block-size: .9em; }
+.aws-address-bits .aws-address-host, .aws-address-key > span + span::before {
+  background: transparent;
+  border: 1px solid var(--color-action);
+}
+.aws-address-slots { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+.aws-address-slots span {
+  text-align: center;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-info-subtle);
+  color: var(--color-action-hover);
+}
+.aws-address-slots .aws-address-reserved {
+  background: var(--warning-bg);
+  color: var(--color-warning);
+  font-weight: 700;
+  box-shadow: inset 0 -3px currentColor;
+}
+@container address (max-width: 44rem) {
+  .aws-address-slots { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@container address (max-width: 22rem) {
+  .aws-address-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .aws-address-boundary, .aws-address-plan { padding-inline: 4px; }
+  .aws-address-instance { border: 0; padding: 0; }
+}
+@container address (max-width: 11rem) {
+  .aws-address-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aws-address-bits { gap: 1px; }
+}
+
 /* #109 · f:classes-do-s3. Escolhas nativas e percursos legíveis também sem movimento. */
 .s3-lab {
   container-type: inline-size;

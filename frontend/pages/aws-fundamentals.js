@@ -14,6 +14,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
+import { networkAddressing } from "../aws-network-addressing.js";
 import { architectureFlow, comparisonTable, compactReadingIndex, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, readingProgress, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
 
 export { getFundamental };
@@ -443,7 +444,7 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
       </header>
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
-      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic) + networkAddressing(topic.id)) : ""}
       ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
       ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic, hintsVisible)) : ""}
       ${renderInteractiveSection(ref)}
