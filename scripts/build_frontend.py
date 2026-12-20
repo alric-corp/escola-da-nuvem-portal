@@ -29,6 +29,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "adaptive-ui-adapter.js", "adaptive-ui-fixtures.js",
           "adaptive-identity.js", "adaptive-exposure.js", "adaptive-selection.js",
           "data/aws-flashcards/deck.json", "data/aws-flashcards/references.json",
+          "aws-network-visuals.js", "data/aws-library/diagrams/ec2.js",
           "aws-library-diagrams.js", "pages/aws-library-diagrams.js",
           "data/aws-library/diagrams/graph.js", "data/aws-library/diagrams/services.js", "data/aws-library/diagrams/comparisons.js",
           "data/aws-library/diagrams/services-data.js", "data/aws-library/diagrams/services-network.js",

@@ -134,6 +134,54 @@ test("as etapas destacam o percurso pelo teclado e mantêm todos os componentes 
     Object.keys(localStorage).some((key) => /etapa|step/i.test(key))), false);
 });
 
+test("NIV1 · da ficha VPC ao ALB e às rotas, com teclado e sem iniciar animação", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await v5Ready(page);
+  const link = page.locator('[data-aws-library-path="clf-c02/fundamentos/vpc-e-rotas"]').filter({ hasText: "balanceador" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos/vpc-e-rotas");
+  const quickPath = page.getByRole("list", { name: "Percurso do fluxo" });
+  assert.equal(await quickPath.getByRole("listitem").count(), 5);
+  const diagram = page.locator('[data-niv1="293"] .aws-diagram');
+  assert.equal(await diagram.isVisible(), false);
+  await page.locator('[data-niv1="293"] > summary').press("Enter");
+  await diagram.waitFor();
+  assert.equal(await quickPath.isVisible(), true);
+  await diagram.getByRole("radio", { name: "Ver o diagrama completo" }).press("ArrowDown");
+  assert.equal(await diagram.locator("[data-diagram-step='1']").isChecked(), true);
+  await diagram.locator(".aws-diagram-description summary").press("Enter");
+  assert.match(await diagram.locator(".aws-diagram-description").innerText(), /Replicação síncrona/i);
+  const summary = page.locator('[data-niv1="294"] > summary');
+  await summary.press("Space");
+  assert.equal(await summary.evaluate((el) => el === document.activeElement && el.parentElement.open), true);
+  await page.locator('[data-niv1="294"] [data-aws-library-section]').press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "aws-library-interactive");
+  assert.equal(await page.locator('[data-aws-anim-open][aria-expanded="false"]').count(), 2);
+});
+
+test("NIV1 · rotas e filtros em 320 px, texto a 200%, toque e leitura linear", async (t) => {
+  const page = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark", hasTouch: true });
+  for (const [slug, id] of [["vpc-e-rotas", 294], ["seguranca-de-redes", 295]]) {
+    await page.goto(libraryUrl("clf-c02/fundamentos/" + slug));
+    const panel = page.locator('[data-niv1="' + id + '"]');
+    await panel.waitFor();
+    if (id === 294) await panel.locator(":scope > summary").tap();
+    await panel.locator("details > summary").tap();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), "32px");
+    assert.equal(await fits(page), true, slug);
+    assert.ok(await panel.getByRole("table").count() === (id === 294 ? 2 : 1));
+    assert.deepEqual(await panel.locator("caption, bdi, .aws-net-path li, .aws-net-policy li").evaluateAll((els) =>
+      els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth + 1)
+        .map((el) => el.textContent.trim())), []);
+    assert.equal(await panel.locator(".aws-net-path").count(), id === 294 ? 1 : 2);
+    assert.equal(await panel.locator(".aws-net-arrow").evaluateAll((arrows) =>
+      arrows.length > 0 && arrows.every((el) => el.offsetHeight > el.offsetWidth)), true);
+  }
+});
+
 test("o tema escuro usa as variantes oficiais Dark dos ícones gerais", async (t) => {
   const page = await open(t, { colorScheme: "dark" });
   await page.goto(libraryUrl("clf-c02/ec2"));
