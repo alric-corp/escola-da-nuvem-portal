@@ -1,3 +1,4 @@
+import { vpcArchitecture, networkControls } from "../aws-network-visuals.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
@@ -282,12 +283,14 @@ function visualExample(topic) {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
     const table = comparisonTable({ ...visual, rowIcons });
+    if (topic.id === "seguranca-de-redes") return networkControls(table);
     return topic.id === "classes-do-s3" ? s3Storage(topic, table) : exhibit + table;
   }
-  return exhibit + `<figure class="aws-library-foundation-flow">
+  const flow = `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
     <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes, { nodes: foundationFlowVisuals[topic.id] })}</div>
   </figure>`;
+  return exhibit + flow + (topic.id === "vpc-e-rotas" ? vpcArchitecture() : "");
 }
 
 // Rótulos das opções: nomes de serviço, de classe e de estratégia ficam em inglês. A prática de mensagens (#237)

@@ -275,7 +275,8 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${section("example", "Exemplo concreto", paragraph(service.concreteExample))}
           ${section("architecture", "Arquitetura e fluxo", `
             <div data-aws-diagram-service="${e(service.slug)}">${visuals?.serviceDiagram(service.slug) || ""}</div>
-            ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}`)}
+            ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}
+            ${service.slug === "vpc" ? libraryRouteLink(`${certification.id}/fundamentos/vpc-e-rotas`, "Ver a entrada pelo balanceador em duas zonas e comparar rotas") : ""}`)}
           ${renderInteractiveSection(ref)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
           ${section("further", "Aprofundar", `<div class="aws-service-disclosures">${pitfalls}${relatedContent}
