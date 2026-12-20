@@ -238,12 +238,12 @@ async function visitPractice(page, route, { review = false } = {}) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-// Simulados: título da área, cartões de nível e de simulado e os 65 enunciados da revisão comentada. Cada valor lista as
-// palavras que ainda partem a 320 px com texto a 200% (de 15 letras ou mais; a lista só pode diminuir).
-const PRACTICE_RESIDUAL = { "clf-c02": [], "clf-c02/easy": [], review: ["correspondentes.", "recommendations"] };
-
-test("Simulados a 320 e 390 px com 200%: título, cartões e revisão comentada sem palavra partida fora da lista", async (t) => {
-  for (const profile of [{ width: 320, text: 2, hasTouch: true }, { width: 390, height: 844, text: 2, colorScheme: "dark", hasTouch: true }]) {
+// Simulados: título da área, cartões de nível e de simulado e os 65 enunciados da revisão comentada, sem nenhuma exceção.
+test("Simulados a 320 e 390 px com 200%, Claro e Escuro: título, cartões e revisão comentada sem palavra partida", async (t) => {
+  for (const profile of [
+    { width: 320, text: 2, hasTouch: true }, { width: 320, text: 2, colorScheme: "dark", hasTouch: true },
+    { width: 390, height: 844, text: 2, hasTouch: true }, { width: 390, height: 844, text: 2, colorScheme: "dark", hasTouch: true },
+  ]) {
     const page = await openStudent(t, profile);
     assert.equal(await page.evaluate(() => matchMedia("(max-width: 14rem)").matches), true);
     const found = {};
@@ -265,8 +265,9 @@ test("Simulados a 320 e 390 px com 200%: título, cartões e revisão comentada 
       return firstLine.some((rect) => rect.right > left) ? [caption.textContent] : [];
     }));
     assert.deepEqual(overlaps, [], JSON.stringify(profile));
-    if (profile.width === 320) assert.deepEqual(found, PRACTICE_RESIDUAL);
-    else assert.deepEqual(found, { "clf-c02": [], "clf-c02/easy": [], review: [] });
+    // O texto ampliado chega inteiro ao enunciado: 32 px efetivos.
+    assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".practice-review-prompt")).fontSize)), 32);
+    assert.deepEqual(found, { "clf-c02": [], "clf-c02/easy": [], review: [] }, JSON.stringify(profile));
   }
 });
 
