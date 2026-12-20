@@ -467,17 +467,19 @@ async function finishFromInterface(page) {
   return page.locator(".practice-domain-report");
 }
 
-test("isolamento local: no mesmo navegador, a tentativa de uma conta não entra no relatório da outra", async () => {
+test("isolamento local A → B → A: no mesmo navegador, a tentativa de uma conta não entra no relatório da outra", async () => {
   const first = "aluno-a@example.test", second = "aluno-b@example.test";
-  const c = await openAccount(second, [[practiceKey(first, exam.id), boundaryModel([["1", 8, 6], ["2", 8, 5]])]]), { page } = c;
+  const c = await openAccount(first, [[practiceKey(first, exam.id), boundaryModel([["1", 8, 6], ["2", 8, 5]])]]), { page } = c;
   try {
+    const initial = await domainStates(await openHistoryResult(page));
+    assert.deepEqual(initial, ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    c.account.email = second;
     await page.goto(origin + prefix + resultRoute);
     await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Ver resultado" }).count(), 0);
     assert.equal(await page.locator(".practice-domain-report").count(), 0);
     c.account.email = first;
-    const report = await openHistoryResult(page);
-    assert.deepEqual(await domainStates(report), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    assert.deepEqual(await domainStates(await openHistoryResult(page)), initial);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -548,7 +550,12 @@ test("simulados aprovado e reprovado têm o relatório completo, sem alegação 
   }
 });
 
-test("treino rápido pela interface: dez questões de um domínio são classificadas; dez questões em quatro domínios não", async () => {
+// Questões de cada domínio no relatório («Questões nesta tentativa»); domínio sem a linha conta zero.
+const domainCounts = (root) => root.locator(".practice-domain-report-item").evaluateAll((items) => items.map((item) => {
+  const term = [...item.querySelectorAll("dt")].find((node) => node.textContent.trim() === "Questões nesta tentativa");
+  return term ? Number.parseInt(term.nextElementSibling.textContent, 10) : 0;
+}));
+test("treino rápido pela interface: dez questões de um domínio são classificadas; misturadas, só domínio com 8 ou mais é classificado", async () => {
   const c = await openAccount("aluno-treino@example.test"), { page } = c;
   const quick = async (domain) => {
     await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceModePath(certification.id, "quick") }));
@@ -562,13 +569,18 @@ test("treino rápido pela interface: dez questões de um domínio são classific
     await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
     const report = await finishFromInterface(page);
     assert.doesNotMatch(await report.innerText(), noApprovalClaim);
-    return domainStates(report);
+    return { states: await domainStates(report), counts: await domainCounts(report) };
   };
   try {
-    assert.deepEqual(await quick("2"), ["not_evaluated", "needs_improvement", "not_evaluated", "not_evaluated"]);
-    const mixed = await quick("all");
-    assert.equal(mixed.length, 4);
-    assert.ok(mixed.every((state) => ["insufficient_evidence", "not_evaluated"].includes(state)), JSON.stringify(mixed));
+    const single = await quick("2");
+    assert.deepEqual(single.states, ["not_evaluated", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    assert.deepEqual(single.counts, [0, 10, 0, 0]);
+    // O sorteio é aleatório (pickTrainingQuestions): cerca de 1 em 345 treinos traz 8 ou mais questões de um domínio, e
+    // esse domínio é classificado. O estado esperado vem da contagem mostrada no próprio relatório.
+    const mixed = await quick("all"), label = JSON.stringify(mixed);
+    assert.equal(mixed.counts.reduce((sum, count) => sum + count, 0), 10, label);
+    assert.ok(mixed.counts.filter(Boolean).length >= 2, label);
+    assert.deepEqual(mixed.states, mixed.counts.map((count) => count >= 8 ? "needs_improvement" : count ? "insufficient_evidence" : "not_evaluated"), label);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -635,14 +647,18 @@ test("a Jornada leva ao resultado concluído e abre o relatório da própria ten
     await link.waitFor({ state: "attached" });
     await page.waitForLoadState("networkidle");
     // O link fica no histórico recolhível da Jornada («Histórico e análise por domínio» › tentativas no recorte).
-    // Abre como o aluno, pelos resumos; se a Jornada redesenhar no meio, abre de novo.
+    // Abre como o aluno, pelos resumos. Só abre de novo se a Jornada redesenhou e fechou o histórico: com os dois resumos
+    // abertos, o link precisa estar visível.
+    const histories = ["study-journey-evidence", "study-journey-attempt-history"].map((id) => page.locator("#" + id));
     let opened = false;
     for (let attempt = 0; attempt < 4 && !opened; attempt++) {
-      for (const id of ["study-journey-evidence", "study-journey-attempt-history"]) {
-        const details = page.locator("#" + id);
+      for (const details of histories)
         if (!await details.evaluate((node) => node.open)) await details.locator(":scope > summary").click();
-      }
       opened = await link.click({ timeout: 3000 }).then(() => true, () => false);
+      if (!opened) {
+        const open = await Promise.all(histories.map((details) => details.evaluate((node) => node.open)));
+        assert.ok(open.includes(false), "com o histórico aberto, o link da Jornada para o resultado fica visível");
+      }
     }
     assert.ok(opened, "o link da Jornada para o resultado fica visível depois de abrir o histórico");
     const report = page.locator(".practice-domain-report");
