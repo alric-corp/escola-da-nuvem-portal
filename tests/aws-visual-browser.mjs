@@ -142,7 +142,13 @@ test("NIV1 · da ficha VPC ao ALB e às rotas, com teclado e sem iniciar animaç
   await link.focus();
   await page.keyboard.press("Enter");
   assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos/vpc-e-rotas");
+  const quickPath = page.getByRole("list", { name: "Percurso do fluxo" });
+  assert.equal(await quickPath.getByRole("listitem").count(), 5);
   const diagram = page.locator('[data-niv1="293"] .aws-diagram');
+  assert.equal(await diagram.isVisible(), false);
+  await page.locator('[data-niv1="293"] > summary').press("Enter");
+  await diagram.waitFor();
+  assert.equal(await quickPath.isVisible(), true);
   await diagram.getByRole("radio", { name: "Ver o diagrama completo" }).press("ArrowDown");
   assert.equal(await diagram.locator("[data-diagram-step='1']").isChecked(), true);
   await diagram.locator(".aws-diagram-description summary").press("Enter");

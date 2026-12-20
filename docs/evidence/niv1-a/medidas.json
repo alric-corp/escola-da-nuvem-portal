@@ -16,19 +16,19 @@
     "zoomNativo": 1,
     "controles": [
       {
-        "summary": "Caminho de entrada de um portal que separa camadas",
+        "summary": "Ver a arquitetura em duas zonas (Multi-AZ)",
         "open": true,
         "focused": true,
         "visible": true,
         "outline": "solid"
       }
     ],
-    "termos": 342,
+    "termos": 308,
     "quebras": [],
     "foraDaJanela": [],
     "excedentesInternos": [],
     "contrasteHTML": {
-      "measured": 50,
+      "measured": 47,
       "unchecked": 0,
       "minimum": 5.56,
       "low": []
@@ -134,23 +134,23 @@
     "zoomNativo": 1,
     "controles": [
       {
-        "summary": "Caminho de entrada de um portal que separa camadas",
+        "summary": "Ver a arquitetura em duas zonas (Multi-AZ)",
         "open": true,
         "focused": true,
         "visible": false,
         "outline": "none"
       }
     ],
-    "termos": 342,
+    "termos": 308,
     "quebras": [],
     "foraDaJanela": [],
     "excedentesInternos": [
       {
-        "target": "div",
+        "target": "details.aws-library-deepen",
         "horizontal": 15,
         "vertical": 0,
         "css": "visible",
-        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+        "sample": "Ver a arquitetura em duas zonas (Multi-AZ)\n    Uma"
       },
       {
         "target": "figure.aws-diagram",
@@ -161,7 +161,7 @@
       }
     ],
     "contrasteHTML": {
-      "measured": 50,
+      "measured": 47,
       "unchecked": 0,
       "minimum": 7.47,
       "low": []
@@ -296,23 +296,23 @@
     "zoomNativo": 1,
     "controles": [
       {
-        "summary": "Caminho de entrada de um portal que separa camadas",
+        "summary": "Ver a arquitetura em duas zonas (Multi-AZ)",
         "open": true,
         "focused": true,
         "visible": false,
         "outline": "none"
       }
     ],
-    "termos": 342,
+    "termos": 308,
     "quebras": [],
     "foraDaJanela": [],
     "excedentesInternos": [
       {
-        "target": "div",
+        "target": "details.aws-library-deepen",
         "horizontal": 15,
         "vertical": 0,
         "css": "visible",
-        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+        "sample": "Ver a arquitetura em duas zonas (Multi-AZ)\n    Uma"
       },
       {
         "target": "figure.aws-diagram",
@@ -323,7 +323,7 @@
       }
     ],
     "contrasteHTML": {
-      "measured": 50,
+      "measured": 47,
       "unchecked": 0,
       "minimum": 7.47,
       "low": []
@@ -458,23 +458,23 @@
     "zoomNativo": 3.9999999999999996,
     "controles": [
       {
-        "summary": "Caminho de entrada de um portal que separa camadas",
+        "summary": "Ver a arquitetura em duas zonas (Multi-AZ)",
         "open": true,
         "focused": true,
         "visible": true,
         "outline": "solid"
       }
     ],
-    "termos": 342,
+    "termos": 308,
     "quebras": [],
     "foraDaJanela": [],
     "excedentesInternos": [
       {
-        "target": "div",
+        "target": "details.aws-library-deepen",
         "horizontal": 15,
         "vertical": 0,
         "css": "visible",
-        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+        "sample": "Ver a arquitetura em duas zonas (Multi-AZ)\n    Uma"
       },
       {
         "target": "figure.aws-diagram",
@@ -485,7 +485,7 @@
       }
     ],
     "contrasteHTML": {
-      "measured": 50,
+      "measured": 47,
       "unchecked": 0,
       "minimum": 5.56,
       "low": []

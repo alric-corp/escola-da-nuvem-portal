@@ -1694,6 +1694,7 @@
 }
 
 /* NIV1 · a ordem dos passos é a mesma na linha e na coluna. */
+[data-niv1="293"] > .aws-diagram { margin-block: var(--space-3); }
 .aws-net { container: network / inline-size; }
 .aws-net-stack {
   display: grid;

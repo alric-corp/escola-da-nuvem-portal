@@ -64,15 +64,13 @@ function subnetRoutes() {
   </details>`;
 }
 
-export function vpcArchitecture(visual) {
-  return `<div data-niv1="293">
+export function vpcArchitecture() {
+  return `<details class="aws-library-deepen" data-niv1="293">
+    <summary>Ver a arquitetura em duas zonas (Multi-AZ)</summary>
     <p>Uma nuvem privada virtual (VPC) pertence a uma Região. Cada sub-rede fica em uma única Zona de Disponibilidade (AZ). Acompanhe o pedido do visitante até o Application Load Balancer (ALB). Só a aplicação acessa o banco privado neste desenho.</p>
     ${diagramFigure(ec2, "foundation-vpc-e-rotas")}
-    <details class="aws-library-deepen"><summary>${e(visual.caption)}</summary>
-      <ol>${visual.steps.map((step) => `<li>${e(step)}</li>`).join("")}</ol>
-      <p>Se uma zona falhar, a outra pode atender a aplicação. Nesta configuração Multi-AZ do Amazon Relational Database Service (RDS), as duas instâncias da aplicação consultam o mesmo primário. A instância em espera mantém uma cópia síncrona para assumir em caso de falha. A troca pode interromper conexões.</p>
-    </details>
-  </div>${subnetRoutes()}`;
+    <p>Se uma zona falhar, a outra pode atender a aplicação. Nesta configuração Multi-AZ do Amazon Relational Database Service (RDS), as duas instâncias da aplicação consultam o mesmo primário. A instância em espera mantém uma cópia síncrona para assumir em caso de falha. A troca pode interromper conexões.</p>
+  </details>${subnetRoutes()}`;
 }
 
 export function networkControls(table) {

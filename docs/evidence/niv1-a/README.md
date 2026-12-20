@@ -11,8 +11,8 @@ Base `7b439d3b1009bc244d165a9a0757d2470231356e` · Chromium local · 20/12/2026.
 ## Como verificar
 
 1. Execute `npm ci`, `npm run build` e `npm run test:browser:check`. As novas regressões usam os arquivos que já integram as suítes.
-2. Execute `node --test --test-name-pattern=NIV1 tests/aws-fundamentals.mjs tests/aws-visual-browser.mjs`. Para regressão, use `npm test` e `node --test tests/aws-visual-browser.mjs tests/aws-visual-v4-browser.mjs`.
-3. No modo de demonstração, abra a ficha Amazon VPC e, em Arquitetura e fluxo, siga o link para o balanceador. Destaque uma etapa com o teclado e compare os três destinos. Em Segurança de redes, acompanhe o retorno à porta 53000 nas duas listas de saída.
+2. Execute `node --test --test-name-pattern=NIV1 tests/aws-fundamentals.mjs tests/aws-visual-browser.mjs`. Para reproduzir a guarda do fluxo compacto a 320 px, execute `node --test --test-name-pattern="Fundamentos abrem em caminhos" tests/practice-browser.mjs`. Para regressão, use `npm test` e `node --test tests/aws-visual-browser.mjs tests/aws-visual-v4-browser.mjs`.
+3. No modo de demonstração, abra a ficha Amazon VPC e, em Arquitetura e fluxo, siga o link para o balanceador. Confira os cinco passos do fluxo compacto antes de abrir **Ver a arquitetura em duas zonas (Multi-AZ)**. Destaque uma etapa com o teclado e compare os três destinos. Em Segurança de redes, acompanhe o retorno à porta 53000 nas duas listas de saída.
 4. Alterne foco pelo teclado e toque nos resumos. Em 320 × 844, use fonte padrão de 32 px e confira o estilo computado da raiz após navegar. Para zoom real, use uma janela de 1280 px a 400% no Chromium e confirme 320 px CSS. Nos dois últimos perfis, o tema Sistema resolve para escuro e claro, respectivamente.
 
 ## Leitura das medições

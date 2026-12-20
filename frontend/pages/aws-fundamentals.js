@@ -276,7 +276,6 @@ function s3LifecycleExplorer() {
 }
 
 function visualExample(topic) {
-  if (topic.id === "vpc-e-rotas") return vpcArchitecture(topic.visual);
   const visual = topic.visual;
   const graph = foundationGraph(topic.id);
   const exhibit = graph ? diagramFigure(graph, `foundation-${topic.id}`) : conceptVisual(topic.id);
@@ -287,10 +286,11 @@ function visualExample(topic) {
     if (topic.id === "seguranca-de-redes") return networkControls(table);
     return topic.id === "classes-do-s3" ? s3Storage(topic, table) : exhibit + table;
   }
-  return exhibit + `<figure class="aws-library-foundation-flow">
+  const flow = `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
     <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes, { nodes: foundationFlowVisuals[topic.id] })}</div>
   </figure>`;
+  return exhibit + flow + (topic.id === "vpc-e-rotas" ? vpcArchitecture() : "");
 }
 
 // Rótulos das opções: nomes de serviço, de classe e de estratégia ficam em inglês. A prática de mensagens (#237)
