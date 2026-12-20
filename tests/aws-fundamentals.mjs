@@ -214,6 +214,18 @@ test("NIV1 · #294 distingue a saída por sub-rede e mantém as duas demonstraç
     ["vpc-internet-gateway", "vpc-nat-gateway"]);
 });
 
+test("NIV1 · #295 distingue a NACL padrão da personalizada antes dos exemplos de saída", () => {
+  const page = fundamentalsPage(certification, "seguranca-de-redes", noFilters);
+  const intro = page.match(/data-niv1="295">([\s\S]*?)<section class="aws-net-policy"/)?.[1];
+  assert.ok(intro, "a explicação precede a primeira lista de regras");
+  const text = intro.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  assert.match(text, /Cada sub-rede usa uma única NACL por vez/);
+  assert.match(text, /Sem associação explícita, vale a NACL padrão da VPC/);
+  assert.match(text, /NACL padrão[^.]*inicialmente permite todo o tráfego de entrada e de saída/);
+  assert.match(text, /exemplos usam uma NACL personalizada/i);
+  assert.match(text, /Sem regras próprias[^.]*nega todo o tráfego nos dois sentidos pela regra final \(\*\)/);
+});
+
 test("NIV1 · #295 separa retorno stateful, ordem da NACL e referência entre grupos", () => {
   const page = fundamentalsPage(certification, "seguranca-de-redes", noFilters);
   assert.match(page, /Ida · TCP 443[\s\S]*Volta · TCP 53000/);

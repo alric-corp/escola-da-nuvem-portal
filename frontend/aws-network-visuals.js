@@ -93,6 +93,8 @@ export function networkControls(table) {
     </figure>
     <p>O Security Group (SG) da interface de rede elástica (ENI) aceita regras de permissão e acompanha a conexão (<i lang="en">stateful</i>). A lista de controle de acesso à rede (NACL) fica no limite da sub-rede. Ela avalia cada direção separadamente (<i lang="en">stateless</i>).</p>
     <h3>Duas listas de saída para o mesmo cliente</h3>
+    <p>Cada sub-rede usa uma única NACL por vez. Sem associação explícita, vale a <strong>NACL padrão</strong> da VPC, que inicialmente permite todo o tráfego de entrada e de saída.</p>
+    <p>Os exemplos usam uma <strong>NACL personalizada</strong>. Sem regras próprias, ela nega todo o tráfego nos dois sentidos pela regra final (*).</p>
     <p>A NACL avalia as regras em ordem numérica crescente. A primeira que corresponde ao pacote decide se ele passa ou é bloqueado. Veja o efeito de uma exceção para a porta 53000.</p>
     <div class="aws-net-pair">
       ${[false, true].map((blocked) => `<section class="aws-net-policy" data-result="${blocked ? "deny" : "allow"}">
