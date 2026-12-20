@@ -399,16 +399,21 @@ let registered = null;
 let current = null;
 let timer = 0;
 let listening = false;
+let pendingMount;
 const slotElement = () => document.querySelector("[data-adaptive-slot]");
 
 /** Ponto de integração: liga o adapter real (Selection Engine + backend). Sem isso, só o fixture de desenvolvimento aparece. */
-export function registerAdapter(adapter) {
+const connectionKey = ({ owner, certificationId }) => `${owner}|${certificationId}`;
+
+export function registerAdapter(adapter, context) {
   if (!isAdapter(adapter)) throw new TypeError("Adapter do treino personalizado incompleto.");
-  registered = adapter;
-  current = null;
+  reset();
+  registered = { adapter, key: context ? connectionKey(context) : null };
 }
 
-export function reset() {
+export function reset({ clearRegistration = false } = {}) {
+  if (clearRegistration) registered = null;
+  pendingMount = null;
   clearInterval(timer);
   timer = 0;
   current = null;
@@ -473,7 +478,7 @@ function listen() {
 }
 
 async function adapterFor(options) {
-  if (registered) return registered;
+  if (registered && (!registered.key || registered.key === connectionKey(options))) return registered.adapter;
   if (!options.fixture) return null;
   const { createFixtureAdapter } = await import("./adaptive-ui-fixtures.js");
   const { fixture, owner } = options;
@@ -486,13 +491,18 @@ async function adapterFor(options) {
  */
 export async function mount(slot, options) {
   if (!slot) return;
-  const key = `${options.owner}|${options.certificationId}`;
+  const key = connectionKey(options);
   if (current && current.key !== key) reset();
   if (!current) {
+    const request = { slot, key };
+    pendingMount = request;
     const adapter = await adapterFor(options);
-    if (!adapter) return;
-    if (current) return paint();
-    const controller = createController({ adapter, certificationId: options.certificationId, changed: paint });
+    if (pendingMount !== request || !slot.isConnected || !adapter) return;
+    pendingMount = null;
+    const controller = createController({
+      adapter, certificationId: options.certificationId, now: options.now,
+      changed: () => { if (current?.controller === controller) paint(); },
+    });
     current = { key, controller };
     listen();
     controller.ui.readiness = null;

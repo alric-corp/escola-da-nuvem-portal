@@ -15,7 +15,7 @@ const exclusions = new Set(["fora-da-fatia", "composta", "contextual"]);
 test("O3 · a fatia por alternativa usa o banco versionado e tem uma decisão por opção", () => {
   assert.equal(clfConfusionChoiceMap.certificationId, "clf-c02");
   assert.equal(clfConfusionChoiceMap.version, 1);
-  assert.equal(clfConfusionChoiceReview.length, 33);
+  assert.equal(clfConfusionChoiceReview.length, 70);
   const visited = new Set();
   for (const [examId, bankVersion, questionId, decisions] of clfConfusionChoiceReview) {
     const exam = exams.get(JSON.stringify([examId, bankVersion]));
@@ -32,7 +32,7 @@ test("O3 · a fatia por alternativa usa o banco versionado e tem uma decisão po
     }
   }
   assert.equal(rows.size, clfConfusionChoiceMap.rows.length);
-  assert.equal(rows.size, 30);
+  assert.equal(rows.size, 65);
 });
 
 test("O3 · só chega ao motor o conceito explícito de opções com um par comparável", () => {
@@ -112,4 +112,134 @@ test("O3 · Intermediários 3 a 6 registram as opções comprovadas e excluem a 
   assert.ok(exclusion, "a avaliação editorial da questão 13 precisa ficar registrada");
   assert.deepEqual(Object.values(exclusion[3]).map(([decision]) => decision), ["contextual", "contextual", "fora-da-fatia", "contextual"]);
   assert.equal(rows.has(identity("clf-c02-03-v1", "clf-c02-03-v2", 31)), false);
+});
+
+test("O3 · outros 20 bancos: só os pares comprovados das quatro famílias, com a identidade completa", () => {
+  // Expansão da Claude Code OP 2 (16/12/2026), empilhada sobre os Intermediários 3 a 6 da Codex OP 5.
+  const expectedByExam = {
+    "clf-c02-02-v1": {
+      27: { B: "s:cloudwatch", C: "s:cloudtrail" },
+      55: { C: "s:cloudwatch", D: "s:config" },
+    },
+    "clf-c02-easy-01-v1": {
+      8: { C: "s:macie", D: "s:guardduty" },
+      10: { B: "s:cloudtrail", C: "s:cloudwatch" },
+      24: { A: "s:s3", B: "s:ebs", C: "s:efs" },
+    },
+    "clf-c02-easy-02-v1": {
+      44: { A: "s:inspector", B: "s:macie" },
+      63: { B: "s:cloudwatch", C: "s:cloudtrail" },
+    },
+    "clf-c02-easy-03-v1": {
+      13: { B: "s:sqs", C: "s:sns" },
+      14: { A: "s:cloudwatch", B: "s:config", C: "s:cloudtrail" },
+      25: { A: "s:efs", B: "s:ebs", D: "s:s3" },
+      33: { B: "s:macie", D: "s:guardduty" },
+      62: { B: "s:cloudwatch", D: "s:cloudtrail" },
+    },
+    "clf-c02-easy-04-v1": {
+      6: { A: "s:cloudtrail", C: "s:cloudwatch" },
+      29: { A: "s:ebs", B: "s:s3", D: "s:efs" },
+      50: { B: "s:cloudwatch", C: "s:cloudtrail" },
+    },
+    "clf-c02-easy-05-v1": {
+      43: { B: "s:efs", C: "s:ebs", D: "s:s3" },
+    },
+    "clf-c02-easy-06-v1": {
+      38: { B: "s:guardduty", C: "s:macie", D: "s:inspector" },
+    },
+    "clf-c02-hard-02-v1": {
+      61: { A: "s:ebs", B: "s:s3", D: "s:efs" },
+    },
+    "clf-c02-hard-03-v1": {
+      64: { B: "s:config", D: "s:cloudtrail" },
+    },
+    "clf-c02-hard-04-v1": {
+      18: { A: "s:cloudwatch", C: "s:cloudtrail" },
+      33: { B: "s:s3", C: "s:ebs" },
+      38: { B: "s:efs", D: "s:s3" },
+      48: { A: "s:s3", B: "s:efs", C: "s:ebs" },
+    },
+    "clf-c02-hard-05-v1": {
+      7: { B: "s:sns", C: "s:sqs" },
+    },
+    "clf-c02-hard-06-v1": {
+      13: { A: "s:x-ray", B: "s:cloudtrail" },
+    },
+    "clf-c02-very-hard-01-v1": {
+      3: { B: "s:cloudtrail", D: "s:x-ray" },
+      44: { A: "s:macie", B: "s:guardduty" },
+      57: { A: "s:guardduty", C: "s:macie" },
+    },
+    "clf-c02-very-hard-02-v1": {
+      16: { B: "s:config", D: "s:cloudwatch" },
+      50: { A: "s:cloudwatch", B: "s:cloudtrail" },
+      65: { A: "s:s3", D: "s:efs" },
+    },
+    "clf-c02-very-hard-03-v1": {
+      24: { A: "s:config", C: "s:cloudwatch" },
+      54: { A: "s:efs", C: "s:s3", D: "s:ebs" },
+    },
+    "clf-c02-very-hard-05-v1": {
+      44: { A: "s:sqs", D: "s:sns" },
+    },
+    "clf-c02-very-hard-06-v1": {
+      61: { A: "s:cloudwatch", B: "s:cloudtrail", C: "s:config" },
+    },
+  };
+  const intermediate = new Set(["clf-c02-03-v1", "clf-c02-04-v1", "clf-c02-05-v1", "clf-c02-06-v1"]);
+  const families = new Set(["s:sns", "s:sqs", "s:eventbridge", "s:cloudwatch", "s:cloudtrail", "s:config", "s:x-ray", "s:guardduty",
+    "s:inspector", "s:macie", "s:security-hub", "s:s3", "s:ebs", "s:efs"]);
+  let added = 0;
+  for (const [examId, expected] of Object.entries(expectedByExam)) {
+    assert.ok(!intermediate.has(examId), examId);
+    for (const [questionId, options] of Object.entries(expected)) {
+      const row = rows.get(identity(examId, examId, Number(questionId)));
+      assert.deepEqual(row?.options, options, `${examId} ${questionId}`);
+      assert.ok(Object.values(options).every((ref) => families.has(ref)), `${examId} ${questionId}`);
+      added++;
+    }
+  }
+  assert.equal(added, 35);
+  // Os 16 pares publicados pela #191 e os 35 desta expansão são os únicos fora dos Intermediários 3 a 6.
+  assert.equal(clfConfusionChoiceMap.rows.filter(({ examId }) => !intermediate.has(examId)).length, 51);
+});
+
+test("O3 · outros 20 bancos: exclusões documentadas não chegam ao motor", () => {
+  // O local do snapshot do EBS e a formulação genérica de governança não sustentam par inequívoco.
+  for (const [examId, questionId] of [["clf-c02-hard-05-v1", 31], ["clf-c02-hard-01-v1", 62]]) {
+    assert.equal(rows.has(identity(examId, examId, questionId)), false, `${examId} ${questionId}`);
+    const [, , , decisions] = clfConfusionChoiceReview.find(([e, , q]) => e === examId && q === questionId);
+    assert.ok(Object.values(decisions).every(([decision]) => exclusions.has(decision)), `${examId} ${questionId}`);
+  }
+  // Com o Transaction Search, segmentos do X-Ray também ficam em logs do CloudWatch: a opção C fica contextual.
+  const [, , , tracing] = clfConfusionChoiceReview.find(([e, , q]) => e === "clf-c02-very-hard-01-v1" && q === 3);
+  assert.equal(tracing.C[0], "contextual");
+  // Orquestração continua fora desta fatia, como na curadoria publicada.
+  assert.ok(clfConfusionChoiceMap.rows.every(({ options }) => !Object.values(options).includes("s:step-functions")));
+});
+
+test("O3 · outros 20 bancos: S3 × EFS só entra quando o caso afasta o S3 Files", () => {
+  // O S3 Files monta buckets por NFS em EC2, Lambda, EKS e ECS. O par vale quando o caso veda bucket, pede sistema
+  // independente ou monta em servidores locais.
+  const cases = [
+    ["clf-c02-hard-02-v1", 61, "B", /vedado pelo caso/],
+    ["clf-c02-easy-04-v1", 29, "B", /S3 Files continuaria ligado a um bucket/],
+    ["clf-c02-hard-04-v1", 48, "A", /S3 Files monta buckets por NFS só em EC2, Lambda, EKS e ECS, e não em servidores locais/],
+    ["clf-c02-very-hard-02-v1", 65, "A", /S3 Files monta buckets por NFS só em EC2, Lambda, EKS e ECS, e não em servidores locais/],
+  ];
+  for (const [examId, questionId, optionId, reason] of cases) {
+    const [, , , decisions] = clfConfusionChoiceReview.find(([e, , q]) => e === examId && q === questionId);
+    assert.equal(decisions[optionId][0], "s:s3");
+    assert.match(decisions[optionId][1], reason, `${examId} ${questionId}`);
+  }
+  // A AMI baseada no S3 não faz do S3 um volume raiz.
+  const [, , , root] = clfConfusionChoiceReview.find(([e, , q]) => e === "clf-c02-easy-01-v1" && q === 24);
+  assert.match(root.A[1], /volume raiz é de armazenamento de instância, e não do S3/);
+});
+
+test("O3 · CloudTrail × X-Ray é sustentado nos dois recortes", () => {
+  const supporting = clfConfusionChoiceMap.rows.filter(({ options }) => Object.values(options).includes("s:cloudtrail") && Object.values(options).includes("s:x-ray"));
+  assert.deepEqual(supporting.map(({ examId, questionId }) => `${examId}:${questionId}`),
+    ["clf-c02-hard-06-v1:13", "clf-c02-very-hard-01-v1:3", "clf-c02-03-v1:41"]);
 });
