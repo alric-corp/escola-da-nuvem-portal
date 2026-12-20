@@ -107,6 +107,48 @@ test("endereços compartilháveis de fundamentos convivem com as rotas das ficha
 
 const storageId = "classes-do-s3";
 
+test("NIV1 · #296 liga registros A e AAAA à mesma interface e limita os três blocos privados", async () => {
+  const { networkAddressing } = await import("../frontend/aws-network-addressing.js");
+  const html = networkAddressing("conectividade-e-dns");
+  const values = [...html.matchAll(/<code>(.*?)<\/code>/g)].map((match) => match[1]);
+  assert.deepEqual(values, ["203.0.113.50", "10.0.1.25", "2001:db8:1::25", "2001:db8:1::25",
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]);
+  assert.match(html, /Elastic IP[\s\S]*reassociá-lo/);
+  assert.match(html, /mesma Zona de Disponibilidade/);
+  assert.match(html, /IPv6 sem traduzir/);
+  assert.equal(networkAddressing("seguranca-de-redes"), "");
+});
+
+test("NIV1 · #297 e #298 mantêm os blocos dentro da VPC, sem sobreposição, e as cinco reservas por sub-rede", async () => {
+  const { networkAddressing } = await import("../frontend/aws-network-addressing.js");
+  const html = networkAddressing("vpc-e-rotas");
+  const plans = [...html.matchAll(/<figure class="aws-address-plan">([\s\S]+?)<\/figure>/g)];
+  assert.equal(plans.length, 2);
+  assert.match(plans[0][1], /0\.0\.0\.0\/0[\s\S]+Internet Gateway/);
+  assert.doesNotMatch(plans[1][1], /0\.0\.0\.0\/0/);
+  function range(cidr) {
+    const [ip, prefix] = cidr.split("/");
+    const start = ip.split(".").reduce((n, octet) => n * 256 + Number(octet), 0);
+    const size = 2 ** (32 - Number(prefix));
+    assert.equal(start % size, 0, cidr);
+    return [start, start + size - 1];
+  }
+  for (const [index, [, plan]] of plans.entries()) {
+    const [network, a, b] = [...plan.matchAll(/<code>([^<]+)<\/code>/g)].map((match) => range(match[1]));
+    assert.ok(network[0] <= a[0] && a[1] < b[0] && b[1] <= network[1]);
+    if (index === 1) {
+      const extra = range(html.match(/Outra sub-rede na zona A<\/strong> <code>([^<]+)<\/code>/)[1]);
+      assert.ok(b[1] < extra[0] && extra[1] <= network[1]);
+    }
+  }
+  const bars = [...html.matchAll(/class="aws-address-bits"[^>]*>(.*?)<\/dd>/g)];
+  assert.deepEqual(bars.map(([, row]) => [(row.match(/<span/g) || []).length, (row.match(/aws-address-host/g) || []).length]),
+    [[32, 16], [32, 8], [32, 4]]);
+  for (const total of ["65.536 no total · <strong>65.531 disponíveis", "256 no total · <strong>251 disponíveis", "16 no total · <strong>11 disponíveis"])
+    assert.ok(html.includes(total));
+  assert.deepEqual([...html.matchAll(/class="aws-address-reserved">\.(\d+)/g)].map((match) => Number(match[1])), [0, 1, 2, 3, 15]);
+});
+
 test("S3 conserva os vínculos, as oito classes e as diferenças entre zona, durabilidade e disponibilidade", () => {
   const topic = getFundamental(storageId);
   const group = getComparison(storageId);
