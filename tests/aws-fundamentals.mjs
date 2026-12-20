@@ -183,6 +183,51 @@ const scenarioHtml = (page, id) => {
 const hintsMarkup = ([first, second], hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>` +
   `<summary>Pista 1 de 2</summary><p>${e(first)}</p><details class="aws-library-deepen"><summary>Pista 2 de 2</summary><p>${e(second)}</p></details></details>`;
 
+test("NIV1 · #293 reutiliza a topologia das duas zonas sem expor o RDS à internet", async () => {
+  const { ec2 } = await import("../frontend/data/aws-library/diagrams/ec2.js");
+  const { serviceDiagrams } = await import("../frontend/data/aws-library/diagrams/services.js");
+  const { diagramFigure } = await import("../frontend/aws-library-diagrams.js");
+  const page = fundamentalsPage(certification, "vpc-e-rotas", noFilters);
+  assert.equal(serviceDiagrams.ec2, ec2);
+  assert.ok(page.includes(diagramFigure(ec2, "foundation-vpc-e-rotas")));
+  for (const graph of [ec2, ec2.arrangements.narrow]) {
+    const incoming = (id) => graph.edges.filter(({ to }) => to === id).map(({ from }) => from).sort();
+    assert.deepEqual(incoming("primary"), ["web-a", "web-b"]);
+    assert.deepEqual(incoming("standby"), ["primary"]);
+    assert.equal(graph.edges.find(({ to }) => to === "standby").kind, "replication");
+    assert.deepEqual(graph.edges.filter(({ from }) => from === "igw").map(({ to }) => to).sort(), ["alb-a", "alb-b"]);
+  }
+});
+
+test("NIV1 · #294 distingue a saída por sub-rede e mantém as duas demonstrações sob demanda", () => {
+  const page = fundamentalsPage(certification, "vpc-e-rotas", noFilters);
+  const tables = [...page.matchAll(/data-subnet="([^"]+)">([\s\S]+?)<\/table>/g)];
+  const pairs = (html) => [...html.matchAll(/<bdi>([^<]+)<\/bdi><\/th><td>([^<]+)<\/td>/g)].map((match) => match.slice(1));
+  assert.deepEqual(tables.map(([, name, html]) => [name, pairs(html)]), [
+    ["public-subnet", [["10.0.0.0/16", "Local"], ["0.0.0.0/0", "Internet Gateway"]]],
+    ["private-subnet", [["10.0.0.0/16", "Local"], ["192.168.40.0/24", "Gateway da VPN"], ["0.0.0.0/0", "NAT Gateway"]]],
+  ]);
+  assert.match(tables[0][2], /explícita/);
+  assert.match(tables[1][2], /principal por associação implícita/);
+  assert.match(page, /64:ff9b::\/96[\s\S]*NAT64/);
+  assert.deepEqual([...page.matchAll(/data-aws-anim-open="([^"]+)"/g)].map((match) => match[1]).sort(),
+    ["vpc-internet-gateway", "vpc-nat-gateway"]);
+});
+
+test("NIV1 · #295 separa retorno stateful, ordem da NACL e referência entre grupos", () => {
+  const page = fundamentalsPage(certification, "seguranca-de-redes", noFilters);
+  assert.match(page, /Ida · TCP 443[\s\S]*Volta · TCP 53000/);
+  const lists = [...page.matchAll(/data-result="(allow|deny)">([\s\S]*?)<\/ol>/g)];
+  assert.deepEqual(lists.map(([, result, rules]) => [result, [...rules.matchAll(/<strong>([^<]+)<\/strong> ([^<]+)/g)]
+    .map((match) => match.slice(1))]), [
+    ["allow", [["100", "Permitir 49152 a 65535"], ["*", "Negar o restante"]]],
+    ["deny", [["90", "Negar 53000"], ["100", "Permitir 49152 a 65535"], ["*", "Negar o restante"]]],
+  ]);
+  assert.match(page, /SG reconhece a resposta/);
+  assert.match(page, /permissões não são transitivas/);
+  assert.match(page, /data-aws-comparison-ref="seguranca-de-redes"/);
+});
+
 test("#237: mensagens têm caso resolvido em outro cenário, duas pistas por cenário e retorno com retenção, nova tentativa e reentrega", () => {
   const { labels, items, example } = messaging;
   assert.equal(messaging.labelLang, "pt-BR");

@@ -1,0 +1,606 @@
+[
+  {
+    "issue": 293,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "293-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Caminho de entrada de um portal que separa camadas",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 342,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 50,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 15,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 294,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "294-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Qual rota a sub-rede usa?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      },
+      {
+        "summary": "O que muda com NAT regional ou IPv6?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 188,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 61,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 9,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 295,
+    "fundamento": "clf-c02/fundamentos/seguranca-de-redes",
+    "captura": "295-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como limitar o acesso entre camadas?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 183,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 54,
+      "unchecked": 0,
+      "minimum": 5.26,
+      "low": []
+    },
+    "iconesVerificados": 6,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 293,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "293-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Caminho de entrada de um portal que separa camadas",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 342,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "div",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+      },
+      {
+        "target": "figure.aws-diagram",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Arquitetura didática\n        Aplicação web com EC2"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 50,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 15,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 294,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "294-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Qual rota a sub-rede usa?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      },
+      {
+        "summary": "O que muda com NAT regional ou IPv6?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 188,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 61,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 9,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 295,
+    "fundamento": "clf-c02/fundamentos/seguranca-de-redes",
+    "captura": "295-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como limitar o acesso entre camadas?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 186,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "tr",
+        "horizontal": 248,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "ControleOnde atuaRegras e retorno"
+      },
+      {
+        "target": "th",
+        "horizontal": 93,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Controle"
+      },
+      {
+        "target": "th",
+        "horizontal": 116,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Onde atua"
+      },
+      {
+        "target": "th",
+        "horizontal": 201,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Regras e retorno"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 55,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 6,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 293,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "293-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Caminho de entrada de um portal que separa camadas",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 342,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "div",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+      },
+      {
+        "target": "figure.aws-diagram",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Arquitetura didática\n        Aplicação web com EC2"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 50,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 15,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 294,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "294-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Qual rota a sub-rede usa?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      },
+      {
+        "summary": "O que muda com NAT regional ou IPv6?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 188,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 61,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 9,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 295,
+    "fundamento": "clf-c02/fundamentos/seguranca-de-redes",
+    "captura": "295-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como limitar o acesso entre camadas?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 186,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "tr",
+        "horizontal": 124,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "ControleOnde atuaRegras e retorno"
+      },
+      {
+        "target": "th",
+        "horizontal": 46,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Controle"
+      },
+      {
+        "target": "th",
+        "horizontal": 58,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Onde atua"
+      },
+      {
+        "target": "th",
+        "horizontal": 101,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Regras e retorno"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 55,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 6,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 293,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "293-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "Caminho de entrada de um portal que separa camadas",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 342,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "div",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Uma nuvem privada virtual (VPC) pertence a uma Reg"
+      },
+      {
+        "target": "figure.aws-diagram",
+        "horizontal": 15,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Arquitetura didática\n        Aplicação web com EC2"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 50,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 15,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 294,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "294-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "Qual rota a sub-rede usa?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      },
+      {
+        "summary": "O que muda com NAT regional ou IPv6?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 188,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 61,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 9,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 295,
+    "fundamento": "clf-c02/fundamentos/seguranca-de-redes",
+    "captura": "295-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "Como limitar o acesso entre camadas?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 186,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [
+      {
+        "target": "tr",
+        "horizontal": 124,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "ControleOnde atuaRegras e retorno"
+      },
+      {
+        "target": "th",
+        "horizontal": 46,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Controle"
+      },
+      {
+        "target": "th",
+        "horizontal": 58,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Onde atua"
+      },
+      {
+        "target": "th",
+        "horizontal": 101,
+        "vertical": 0,
+        "css": "visible",
+        "sample": "Regras e retorno"
+      }
+    ],
+    "contrasteHTML": {
+      "measured": 55,
+      "unchecked": 0,
+      "minimum": 5.26,
+      "low": []
+    },
+    "iconesVerificados": 6,
+    "iconesComProblema": 0
+  }
+]

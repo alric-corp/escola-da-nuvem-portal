@@ -1,3 +1,4 @@
+import { vpcArchitecture, networkControls } from "../aws-network-visuals.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
@@ -275,6 +276,7 @@ function s3LifecycleExplorer() {
 }
 
 function visualExample(topic) {
+  if (topic.id === "vpc-e-rotas") return vpcArchitecture(topic.visual);
   const visual = topic.visual;
   const graph = foundationGraph(topic.id);
   const exhibit = graph ? diagramFigure(graph, `foundation-${topic.id}`) : conceptVisual(topic.id);
@@ -282,6 +284,7 @@ function visualExample(topic) {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
     const table = comparisonTable({ ...visual, rowIcons });
+    if (topic.id === "seguranca-de-redes") return networkControls(table);
     return topic.id === "classes-do-s3" ? s3Storage(topic, table) : exhibit + table;
   }
   return exhibit + `<figure class="aws-library-foundation-flow">
