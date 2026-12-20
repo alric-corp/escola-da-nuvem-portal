@@ -7,6 +7,7 @@ from decimal import Decimal
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
+from learning_adaptive import has_published_questions
 from learning_records import transition
 from learning_validation import LearningError, MAX_INTEGER, integer
 
@@ -85,6 +86,7 @@ class LearningStore:
             "canStart": (
                 control.get("enabled") is True and integer(control.get("generation"), 1)
                 and control.get("adaptiveStartEnabled") is True and generation is not None
+                and has_published_questions()
             ),
             "startGeneration": generation,
         }
