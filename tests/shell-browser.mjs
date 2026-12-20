@@ -731,6 +731,10 @@ test("S17 (UX-3): navegar dentro da Biblioteca (link e gaveta) e percorrer a fic
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     let spot = await titleSpot(page);
     assert.ok(spot.fixed && spot.active === "H1" && spot.whole, `${id} · EC2 pelo link: título focado em ${spot.top}–${spot.bottom} px, barra em ${spot.limit} px`);
+    // CI 50601312414: com o módulo do diagrama atrasado, o corpo da ficha seguia oculto ("Carregando ficha…") e o Tab ia
+    // direto ao seletor de Aparência no rodapé; o corpo aparecia em seguida acima dele e o empurrava para fora da janela.
+    // O percurso pelo Tab começa com o corpo da ficha já exibido.
+    await page.locator("main [data-aws-diagram-pending]").waitFor({ state: "detached" });
     // Tab pelo conteúdo da ficha: cada controle focado fica inteiro acima da barra, com contorno.
     const hidden = [];
     let seen = 0;
