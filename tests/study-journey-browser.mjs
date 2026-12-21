@@ -1450,6 +1450,10 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
 
   const peer = await context.newPage();
   await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
+  await peer.waitForFunction(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return learningSession(account)?.hasLoaded("attempt");
+  }, owner);
   const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
   await link.focus();
   await peer.evaluate(async (account) => {
