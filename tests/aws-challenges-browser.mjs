@@ -975,7 +975,7 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
     const practice = decisionScenarios[topicId];
     const where = `${topicId} (${how})`;
     await page.locator(`[data-decision="${practice.items.at(-1).id}"]`).waitFor();
-    assert.equal(await page.locator(".aws-library-page [data-challenge-hints]").count(), 1 + 2 * practice.items.length, where);
+    assert.equal(await page.locator(".aws-library-page [data-challenge-hints]").count(), 1 + 3 * practice.items.length, where);
     assert.equal(await page.locator(".aws-library-page [data-challenge-hints]:visible").count(), 0, where);
     assert.equal(await page.getByRole("button", { name: "Verificar resposta" }).count(), 0, where);
     assert.equal(await page.getByText("Ver um caso resolvido", { exact: true }).isVisible(), false, where);
