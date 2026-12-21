@@ -284,7 +284,7 @@ export const decisionScenarios = {
         answer: "sse-s3",
         hints: [
           "O cenário pede algum controle sobre a chave ou só proteção em repouso?",
-          "Se ninguém precisa controlar nem auditar a chave, mais controle sobre ela só acrescentaria configuração e custo que o cenário não pede.",
+          "Compare o que cada opção exige de configuração e custo para atender à proteção em repouso pedida.",
         ],
         explanation: "O SSE-S3 já é a criptografia padrão de todo objeto novo, sem custo adicional, e o S3 gerencia a chave.",
         others: {
@@ -299,7 +299,7 @@ export const decisionScenarios = {
         answer: "sse-kms",
         hints: [
           "Quem deve cifrar os relatórios: a aplicação ou o serviço de armazenamento?",
-          "Para decidir quem usa a chave e consultar cada uso, a chave precisa de uma política de acesso própria, e as chamadas de uso precisam ficar disponíveis para auditoria.",
+          "A chave precisa de uma política para definir quem a usa. A auditoria precisa do registro das chamadas.",
         ],
         explanation: "Com SSE-KMS e uma chave gerenciada pelo cliente, a política da chave define quem pode usá-la, e o CloudTrail registra cada uso. O S3 continua cifrando o objeto.",
         others: {

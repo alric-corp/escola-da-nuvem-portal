@@ -498,9 +498,9 @@ test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e du
   // de todo objeto novo, sem custo) nem atribui ao serviço de chaves o registro das chamadas, que é do CloudTrail.
   const hintOf = (id) => items.find((item) => item.id === id).hints[1];
   assert.doesNotMatch(hintOf("sem-exigencia-de-chave"), /padrão|todo objeto|já aplica|sem custo/);
-  assert.match(hintOf("sem-exigencia-de-chave"), /configuração e custo que o cenário não pede/);
+  assert.match(hintOf("sem-exigencia-de-chave"), /^Compare o que cada opção exige de configuração e custo/);
   assert.doesNotMatch(hintOf("auditar-uso-da-chave"), /serviço de chaves que regist|chaves registr/);
-  assert.match(hintOf("auditar-uso-da-chave"), /política de acesso própria.*disponíveis para auditoria/);
+  assert.match(hintOf("auditar-uso-da-chave"), /política para definir quem a usa\. A auditoria precisa do registro das chamadas\.$/);
   // Caso resolvido: decide por um serviço que não é opção da prática, então não antecipa nenhum cenário.
   assert.equal(example.summary, "Ver um caso resolvido");
   assert.deepEqual(example.steps.map(([title]) => title), ["Leia a condição", "Elimine a opção plausível", "Compare o que sobra", "Decida"]);
