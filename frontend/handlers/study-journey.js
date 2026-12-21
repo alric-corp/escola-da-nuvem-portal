@@ -3,6 +3,7 @@ import { sessionSubject } from "../auth.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
+import { flashcardsForTopics } from "../aws-flashcards.js";
 import { flashStoragePrefix } from "../aws-flashcards-storage.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
@@ -288,6 +289,12 @@ export function content() {
     attentionFocus = { id: "study-journey-next-action", queue: true };
   }
   current.examActive = current.traditionalExamActive || adaptiveExam;
+  if (attemptHistoryReady && !current.examActive) {
+    model.flashcardRecommendations = flashcardsForTopics(model.analytics, {
+      certificationId, ...flashcards, now, syncStatus: current.sync?.status(),
+      progress: current.sync || demo || localHistoryAvailable() ? flashcards.progress : null,
+    });
+  }
   if (adaptiveSubject() === current.owner) {
     current.adaptiveModel = { ownerId: current.owner, certification: model.certification, analytics: model.analytics };
     if (!adaptive.error) void load(adaptive);

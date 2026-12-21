@@ -1200,3 +1200,118 @@ test("N2 distingue histórico indisponível e omite a comparação durante um ex
   assert.equal(await longitudinalPanel(second.page).count(), 0);
   assert.equal(await nextAction.locator("a").count(), 1);
 });
+
+test("#120 mostra a união e abre a configuração relacionada sem começar uma sessão", async (t) => {
+  const now = Date.now();
+  const example = await attentionFixtures(now);
+  const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+  assert.ok(linked.length > 1);
+  const first = linked[0];
+  const records = { ...example.records, [`${flashStoragePrefix(learner.userId, "clf-c02")}.${flashCardKey(first)}`]: {
+    schema: 1, version: first.version, token: "fc10-local", ...nextFlashReview(null, "missed", now - 1_200_000),
+  } };
+  const { page, requested } = await open(t, { records, width: 320, height: 900, zoom: 2, scheme: "dark" });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  const summary = region.locator("[data-study-attention-flashcards='ready']");
+  await summary.getByText(new RegExp(`${linked.length} Flashcards distintos`)).waitFor();
+  assert.match(await summary.innerText(), new RegExp(`${linked.length - 1} novos · 1 revisão disponível`));
+  assert.ok(!requested.some((url) => url.endsWith("/deck.json")), "a Jornada usa apenas o índice leve");
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  assert.ok(await fits(page));
+  const more = region.locator("#study-journey-attention-more > summary");
+  await more.press("Enter");
+  const keys = await region.locator("[data-study-attention-topic]").evaluateAll((rows) => rows.map((row) => row.dataset.studyAttentionTopic));
+  assert.deepEqual(keys, example.attention.map(({ key }) => key).sort());
+  const key = keys.find((id) => first.refs.includes(id));
+  const row = region.locator(`[data-study-attention-topic="${key}"]`);
+  assert.match(await row.locator("[data-study-attention-flashcard-counts]").innerText(), /1 revisão disponível/);
+  await row.getByRole("link", { name: /^Flashcards de / }).press("Enter");
+  await page.getByRole("heading", { name: "Cartões relacionados" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), `clf-c02/flashcards/relacionados/${key}`);
+  assert.equal(await page.locator("[data-flashcard-question]").count(), 0);
+  await page.getByRole("button", { name: /Começar revisão/ }).waitFor();
+});
+
+test("#120 conserva a agenda confirmada, distingue falha de zero e troca a projeção com a conta", { timeout: 90_000 }, async (t) => {
+  const fixture = await learningFixture(t);
+  const owner = "fc10-primeira-conta", other = "fc10-segunda-conta";
+  const now = Date.now();
+  const { records, attention } = await attentionFixtures(now, { topics: 2 });
+  const history = Object.values(records).flatMap((model) => model.history);
+  for (const account of [owner, other]) {
+    for (const attempt of history) {
+      const { status } = await fixture.api(account, null, {
+        kind: "attempt", id: attempt.id, action: "import", operationId: crypto.randomUUID(),
+        expectedVersion: 0, data: importPracticeData(attempt),
+      });
+      assert.equal(status, 200);
+    }
+  }
+  const linked = cards.filter(({ refs }) => attention.some(({ key }) => refs.includes(key)));
+  assert.ok(linked.length > 1);
+  const [due, pending] = linked;
+  assert.equal((await fixture.api(owner, null, {
+    kind: "flashcard", id: flashCardKey(due), action: "import", operationId: crypto.randomUUID(),
+    expectedVersion: 0, data: nextFlashReview(null, "missed", now - 1_200_000),
+  })).status, 200);
+  const context = await fixture.context(owner);
+  const page = await context.newPage();
+  const agendaRead = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "flashcard" && !url.searchParams.has("id");
+  const held = Promise.withResolvers();
+  t.after(held.resolve);
+  let failing = true;
+  await page.route(agendaRead, async (route) => {
+    await held.promise;
+    return failing ? route.fulfill({ status: 503, json: { error: "agenda_indisponivel" } }) : route.continue();
+  });
+  const address = fixture.origin + "/?jornada=clf-c02";
+  await page.goto(address);
+  const region = attentionRegion(page);
+  const summary = region.locator("[data-study-attention-flashcards]");
+  await summary.getByText(/Carregando a agenda dos cartões/).waitFor();
+  assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+  held.resolve();
+  await summary.getByText(/A agenda dos cartões está indisponível/).waitFor();
+  assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+  failing = false;
+  await page.reload();
+  const waitForOne = () => summary.getByText(new RegExp(`${linked.length - 1} novos · 1 revisão disponível`)).waitFor();
+  await waitForOne();
+  await context.setOffline(true);
+  try {
+    const result = await page.evaluate(async ({ account, card, now }) => {
+      const { learningSession } = await import("/learning-sync.js");
+      const { createFlashStorage } = await import("/aws-flashcards-storage.js");
+      const store = createFlashStorage({ ownerId: account, certificationId: "clf-c02",
+        local: localStorage, session: sessionStorage, locks: navigator.locks, sync: learningSession(account) });
+      return (await store.rate(card, store.review(card), "missed", "fc10-pending", () => now)).status;
+    }, { account: owner, card: pending, now });
+    assert.equal(result, "pending");
+    assert.equal((await fixture.api(owner, { kind: "flashcard", id: flashCardKey(pending) })).status, 404);
+    await waitForOne();
+  } finally {
+    await context.setOffline(false);
+  }
+  const confirmed = `${linked.length - 2} ${linked.length === 3 ? "novo" : "novos"} · 1 revisão disponível`;
+  await summary.getByText(new RegExp(confirmed)).waitFor();
+  const tab = await context.newPage();
+  await tab.goto(fixture.origin + "/config.json");
+  const switchAccount = async (account) => {
+    const changed = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/me" && reply.status() === 200);
+    await tab.evaluate((accessToken) => localStorage.setItem("avanca.session",
+      JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 })), token(account));
+    assert.equal((await (await changed).json()).userId, account);
+  };
+  await switchAccount(other);
+  await summary.getByText(new RegExp(`${linked.length} novos · 0 revisões disponíveis`)).waitFor();
+  await switchAccount(owner);
+  await summary.getByText(new RegExp(confirmed)).waitFor();
+
+  await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  await page.reload();
+  await plan(page).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.equal(await summary.count(), 0);
+  assert.equal(await region.getByRole("link", { name: /^Flashcards de / }).count(), 0);
+});
