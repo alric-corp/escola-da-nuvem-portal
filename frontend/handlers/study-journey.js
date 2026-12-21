@@ -546,6 +546,7 @@ export function syncChanged() {
 
 export function readingStatusChanged() {
   if (!active() && state.view !== "aws-library") return;
+  refreshFlashcardSummary();
   const current = context();
   if (!current?.sync) return;
   const status = current.sync.status();

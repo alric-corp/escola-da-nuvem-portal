@@ -1407,19 +1407,50 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   const link = recommendations.getByRole("link", { name: target.title, exact: true });
   await link.waitFor();
 
+  const title = page.locator("#flashcard-session-summary");
+  const home = page.getByRole("button", { name: "Voltar aos Flashcards" });
+  const agenda = page.getByRole("region", { name: "Próximos 14 dias" });
+  const waitingForStatus = (status) => page.waitForFunction(async ({ account, status }) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return learningSession(account)?.status() === status;
+  }, { account: owner, status });
+  const wake = () => page.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await waitingForStatus("synced");
+  await link.waitFor();
+  const keep = await agenda.elementHandle();
+  // Apenas o refresh retorna 503, sem nenhum tipo alterado. A recuperação repõe a sugestão no mesmo DOM.
+  const refreshPattern = (url) => attemptList(url);
+  await page.route(refreshPattern, (route) => route.fulfill({ status: 503, json: { error: "historico_indisponivel" } }));
+  await link.focus();
+  await wake();
+  await waitingForStatus("unavailable");
+  await recommendations.waitFor({ state: "detached" });
+  assert.equal(await title.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await keep.evaluate((node) => node.isConnected), true, "a notificação de status não recria a agenda");
+  await page.unroute(refreshPattern);
+  await home.focus();
+  await wake();
+  await waitingForStatus("synced");
+  await link.waitFor();
+  assert.equal(await home.evaluate((node) => node === document.activeElement), true);
+  // O app já redesenha a agenda quando o backend volta a confirmar flashcards ou journey.
+  // O reinício da guarda de exame abaixo usa o nó resultante dessas leituras.
+  const afterRecovery = await agenda.elementHandle();
+
   const peer = await context.newPage();
   await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
   const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
-  const agenda = page.getByRole("region", { name: "Próximos 14 dias" });
-  const keep = await agenda.elementHandle();
   await link.focus();
   await peer.evaluate(async (account) => {
     const { learningSession } = await import("/learning-sync.js");
     learningSession(account).wake({ force: true });
   }, owner);
   await recommendations.waitFor({ state: "detached" });
-  assert.equal(await keep.evaluate((node) => node.isConnected), true, "a atualização só toca as recomendações");
-  assert.equal(await page.locator("#flashcard-session-summary").evaluate((node) => node === document.activeElement), true);
+  assert.equal(await afterRecovery.evaluate((node) => node.isConnected), true, "a atualização de exame só toca as recomendações");
+  assert.equal(await title.evaluate((node) => node === document.activeElement), true);
   const live = (await fixture.api(owner, { kind: "attempt", id: active.id })).body.record;
   assert.equal(live.data.status, "active");
   assert.equal((await fixture.api(owner, null, {
