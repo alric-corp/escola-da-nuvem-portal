@@ -1379,8 +1379,10 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
       data: importPracticeData(attempt),
     })).status, 200);
   }
-  const context = await fixture.context(owner);
+  const context = await fixture.context(owner, {}, { viewport: { width: 320, height: 844 }, colorScheme: "dark", hasTouch: true });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
   const confirmHistory = Promise.withResolvers(), historyRequested = Promise.withResolvers();
   t.after(confirmHistory.resolve);
   const attemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
@@ -1402,6 +1404,8 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   await historyRequested.promise;
   const recommendations = page.getByRole("region", { name: "Temas para reforçar" });
   await openSummary();
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   assert.equal(await recommendations.count(), 0);
   confirmHistory.resolve();
   const link = recommendations.getByRole("link", { name: target.title, exact: true });
@@ -1410,6 +1414,12 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   const title = page.locator("#flashcard-session-summary");
   const home = page.getByRole("button", { name: "Voltar aos Flashcards" });
   const agenda = page.getByRole("region", { name: "Próximos 14 dias" });
+  const visibleFocus = (locator) => locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const center = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    return element === document.activeElement && element.matches(":focus-visible") &&
+      box.top >= 0 && box.bottom <= innerHeight && element.contains(center);
+  });
   const waitingForStatus = (status) => page.waitForFunction(async ({ account, status }) => {
     const { learningSession } = await import("/learning-sync.js");
     return learningSession(account)?.status() === status;
@@ -1433,17 +1443,23 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   await refreshing.promise;
   const keep = await agenda.elementHandle();
   await link.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await visibleFocus(link), true);
   failRefresh.resolve();
   await waitingForStatus("unavailable");
   await recommendations.waitFor({ state: "detached" });
   assert.equal(await title.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await visibleFocus(title), true);
   assert.equal(await keep.evaluate((node) => node.isConnected), true, "a notificação de status não recria a agenda");
   await page.unroute(refreshPattern);
-  await home.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await visibleFocus(home), true);
   await wake();
   await waitingForStatus("synced");
   await link.waitFor();
   assert.equal(await home.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await visibleFocus(home), true);
   // O app já redesenha a agenda quando o backend volta a confirmar flashcards ou journey.
   // O reinício da guarda de exame abaixo usa o nó resultante dessas leituras.
   const afterRecovery = await agenda.elementHandle();
@@ -1454,8 +1470,8 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
     const { learningSession } = await import("/learning-sync.js");
     return learningSession(account)?.hasLoaded("attempt");
   }, owner);
-  const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
   await link.focus();
+  const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
   await peer.evaluate(async (account) => {
     const { learningSession } = await import("/learning-sync.js");
     learningSession(account).wake({ force: true });

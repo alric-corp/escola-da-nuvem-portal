@@ -298,12 +298,23 @@ function refreshFlashcardSummary() {
       }
     }
   }
-  const focused = slot.contains(document.activeElement) && document.activeElement;
+  const activeElement = document.activeElement;
+  const focused = slot.contains(activeElement) && activeElement;
+  const adjacentControl = !focused && html && activeElement?.closest(".flash-session") === slot.parentElement
+    ? activeElement : null;
+  const isVisible = (element) => {
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+    return bounds.top >= 0 && bounds.bottom <= innerHeight && element.contains(hit);
+  };
+  const keepVisible = adjacentControl && isVisible(adjacentControl);
   flashcardSummary.html = html;
   slot.innerHTML = html;
   if (focused) {
     const replacement = [...slot.querySelectorAll("a")].find((link) => link.href === focused.href);
     (replacement || $("#flashcard-session-summary"))?.focus();
+  } else if (keepVisible && document.activeElement === adjacentControl && !isVisible(adjacentControl)) {
+    adjacentControl.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
   }
 }
 
