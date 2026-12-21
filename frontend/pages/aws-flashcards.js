@@ -1,6 +1,6 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import {
-  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStats, flashcardModes, flashcardTypes,
+  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStateBreakdown, flashStats, flashcardModes, flashcardTypes,
   flashReentryLimit, flashSessionPlan, flashSessionSchema, matchingFlashcards, minute, recallLabels, recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
@@ -172,12 +172,50 @@ function upcoming(ui, agenda, schedule) {
 const disclosure = (name) =>
   `data-flashcard-disclosure="${name}"${globalThis.document?.querySelector(`details[data-flashcard-disclosure="${name}"]`)?.open ? " open" : ""}`;
 
+// #119 · Uma agenda confirmada ainda não lida não tem estado nenhum: nem zero. Uma primeira leitura que falhou ou ficou
+// sem conexão não continua parecendo carregamento. Mesmo critério da previsão, logo abaixo.
+const agendaUnread = (ui) => ["offline", "unavailable"].includes(ui.sync?.status())
+  ? "A agenda confirmada está indisponível agora. Os números aparecem quando ela for carregada."
+  : "Carregando a agenda confirmada…";
+
+// #119 · Atrasados são parte dos disponíveis (venceram antes da meia-noite local de hoje): nunca uma parcela a somar.
+function overdueText(due, overdue) {
+  if (!overdue) return "";
+  if (due === 1) return "Esse cartão está atrasado: a revisão venceu antes de hoje.";
+  const late = overdue === due ? `todos os ${due} estão atrasados` : `${overdue} ${overdue === 1 ? "está atrasado" : "estão atrasados"}`;
+  return `Dos ${due} disponíveis, ${late}: a revisão venceu antes de hoje.`;
+}
+// O número fica na mesma linha da palavra que ele conta, também a 320 px com texto a 200%.
+const count = (n, one, many) => plural(n, one, many).replace(" ", "\u00a0");
+const stateLine = ({ newCards, due, overdue, scheduled }) => [
+  count(newCards, "novo", "novos"),
+  `${count(due, "disponível", "disponíveis")}${!overdue ? "" : overdue === due ? (due === 1 ? ", atrasado" : ", todos atrasados") : `, dos quais ${count(overdue, "atrasado", "atrasados")}`}`,
+  count(scheduled, "agendado", "agendados"),
+].join(" · ");
+
 // Progresso geral, recolhido: os números continuam disponíveis sem competir com a ação principal.
-function metrics(available, stats) {
+// #119 · Estados da agenda de revisão por domínio do exame (o campo do próprio cartão, nunca inferido do assunto). Com
+// sincronização, só a agenda confirmada; pendências e conflitos entram depois de confirmados. Novos, disponíveis e
+// agendados somam os cartões do baralho; práticas e reapresentações não mudam a agenda e não aparecem aqui.
+function metrics(ui, available, stats, agenda) {
+  const unread = agenda?.loading;
+  const { total, domains: byDomain } = unread ? {} :
+    flashStateBreakdown(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock, domains);
+  const items = [["Cartões no baralho", available.length],
+    ...(unread ? [] : [["Novos", total.newCards], ["Revisões pendentes", total.due], ["Agendados", total.scheduled]]),
+    ["Revisados hoje", stats.today]];
+  const late = unread ? "" : overdueText(total.due, total.overdue);
   return `<details class="flashcards-metrics" ${disclosure("metrics")}>
     <summary id="flashcard-metrics-toggle">Progresso no baralho</summary>
-    <dl>${[["Cartões disponíveis", available.length], ["Novos", stats.newCards], ["Revisões pendentes", stats.due], ["Revisados hoje", stats.today]]
-      .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    <p data-flashcard-states-note>Estados da agenda de revisão de cada cartão: não medem o quanto você sabe do conteúdo. ${
+      agenda ? "Fonte: agenda confirmada." : "Fonte: agenda neste navegador."}</p>
+    ${unread ? `<p role="status" data-flashcard-states-unread>${e(agendaUnread(ui))}</p>` : ""}
+    <dl>${items.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    ${unread ? "" : `<p data-flashcard-states-due>Revisões pendentes são os cartões disponíveis para revisar agora.${late ? ` ${e(late)}` : ""}</p>
+    ${agenda && (agenda.pending || agenda.conflicts) ? "<p data-flashcard-states-pending>Avaliações pendentes ou em conflito entram nestes números depois de confirmadas.</p>" : ""}
+    <h3 id="flashcard-domains-title">Por domínio</h3>
+    <ul class="flashcards-metrics-domains" aria-labelledby="flashcard-domains-title">${byDomain.map((domain) =>
+      `<li data-flashcard-domain="${e(domain.id)}"><span>${e(domain.name)}</span> <span>${e(stateLine(domain))}</span></li>`).join("")}</ul>`}
   </details>`;
 }
 
@@ -306,7 +344,7 @@ function home(certification, ui, getMissedQuestions) {
       <ul role="list">${Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length)).map(([mode, [name]]) =>
         `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("")}</ul>
     </details>
-    ${metrics(available, stats)}
+    ${metrics(ui, available, stats, agenda)}
     ${storageNotice(ui)}`;
 }
 
@@ -471,7 +509,10 @@ function forecast(ui, agendaShown) {
   if (agenda?.loading) return wrap(`<p role="status">${["offline", "unavailable"].includes(ui.sync?.status())
     ? "A agenda confirmada está indisponível agora. A previsão aparece quando ela for carregada."
     : "Carregando a agenda confirmada…"}</p>`);
-  const plan = flashForecast(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock);
+  const progress = agenda ? agenda.progress : ui.store.progress(available);
+  const plan = flashForecast(available, progress, ui.clock);
+  // #119 · Os atrasados ficam dentro de "Disponíveis agora", numa frase à parte: a linha do dia não muda e nada soma duas vezes.
+  const late = overdueText(plan.due, flashStateBreakdown(available, progress, ui.clock, []).total.overdue);
   // A indisponibilidade com a agenda já carregada fica só no painel de sincronização: o fim dela não notifica os
   // Flashcards, e um aviso aqui ficaria velho depois da recuperação.
   const note = agenda && (agenda.pending || agenda.conflicts)
@@ -489,6 +530,7 @@ function forecast(ui, agendaShown) {
   const source = agendaShown ? "" : ` Fonte: ${agenda ? "agenda confirmada" : "agenda neste navegador"}, no horário deste dispositivo.`;
   return wrap(`${plan.scheduled ? `
     <ul class="flashcards-forecast-days" aria-label="Revisões por dia">${rows}</ul>
+    ${late ? `<p data-flashcard-forecast-overdue>${e(late)}</p>` : ""}
     ${empty ? `<p class="flashcards-forecast-empty" data-flashcard-forecast-empty>${rest}</p>` : ""}
     <p data-flashcard-forecast-note>É uma previsão: novas avaliações mudam as datas.${source}</p>`
     : "<p>Ainda não há revisões agendadas.</p>"}
