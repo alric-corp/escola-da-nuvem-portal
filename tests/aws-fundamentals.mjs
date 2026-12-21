@@ -214,7 +214,9 @@ const { freshPractice, startPractice } = await import("../frontend/practice.js")
 const { fundamentalsPage, checkDecision } = fundamentalsModule;
 const messagingId = "integracao-e-eventos";
 const messaging = decisionScenarios[messagingId];
-const hintedIds = [messagingId, "criptografia"];
+const cryptoId = "criptografia";
+const crypto = decisionScenarios[cryptoId];
+const hintedIds = [messagingId, cryptoId];
 const noFilters = { query: "", domain: "" };
 const practiceHtml = (page) => page.slice(page.indexOf('aria-labelledby="aws-library-foundation-practice"'),
   page.indexOf('aria-labelledby="aws-library-foundation-how"'));
@@ -468,10 +470,7 @@ test("#237: só as pistas de mensagens e de criptografia dependem do valor da gu
   assert.equal(cryptoHidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), cryptoVisible);
 });
 
-const cryptoId = "criptografia";
-const crypto = decisionScenarios[cryptoId];
-
-test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e duas pistas por cenário, sem nomear opção nem serviço", () => {
+test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e duas pistas por cenário, sem nomear opção nem serviço", async () => {
   const { labels, items, example } = crypto;
   // A prática anterior fica igual: mesmos cenários, opções, respostas e retornos; o título continua "Pratique a escolha".
   assert.equal(crypto.title, "Pratique a escolha");
@@ -479,7 +478,11 @@ test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e du
     ["sem-exigencia-de-chave", "sse-s3"], ["auditar-uso-da-chave", "sse-kms"], ["ilegivel-para-a-aws", "client-side"],
     ["trafego-sem-tls", "tls"], ["norma-de-camadas", "dsse-kms"], ["chave-fora-da-aws", "sse-c"],
   ]);
-  const names = /SSE|KMS|DSSE|TLS|HTTPS|Secrets Manager|Certificate Manager|ACM|CloudHSM|lado do cliente|Client-Side/;
+  // Situações, opções (e a ordem delas), respostas e retornos iguais aos da main cfd2f31c: só as pistas são novas.
+  const { createHash } = await import("node:crypto");
+  assert.equal(createHash("sha256").update(JSON.stringify(items.map(({ hints, ...rest }) => rest))).digest("hex"),
+    "365781fc3734550d3cd946895c0c5d411861e6cb965dbb4322c891040d02df68");
+  const names = /SSE|KMS|DSSE|TLS|HTTPS|S3|CloudTrail|Secrets Manager|Certificate Manager|ACM|CloudHSM|lado do cliente|Client-Side/;
   for (const { id, hints } of items) {
     assert.equal(hints.length, 2, id);
     for (const hint of hints) {
@@ -491,6 +494,13 @@ test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e du
     assert.match(hints[0], /\?$/, id);
     assert.doesNotMatch(hints[1], /\?$/, id);
   }
+  // Parecer da Codex OP 5 (#237/7904133968): a pista não repete a propriedade que define a resposta (criptografia padrão
+  // de todo objeto novo, sem custo) nem atribui ao serviço de chaves o registro das chamadas, que é do CloudTrail.
+  const hintOf = (id) => items.find((item) => item.id === id).hints[1];
+  assert.doesNotMatch(hintOf("sem-exigencia-de-chave"), /padrão|todo objeto|já aplica|sem custo/);
+  assert.match(hintOf("sem-exigencia-de-chave"), /configuração e custo que o cenário não pede/);
+  assert.doesNotMatch(hintOf("auditar-uso-da-chave"), /serviço de chaves que regist|chaves registr/);
+  assert.match(hintOf("auditar-uso-da-chave"), /política de acesso própria.*disponíveis para auditoria/);
   // Caso resolvido: decide por um serviço que não é opção da prática, então não antecipa nenhum cenário.
   assert.equal(example.summary, "Ver um caso resolvido");
   assert.deepEqual(example.steps.map(([title]) => title), ["Leia a condição", "Elimine a opção plausível", "Compare o que sobra", "Decida"]);
