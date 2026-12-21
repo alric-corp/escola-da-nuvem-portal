@@ -614,12 +614,14 @@ function tutorialPanel(ui) {
     <div class="flashcards-actions">${button("tutorial-reveal", "Revelar resposta")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
   else if (step === 2) body = `<p>Compare a ideia central, não as palavras exatas.</p>${card}
     <div class="flashcards-actions">${button("tutorial-rate-step", "Continuar")}${button("tutorial-exit", "Sair do tutorial")}</div>`;
-  else body = `<p>Escolha o quanto você lembrou. Cada botão mostra o prazo de um cartão novo, calculado pela mesma regra da sessão.</p>${card}
+  else body = `<p>Pense no que você lembrou antes de revelar e escolha o botão que descreve isso. Cada botão também mostra o prazo de um cartão novo, calculado pela mesma regra da sessão.</p>${card}
     <fieldset class="flashcards-tutorial-choices"><legend>Como foi lembrar?</legend><div>
       ${Object.entries(recallLabels).map(([id, label]) => {
         const delay = duration(flashReviewDelay(flashReviewStage(null, id), id));
+        // Como na sessão: o nome é o rótulo, e o critério (recallGuidance) e o prazo ficam visíveis e na descrição.
         return `<button type="button" class="button secondary flashcards-tutorial-choice" data-flashcard-action="tutorial-rate" data-value="${id}"
-          aria-pressed="${rating === id}" aria-describedby="flashcard-tutorial-delay-${id}"><span>${e(label)}</span>
+          aria-pressed="${rating === id}" aria-label="${e(label)}" aria-describedby="flashcard-tutorial-guidance-${id} flashcard-tutorial-delay-${id}">
+          <span>${e(label)}</span><span id="flashcard-tutorial-guidance-${id}" class="flashcard-rating-guidance">${e(recallGuidance[id])}</span>
           <small id="flashcard-tutorial-delay-${id}">Em ${e(delay)}</small></button>`;
       }).join("")}</div></fieldset>
     <p>Na sessão, a revisão programada atualiza a agenda. A prática, de um cartão ainda não vencido, não atualiza. O prazo é uma orientação de estudo, não uma promessa de retenção.</p>
