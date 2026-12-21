@@ -1365,6 +1365,18 @@ test("#120 conserva a agenda confirmada, distingue falha de zero e troca a proje
   assert.equal(await region.getByRole("link", { name: /^Flashcards de / }).count(), 0);
 });
 
+async function waitForSummarySync(page, account, status) {
+  const session = await page.evaluateHandle(async () => (await import("/learning-sync.js")).learningSession);
+  try {
+    await page.waitForFunction(({ session, account, status }) => {
+      const current = session(account);
+      return current?.hasLoaded("attempt") && (!status || current.status() === status);
+    }, { session, account, status });
+  } finally {
+    await session.dispose();
+  }
+}
+
 test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba abre exame e isola resposta atrasada", { timeout: 90_000 }, async (t) => {
   const fixture = await learningFixture(t);
   const owner = "fc10-resumo-primeira", other = "fc10-resumo-segunda";
@@ -1420,10 +1432,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
     return element === document.activeElement && element.matches(":focus-visible") &&
       box.top >= 0 && box.bottom <= innerHeight && element.contains(center);
   });
-  const waitingForStatus = (status) => page.waitForFunction(async ({ account, status }) => {
-    const { learningSession } = await import("/learning-sync.js");
-    return learningSession(account)?.status() === status;
-  }, { account: owner, status });
+  const waitingForStatus = (status) => waitForSummarySync(page, owner, status);
   const wake = () => page.evaluate(async (account) => {
     const { learningSession } = await import("/learning-sync.js");
     learningSession(account).wake({ force: true });
@@ -1466,10 +1475,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
 
   const peer = await context.newPage();
   await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
-  await peer.waitForFunction(async (account) => {
-    const { learningSession } = await import("/learning-sync.js");
-    return learningSession(account)?.hasLoaded("attempt");
-  }, owner);
+  await waitForSummarySync(peer, owner);
   await link.focus();
   const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
   await peer.evaluate(async (account) => {
@@ -1513,10 +1519,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   late.resolve();
   await settled.promise;
   await openSummary();
-  await page.waitForFunction(async (account) => {
-    const { learningSession } = await import("/learning-sync.js");
-    return learningSession(account)?.hasLoaded("attempt");
-  }, other);
+  await waitForSummarySync(page, other);
   assert.equal(await recommendations.count(), 0);
   assert.ok((await fixture.control()).requests.every(({ kind }) => !kind?.startsWith("adaptive-")));
 });
@@ -1578,11 +1581,7 @@ test("#120 resumo: a atualização da agenda preserva um clique iniciado sobre o
     const region = page.getByRole("region", { name: "Temas para reforçar" });
     const link = region.getByRole("link", { name: target.title, exact: true });
     await link.waitFor();
-    await page.waitForFunction(async (account) => {
-      const { learningSession } = await import("/learning-sync.js");
-      const sync = learningSession(account);
-      return sync?.hasLoaded("flashcard") && sync.status() === "synced";
-    }, account);
+    await waitForSummarySync(page, account, "synced");
     const scheduled = (await fixture.api(account, { kind: "flashcard" })).body.items;
     const extra = related.find((card) => !scheduled.some(({ id }) => id === flashCardKey(card)));
     assert.ok(extra);
