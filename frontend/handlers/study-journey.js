@@ -292,7 +292,7 @@ export function content() {
   if (attemptHistoryReady && !current.examActive) {
     model.flashcardRecommendations = flashcardsForTopics(model.analytics, {
       certificationId, ...flashcards, now, syncStatus: current.sync?.status(),
-      progress: current.sync || demo || localHistoryAvailable() ? flashcards.progress : null,
+      progress: flashcards.localAgendaAvailable || demo ? flashcards.progress : null,
     });
   }
   if (adaptiveSubject() === current.owner) {

@@ -1233,6 +1233,55 @@ test("#120 mostra a união e abre a configuração relacionada sem começar uma 
   await page.getByRole("button", { name: /Começar revisão/ }).waitFor();
 });
 
+test("#120 distingue agenda local legível e vazia de agenda desconhecida", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+  const { page } = await open(t, { records: example.records });
+  await page.goto(journey());
+  const summary = attentionRegion(page).locator("[data-study-attention-flashcards='ready']");
+  await summary.getByText(new RegExp(`${linked.length} novos · 0 revisões disponíveis`)).waitFor();
+});
+
+for (const failure of ["sem Web Locks", "falha ao ler a chave do cartão"]) {
+  test(`#120 a agenda local fica desconhecida: ${failure}`, async (t) => {
+    const now = Date.now();
+    const example = await attentionFixtures(now);
+    const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+    assert.ok(linked.length > 1);
+    const first = linked[0];
+    const key = `${flashStoragePrefix(learner.userId, "clf-c02")}.${flashCardKey(first)}`;
+    const records = { ...example.records, [key]: {
+      schema: 1, version: first.version, token: "fc10-unreadable", ...nextFlashReview(null, "missed", now - 1_200_000),
+    } };
+    const { page } = await open(t, { records });
+    await page.addInitScript(({ failure, key }) => {
+      if (failure === "sem Web Locks") {
+        Object.defineProperty(navigator, "locks", { value: undefined });
+      } else {
+        const getItem = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (name) {
+          if (this === localStorage && name === key) throw new DOMException("Leitura indisponível em QA", "SecurityError");
+          return getItem.call(this, name);
+        };
+      }
+    }, { failure, key });
+    await page.goto(journey());
+    const region = attentionRegion(page);
+    const summary = region.locator("[data-study-attention-flashcards]");
+    await summary.waitFor();
+    assert.equal(await summary.getAttribute("data-study-attention-flashcards"), "unavailable");
+    assert.match(await summary.innerText(), new RegExp(`${linked.length} Flashcards distintos`));
+    assert.match(await summary.innerText(), /agenda dos cartões está indisponível/);
+    assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+    assert.equal(await page.evaluate((key) => Object.keys(localStorage).includes(key), key), true);
+    await region.getByRole("link", { name: /^Flashcards de / }).first().click();
+    await page.getByRole("heading", { name: "Cartões relacionados" }).waitFor();
+    await page.goBack();
+    await summary.waitFor();
+    assert.equal(await summary.getAttribute("data-study-attention-flashcards"), "unavailable");
+  });
+}
+
 test("#120 conserva a agenda confirmada, distingue falha de zero e troca a projeção com a conta", { timeout: 90_000 }, async (t) => {
   const fixture = await learningFixture(t);
   const owner = "fc10-primeira-conta", other = "fc10-segunda-conta";

@@ -920,9 +920,11 @@ export function studyFlashcardSnapshot(me, certificationId) {
   if (current?.owner !== (me.userId || me.email) || current.certificationId !== certificationId ||
       current.sync !== learningSession(me.userId)) return null;
   const available = cards.filter((card) => card.certification === certificationId);
+  const progress = current.store.progress(available);
   return {
     cards: available,
-    progress: current.store.progress(available),
+    progress,
+    localAgendaAvailable: !current.store.warning().progress,
     agenda: current.store.confirmedAgenda(available),
     session: current.session,
   };
