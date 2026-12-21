@@ -563,7 +563,7 @@ function summaryRecommendations(ui, sessionSummary, analytics, now) {
   return `<section class="flashcards-agenda" aria-labelledby="flashcard-summary-topics-title">
     <h2 id="flashcard-summary-topics-title">Temas para reforçar</h2>
     <p>Com base nas questões dos últimos ${e(plural(analytics.period.days, "dia", "dias"))}, em todas as modalidades e dificuldades.</p>
-    <p>${e(plural(total.cards, "Flashcard distinto", "Flashcards distintos"))}. ${e(schedule)}</p>
+    <p data-flashcard-summary-count>${e(plural(total.cards, "Flashcard distinto", "Flashcards distintos"))}. ${e(schedule)}</p>
     <ul>${topics.filter(({ key }) => projection.topics.get(key)?.cards).map(({ key, title }) => {
       const path = flashcardRoute(ui.certificationId, [key]);
       // O roteador mantém o resumo se só receber de novo a rota corrente.

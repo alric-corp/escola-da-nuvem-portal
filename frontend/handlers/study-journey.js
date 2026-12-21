@@ -282,6 +282,22 @@ function refreshFlashcardSummary() {
   }
   const html = renderFlashcardSummary(flashcardSummary);
   if (html === flashcardSummary.html) return;
+  // Uma atualização da contagem não deve interromper a ativação de um link.
+  const count = slot.querySelector("[data-flashcard-summary-count]");
+  if (count && html) {
+    const next = document.createElement("template");
+    next.innerHTML = html;
+    const nextCount = next.content.querySelector("[data-flashcard-summary-count]");
+    if (nextCount) {
+      const text = nextCount.textContent;
+      nextCount.textContent = count.textContent;
+      if (next.innerHTML === slot.innerHTML) {
+        count.textContent = text;
+        flashcardSummary.html = html;
+        return;
+      }
+    }
+  }
   const focused = slot.contains(document.activeElement) && document.activeElement;
   flashcardSummary.html = html;
   slot.innerHTML = html;

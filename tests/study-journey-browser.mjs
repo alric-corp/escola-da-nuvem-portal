@@ -1471,6 +1471,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   await link.waitFor();
 
   await page.unroute(attemptList);
+
   const late = Promise.withResolvers(), requested = Promise.withResolvers(), settled = Promise.withResolvers();
   t.after(late.resolve);
   await page.route(attemptList, async (route) => {
@@ -1531,4 +1532,105 @@ test("#120 resumo: opt-in adaptativo sem estado conhecido oculta recomendações
   assert.equal(await page.getByRole("region", { name: "Temas para reforçar" }).count(), 0);
   assert.ok(!relevant.some((url) => url.searchParams.get("kind")?.startsWith("adaptive-") ||
     url.pathname.includes("adaptive-learning-v2") || url.pathname.endsWith("/learning-analytics.js")));
+});
+
+test("#120 resumo: a atualização da agenda preserva um clique iniciado sobre o tema", async (t) => {
+  const fixture = await learningFixture(t);
+  const account = "fc10-resumo-ponteiro";
+  const example = await attentionFixtures(Date.now(), { topics: 1 });
+  const [target] = example.attention;
+  const related = cards.filter(({ refs }) => refs.includes(target.key));
+  assert.ok(related.length > 1);
+  const entry = fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key;
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(account, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  for (const update of [false, true]) {
+    const { page } = await fixture.open(account, new URL(entry).search);
+    await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+    await page.getByRole("button", { name: "Revelar resposta" }).click();
+    await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+    await page.locator("[data-flashcard-question]").waitFor();
+    await page.getByRole("button", { name: "Encerrar sessão" }).click();
+    const region = page.getByRole("region", { name: "Temas para reforçar" });
+    const link = region.getByRole("link", { name: target.title, exact: true });
+    await link.waitFor();
+    await page.waitForFunction(async (account) => {
+      const { learningSession } = await import("/learning-sync.js");
+      const sync = learningSession(account);
+      return sync?.hasLoaded("flashcard") && sync.status() === "synced";
+    }, account);
+    const scheduled = (await fixture.api(account, { kind: "flashcard" })).body.items;
+    const extra = related.find((card) => !scheduled.some(({ id }) => id === flashCardKey(card)));
+    assert.ok(extra);
+    const newCount = region.getByText(/0 revisões disponíveis/);
+    await newCount.waitFor();
+    await link.scrollIntoViewIfNeeded();
+    const original = await link.elementHandle();
+    const box = await link.boundingBox();
+    assert.ok(box);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const href = await link.getAttribute("href");
+    const hrefAtPoint = () => page.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"), point);
+    assert.equal(await hrefAtPoint(), href);
+    // Captura o evento real sem navegar para poder conferir a quantidade e o destino no mesmo documento.
+    await original.evaluate((node) => {
+      const events = { presses: 0, destinations: [] };
+      window.summaryPointer = events;
+      node.parentElement.addEventListener("pointerdown", () => events.presses++);
+      document.addEventListener("click", (event) => {
+        const destination = event.target.closest("[data-flashcard-summary-recommendations] a");
+        if (!destination) return;
+        events.destinations.push(destination.getAttribute("href"));
+        event.preventDefault();
+      }, true);
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    try {
+      assert.equal(await page.evaluate(() => window.summaryPointer.presses), 1);
+      if (update) {
+        assert.equal((await fixture.api(account, null, {
+          kind: "flashcard", id: flashCardKey(extra), action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+          data: nextFlashReview(null, "missed", Date.now() - 1_200_000),
+        })).status, 200);
+        await page.evaluate(async (account) => {
+          const { learningSession } = await import("/learning-sync.js");
+          learningSession(account).wake({ force: true });
+        }, account);
+        await region.getByText(/1 revisão disponível/).waitFor({ timeout: 1050 });
+      }
+      assert.equal(await hrefAtPoint(), href);
+      assert.equal(await original.evaluate((node) => node.isConnected), true);
+    } finally {
+      await page.mouse.up();
+    }
+    assert.deepEqual(await page.evaluate(() => window.summaryPointer.destinations), [href]);
+    if (update) {
+      // Uma resposta correta posterior e confirmada às duas questões retira o tema do ranking.
+      const corrected = freshPractice(target.exam.id);
+      const questions = [target.first, target.second];
+      const completedAt = Date.now();
+      assert.ok(startPractice(corrected, { mode: "study", questionIds: questions.map(({ id }) => id),
+        shuffle: false }, completedAt - 1000));
+      for (const { id, correct } of questions) corrected.current.answers[id] = correct;
+      assert.ok(finishPractice(corrected, completedAt));
+      const [attempt] = corrected.history;
+      assert.equal((await fixture.api(account, null, {
+        kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+        data: importPracticeData(attempt),
+      })).status, 200);
+      await page.evaluate(async (account) => {
+        const { learningSession } = await import("/learning-sync.js");
+        learningSession(account).wake({ force: true });
+      }, account);
+      await link.waitFor({ state: "detached" });
+      assert.equal(await original.evaluate((node) => node.isConnected), false);
+    }
+    await page.close();
+  }
 });
