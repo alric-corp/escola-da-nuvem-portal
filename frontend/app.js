@@ -1937,10 +1937,22 @@ function challengeGuidanceVisible(certification) {
 function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(location.search))) {
   if (!state.me) return;
   const hide = (nodes, visible) => {
-    for (const node of nodes) {
-      const restoreFocus = !visible && node.contains(document.activeElement);
-      node.hidden = !visible;
-      if (!restoreFocus) continue;
+    // #309: o caso e as pistas acima da opção podem deslocá-la nos dois sentidos.
+    // Só acompanhe uma opção que estava à vista e só depois de ajustar todos os blocos.
+    const active = document.activeElement;
+    const blocks = [...nodes];
+    const hidden = !visible;
+    const node = hidden && blocks.find((block) => block.contains(active));
+    const inView = () => {
+      const { top, bottom } = active.getBoundingClientRect();
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+      return top >= 0 && bottom <= innerHeight - padding;
+    };
+    const keepOption = active?.matches(".aws-decisions input[type=radio]") &&
+      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
+    for (const block of blocks) block.hidden = hidden;
+    if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
+    if (node) {
       const validate = node.matches("[data-challenge-hints]")
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.

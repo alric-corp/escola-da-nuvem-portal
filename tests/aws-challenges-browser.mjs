@@ -1056,6 +1056,115 @@ for (const view of [{ width: 1440 }, { width: 390, height: 844, touch: true }, {
   });
 }
 
+// Com a sincronização ativa, a mudança de estado também altera o espaço acima da prática.
+// Exercitar a prova em outra aba para que a ancoragem automática da rolagem não mascare a regressão.
+for (const topicId of guidedTopics) {
+  for (const expanded of [false, true]) {
+    test(`#309: foco ao iniciar e encerrar o exame sincronizado, ${topicId}, caso ${expanded ? "aberto" : "fechado"}, 320px a 200%`, async (t) => {
+      const { learningFixture } = await import("./fixtures/learning-browser.mjs");
+      const fixture = await learningFixture(t);
+      const ctx = await fixture.context("pratica-guiada", {}, { viewport: { width: 320, height: 844 }, colorScheme: "dark" });
+      ctx.setDefaultTimeout(10000);
+      const page = await ctx.newPage();
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send("Page.enable");
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      const synced = (tab) => tab.locator("#learning-sync-status").getByText("Sincronizado", { exact: true }).waitFor();
+      await page.goto(fixture.origin + `/?biblioteca=clf-c02/fundamentos/${topicId}#aws-library-foundation-practice`);
+      await synced(page);
+      const example = page.getByText("Ver um caso resolvido", { exact: true });
+      await example.waitFor();
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), "32px");
+      if (expanded) {
+        await tabTo(page, example);
+        await page.keyboard.press("Enter");
+      }
+      assert.equal(await example.evaluate((summary) => summary.parentElement.open), expanded);
+      const checkAnswer = expanded && topicId === "criptografia";
+      const scenarios = page.locator(".aws-decision");
+      const scenario = checkAnswer ? scenarios.first() : scenarios.last();
+      const radio = scenario.getByRole("radio").first();
+      await tabTo(page, radio);
+      await page.keyboard.press("Space");
+      assert.ok(await radio.isChecked());
+      if (checkAnswer) {
+        await tabTo(page, scenario.getByRole("button", { name: "Verificar resposta" }));
+        await page.keyboard.press("Enter");
+      } else if (expanded) {
+        await tabTo(page, example, true);
+      }
+      const other = await ctx.newPage();
+      const checkFocus = async (active) => {
+        await synced(other);
+        const [attempt] = (await fixture.api("pratica-guiada", { kind: "attempt" })).body.items;
+        assert.equal(attempt.data.status, active ? "active" : "completed");
+        await example.waitFor({ state: active ? "hidden" : "visible" });
+        await page.bringToFront();
+        await synced(page);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        assert.ok(await radio.evaluate((node) => {
+          const { top, bottom, left, right } = node.getBoundingClientRect();
+          const label = node.closest("label").getBoundingClientRect();
+          const nav = document.querySelector(".sidebar nav");
+          const visibleBottom = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+          const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          return node.checked && node === document.activeElement && node.matches(":focus-visible") &&
+            label.top >= 0 && label.bottom <= visibleBottom && hit === node;
+        }), `A opção marcada deve ficar visível e sem obstrução ao ${active ? "recolher" : "restaurar"} a prática`);
+      };
+      await other.goto(fixture.origin + "/?simulados=clf-c02/treino-rapido");
+      await synced(other);
+      await other.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
+      await other.getByRole("button", { name: "Iniciar treino", exact: true }).click();
+      await heading(other, "Questão 1 de 10").waitFor();
+      await checkFocus(true);
+      await other.bringToFront();
+      await other.locator('[data-practice-action="request-finish"]').click();
+      await other.locator('[data-practice-action="finish"]').click();
+      await heading(other, "Resultado do treino").waitFor();
+      await checkFocus(false);
+      assert.equal(await example.evaluate((summary) => summary.parentElement.open), expanded);
+    });
+  }
+}
+
+test("#309: a guarda preserva o foco externo e a posição de leitura ao atualizar sem exame", async (t) => {
+  const { key, model } = guidedExam();
+  const { page, prefix } = await open(t, { me: learner, width: 320, height: 844, zoom: true, scheme: "dark" });
+  const other = await page.context().newPage();
+  await other.goto(prefix + "biblioteca=clf-c02/sns");
+  for (const topicId of guidedTopics) {
+    await page.goto(prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
+    const example = page.getByText("Ver um caso resolvido", { exact: true });
+    await example.waitFor();
+    const link = page.locator(".aws-library-breadcrumbs a").last();
+    await tabTo(page, link);
+    const position = await page.evaluate(() => scrollY);
+    for (const record of [model, null]) {
+      await other.evaluate(({ key, record }) => {
+        if (record) localStorage.setItem(key, JSON.stringify(record));
+        else localStorage.removeItem(key);
+      }, { key, record });
+      await example.waitFor({ state: record ? "hidden" : "visible" });
+      assert.ok(await link.evaluate((node) => node === document.activeElement));
+      assert.equal(await page.evaluate(() => scrollY), position);
+    }
+    const radio = page.locator(".aws-decision").first().getByRole("radio").first();
+    await tabTo(page, radio);
+    await page.keyboard.press("Space");
+    // A pessoa voltou a ler o início do texto, sem mover o foco do rádio.
+    await page.keyboard.press("Home");
+    await page.waitForFunction(() => scrollY === 0);
+    await page.evaluate(() => {
+      addEventListener("storage", (event) => { window.testStorageKey = event.key; }, { once: true });
+    });
+    await other.evaluate(({ key, record }) => localStorage.setItem(key, JSON.stringify(record)), { key, record: freshPractice(model.bank) });
+    await page.waitForFunction((key) => window.testStorageKey === key, key);
+    assert.ok(await radio.evaluate((node) => node.checked && node === document.activeElement && node.getBoundingClientRect().top > innerHeight));
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
+});
+
 test("validação grava participação local e separada por conta e versão", async (t) => {
   const { page, prefix, api } = await open(t, { me: learner });
   await openChallenge(page, prefix, integration);
