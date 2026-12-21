@@ -8,7 +8,6 @@ import { comparisonCatalog, comparisonPath, comparisons, getComparison } from ".
 import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
-import { token } from "./fixtures/learning-browser.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -741,6 +740,7 @@ test("#315 · clique e Enter voltam ao Comparador com a seleção, o endereço e
 test("#315 · origem inválida, entrada direta e troca de conta usam o destino canônico", async (t) => {
   const page = await open(t);
   const context = page.context();
+  const token = (id) => `fixture.${Buffer.from(JSON.stringify({ sub: id })).toString("base64url")}.fixture`;
   const authorization = Object.fromEntries(["qa-315-a", "qa-315-b"].map((id) => [`Bearer ${token(id)}`, id]));
   await context.route(origin + prefix + "config.json", (route) => route.fulfill({ json: { apiUrl: origin + "/api" } }));
   await context.route(origin + "/api/**", async (route) => {
@@ -799,6 +799,30 @@ test("#315 · origem inválida, entrada direta e troca de conta usam o destino c
   await back.click();
   await comparisonHeading(page, transferGroup).waitFor();
   assert.deepEqual(await selected(page), transferGroup.initial);
+
+  const returnToA = confirmation("qa-315-a");
+  await setAccount(sibling, "qa-315-a");
+  assert.equal((await (await returnToA).json()).userId, "qa-315-a");
+  await page.locator(".sidebar .account strong").getByText("qa-315-a", { exact: true }).waitFor();
+  await page.goto(authenticatedUrl(transferSource));
+  const related = linkedFlashcards(page);
+  await related.waitFor();
+  await related.evaluate((_link, path) => {
+    // Exercise the interval after storage has changed but before the portal handles that event.
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "avanca.session") return;
+      const currentLink = document.querySelector(`a[data-aws-library-path="${CSS.escape(path)}"]`);
+      currentLink?.click();
+      sessionStorage.setItem("qa-315-capture", JSON.stringify({
+        path: new URLSearchParams(location.search).get("biblioteca"), origin: history.state?.flashOrigin ?? null,
+      }));
+    }, { capture: true });
+  }, transferCards);
+  const afterRace = confirmation("qa-315-b");
+  await setAccount(sibling, "qa-315-b");
+  assert.equal((await (await afterRace).json()).userId, "qa-315-b");
+  await page.locator(".sidebar .account strong").getByText("qa-315-b", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-315-capture"))), { path: transferCards, origin: null });
 });
 
 test("#315 · a volta dos cartões para a ficha S3 e a volta do resumo preservam a navegação", async (t) => {

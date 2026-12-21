@@ -1,4 +1,3 @@
-import { sessionSubject } from "../auth.js";
 import { comparisonPath, getComparison, selectedParticipants } from "../aws-comparisons/index.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import {
@@ -240,7 +239,7 @@ function setup(ui, pool, selected) {
   const reference = referenceLinks.length === 1 ? referenceLinks[0] : null;
   let returnPath = reference?.path;
   const original = history.state?.flashOrigin;
-  if (reference && original?.owner === ui.owner && (demo || sessionSubject() === ui.owner) &&
+  if (reference && original?.owner === ui.owner &&
       typeof original.path === "string" && original.path.startsWith(`${reference.path}/`)) {
     const { comparison, participants } = resolveAwsLibraryRoute(original.path);
     const group = getComparison(comparison);
