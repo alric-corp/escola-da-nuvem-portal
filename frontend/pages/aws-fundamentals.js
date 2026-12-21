@@ -324,7 +324,7 @@ const workedExample = ({ summary, situation, steps, reference }, visible) => `<d
 function decisionPractice(topic, hintsVisible) {
   const practice = decisionScenarios[topic.id];
   const total = practice.items.length;
-  // Prática guiada (com caso resolvido ou pistas): o botão e o retorno ficam em blocos sem classe, porque .button e
+  // Prática guiada (com caso resolvido ou pistas): botão, anúncio e retorno ficam num bloco sem classe, porque .button e
   // .aws-decision-feedback definem display e o atributo hidden não os ocultaria. As outras práticas não mudam.
   const guided = Boolean(practice.example || practice.items.some(({ hints }) => hints));
   const guarded = (html) => (guided ? `<div${guard(hintsVisible)}>${html}</div>` : html);
@@ -335,8 +335,8 @@ function decisionPractice(topic, hintsVisible) {
         <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
           ${optionLabel(practice, option)}</label>`).join("")}</div>
       </fieldset>
-      ${item.hints ? hintLevels(item.hints, hintsVisible) : ""}${guarded(`<button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>`)}
-      ${guarded(`<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>
+      ${item.hints ? hintLevels(item.hints, hintsVisible) : ""}${guarded(`<button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
+      <p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>
       <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status" aria-live="off"></div>`)}`;
     if (topic.id === "classes-do-s3") {
       return `<li class="s3-case"><details${index === 0 ? " open" : ""}>

@@ -228,11 +228,11 @@ const scenarioHtml = (page, id) => {
 const hintsMarkup = ([first, second], hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>` +
   `<summary>Pista 1 de 2</summary><p>${e(first)}</p><details class="aws-library-deepen"><summary>Pista 2 de 2</summary><p>${e(second)}</p></details></details>`;
 // #309 (opção B da OWNER_DECISION de 21/12/2026): numa prática guiada, a guarda cobre também o caso resolvido e, em cada
-// cenário, o botão de verificação e o bloco do retorno. São 1 + 3 marcas por cenário.
+// cenário, o bloco com o botão de verificação, a região de anúncio e o retorno. São 1 + 2 marcas por cenário.
 const exampleMarkup = (hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>\n    <summary>Ver um caso resolvido</summary>`;
-const guardCount = (practice) => 1 + 3 * practice.items.length;
+const guardCount = (practice) => 1 + 2 * practice.items.length;
 const guardedCheck = (topicId, item, hidden = false) => `<div data-challenge-hints${hidden ? " hidden" : ""}><button type="button" class="button secondary" ` +
-  `data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button></div>\n      <div data-challenge-hints${hidden ? " hidden" : ""}>` +
+  `data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button>\n      ` +
   `<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>\n      ` +
   `<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div></div>`;
 
