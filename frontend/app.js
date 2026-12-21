@@ -565,7 +565,35 @@ function refreshPracticeSettings(reviewBank) {
   return false;
 }
 
+// #303 · Um render substitui o conteúdo de #app. Se isso acontece entre o mousedown e o mouseup (ou entre o keydown e o
+// keyup de Espaço num botão ou resumo), o navegador não entrega o click e a pessoa precisa repetir a ação. Só os renders
+// de fundo, sem opções (volta à janela, sincronização, módulo que chega, relógio), esperam a pressão terminar; rodam uma
+// vez logo depois do click, e não rodam se outro render já aconteceu. Renders com opções seguem na hora. O toque e o
+// Enter não perdem o click e não são segurados. Uma pressão sem fim conhecido (soltar fora da janela) espera até 1,5 s.
+const press = { held: false, deferred: false, timer: 0 };
+function holdPress(event) {
+  const pointer = event.type === "pointerdown";
+  if (pointer ? !event.isPrimary || event.button !== 0 || event.pointerType === "touch" :
+    event.key !== " " || event.repeat || !event.target.closest?.("button, summary")) return;
+  if (!event.target.closest?.("#app")) return;
+  press.held = true;
+  clearTimeout(press.timer);
+  press.timer = setTimeout(releasePress, 1500);
+}
+function releasePress() {
+  if (!press.held) return;
+  press.held = false;
+  clearTimeout(press.timer);
+  if (press.deferred) setTimeout(() => { if (press.deferred) render(); });
+}
+document.addEventListener("pointerdown", holdPress, true);
+document.addEventListener("keydown", holdPress, true);
+for (const type of ["pointerup", "pointercancel", "keyup"]) document.addEventListener(type, releasePress, true);
+window.addEventListener("blur", releasePress);
+
 function render(options) {
+  if (options === undefined && press.held) { press.deferred = true; return; }
+  press.deferred = false;
   if (options?.practiceSettings && state.view === "practice" && refreshPracticeSettings(options.reviewBank)) return;
   syncReadContext();
   guideTabsObserver?.disconnect();
