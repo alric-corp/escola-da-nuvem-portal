@@ -78,7 +78,9 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   assert.deepEqual([...produced].sort(), [...CONTRACT.checks, CONTRACT.classify, CONTRACT.docs, ...heavy].sort());
   assert.equal(new Set(produced).size, produced.length, "nomes de jobs duplicados");
   for (const [key, names] of Object.entries(CONTRACT.keys)) assert.deepEqual(jobNamesOf(ci.jobs[key], key), names, key);
-  const FULL = "needs.classify.outputs.mode == 'FULL_CI'";
+  // F4 (#217): FULL_CI roda todas as suítes; TARGETED_CI só as listadas em `jobs` da classificação (job inteiro).
+  const selective = (key) => "${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && "
+    + `contains(format(',{0},', needs.classify.outputs.jobs), ',${key},')) }}`;
   for (const [key, job] of Object.entries(ci.jobs)) {
     for (const field of ["continue-on-error", "environment", "permissions"])
       assert.equal(job[field], undefined, `${job.name}: ${field} pode omitir um check ou elevar privilégios no PR`);
@@ -87,7 +89,7 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
     for (const step of job.steps) assert.equal(step.if, undefined, `${job.name}: etapa condicional pode omitir uma suíte`);
     // Condições permitidas, uma por papel: nenhuma na classificação, FULL_CI nas suítes, DOCS_ONLY na validação e always() nos agregadores.
     if (key === "classify") for (const field of ["if", "needs"]) assert.equal(job[field], undefined, field);
-    else if (key in CONTRACT.keys) assert.deepEqual([job.needs, job.if], ["classify", FULL], key);
+    else if (key in CONTRACT.keys) assert.deepEqual([job.needs, job.if], ["classify", selective(key)], key);
     else if (key === "docs") assert.deepEqual([job.needs, job.if], ["classify", "needs.classify.outputs.mode == 'DOCS_ONLY'"]);
     else {
       const [name, parts] = CONTRACT.aggregators[key];
@@ -107,6 +109,9 @@ test("governança: checks obrigatórios cobrem todo PR sem credenciais nem aprov
   const classify = ci.jobs.classify.steps.find((step) => step.id === "classify").run;
   assert.match(classify, /git show HEAD\^1:\.github\/scripts\/ci_classify\.py/);
   assert.match(classify, /mode=FULL_CI/);
+  // F4: a classificação por impacto só é pedida com --impact, e a saída incoerente cai em FULL_CI.
+  assert.match(classify, /python3 -B "\$base_script" --impact "\$GITHUB_SHA"/);
+  assert.match(classify, /coherent=no/);
   // Só aceita a saída do classificador da base com base e árvore completas; senão, o fallback FULL_CI com os SHAs reais.
   assert.match(classify, /grep -qxE 'base=\[0-9a-f\]\{40\}' <<< "\$result" && grep -qxE 'tree=\[0-9a-f\]\{40\}' <<< "\$result"/);
   assert.doesNotMatch(classify, /python3 -B \.github\/scripts\/ci_classify\.py/);

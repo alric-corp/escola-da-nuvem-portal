@@ -5203,4 +5203,11 @@ details ul, .onboarding ol { padding-left: 24px; }
   /* Animações: a grade de demonstrações não é lista com marcador e não recebe o recuo das listas da ficha. */
   .aws-library-detail-section > ul.aws-anim-teaser-grid { padding-inline-start: 0; }
   .aws-anim-teaser-card { padding-inline: 8px; }
+  /* Simulados (D6-b): o título da área segue a regra dos títulos de capa, e os cartões perdem recuo lateral. Na revisão
+     comentada, a seta sai da coluna própria e fica no canto da linha "Questão N", e o enunciado usa a largura inteira. */
+  .practice-page h1 { font-size: max(var(--type-h2), 12.5vw); }
+  .practice-page .practice-catalog-card { padding-inline: 8px; }
+  .practice-page .practice-review > details > summary { position: relative; grid-template-columns: minmax(0, 1fr); padding-inline: 4px; }
+  .practice-page .practice-review > details > summary::after { position: absolute; inset-block-start: var(--space-3); inset-inline-end: 8px; }
+  .practice-page .practice-review-caption { padding-inline-end: 1.5em; }
 }

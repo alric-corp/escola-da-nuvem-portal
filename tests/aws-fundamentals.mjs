@@ -107,6 +107,48 @@ test("endereços compartilháveis de fundamentos convivem com as rotas das ficha
 
 const storageId = "classes-do-s3";
 
+test("NIV1 · #296 liga registros A e AAAA à mesma interface e limita os três blocos privados", async () => {
+  const { networkAddressing } = await import("../frontend/aws-network-addressing.js");
+  const html = networkAddressing("conectividade-e-dns");
+  const values = [...html.matchAll(/<code>(.*?)<\/code>/g)].map((match) => match[1]);
+  assert.deepEqual(values, ["203.0.113.50", "10.0.1.25", "2001:db8:1::25", "2001:db8:1::25",
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]);
+  assert.match(html, /Elastic IP[\s\S]*reassociá-lo/);
+  assert.match(html, /mesma Zona de Disponibilidade/);
+  assert.match(html, /IPv6 sem traduzir/);
+  assert.equal(networkAddressing("seguranca-de-redes"), "");
+});
+
+test("NIV1 · #297 e #298 mantêm os blocos dentro da VPC, sem sobreposição, e as cinco reservas por sub-rede", async () => {
+  const { networkAddressing } = await import("../frontend/aws-network-addressing.js");
+  const html = networkAddressing("vpc-e-rotas");
+  const plans = [...html.matchAll(/<figure class="aws-address-plan">([\s\S]+?)<\/figure>/g)];
+  assert.equal(plans.length, 2);
+  assert.match(plans[0][1], /0\.0\.0\.0\/0[\s\S]+Internet Gateway/);
+  assert.doesNotMatch(plans[1][1], /0\.0\.0\.0\/0/);
+  function range(cidr) {
+    const [ip, prefix] = cidr.split("/");
+    const start = ip.split(".").reduce((n, octet) => n * 256 + Number(octet), 0);
+    const size = 2 ** (32 - Number(prefix));
+    assert.equal(start % size, 0, cidr);
+    return [start, start + size - 1];
+  }
+  for (const [index, [, plan]] of plans.entries()) {
+    const [network, a, b] = [...plan.matchAll(/<code>([^<]+)<\/code>/g)].map((match) => range(match[1]));
+    assert.ok(network[0] <= a[0] && a[1] < b[0] && b[1] <= network[1]);
+    if (index === 1) {
+      const extra = range(html.match(/Outra sub-rede na zona A<\/strong> <code>([^<]+)<\/code>/)[1]);
+      assert.ok(b[1] < extra[0] && extra[1] <= network[1]);
+    }
+  }
+  const bars = [...html.matchAll(/class="aws-address-bits"[^>]*>(.*?)<\/dd>/g)];
+  assert.deepEqual(bars.map(([, row]) => [(row.match(/<span/g) || []).length, (row.match(/aws-address-host/g) || []).length]),
+    [[32, 16], [32, 8], [32, 4]]);
+  for (const total of ["65.536 no total · <strong>65.531 disponíveis", "256 no total · <strong>251 disponíveis", "16 no total · <strong>11 disponíveis"])
+    assert.ok(html.includes(total));
+  assert.deepEqual([...html.matchAll(/class="aws-address-reserved">\.(\d+)/g)].map((match) => Number(match[1])), [0, 1, 2, 3, 15]);
+});
+
 test("S3 conserva os vínculos, as oito classes e as diferenças entre zona, durabilidade e disponibilidade", () => {
   const topic = getFundamental(storageId);
   const group = getComparison(storageId);
@@ -182,6 +224,63 @@ const scenarioHtml = (page, id) => {
 // A segunda pista fica dentro da primeira; só a primeira leva a guarda dos desafios.
 const hintsMarkup = ([first, second], hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>` +
   `<summary>Pista 1 de 2</summary><p>${e(first)}</p><details class="aws-library-deepen"><summary>Pista 2 de 2</summary><p>${e(second)}</p></details></details>`;
+
+test("NIV1 · #293 reutiliza a topologia das duas zonas sem expor o RDS à internet", async () => {
+  const { ec2 } = await import("../frontend/data/aws-library/diagrams/ec2.js");
+  const { serviceDiagrams } = await import("../frontend/data/aws-library/diagrams/services.js");
+  const { diagramFigure } = await import("../frontend/aws-library-diagrams.js");
+  const page = fundamentalsPage(certification, "vpc-e-rotas", noFilters);
+  assert.equal(serviceDiagrams.ec2, ec2);
+  assert.ok(page.includes(diagramFigure(ec2, "foundation-vpc-e-rotas")));
+  for (const graph of [ec2, ec2.arrangements.narrow]) {
+    const incoming = (id) => graph.edges.filter(({ to }) => to === id).map(({ from }) => from).sort();
+    assert.deepEqual(incoming("primary"), ["web-a", "web-b"]);
+    assert.deepEqual(incoming("standby"), ["primary"]);
+    assert.equal(graph.edges.find(({ to }) => to === "standby").kind, "replication");
+    assert.deepEqual(graph.edges.filter(({ from }) => from === "igw").map(({ to }) => to).sort(), ["alb-a", "alb-b"]);
+  }
+});
+
+test("NIV1 · #294 distingue a saída por sub-rede e mantém as duas demonstrações sob demanda", () => {
+  const page = fundamentalsPage(certification, "vpc-e-rotas", noFilters);
+  const tables = [...page.matchAll(/data-subnet="([^"]+)">([\s\S]+?)<\/table>/g)];
+  const pairs = (html) => [...html.matchAll(/<bdi>([^<]+)<\/bdi><\/th><td>([^<]+)<\/td>/g)].map((match) => match.slice(1));
+  assert.deepEqual(tables.map(([, name, html]) => [name, pairs(html)]), [
+    ["public-subnet", [["10.0.0.0/16", "Local"], ["0.0.0.0/0", "Internet Gateway"]]],
+    ["private-subnet", [["10.0.0.0/16", "Local"], ["192.168.40.0/24", "Gateway da VPN"], ["0.0.0.0/0", "NAT Gateway"]]],
+  ]);
+  assert.match(tables[0][2], /explícita/);
+  assert.match(tables[1][2], /principal por associação implícita/);
+  assert.match(page, /64:ff9b::\/96[\s\S]*NAT64/);
+  assert.deepEqual([...page.matchAll(/data-aws-anim-open="([^"]+)"/g)].map((match) => match[1]).sort(),
+    ["vpc-internet-gateway", "vpc-nat-gateway"]);
+});
+
+test("NIV1 · #295 distingue a NACL padrão da personalizada antes dos exemplos de saída", () => {
+  const page = fundamentalsPage(certification, "seguranca-de-redes", noFilters);
+  const intro = page.match(/data-niv1="295">([\s\S]*?)<section class="aws-net-policy"/)?.[1];
+  assert.ok(intro, "a explicação precede a primeira lista de regras");
+  const text = intro.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  assert.match(text, /Cada sub-rede usa uma única NACL por vez/);
+  assert.match(text, /Sem associação explícita, vale a NACL padrão da VPC/);
+  assert.match(text, /NACL padrão[^.]*inicialmente permite todo o tráfego de entrada e de saída/);
+  assert.match(text, /exemplos usam uma NACL personalizada/i);
+  assert.match(text, /Sem regras próprias[^.]*nega todo o tráfego nos dois sentidos pela regra final \(\*\)/);
+});
+
+test("NIV1 · #295 separa retorno stateful, ordem da NACL e referência entre grupos", () => {
+  const page = fundamentalsPage(certification, "seguranca-de-redes", noFilters);
+  assert.match(page, /Ida · TCP 443[\s\S]*Volta · TCP 53000/);
+  const lists = [...page.matchAll(/data-result="(allow|deny)">([\s\S]*?)<\/ol>/g)];
+  assert.deepEqual(lists.map(([, result, rules]) => [result, [...rules.matchAll(/<strong>([^<]+)<\/strong> ([^<]+)/g)]
+    .map((match) => match.slice(1))]), [
+    ["allow", [["100", "Permitir 49152 a 65535"], ["*", "Negar o restante"]]],
+    ["deny", [["90", "Negar 53000"], ["100", "Permitir 49152 a 65535"], ["*", "Negar o restante"]]],
+  ]);
+  assert.match(page, /SG reconhece a resposta/);
+  assert.match(page, /permissões não são transitivas/);
+  assert.match(page, /data-aws-comparison-ref="seguranca-de-redes"/);
+});
 
 test("#237: mensagens têm caso resolvido em outro cenário, duas pistas por cenário e retorno com retenção, nova tentativa e reentrega", () => {
   const { labels, items, example } = messaging;
