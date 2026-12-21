@@ -11,6 +11,8 @@ import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practi
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
 import { learningFixture, waitFor } from "./fixtures/learning-browser.mjs";
+import { token } from "./fixtures/learning-browser.mjs";
+import { practiceModePath } from "../frontend/practice-navigation.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -412,4 +414,287 @@ test("a divisão entre erros e sem resposta completa só aparece quando fecha co
       assert.deepEqual(c.errors, [], name);
     } finally { await c.close(); }
   }
+});
+
+// Aceite da #241 (#65/7891034482): isolamento de contas, modos, aprovado e reprovado, destinos dos links e Jornada.
+const resultRoute = "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+const noApprovalClaim = /aprovad|reprovad|probabilidade|chance de passar|você passaria|nota oficial|\b(?:700|1000)\b/i;
+
+// Simulado completo com a fração de acertos de cada domínio, na ordem do banco; o restante fica com resposta errada.
+function scoredModel(share) {
+  const model = freshPractice(exam.id), now = Date.now() - 60_000, seen = new Map();
+  startPractice(model, { mode: "exam", questionIds: exam.questions.map(({ id }) => id), shuffle: false, timeLimitMinutes: exam.minutes }, now);
+  for (const question of exam.questions) {
+    const index = seen.get(question.domain) ?? 0, total = idsOf(question.domain).length;
+    seen.set(question.domain, index + 1);
+    model.current.answers[question.id] = index < Math.round(total * share[question.domain]) ? question.correct : wrongAnswer(question);
+  }
+  finishPractice(model, now + 1000);
+  return model;
+}
+
+// Release estática sem sincronização. `account.email` é a conta que /api/me devolve e pode mudar entre recargas.
+async function openAccount(email, entries = []) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
+  const page = await context.newPage(), errors = [], account = { email };
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript((records) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "test-only", expires: Date.now() + 86400000 }));
+    for (const [key, value] of records) localStorage.setItem(key, JSON.stringify(value));
+  }, entries);
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname.endsWith("/config.json")) return route.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname === "/api/me") return route.fulfill({ json: { email: account.email, roles: ["student"] } });
+    if (url.pathname === "/api/cohorts") return route.fulfill({ json: { cohorts: [] } });
+    return route.fulfill({ status: 404, json: { error: "Rota não simulada" } });
+  });
+  return { page, errors, account, close: () => context.close() };
+}
+async function openHistoryResult(page) {
+  await page.goto(origin + prefix + resultRoute);
+  await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+  await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).click();
+  await page.locator(".practice-domain-report-item").first().waitFor();
+  return page.locator(".practice-domain-report");
+}
+async function finishFromInterface(page) {
+  await page.getByRole("button", { name: "Revisar e concluir tentativa", exact: true }).click();
+  await page.getByRole("button", { name: "Concluir e ver resultado", exact: true }).click();
+  await page.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
+  return page.locator(".practice-domain-report");
+}
+
+test("isolamento local A → B → A: no mesmo navegador, a tentativa de uma conta não entra no relatório da outra", async () => {
+  const first = "aluno-a@example.test", second = "aluno-b@example.test";
+  const c = await openAccount(first, [[practiceKey(first, exam.id), boundaryModel([["1", 8, 6], ["2", 8, 5]])]]), { page } = c;
+  try {
+    const initial = await domainStates(await openHistoryResult(page));
+    assert.deepEqual(initial, ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    c.account.email = second;
+    await page.goto(origin + prefix + resultRoute);
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Ver resultado" }).count(), 0);
+    assert.equal(await page.locator(".practice-domain-report").count(), 0);
+    c.account.email = first;
+    assert.deepEqual(await domainStates(await openHistoryResult(page)), initial);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("isolamento sincronizado A → B → A: a API e o relatório de cada conta mostram só as próprias tentativas", async (t) => {
+  const fixture = await learningFixture(t);
+  const first = "practice-domain-account-a", second = "practice-domain-account-b";
+  const own = { [first]: boundaryModel([["1", 8, 6], ["2", 8, 5]]).history[0], [second]: boundaryModel([["3", 8, 8]]).history[0] };
+  for (const [account, attempt] of Object.entries(own)) {
+    const imported = await fixture.api(account, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(), expectedVersion: 0,
+      action: "import", data: importPracticeData(attempt) });
+    assert.equal(imported.status, 200);
+  }
+  assert.equal((await fixture.api(second, { kind: "attempt", id: own[first].id })).status, 404);
+  assert.equal((await fixture.api(first, { kind: "attempt", id: own[second].id })).status, 404);
+  const { page } = await fixture.open(first, resultRoute, { [ownedPracticePrefix(first, exam.id) + own[first].id]: own[first] });
+  const view = async (withRecommendations) => {
+    await page.locator("#learning-sync-status").getByRole("status").filter({ hasText: /^Sincronizado$/ }).waitFor();
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    const results = page.locator(".practice-history").getByRole("button", { name: "Ver resultado" });
+    const count = await results.count();
+    await results.first().click();
+    await page.getByRole("heading", { name: "Revisão comentada" }).waitFor();
+    // As recomendações por domínio montam depois do índice de estudo; o texto só é comparado com elas presentes.
+    if (withRecommendations) await page.locator(".practice-domain-report-study").first().waitFor();
+    const report = page.locator(".practice-domain-report");
+    return { count, states: await domainStates(report), text: await report.innerText() };
+  };
+  const signIn = async (account) => {
+    await page.evaluate((accessToken) => localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 60_000 })), token(account));
+    await page.goto(fixture.origin + "/" + resultRoute);
+  };
+  const initial = await view(true);
+  assert.equal(initial.count, 1);
+  assert.deepEqual(initial.states, ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+  await signIn(second);
+  const other = await view(false);
+  assert.equal(other.count, 1);
+  assert.deepEqual(other.states, ["not_evaluated", "not_evaluated", "meets", "not_evaluated"]);
+  assert.match(other.text, /Aproveitamento geral: 100%/);
+  assert.equal(await page.locator(".practice-domain-report-study").count(), 0);
+  await signIn(first);
+  const back = await view(true);
+  assert.equal(back.count, 1);
+  assert.deepEqual(back.states, initial.states);
+  assert.equal(back.text, initial.text);
+});
+
+test("simulados aprovado e reprovado têm o relatório completo, sem alegação de aprovação ou probabilidade", async () => {
+  const cases = [
+    ["alto", { 1: 0.9, 2: 0.9, 3: 0.85, 4: 0.9 }, ["meets", "meets", "meets", "meets"]],
+    ["baixo", { 1: 0.3, 2: 0.2, 3: 0.4, 4: 0.1 }, ["needs_improvement", "needs_improvement", "needs_improvement", "needs_improvement"]],
+  ];
+  for (const [label, share, expected] of cases) {
+    const model = scoredModel(share), result = practiceResult(model.history[0]), email = `aluno-${label}@example.test`;
+    const c = await openAccount(email, [[practiceKey(email, exam.id), model]]), { page } = c;
+    try {
+      const report = await openHistoryResult(page);
+      await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
+      const text = await report.innerText();
+      assert.equal(await report.locator(".practice-domain-report-item").count(), 4, label);
+      assert.deepEqual(await domainStates(report), expected, label);
+      assert.match(text, new RegExp(`Aproveitamento geral: ${result.percent}%`), label);
+      assert.match(text, /não é um relatório oficial da AWS e não indica aprovação/, label);
+      assert.doesNotMatch(text, noApprovalClaim, label);
+      assert.deepEqual(c.errors, [], label);
+    } finally { await c.close(); }
+  }
+});
+
+// Questões de cada domínio no relatório («Questões nesta tentativa»); domínio sem a linha conta zero.
+const domainCounts = (root) => root.locator(".practice-domain-report-item").evaluateAll((items) => items.map((item) => {
+  const term = [...item.querySelectorAll("dt")].find((node) => node.textContent.trim() === "Questões nesta tentativa");
+  return term ? Number.parseInt(term.nextElementSibling.textContent, 10) : 0;
+}));
+// Valores de Math.random que levam o embaralhamento de shuffleQuestions (do fim para o início) a pôr `first` no começo
+// de `ids`. O teste confere a tentativa gravada, então um embaralhamento diferente falha de forma explícita.
+function drawScript(ids, first) {
+  const order = [...first, ...ids.filter((id) => !first.includes(id))], current = [...ids], values = [];
+  for (let i = current.length - 1; i > 0; i--) {
+    const j = current.indexOf(order[i]);
+    values.push((j + 0.5) / (i + 1));
+    [current[i], current[j]] = [current[j], current[i]];
+  }
+  return values;
+}
+test("treino rápido pela interface: dez questões de um domínio são classificadas; misturadas, só domínio com 8 ou mais é classificado", async () => {
+  const email = "aluno-treino@example.test", c = await openAccount(email), { page } = c;
+  const domainOf = new Map(exam.questions.map(({ id, domain }) => [id, domain]));
+  const quick = async (domain, first = null) => {
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceModePath(certification.id, "quick") }));
+    await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
+    await page.locator("#practice-shortcut-difficulty").selectOption(exam.difficultyId);
+    await page.locator("#practice-shortcut-domain").selectOption(domain);
+    await page.locator("#practice-shortcut-limit").selectOption("10");
+    await page.getByText("Escolher banco", { exact: true }).click();
+    await page.locator("#practice-shortcut-bank").selectOption(exam.id);
+    // Sem `first`, o sorteio é o do produto. Com `first`, Math.random segue o roteiro até o fim do embaralhamento.
+    if (first) await page.evaluate((values) => {
+      const random = Math.random;
+      Math.random = () => values.length ? values.shift() : random();
+    }, drawScript(idsOf(), first));
+    await page.getByRole("button", { name: "Iniciar treino" }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+    const report = await finishFromInterface(page);
+    assert.doesNotMatch(await report.innerText(), noApprovalClaim);
+    // A referência é a tentativa gravada pela interface: as questões sorteadas, contadas pelo domínio no banco.
+    const drawn = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).history[0].questionIds, practiceKey(email, exam.id));
+    return { drawn, fromAttempt: certification.domains.map(({ id }) => drawn.filter((question) => domainOf.get(question) === id).length),
+      states: await domainStates(report), counts: await domainCounts(report) };
+  };
+  const criterion = (count) => count >= 8 ? "needs_improvement" : count ? "insufficient_evidence" : "not_evaluated";
+  try {
+    const single = await quick("2");
+    assert.deepEqual(single.fromAttempt, [0, 10, 0, 0]);
+    assert.deepEqual(single.counts, single.fromAttempt);
+    assert.deepEqual(single.states, ["not_evaluated", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    // Todos os domínios, com o sorteio do produto: a seleção embaralha as inéditas sem cota por domínio, então as 10
+    // questões podem vir de um domínio só. O esperado vem da tentativa gravada, não do relatório.
+    const natural = await quick("all"), label = JSON.stringify(natural);
+    assert.equal(natural.drawn.length, 10, label);
+    assert.deepEqual(natural.counts, natural.fromAttempt, label);
+    assert.deepEqual(natural.states, natural.fromAttempt.map(criterion), label);
+    // Todos os domínios, com o sorteio 8 + 2 roteirizado: dois domínios com questões, e só o de 8 é classificado.
+    const first = [...idsOf("3", 8), ...idsOf("1", 2)], mixed = await quick("all", first);
+    assert.deepEqual(mixed.drawn, first);
+    assert.deepEqual(mixed.fromAttempt, [2, 0, 8, 0]);
+    assert.deepEqual(mixed.counts, [2, 0, 8, 0]);
+    assert.deepEqual(mixed.states, ["insufficient_evidence", "not_evaluated", "needs_improvement", "not_evaluated"]);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("revisar meus erros pela interface: o resultado da revisão traz o relatório com o mesmo critério", async () => {
+  const email = "aluno-revisao@example.test";
+  const c = await openAccount(email, [[practiceKey(email, exam.id), boundaryModel([["1", 8, 6], ["2", 8, 5]])]]), { page } = c;
+  try {
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceModePath(certification.id, "review") }));
+    await page.getByRole("heading", { name: "Revisar meus erros", exact: true }).waitFor();
+    await page.getByRole("button", { name: /^Revisar 5 questões/ }).click();
+    await page.getByRole("heading", { name: "Questão 1 de 5", exact: true }).waitFor();
+    const report = await finishFromInterface(page);
+    assert.deepEqual(await domainStates(report), ["insufficient_evidence", "insufficient_evidence", "not_evaluated", "not_evaluated"]);
+    assert.match(await report.innerText(), /Questões nesta tentativa\s+2 \(40% da tentativa\)/);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("os links de estudo do resultado levam a fichas, flashcards e desafios que existem", async () => {
+  const email = "aluno-links@example.test";
+  const c = await openAccount(email, [[practiceKey(email, exam.id), scoredModel({ 1: 0, 2: 0, 3: 0, 4: 0 })]]), { page } = c;
+  try {
+    const report = await openHistoryResult(page);
+    await report.locator(".practice-domain-report-study a").first().waitFor();
+    const read = (nodes) => nodes.map((link) => ({ href: link.href, title: link.textContent.replace("(abre em nova aba)", "").trim().replace(/\s+/g, " ") }));
+    const domainLinks = await report.locator(".practice-domain-report-study a").evaluateAll(read);
+    assert.deepEqual(await report.locator(".practice-domain-report-item").evaluateAll((items) =>
+      items.map((item) => item.querySelectorAll(".practice-domain-report-study a").length > 0)), [true, true, true, true]);
+    // Desafios ficam nos «Outros apoios» da revisão por questão.
+    const challenges = new Map();
+    const items = page.locator("[data-practice-item]");
+    for (let index = 0, total = await items.count(); index < total && challenges.size < 3; index++) {
+      const item = items.nth(index);
+      await item.locator(":scope > summary").click();
+      const supports = item.locator("[data-learning-recovery-supports]");
+      if (!await supports.count()) continue;
+      for (const link of await supports.locator("a").evaluateAll(read))
+        if (new URL(link.href).searchParams.get("biblioteca")?.startsWith("clf-c02/desafios/")) challenges.set(link.href, link);
+    }
+    const links = [...new Map([...domainLinks, ...challenges.values()].map((link) => [link.href, link])).values()];
+    const kinds = new Set(links.map(({ href }) => new URL(href).searchParams.get("biblioteca")?.split("/")[1]));
+    assert.ok(kinds.has("flashcards") && kinds.has("desafios") && kinds.has("fundamentos"), [...kinds].join(", "));
+    const target = await page.context().newPage();
+    for (const { href, title } of links) {
+      const url = new URL(href);
+      assert.equal(url.origin, origin, href);
+      await target.goto(href);
+      const expected = url.searchParams.get("biblioteca").includes("/flashcards/") ? "flashcards" : title.toLowerCase();
+      await target.waitForFunction((word) => [...document.querySelectorAll("main h1, main h2")]
+        .some((node) => node.textContent.toLowerCase().includes(word)), expected);
+      assert.doesNotMatch(await target.locator("main").innerText(), /não encontrad|não existe/i, href);
+    }
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("a Jornada leva ao resultado concluído e abre o relatório da própria tentativa", async () => {
+  const email = "aluno-jornada@example.test", model = boundaryModel([["1", 8, 6], ["2", 8, 5]]), own = model.history[0];
+  // Uma tentativa posterior, com outros estados: o link precisa abrir a tentativa dele, não a mais recente.
+  const later = boundaryModel([["3", 8, 8]]).history[0];
+  model.history.unshift({ ...later, startedAt: own.completedAt + 1000, completedAt: own.completedAt + 2000 });
+  const c = await openAccount(email, [[practiceKey(email, exam.id), model]]), { page } = c;
+  try {
+    await page.goto(origin + prefix + "?jornada=clf-c02");
+    const link = page.locator(`a[data-practice-entry="open-result"][data-practice-result="${own.id}"]`).first();
+    await link.waitFor({ state: "attached" });
+    await page.waitForLoadState("networkidle");
+    // O link fica no histórico recolhível da Jornada («Histórico e análise por domínio» › tentativas no recorte).
+    // Abre como o aluno, pelos resumos. Só abre de novo se a Jornada redesenhou e fechou o histórico: com os dois resumos
+    // abertos, o link precisa estar visível.
+    const histories = ["study-journey-evidence", "study-journey-attempt-history"].map((id) => page.locator("#" + id));
+    let opened = false;
+    for (let attempt = 0; attempt < 4 && !opened; attempt++) {
+      for (const details of histories)
+        if (!await details.evaluate((node) => node.open)) await details.locator(":scope > summary").click();
+      opened = await link.click({ timeout: 3000 }).then(() => true, () => false);
+      if (!opened) {
+        const open = await Promise.all(histories.map((details) => details.evaluate((node) => node.open)));
+        assert.ok(open.includes(false), "com o histórico aberto, o link da Jornada para o resultado fica visível");
+      }
+    }
+    assert.ok(opened, "o link da Jornada para o resultado fica visível depois de abrir o histórico");
+    const report = page.locator(".practice-domain-report");
+    await report.locator(".practice-domain-report-item").first().waitFor();
+    assert.deepEqual(await domainStates(report), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
 });
