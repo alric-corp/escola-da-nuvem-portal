@@ -667,11 +667,14 @@ test("os links de estudo do resultado levam a fichas, flashcards e desafios que 
 });
 
 test("a Jornada leva ao resultado concluído e abre o relatório da própria tentativa", async () => {
-  const email = "aluno-jornada@example.test", model = boundaryModel([["1", 8, 6], ["2", 8, 5]]);
+  const email = "aluno-jornada@example.test", model = boundaryModel([["1", 8, 6], ["2", 8, 5]]), own = model.history[0];
+  // Uma tentativa posterior, com outros estados: o link precisa abrir a tentativa dele, não a mais recente.
+  const later = boundaryModel([["3", 8, 8]]).history[0];
+  model.history.unshift({ ...later, startedAt: own.completedAt + 1000, completedAt: own.completedAt + 2000 });
   const c = await openAccount(email, [[practiceKey(email, exam.id), model]]), { page } = c;
   try {
     await page.goto(origin + prefix + "?jornada=clf-c02");
-    const link = page.locator(`a[data-practice-entry="open-result"][data-practice-result="${model.history[0].id}"]`).first();
+    const link = page.locator(`a[data-practice-entry="open-result"][data-practice-result="${own.id}"]`).first();
     await link.waitFor({ state: "attached" });
     await page.waitForLoadState("networkidle");
     // O link fica no histórico recolhível da Jornada («Histórico e análise por domínio» › tentativas no recorte).
