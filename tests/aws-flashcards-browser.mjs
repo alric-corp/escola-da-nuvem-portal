@@ -20,6 +20,7 @@ const exam = practiceExamById("clf-c02-65-v1");
 const certification = exam.certificationId;
 const practiceModelKey = practiceKey(learner.email, exam.id);
 const prefix = flashStoragePrefix(learner.userId, certification);
+const tokenFor = ({ userId }) => `fixture.${Buffer.from(JSON.stringify({ sub: userId })).toString("base64url")}.fixture`;
 const evidence = process.env.AWS_FLASHCARDS_EVIDENCE;
 const mime = {
   ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
@@ -120,7 +121,7 @@ function practiceFixture(mode, completed = false) {
 }
 
 async function open(t, { entry = null, width = 1440, height = 1180, colorScheme = "light", zoom = 1,
-  reducedMotion = "no-preference", corrupt = false, blocked = false, touch = false } = {}) {
+  reducedMotion = "no-preference", corrupt = false, blocked = false, touch = false, accessToken = "flashcards-teste" } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, reducedMotion, hasTouch: touch });
   const errors = [], external = [], requests = [];
   context.on("page", (tab) => tab.on("pageerror", (error) => errors.push(error.message)));
@@ -135,9 +136,9 @@ async function open(t, { entry = null, width = 1440, height = 1180, colorScheme 
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
   }
-  await page.addInitScript(({ entry, modelKey, prefix, blocked, corrupt, cardKey }) => {
+  await page.addInitScript(({ entry, modelKey, prefix, blocked, corrupt, cardKey, accessToken }) => {
     if (!localStorage.getItem("avanca.session")) {
-      localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "flashcards-teste", expires: Date.now() + 86400000 }));
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86400000 }));
     }
     if (entry && !localStorage.getItem(modelKey)) localStorage.setItem(modelKey, JSON.stringify(entry));
     if (corrupt) {
@@ -151,7 +152,7 @@ async function open(t, { entry = null, width = 1440, height = 1180, colorScheme 
         return original.call(this, key, value);
       };
     }
-  }, { entry, modelKey: practiceModelKey, prefix, blocked, corrupt, cardKey: flashCardKey(deck.cards[0]) });
+  }, { entry, modelKey: practiceModelKey, prefix, blocked, corrupt, cardKey: flashCardKey(deck.cards[0]), accessToken });
 
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -159,7 +160,9 @@ async function open(t, { entry = null, width = 1440, height = 1180, colorScheme 
     requests.push(url.pathname);
     if (url.pathname === release + "config.json") return route.fulfill({ json: { apiUrl: origin + "/api" } });
     if (!url.pathname.startsWith("/api/")) return route.continue();
-    const owner = route.request().headers().authorization?.endsWith("flashcards-outro") ? secondLearner : learner;
+    const authorization = route.request().headers().authorization;
+    const owner = authorization?.endsWith("flashcards-outro") || authorization?.endsWith(tokenFor(secondLearner))
+      ? secondLearner : learner;
     if (url.pathname === "/api/me") return route.fulfill({ json: owner });
     if (url.pathname === "/api/cohorts") return route.fulfill({ json: { cohorts: [{ code: "DEMO101", canTeach: false }] } });
     if (url.pathname.endsWith("/report")) return route.fulfill({ json: {
@@ -1134,6 +1137,91 @@ test("#119: a reapresentação fica à parte no resumo e não muda nem duplica a
   assert.deepEqual(Object.fromEntries(await reviewRecords(page))[missedKey], missed, "a reapresentação não muda a agenda");
   const rows = await page.locator(".flashcards-forecast").getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
   assert.equal(rows.reduce((sum, row) => sum + Number(row.match(/: (\d+) cart/)[1]), 0), 4, "4 cartões revisados, cada um uma vez");
+});
+
+const priceModels = "f:modelos-de-compra";
+function summaryHistory() {
+  const model = freshPractice(exam.id);
+  const now = Date.now();
+  for (const [questionIds, completion] of [[[2], now - 2 * day], [[2, 10], now - day]]) {
+    assert.ok(startPractice(model, { mode: "study", questionIds, shuffle: false }, completion - 1000));
+    for (const id of questionIds) model.current.answers[id] = wrong(id);
+    assert.ok(finishPractice(model, completion));
+  }
+  return model;
+}
+
+test("#120 no resumo direto: questões priorizam o tema, prática não altera agenda e início é explícito", async (t) => {
+  const { page, requests } = await open(t, { entry: summaryHistory(), accessToken: tokenFor(learner),
+    width: 320, zoom: 2, colorScheme: "dark" });
+  const related = deck.cards.filter((card) => card.refs.includes(priceModels));
+  assert.ok(related.length > 1);
+  await page.addInitScript(({ keys, storagePrefix }) => {
+    const now = Date.now();
+    for (const [key, version] of keys) if (!localStorage.getItem(storagePrefix + "." + key)) {
+      localStorage.setItem(storagePrefix + "." + key, JSON.stringify({ schema: 1, version, stage: 0,
+        rating: "recalled", token: "fc10-summary-future", reviewedAt: now - 60_000, dueAt: now - 60_000 + 86_400_000, count: 1 }));
+    }
+  }, { keys: related.map((card) => [flashCardKey(card), card.version]), storagePrefix: prefix });
+  await page.goto(libraryUrl(`${home}/relacionados/${priceModels}`));
+  await button(page, "Começar prática").waitFor();
+  assert.ok(!requests.some((pathname) => pathname.endsWith("/learning-analytics.js")));
+  const before = await reviewRecords(page);
+  await start(page);
+  assert.ok(!requests.some((pathname) => pathname.endsWith("/learning-analytics.js")));
+  await answerCard(page);
+  await button(page, "Encerrar sessão").click();
+  await heading(page, "Sessão encerrada").waitFor();
+  const recommendations = page.getByRole("region", { name: "Temas para reforçar" });
+  await recommendations.getByText(/questões dos últimos 30 dias, em todas as modalidades e dificuldades/).waitFor();
+  await recommendations.getByText(`${related.length} Flashcards distintos. 0 novos · 0 revisões disponíveis.`).waitFor();
+  assert.equal(await page.locator("[data-flashcard-practice-summary]").count(), 1);
+  assert.deepEqual(await reviewRecords(page), before);
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const link = recommendations.getByRole("link").first();
+  assert.equal(await recommendations.getByRole("link").count(), 1);
+  assert.equal(new URL(await link.getAttribute("href"), page.url()).searchParams.get("biblioteca"), `${home}/relacionados/${priceModels}`);
+  await link.press("Enter");
+  await page.getByRole("heading", { name: "Cartões relacionados", exact: true }).waitFor();
+  assert.equal(await prompt(page).count(), 0);
+  await button(page, "Começar prática").waitFor();
+});
+
+test("#120 no resumo: temas mantêm a prioridade do motor e cartões compartilhados contam uma vez", async (t) => {
+  const now = Date.now();
+  const entry = freshPractice(exam.id);
+  for (const [questionIds, completion] of [[[28, 44], now - 2 * day], [[28, 54], now - day]]) {
+    assert.ok(startPractice(entry, { mode: "study", questionIds, shuffle: false }, completion - 1000));
+    for (const id of questionIds) entry.current.answers[id] = wrong(id);
+    assert.ok(finishPractice(entry, completion));
+  }
+  const refs = ["s:iam", "f:identidades-e-permissoes"];
+  const [shared] = deck.cards.filter((card) => refs.every((key) => card.refs.includes(key)));
+  assert.ok(shared);
+  const groups = refs.map((key) => deck.cards.filter((card) => card.refs.includes(key)));
+  const distinct = new Set(groups.flat().map(({ id }) => id)).size;
+  assert.ok(groups[0].length + groups[1].length > distinct);
+  const { page } = await open(t, { entry, accessToken: tokenFor(learner) });
+  const key = flashCardKey(shared);
+  await page.addInitScript(({ key, storagePrefix }) =>
+    sessionStorage.setItem(storagePrefix + ".session", JSON.stringify({
+      schema: 2, id: "fc10-resumo-compartilhado", focus: false, finished: false, queue: [key],
+      outcomes: ["missed"], practice: [key], reentries: [],
+    })), { key, storagePrefix: prefix });
+  await page.goto(libraryUrl());
+  await button(page, "Retomar sessão").click();
+  await page.locator('[data-flashcard-relearning="1"][data-flashcard-kind="practice"]').waitFor();
+  await answerCard(page);
+  await heading(page, "Sessão concluída").waitFor();
+  const region = page.getByRole("region", { name: "Temas para reforçar" });
+  await region.getByText(`${distinct} Flashcards distintos. ${distinct} novos · 0 revisões disponíveis.`).waitFor();
+  const destinations = await region.getByRole("link").evaluateAll((links) =>
+    links.map((link) => new URL(link.href).searchParams.get("biblioteca")));
+  assert.deepEqual(destinations, refs.map((ref) => `${home}/relacionados/${ref}`));
+  assert.match(await page.locator("[data-flashcard-practice-summary]").innerText(), /^1 cartão em prática/);
+  assert.match(await page.locator("[data-flashcard-relearning-summary]").innerText(), /^1 reapresentação em prática/);
+  assert.deepEqual(await reviewRecords(page), []);
 });
 
 // Executado na página: palavras visíveis do bloco que mudam de linha no meio (sem hífen no próprio texto).

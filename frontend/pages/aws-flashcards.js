@@ -1,9 +1,10 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import {
   cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStateBreakdown, flashStats, flashcardModes, flashcardTypes,
-  flashReentryLimit, flashSessionPlan, flashSessionSchema, matchingFlashcards, minute, recallLabels, recordFlashcardOutcome, selectFlashcards, sessionSizes,
+  flashcardsForTopics, flashReentryLimit, flashSessionPlan, flashSessionSchema, flashSessionSummary, matchingFlashcards, minute, recallLabels,
+  recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
-import { resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
+import { cleanFlashcardHref, flashcardRoute, resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
 import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview, sameFlashRevision } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
 import { createStudyJourneyStorage, studyJourneyStorageKey } from "../study-journey-storage.js";
@@ -378,10 +379,10 @@ function duration(ms) {
   return plural(days, "dia", "dias") + (hours ? ` e ${plural(hours, "hora", "horas")}` : "");
 }
 
-function study(certification, ui) {
+function study(certification, ui, recommendations) {
   const { session } = ui;
   const { next } = flashSessionPlan(session);
-  if (!next) return summary(certification, ui);
+  if (!next) return summary(certification, ui, recommendations);
   const card = byKey.get(next.key);
   const total = session.queue.length;
   const practiceKeys = new Set(session.practice);
@@ -540,12 +541,42 @@ function forecast(ui, agendaShown) {
     ${note ? `<div class="flashcards-states" role="status"><p>${e(note)}</p></div>` : ""}`);
 }
 
-function summary(certification, ui) {
+function summaryRecommendations(ui, sessionSummary, analytics, now) {
+  if (analytics?.status !== "ready") return "";
+  // As chaves identificam o conteúdo da sessão. As prioridades vêm apenas das questões da #105.
+  const refs = new Set([...sessionSummary.reviewedKeys, ...sessionSummary.practicedKeys]
+    .flatMap((key) => byKey.get(key)?.refs ?? []));
+  const topics = analytics.topics.filter(({ rank, key }) => rank !== null && refs.has(key));
+  if (!topics.length) return "";
+  const available = cards.filter((card) => card.certification === ui.certificationId);
+  const agenda = ui.store.confirmedAgenda(available);
+  const progress = agenda ? null : ui.store.progress(available);
+  const projection = flashcardsForTopics({ ...analytics, topics }, {
+    certificationId: ui.certificationId, cards: available, agenda, now, syncStatus: ui.sync?.status(),
+    progress: !ui.store.warning().progress || demo ? progress : null,
+  });
+  if (!projection?.total.cards) return "";
+  const { total, agendaStatus } = projection;
+  const schedule = agendaStatus === "ready"
+    ? `${plural(total.newCards, "novo", "novos")} · ${plural(total.due, "revisão disponível", "revisões disponíveis")}.`
+    : agendaStatus === "loading" ? "Carregando a agenda dos cartões…" : "A agenda dos cartões está indisponível agora.";
+  return `<section class="flashcards-agenda" aria-labelledby="flashcard-summary-topics-title">
+    <h2 id="flashcard-summary-topics-title">Temas para reforçar</h2>
+    <p>Com base nas questões dos últimos ${e(plural(analytics.period.days, "dia", "dias"))}, em todas as modalidades e dificuldades.</p>
+    <p>${e(plural(total.cards, "Flashcard distinto", "Flashcards distintos"))}. ${e(schedule)}</p>
+    <ul>${topics.filter(({ key }) => projection.topics.get(key)?.cards).map(({ key, title }) => {
+      const path = flashcardRoute(ui.certificationId, [key]);
+      // O roteador mantém o resumo se só receber de novo a rota corrente.
+      const destination = ui.route === `relacionados/${key}` ? `href="${e(cleanFlashcardHref(ui.certificationId, [key]))}"` : routeAttrs(path);
+      return `<li><a class="text-link" ${destination}>${e(title)}</a></li>`;
+    }).join("")}</ul>
+  </section>`;
+}
+
+function summary(certification, ui, recommendations) {
   const { session } = ui;
-  const isPractice = (index) => session.practice?.includes(session.queue[index]);
-  const reviewed = session.outcomes.filter((outcome, index) => outcome && !isPractice(index)).length;
-  const practiced = session.outcomes.filter((outcome, index) => outcome && isPractice(index)).length;
-  const { remaining, exhausted } = flashSessionPlan(session);
+  const result = flashSessionSummary(session);
+  const { reviewed, practiced, remaining, exhausted, ratings, reentries, otherTab } = result;
   // A agenda da sessão vem antes: ela atualiza o relógio usado pela previsão.
   const schedule = summarySchedule(ui);
   return `${flashBreadcrumbs(certification, "Resumo")}
@@ -553,13 +584,15 @@ function summary(certification, ui) {
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
       <p>${e(plural(reviewed + practiced, "cartão com primeira avaliação", "cartões com primeira avaliação"))} · ${e(plural(reviewed, "revisão programada", "revisões programadas"))} · ${e(plural(remaining, "restante", "restantes"))}.</p>
       ${practiced ? `<p data-flashcard-practice-summary>${e(plural(practiced, "cartão em prática", "cartões em prática"))}. A prática não altera a agenda, o progresso confirmado nem os horários de revisão.</p>` : ""}
-      ${session.reentries.length ? `<p data-flashcard-relearning-summary>${e(plural(session.reentries.length, "reapresentação em prática", "reapresentações em prática"))}. Esses retornos ficam registrados só nesta sessão.</p>` : ""}
+      ${reentries ? `<p data-flashcard-relearning-summary>${e(plural(reentries, "reapresentação em prática", "reapresentações em prática"))}. Esses retornos ficam registrados só nesta sessão.</p>` : ""}
       ${exhausted ? `<p>${e(plural(exhausted, "cartão chegou ao limite de retornos", "cartões chegaram ao limite de retornos"))}. Você pode voltar em outra sessão.</p>` : ""}
       ${reviewed ? "<p>As autoavaliações registram como você lembrou nesta sessão. Para verificar sua compreensão, aplique o conceito em um cenário novo.</p>" : ""}
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
-        `<div><dt>${e(label)}</dt><dd>${session.outcomes.filter((rating, index) => rating === id && !isPractice(index)).length}</dd></div>`).join("")}</dl>
-      ${session.outcomes.includes(null) ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
+        `<div><dt>${e(label)}</dt><dd>${ratings[id]}</dd></div>`).join("")}</dl>
+      ${otherTab ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
       ${schedule}
+      ${recommendations && reviewed + practiced ? `<div data-flashcard-summary-recommendations>${recommendations(
+        (analytics, now) => summaryRecommendations(ui, result, analytics, now))}</div>` : ""}
       ${forecast(ui, Boolean(schedule))}
       ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
     </section>`;
@@ -657,10 +690,11 @@ function tutorialAction(ui, action, target, render) {
   return render("#flashcard-tutorial-heading");
 }
 
-export function renderFlashcards(certification, segments, me, getMissedQuestions) {
+export function renderFlashcards(certification, segments, me, getMissedQuestions, getRecommendations) {
   const ui = viewFor(me, certification.id, segments);
-  if (ui.screen === "study") return study(certification, ui);
-  if (ui.screen === "summary") return summary(certification, ui);
+  const recommendations = getRecommendations && ((markup) => getRecommendations(me, certification.id, markup));
+  if (ui.screen === "study") return study(certification, ui, recommendations);
+  if (ui.screen === "summary") return summary(certification, ui, recommendations);
   return home(certification, ui, getMissedQuestions);
 }
 

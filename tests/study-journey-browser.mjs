@@ -1364,3 +1364,132 @@ test("#120 conserva a agenda confirmada, distingue falha de zero e troca a proje
   assert.equal(await summary.count(), 0);
   assert.equal(await region.getByRole("link", { name: /^Flashcards de / }).count(), 0);
 });
+
+test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba abre exame e isola resposta atrasada", { timeout: 90_000 }, async (t) => {
+  const fixture = await learningFixture(t);
+  const owner = "fc10-resumo-primeira", other = "fc10-resumo-segunda";
+  const now = Date.now();
+  const example = await attentionFixtures(now, { topics: 2 });
+  const target = example.attention.find(({ key }) => cards.some(({ refs }) => refs.includes(key)));
+  assert.ok(target);
+  const address = fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key;
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(owner, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  const context = await fixture.context(owner);
+  const page = await context.newPage();
+  const confirmHistory = Promise.withResolvers(), historyRequested = Promise.withResolvers();
+  t.after(confirmHistory.resolve);
+  const attemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  await page.route(attemptList, async (route) => {
+    historyRequested.resolve();
+    await confirmHistory.promise;
+    await route.continue();
+  });
+  const openSummary = async () => {
+    await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+    await page.getByRole("button", { name: "Revelar resposta" }).click();
+    await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+    await page.locator("[data-flashcard-question]").waitFor();
+    await page.getByRole("button", { name: "Encerrar sessão" }).click();
+    await page.getByRole("heading", { name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+  };
+  await page.goto(address);
+  await historyRequested.promise;
+  const recommendations = page.getByRole("region", { name: "Temas para reforçar" });
+  await openSummary();
+  assert.equal(await recommendations.count(), 0);
+  confirmHistory.resolve();
+  const link = recommendations.getByRole("link", { name: target.title, exact: true });
+  await link.waitFor();
+
+  const peer = await context.newPage();
+  await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
+  const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  const agenda = page.getByRole("region", { name: "Próximos 14 dias" });
+  const keep = await agenda.elementHandle();
+  await link.focus();
+  await peer.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await recommendations.waitFor({ state: "detached" });
+  assert.equal(await keep.evaluate((node) => node.isConnected), true, "a atualização só toca as recomendações");
+  assert.equal(await page.locator("#flashcard-session-summary").evaluate((node) => node === document.activeElement), true);
+  const live = (await fixture.api(owner, { kind: "attempt", id: active.id })).body.record;
+  assert.equal(live.data.status, "active");
+  assert.equal((await fixture.api(owner, null, {
+    kind: "attempt", id: active.id, action: "finalize", data: {}, expectedVersion: live.version, operationId: crypto.randomUUID(),
+  })).status, 200);
+  await peer.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await link.waitFor();
+
+  await page.unroute(attemptList);
+  const late = Promise.withResolvers(), requested = Promise.withResolvers(), settled = Promise.withResolvers();
+  t.after(late.resolve);
+  await page.route(attemptList, async (route) => {
+    if (route.request().headers().authorization !== "Bearer " + token(owner)) return route.continue();
+    const response = await route.fetch();
+    requested.resolve();
+    await late.promise;
+    try { await route.fulfill({ response }); } catch { /* A troca pode abortar o documento anterior. */ }
+    finally { settled.resolve(); }
+  });
+  await page.reload();
+  await requested.promise;
+  await openSummary();
+  assert.equal(await recommendations.count(), 0);
+  const me = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/me" && reply.status() === 200);
+  await peer.evaluate((accessToken) => localStorage.setItem("avanca.session",
+    JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 })), token(other));
+  assert.equal((await (await me).json()).userId, other);
+  late.resolve();
+  await settled.promise;
+  await openSummary();
+  await page.waitForFunction(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return learningSession(account)?.hasLoaded("attempt");
+  }, other);
+  assert.equal(await recommendations.count(), 0);
+  assert.ok((await fixture.control()).requests.every(({ kind }) => !kind?.startsWith("adaptive-")));
+});
+
+test("#120 resumo: opt-in adaptativo sem estado conhecido oculta recomendações e não consulta a API adaptativa", async (t) => {
+  const fixture = await learningFixture(t);
+  const account = "fc10-resumo-opt-in";
+  const example = await attentionFixtures(Date.now(), { topics: 1 });
+  const [target] = example.attention;
+  assert.ok(cards.some(({ refs }) => refs.includes(target.key)));
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(account, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  const context = await fixture.context(account);
+  const page = await context.newPage();
+  const relevant = [];
+  page.on("request", (request) => relevant.push(new URL(request.url())));
+  await page.route("**/config.json", (route) => route.fulfill({
+    json: { apiUrl: fixture.origin, learningSync: true, adaptiveLearning: true },
+  }));
+  const history = page.waitForResponse((reply) => new URL(reply.url()).searchParams.get("kind") === "attempt" && reply.ok());
+  await page.goto(fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key);
+  await history;
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+  await page.getByRole("button", { name: "Revelar resposta" }).click();
+  await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+  await page.locator("[data-flashcard-question]").waitFor();
+  await page.getByRole("button", { name: "Encerrar sessão" }).click();
+  await page.getByRole("heading", { name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Temas para reforçar" }).count(), 0);
+  assert.ok(!relevant.some((url) => url.searchParams.get("kind")?.startsWith("adaptive-") ||
+    url.pathname.includes("adaptive-learning-v2") || url.pathname.endsWith("/learning-analytics.js")));
+});
