@@ -502,15 +502,10 @@
   min-inline-size: 0;
 }
 
+.aws-challenge-risk { container-type: inline-size; }
 .aws-challenge-risk-body { gap: var(--space-3); }
 .aws-challenge-risk-body > button,
 .aws-challenge-risk-feedback > button { justify-self: start; }
-
-.aws-challenge-risk .button {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  white-space: normal;
-}
 
 .aws-challenge-risk [aria-pressed="true"] {
   background: var(--color-surface-selected);
