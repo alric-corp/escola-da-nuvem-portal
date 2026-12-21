@@ -10,6 +10,8 @@ import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+import { learningFixture, token } from "./fixtures/learning-browser.mjs";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 
 const require = createRequire(import.meta.url);
@@ -1076,4 +1078,125 @@ test("#105 QA-105-03: o foco de reserva fica dentro da janela em 320 px com text
   assert.ok(focus.bottom > 0 && focus.top < focus.height, `o foco ficou fora da janela: ${JSON.stringify(focus)}`);
   assert.ok(focus.top >= 0 && focus.bottom <= focus.height, `o foco ficou cortado: ${JSON.stringify(focus)}`);
   assert.equal(focus.covered, false, `o foco ficou sob outro elemento: ${JSON.stringify(focus)}`);
+});
+
+const longitudinalBank = practiceExamsFor("clf-c02").find(({ id }) => id === "clf-c02-65-v1");
+const longitudinalDomain = longitudinalBank.questions.find(({ domain }) =>
+  longitudinalBank.questions.filter((entry) => entry.domain === domain).length >= 9).domain;
+const longitudinalItems = longitudinalBank.questions.filter(({ domain }) => domain === longitudinalDomain);
+const longitudinalPanel = (page) => page.getByRole("region", { name: "Evolução por domínio" });
+
+async function seedLongitudinal(fixture, subject, { now, days, count, hits, mode = "exam", active = false }) {
+  const start = now - days * 86_400_000 - 60_000;
+  const questions = longitudinalItems.slice(0, count);
+  const model = freshPractice(longitudinalBank.id);
+  assert.ok(startPractice(model, { mode, questionIds: questions.map(({ id }) => id), shuffle: false }, start));
+  const attempt = model.current;
+  for (const question of questions.slice(0, hits)) attempt.answers[question.id] = question.correct;
+  if (!active) assert.ok(finishPractice(model, start + 1000));
+  const payload = { kind: "attempt", id: attempt.id, action: "import", operationId: crypto.randomUUID(),
+    expectedVersion: 0, data: importPracticeData(attempt) };
+  const response = await fixture.api(subject, null, payload);
+  assert.equal(response.status, 200);
+  return payload;
+}
+
+async function chooseLongitudinal(page, days = "7", keyboard = false) {
+  const panel = page.locator("#study-journey-evidence");
+  await panel.locator(":scope > summary").waitFor();
+  if (await panel.getAttribute("open") === null) await panel.locator(":scope > summary").press("Enter");
+  const filter = panel.getByLabel("Período", { exact: true });
+  if (keyboard) {
+    await panel.getByLabel("Dificuldade", { exact: true }).focus();
+    await page.keyboard.press("Tab");
+    assert.ok(await hasLabelFocus(page, "Período"));
+  }
+  await filter.selectOption(days);
+  return filter;
+}
+
+test("N2 apresenta os dois períodos por modalidade, com teclado, fonte a 200% e dados isolados", async (t) => {
+  const fixture = await learningFixture(t);
+  const first = "longitudinal-n2-primeira-conta", second = "longitudinal-n2-segunda-conta";
+  const now = Date.now();
+  const duplicate = await seedLongitudinal(fixture, first, { now, days: 2, count: 8, hits: 6 });
+  assert.equal((await fixture.api(first, null, duplicate)).status, 200);
+  await seedLongitudinal(fixture, first, { now, days: 9, count: 8, hits: 4 });
+  await seedLongitudinal(fixture, first, { now, days: 2, count: 9, hits: 7, mode: "study" });
+  await seedLongitudinal(fixture, first, { now, days: 9, count: 7, hits: 5, mode: "study" });
+
+  const context = await fixture.context(first, {}, { viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await page.locator("#learning-sync-status [role=status]", { hasText: "Sincronizado" }).waitFor();
+  await chooseLongitudinal(page, "7", true);
+  const trends = longitudinalPanel(page);
+  const exam = trends.getByRole("region", { name: "Exame", exact: true });
+  const practice = trends.getByRole("region", { name: "Prática", exact: true });
+  await exam.getByText("Diferença observada: +25 pontos percentuais.").waitFor();
+  assert.match(await exam.innerText(), /75% de aproveitamento.*?1 tentativa · 8 questões avaliáveis · 6 acertos/s);
+  assert.match(await exam.innerText(), /50% de aproveitamento.*?1 tentativa · 8 questões avaliáveis · 4 acertos/s);
+  assert.match(await exam.innerText(), /confirmada: 5 · não identificada: 0 · incerta: 3/);
+  assert.match(await practice.innerText(), /Evidência insuficiente.*8 questões avaliáveis/);
+  assert.ok(await page.evaluate(() => {
+    const filter = document.getElementById("study-journey-filter-days");
+    return filter === document.activeElement && filter.matches(":focus-visible");
+  }));
+  assert.deepEqual(await trends.evaluate((element) => ({
+    root: getComputedStyle(document.documentElement).fontSize,
+    fits: element.scrollWidth <= element.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
+    hidden: element.closest("details")?.open === false,
+  })), { root: "32px", fits: true, hidden: false });
+
+  await chooseLongitudinal(page, "30");
+  await exam.getByText("Sem amostra avaliável em um dos períodos.").waitFor();
+  await chooseLongitudinal(page, "90");
+  assert.match(await trends.innerText(), /Período anterior/);
+  await chooseLongitudinal(page, "0");
+  assert.equal(await trends.count(), 0);
+
+  const tab = await context.newPage();
+  await tab.goto(fixture.origin + "/");
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    tab.evaluate((accessToken) => {
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 }));
+    }, token(second)),
+  ]);
+  await chooseLongitudinal(page);
+  await trends.getByText("Sem resultados confirmados nos dois períodos com estes filtros.").waitFor();
+  assert.equal(await trends.getByText(/acertos|75%/).count(), 0);
+  assert.equal((await fixture.control()).requests.filter(({ method, sub }) => method === "POST" && sub === first).length, 5);
+  assert.equal((await fixture.control()).requests.some(({ method, sub }) => method === "POST" && sub === second), false);
+});
+
+test("N2 distingue histórico indisponível e omite a comparação durante um exame ativo", async (t) => {
+  const fixture = await learningFixture(t);
+  const incomplete = "n2-sem-leitura", active = "n2-exame-ativo";
+  const context = await fixture.context(incomplete);
+  const page = await context.newPage();
+  let blocked = false;
+  await context.route((url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id"), (route) => {
+    blocked = true;
+    return route.fulfill({ status: 503, json: { error: "historico_indisponivel" } });
+  });
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await chooseLongitudinal(page);
+  await longitudinalPanel(page).getByText("Histórico confirmado indisponível para comparar períodos.").waitFor();
+  assert.equal(blocked, true);
+  assert.equal(await longitudinalPanel(page).getByText(/Sem resultados confirmados|Aproveitamento/).count(), 0);
+  assert.equal(await page.getByRole("region", { name: "O que estudar hoje" }).locator("a").count(), 0);
+
+  await seedLongitudinal(fixture, active, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  const second = await fixture.open(active);
+  const nextAction = second.page.getByRole("region", { name: "O que estudar hoje" });
+  await nextAction.getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.equal(await nextAction.getAttribute("data-study-journey-queue"), "exam");
+  await chooseLongitudinal(second.page);
+  assert.equal(await longitudinalPanel(second.page).count(), 0);
+  assert.equal(await nextAction.locator("a").count(), 1);
 });

@@ -9,6 +9,7 @@ import { studyStartProgressMessage } from "./aws-library.js";
 import { recoveryStepKey, renderRecoveryTrack } from "../recovery-track.js";
 import { resolveStep } from "../recovery-content.js";
 import { withStudyConfirmation } from "../study-confirmation.js";
+import { studyDomainTrends } from "./study-domain-trends.js";
 
 const modeLabels = { study: "Modo prática", exam: "Modo exame" };
 const modes = Object.entries(modeLabels);
@@ -444,7 +445,7 @@ function domainEvidence(evidence, days) {
   </div>`;
 }
 
-function performancePanel(certification, levels, exams, history, filters, evidence, expanded, historyExpanded) {
+function performancePanel(certification, levels, exams, history, filters, { evidence, expanded, historyExpanded, trends }) {
   return `<details class="study-journey-disclosure study-journey-secondary" id="study-journey-evidence"${expanded ? " open" : ""}>
     <summary>Histórico e análise por domínio</summary>
     <section class="study-journey-evidence-body" aria-labelledby="study-journey-performance-title">
@@ -480,6 +481,7 @@ function performancePanel(certification, levels, exams, history, filters, eviden
         ${selectField("type", "Tipo", filters.type, [["all", "Todos os tipos"], ["complete", "Simulados completos"], ["training", "Treinos"]])}
       </div>
       ${domainEvidence(evidence, filters.days)}
+      ${studyDomainTrends(trends)}
       ${history.count ? `
         ${modes.map(([mode]) => modeHistory(history.byMode[mode], mode)).join("")}
         <details id="study-journey-attempt-history" class="study-journey-disclosure"${historyExpanded ? " open" : ""}><summary>${e(plural(history.count, "tentativa no recorte", "tentativas no recorte"))}</summary>
@@ -827,7 +829,9 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     <section class="study-journey-section" aria-labelledby="study-journey-progress-title">
       <h2 id="study-journey-progress-title">Progresso de estudos</h2>
       ${domainSummary(evidence, filters.days, attemptHistoryReady)}
-      ${performancePanel(certification, levels, exams, history, filters, evidence, evidenceExpanded, historyExpanded)}
+      ${performancePanel(certification, levels, exams, history, filters, {
+        evidence, expanded: evidenceExpanded, historyExpanded, trends: examActive ? null : model.domainTrends,
+      })}
       <div class="study-journey-tracking">
         ${goalsPanel(goals, goalProgress, status, goalsRevision, goalsExpanded)}
         ${libraryPanel(certification, library, planned)}
