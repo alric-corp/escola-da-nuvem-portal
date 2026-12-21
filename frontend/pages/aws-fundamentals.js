@@ -1,3 +1,4 @@
+import { vpcArchitecture, networkControls } from "../aws-network-visuals.js";
 import { diagramFigure } from "../aws-library-diagrams.js";
 import { foundationGraph } from "../data/aws-library/diagrams/comparisons.js";
 import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flows.js";
@@ -14,6 +15,7 @@ import { awsLibrarySearchTerms, filterAwsLibraryServices } from "../data/aws-lib
 import {
   filterFundamentals, fundamentalDomains, fundamentals, fundamentalsForService, fundamentalsGuide, getFundamental,
 } from "../data/aws-library/clf-c02/fundamentals/index.js";
+import { networkAddressing } from "../aws-network-addressing.js";
 import { architectureFlow, comparisonTable, compactReadingIndex, libraryBreadcrumbs, list, officialLink, paragraph, readingIndex, readingProgress, relatedComparisonSlot, routeAttrs, section, startPathContext, startPathNavigation } from "./aws-library.js";
 
 export { getFundamental };
@@ -282,12 +284,14 @@ function visualExample(topic) {
     const rowIcons = (iconTableRows[topic.id] ?? []).map((reference) => Array.isArray(reference)
       ? awsIconTile(...reference, { size: 22 }) : awsIconTile("concept", reference, { size: 22, fallback: reference }));
     const table = comparisonTable({ ...visual, rowIcons });
+    if (topic.id === "seguranca-de-redes") return networkControls(table);
     return topic.id === "classes-do-s3" ? s3Storage(topic, table) : exhibit + table;
   }
-  return exhibit + `<figure class="aws-library-foundation-flow">
+  const flow = `<figure class="aws-library-foundation-flow">
     <figcaption>${e(visual.caption)}</figcaption>
     <div class="aws-library-architecture-flow">${architectureFlow(visual.steps, visual.nodes, { nodes: foundationFlowVisuals[topic.id] })}</div>
   </figure>`;
+  return exhibit + flow + (topic.id === "vpc-e-rotas" ? vpcArchitecture() : "");
 }
 
 // Rótulos das opções: nomes de serviço, de classe e de estratégia ficam em inglês. A prática de mensagens (#237)
@@ -443,7 +447,7 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
       </header>
       ${readingIndex(index)}${compactReadingIndex(index, "Neste fundamento")}
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
-      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic)) : ""}
+      ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic) + networkAddressing(topic.id)) : ""}
       ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
       ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic, hintsVisible)) : ""}
       ${renderInteractiveSection(ref)}
