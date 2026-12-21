@@ -1943,9 +1943,13 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       if (!restoreFocus) continue;
       const validate = node.matches("[data-challenge-hints]")
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
-      const target = validate || $(".aws-library-page h1");
+      // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
+      const scenario = node.matches("[data-challenge-hints]")
+        && (node.closest(".aws-decision") || node.nextElementSibling?.closest(".aws-decisions"));
+      const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
+      const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });
-      if (validate) validate.scrollIntoView({ block: "center", inline: "nearest" });
+      if (validate || choice) target.scrollIntoView({ block: "center", inline: "nearest" });
     }
   };
   const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");

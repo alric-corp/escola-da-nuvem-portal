@@ -298,15 +298,19 @@ function visualExample(topic) {
 // descreve desenhos em português e declara labelLang.
 const optionLabel = (practice, id) => `<span lang="${e(practice.labelLang ?? "en")}">${e(practice.labels[id])}</span>`;
 
-// #237 (O8): pistas em níveis. Cada pista fica dentro da anterior, então a segunda só aparece depois que o aluno abre
-// a primeira. data-challenge-hints liga as pistas à guarda dos desafios: ocultas durante um exame ativo ou enquanto o
-// histórico de tentativas carrega, já na renderização (hintsVisible) e depois pela sincronização (refreshChallengeLinks).
+// #237 (O8): data-challenge-hints liga a ajuda das práticas guiadas à guarda dos desafios: oculta durante um exame
+// ativo ou enquanto o histórico de tentativas carrega, já na renderização (hintsVisible) e depois pela sincronização
+// e pela navegação (refreshChallengeLinks). Nas práticas guiadas a guarda cobre as pistas, o caso resolvido, o botão de
+// verificação e o retorno já mostrado (#309, opção B da OWNER_DECISION de 21/12/2026).
+const guard = (visible) => ` data-challenge-hints${visible ? "" : " hidden"}`;
+
+// Pistas em níveis. Cada pista fica dentro da anterior, então a segunda só aparece depois que o aluno abre a primeira.
 const hintLevels = (hints, visible) => hints.reduceRight((inner, hint, index) => `<details class="aws-library-deepen"${index ? "" :
-  ` data-challenge-hints${visible ? "" : " hidden"}`}><summary>Pista ${index + 1} de ${hints.length}</summary>${paragraph(hint)}${inner}</details>`, "");
+  guard(visible)}><summary>Pista ${index + 1} de ${hints.length}</summary>${paragraph(hint)}${inner}</details>`, "");
 
 // #237 (O8): o caso resolvido abre só por ação do aluno e usa outro cenário. Cada passo mostra como uma condição tira
 // uma opção plausível da disputa. O parágrafo em cada passo mantém a medida de 72ch dos textos do fundamento.
-const workedExample = ({ summary, situation, steps, reference }) => `<details class="aws-library-deepen">
+const workedExample = ({ summary, situation, steps, reference }, visible) => `<details class="aws-library-deepen"${guard(visible)}>
     <summary>${e(summary)}</summary>${paragraph(situation)}
     <ol>${steps.map(([title, text]) => `<li><p><strong>${e(title)}.</strong> ${e(text)}</p></li>`).join("")}</ol>
     <p>${officialLink(reference)}</p>
@@ -320,16 +324,20 @@ const workedExample = ({ summary, situation, steps, reference }) => `<details cl
 function decisionPractice(topic, hintsVisible) {
   const practice = decisionScenarios[topic.id];
   const total = practice.items.length;
-  return `${paragraph(practice.intro)}${practice.example ? workedExample(practice.example) : ""}<ol class="aws-decisions">${practice.items.map((item, index) => {
+  // Prática guiada (com caso resolvido ou pistas): o botão e o retorno ficam em blocos sem classe, porque .button e
+  // .aws-decision-feedback definem display e o atributo hidden não os ocultaria. As outras práticas não mudam.
+  const guided = Boolean(practice.example || practice.items.some(({ hints }) => hints));
+  const guarded = (html) => (guided ? `<div${guard(hintsVisible)}>${html}</div>` : html);
+  return `${paragraph(practice.intro)}${practice.example ? workedExample(practice.example, hintsVisible) : ""}<ol class="aws-decisions">${practice.items.map((item, index) => {
     const name = `aws-decision-${topic.id}-${item.id}`;
     const controls = `<fieldset>
         <legend><span class="aws-decision-count">Cenário ${index + 1} de ${total}${item.deepen ? " · Aprofundamento" : ""}</span> ${e(item.situation)}</legend>
         <div class="aws-decision-options">${item.options.map((option) => `<label><input type="radio" name="${e(name)}" value="${e(option)}">
           ${optionLabel(practice, option)}</label>`).join("")}</div>
       </fieldset>
-      ${item.hints ? hintLevels(item.hints, hintsVisible) : ""}<button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>
-      <p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>
-      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status" aria-live="off"></div>`;
+      ${item.hints ? hintLevels(item.hints, hintsVisible) : ""}${guarded(`<button type="button" class="button secondary" data-aws-decision-check="${e(`${topic.id}/${item.id}`)}">Verificar resposta</button>`)}
+      ${guarded(`<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p>
+      <div class="aws-decision-feedback" id="${e(name)}-feedback" role="status" aria-live="off"></div>`)}`;
     if (topic.id === "classes-do-s3") {
       return `<li class="s3-case"><details${index === 0 ? " open" : ""}>
         <summary>${e(item.title)}</summary>
@@ -349,7 +357,8 @@ export function checkDecision(button) {
   const item = practice?.items.find((entry) => entry.id === itemId);
   const container = button.closest(".aws-decision");
   const feedback = container?.querySelector(".aws-decision-feedback");
-  if (!item || !feedback) return;
+  // Com exame ativo, a verificação da prática guiada fica oculta e não responde (#309).
+  if (!item || !feedback || button.parentElement?.hidden) return;
   const region = container.querySelector("[data-aws-decision-announce]");
   // Só o veredito vai para a região de anúncio. Repetir o mesmo texto não gera anúncio: um espaço sem quebra no fim,
   // alternado, muda o texto a cada verificação.
