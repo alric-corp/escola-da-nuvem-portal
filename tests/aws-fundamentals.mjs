@@ -214,6 +214,7 @@ const { freshPractice, startPractice } = await import("../frontend/practice.js")
 const { fundamentalsPage, checkDecision } = fundamentalsModule;
 const messagingId = "integracao-e-eventos";
 const messaging = decisionScenarios[messagingId];
+const hintedIds = [messagingId, "criptografia"];
 const noFilters = { query: "", domain: "" };
 const practiceHtml = (page) => page.slice(page.indexOf('aria-labelledby="aws-library-foundation-practice"'),
   page.indexOf('aria-labelledby="aws-library-foundation-how"'));
@@ -431,11 +432,11 @@ test("#237: verificar mostra o retorno com a fonte oficial, e trocar a opção o
   assert.equal(storage.listeners.length, 1);
 });
 
-test("#237: só as pistas de mensagens dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
+test("#237: só as pistas de mensagens e de criptografia dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
   for (const { id } of fundamentals) {
     const page = fundamentalsPage(certification, id, noFilters);
     const library = (value) => awsLibraryPage({ certification, foundation: id, study: fundamentalsModule, challengeHintsVisible: value });
-    if (id === messagingId) continue;
+    if (hintedIds.includes(id)) continue;
     assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, true), page, id);
     assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, false), page, id);
     assert.equal(library(false), library(true), id);
@@ -459,6 +460,65 @@ test("#237: só as pistas de mensagens dependem do valor da guarda; os outros fu
     assert.equal((library.match(/data-challenge-hints/g) ?? []).length, 2);
   }
   assert.ok(awsLibraryPage({ certification, foundation: messagingId, study: fundamentalsModule }).includes("data-challenge-hints>"));
+  // Criptografia (segunda fatia da O8): seis pistas, ocultas com o valor falso, e o restante da página igual.
+  const cryptoVisible = fundamentalsPage(certification, cryptoId, noFilters);
+  const cryptoHidden = fundamentalsPage(certification, cryptoId, noFilters, undefined, undefined, false);
+  assert.equal((cryptoHidden.match(/data-challenge-hints hidden>/g) ?? []).length, 6);
+  assert.equal((cryptoVisible.match(/data-challenge-hints hidden/g) ?? []).length, 0);
+  assert.equal(cryptoHidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), cryptoVisible);
+});
+
+const cryptoId = "criptografia";
+const crypto = decisionScenarios[cryptoId];
+
+test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e duas pistas por cenário, sem nomear opção nem serviço", () => {
+  const { labels, items, example } = crypto;
+  // A prática anterior fica igual: mesmos cenários, opções, respostas e retornos; o título continua "Pratique a escolha".
+  assert.equal(crypto.title, "Pratique a escolha");
+  assert.deepEqual(items.map(({ id, answer }) => [id, answer]), [
+    ["sem-exigencia-de-chave", "sse-s3"], ["auditar-uso-da-chave", "sse-kms"], ["ilegivel-para-a-aws", "client-side"],
+    ["trafego-sem-tls", "tls"], ["norma-de-camadas", "dsse-kms"], ["chave-fora-da-aws", "sse-c"],
+  ]);
+  const names = /SSE|KMS|DSSE|TLS|HTTPS|Secrets Manager|Certificate Manager|ACM|CloudHSM|lado do cliente|Client-Side/;
+  for (const { id, hints } of items) {
+    assert.equal(hints.length, 2, id);
+    for (const hint of hints) {
+      assert.ok(hint.trim().length > 20, `${id}: ${hint}`);
+      assert.doesNotMatch(hint, names, `${id}: ${hint}`);
+      for (const label of Object.values(labels)) assert.ok(!hint.includes(label), `${id}: ${hint}`);
+    }
+    // A pista 1 é pergunta sobre a condição; a 2 enuncia o princípio.
+    assert.match(hints[0], /\?$/, id);
+    assert.doesNotMatch(hints[1], /\?$/, id);
+  }
+  // Caso resolvido: decide por um serviço que não é opção da prática, então não antecipa nenhum cenário.
+  assert.equal(example.summary, "Ver um caso resolvido");
+  assert.deepEqual(example.steps.map(([title]) => title), ["Leia a condição", "Elimine a opção plausível", "Compare o que sobra", "Decida"]);
+  assert.ok(example.steps.at(-1)[1].startsWith("AWS Secrets Manager."));
+  assert.ok(Object.values(labels).every((label) => !example.steps.at(-1)[1].startsWith(label)));
+  assert.match(example.situation, /senha do banco de dados.*30 dias sem editar nem reimplantar/);
+  assert.match(example.steps[1][1], /KMS.*gerencia chaves.*não guarda a senha/);
+  assert.match(example.steps[2][1], /SSE-KMS.*continuaria manual/);
+  assert.match(example.steps[3][1], /chave do KMS.*rotação automática/);
+  assert.equal(example.reference.url, "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html");
+});
+
+test("#237 (O8, fatia 2): a página de criptografia abre o caso resolvido só por ação e não mostra a resposta antes da verificação", () => {
+  const page = fundamentalsPage(certification, cryptoId, noFilters);
+  const practice = practiceHtml(page);
+  const example = practice.indexOf('<details class="aws-library-deepen">\n    <summary>Ver um caso resolvido</summary>');
+  assert.ok(example > 0 && example < practice.indexOf('<ol class="aws-decisions">'));
+  assert.doesNotMatch(practice, /<details[^>]*\sopen/);
+  assert.ok(practice.includes(e(crypto.example.reference.url)));
+  assert.equal((page.match(/data-challenge-hints/g) ?? []).length, 6);
+  for (const item of crypto.items) {
+    const scenario = scenarioHtml(page, item.id);
+    assert.doesNotMatch(scenario, /checked/, item.id);
+    const hints = scenario.indexOf(hintsMarkup(item.hints));
+    assert.ok(hints > scenario.indexOf("</fieldset>") && hints < scenario.indexOf("data-aws-decision-check="), item.id);
+    for (const text of [item.explanation, ...Object.values(item.others)]) assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);
+  }
+  assert.doesNotMatch(page, /A resposta é|Correto\.|Ainda não\./);
 });
 
 // app.js não roda em Node: o teste executa o trecho publicado (a expressão da renderização e challengeGuidanceVisible)
