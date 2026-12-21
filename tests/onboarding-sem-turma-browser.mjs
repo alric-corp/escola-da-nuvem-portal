@@ -6,6 +6,8 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { practiceExamById } from "../frontend/practice-content.js";
+import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -47,11 +49,17 @@ const oldHeading = "Ainda não encontramos notas para esta conta";
 const academicLabels = ["Meu desempenho", "Minhas atividades", "Meu histórico"];
 
 // Conta simulada: /api/me e /api/cohorts respondem pela conta; o relatório da turma, quando houver. `account.cohorts`
-// pode mudar durante o teste, como quando a turma aparece depois de "Verificar novamente".
-async function open(t, account, { width = 1440, height = 1000, zoom = 1, scheme = "light", hasTouch = false, cohortsDelay = 0 } = {}) {
-  const context = await browser.newContext({ locale: "pt-BR", colorScheme: scheme, viewport: { width, height }, hasTouch });
+// pode mudar durante o teste, como quando a turma aparece depois de "Verificar novamente". `account.requestStatus` é a
+// resposta do POST /api/access-request (200 grava o pedido na conta). Com `provider`, o config.json traz um provedor de
+// login simulado na mesma origem, e /logout responde como a saída dele. `records` vai ao localStorage uma vez por aba,
+// com a sessão `token`; `page.tokens` guarda o token de cada chamada à API, para conferir de quem ela é.
+async function open(t, account, { width = 1440, height = 1000, zoom = 1, scheme = "light", hasTouch = false, cohortsDelay = 0,
+  motion = "no-preference", provider = false, records = {}, token = "onboarding-teste" } = {}) {
+  const context = await browser.newContext({ locale: "pt-BR", colorScheme: scheme, reducedMotion: motion, viewport: { width, height }, hasTouch });
   const page = await context.newPage();
   const errors = [], outside = [];
+  page.posts = [];
+  page.tokens = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.after(async () => {
     await context.close();
@@ -63,14 +71,29 @@ async function open(t, account, { width = 1440, height = 1000, zoom = 1, scheme 
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
   }
-  await page.addInitScript(() => {
+  // Uma vez por aba: a sessão (e os registros) não voltam sozinhos depois de "Entrar com outra conta".
+  await page.addInitScript(({ records, token }) => {
+    if (sessionStorage.getItem("onboarding-teste.semeado")) return;
+    sessionStorage.setItem("onboarding-teste.semeado", "1");
     if (!localStorage.getItem("avanca.session"))
-      localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "onboarding-teste", expires: Date.now() + 86_400_000 }));
-  });
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken: token, expires: Date.now() + 86_400_000 }));
+    for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
+  }, { records, token });
   await context.route("**/*", async (intercept) => {
     const target = new URL(intercept.request().url());
     if (target.origin !== origin) { outside.push(target.href); return intercept.abort(); }
-    if (target.pathname === prefix + "config.json") return intercept.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (target.pathname.startsWith("/api/")) page.tokens.push(intercept.request().headers().authorization ?? "");
+    if (target.pathname === prefix + "config.json") return intercept.fulfill({ json: provider
+      ? { apiUrl: origin + "/api", authDomain: origin, userPoolClientId: "cliente-sintetico", logoutUri: origin + prefix, redirectUri: origin + prefix }
+      : { apiUrl: origin + "/api" } });
+    if (provider && target.pathname === "/logout") return intercept.fulfill({ contentType: "text/html", body: "<title>Saída</title><h1>Saída do provedor simulado</h1>" });
+    if (target.pathname === "/api/access-request" && intercept.request().method() === "POST") {
+      page.posts.push(target.pathname);
+      if (account.requestStatus !== 200)
+        return intercept.fulfill({ status: account.requestStatus, json: { error: "Somente e-mails institucionais confirmados podem solicitar acesso de instrutor." } });
+      account.me = { ...account.me, request: { status: "pending" } };
+      return intercept.fulfill({ json: { status: "pending" } });
+    }
     if (target.pathname === "/api/me") return intercept.fulfill({ json: account.me });
     if (target.pathname === "/api/cohorts") {
       if (cohortsDelay) await new Promise((resolve) => setTimeout(resolve, cohortsDelay));
@@ -286,4 +309,154 @@ test("com turma, a trilha do topo continua Meu desempenho", async (t) => {
   const page = await open(t, { me: student("aluna-com-turma"), cohorts: linked });
   await page.locator(".student-academic-nav [data-view=overview]").waitFor();
   assert.equal(await trail(page), "Meu desempenho");
+});
+
+// #230/7894949154: regressões dos fluxos verificados. Contas sintéticas e provedor de login simulado.
+const exam = practiceExamById("clf-c02-easy-01-v1");
+// Um simulado em modo exame em andamento, no navegador, da conta com este e-mail.
+function activeExam(email) {
+  const model = freshPractice(exam.id);
+  assert.notEqual(startPractice(model, { mode: "exam", questionIds: [1] }, Date.now() - 60_000, () => .5), false);
+  return { [practiceKey(email, exam.id)]: model };
+}
+const academicBlock = (page) => page.locator(".onboarding-academic");
+const ready = (page) => page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
+const studyPlan = (page) => page.getByRole("region", { name: "O que estudar hoje" });
+
+test("Entrar com outra conta: a sessão sai de fato, o provedor recebe a saída e a conta seguinte não herda nada", async (t) => {
+  for (const [next, cohorts] of [["bia-com-turma", linked], ["caio-sem-turma", []]]) {
+    const ana = student("ana-sem-turma");
+    const account = { me: ana, cohorts: [] };
+    const page = await open(t, account, { width: 390, height: 844, zoom: 2, hasTouch: true, provider: true, token: "token-ana", records: activeExam(ana.email) });
+    await ready(page);
+    await Promise.all([page.waitForURL((url) => url.pathname === "/logout"),
+      academicBlock(page).getByRole("button", { name: "Entrar com outra conta", exact: true }).tap()]);
+    const exit = new URL(page.url());
+    assert.equal(exit.searchParams.get("client_id"), "cliente-sintetico", next);
+    assert.equal(exit.searchParams.get("logout_uri"), origin + prefix, next);
+    const stored = await page.evaluate(() => ({ session: localStorage.getItem("avanca.session"), context: localStorage.getItem("avanca.context"),
+      ended: Boolean(localStorage.getItem("avanca.session-ended")) }));
+    assert.deepEqual(stored, { session: null, context: null, ended: true }, next);
+    // A volta do provedor é a tela pública: nada da conta anterior.
+    const callsBefore = page.tokens.length;
+    await page.goto(origin + prefix);
+    await page.locator("h1").first().waitFor();
+    assert.equal(await page.locator(".student-preparation-nav, .onboarding-academic").count(), 0, next);
+    assert.doesNotMatch(await page.locator("body").innerText(), /ana-sem-turma/, next);
+    assert.deepEqual(page.tokens.slice(callsBefore), [], `${next}: a tela pública chamou a API`);
+    // A conta seguinte entra com outra sessão; a API responde por ela.
+    account.me = student(next);
+    account.cohorts = cohorts;
+    await page.evaluate(() => localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "token-seguinte", expires: Date.now() + 86_400_000 })));
+    const callsAfter = page.tokens.length;
+    await page.goto(origin + prefix + "?jornada=clf-c02");
+    await page.locator(".study-journey").waitFor();
+    await studyPlan(page).waitFor();
+    assert.ok(page.tokens.length > callsAfter, next);
+    assert.deepEqual([...new Set(page.tokens.slice(callsAfter))], ["Bearer token-seguinte"], next);
+    assert.doesNotMatch(await page.locator("body").innerText(), /ana-sem-turma/, next);
+    // O simulado em andamento era da Ana: a Jornada da conta seguinte não mostra a retomada.
+    assert.equal(await studyPlan(page).getByRole("link", { name: "Retomar simulado", exact: true }).count(), 0, next);
+  }
+});
+
+test("Solicitar acesso de instrutor: o pedido aceito desativa o botão e é anunciado", async (t) => {
+  for (const profile of [{ width: 1440 }, { width: 390, height: 844, zoom: 2, hasTouch: true }]) {
+    const account = { me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 200 };
+    const page = await open(t, account, profile);
+    await ready(page);
+    const request = academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true });
+    if (profile.hasTouch) await request.tap();
+    else {
+      await request.focus();
+      await page.keyboard.press("Enter");
+    }
+    const sent = academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador", exact: true });
+    await sent.waitFor();
+    assert.equal(await sent.isDisabled(), true, `${profile.width} px`);
+    assert.deepEqual(page.posts, ["/api/access-request"], `${profile.width} px`);
+    await page.locator('[aria-live="polite"]').filter({ hasText: "Solicitação enviada ao administrador." }).waitFor();
+  }
+});
+
+test("Solicitar acesso de instrutor: a recusa (403) é anunciada e nada muda; sem candidatura, o botão não aparece", async (t) => {
+  for (const profile of [{ width: 1440 }, { width: 390, height: 844, zoom: 2, hasTouch: true }]) {
+    const account = { me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 403 };
+    const page = await open(t, account, profile);
+    await ready(page);
+    const request = academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true });
+    if (profile.hasTouch) await request.tap();
+    else {
+      await request.focus();
+      await page.keyboard.press("Enter");
+    }
+    await page.locator('[aria-live="polite"]').filter({ hasText: "Somente e-mails institucionais confirmados podem solicitar acesso de instrutor." }).waitFor();
+    assert.deepEqual(page.posts, ["/api/access-request"], `${profile.width} px`);
+    assert.equal(await request.isEnabled(), true, `${profile.width} px`);
+    assert.equal(await academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador" }).count(), 0, `${profile.width} px`);
+  }
+  const page = await open(t, { me: { ...student("ana-sem-turma"), instructorCandidate: false }, cohorts: [] });
+  await ready(page);
+  assert.equal(await page.getByRole("button", { name: /Solicitar acesso de instrutor|Solicitação enviada/ }).count(), 0);
+});
+
+test("com um simulado em modo exame, depois de Verificar novamente a preparação leva só à retomada", async (t) => {
+  for (const profile of [{ width: 1440 }, { width: 390, height: 844, zoom: 2, hasTouch: true }]) {
+    const me = student("ana-sem-turma");
+    const page = await open(t, { me, cohorts: [] }, { ...profile, records: activeExam(me.email) });
+    await ready(page);
+    const retry = academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true });
+    if (profile.hasTouch) await retry.tap(); else await retry.click();
+    await ready(page);
+    const start = page.getByRole("button", { name: "Começar minha preparação", exact: true });
+    if (profile.hasTouch) await start.tap(); else await start.click();
+    await page.locator(".study-journey").waitFor();
+    await studyPlan(page).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+    assert.equal(await studyPlan(page).locator(".button.primary").count(), 1, `${profile.width} px`);
+    assert.match(await studyPlan(page).innerText(), /Durante um simulado em modo exame, a Jornada mostra só a retomada\./, `${profile.width} px`);
+    assert.doesNotMatch(await studyPlan(page).innerText(), /Ler conteúdo|Revisar cartões|Configurar treino/, `${profile.width} px`);
+  }
+});
+
+test("movimento reduzido: Verificar novamente sem turma mantém o foco e a posição, sem rolagem animada", async (t) => {
+  const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, { width: 320, height: 640, zoom: 2, motion: "reduce" });
+  await ready(page);
+  const retry = academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true });
+  await retry.focus();
+  const before = await page.evaluate(() => scrollY);
+  assert.ok(before > 0, "o botão fica abaixo da primeira tela a 320 px com texto a 200%");
+  // A consulta é refeita: /api/me e /api/cohorts respondem de novo.
+  await Promise.all([page.waitForResponse((response) => new URL(response.url()).pathname === "/api/cohorts"), page.keyboard.press("Enter")]);
+  await ready(page);
+  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "Verificar novamente");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
+  assert.equal(await page.evaluate(() => scrollY), before);
+  const ring = await page.evaluate(() => {
+    const active = document.activeElement, style = getComputedStyle(active), box = active.getBoundingClientRect();
+    return { visible: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0, inside: box.top >= 0 && box.bottom <= innerHeight };
+  });
+  assert.deepEqual(ring, { visible: true, inside: true });
+});
+
+test("a 320 e 390 px com texto a 200%, Começar minha preparação recebe foco por Tab inteiro acima da barra fixa", async (t) => {
+  for (const profile of [{ width: 320, height: 640 }, { width: 320, height: 800 }, { width: 390, height: 844, scheme: "dark" }]) {
+    const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, { ...profile, zoom: 2 });
+    await ready(page);
+    const label = `${profile.width}×${profile.height}`;
+    await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+    let reached = false;
+    for (let step = 0; step < 40 && !reached; step++) {
+      await page.keyboard.press("Tab");
+      reached = await page.evaluate(() => document.activeElement?.textContent.trim() === "Começar minha preparação");
+    }
+    assert.ok(reached, `${label}: o Tab não chegou ao botão`);
+    const seen = await page.evaluate(() => {
+      const active = document.activeElement, box = active.getBoundingClientRect(), style = getComputedStyle(active);
+      const nav = document.querySelector(".sidebar nav"), fixed = getComputedStyle(nav).position === "fixed";
+      const limit = fixed ? nav.getBoundingClientRect().top : innerHeight;
+      return { above: box.top >= 0 && box.bottom <= limit + 0.5, ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 };
+    });
+    assert.deepEqual(seen, { above: true, ring: true }, label);
+    assert.ok(await fits(page), `${label}: rolagem horizontal`);
+  }
 });
