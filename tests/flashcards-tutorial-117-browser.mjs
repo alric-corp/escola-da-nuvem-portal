@@ -52,6 +52,13 @@ const profiles = {
   "320-claro-200": { width: 320, height: 844, colorScheme: "light", zoom: 2, touch: true },
   "320-escuro-200": { width: 320, height: 844, colorScheme: "dark", zoom: 2, touch: true },
 };
+// Passo 3 (Codex OP 5, #117/7832488560): cada escolha mostra o critério da sessão (recallGuidance) no botão que ele
+// descreve, antes do prazo de um cartão novo e em texto separado dele.
+const criteria = {
+  missed: { guidance: "Não consegui lembrar a informação principal de memória.", delay: "10 minutos" },
+  hard: { guidance: "Lembrei parte do conceito ou precisei de bastante esforço e ainda tenho lacunas.", delay: "12 horas" },
+  recalled: { guidance: "Recuperei os critérios centrais de memória, antes de revelar.", delay: "1 dia" },
+};
 const libraryUrl = () => origin + release + "?" + new URLSearchParams({ biblioteca: "clf-c02/flashcards" });
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
 const panel = (page) => page.locator(".flashcards-tutorial");
@@ -274,7 +281,8 @@ test("nomes acessíveis: escolhas com nome e prazo, painel nomeado e passos como
   for (const [id, label] of Object.entries(recallLabels)) {
     const described = await page.locator(`.flashcards-tutorial-choice[data-value="${id}"]`).evaluate((node) =>
       node.getAttribute("aria-describedby").split(" ").map((ref) => document.getElementById(ref).textContent.trim()).join(" "));
-    assert.match(described, /^Em /u, label);
+    assert.equal(described, `${criteria[id].guidance} Em ${criteria[id].delay}`, label);
+    assert.equal(await tutorial.getByRole("button", { name: label, exact: true }).getAttribute("data-value"), id, "o nome é o rótulo");
   }
   assert.equal(await page.locator(".flashcards-tutorial button:not([aria-pressed])").evaluateAll((nodes) =>
     nodes.filter((node) => !node.textContent.trim()).length), 0);
@@ -328,3 +336,111 @@ test("demonstração: o visto dura só a página e não grava no navegador", asy
   assert.equal(await invite(page).count(), 0, "o visto vale enquanto a página está aberta");
   assert.deepEqual(await tutorialKeys(page), []);
 });
+
+// Correção do passo 3. Falha na main cfd2f31c, em que as escolhas tinham só rótulo e prazo. A 320 e 390 px com texto a
+// 200%, em Claro e em Escuro (este com movimento reduzido), por teclado e por toque: cada escolha mostra o critério no
+// próprio botão, visível e sem nada por cima, antes do prazo; o leitor de tela recebe o rótulo como nome, e o critério
+// e o prazo como descrição. O exemplo continua sem gravar avaliação e sem mudar a agenda.
+const criterionProfiles = {
+  "320-claro-200": profiles["320-claro-200"],
+  "320-escuro-200-movimento-reduzido": { ...profiles["320-escuro-200"], reducedMotion: "reduce" },
+  "390-claro-200": { ...profiles["390-claro"], zoom: 2 },
+  "390-escuro-200-movimento-reduzido": { ...profiles["390-escuro"], zoom: 2, reducedMotion: "reduce" },
+};
+
+// Critério e prazo de uma escolha: no botão, separados e nessa ordem; o critério dentro da janela e desobstruído.
+function criterion(node) {
+  const id = node.dataset.value;
+  const [guidance, delay] = ["guidance", "delay"].map((part) => document.getElementById(`flashcard-tutorial-${part}-${id}`));
+  if (!guidance || !delay) return { guidance: guidance?.textContent.trim(), delay: delay?.textContent.trim() };
+  const [box, text, due] = [node, guidance, delay].map((element) => element.getBoundingClientRect());
+  const within = (rect) => rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+  const hit = document.elementFromPoint(text.left + text.width / 2, text.top + text.height / 2);
+  return {
+    guidance: guidance.textContent.trim(),
+    delay: delay.textContent.trim(),
+    inside: node.contains(guidance) && node.contains(delay) && within(text) && within(due),
+    separate: !guidance.contains(delay) && !delay.contains(guidance) && text.bottom <= due.top + 1,
+    visible: text.width > 0 && text.top >= 0 && text.bottom <= innerHeight && text.left >= 0 && text.right <= innerWidth
+      && getComputedStyle(guidance).visibility === "visible" && guidance.contains(hit),
+  };
+}
+
+// Nome e descrição calculados pelo Chromium, como chegam ao leitor de tela.
+async function accessible(page, selector) {
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  const { nodes: [node] } = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+  await cdp.detach();
+  return { name: node.name?.value, description: node.description?.value };
+}
+
+// center: no toque, o botão vai ao centro da janela, longe da barra inferior; no teclado, vale a rolagem do foco.
+async function shows(page, id, { center }) {
+  const selector = `.flashcards-tutorial-choice[data-value="${id}"]`;
+  if (center) await page.locator(selector).evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const { guidance, delay } = criteria[id];
+  assert.deepEqual(await page.locator(selector).evaluate(criterion), { guidance, delay: `Em ${delay}`, inside: true, separate: true, visible: true }, id);
+  assert.deepEqual(await accessible(page, selector), { name: recallLabels[id], description: `${guidance} Em ${delay}` }, id);
+}
+
+async function chosen(page, id) {
+  assert.equal(await focused(page), "flashcard-tutorial-result");
+  assert.match(await page.locator("#flashcard-tutorial-result").innerText(), new RegExp(`voltaria em ${criteria[id].delay}\\.[\\s\\S]*Nada foi salvo`, "u"));
+  assert.deepEqual(await page.locator(".flashcards-tutorial-choice").evaluateAll((nodes) => nodes.map((node) => [node.dataset.value, node.getAttribute("aria-pressed")])),
+    Object.keys(recallLabels).map((value) => [value, String(value === id)]));
+  await shows(page, id, { center: true });
+}
+
+for (const [name, profile] of Object.entries(criterionProfiles)) {
+  for (const mode of ["teclado", "toque"]) {
+    test(`passo 3 em ${name}, por ${mode}: cada escolha mostra o critério no botão e preserva o prazo`, async (t) => {
+      const page = await open(t, profile);
+      if (profile.reducedMotion) await page.emulateMedia({ reducedMotion: profile.reducedMotion });
+      await page.goto(libraryUrl());
+      await invite(page).waitFor();
+      assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.documentElement).fontSize, matchMedia("(prefers-reduced-motion: reduce)").matches]),
+        ["32px", Boolean(profile.reducedMotion)], "texto a 200% e preferência de movimento");
+      assert.deepEqual(Object.keys(criteria), Object.keys(recallLabels));
+      const ids = Object.keys(recallLabels);
+      const before = await stored(page);
+      if (mode === "teclado") {
+        await button(page, "Começar tutorial").focus();
+        await page.keyboard.press("Enter");
+        for (const label of ["Revelar resposta", "Continuar"]) {
+          await page.keyboard.press("Tab");
+          assert.equal(await focused(page), label);
+          await page.keyboard.press("Enter");
+        }
+        // Tab percorre as escolhas na ordem, e o foco traz cada botão, com o critério, para a janela.
+        for (const id of ids) {
+          await page.keyboard.press("Tab");
+          assert.equal(await page.evaluate(() => document.activeElement.dataset.value), id);
+          await shows(page, id, { center: false });
+        }
+        // Espaço e Enter escolhem; do resultado, Shift+Tab volta às escolhas anteriores.
+        for (const [step, id] of [...ids].reverse().entries()) {
+          for (let back = step ? ids.length - ids.indexOf(id) : 0; back > 0; back--) await page.keyboard.press("Shift+Tab");
+          assert.equal(await page.evaluate(() => document.activeElement.dataset.value), id);
+          await shows(page, id, { center: false });
+          await page.keyboard.press(step % 2 ? "Enter" : "Space");
+          await chosen(page, id);
+        }
+      } else {
+        for (const label of ["Começar tutorial", "Revelar resposta", "Continuar"]) await button(page, label).tap();
+        for (const id of ids) await shows(page, id, { center: true });
+        for (const id of ids) {
+          await page.locator(`.flashcards-tutorial-choice[data-value="${id}"]`).tap();
+          await chosen(page, id);
+        }
+      }
+      assert.match(await panel(page).innerText(), /Pense no que você lembrou antes de revelar/u);
+      assert.deepEqual(await page.evaluate(measure, ".flashcards-tutorial-choices"), { overflow: 0, broken: [], outside: [] });
+      for (const choice of await page.locator(".flashcards-tutorial-choice").all()) assert.ok((await choice.boundingBox()).height >= 56);
+      await capture(`tutorial-passo3-criterio-${name}-${mode}`, page);
+      assert.equal(await stored(page), before, "o exemplo não grava avaliação nem muda a agenda");
+      assert.deepEqual(page.writes, [], "o tutorial não escreve na API");
+    });
+  }
+}

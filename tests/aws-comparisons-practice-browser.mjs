@@ -254,30 +254,36 @@ test("Todos os grupos com prática a 320 px com texto a 200%: cada opção abre 
   }
 });
 
-// #189 (6b): nos 7 Rs, "Pratique a escolha" leva à prática que já existe na ficha do fundamento, sem repetir as situações.
-test("7 Rs: a seção leva à prática da ficha do fundamento, de 1440 px a 320 px com texto a 200%", async (t) => {
-  const group = getComparison("estrategias-de-migracao");
-  for (const profile of [profiles[0], profiles[3]]) {
-    const { page, calls } = await open(t, profile);
-    await page.goto(origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: comparisonPath(group) }));
-    await page.getByRole("heading", { level: 1, name: group.title, exact: true }).waitFor();
-    calls.length = 0;
-    const region = page.getByRole("region", { name: "Pratique a escolha" });
-    await region.waitFor();
-    assert.equal(await region.locator("details").count(), 0, profile.name);
-    assert.deepEqual(await brokenWords(page, 'section[aria-labelledby="aws-library-compare-scenarios"]'), [], profile.name);
-    assert.ok(await fits(page), profile.name);
-    assert.deepEqual(calls, [], profile.name);
-    const link = region.getByRole("link", { name: "Praticar na ficha Estratégias de migração e os 7 Rs", exact: true });
-    await (profile.hasTouch ? link.tap() : link.click());
-    await page.getByRole("heading", { level: 1, name: "Estratégias de migração e os 7 Rs", exact: true }).waitFor();
-    // O índice da ficha tem a entrada da prática. No celular, ele fica recolhido em "Neste fundamento".
-    const compact = page.locator(".aws-library-index-compact > summary");
-    if (await compact.isVisible()) await (profile.hasTouch ? compact.tap() : compact.click());
-    const entry = page.locator('a[data-aws-library-section="aws-library-foundation-practice"]').filter({ visible: true }).first();
-    assert.equal(await entry.textContent(), "Pratique a decisão", profile.name);
-    await (profile.hasTouch ? entry.tap() : entry.click());
-    await page.getByRole("region", { name: "Pratique a decisão" }).waitFor();
+// #189 (6b e 7): com `practiceAt`, "Pratique a escolha" leva à prática que já existe na ficha do fundamento.
+const linkedPractices = [
+  { id: "estrategias-de-migracao", ficha: "Estratégias de migração e os 7 Rs", practice: "Pratique a decisão" },
+  { id: "classes-do-s3", ficha: "Classes de armazenamento e ciclo de vida do S3", practice: "Qual classe você usaria?" },
+];
+test("practiceAt: a seção leva à prática da ficha do fundamento, de 1440 px a 320 px com texto a 200%", async (t) => {
+  for (const { id, ficha, practice } of linkedPractices) {
+    const group = getComparison(id);
+    for (const profile of [profiles[0], profiles[3]]) {
+      const { page, calls } = await open(t, profile);
+      await page.goto(origin + prefix + "?" + new URLSearchParams({ demo: "1", biblioteca: comparisonPath(group) }));
+      await page.getByRole("heading", { level: 1, name: group.title, exact: true }).waitFor();
+      calls.length = 0;
+      const region = page.getByRole("region", { name: "Pratique a escolha" });
+      await region.waitFor();
+      assert.equal(await region.locator("details").count(), 0, `${id}/${profile.name}`);
+      assert.deepEqual(await brokenWords(page, 'section[aria-labelledby="aws-library-compare-scenarios"]'), [], `${id}/${profile.name}`);
+      assert.ok(await fits(page), `${id}/${profile.name}`);
+      assert.deepEqual(calls, [], `${id}/${profile.name}`);
+      const link = region.getByRole("link", { name: `Praticar na ficha ${ficha}`, exact: true });
+      await (profile.hasTouch ? link.tap() : link.click());
+      await page.getByRole("heading", { level: 1, name: ficha, exact: true }).waitFor();
+      // O índice da ficha tem a entrada da prática. No celular, ele fica recolhido.
+      const compact = page.locator(".aws-library-index-compact > summary");
+      if (await compact.isVisible()) await (profile.hasTouch ? compact.tap() : compact.click());
+      const entry = page.locator('a[data-aws-library-section="aws-library-foundation-practice"]').filter({ visible: true }).first();
+      assert.equal(await entry.textContent(), practice, `${id}/${profile.name}`);
+      await (profile.hasTouch ? entry.tap() : entry.click());
+      await page.getByRole("region", { name: practice }).waitFor();
+    }
   }
 });
 
