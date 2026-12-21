@@ -201,6 +201,7 @@ test("#106 · HTTP da Jornada comuta a guarda sintética e preserva retomada, co
   await expiredResume.click();
   await expired.getByRole("heading", { name: "Resultado do treino personalizado" }).waitFor();
   assert.equal(await expiredPage.locator('[data-study-journey-queue="exam"]').count(), 0);
+  assert.equal(await expiredPage.evaluate(() => document.activeElement.id), "adaptive-v2-stage-title");
   const ended = await installedAdaptiveRecord(fixture, ownerId, created.id);
   assert.equal(ended.data.status, "expired");
   assert.equal(ended.data.completedAt, deadline);

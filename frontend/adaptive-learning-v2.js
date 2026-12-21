@@ -568,8 +568,12 @@ export async function mount(slot, options) {
         if (current?.controller !== controller || (options.isCurrent && !options.isCurrent())) return;
         const examId = options.onExamChange && controller.exam();
         if (examId !== current.examId) {
+          const focusId = controller.ui.focus;
           current.examId = examId;
           options.onExamChange();
+          // A Jornada pode restaurar o foco de uma ação com o mesmo ID ao repor a fila após a prova.
+          const target = focusId && document.getElementById(focusId);
+          if (target && target !== document.activeElement) target.focus();
         } else paint();
       },
     });
