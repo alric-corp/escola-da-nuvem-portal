@@ -341,7 +341,9 @@ test("#106 D-1 · exame adaptativo confirmado em outro contexto deixa só a reto
   const traditionalPage = await openJourney(t, fixture, { ...options, owner: otherOwner, beforeRequest: detectAdaptiveRequest });
   await traditionalPage.getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
   assert.equal(await traditionalPage.locator("[data-adaptive-slot]").count(), 0);
-  assert.deepEqual(adaptiveRequests, []);
+  // Com opt-in ligado, o shell já pode carregar módulos antes de conhecer a prova tradicional.
+  assert.ok(adaptiveRequests.every((path) => path.startsWith("/adaptive-") && path.endsWith(".js")),
+    "o exame tradicional não pode buscar catálogo nem registros adaptativos");
 
   await resume.press("Enter");
   await panel(second).locator("#adaptive-v2-question-title").waitFor();
