@@ -181,9 +181,10 @@ const agendaUnread = (ui) => ["offline", "unavailable"].includes(ui.sync?.status
 // #119 · Atrasados são parte dos disponíveis (venceram antes da meia-noite local de hoje): nunca uma parcela a somar.
 function overdueText(due, overdue) {
   if (!overdue) return "";
-  if (due === 1) return "Esse cartão está atrasado: a revisão venceu antes de hoje.";
-  const late = overdue === due ? `todos os ${due} estão atrasados` : `${overdue} ${overdue === 1 ? "está atrasado" : "estão atrasados"}`;
-  return `Dos ${due} disponíveis, ${late}: a revisão venceu antes de hoje.`;
+  if (due === 1) return "O único cartão disponível está atrasado: a revisão venceu antes de hoje.";
+  if (overdue === due) return `Os ${due} disponíveis estão atrasados: as revisões venceram antes de hoje.`;
+  return overdue === 1 ? `Dos ${due} disponíveis, 1 está atrasado: a revisão venceu antes de hoje.`
+    : `Dos ${due} disponíveis, ${overdue} estão atrasados: as revisões venceram antes de hoje.`;
 }
 // O número fica na mesma linha da palavra que ele conta, também a 320 px com texto a 200%.
 const count = (n, one, many) => plural(n, one, many).replace(" ", "\u00a0");
@@ -197,13 +198,15 @@ const stateLine = ({ newCards, due, overdue, scheduled }) => [
 // #119 · Estados da agenda de revisão por domínio do exame (o campo do próprio cartão, nunca inferido do assunto). Com
 // sincronização, só a agenda confirmada; pendências e conflitos entram depois de confirmados. Novos, disponíveis e
 // agendados somam os cartões do baralho; práticas e reapresentações não mudam a agenda e não aparecem aqui.
-function metrics(ui, available, stats, agenda) {
+// "Revisados hoje" segue a mesma fonte: com sincronização, `schedule` vem da agenda confirmada (sem número antes da
+// leitura, e a avaliação pendente só conta depois de confirmada); sem ela, da agenda deste navegador.
+function metrics(ui, available, schedule, agenda) {
   const unread = agenda?.loading;
   const { total, domains: byDomain } = unread ? {} :
     flashStateBreakdown(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock, domains);
   const items = [["Cartões no baralho", available.length],
-    ...(unread ? [] : [["Novos", total.newCards], ["Revisões pendentes", total.due], ["Agendados", total.scheduled]]),
-    ["Revisados hoje", stats.today]];
+    ...(unread ? [] : [["Novos", total.newCards], ["Revisões pendentes", total.due], ["Agendados", total.scheduled],
+      ["Revisados hoje", schedule.today]])];
   const late = unread ? "" : overdueText(total.due, total.overdue);
   return `<details class="flashcards-metrics" ${disclosure("metrics")}>
     <summary id="flashcard-metrics-toggle">Progresso no baralho</summary>
@@ -214,7 +217,7 @@ function metrics(ui, available, stats, agenda) {
     ${unread ? "" : `<p data-flashcard-states-due>Revisões pendentes são os cartões disponíveis para revisar agora.${late ? ` ${e(late)}` : ""}</p>
     ${agenda && (agenda.pending || agenda.conflicts) ? "<p data-flashcard-states-pending>Avaliações pendentes ou em conflito entram nestes números depois de confirmadas.</p>" : ""}
     <h3 id="flashcard-domains-title">Por domínio</h3>
-    <ul class="flashcards-metrics-domains" aria-labelledby="flashcard-domains-title">${byDomain.map((domain) =>
+    <ul class="flashcards-metrics-domains" role="list" aria-labelledby="flashcard-domains-title">${byDomain.map((domain) =>
       `<li data-flashcard-domain="${e(domain.id)}"><span>${e(domain.name)}</span> <span>${e(stateLine(domain))}</span></li>`).join("")}</ul>`}
   </details>`;
 }
@@ -344,7 +347,7 @@ function home(certification, ui, getMissedQuestions) {
       <ul role="list">${Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length)).map(([mode, [name]]) =>
         `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("")}</ul>
     </details>
-    ${metrics(ui, available, stats, agenda)}
+    ${metrics(ui, available, schedule, agenda)}
     ${storageNotice(ui)}`;
 }
 

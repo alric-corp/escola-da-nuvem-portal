@@ -1154,11 +1154,13 @@ function brokenWords(root) {
 // ancorados na meia-noite local: dois à meia-noite de hoje (disponíveis, sem atraso), um uma hora antes (atrasado) e
 // um daqui a 5 dias (agendado), em domínios do próprio cartão. O exemplo da Codex OP 5: 3 disponíveis, dos quais
 // 1 atrasado, nunca 4. Nada é gravado: as leituras não mudam os registros semeados.
-async function seedStates(page) {
-  const pick = (domain, count) => deck.cards.filter((card) => card.certification === certification && card.domain === domain).slice(0, count);
-  const [late, today] = pick("1", 2), [otherToday] = pick("3", 1), [later] = pick("4", 1);
-  const seeded = [[late, "late"], [today, "today"], [otherToday, "today"], [later, "later"]]
-    .map(([card, when]) => ({ key: flashCardKey(card), version: card.version, when }));
+const pickCards = (domain, count) => deck.cards.filter((card) => card.certification === certification && card.domain === domain).slice(0, count);
+const defaultStates = () => {
+  const [late, today] = pickCards("1", 2), [otherToday] = pickCards("3", 1), [later] = pickCards("4", 1);
+  return [[late, "late"], [today, "today"], [otherToday, "today"], [later, "later"]];
+};
+async function seedStates(page, plan = defaultStates()) {
+  const seeded = plan.map(([card, when]) => ({ key: flashCardKey(card), version: card.version, when }));
   await page.addInitScript(({ prefix, seeded }) => {
     if (sessionStorage.getItem("seeded-119-estados")) return;
     sessionStorage.setItem("seeded-119-estados", "1");
@@ -1243,6 +1245,36 @@ for (const [name, viewport] of [
     await forecast.evaluate((node) => node.scrollIntoView({ block: "start" }));
     await capture(`119-previsao-${name.replace(/[^\w]+/gu, "-")}`, page);
     assert.deepEqual(await reviewRecords(page), stored, "ler os estados e a previsão não grava nada");
+  });
+}
+
+// #119 · P3 das revisões do #312: as frases de atraso concordam quando há um só disponível, quando todos estão atrasados e
+// quando mais de um está atrasado entre outros disponíveis, no bloco e na previsão; a linha do domínio diz o mesmo.
+for (const [name, plan, sentence, lineEnd] of [
+  ["um só disponível, atrasado", () => [[pickCards("2", 1)[0], "late"]],
+    "O único cartão disponível está atrasado: a revisão venceu antes de hoje.", ["2", "1\u00a0disponível, atrasado"]],
+  ["todos atrasados", () => pickCards("1", 2).map((card) => [card, "late"]),
+    "Os 2 disponíveis estão atrasados: as revisões venceram antes de hoje.", ["1", "2\u00a0disponíveis, todos atrasados"]],
+  ["2 atrasados entre 3", () => [...pickCards("1", 2).map((card) => [card, "late"]), [pickCards("1", 3)[2], "today"]],
+    "Dos 3 disponíveis, 2 estão atrasados: as revisões venceram antes de hoje.", ["1", "3\u00a0disponíveis, dos quais 2\u00a0atrasados"]],
+]) {
+  test(`#119: a frase de atraso concorda com os disponíveis (${name})`, async (t) => {
+    const { page } = await open(t, { width: 320, height: 800, zoom: 2 });
+    await seedStates(page, plan());
+    await page.goto(libraryUrl());
+    await button(page, "Começar revisão").waitFor();
+    await disclose(page, ".flashcards-metrics");
+    const metricsBlock = page.locator(".flashcards-metrics");
+    assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
+      `Revisões pendentes são os cartões disponíveis para revisar agora. ${sentence}`);
+    const [domain, counts] = lineEnd;
+    assert.ok((await metricsBlock.locator(`[data-flashcard-domain="${domain}"]`).innerText()).includes(` · ${counts} · `));
+    assert.equal(await metricsBlock.getByRole("list", { name: "Por domínio" }).getAttribute("role"), "list");
+    assert.deepEqual(await metricsBlock.evaluate(brokenWords), []);
+    await start(page);
+    await button(page, "Encerrar sessão").click();
+    await heading(page, "Sessão encerrada").waitFor();
+    assert.equal(await page.locator(".flashcards-forecast [data-flashcard-forecast-overdue]").innerText(), sentence);
   });
 }
 

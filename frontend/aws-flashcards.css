@@ -333,6 +333,10 @@
 .flashcards-metrics-domains { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .flashcards-metrics-domains li { display: grid; gap: var(--space-1); min-inline-size: 0; overflow-wrap: normal; }
 .flashcards-metrics-domains li > span:first-child { font-weight: 700; }
+/* O conteúdo do <details> não herda a `gap` da grade (ela só separa o resumo do conteúdo): os grupos ganham espaço
+   próprio, e "Por domínio" fica menor e na cor de apoio, distinto dos nomes de domínio em negrito. */
+.flashcards-metrics > summary ~ * + * { margin-block-start: var(--space-2); }
+.flashcards-metrics > summary ~ h3 { margin-block-start: var(--space-4); font-size: var(--type-body-small); color: var(--color-text-muted); }
 /* Em tela estreita ou com texto ampliado, cada total vira uma linha "rótulo  número": a grade de uma coluna com o
    número em corpo de título ocupava quase uma tela a 320 px com texto a 200%. */
 @media (max-width: 40rem) {

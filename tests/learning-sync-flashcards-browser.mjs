@@ -716,13 +716,13 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
     Object.fromEntries(items.map((item) => [item.querySelector("dt").textContent, Number(item.querySelector("dd").textContent)])));
   const unread = metricsBlock.locator("[data-flashcard-states-unread]");
   await unread.getByText("Carregando a agenda confirmada…", { exact: true }).waitFor();
-  assert.deepEqual(Object.keys(await values()), ["Cartões no baralho", "Revisados hoje"], "nenhum estado antes da leitura");
+  assert.deepEqual(Object.keys(await values()), ["Cartões no baralho"], "nenhum estado nem Revisados hoje antes da leitura");
   assert.equal(await metricsBlock.getByRole("list", { name: "Por domínio" }).count(), 0);
   held.resolve();
   await syncStatus(page, "Sincronização indisponível");
   await unread.getByText("A agenda confirmada está indisponível agora. Os números aparecem quando ela for carregada.", { exact: true })
     .waitFor({ timeout: 5_000 });
-  assert.deepEqual(Object.keys(await values()), ["Cartões no baralho", "Revisados hoje"]);
+  assert.deepEqual(Object.keys(await values()), ["Cartões no baralho"]);
 
   failing = false;
   await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
@@ -744,8 +744,9 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
   await metricsBlock.locator("summary").waitFor();
   if (!(await metricsBlock.evaluate((node) => node.open))) await metricsBlock.locator("summary").click();
   await metricsBlock.getByRole("list", { name: "Por domínio" }).waitFor();
-  const confirmed = { "Cartões no baralho": deckCards.length, Novos: deckCards.length - 1, "Revisões pendentes": 0, Agendados: 1 };
-  assert.deepEqual({ ...(await values()), "Revisados hoje": undefined }, { ...confirmed, "Revisados hoje": undefined });
+  const confirmed = { "Cartões no baralho": deckCards.length, Novos: deckCards.length - 1, "Revisões pendentes": 0, Agendados: 1,
+    "Revisados hoje": 1 };
+  assert.deepEqual(await values(), confirmed);
   const domainLine = metricsBlock.locator(`[data-flashcard-domain="${reviewed.domain}"]`);
   assert.match(await domainLine.innerText(), / · 0\u00a0disponíveis · 1\u00a0agendado$/u);
 
@@ -761,8 +762,90 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
   await metricsBlock.locator("[data-flashcard-states-pending]").waitFor();
   assert.equal(await metricsBlock.locator("[data-flashcard-states-pending]").innerText(),
     "Avaliações pendentes ou em conflito entram nestes números depois de confirmadas.");
-  assert.deepEqual({ ...(await values()), "Revisados hoje": undefined }, { ...confirmed, "Revisados hoje": undefined },
-    "a pendência fica fora dos estados confirmados");
+  assert.deepEqual(await values(), confirmed, "a pendência fica fora dos estados confirmados e de Revisados hoje");
   assert.equal((await review(fixture, subject, pending)).status, 404);
   assert.equal(await metricsBlock.locator('[role="status"]').count(), 0, "o aviso de conexão fica no painel de estados, não aqui");
+});
+
+// Evidência opcional (mesma variável da suíte dos Flashcards): captura da tela, sem dados reais.
+async function capture(page, name) {
+  const evidence = process.env.AWS_FLASHCARDS_EVIDENCE;
+  if (!evidence) return;
+  const { mkdir } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  await mkdir(evidence, { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".flashcards-metrics").evaluate((node) => node.scrollIntoView({ block: "start" }));
+  await page.screenshot({ path: join(evidence, name + ".png"), animations: "disabled" });
+}
+
+// #119 · P2-1 da revisão do #312: "Revisados hoje" segue a regra do bloco. Uma revisão de hoje confirmada em outro
+// aparelho não vira "0" enquanto a agenda carrega nem quando a leitura falha: não há número até a leitura. Depois dela,
+// 1; uma segunda avaliação sem conexão fica pendente e o número continua 1; confirmada, passa a 2.
+test("#119: Revisados hoje só conta revisões confirmadas, sem número antes da leitura", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "flash-today-119";
+  const other = await fixture.open(subject, flashRoute, {}, { viewport: { width: 1280, height: 900 } });
+  await syncStatus(other.page, "Sincronizado");
+  const first = await revealFirst(other.page, subject);
+  await rateCard(other.page, "recalled");
+  await endSession(other.page);
+  await syncStatus(other.page, "Sincronizado");
+  assert.equal((await review(fixture, subject, first)).status, 200);
+  await other.context.close();
+
+  const context = await fixture.context(subject, {}, { viewport: { width: 320, height: 800 } });
+  const page = await context.newPage();
+  const list = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "flashcard" && !url.searchParams.has("id");
+  const held = Promise.withResolvers();
+  let failing = true;
+  await page.route(list, async (route) => {
+    await held.promise;
+    return failing ? route.fulfill({ status: 503, json: { error: "Indisponível no teste" } }) : route.continue();
+  });
+  await page.goto(fixture.origin + "/" + flashRoute);
+  const metricsBlock = page.locator(".flashcards-metrics");
+  await metricsBlock.locator("summary").click();
+  const labels = () => metricsBlock.locator("dt").allInnerTexts();
+  const today = () => metricsBlock.locator("dl > div").filter({ has: page.getByText("Revisados hoje", { exact: true }) })
+    .locator("dd").innerText();
+  const unread = metricsBlock.locator("[data-flashcard-states-unread]");
+  await unread.getByText("Carregando a agenda confirmada…", { exact: true }).waitFor();
+  await capture(page, "119-revisados-hoje-carregando-320");
+  assert.deepEqual(await labels(), ["Cartões no baralho"], "carregando: sem Revisados hoje");
+  held.resolve();
+  await syncStatus(page, "Sincronização indisponível");
+  await unread.getByText("A agenda confirmada está indisponível agora. Os números aparecem quando ela for carregada.", { exact: true })
+    .waitFor({ timeout: 5_000 });
+  await capture(page, "119-revisados-hoje-indisponivel-320");
+  assert.deepEqual(await labels(), ["Cartões no baralho"], "indisponível: sem Revisados hoje");
+
+  failing = false;
+  await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
+  await syncStatus(page, "Sincronizado");
+  await unread.waitFor({ state: "detached" });
+  assert.equal(await today(), "1", "a revisão confirmada em outro aparelho conta depois da leitura");
+  await capture(page, "119-revisados-hoje-confirmada-320");
+
+  await context.setOffline(true);
+  const second = await revealFirst(page, subject);
+  assert.notEqual(second, first);
+  await rateCard(page, "recalled");
+  await endSession(page);
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  await metricsBlock.locator("summary").waitFor();
+  if (!(await metricsBlock.evaluate((node) => node.open))) await metricsBlock.locator("summary").click();
+  await metricsBlock.locator("[data-flashcard-states-pending]").waitFor();
+  await capture(page, "119-revisados-hoje-pendente-320");
+  assert.equal(await today(), "1", "a avaliação pendente não conta antes de confirmada");
+  assert.equal((await review(fixture, subject, second)).status, 404);
+
+  await context.setOffline(false);
+  await syncStatus(page, "Sincronizado");
+  await metricsBlock.locator("[data-flashcard-states-pending]").waitFor({ state: "detached", timeout: 10_000 });
+  assert.equal((await review(fixture, subject, second)).status, 200);
+  await waitFor(async () => (await today()) === "2");
+  assert.equal(await today(), "2", "confirmada, a segunda avaliação passa a contar");
+  await capture(page, "119-revisados-hoje-duas-confirmadas-320");
 });
