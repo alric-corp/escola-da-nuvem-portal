@@ -1365,13 +1365,13 @@ test("#120 conserva a agenda confirmada, distingue falha de zero e troca a proje
   assert.equal(await region.getByRole("link", { name: /^Flashcards de / }).count(), 0);
 });
 
-async function waitForSummarySync(page, account, status) {
+async function waitForSummarySync(page, account, kind, status) {
   const session = await page.evaluateHandle(async () => (await import("/learning-sync.js")).learningSession);
   try {
-    await page.waitForFunction(({ session, account, status }) => {
+    await page.waitForFunction(({ session, account, kind, status }) => {
       const current = session(account);
-      return current?.hasLoaded("attempt") && (!status || current.status() === status);
-    }, { session, account, status });
+      return Boolean(current && (!kind || current.hasLoaded(kind)) && (!status || current.status() === status));
+    }, { session, account, kind, status });
   } finally {
     await session.dispose();
   }
@@ -1432,7 +1432,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
     return element === document.activeElement && element.matches(":focus-visible") &&
       box.top >= 0 && box.bottom <= innerHeight && element.contains(center);
   });
-  const waitingForStatus = (status) => waitForSummarySync(page, owner, status);
+  const waitingForStatus = (status) => waitForSummarySync(page, owner, null, status);
   const wake = () => page.evaluate(async (account) => {
     const { learningSession } = await import("/learning-sync.js");
     learningSession(account).wake({ force: true });
@@ -1475,7 +1475,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
 
   const peer = await context.newPage();
   await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
-  await waitForSummarySync(peer, owner);
+  await waitForSummarySync(peer, owner, "attempt");
   await link.focus();
   const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
   await peer.evaluate(async (account) => {
@@ -1519,7 +1519,7 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   late.resolve();
   await settled.promise;
   await openSummary();
-  await waitForSummarySync(page, other);
+  await waitForSummarySync(page, other, "attempt");
   assert.equal(await recommendations.count(), 0);
   assert.ok((await fixture.control()).requests.every(({ kind }) => !kind?.startsWith("adaptive-")));
 });
@@ -1581,7 +1581,7 @@ test("#120 resumo: a atualização da agenda preserva um clique iniciado sobre o
     const region = page.getByRole("region", { name: "Temas para reforçar" });
     const link = region.getByRole("link", { name: target.title, exact: true });
     await link.waitFor();
-    await waitForSummarySync(page, account, "synced");
+    await waitForSummarySync(page, account, "flashcard", "synced");
     const scheduled = (await fixture.api(account, { kind: "flashcard" })).body.items;
     const extra = related.find((card) => !scheduled.some(({ id }) => id === flashCardKey(card)));
     assert.ok(extra);
