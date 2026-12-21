@@ -148,19 +148,69 @@ function diagramNode(definition, step) {
     </div>`;
 }
 
-function diagramStep(definition, step, className) {
+function diagramStep(step, className, renderNode) {
   return `<li${className ? ` class="${className}"` : ""}>
-    ${diagramNode(definition, step)}
+    ${renderNode(step)}
     ${step.branches ? `<ul class="aws-challenge-branches" role="list" aria-label="Ramificações">
-      ${step.branches.map((branch) => diagramStep(definition, branch)).join("")}
+      ${step.branches.map((branch) => diagramStep(branch, "", renderNode)).join("")}
     </ul>` : ""}
   </li>`;
 }
 
-function diagram(definition) {
-  return `<ol class="aws-challenge-flow" role="list" aria-label="${e(definition.layout.diagramLabel)}">
-    ${definition.layout.steps.map((step) => diagramStep(definition, step, "aws-challenge-step")).join("")}
+function diagram(definition, layout = definition.layout, renderNode = (step) => diagramNode(definition, step)) {
+  return `<ol class="aws-challenge-flow" role="list" aria-label="${e(layout.diagramLabel)}">
+    ${layout.steps.map((step) => diagramStep(step, "aws-challenge-step", renderNode)).join("")}
   </ol>`;
+}
+
+function riskPracticeChoice(definition, id, mode) {
+  const { title, description } = definition.slots.find((slot) => slot.id === id);
+  const { group, icons } = definition.diagramPractice.choices[id];
+  const prefix = `risk-practice-${mode}-${id}`;
+  return `<label class="aws-challenge-fixed-node aws-challenge-risk-choice">
+    <input type="radio" name="risk-practice-${mode}" value="${e(id)}"
+      aria-labelledby="${e(prefix)}-title" aria-describedby="${e(prefix)}-description">
+    <span class="aws-challenge-risk-copy">
+      <strong id="${e(prefix)}-title">${e(title)}</strong>
+      ${mode === "diagram" ? `<span class="aws-challenge-risk-icons${group ? " aws-challenge-risk-zone" : ""}" aria-hidden="true">
+        ${group ? `<span class="aws-challenge-risk-zone-label">${e(group)}</span>` : ""}
+        ${icons.map((icon) => tile({ icon }, 36)).join("")}
+      </span>` : ""}
+      <span id="${e(prefix)}-description">${e(description)}</span>
+    </span>
+  </label>`;
+}
+
+function riskPractice(definition, me, hintsVisible) {
+  const practice = definition.diagramPractice;
+  const met = new Set(progressStore(me).read(definition)?.metRequirements);
+  const completed = definition.slots.every(({ id, requirements }) => requirements.every((requirement) => met.has(`${id}:${requirement}`)));
+  const node = (step) => step.slot ? riskPracticeChoice(definition, step.slot, "diagram") : diagramNode(definition, step);
+  return `<div data-risk-practice${completed ? "" : " hidden"}>
+    <details class="aws-challenge-disclosure aws-challenge-risk" data-challenge-hints${hintsVisible ? "" : " hidden"}>
+      <summary>Localizar no diagrama</summary>
+      <div class="aws-challenge-risk-body">
+        <p id="risk-practice-prompt"><strong>${e(practice.prompt)}</strong></p>
+        <p>${e(practice.route)}</p>
+        <div class="aws-challenge-actions" role="group" aria-label="Modo de resposta">
+          <button type="button" class="button secondary" data-risk-practice-mode="diagram" aria-pressed="true">Diagrama</button>
+          <button type="button" class="button secondary" data-risk-practice-mode="list" aria-pressed="false">Lista textual</button>
+        </div>
+        <fieldset class="aws-challenge-risk-view aws-challenge-canvas" data-risk-practice-view="diagram" aria-labelledby="risk-practice-prompt">
+          ${diagram(definition, practice.layout, node)}
+        </fieldset>
+        <fieldset class="aws-challenge-risk-view aws-challenge-risk-list" data-risk-practice-view="list" aria-labelledby="risk-practice-prompt" hidden>
+          ${Object.keys(practice.choices).map((id) => riskPracticeChoice(definition, id, "list")).join("")}
+        </fieldset>
+        <button type="button" class="button primary" data-risk-practice-confirm disabled>Confirmar escolha</button>
+        <section class="aws-challenge-risk-feedback" data-risk-practice-feedback aria-labelledby="risk-practice-result" hidden>
+          <h3 id="risk-practice-result" tabindex="-1" aria-describedby="risk-practice-explanation"></h3>
+          <p id="risk-practice-explanation"></p>
+          <button type="button" class="button secondary" data-risk-practice-retry>Tentar novamente</button>
+        </section>
+      </div>
+    </details>
+  </div>`;
 }
 
 function workspace(definition, hintsVisible) {
@@ -234,11 +284,14 @@ function resultCard({ slot, option, ok, explanation, rows, validOptions }) {
   </article>`;
 }
 
-function resultContent(definition, { complete, metRequirements, slots }) {
+function resultContent(definition, { complete, metRequirements, slots }, hintsVisible) {
   const count = slots.reduce((total, { rows }) => total + rows.length, 0);
   return `<h2 id="aws-challenge-result-title" tabindex="-1">${complete ? "A solução atende a todos os requisitos" : "Revise os requisitos da solução"}</h2>
     <p>${metRequirements.length} de ${count} requisitos atendidos nesta validação.</p>
-    <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>
+    <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>${complete && definition.diagramPractice ? `
+    <div data-challenge-hints${hintsVisible ? "" : " hidden"}>
+      <button type="button" class="button secondary" data-risk-practice-open>Localizar no diagrama</button>
+    </div>` : ""}
     <div class="aws-challenge-result-grid">${slots.map(resultCard).join("")}</div>
     <p class="aws-challenge-notice">${e(notice)}</p>
     <p data-challenge-save-state>${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
@@ -280,7 +333,8 @@ export function challengesPage(certification, id, me, filter, hintsVisible = tru
     </header>
     ${briefing(definition)}
     ${workspace(definition, hintsVisible)}
-    <section class="aws-challenge-result" data-challenge-result aria-labelledby="aws-challenge-result-title" hidden></section>
+    <section class="aws-challenge-result" data-challenge-result aria-labelledby="aws-challenge-result-title" hidden></section>${definition.diagramPractice ? `
+    ${riskPractice(definition, me, hintsVisible)}` : ""}
     <p class="sr-only" data-challenge-live role="status" aria-live="polite" aria-atomic="true"></p>
   </article>`;
 }
@@ -291,8 +345,8 @@ export function mountChallengePage(root, previous, me) {
   const owner = me.userId || me.email;
   if (mounted.get(previous) === owner && previous.dataset.challengeRoot === id) {
     // A página mantém o desafio em andamento; só o estado das dicas (exame ativo) vem da renderização nova.
-    const hints = previous.querySelector("[data-challenge-hints]");
-    if (hints) hints.hidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
+    const hintsHidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
+    for (const hints of previous.querySelectorAll("[data-challenge-hints]")) hints.hidden = hintsHidden;
     root.replaceWith(previous);
     return;
   }
@@ -301,7 +355,7 @@ export function mountChallengePage(root, previous, me) {
   mounted.set(root, owner);
   mountChallenge(root, definition, {
     optionVisual,
-    resultContent: (result) => resultContent(definition, result),
+    resultContent: (result) => resultContent(definition, result, !root.querySelector("[data-challenge-hints]")?.hidden),
     record: (met) => store.record(definition, met),
     temporaryNotice: demo ? "" : "O armazenamento local está indisponível. Esta tentativa fica na memória desta aba.",
   });
