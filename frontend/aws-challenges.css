@@ -506,6 +506,12 @@
 .aws-challenge-risk-body > button,
 .aws-challenge-risk-feedback > button { justify-self: start; }
 
+.aws-challenge-risk .button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
 .aws-challenge-risk [aria-pressed="true"] {
   background: var(--color-surface-selected);
   border-color: var(--color-action);
@@ -715,6 +721,7 @@
   .aws-challenge-workspace,
   .aws-challenge-result,
   .aws-challenge-catalog-card { padding: var(--space-1); }
+  .aws-challenge-risk { padding-inline: var(--space-1); }
   .aws-challenges-page .aws-challenge-hero { border-inline-start-width: 2px; }
   .aws-challenge-canvas { padding: 0; border: 0; background: none; }
   .aws-challenge-slot-card,

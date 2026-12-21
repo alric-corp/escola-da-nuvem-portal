@@ -1195,14 +1195,13 @@ for (const { width, zoom, touch, scheme } of [
       await switchTo(mode);
       const radio = view(mode).getByRole("radio", { name: choices[id], exact: true });
       if (touch) {
-        await view(mode).locator("label").filter({ has: radio }).tap();
+        await view(mode).getByText(choices[id], { exact: true }).tap();
       } else {
         await tabTo(page, view(mode).getByRole("radio").first());
         await page.keyboard.press(id === "servidores" ? "Space" : "ArrowDown");
       }
       assert.equal(await radio.isChecked(), true);
       assert.equal(await feedback.isVisible(), false);
-      return radio;
     }
 
     async function confirmResult(title) {
@@ -1267,17 +1266,25 @@ for (const { width, zoom, touch, scheme } of [
     assert.equal(await board(page).locator('[data-challenge-slot][data-filled]').count(), 8);
     assert.equal(await result(page).getByText("14 de 14 requisitos atendidos nesta validação.", { exact: true }).count(), 1);
 
-    const reflow = await panel.evaluate((node) => ({
-      font: getComputedStyle(document.body).fontSize,
-      scheme: getComputedStyle(document.documentElement).colorScheme,
-      width: node.clientWidth,
-      scroll: node.scrollWidth,
-      pageWidth: document.documentElement.scrollWidth,
-      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    }));
-    if (zoom) assert.equal(reflow.font, "32px");
-    assert.ok(reflow.scheme.includes(scheme), JSON.stringify(reflow));
-    assert.ok(reflow.reduced && reflow.scroll <= reflow.width + 1 && reflow.pageWidth <= width + 1, JSON.stringify(reflow));
+    for (const mode of ["diagram", "list"]) {
+      await switchTo(mode);
+      const reflow = await panel.evaluate((node) => {
+        const { right } = node.getBoundingClientRect();
+        return {
+          font: getComputedStyle(document.body).fontSize,
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+          width: node.clientWidth,
+          scroll: node.scrollWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          overflowing: [...node.querySelectorAll("*")].filter((element) => element.getBoundingClientRect().right > right + 1)
+            .slice(0, 8).map(({ tagName, className }) => ({ tagName, className })),
+        };
+      });
+      if (zoom) assert.equal(reflow.font, "32px");
+      assert.ok(reflow.scheme.includes(scheme), JSON.stringify(reflow));
+      assert.ok(reflow.reduced && reflow.scroll <= reflow.width + 1 && reflow.pageWidth <= width + 1, JSON.stringify(reflow));
+    }
   });
 }
 
