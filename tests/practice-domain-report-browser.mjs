@@ -555,9 +555,21 @@ const domainCounts = (root) => root.locator(".practice-domain-report-item").eval
   const term = [...item.querySelectorAll("dt")].find((node) => node.textContent.trim() === "Questões nesta tentativa");
   return term ? Number.parseInt(term.nextElementSibling.textContent, 10) : 0;
 }));
+// Valores de Math.random que levam o embaralhamento de shuffleQuestions (do fim para o início) a pôr `first` no começo
+// de `ids`. O teste confere a tentativa gravada, então um embaralhamento diferente falha de forma explícita.
+function drawScript(ids, first) {
+  const order = [...first, ...ids.filter((id) => !first.includes(id))], current = [...ids], values = [];
+  for (let i = current.length - 1; i > 0; i--) {
+    const j = current.indexOf(order[i]);
+    values.push((j + 0.5) / (i + 1));
+    [current[i], current[j]] = [current[j], current[i]];
+  }
+  return values;
+}
 test("treino rápido pela interface: dez questões de um domínio são classificadas; misturadas, só domínio com 8 ou mais é classificado", async () => {
-  const c = await openAccount("aluno-treino@example.test"), { page } = c;
-  const quick = async (domain) => {
+  const email = "aluno-treino@example.test", c = await openAccount(email), { page } = c;
+  const domainOf = new Map(exam.questions.map(({ id, domain }) => [id, domain]));
+  const quick = async (domain, first = null) => {
     await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceModePath(certification.id, "quick") }));
     await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
     await page.locator("#practice-shortcut-difficulty").selectOption(exam.difficultyId);
@@ -565,22 +577,38 @@ test("treino rápido pela interface: dez questões de um domínio são classific
     await page.locator("#practice-shortcut-limit").selectOption("10");
     await page.getByText("Escolher banco", { exact: true }).click();
     await page.locator("#practice-shortcut-bank").selectOption(exam.id);
+    // Sem `first`, o sorteio é o do produto. Com `first`, Math.random segue o roteiro até o fim do embaralhamento.
+    if (first) await page.evaluate((values) => {
+      const random = Math.random;
+      Math.random = () => values.length ? values.shift() : random();
+    }, drawScript(idsOf(), first));
     await page.getByRole("button", { name: "Iniciar treino" }).click();
     await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
     const report = await finishFromInterface(page);
     assert.doesNotMatch(await report.innerText(), noApprovalClaim);
-    return { states: await domainStates(report), counts: await domainCounts(report) };
+    // A referência é a tentativa gravada pela interface: as questões sorteadas, contadas pelo domínio no banco.
+    const drawn = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).history[0].questionIds, practiceKey(email, exam.id));
+    return { drawn, fromAttempt: certification.domains.map(({ id }) => drawn.filter((question) => domainOf.get(question) === id).length),
+      states: await domainStates(report), counts: await domainCounts(report) };
   };
+  const criterion = (count) => count >= 8 ? "needs_improvement" : count ? "insufficient_evidence" : "not_evaluated";
   try {
     const single = await quick("2");
+    assert.deepEqual(single.fromAttempt, [0, 10, 0, 0]);
+    assert.deepEqual(single.counts, single.fromAttempt);
     assert.deepEqual(single.states, ["not_evaluated", "needs_improvement", "not_evaluated", "not_evaluated"]);
-    assert.deepEqual(single.counts, [0, 10, 0, 0]);
-    // O sorteio é aleatório (pickTrainingQuestions): cerca de 1 em 345 treinos traz 8 ou mais questões de um domínio, e
-    // esse domínio é classificado. O estado esperado vem da contagem mostrada no próprio relatório.
-    const mixed = await quick("all"), label = JSON.stringify(mixed);
-    assert.equal(mixed.counts.reduce((sum, count) => sum + count, 0), 10, label);
-    assert.ok(mixed.counts.filter(Boolean).length >= 2, label);
-    assert.deepEqual(mixed.states, mixed.counts.map((count) => count >= 8 ? "needs_improvement" : count ? "insufficient_evidence" : "not_evaluated"), label);
+    // Todos os domínios, com o sorteio do produto: a seleção embaralha as inéditas sem cota por domínio, então as 10
+    // questões podem vir de um domínio só. O esperado vem da tentativa gravada, não do relatório.
+    const natural = await quick("all"), label = JSON.stringify(natural);
+    assert.equal(natural.drawn.length, 10, label);
+    assert.deepEqual(natural.counts, natural.fromAttempt, label);
+    assert.deepEqual(natural.states, natural.fromAttempt.map(criterion), label);
+    // Todos os domínios, com o sorteio 8 + 2 roteirizado: dois domínios com questões, e só o de 8 é classificado.
+    const first = [...idsOf("3", 8), ...idsOf("1", 2)], mixed = await quick("all", first);
+    assert.deepEqual(mixed.drawn, first);
+    assert.deepEqual(mixed.fromAttempt, [2, 0, 8, 0]);
+    assert.deepEqual(mixed.counts, [2, 0, 8, 0]);
+    assert.deepEqual(mixed.states, ["insufficient_evidence", "not_evaluated", "needs_improvement", "not_evaluated"]);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
