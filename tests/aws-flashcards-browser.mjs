@@ -1239,7 +1239,9 @@ for (const [name, viewport] of [
     assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 13 dias.");
     assert.deepEqual(await forecast.evaluate(brokenWords), []);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    await capture(`119-previsao-${name.replace(/[^\w]+/gu, "-")}`, page, forecast, true);
+    // Captura da tela, não do elemento: o recorte de um bloco mais alto que a tela sai em branco com o texto ampliado.
+    await forecast.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await capture(`119-previsao-${name.replace(/[^\w]+/gu, "-")}`, page);
     assert.deepEqual(await reviewRecords(page), stored, "ler os estados e a previsão não grava nada");
   });
 }
