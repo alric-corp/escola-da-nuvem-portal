@@ -763,3 +763,81 @@ test("S17 (UX-3): navegar dentro da Biblioteca (link e gaveta) e percorrer a fic
     await context.close();
   }
 });
+
+// #304 (achado do #281, P3 2): com o módulo do diagrama atrasado, o corpo da ficha fica oculto ("Carregando ficha…",
+// #103) e o Tab passa por ela até o seletor de Aparência, no rodapé. Quando o corpo aparece acima, o seletor continua
+// focado e precisa continuar à vista, inteiro acima da barra inferior quando ela é fixa (WCAG 2.4.11). Sem foco depois
+// do corpo, a ficha não rola.
+const DIAGRAMS_MODULE = "**/pages/aws-library-diagrams.js";
+// Retém o módulo do diagrama até release(). Os demais módulos da ficha (fundamentos, Comparador, aprendizado) também
+// crescem o corpo; release() só solta o diagrama depois que eles chegaram, para o teste medir só o efeito do diagrama.
+async function holdDiagrams(page) {
+  let open, inflight = 0;
+  const held = new Promise((resolve) => { open = resolve; });
+  const other = (request) => !request.url().endsWith("/pages/aws-library-diagrams.js");
+  page.on("request", (request) => { if (other(request)) inflight++; });
+  const done = (request) => { if (other(request)) inflight--; };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  await page.route(DIAGRAMS_MODULE, async (route) => { await held; await route.continue(); });
+  return async () => {
+    for (let quiet = 0; quiet < 2;) {
+      await settleFrames(page);
+      quiet = inflight ? 0 : quiet + 1;
+    }
+    open();
+  };
+}
+const settleFrames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+const focusSpot = (page) => page.evaluate(() => {
+  const nav = document.querySelector(".sidebar nav"), fixed = getComputedStyle(nav).position === "fixed", a = document.activeElement;
+  const limit = fixed ? nav.getBoundingClientRect().top : innerHeight, r = a.getBoundingClientRect();
+  return { id: a.id, tag: a.tagName, top: Math.round(r.top), bottom: Math.round(r.bottom), limit: Math.round(limit), fixed,
+    whole: r.top >= -0.5 && r.bottom <= limit + 0.5, outline: parseFloat(getComputedStyle(a).outlineWidth) >= 2, scrollY: Math.round(scrollY) };
+});
+
+test("S18 (#304): com o diagrama atrasado, o controle focado no rodapé continua à vista e acima da barra quando o corpo da ficha aparece", async () => {
+  for (const o of [{ width: 320, height: 640, text: 2, scheme: "dark" }, { width: 320, height: 800, text: 2, scheme: "light" },
+    { width: 390, height: 844, text: 2, scheme: "light" }, { width: 1440, height: 900, scheme: "dark" }]) {
+    const { context, page, errors, external } = await openLibrary({ role: "student", width: o.width, height: o.height, text: o.text });
+    await page.emulateMedia({ colorScheme: o.scheme });
+    const id = `${o.width}×${o.height} texto ${(o.text ?? 1) * 100}% ${o.scheme}`;
+    const release = await holdDiagrams(page);
+    await page.goto(`${origin}/?biblioteca=clf-c02%2Fec2`);
+    await page.locator("main [data-aws-diagram-pending]").waitFor();
+    // Com o corpo oculto, o Tab sai do contexto da ficha direto para o rodapé.
+    for (let i = 0; i < 15 && await page.evaluate(() => document.activeElement.id) !== "appearance"; i++) await page.keyboard.press("Tab");
+    let spot = await focusSpot(page);
+    assert.equal(spot.id, "appearance", `${id}: o Tab chega ao seletor de Aparência com o corpo oculto`);
+    assert.ok(spot.whole, `${id}: o seletor começa à vista (${spot.top}–${spot.bottom} px, limite ${spot.limit} px)`);
+    await release();
+    await page.locator("main [data-aws-diagram-pending]").waitFor({ state: "detached" });
+    await settleFrames(page);
+    spot = await focusSpot(page);
+    assert.equal(spot.id, "appearance", `${id}: o foco não muda de lugar`);
+    assert.ok(spot.whole && spot.outline, `${id}: seletor focado em ${spot.top}–${spot.bottom} px, limite ${spot.limit} px (barra ${spot.fixed ? "fixa" : "no fluxo"}), contorno ${spot.outline}`);
+    assert.equal(await page.locator("main .aws-library-editorial").isVisible(), true, `${id}: corpo da ficha exibido`);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+    await context.close();
+  }
+  // Sem foco depois do corpo: o título focado ao abrir (UX-3) continua focado, e a ficha não rola.
+  for (const o of [{ width: 390, height: 844, text: 2, scheme: "light" }, { width: 1440, height: 900, scheme: "dark" }]) {
+    const { context, page, errors } = await openLibrary({ role: "student", width: o.width, height: o.height, text: o.text });
+    await page.emulateMedia({ colorScheme: o.scheme });
+    const id = `${o.width}×${o.height} texto ${(o.text ?? 1) * 100}% ${o.scheme}`;
+    const release = await holdDiagrams(page);
+    await page.goto(`${origin}/?biblioteca=clf-c02%2Fec2`);
+    await page.locator("main [data-aws-diagram-pending]").waitFor();
+    await settleFrames(page);
+    const before = await focusSpot(page);
+    assert.equal(before.tag, "H1", `${id}: título focado ao abrir a ficha`);
+    await release();
+    await page.locator("main [data-aws-diagram-pending]").waitFor({ state: "detached" });
+    await settleFrames(page);
+    const now = await focusSpot(page);
+    assert.deepEqual([now.tag, now.scrollY], [before.tag, before.scrollY], `${id}: sem foco no rodapé, a ficha não rola`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});

@@ -1900,6 +1900,14 @@ function refreshLibraryModule(entry) {
       pending.remove();
       page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
       revealLibraryFragment();
+      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
+      // controle focado para fora da janela. "nearest" o traz de volta só se ele saiu da área visível, que o
+      // scroll-padding já desconta da barra inferior fixa, sem mudar o foco. O destino do fragmento, um foco fora da
+      // área principal ou dentro do corpo não são tocados.
+      const active = document.activeElement;
+      if (active !== libraryFragmentTarget && active?.closest(".main") && !active.closest(".aws-library-editorial")) {
+        active.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     }
     return;
   }
