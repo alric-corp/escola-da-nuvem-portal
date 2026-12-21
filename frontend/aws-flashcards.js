@@ -173,6 +173,51 @@ export function flashForecast(cards, progress, now, span = 14) {
   return { due, days, later, scheduled };
 }
 
+/**
+ * #119 · Estados da agenda por domínio, leitura pura: sem registro (novo), `dueAt <= now` (disponível, com os atrasados
+ * à parte) e data futura (agendado). Cada cartão conta uma vez, por id. São estados da agenda, não proficiência no exame.
+ * Conciliação por domínio e no total: newCards + due + scheduled = cartões. `overdue` (data anterior a hoje) é parte de
+ * `due`; com a mesma agenda e relógio, total.due = flashForecast().due, e o contrato de flashForecast não muda.
+ */
+export function flashStateBreakdown(cards, progress, now, domains) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const empty = () => ({ newCards: 0, due: 0, overdue: 0, scheduled: 0 });
+  const total = empty();
+  const byDomain = new Map(domains.map(({ id }) => [id, empty()]));
+  const seen = new Set();
+  for (const card of cards) {
+    if (seen.has(card.id)) continue;
+    seen.add(card.id);
+    const dueAt = progress.get(card.id)?.dueAt;
+    const key = !Number.isSafeInteger(dueAt) ? "newCards" : dueAt <= now ? "due" : "scheduled";
+    for (const bucket of [total, byDomain.get(card.domain)].filter(Boolean)) {
+      bucket[key]++;
+      if (key === "due" && dueAt < today.getTime()) bucket.overdue++;
+    }
+  }
+  return { total, domains: domains.map(({ id, name }) => ({ id, name, ...byDomain.get(id) })) };
+}
+
+/**
+ * #119 · Contagens da sessão, leitura pura. A primeira avaliação de cada cartão conta uma vez; prática e reapresentações
+ * ficam à parte e não somam de novo. `reviewedKeys` e `practicedKeys` são o contrato para a #120 (chaves id.vN, sem duplicar).
+ */
+export function flashSessionSummary(session) {
+  const practice = new Set(session.practice ?? []);
+  const ratings = Object.fromEntries(Object.keys(recallLabels).map((id) => [id, 0]));
+  const reviewedKeys = [], practicedKeys = [];
+  session.outcomes.forEach((rating, index) => {
+    if (!rating) return;
+    const key = session.queue[index];
+    if (practice.has(key)) practicedKeys.push(key);
+    else { reviewedKeys.push(key); ratings[rating]++; }
+  });
+  const { remaining, exhausted } = flashSessionPlan(session);
+  return { reviewed: reviewedKeys.length, practiced: practicedKeys.length, reentries: session.reentries.length,
+    ratings, remaining, exhausted, reviewedKeys, practicedKeys, otherTab: session.outcomes.includes(null) };
+}
+
 export function selectFlashcards(pool, mode, progress, now, limit, misses = new Map()) {
   if (!sessionSizes.includes(limit)) return [];
   if (mode === "daily") {
