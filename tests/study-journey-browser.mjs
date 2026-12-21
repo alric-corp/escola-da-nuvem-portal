@@ -1420,12 +1420,20 @@ test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba ab
   }, owner);
   await waitingForStatus("synced");
   await link.waitFor();
-  const keep = await agenda.elementHandle();
   // Apenas o refresh retorna 503, sem nenhum tipo alterado. A recuperação repõe a sugestão no mesmo DOM.
   const refreshPattern = (url) => attemptList(url);
-  await page.route(refreshPattern, (route) => route.fulfill({ status: 503, json: { error: "historico_indisponivel" } }));
-  await link.focus();
+  const refreshing = Promise.withResolvers(), failRefresh = Promise.withResolvers();
+  t.after(failRefresh.resolve);
+  await page.route(refreshPattern, async (route) => {
+    refreshing.resolve();
+    await failRefresh.promise;
+    await route.fulfill({ status: 503, json: { error: "historico_indisponivel" } });
+  });
   await wake();
+  await refreshing.promise;
+  const keep = await agenda.elementHandle();
+  await link.focus();
+  failRefresh.resolve();
   await waitingForStatus("unavailable");
   await recommendations.waitFor({ state: "detached" });
   assert.equal(await title.evaluate((node) => node === document.activeElement), true);
