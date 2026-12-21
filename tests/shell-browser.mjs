@@ -4,6 +4,7 @@
 // topo compacto, cabeçalho e barra inferior do celular mais baixos, foco nunca atrás da barra e nada fora da tela.
 import assert from "node:assert/strict";
 import { academicButton, selectAcademic } from "./fixtures/student-navigation.mjs";
+import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -657,3 +658,108 @@ test("S13 (#164): um render no meio da navegação pelo teclado (o módulo do Co
   }
 });
 
+// UX-3 (#65, #164), variante B. (1) No celular, o botão "Menu da Biblioteca" ocupa a barra inteira: a grade de duas a quatro
+// colunas dos menus curtos o espremia na primeira coluna. (2) Com a barra inferior fixa, o título que recebe o foco ao abrir
+// a tela (C7.1) fica inteiro acima dela; antes, só o menu no fluxo revelava o título (na main, a ficha da Biblioteca a
+// 390×844 com texto a 200% abria com o título focado sob a barra).
+const UX3_PAGES = [["Jornada", "?jornada=clf-c02"], ["Simulados", "?simulados=clf-c02"], ["Ficha da Biblioteca", "?biblioteca=clf-c02%2Fec2"],
+  ["Flashcards", "?biblioteca=clf-c02%2Fflashcards"]];
+async function ux3Page(page, query) {
+  await page.goto(`${origin}/${query}`);
+  await page.locator("main h1").first().waitFor();
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+// Título focado, inteiro na janela e acima da barra quando ela está fixa; sem rolagem manual.
+const titleSpot = (page) => page.evaluate(() => {
+  const nav = document.querySelector(".sidebar nav"), fixed = getComputedStyle(nav).position === "fixed", h1 = document.querySelector("main h1").getBoundingClientRect();
+  const limit = fixed ? nav.getBoundingClientRect().top : innerHeight;
+  return { mode: document.documentElement.dataset.bottomNav, fixed, active: document.activeElement.tagName, top: Math.round(h1.top), bottom: Math.round(h1.bottom), limit: Math.round(limit),
+    whole: h1.top >= -0.5 && h1.bottom <= limit + 0.5, overflowX: document.documentElement.scrollWidth - innerWidth };
+});
+
+test("S15 (UX-3): no celular, o botão da gaveta da Biblioteca ocupa a barra inteira, e a barra fica com a altura da barra do aluno", async () => {
+  for (const o of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 390, height: 844, text: 2 }]) {
+    const { context, page, errors } = await openLibrary({ role: "student", ...o });
+    const id = `${o.width}×${o.height}${o.text ? ` texto ${o.text * 100}%` : ""}`;
+    await ux3Page(page, UX3_PAGES[0][1]);
+    const student = await page.locator(".sidebar nav").evaluate((nav) => nav.getBoundingClientRect().height);
+    await ux3Page(page, UX3_PAGES[3][1]);
+    const m = await page.evaluate(() => {
+      const nav = document.querySelector(".sidebar nav"), s = getComputedStyle(nav), b = nav.getBoundingClientRect(), t = document.querySelector("#library-menu-toggle").getBoundingClientRect();
+      return { inner: [b.left + parseFloat(s.paddingLeft), b.right - parseFloat(s.paddingRight)], toggle: [t.left, t.right], height: b.height, toggleHeight: t.height };
+    });
+    assert.ok(m.toggle[0] <= m.inner[0] + 0.5 && m.toggle[1] >= m.inner[1] - 0.5, `${id}: botão em ${m.toggle.map(Math.round)}, barra em ${m.inner.map(Math.round)}`);
+    assert.ok(m.toggleHeight >= 44, `${id}: área de toque`);
+    // Com texto normal, rótulo e área atual cabem numa linha: a barra tem a altura da barra do aluno.
+    if (!o.text) assert.ok(Math.abs(m.height - student) <= 1, `${id}: barra da Biblioteca com ${Math.round(m.height)} px (aluno: ${Math.round(student)} px)`);
+    assert.deepEqual(await page.locator(".sidebar").evaluate(brokenWords), [], `${id}: palavras partidas na casca`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("S16 (UX-3): com a barra inferior fixa, o título focado ao abrir a tela fica inteiro acima dela; o modo do menu do aluno não muda", async () => {
+  // Modo esperado do menu do aluno (Jornada e Simulados), igual ao da main; a Biblioteca segue a medida do próprio botão.
+  for (const o of [{ width: 390, height: 844, text: 2, scheme: "light", student: "fixa" }, { width: 320, height: 640, text: 2, scheme: "dark", student: "fluxo" },
+    { width: 320, height: 568, text: 2, scheme: "dark", student: "fluxo" }, { width: 568, height: 320, scheme: "light", student: "fixa" }, { width: 320, height: 640, scheme: "light", student: "fixa" }]) {
+    const { context, page, errors, external } = await openLibrary({ role: "student", width: o.width, height: o.height, text: o.text });
+    await page.emulateMedia({ colorScheme: o.scheme });
+    const id = `${o.width}×${o.height}${o.text ? ` texto ${o.text * 100}%` : ""} ${o.scheme}`;
+    for (const [name, query] of UX3_PAGES) {
+      await ux3Page(page, query);
+      const m = await titleSpot(page), label = `${id} · ${name}`;
+      if (["Jornada", "Simulados"].includes(name)) assert.equal(m.mode, o.student, `${label}: modo do menu do aluno`);
+      assert.ok(m.active === "H1" && m.whole, `${label}: título focado em ${m.top}–${m.bottom} px, limite ${m.limit} px (${m.mode})`);
+      assert.equal(m.overflowX, 0, `${label}: rolagem lateral`);
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+    await context.close();
+  }
+});
+
+test("S17 (UX-3): navegar dentro da Biblioteca (link e gaveta) e percorrer a ficha pelo Tab nunca deixam o foco sob a barra fixa", async () => {
+  for (const o of [{ width: 320, height: 640, text: 2, scheme: "dark" }, { width: 390, height: 844, text: 2, scheme: "light" }]) {
+    const { context, page, errors } = await openLibrary({ role: "student", width: o.width, height: o.height, text: o.text });
+    await page.emulateMedia({ colorScheme: o.scheme });
+    const id = `${o.width}×${o.height} texto ${o.text * 100}% ${o.scheme}`;
+    // Link no conteúdo: da categoria Computação para a ficha do EC2 (o título vem depois de cinco linhas de breadcrumbs).
+    await ux3Page(page, "?biblioteca=clf-c02%2Fcategorias%2Fcompute");
+    await page.locator('main a[data-aws-library-path="clf-c02/ec2"]').first().click();
+    await waitLibrary(page, "clf-c02/ec2");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    let spot = await titleSpot(page);
+    assert.ok(spot.fixed && spot.active === "H1" && spot.whole, `${id} · EC2 pelo link: título focado em ${spot.top}–${spot.bottom} px, barra em ${spot.limit} px`);
+    // CI 50601312414: com o módulo do diagrama atrasado, o corpo da ficha seguia oculto ("Carregando ficha…") e o Tab ia
+    // direto ao seletor de Aparência no rodapé; o corpo aparecia em seguida acima dele e o empurrava para fora da janela.
+    // O percurso pelo Tab começa com o corpo da ficha já exibido.
+    await page.locator("main [data-aws-diagram-pending]").waitFor({ state: "detached" });
+    // Tab pelo conteúdo da ficha: cada controle focado fica inteiro acima da barra, com contorno.
+    const hidden = [];
+    let seen = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Tab");
+      const f = await page.evaluate(() => {
+        const a = document.activeElement;
+        if (!a.closest(".main")) return null;
+        const r = a.getBoundingClientRect(), bar = document.querySelector(".sidebar nav").getBoundingClientRect();
+        return { name: (a.textContent || a.id).trim().slice(0, 30), ok: r.top >= 0 && r.bottom <= bar.top + 0.5 && parseFloat(getComputedStyle(a).outlineWidth) >= 2 };
+      });
+      if (!f) continue;
+      seen++;
+      if (!f.ok) hidden.push(f.name);
+    }
+    assert.ok(seen >= 10, `${id}: controles percorridos: ${seen}`);
+    assert.deepEqual(hidden, [], `${id}: foco sob a barra ou sem contorno`);
+    // Gaveta: o título da nova área recebe o foco e fica inteiro acima da barra.
+    await page.locator("#library-menu-toggle").click();
+    await page.getByRole("dialog", { name: "Menu da Biblioteca" }).getByRole("link", { name: "Flashcards", exact: true }).click();
+    await waitLibrary(page, "clf-c02/flashcards");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    spot = await titleSpot(page);
+    assert.ok(spot.fixed && spot.active === "H1" && spot.whole, `${id} · Flashcards pela gaveta: título focado em ${spot.top}–${spot.bottom} px, barra em ${spot.limit} px`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});

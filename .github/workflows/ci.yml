@@ -15,14 +15,17 @@ permissions:
 
 jobs:
   # Classifica a mudança pela diferença real entre a árvore base e a candidata. O script vem da BASE (HEAD^1), não do PR:
-  # um PR que altere o classificador não consegue se autoclassificar como DOCS_ONLY. Sem script na base, ou em qualquer
-  # erro, o modo é FULL_CI. O recibo vai no nome do passo para o gate de deploy conferir de novo pela árvore.
+  # um PR que altere o classificador não consegue se autoclassificar como DOCS_ONLY nem como TARGETED_CI. Sem script na
+  # base, sem a opção --impact, com saída incoerente ou em qualquer erro, o modo é FULL_CI. Modos: DOCS_ONLY, TARGETED_CI
+  # (jobs inteiros do domínio, lista em `jobs`) e FULL_CI. O recibo vai no nome do passo para o gate de deploy conferir
+  # de novo pela árvore: o gate recalcula os jobs exigidos e só certifica o que rodou com success.
   classify:
     name: "CI: classificação da mudança"
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     outputs:
       mode: ${{ steps.classify.outputs.mode }}
+      jobs: ${{ steps.classify.outputs.jobs }}
       base: ${{ steps.classify.outputs.base }}
       tree: ${{ steps.classify.outputs.tree }}
       sha: ${{ steps.classify.outputs.sha }}
@@ -38,26 +41,44 @@ jobs:
         run: |
           base_script="$RUNNER_TEMP/ci_classify_base.py"
           mode=FULL_CI
+          jobs=
           if git show HEAD^1:.github/scripts/ci_classify.py > "$base_script" 2> /dev/null && [ -s "$base_script" ]; then
-            if result=$(python3 -B "$base_script" "$GITHUB_SHA") && grep -qxE 'mode=(DOCS_ONLY|FULL_CI)' <<< "$result" \
-              && grep -qxE 'base=[0-9a-f]{40}' <<< "$result" && grep -qxE 'tree=[0-9a-f]{40}' <<< "$result"; then
-              {
-                echo "$result"
-                echo "sha=$GITHUB_SHA"
-              } >> "$GITHUB_OUTPUT"
-              exit 0
+            if result=$(python3 -B "$base_script" --impact "$GITHUB_SHA") && grep -qxE 'mode=(DOCS_ONLY|FULL_CI)' <<< "$result" \
+              && grep -qxE 'base=[0-9a-f]{40}' <<< "$result" && grep -qxE 'tree=[0-9a-f]{40}' <<< "$result" \
+              && [ "$(grep -cE '^impact=' <<< "$result")" = 1 ] && grep -qxE 'impact=(DOCS_ONLY|TARGETED_CI|FULL_CI)' <<< "$result" \
+              && [ "$(grep -cE '^jobs=' <<< "$result" || true)" -le 1 ]; then
+              legacy=$(sed -n 's/^mode=//p' <<< "$result")
+              impact=$(sed -n 's/^impact=//p' <<< "$result")
+              impact_jobs=$(sed -n 's/^jobs=//p' <<< "$result")
+              # Coerência entre a classificação documental e a por impacto; jobs só em TARGETED_CI.
+              coherent=no
+              case "$impact" in
+                DOCS_ONLY) if [ "$legacy" = DOCS_ONLY ] && [ -z "$impact_jobs" ]; then coherent=yes; fi ;;
+                TARGETED_CI) if [ "$legacy" = FULL_CI ] && grep -qxE '[a-z][a-z,-]*' <<< "$impact_jobs"; then coherent=yes; fi ;;
+                FULL_CI) if [ "$legacy" = FULL_CI ] && [ -z "$impact_jobs" ]; then coherent=yes; fi ;;
+              esac
+              if [ "$coherent" = yes ]; then
+                {
+                  echo "mode=$impact"
+                  echo "jobs=$impact_jobs"
+                  grep -E '^(base|tree)=' <<< "$result"
+                  echo "sha=$GITHUB_SHA"
+                } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
             fi
           fi
           {
             echo "mode=$mode"
+            echo "jobs=$jobs"
             echo "base=$(git rev-parse HEAD^1 2> /dev/null || true)"
             echo "tree=$(git rev-parse 'HEAD^{tree}')"
             echo "sha=$GITHUB_SHA"
           } >> "$GITHUB_OUTPUT"
-      - name: "Recibo de classificação: modo=${{ steps.classify.outputs.mode }} candidato=${{ steps.classify.outputs.sha }} base=${{ steps.classify.outputs.base }} arvore=${{ steps.classify.outputs.tree }}"
+      - name: "Recibo de classificação: modo=${{ steps.classify.outputs.mode }} candidato=${{ steps.classify.outputs.sha }} base=${{ steps.classify.outputs.base }} arvore=${{ steps.classify.outputs.tree }}${{ steps.classify.outputs.jobs && format(' jobs={0}', steps.classify.outputs.jobs) || '' }}"
         run: echo "Modo ${{ steps.classify.outputs.mode }} para o commit ${{ steps.classify.outputs.sha }}." >> "$GITHUB_STEP_SUMMARY"
 
-  # DOCS_ONLY: única verificação executada. FULL_CI: este job fica "skipped" e o agregador exige exatamente isso.
+  # DOCS_ONLY: única verificação executada. FULL_CI e TARGETED_CI: este job fica "skipped" e o agregador exige exatamente isso.
   docs:
     name: "CI: validação documental"
     timeout-minutes: 5
@@ -81,7 +102,7 @@ jobs:
   backend-tests:
     name: "Backend: testes completos"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',backend-tests,')) }}
     runs-on: ubuntu-latest
     steps:
       # Histórico completo: a baseline da pipeline de release (1daab31) é extraída do Git nos testes.
@@ -135,7 +156,7 @@ jobs:
   frontend-unit:
     name: "Frontend: unitários e mutações de interface"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',frontend-unit,')) }}
     timeout-minutes: 35
     runs-on: ubuntu-24.04
     # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
@@ -188,7 +209,7 @@ jobs:
   frontend-browser:
     name: "Frontend: navegador ${{ matrix.shard }}/3"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',frontend-browser,')) }}
     timeout-minutes: 40
     runs-on: ubuntu-24.04
     # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
@@ -241,7 +262,7 @@ jobs:
   frontend-release-mutations:
     name: "Frontend: mutações da release ${{ matrix.shard }}/3"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',frontend-release-mutations,')) }}
     timeout-minutes: 40
     runs-on: ubuntu-24.04
     # Usuário 1001 (pwuser na imagem, o mesmo uid do runner, dono do workspace montado): o git não acusa "dubious ownership"
@@ -292,7 +313,7 @@ jobs:
   terraform-tests:
     name: "Terraform: testes completos"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',terraform-tests,')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -359,7 +380,7 @@ jobs:
   bootstrap-tests:
     name: "Bootstrap: testes completos"
     needs: classify
-    if: needs.classify.outputs.mode == 'FULL_CI'
+    if: ${{ needs.classify.outputs.mode == 'FULL_CI' || (needs.classify.outputs.mode == 'TARGETED_CI' && contains(format(',{0},', needs.classify.outputs.jobs), ',bootstrap-tests,')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
