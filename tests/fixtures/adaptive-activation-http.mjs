@@ -195,8 +195,12 @@ test("#106 · HTTP da Jornada comuta a guarda sintética e preserva retomada, co
   await fixture.control({ advance: duration + 1000 });
   const expiredPage = await openJourney(t, fixture, { ...browserOptions, now: deadline + 1000 });
   const expired = panel(expiredPage);
-  await expired.getByRole("button", { name: /^Retomar treino personalizado/ }).click();
+  const expiredResume = expired.getByRole("button", { name: /^Retomar treino personalizado/ });
+  await expiredResume.waitFor();
+  assert.equal(await expiredPage.locator("[data-study-journey-queue]").getAttribute("data-study-journey-queue"), "exam");
+  await expiredResume.click();
   await expired.getByRole("heading", { name: "Resultado do treino personalizado" }).waitFor();
+  assert.equal(await expiredPage.locator('[data-study-journey-queue="exam"]').count(), 0);
   const ended = await installedAdaptiveRecord(fixture, ownerId, created.id);
   assert.equal(ended.data.status, "expired");
   assert.equal(ended.data.completedAt, deadline);
@@ -348,6 +352,22 @@ test("#106 D-1 · exame adaptativo confirmado em outro contexto deixa só a reto
   assert.equal(resumed.data.deadline, active.data.deadline);
   assert.equal((await creates(fixture)).length, 1);
 
+  const assetRequested = Promise.withResolvers();
+  const releaseAsset = Promise.withResolvers();
+  t.after(releaseAsset.resolve);
+  const staleResume = await openJourney(t, fixture, {
+    ...options,
+    async routeRequest(route, url) {
+      if (url.pathname.startsWith(`/releases/${editorialRelease}/learning-editorial/v1/`)) {
+        assetRequested.resolve();
+        await releaseAsset.promise;
+      }
+      return route.continue();
+    },
+  });
+  await panel(staleResume).getByRole("button", { name: /^Retomar treino personalizado de exame/ }).click();
+  await assetRequested.promise;
+
   await panel(second).locator("#adaptive-v2-finish").click();
   await panel(second).locator('[data-adaptive-action="finish-confirm"]').click();
   await panel(second).getByRole("heading", { name: "Resultado do treino personalizado" }).waitFor();
@@ -356,4 +376,11 @@ test("#106 D-1 · exame adaptativo confirmado em outro contexto deixa só a reto
   await evidence.locator(":scope > summary").click();
   await trends.locator("h4").waitFor();
   assert.equal((await installedAdaptiveRecord(fixture, ownerId, id)).data.status, "completed");
+
+  // O GET da tentativa já retornou quando um enunciado ficou retido. Uma lista mais nova confirma o fim.
+  await staleResume.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await staleResume.locator('[data-study-journey-queue="ready"]').waitFor();
+  releaseAsset.resolve();
+  await panel(staleResume).getByRole("heading", { name: "Resultado do treino personalizado" }).waitFor();
+  assert.equal(await staleResume.locator('[data-study-journey-queue="exam"], #adaptive-v2-question-title').count(), 0);
 });

@@ -31,6 +31,8 @@ export function createController({ adapter, certificationId, now = () => Date.no
   let ending = false;
 
   const exams = new Map();
+  // O GET de retomada carrega os enunciados antes de retornar; a lista pode confirmar o fim nesse intervalo.
+  const closedExams = new Set();
   let readinessRequest = 0;
   const isConfirmedExam = (session) => session.mode === "exam" && session.sync?.status === "confirmed" && !session.terminal;
   function exam() {
@@ -45,6 +47,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
   function closeExam(id) {
     ++readinessRequest;
     exams.delete(id);
+    closedExams.add(id);
     if (ui.readiness?.sessions) ui.readiness = { ...ui.readiness, sessions: ui.readiness.sessions.filter((session) => session.id !== id) };
   }
 
@@ -56,9 +59,14 @@ export function createController({ adapter, certificationId, now = () => Date.no
     if (request !== readinessRequest) return;
     // Só uma lista completa ou um resultado confirmado pode retirar um exame. Uma falha ou página parcial não o encerra.
     if (["ready", "start-closed"].includes(readiness.status)) exams.clear();
-    for (const session of readiness.sessions ?? []) if (isConfirmedExam(session)) exams.set(session.id, session);
-    for (const { id } of readiness.completed ?? []) exams.delete(id);
-    set({ readiness });
+    for (const { id, mode } of readiness.completed ?? []) {
+      if (mode !== "exam") continue;
+      exams.delete(id);
+      closedExams.add(id);
+    }
+    const sessions = (readiness.sessions ?? []).filter(({ id }) => !closedExams.has(id));
+    for (const session of sessions) if (isConfirmedExam(session)) exams.set(session.id, session);
+    set({ readiness: { ...readiness, sessions } });
   }
 
   async function showResult(result, notice = "") {
@@ -240,11 +248,11 @@ export function createController({ adapter, certificationId, now = () => Date.no
     set({ busy: "resume", notice: "" });
     try {
       const session = await adapter.read(id);
-      if (!session) return set({ busy: null, notice: messages.read });
-      if (session.terminal) {
+      if (session?.terminal || closedExams.has(id)) {
         closeExam(id);
         return reopenResult(id);
       }
+      if (!session) return set({ busy: null, notice: messages.read });
       confirmExam(session);
       const left = remaining(session, now());
       if (left !== null && left <= 0) return expire(id);
@@ -274,6 +282,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
       }
       // Início confirmado exige a leitura do mesmo ID depois do recibo.
       const session = await adapter.read(reply.session.id);
+      if (session?.terminal || closedExams.has(reply.session.id)) return reopenResult(reply.session.id);
       if (!session) return set({ busy: null, notice: messages.unconfirmed, stage: "idle", preview: null, focus: "adaptive-v2-title" });
       confirmExam(session);
       set({ stage: "session", session, preview: null, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
