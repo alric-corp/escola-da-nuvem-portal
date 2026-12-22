@@ -1,6 +1,6 @@
 // N5 (#65): «O que estudar hoje» com uma próxima ação por vez, no shell real. Dados sintéticos em localStorage
 // (conta local) e, para o histórico não confirmado (G-1, opção A), o fixture Moto da sincronização.
-// N5_EVIDENCE=<pasta> grava as capturas usadas em docs/evidence/.
+// N5_EVIDENCE=<pasta> e N1_EVIDENCE=<pasta> gravam as capturas usadas em docs/evidence/.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 import { learningFixture } from "./fixtures/learning-browser.mjs";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
@@ -17,6 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve("frontend/dist");
 const prefix = "/releases/n5-teste/";
 const evidence = process.env.N5_EVIDENCE;
+const n1Evidence = process.env.N1_EVIDENCE;
 const learner = { userId: "aluna-n5", email: "estudante-n5@example.test", roles: ["student"] };
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
   ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
@@ -34,7 +36,7 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch();
-  if (evidence) await mkdir(evidence, { recursive: true });
+  for (const folder of [evidence, n1Evidence]) if (folder) await mkdir(folder, { recursive: true });
 });
 after(async () => {
   await browser?.close();
@@ -297,4 +299,114 @@ test("QA-N5-01 (A2): um segundo render com o exame ainda ativo mantém o foco na
     assert.deepEqual(await focusReport(page),
       { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
   }
+});
+
+// N1 (#65), primeira fatia: dias até a data pretendida (meta já gravada) e a orientação logística do recorte de 30, 14 ou
+// 7 dias, que só vira a ação principal sem outra atividade prioritária. As portas da N5 valem antes.
+const localDay = (days) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+const withExamDate = (days, records = {}, owner = learner.userId) =>
+  ({ ...records, [studyJourneyStorageKey(owner, "clf-c02")]: { schema: 1, goals: { examDate: localDay(days) } } });
+const countdown = (page) => plan(page).locator(".study-journey-countdown");
+const nextKind = (page) => plan(page).locator(".study-journey-next .study-journey-action-kind");
+async function n1Capture(page, name) {
+  if (!n1Evidence) return;
+  // A Jornada pode redesenhar quando o índice de temas chega: a captura espera a rede assentar.
+  // Janela alta só para a captura: a região inteira cabe e a barra fixa do celular não se sobrepõe ao recorte.
+  await page.waitForLoadState("networkidle");
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: 3000 });
+  await plan(page).screenshot({ path: path.join(n1Evidence, `${name}.png`) });
+  await page.setViewportSize(size);
+}
+
+test("N1: sem outra prioridade, a orientação do recorte é a ação principal, com os dias restantes; Enter abre o Guia", async (t) => {
+  const page = await open(t, { records: withExamDate(10) });
+  await queue(page, "ready").waitFor();
+  await nextKind(page).filter({ hasText: "Preparação da prova" }).waitFor();
+  assert.equal(await countdown(page).innerText(), `Faltam 10 dias para a data pretendida da prova, ${localDay(10).split("-").reverse().join("/")}.`);
+  assert.equal(await countdown(page).locator("time").getAttribute("datetime"), localDay(10));
+  assert.equal(await plan(page).locator(".study-journey-next h3").innerText(), "Conferir documentos e modalidade");
+  assert.match(await plan(page).locator(".study-journey-why").innerText(), /^Por que esta ação: Com até 14 dias para a data pretendida/);
+  assert.equal(await plan(page).locator(".button.primary").count(), 1, "uma só ação principal");
+  // A leitura do percurso continua na fila, em «Outras atividades».
+  assert.match(await pending(page).locator("summary").innerText(), /^Outras atividades \(\d\) e progresso$/);
+  await n1Capture(page, "n1-14-dias-1440-claro");
+  const action = plan(page).locator("#study-journey-next-action");
+  assert.equal(await action.innerText(), "Abrir o Guia");
+  await action.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Guia da certificação" }).waitFor();
+  assert.match(page.url(), /guia-da-certificacao/);
+});
+
+test("N1: com erro recente, a revisão do erro continua principal e a orientação fica em «Outras atividades»", async (t) => {
+  const page = await open(t, { records: withExamDate(5, seed()) });
+  await queue(page, "ready").waitFor();
+  await nextKind(page).filter({ hasText: "Tema ligado a erros recentes" }).waitFor();
+  assert.equal(await countdown(page).innerText(), `Faltam 5 dias para a data pretendida da prova, ${localDay(5).split("-").reverse().join("/")}.`);
+  await pending(page).locator("summary").focus();
+  await page.keyboard.press("Enter");
+  const logistics = pending(page).locator("[data-study-recommendation]").filter({ hasText: "Preparação da prova" });
+  await logistics.waitFor();
+  assert.equal(await logistics.getByRole("link").innerText(), "Preparar o dia da prova");
+  const kinds = await pending(page).locator("[data-study-recommendation] .study-journey-action-kind").allInnerTexts();
+  assert.equal(kinds.at(-1), "Preparação da prova", `a orientação vem depois das outras atividades: ${kinds}`);
+  const keys = await plan(page).locator("a[data-aws-library-path], a[data-practice-route]").evaluateAll((links) =>
+    links.map((link) => link.dataset.awsLibraryPath ?? link.dataset.practiceRoute));
+  assert.equal(new Set(keys).size, keys.length, `nenhum destino repetido: ${keys}`);
+  await n1Capture(page, "n1-7-dias-com-erro-1440-claro-aberto");
+});
+
+test("N1: a 320 px com texto a 200% no tema escuro e a 390 px, a linha e a orientação cabem sem partir palavras", async (t) => {
+  const page = await open(t, { records: withExamDate(20), width: 320, height: 900, zoom: 2, scheme: "dark" });
+  await nextKind(page).filter({ hasText: "Preparação da prova" }).waitFor();
+  assert.equal(await fits(page), true, "sem rolagem horizontal");
+  assert.deepEqual(await plan(page).evaluate((section) => [...section.querySelectorAll("*")]
+    .filter((node) => node.checkVisibility() && node.getBoundingClientRect().right > innerWidth + 1).map((node) => node.className)), []);
+  assert.deepEqual(await plan(page).locator(".study-journey-next").evaluate(brokenWords), []);
+  assert.deepEqual(await countdown(page).evaluate(brokenWords), []);
+  const order = await plan(page).evaluate((section) => [...section.querySelectorAll(".study-journey-countdown, .study-journey-next, #study-journey-pending")]
+    .map((node) => node.id || node.className));
+  assert.deepEqual(order, ["study-journey-countdown", "study-journey-next", "study-journey-pending"]);
+  await n1Capture(page, "n1-30-dias-320-200-escuro");
+  const small = await open(t, { records: withExamDate(20), width: 390, height: 844 });
+  await nextKind(small).filter({ hasText: "Preparação da prova" }).waitFor();
+  assert.equal(await fits(small), true);
+  await n1Capture(small, "n1-30-dias-390-claro");
+});
+
+test("N1: a mais de 30 dias, só a linha dos dias restantes; durante o exame, nada da N1", async (t) => {
+  const far = await open(t, { records: withExamDate(45) });
+  await queue(far, "ready").waitFor();
+  await countdown(far).filter({ hasText: "Faltam 45 dias" }).waitFor();
+  assert.equal(await plan(far).getByText("Preparação da prova").count(), 0);
+  await n1Capture(far, "n1-45-dias-1440-claro");
+  const exam = await open(t, { records: withExamDate(3, seed({ activeExam: true })) });
+  await queue(exam, "exam").waitFor();
+  await plan(exam).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.equal(await countdown(exam).count(), 0);
+  assert.doesNotMatch(await plan(exam).innerText(), /Preparação da prova|Abrir o Guia|para a data pretendida/);
+  await n1Capture(exam, "n1-exame-ativo-1440-claro");
+});
+
+test("N1: com o histórico ainda não confirmado (G-1), nem a linha nem a orientação aparecem; depois aparecem", async (t) => {
+  const fixture = await learningFixture(t);
+  const subject = "n1-carregando";
+  const context = await fixture.context(subject, withExamDate(5, {}, subject));
+  const page = await context.newPage();
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  await page.route((url) => url.pathname === "/learning/clf-c02/progress" && url.searchParams.get("kind") === "attempt",
+    async (route) => { await held; await route.continue(); });
+  const region = page.getByRole("region", { name: "O que estudar hoje" });
+  try {
+    await page.goto(fixture.origin + "/?jornada=clf-c02");
+    await region.locator("[data-study-journey-wait]").filter({ hasText: "Confirmando seu histórico de simulados." }).waitFor();
+    assert.equal(await region.locator(".study-journey-countdown, .button.primary, [data-study-recommendation]").count(), 0);
+  } finally { release(); }
+  await region.locator(".study-journey-countdown").filter({ hasText: "Faltam 5 dias" }).waitFor();
+  await region.locator(".study-journey-next .study-journey-action-kind").filter({ hasText: "Preparação da prova" }).waitFor();
 });
