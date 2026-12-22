@@ -1351,3 +1351,199 @@ test("a escolha da lista aparece completa e sem corte junto ao seletor, a 320 px
   await list(page, slot).selectOption("");
   assert.equal(await choice.isVisible(), false);
 });
+
+// #236 fase 2. Este bloco usa os helpers existentes e a mesma rota da fase 1.
+const riskReview = challengeDefinitions.get("clf-encontre-o-risco");
+const riskProgressKey = challengeProgressKey(learner.userId, "clf-c02", riskReview);
+const riskPanel = (page) => page.locator("[data-risk-practice]");
+const riskRecord = (page) => page.evaluate((key) => localStorage.getItem(key), riskProgressKey);
+const riskEntry = (page) => result(page).getByRole("button", { name: "Localizar no diagrama", exact: true });
+
+for (const { width, zoom, touch, scheme } of [
+  { width: 1440, zoom: false, touch: false, scheme: "light" },
+  { width: 390, zoom: true, touch: true, scheme: "dark" },
+  { width: 320, zoom: true, touch: false, scheme: "dark" },
+  { width: 320, zoom: true, touch: true, scheme: "light" },
+]) {
+  test("Livraria Ipê fase 2: erro, nova tentativa e acerto nos dois sentidos, " +
+    width + " px, " + (touch ? "toque" : "teclado") + ", " + scheme, async (t) => {
+    const { page, prefix } = await open(t, { width, height: 844, zoom, touch, scheme, reducedMotion: "reduce", me: learner });
+    await openChallenge(page, prefix, riskReview);
+    const panel = riskPanel(page);
+    assert.equal(await panel.isVisible(), false);
+    const originalChoices = firstSolutions(riskReview);
+    await setWithList(page, originalChoices);
+    await validate(page).click();
+    await heading(page, doneTitle).waitFor();
+    await result(page).getByText("14 de 14 requisitos atendidos nesta validação.", { exact: true }).waitFor();
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 1, riskProgressKey);
+    const originalRecord = await riskRecord(page);
+
+    async function activate(locator) {
+      if (touch) return locator.tap();
+      const backwards = await locator.evaluate((node) =>
+        Boolean(node.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING));
+      await tabTo(page, locator, backwards);
+      await page.keyboard.press("Enter");
+    }
+
+    const view = (mode) => panel.locator('[data-risk-practice-view="' + mode + '"]');
+    const modeButton = (mode) => panel.locator('[data-risk-practice-mode="' + mode + '"]');
+    const choices = { servidores: "Servidores da loja", banco: "Banco de pedidos" };
+    const feedback = panel.locator("[data-risk-practice-feedback]");
+    const confirm = panel.getByRole("button", { name: "Confirmar escolha", exact: true });
+    const retry = panel.getByRole("button", { name: "Tentar novamente", exact: true });
+    const summary = panel.locator("summary");
+
+    async function switchTo(mode) {
+      if (await modeButton(mode).getAttribute("aria-pressed") !== "true") await activate(modeButton(mode));
+      assert.equal(await view(mode).isVisible(), true);
+      assert.equal(await view(mode === "diagram" ? "list" : "diagram").isVisible(), false);
+    }
+
+    async function choose(mode, id) {
+      await switchTo(mode);
+      const radio = view(mode).getByRole("radio", { name: choices[id], exact: true });
+      if (touch) {
+        await view(mode).getByText(choices[id], { exact: true }).tap();
+      } else {
+        await tabTo(page, view(mode).getByRole("radio").first());
+        await page.keyboard.press(id === "servidores" ? "Space" : "ArrowDown");
+      }
+      assert.equal(await radio.isChecked(), true);
+      assert.equal(await feedback.isVisible(), false);
+    }
+
+    async function confirmResult(title) {
+      await activate(confirm);
+      const heading = feedback.getByRole("heading", { name: title, exact: true });
+      await heading.waitFor();
+      assert.ok(await inView(heading), "o resultado focado deve estar visível");
+      const text = await feedback.locator("p").textContent();
+      assert.match(text, /mesma zona de disponibilidade.+pelo menos duas zonas/);
+      return text;
+    }
+
+    async function tryAgain(mode) {
+      await activate(retry);
+      assert.ok(await inView(view(mode).getByRole("radio").first()));
+      assert.equal(await view(mode).locator("input:checked").count(), 0);
+      assert.equal(await confirm.isDisabled(), true);
+      assert.equal(await feedback.isVisible(), false);
+      assert.equal(await feedback.locator("p").textContent(), "");
+    }
+
+    await activate(riskEntry(page));
+    assert.ok(await inView(summary), "a entrada do resultado leva ao título da atividade");
+    assert.ok(await confirm.isDisabled());
+    assert.equal(await feedback.locator("p").textContent(), "");
+    const diagramFacts = await view("diagram").locator('span[id$="-description"]').allTextContents();
+    assert.equal(diagramFacts.length, 2);
+    assert.deepEqual(diagramFacts, await view("list").locator('span[id$="-description"]').allTextContents());
+    assert.equal(await view("diagram").getByRole("list", { name: "Caminho de um pedido" }).locator("li").count(), 4);
+    assert.equal(await view("diagram").locator(".aws-challenge-risk-zone .aws-icon-tile").count(), 2);
+
+    const explanations = new Map();
+    for (const [wrongMode, rightMode] of [["diagram", "list"], ["list", "diagram"]]) {
+      await choose(wrongMode, "banco");
+      await switchTo(rightMode);
+      assert.ok(await view(rightMode).getByRole("radio", { name: choices.banco }).isChecked());
+      assert.equal(await feedback.isVisible(), false);
+      await switchTo(wrongMode);
+
+      const wrong = await confirmResult("Escolha incorreta");
+      assert.match(wrong, /instância única do banco pode interromper a gravação dos pedidos/);
+      if (explanations.has("banco")) assert.equal(wrong, explanations.get("banco"));
+      explanations.set("banco", wrong);
+      await tryAgain(wrongMode);
+
+      await choose(rightMode, "servidores");
+      const right = await confirmResult("Escolha correta");
+      assert.match(right, /O banco de pedidos continuaria sendo um ponto único de falha/);
+      if (explanations.has("servidores")) assert.equal(right, explanations.get("servidores"));
+      explanations.set("servidores", right);
+      await tryAgain(rightMode);
+    }
+
+    await activate(summary);
+    assert.equal(await confirm.isVisible(), false);
+    await activate(summary);
+    assert.ok(await confirm.isVisible());
+    assert.ok(await confirm.isDisabled());
+    assert.equal(await riskRecord(page), originalRecord);
+    assert.deepEqual(await Promise.all(Object.keys(originalChoices).map((id) => list(page, id).inputValue())),
+      Object.values(originalChoices));
+    assert.equal(await board(page).locator('[data-challenge-slot][data-filled]').count(), 8);
+    assert.equal(await result(page).getByText("14 de 14 requisitos atendidos nesta validação.", { exact: true }).count(), 1);
+
+    for (const mode of ["diagram", "list"]) {
+      await switchTo(mode);
+      const reflow = await panel.evaluate((node) => {
+        const { right } = node.getBoundingClientRect();
+        return {
+          font: getComputedStyle(document.body).fontSize,
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+          width: node.clientWidth,
+          scroll: node.scrollWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          overflowing: [...node.querySelectorAll("*")].filter((element) => element.getBoundingClientRect().right > right + 1)
+            .slice(0, 8).map(({ tagName, className }) => ({ tagName, className })),
+        };
+      });
+      if (zoom) assert.equal(reflow.font, "32px");
+      assert.ok(reflow.scheme.includes(scheme), JSON.stringify(reflow));
+      assert.ok(reflow.reduced && reflow.scroll <= reflow.width + 1 && reflow.pageWidth <= width + 1, JSON.stringify(reflow));
+    }
+  });
+}
+
+test("Livraria Ipê fase 2: só após 14/14, retorna pela conclusão e some durante exame em outra aba", async (t) => {
+  const { page, prefix } = await open(t, { me: learner, width: 390, height: 844 });
+  await openChallenge(page, prefix, riskReview);
+  const panel = riskPanel(page);
+  const summary = panel.locator("summary");
+  const original = firstSolutions(riskReview);
+  await setWithList(page, { ...original, backups: "ponto-unico" });
+  await validate(page).click();
+  await result(page).getByText("13 de 14 requisitos atendidos nesta validação.", { exact: true }).waitFor();
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 1, riskProgressKey);
+  assert.equal(await panel.isVisible(), false);
+  assert.equal(await riskEntry(page).count(), 0);
+
+  await setWithList(page, { backups: original.backups });
+  await validate(page).click();
+  await riskEntry(page).click();
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 2, riskProgressKey);
+  const priorRecord = await riskRecord(page);
+  const feedback = panel.locator("[data-risk-practice-feedback]");
+  await panel.getByRole("radio", { name: "Servidores da loja", exact: true }).check();
+  await panel.getByRole("button", { name: "Confirmar escolha", exact: true }).click();
+  await feedback.getByRole("heading", { name: "Escolha correta", exact: true }).waitFor();
+
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const model = freshPractice(exam.id);
+  startPractice(model, { mode: "exam" }, Date.now() - 1000);
+  const key = practiceKey(learner.email, exam.id);
+  const other = await page.context().newPage();
+  await other.goto(catalogUrl(prefix));
+  await other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+  await summary.waitFor({ state: "hidden" });
+  assert.equal(await feedback.isVisible(), false);
+  assert.equal(await riskEntry(page).isVisible(), false);
+  assert.equal(await panel.evaluate((node) => node.contains(document.activeElement)), false);
+  await result(page).getByText("14 de 14 requisitos atendidos nesta validação.", { exact: true }).waitFor();
+  assert.equal(await riskRecord(page), priorRecord);
+
+  await page.reload();
+  await heading(page, riskReview.title).waitFor();
+  await panel.waitFor({ state: "attached" });
+  assert.equal(await summary.isVisible(), false);
+  await other.evaluate((key) => localStorage.removeItem(key), key);
+  await summary.waitFor();
+  await summary.click();
+  assert.ok(await panel.getByRole("button", { name: "Confirmar escolha", exact: true }).isDisabled());
+  assert.equal(await feedback.isVisible(), false);
+  assert.equal(await riskRecord(page), priorRecord);
+  await other.close();
+});
