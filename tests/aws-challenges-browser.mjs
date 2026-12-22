@@ -955,6 +955,216 @@ test("a Biblioteca oculta recomendações se um exame inicia em outra aba", asyn
   assert.ok(await page.locator(".aws-library-page h1").evaluate((node) => node === document.activeElement));
 });
 
+// #309 (opção B da OWNER_DECISION de 21/12/2026): nas práticas guiadas dos Fundamentos, o exame ativo oculta pistas,
+// caso resolvido, verificação e retorno já mostrado, na abertura, pela navegação interna e quando começa em outra aba.
+const guidedTopics = ["integracao-e-eventos", "criptografia"];
+const guidedExam = () => {
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const model = freshPractice(exam.id);
+  startPractice(model, { mode: "exam" }, Date.now() - 1000);
+  return { key: practiceKey(learner.email, exam.id), model };
+};
+// Texto que um leitor de tela ou o aluno alcançaria na prática: innerText ignora o que está com display none.
+const practiceText = (page) => page.locator(".aws-library-page").innerText();
+
+test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvido, verificação nem retorno, também pela navegação interna", async (t) => {
+  const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+  const { key, model } = guidedExam();
+  const { page, prefix } = await open(t, { me: learner, records: { [key]: model } });
+  const assertBlocked = async (topicId, how) => {
+    const practice = decisionScenarios[topicId];
+    const where = `${topicId} (${how})`;
+    await page.locator(`[data-decision="${practice.items.at(-1).id}"]`).waitFor();
+    assert.equal(await page.locator(".aws-library-page [data-challenge-hints]").count(), 1 + 3 * practice.items.length, where);
+    assert.equal(await page.locator(".aws-library-page [data-challenge-hints]:visible").count(), 0, where);
+    assert.equal(await page.getByRole("button", { name: "Verificar resposta" }).count(), 0, where);
+    assert.equal(await page.getByText("Ver um caso resolvido", { exact: true }).isVisible(), false, where);
+    assert.doesNotMatch(await practiceText(page), /Pista 1 de 2|Ver um caso resolvido|A resposta é/, where);
+    // Situações e opções continuam à vista.
+    const options = practice.items.reduce((sum, item) => sum + item.options.length, 0);
+    assert.equal(await page.locator(".aws-decisions").getByRole("radio").count(), options, where);
+  };
+  for (const topicId of guidedTopics) {
+    await page.goto(prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
+    await assertBlocked(topicId, "abertura direta");
+  }
+  // Navegação interna: do catálogo de Fundamentos, sem recarregar a página.
+  await page.goto(prefix + "biblioteca=clf-c02/fundamentos");
+  for (const topicId of guidedTopics) {
+    await page.locator(`a[data-aws-library-path="clf-c02/fundamentos/${topicId}"]`).first().click();
+    await assertBlocked(topicId, "navegação interna");
+    await page.goBack();
+    await page.locator(`a[data-aws-library-path="clf-c02/fundamentos/${topicId}"]`).first().waitFor();
+  }
+  // As outras práticas não mudam com o exame: o botão continua.
+  await page.locator('a[data-aws-library-path="clf-c02/fundamentos/classes-do-s3"]').first().click();
+  await page.getByRole("button", { name: "Verificar resposta" }).first().waitFor();
+});
+
+for (const view of [{ width: 1440 }, { width: 390, height: 844, touch: true }, { width: 320, height: 844, zoom: true, scheme: "dark" }]) {
+  test(`#309: exame em outra aba recolhe verificação e retorno das práticas guiadas, com foco na opção marcada, a ${view.width}px`, async (t) => {
+    const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+    const { key, model } = guidedExam();
+    const { page, prefix } = await open(t, { me: learner, ...view });
+    const other = await page.context().newPage();
+    await other.goto(prefix + "biblioteca=clf-c02/sns");
+    const begin = () => other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+    const end = () => other.evaluate((key) => localStorage.removeItem(key), key);
+    for (const topicId of guidedTopics) {
+      const practice = decisionScenarios[topicId];
+      const [item] = practice.items;
+      const wrong = item.options.find((option) => option !== item.answer);
+      const where = `${topicId} a ${view.width}px`;
+      await page.goto(prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
+      const scenario = page.locator(`[data-decision="${item.id}"]`);
+      const button = scenario.getByRole("button", { name: "Verificar resposta" });
+      const feedback = scenario.locator(".aws-decision-feedback");
+      const example = page.getByText("Ver um caso resolvido", { exact: true });
+      const hint = scenario.getByText("Pista 1 de 2", { exact: true });
+      await button.waitFor();
+      // Sem exame: o aluno escolhe e verifica pelo teclado; o retorno aparece.
+      await scenario.locator(`input[value="${wrong}"]`).focus();
+      await page.keyboard.press("Space");
+      await button.focus();
+      await page.keyboard.press("Enter");
+      const shown = await feedback.innerText();
+      assert.match(shown, /^Ainda não\. A resposta é /, where);
+      assert.ok(await example.isVisible() && await hint.isVisible(), where);
+      // O exame começa em outra aba: tudo o que ajuda ou revela some, e o foco fica na opção marcada, à vista.
+      await begin();
+      await button.waitFor({ state: "hidden" });
+      for (const locator of [feedback, example, hint]) assert.equal(await locator.isVisible(), false, where);
+      assert.doesNotMatch(await practiceText(page), /Ainda não\.|A resposta é|Pista 1 de 2|Ver um caso resolvido/, where);
+      assert.ok(await scenario.locator("[data-aws-decision-announce]").evaluate((node) => Boolean(node.closest("[hidden]"))), where);
+      assert.ok(await scenario.locator(`input[value="${wrong}"]`).evaluate((node) => {
+        const label = node.closest("label");
+        const { top, bottom, left, right } = label.getBoundingClientRect();
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        return node === document.activeElement && node.matches(":focus-visible") && top >= 0 && bottom <= innerHeight
+          && left >= 0 && right <= innerWidth && label.contains(hit);
+      }), `${where}: a opção marcada deve estar focada, visível e desobstruída`);
+      // O exame termina: a prática volta como estava, com o mesmo retorno, e aceita nova verificação.
+      await end();
+      await button.waitFor({ state: "visible" });
+      assert.equal(await feedback.innerText(), shown, where);
+      assert.ok(await example.isVisible() && await hint.isVisible(), where);
+      await scenario.locator(`input[value="${item.answer}"]`).check();
+      await button.click();
+      assert.match(await feedback.innerText(), /^Correto\./, where);
+    }
+    await other.close();
+  });
+}
+
+// Com a sincronização ativa, a mudança de estado também altera o espaço acima da prática.
+// Exercitar a prova em outra aba para que a ancoragem automática da rolagem não mascare a regressão.
+for (const topicId of guidedTopics) {
+  for (const expanded of [false, true]) {
+    test(`#309: foco ao iniciar e encerrar o exame sincronizado, ${topicId}, caso ${expanded ? "aberto" : "fechado"}, 320px a 200%`, async (t) => {
+      const { learningFixture } = await import("./fixtures/learning-browser.mjs");
+      const fixture = await learningFixture(t);
+      const ctx = await fixture.context("pratica-guiada", {}, { viewport: { width: 320, height: 844 }, colorScheme: "dark" });
+      ctx.setDefaultTimeout(10000);
+      const page = await ctx.newPage();
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send("Page.enable");
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      const synced = (tab) => tab.locator("#learning-sync-status").getByText("Sincronizado", { exact: true }).waitFor();
+      await page.goto(fixture.origin + `/?biblioteca=clf-c02/fundamentos/${topicId}#aws-library-foundation-practice`);
+      await synced(page);
+      const example = page.getByText("Ver um caso resolvido", { exact: true });
+      await example.waitFor();
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), "32px");
+      if (expanded) {
+        await tabTo(page, example);
+        await page.keyboard.press("Enter");
+      }
+      assert.equal(await example.evaluate((summary) => summary.parentElement.open), expanded);
+      const checkAnswer = expanded && topicId === "criptografia";
+      const scenarios = page.locator(".aws-decision");
+      const scenario = checkAnswer ? scenarios.first() : scenarios.last();
+      const radio = scenario.getByRole("radio").first();
+      await tabTo(page, radio);
+      await page.keyboard.press("Space");
+      assert.ok(await radio.isChecked());
+      if (checkAnswer) {
+        await tabTo(page, scenario.getByRole("button", { name: "Verificar resposta" }));
+        await page.keyboard.press("Enter");
+      } else if (expanded) {
+        await tabTo(page, example, true);
+      }
+      const other = await ctx.newPage();
+      const checkFocus = async (active) => {
+        await synced(other);
+        const [attempt] = (await fixture.api("pratica-guiada", { kind: "attempt" })).body.items;
+        assert.equal(attempt.data.status, active ? "active" : "completed");
+        await example.waitFor({ state: active ? "hidden" : "visible" });
+        await page.bringToFront();
+        await synced(page);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        assert.ok(await radio.evaluate((node) => {
+          const { top, bottom, left, right } = node.getBoundingClientRect();
+          const label = node.closest("label").getBoundingClientRect();
+          const nav = document.querySelector(".sidebar nav");
+          const visibleBottom = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+          const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          return node.checked && node === document.activeElement && node.matches(":focus-visible") &&
+            label.top >= 0 && label.bottom <= visibleBottom && hit === node;
+        }), `A opção marcada deve ficar visível e sem obstrução ao ${active ? "recolher" : "restaurar"} a prática`);
+      };
+      await other.goto(fixture.origin + "/?simulados=clf-c02/treino-rapido");
+      await synced(other);
+      await other.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
+      await other.getByRole("button", { name: "Iniciar treino", exact: true }).click();
+      await heading(other, "Questão 1 de 10").waitFor();
+      await checkFocus(true);
+      await other.bringToFront();
+      await other.locator('[data-practice-action="request-finish"]').click();
+      await other.locator('[data-practice-action="finish"]').click();
+      await heading(other, "Resultado do treino").waitFor();
+      await checkFocus(false);
+      assert.equal(await example.evaluate((summary) => summary.parentElement.open), expanded);
+    });
+  }
+}
+
+test("#309: a guarda preserva o foco externo e a posição de leitura ao atualizar sem exame", async (t) => {
+  const { key, model } = guidedExam();
+  const { page, prefix } = await open(t, { me: learner, width: 320, height: 844, zoom: true, scheme: "dark" });
+  const other = await page.context().newPage();
+  await other.goto(prefix + "biblioteca=clf-c02/sns");
+  for (const topicId of guidedTopics) {
+    await page.goto(prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
+    const example = page.getByText("Ver um caso resolvido", { exact: true });
+    await example.waitFor();
+    const link = page.locator(".aws-library-breadcrumbs a").last();
+    await tabTo(page, link);
+    const position = await page.evaluate(() => scrollY);
+    for (const record of [model, null]) {
+      await other.evaluate(({ key, record }) => {
+        if (record) localStorage.setItem(key, JSON.stringify(record));
+        else localStorage.removeItem(key);
+      }, { key, record });
+      await example.waitFor({ state: record ? "hidden" : "visible" });
+      assert.ok(await link.evaluate((node) => node === document.activeElement));
+      assert.equal(await page.evaluate(() => scrollY), position);
+    }
+    const radio = page.locator(".aws-decision").first().getByRole("radio").first();
+    await tabTo(page, radio);
+    await page.keyboard.press("Space");
+    // A pessoa voltou a ler o início do texto, sem mover o foco do rádio.
+    await page.keyboard.press("Home");
+    await page.waitForFunction(() => scrollY === 0);
+    await page.evaluate(() => {
+      addEventListener("storage", (event) => { window.testStorageKey = event.key; }, { once: true });
+    });
+    await other.evaluate(({ key, record }) => localStorage.setItem(key, JSON.stringify(record)), { key, record: freshPractice(model.bank) });
+    await page.waitForFunction((key) => window.testStorageKey === key, key);
+    assert.ok(await radio.evaluate((node) => node.checked && node === document.activeElement && node.getBoundingClientRect().top > innerHeight));
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
+});
+
 test("validação grava participação local e separada por conta e versão", async (t) => {
   const { page, prefix, api } = await open(t, { me: learner });
   await openChallenge(page, prefix, integration);
