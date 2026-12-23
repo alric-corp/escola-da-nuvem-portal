@@ -351,14 +351,15 @@ test("P2-199-1 (#186 V1.1): toque a 390/320 px @ 200%, movimento reduzido e sinc
   assert.equal(await observeBtn.innerText(), "Ver equivalente estático");
   await observeBtn.tap();
   assert.deepEqual(await wbAlb.evaluate((node) => {
-    const intro = node.querySelector(".aws-anim-static-intro");
-    const r = intro.getBoundingClientRect();
+    const heading = node.querySelector(".aws-anim-static-title");
+    const r = heading?.getBoundingClientRect();
     return {
-      focused: document.activeElement === intro,
-      inViewport: r.top >= 0 && r.bottom <= innerHeight,
+      isHeading: heading?.tagName === "H4",
+      focused: !!heading && document.activeElement === heading,
+      inViewport: !!r && r.top >= 0 && r.bottom <= innerHeight,
       scrollWidth: document.documentElement.scrollWidth,
     };
-  }), { focused: true, inViewport: true, scrollWidth: 320 });
+  }), { isHeading: true, focused: true, inViewport: true, scrollWidth: 320 });
 
   // Na variação E se...? em modo estático, o rótulo e o foco no equivalente estático são preservados.
   await wbAlb.locator("[data-prediction-vary]").tap();
@@ -366,8 +367,120 @@ test("P2-199-1 (#186 V1.1): toque a 390/320 px @ 200%, movimento reduzido e sinc
   await wbAlb.locator("[data-prediction-test]").tap();
   assert.equal(await observeBtn.innerText(), "Ver equivalente estático");
   await observeBtn.tap();
-  assert.equal(await wbAlb.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-static-intro")), true);
+  assert.equal(await wbAlb.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-static-title")), true);
 
   await wbAlb.locator('[data-anim-cmd="toggle-static"]').tap();
   assert.equal(await observeBtn.innerText(), "Ver no diagrama");
+});
+
+test("P2-199-1 / P2 Orca (#186): Ver equivalente estático foca título nomeado em h4 com descrição intacta e preservação no re-render", async (t) => {
+  // Desktop Claro: reproduz o cenário exato do NAT Gateway e valida todas as 5 experiências em modo estático.
+  const desktop = await openCustomPage(t, { width: 1440, height: 900, colorScheme: "light" });
+  for (const [model] of cases) {
+    const wb = await openDemo(desktop, model);
+    await wb.locator('[data-anim-cmd="toggle-static"]').press("Enter");
+    await wb.locator('[data-anim-prediction] input[type="radio"]').first().check();
+    await wb.locator("[data-prediction-test]").press("Enter");
+    await wb.locator("[data-prediction-result]").waitFor();
+    await desktop.keyboard.press("Tab");
+    assert.equal(await desktop.evaluate(() => document.activeElement?.textContent?.trim()), "Ver equivalente estático");
+    await desktop.keyboard.press("Enter");
+
+    const titleLoc = wb.locator(".aws-anim-static-title");
+    await titleLoc.waitFor();
+    const ariaText = await titleLoc.ariaSnapshot();
+    assert.match(ariaText, /heading "Equivalente estático acessível" \[level=4\]/, `${model.id}: título estático precisa ser heading nível 4`);
+    // Sem região envolvente duplicando o mesmo nome.
+    assert.equal(await wb.locator('[data-anim-static-equivalent][role="region"]').count(), 0);
+
+    const state = await wb.evaluate((node, summaryText) => {
+      const staticView = node.querySelector("[data-anim-static-equivalent]");
+      const heading = staticView?.querySelector(".aws-anim-static-title");
+      const intro = staticView?.querySelector(".aws-anim-static-intro");
+      const hr = heading?.getBoundingClientRect();
+      const style = heading ? getComputedStyle(heading) : null;
+      const hit = hr ? document.elementFromPoint(hr.left + 4, hr.top + 4) : null;
+      return {
+        tag: document.activeElement?.tagName,
+        focused: !!heading && document.activeElement === heading,
+        visible: !!hr && hr.top >= 0 && hr.bottom <= innerHeight,
+        notCovered: !!hit && !!heading && (heading === hit || heading.contains(hit)),
+        outlineOk: !!style && style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2,
+        nextIsIntro: heading?.nextElementSibling === intro,
+        introStartsWithSummary: intro?.textContent?.trim().startsWith(summaryText),
+        introRepeatsHeading: intro?.textContent?.includes("Equivalente estático acessível"),
+        fitsWidth: document.documentElement.scrollWidth <= innerWidth,
+      };
+    }, model.staticAlternative.summary);
+
+    assert.deepEqual(state, {
+      tag: "H4",
+      focused: true,
+      visible: true,
+      notCovered: true,
+      outlineOk: true,
+      nextIsIntro: true,
+      introStartsWithSummary: true,
+      introRepeatsHeading: false,
+      fitsWidth: true,
+    }, `${model.id}: destino estático semanticamente nomeado e ordem de leitura preservada`);
+  }
+
+  // Preservação de foco no re-render (alteração de preferência de movimento) e navegação NAT a 320 px @ 200% Escuro.
+  const mobileNat = await openCustomPage(t, {
+    width: 320, height: 800, colorScheme: "dark", reducedMotion: "reduce", fontScale: 2, hasTouch: true,
+  });
+  const wbNat = await openDemo(mobileNat, nat);
+  await wbNat.locator('[data-anim-cmd="toggle-static"]').tap();
+  await wbNat.locator('[data-anim-prediction] input[type="radio"]').first().tap();
+  await wbNat.locator("[data-prediction-test]").tap();
+  await mobileNat.keyboard.press("Tab");
+  await mobileNat.keyboard.press("Enter");
+
+  const mobileState = await wbNat.evaluate((node) => {
+    const heading = node.querySelector(".aws-anim-static-title");
+    const r = heading?.getBoundingClientRect();
+    const bottomNav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+    const hit = r ? document.elementFromPoint(r.left + 4, r.top + 4) : null;
+    const broken = [];
+    if (heading) {
+      const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let tn = walker.nextNode(); tn; tn = walker.nextNode()) {
+        for (const m of tn.data.matchAll(/[^\s]+/g)) {
+          const range = document.createRange();
+          range.setStart(tn, m.index);
+          range.setEnd(tn, m.index + m[0].length);
+          const tops = new Set([...range.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+          if (tops.size > 1 && !m[0].includes("-")) broken.push(m[0]);
+        }
+      }
+    }
+    return {
+      focused: !!heading && document.activeElement === heading,
+      visibleAboveBar: !!r && r.top >= 0 && r.bottom <= innerHeight - bottomNav,
+      notCovered: !!hit && !!heading && (heading === hit || heading.contains(hit)),
+      brokenHeadingWords: broken.length,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+  assert.deepEqual(mobileState, {
+    focused: true,
+    visibleAboveBar: true,
+    notCovered: true,
+    brokenHeadingWords: 0,
+    scrollWidth: 320,
+  });
+
+  // Novo render com foco no título estático (ex.: mudança de preferência de movimento) não perde o foco.
+  await mobileNat.emulateMedia({ reducedMotion: "no-preference" });
+  assert.equal(
+    await wbNat.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-static-title")),
+    true,
+    "foco em .aws-anim-static-title deve sobreviver a re-renderização",
+  );
+  // Modo interativo ("Ver no diagrama") continua intacto após retorno ao diagrama.
+  await wbNat.locator('[data-anim-cmd="toggle-static"]').tap();
+  assert.equal(await wbNat.locator("[data-prediction-observe]").innerText(), "Ver no diagrama");
+  await wbNat.locator("[data-prediction-observe]").press("Enter");
+  assert.equal(await wbNat.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-svg-scroll")), true);
 });

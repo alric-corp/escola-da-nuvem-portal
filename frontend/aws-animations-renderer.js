@@ -319,7 +319,8 @@ function renderScenarioControls(snapshot, eventId, feedback) {
 function renderStaticView(model, sequence) {
   const { staticAlternative } = model;
   return `<div class="aws-anim-static-view" data-anim-static-equivalent>
-    <p class="aws-anim-static-intro" tabindex="-1"><strong>Equivalente estático acessível.</strong> ${e(staticAlternative.summary)}</p>
+    <h4 class="aws-anim-static-title" id="aws-anim-static-title-${e(model.id)}" tabindex="-1">Equivalente estático acessível</h4>
+    <p class="aws-anim-static-intro">${e(staticAlternative.summary)}</p>
     <ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
       ${staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
         <h4>${e(stage)}</h4>

@@ -17,6 +17,7 @@ function captureFocusedControl(container) {
   const active = container?.ownerDocument?.activeElement;
   if (!active || !container.contains(active)) return null;
   if (active.matches(".aws-anim-svg-scroll")) return ".aws-anim-svg-scroll";
+  if (active.matches(".aws-anim-static-title")) return ".aws-anim-static-title";
   if (active.matches(".aws-anim-static-intro")) return ".aws-anim-static-intro";
   for (const attr of ["data-anim-cmd", "data-anim-event", "data-anim-step", "data-anim-sequence", "data-anim-speed"]) {
     if (active.hasAttribute(attr)) {
@@ -232,7 +233,9 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       if (button.hasAttribute("data-prediction-test")) testPrediction();
       if (button.hasAttribute("data-prediction-observe")) {
         const target = bodyEl.querySelector("[data-anim-static-equivalent]")
-          ? bodyEl.querySelector(".aws-anim-static-intro") || bodyEl.querySelector("[data-anim-static-equivalent]")
+          ? bodyEl.querySelector(".aws-anim-static-title")
+            || bodyEl.querySelector(".aws-anim-static-intro")
+            || bodyEl.querySelector("[data-anim-static-equivalent]")
           : bodyEl.querySelector(".aws-anim-svg-scroll");
         if (target) {
           if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");

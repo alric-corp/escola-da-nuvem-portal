@@ -259,6 +259,7 @@
 }
 
 .aws-anim-svg-scroll:focus-visible,
+.aws-anim-static-title:focus-visible,
 .aws-anim-static-intro:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
@@ -1044,6 +1045,13 @@
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
+}
+
+.aws-anim-static-title {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: var(--leading-snug);
+  scroll-margin-block-start: var(--space-3);
 }
 
 .aws-anim-static-intro {

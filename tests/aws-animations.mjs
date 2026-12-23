@@ -660,6 +660,15 @@ test("P2-199-1 (#186 V1.1): resultado inclui acesso direto ao diagrama ou equiva
     const staticResult = renderPredictionResult(prediction, prediction.correct, staticSnap);
     assert.match(staticResult, /<button[^>]*data-prediction-observe[^>]*>Ver equivalente estático<\/button>/);
     const staticShell = renderWorkbenchShell(staticSnap);
-    assert.match(staticShell, /class="aws-anim-static-intro"[^>]*tabindex="-1"|tabindex="-1"[^>]*class="aws-anim-static-intro"/);
+    assert.match(
+      staticShell,
+      /<h4 class="aws-anim-static-title"[^>]*tabindex="-1"[^>]*>Equivalente estático acessível<\/h4>\s*<p class="aws-anim-static-intro">/,
+      `${model.id}: equivalente estático deve iniciar com h4 focável antes da descrição`,
+    );
+    assert.doesNotMatch(
+      staticShell,
+      /<p class="aws-anim-static-intro"[^>]*><strong>Equivalente estático acessível/,
+      `${model.id}: descrição não deve repetir nem embutir o título dentro do parágrafo`,
+    );
   }
 });
