@@ -43,6 +43,22 @@ function diagnoseOutbound(params) {
   };
 }
 
+// Toda saída bloqueada volta à etapa "Sem NAT Gateway". Com o NAT ativo, a causa é a rota que falta.
+const missingRouteTexts = {
+  "private-route": {
+    stepTitleOverride: "Falta a rota até o NAT Gateway (saída indisponível)",
+    happeningOverride: "A instância privada (10.0.2.25) tenta acessar um serviço externo na internet (203.0.113.50). O NAT Gateway está ativo, mas a tabela de rotas da sub-rede privada não tem a rota 0.0.0.0/0 que leva até ele.",
+    observationOverride: "Compare o NAT Gateway ativo no diagrama com a tabela de rotas da sub-rede privada, em que a rota 0.0.0.0/0 está ausente.",
+    resultOverride: "Estar na mesma VPC não basta. A sub-rede privada só usa o NAT Gateway quando sua tabela de rotas aponta 0.0.0.0/0 para ele. Sem essa rota, a requisição nem chega ao NAT Gateway.",
+  },
+  "public-route": {
+    stepTitleOverride: "Falta a rota até o Internet Gateway (saída indisponível)",
+    happeningOverride: "A requisição da instância privada (10.0.2.25) chega ao NAT Gateway e para ali. A tabela de rotas da sub-rede pública não tem a rota 0.0.0.0/0 que leva ao Internet Gateway.",
+    observationOverride: "Siga a requisição no diagrama até o NAT Gateway. Depois, veja na tabela de rotas da sub-rede pública que a rota 0.0.0.0/0 está ausente.",
+    resultOverride: "O NAT Gateway também depende de uma rota. Ele só alcança a internet quando a tabela da sub-rede pública, onde ele fica, aponta 0.0.0.0/0 para o Internet Gateway.",
+  },
+};
+
 function deriveNatVisual({ stepIndex, params }) {
   const { natConfigured, privateRoute, publicRoute, flowMode } = params;
   const diag = diagnoseOutbound(params);
@@ -149,6 +165,7 @@ function deriveNatVisual({ stepIndex, params }) {
     headline: flowMode === "unsolicited"
       ? "Tentativa externa não solicitada descartada no NAT Gateway: a instância privada não aceita conexões iniciadas pela internet."
       : diag.reason,
+    ...(flowMode === "outbound-blocked" ? missingRouteTexts[diag.blocker] : {}),
     boundaries: {
       "pub-sub": { emphasized: highlightPublicDefault || stepIndex === 1 },
       "priv-sub": { emphasized: highlightPrivateDefault || stepIndex === 0 },
