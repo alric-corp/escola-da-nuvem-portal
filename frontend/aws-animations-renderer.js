@@ -284,6 +284,49 @@ function renderNodeStateList(sequence, visual) {
   return `<ul class="aws-anim-state-list" aria-label="Resumo textual dos componentes nesta etapa">${items.join("")}</ul>`;
 }
 
+// O traçado e a cor das conexões só existem no desenho. Aqui o mesmo estado diz por onde há tráfego e o que está bloqueado.
+function renderConnectionList(sequence, visual) {
+  const titleOf = (id) => visual.nodes?.[id]?.title || sequence.topology.nodes.find((node) => node.id === id).title;
+  const groups = new Map();
+  for (const edge of sequence.topology.edges) {
+    const state = visual.edges?.[edge.id] || {};
+    const kind = state.kind || edge.kind;
+    const packets = (visual.packets || []).filter(({ edgeId }) => edgeId === edge.id);
+    const barrier = packets.find((packet) => packet.kind === "blocked" || packet.blockedAt !== undefined);
+    const blocked = kind === "blocked" || Boolean(barrier);
+    if (state.hidden || kind === "control" || !(state.active || blocked || packets.length)) continue;
+    const label = barrier?.label || (Object.hasOwn(state, "label") ? state.label : edge.label);
+    const meaning = blocked ? "✕ Bloqueada" : EDGE_KIND_META[kind].label;
+    const text = [...new Set([meaning, label].filter(Boolean))].join(" · ");
+    const key = `${edge.from}|${text}`;
+    const group = groups.get(key) || { from: titleOf(edge.from), to: [], text, tone: blocked ? "danger" : state.active ? "success" : "neutral" };
+    group.to.push(titleOf(edge.to));
+    groups.set(key, group);
+  }
+  if (!groups.size) return "<p>Nenhum tráfego nesta etapa.</p>";
+  const list = new Intl.ListFormat("pt-BR");
+  return `<ul class="aws-anim-state-list" aria-label="Resumo textual das conexões nesta etapa">${[...groups.values()].map((group) => `<li class="aws-anim-state-chip" data-tone="${group.tone}">
+        <strong>${e(`${group.from} → ${list.format(group.to)}`)}</strong>
+        <span>${e(group.text)}</span>
+      </li>`).join("")}</ul>`;
+}
+
+function renderStepPanel(step, visual, { explain = true } = {}) {
+  const texts = [
+    ["O que está acontecendo", visual.happeningOverride || step.happening],
+    ["Observação guiada", visual.observationOverride || step.guidedObservation],
+    ...(explain ? [["Por que isso acontece", visual.resultOverride || step.resultExplanation]] : []),
+  ];
+  return `<section class="aws-anim-step-panel" aria-label="Explicação da etapa atual">
+        <div class="aws-anim-step-grid">
+          ${texts.map(([title, text]) => `<div>
+            <h4>${title}</h4>
+            <p>${addressText(text)}</p>
+          </div>`).join("")}
+        </div>
+      </section>`;
+}
+
 function renderScenarioControls(snapshot, eventId, feedback) {
   const { sequence, params } = snapshot;
   const messages = (control) => [control.event, control.incrementEvent, control.decrementEvent].includes(eventId)
@@ -316,14 +359,40 @@ function renderScenarioControls(snapshot, eventId, feedback) {
   </div>`;
 }
 
-function renderStaticView(model, sequence) {
+// predictionPhase: "pending" (pergunta sem teste), "tested" (resultado com "E se…?" por fazer) ou null (sem previsão ativa).
+function renderStaticView(snapshot, predictionPhase, alertsMarkup) {
+  const { model, sequence, stepIndex, stepCount, step, visual } = snapshot;
   const { staticAlternative } = model;
+  const pending = predictionPhase === "pending";
   return `<div class="aws-anim-static-view" data-anim-static-equivalent>
     <h4 class="aws-anim-static-title" id="aws-anim-static-title-${e(model.id)}" tabindex="-1">Equivalente estático acessível</h4>
-    <p class="aws-anim-static-intro">${e(staticAlternative.summary)}</p>
-    <ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
-      ${staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
-        <h4>${e(stage)}</h4>
+    <p class="aws-anim-static-intro">${pending
+      ? "Este texto mostra como o cenário está agora. A explicação e as etapas em texto aparecem depois que você testar ou pular a previsão."
+      : e(staticAlternative.summary)}</p>
+    <div class="aws-anim-static-state" data-anim-static-state>
+      <h4 class="aws-anim-static-heading">Estado atual do cenário</h4>
+      <p class="aws-anim-step-counter">Etapa ${stepIndex + 1} de ${stepCount} · <strong>${e(visual.stepTitleOverride || step.title)}</strong></p>
+      ${alertsMarkup}
+      <div class="aws-anim-static-group">
+        <h4 class="aws-anim-widget-title">Componentes</h4>
+        ${renderNodeStateList(sequence, visual)}
+      </div>
+      <div class="aws-anim-static-group">
+        <h4 class="aws-anim-widget-title">Conexões</h4>
+        ${renderConnectionList(sequence, visual)}
+      </div>
+      ${renderTelemetryWidgets(visual)}
+      ${renderStepPanel(step, visual, { explain: !pending })}
+    </div>
+    ${pending ? "" : renderStaticPath(model, sequence, predictionPhase === "tested")}
+  </div>`;
+}
+
+function renderStaticPath(model, sequence, holdsNextAnswer) {
+  const title = "Percurso guiado completo, nas condições iniciais";
+  const path = `<ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
+      ${model.staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
+        <h5>${e(stage)}</h5>
         <dl>
           <div><dt>Responsável</dt><dd>${e(actor)}</dd></div>
           <div><dt>O que acontece</dt><dd>${e(action)}</dd></div>
@@ -336,11 +405,19 @@ function renderStaticView(model, sequence) {
         <strong>Etapa ${index + 1} — ${e(step.title)}.</strong> ${e(step.happening)}
         <span><em>Por quê:</em> ${e(step.resultExplanation)}</span>
       </li>`).join("")}
-    </ol>
-  </div>`;
+    </ol>`;
+  return holdsNextAnswer
+    ? `<details class="aws-anim-details aws-anim-static-path">
+      <summary>${title}. Contém a resposta do “E se…?”</summary>
+      <div class="aws-anim-details-content">${path}</div>
+    </details>`
+    : `<div class="aws-anim-static-path">
+      <h4 class="aws-anim-static-heading">${title}</h4>
+      ${path}
+    </div>`;
 }
 
-export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, confirmingRestart = false, restarted = false } = {}) {
+export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, confirmingRestart = false, restarted = false, predictionPhase = null } = {}) {
   const { model, sequence, stepIndex, stepCount, step, playing, speed, viewMode, visual, outcome, validationError, reducedMotion } = snapshot;
   const [w, h] = sequence.topology.viewBox;
   const markerPrefix = `aws-anim-arrow-${model.id}-${sequence.id}`;
@@ -352,6 +429,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
       </div>`
     : "";
 
+  const restartButton = `<button type="button" class="button secondary" data-anim-cmd="restart" aria-expanded="${confirmingRestart}"${confirmingRestart ? ` aria-controls="${restartId}"` : ""}>Reiniciar</button>`;
   const transportBar = `<div class="aws-anim-transport" role="group" aria-label="Controles de reprodução e etapas">
     ${viewMode === "static" ? "" : `<div class="aws-anim-transport-main">
       <button type="button" class="button primary" data-anim-cmd="toggle-play" aria-pressed="${playing}"${reducedMotion ? " disabled" : ""}>
@@ -359,7 +437,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
       </button>
       <button type="button" class="button secondary" data-anim-cmd="prev-step"${stepIndex === 0 ? " disabled" : ""}>Etapa anterior</button>
       <button type="button" class="button secondary" data-anim-cmd="next-step"${stepIndex >= stepCount - 1 ? " disabled" : ""}>Próxima etapa</button>
-      <button type="button" class="button secondary" data-anim-cmd="restart" aria-expanded="${confirmingRestart}"${confirmingRestart ? ` aria-controls="${restartId}"` : ""}>Reiniciar</button>
+      ${restartButton}
     </div>`}
     <div class="aws-anim-transport-meta">
       ${viewMode === "static" ? "" : `<label class="aws-anim-speed-label">
@@ -371,6 +449,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
       <button type="button" class="button secondary" data-anim-cmd="toggle-static" aria-pressed="${viewMode === "static"}">
         ${viewMode === "static" ? "Voltar à simulação" : "Visualização estática"}
       </button>
+      ${viewMode === "static" ? restartButton : ""}
     </div>
     ${confirmingRestart ? `<div class="aws-anim-restart-confirmation" id="${restartId}" role="group" aria-labelledby="${restartId}-title">
       <p id="${restartId}-title"><strong>Reiniciar cenário?</strong></p>
@@ -405,7 +484,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
     </div>` : ""}`;
 
   const stageMarkup = viewMode === "static"
-    ? renderStaticView(model, sequence)
+    ? renderStaticView(snapshot, predictionPhase, alertsMarkup)
     : `<div class="aws-anim-stage-wrap">
         <p class="aws-anim-pan-hint">Em telas estreitas, deslize horizontalmente ou use o resumo de componentes abaixo.</p>
         <div class="aws-anim-svg-scroll" role="region" aria-label="Topologia interativa de ${e(sequence.title)}" tabindex="0">
@@ -431,22 +510,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
         ${renderNodeStateList(sequence, visual)}
       </div>
       ${renderTelemetryWidgets(visual)}
-      <section class="aws-anim-step-panel" aria-label="Explicação da etapa atual">
-        <div class="aws-anim-step-grid">
-          <div>
-            <h4>O que está acontecendo</h4>
-            <p>${addressText(visual.happeningOverride || step.happening)}</p>
-          </div>
-          <div>
-            <h4>Observação guiada</h4>
-            <p>${addressText(visual.observationOverride || step.guidedObservation)}</p>
-          </div>
-          <div>
-            <h4>Por que isso acontece</h4>
-            <p>${addressText(visual.resultOverride || step.resultExplanation)}</p>
-          </div>
-        </div>
-      </section>
+      ${renderStepPanel(step, visual)}
       <section class="aws-anim-experiment" aria-label="Experimente alterar condições">
         <h4>Experimente no cenário</h4>
         ${renderScenarioControls(snapshot, scenarioEvent, alertsMarkup)}
