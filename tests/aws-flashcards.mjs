@@ -6,8 +6,8 @@ import { buildFlashcards, flashMatrix } from "../scripts/build-flashcards.mjs";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { createLearningSync } from "../frontend/learning-sync.js";
 import {
-  cardsForMistakes, day, flashCardKey, flashForecast, flashSessionPlan, flashSessionSchema, flashStats, matchingFlashcards, minute,
-  nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards,
+  cardsForMistakes, day, flashCardKey, flashForecast, flashSessionPlan, flashSessionSchema, flashSessionSummary, flashStateBreakdown,
+  flashStats, matchingFlashcards, minute, nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards,
 } from "../frontend/aws-flashcards.js";
 import {
   createFlashStorage, flashReviewImports, flashStoragePrefix, mirrorConfirmedFlashReviews, restoreFlashReview, restoreFlashSession,
@@ -532,4 +532,139 @@ test("flashForecast não muda a agenda recebida", () => {
   const before = JSON.stringify([...progress]);
   flashForecast([{ id: "a" }], progress, 1_700_000_000_000);
   assert.equal(JSON.stringify([...progress]), before);
+});
+
+// #119 (complemento) · Estados da agenda por domínio, atrasados e resumo da sessão. Leituras puras sobre a agenda atual:
+// nenhum prazo é recalculado e nada é gravado. Datas no calendário local, como em flashForecast; dados sintéticos.
+const stateClock = new Date(2026, 11, 16, 10, 0).getTime();
+const stateLocal = (date, hours, minutes = 0, seconds = 0) => new Date(2026, 11, date, hours, minutes, seconds).getTime();
+const stateDomains = [{ id: "1", name: "Conceitos de nuvem" }, { id: "3", name: "Tecnologia" }];
+const stateCards = [
+  { id: "a", version: 1, domain: "1" }, { id: "b", version: 1, domain: "1" },
+  { id: "c", version: 2, domain: "3" }, { id: "d", version: 1, domain: "3" },
+];
+const stateRecord = (dueAt) => ({ stage: 0, rating: "recalled", reviewedAt: dueAt - day, dueAt, count: 1 });
+const forecastDays = (forecast) => forecast.days.reduce((total, { count }) => total + count, 0);
+const reconcileForecast = (forecast) => assert.equal(forecast.due + forecastDays(forecast) + forecast.later, forecast.scheduled);
+const agendaSnapshot = (value) => JSON.stringify([...value]);
+
+test("#119 cartão único: a primeira avaliação vira uma revisão amanhã, contada uma vez em cada leitura", () => {
+  const progress = new Map([["a", nextFlashReview(null, "recalled", stateClock)]]);
+  const forecast = flashForecast(stateCards, progress, stateClock);
+  assert.deepEqual([forecast.due, forecast.later, forecast.scheduled, forecast.days[1].count], [0, 0, 1, 1]);
+  reconcileForecast(forecast);
+  const { total, domains } = flashStateBreakdown(stateCards, progress, stateClock, stateDomains);
+  assert.deepEqual(total, { newCards: 3, due: 0, overdue: 0, scheduled: 1 });
+  assert.deepEqual(domains.map(({ id, name, newCards, scheduled }) => [id, name, newCards, scheduled]),
+    [["1", "Conceitos de nuvem", 1, 1], ["3", "Tecnologia", 2, 0]]);
+  const session = { queue: ["a.v1"], outcomes: [], reentries: [], practice: [] };
+  recordFlashcardOutcome(session, { key: "a.v1", attempt: 0 }, "recalled");
+  const summary = flashSessionSummary(session);
+  assert.deepEqual([summary.reviewed, summary.practiced, summary.reentries, summary.remaining], [1, 0, 0, 0]);
+});
+
+test("#119 reentrada: a reapresentação fica à parte e não conta o cartão duas vezes", () => {
+  const session = { queue: ["a.v1", "b.v1", "c.v2", "d.v1"], outcomes: [], reentries: [], practice: [] };
+  for (const [visit, rating] of [[{ key: "a.v1", attempt: 0 }, "missed"], [{ key: "b.v1", attempt: 0 }, "recalled"],
+    [{ key: "c.v2", attempt: 0 }, "hard"], [{ key: "d.v1", attempt: 0 }, "recalled"], [{ key: "a.v1", attempt: 1 }, "recalled"]]) {
+    recordFlashcardOutcome(session, visit, rating);
+  }
+  const summary = flashSessionSummary(session);
+  assert.deepEqual([summary.reviewed, summary.reentries], [4, 1]);
+  assert.deepEqual(summary.ratings, { missed: 1, hard: 1, recalled: 2 }, "só a primeira avaliação de cada cartão");
+  assert.deepEqual(summary.reviewedKeys, ["a.v1", "b.v1", "c.v2", "d.v1"]);
+  assert.deepEqual(summary.practicedKeys, []);
+  const { remaining, exhausted } = flashSessionPlan(session);
+  assert.deepEqual([summary.remaining, summary.exhausted], [remaining, exhausted]);
+});
+
+test("#119 prática antecipada: conta como prática, fora das revisões, e não muda a agenda nem a previsão", () => {
+  const progress = new Map([["a", nextFlashReview(null, "recalled", stateClock - 2 * 60 * minute)]]);
+  const before = agendaSnapshot(progress);
+  const session = { queue: ["a.v1", "b.v1", "c.v2"], outcomes: ["recalled", "recalled", null], reentries: [], practice: ["a.v1"] };
+  const summary = flashSessionSummary(session);
+  assert.deepEqual([summary.reviewed, summary.practiced, summary.otherTab], [1, 1, true]);
+  assert.deepEqual([summary.reviewedKeys, summary.practicedKeys], [["b.v1"], ["a.v1"]], "avaliado em outra aba não entra nas chaves");
+  assert.deepEqual(summary.ratings, { missed: 0, hard: 0, recalled: 1 });
+  assert.equal(agendaSnapshot(progress), before);
+  assert.equal(flashForecast(stateCards, progress, stateClock).days[1].count, 1);
+});
+
+test("#119 atrasados: data anterior a hoje fica separada dos que vencem hoje, sem sair de «disponível»", () => {
+  const progress = new Map([
+    ["a", stateRecord(stateLocal(14, 9))], ["b", stateRecord(stateLocal(15, 23, 59, 59))],
+    ["c", stateRecord(stateClock)], ["d", stateRecord(stateLocal(16, 22))],
+  ]);
+  const forecast = flashForecast(stateCards, progress, stateClock);
+  assert.deepEqual([forecast.due, forecast.days[0].count], [3, 1]);
+  reconcileForecast(forecast);
+  const { total, domains } = flashStateBreakdown(stateCards, progress, stateClock, stateDomains);
+  assert.equal(total.due, forecast.due, "mesma agenda e relógio: as duas leituras concordam");
+  assert.deepEqual(total, { newCards: 0, due: 3, overdue: 2, scheduled: 1 });
+  assert.deepEqual(domains.map(({ due, overdue, scheduled }) => [due, overdue, scheduled]), [[2, 2, 0], [1, 0, 1]]);
+});
+
+test("#119 virada do dia: depois da meia-noite, o que vencia ontem passa a atrasado e a janela anda um dia", () => {
+  const progress = new Map([["a", stateRecord(stateLocal(16, 9))], ["b", stateRecord(stateLocal(30, 8))]]);
+  const before = agendaSnapshot(progress);
+  const [late, early] = [stateLocal(16, 23, 59), stateLocal(17, 0, 1)];
+  const evening = flashForecast(stateCards, progress, late);
+  const morning = flashForecast(stateCards, progress, early);
+  assert.deepEqual([evening.due, evening.later], [1, 1]);
+  assert.deepEqual([morning.due, morning.later, morning.days[13].count], [1, 0, 1]);
+  reconcileForecast(evening);
+  reconcileForecast(morning);
+  assert.equal(flashStateBreakdown(stateCards, progress, late, stateDomains).total.overdue, 0);
+  assert.equal(flashStateBreakdown(stateCards, progress, early, stateDomains).total.overdue, 1);
+  assert.equal(agendaSnapshot(progress), before);
+});
+
+test("#119 agenda ausente: nenhum cartão agendado, todos novos; a previsão não inventa dias", () => {
+  const forecast = flashForecast(stateCards, new Map(), stateClock);
+  assert.deepEqual([forecast.scheduled, forecast.due, forecastDays(forecast), forecast.later], [0, 0, 0, 0]);
+  const { total, domains } = flashStateBreakdown(stateCards, new Map(), stateClock, stateDomains);
+  assert.deepEqual(total, { newCards: 4, due: 0, overdue: 0, scheduled: 0 });
+  assert.deepEqual(domains.map(({ newCards }) => newCards), [2, 2]);
+});
+
+function stateSync({ loaded, records = [], pending = [] }) {
+  return {
+    ownerId: "aluno-sintetico",
+    hasLoaded: () => loaded,
+    records: () => records,
+    record: (kind, id) => records.find((record) => record.id === id),
+    pending: (kind, id) => pending.filter(({ command }) => id === undefined || command.id === id),
+  };
+}
+const stateStore = (sync) => createFlashStorage({ ownerId: "aluno-sintetico", certificationId: "clf-c02", memoryOnly: false, sync });
+
+test("#119 sincronização indisponível: sem a agenda confirmada lida, o estado é «carregando», sem contagem", () => {
+  const agenda = stateStore(stateSync({ loaded: false })).confirmedAgenda(stateCards);
+  assert.equal(agenda.loading, true);
+  assert.equal(agenda.progress.size, 0, "nada confirmado ainda: a página não conta (nem zero) enquanto loading");
+});
+
+test("#119 zero demonstrado: agenda confirmada lida e vazia; pendências e conflitos ficam fora dos estados confirmados", () => {
+  const data = nextFlashReview(null, "recalled", stateClock);
+  const command = (card) => ({ kind: "flashcard", id: flashCardKey(card), action: "review", expectedVersion: 0 });
+  const pending = [
+    { command: command(stateCards[0]), status: "queued", optimistic: data },
+    { command: command(stateCards[2]), status: "conflict", optimistic: data },
+  ];
+  const agenda = stateStore(stateSync({ loaded: true, pending })).confirmedAgenda(stateCards);
+  assert.deepEqual([agenda.loading, agenda.progress.size, agenda.pending, agenda.conflicts], [false, 0, 1, 1]);
+  const forecast = flashForecast(stateCards, agenda.progress, stateClock);
+  assert.deepEqual([forecast.scheduled, forecastDays(forecast)], [0, 0]);
+  const { total } = flashStateBreakdown(stateCards, agenda.progress, stateClock, stateDomains);
+  assert.deepEqual(total, { newCards: 4, due: 0, overdue: 0, scheduled: 0 }, "pendente não vira agendado antes de confirmar");
+});
+
+test("#119 cartão repetido: cada cartão conta uma vez, e os estados somam o baralho por domínio", () => {
+  const progress = new Map([["a", nextFlashReview(null, "hard", stateClock - day)], ["c", nextFlashReview(null, "recalled", stateClock)],
+    ["d", { dueAt: Number.NaN }]]);
+  const { total, domains } = flashStateBreakdown([...stateCards, stateCards[0]], progress, stateClock, stateDomains);
+  assert.deepEqual(total, { newCards: 2, due: 1, overdue: 1, scheduled: 1 }, "registro sem prazo válido não é agendado");
+  assert.equal(total.newCards + total.due + total.scheduled, stateCards.length);
+  for (const domain of domains) assert.equal(domain.newCards + domain.due + domain.scheduled, 2);
+  assert.equal(flashForecast([...stateCards, stateCards[2]], progress, stateClock).scheduled, 2);
 });

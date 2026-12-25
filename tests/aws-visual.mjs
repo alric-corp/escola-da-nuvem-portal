@@ -754,9 +754,11 @@ test("#96 anúncio: nos quatro Fundamentos, cada cenário já carrega uma regiã
   for (const [topicId, practice] of Object.entries(decisionScenarios)) {
     const page = fundamentalsPage(certification, topicId, { query: "", domain: "" });
     for (const item of practice.items) {
-      // Ordem dentro do cenário: botão, região de anúncio vazia e caixa visível, que mantém o papel status.
+      // Ordem dentro do cenário: botão, região de anúncio vazia e caixa visível, que mantém o papel status. Nas práticas
+      // guiadas (#309), a guarda de exame separa o bloco do botão e o do retorno; nas outras, nada fica entre eles.
+      const guided = Boolean(practice.example || practice.items.some(({ hints }) => hints));
       const block = new RegExp(`data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button>\\s*${announcementTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
-        + `\\s*<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div>`);
+        + `${guided ? "</div>\\s*<div data-challenge-hints>" : ""}\\s*<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div>`);
       assert.match(page, block, `${topicId}/${item.id}`);
     }
     // Na lista de cenários, uma só região viva por cenário: a de anúncio. Nenhuma é assertiva.
