@@ -780,13 +780,13 @@ async function holdDiagrams(page) {
   page.on("requestfinished", done);
   page.on("requestfailed", done);
   await page.route(DIAGRAMS_MODULE, async (route) => { await held; await route.continue(); });
-  return async () => {
+  const settled = async () => {
     for (let quiet = 0; quiet < 2;) {
       await settleFrames(page);
       quiet = inflight ? 0 : quiet + 1;
     }
-    open();
   };
+  return Object.assign(async () => { await settled(); open(); }, { settled });
 }
 const settleFrames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const focusSpot = (page) => page.evaluate(() => {
@@ -840,4 +840,62 @@ test("S18 (#304): com o diagrama atrasado, o controle focado no rodapé continua
     assert.deepEqual(errors, []);
     await context.close();
   }
+});
+
+// #304 (P2 da revisão): quem rola a ficha durante "Carregando ficha…" não é levado de volta ao controle ou ao título
+// focado, e um foco no <main>, de um clique em área vazia, não move a página.
+test("S19 (#304): com o diagrama atrasado, a ficha fica onde a pessoa rolou quando o corpo aparece", async () => {
+  const cases = [
+    { width: 844, height: 390, focus: "H1", scroll: 1 }, { width: 320, height: 640, text: 2, focus: "H1", scroll: 1 },
+    { width: 1280, height: 720, text: 2, focus: "H1", scroll: 1 },
+    { width: 390, height: 844, focus: "MAIN", scroll: 0 },
+    { width: 320, height: 640, text: 2, focus: "SELECT", scroll: -1 }, { width: 844, height: 390, focus: "SELECT", scroll: -1 },
+  ];
+  const moved = [];
+  await Promise.all(cases.map(async (o) => {
+    const { context, page, errors, external } = await openLibrary({ role: "student", width: o.width, height: o.height, text: o.text });
+    const id = `${o.width}×${o.height} texto ${(o.text ?? 1) * 100}%, foco em ${o.focus}`;
+    const release = await holdDiagrams(page);
+    await page.goto(`${origin}/?biblioteca=clf-c02%2Fec2`);
+    await page.locator("main [data-aws-diagram-pending]").waitFor();
+    await release.settled();
+    if (o.focus === "MAIN") {
+      // Canto do <main> sem texto nem controle: o clique leva o foco ao próprio <main> (tabindex="-1").
+      const spot = await page.evaluate(() => {
+        const main = document.querySelector(".main"), box = main.getBoundingClientRect();
+        for (let y = Math.max(box.top, 0) + 2; y < innerHeight / 2; y += 4) if (document.elementFromPoint(box.left + 3, y) === main) return { x: box.left + 3, y };
+        return null;
+      });
+      assert.ok(spot, `${id}: há área vazia no <main>`);
+      await page.mouse.click(spot.x, spot.y);
+    }
+    if (o.focus === "SELECT") for (let i = 0; i < 15 && await page.evaluate(() => document.activeElement.id) !== "appearance"; i++) await page.keyboard.press("Tab");
+    if (o.scroll) {
+      const start = await page.evaluate(() => scrollY);
+      await page.mouse.move(o.width / 2, o.height / 3);
+      await page.mouse.wheel(0, o.scroll * 5000);
+      // A rolagem da roda é assíncrona: espera começar e, depois, parar por dez leituras seguidas.
+      await page.waitForFunction((from) => scrollY !== from, start);
+      for (let last = NaN, still = 0; still < 10;) {
+        await settleFrames(page);
+        const now = await page.evaluate(() => scrollY);
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
+    }
+    const before = await focusSpot(page);
+    assert.equal(before.tag, o.focus, `${id}: foco antes da soltura`);
+    if (o.scroll) assert.equal(before.whole, false, `${id}: a rolagem tirou o foco da vista (${before.top}–${before.bottom} px)`);
+    await release();
+    await page.locator("main [data-aws-diagram-pending]").waitFor({ state: "detached" });
+    await settleFrames(page);
+    const now = await focusSpot(page);
+    assert.equal(now.tag, o.focus, `${id}: o foco não muda de lugar`);
+    if (Math.abs(now.scrollY - before.scrollY) > 8) moved.push(`${id}: de ${before.scrollY} para ${now.scrollY} px`);
+    assert.equal(await page.locator("main .aws-library-editorial").isVisible(), true, `${id}: corpo da ficha exibido`);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+    await context.close();
+  }));
+  assert.deepEqual(moved, [], "a página não anda quando o corpo aparece");
 });

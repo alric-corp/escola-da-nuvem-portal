@@ -1897,17 +1897,22 @@ function refreshLibraryModule(entry) {
     // #103: o corpo da ficha, montado e hidratado oculto, aparece com o diagrama já no lugar (ou sem ele, se falhou).
     const pending = page?.querySelector("[data-aws-diagram-pending]");
     if (pending) {
+      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
+      // controle focado para fora da janela. Só acompanhe um controle que estava inteiro à vista antes: quem rolou a
+      // ficha durante a carga fica onde está. O título e o <main> recebem foco por código (tabindex="-1") e não contam,
+      // nem o destino do fragmento, um foco fora da área principal ou dentro do corpo.
+      const active = document.activeElement;
+      const inView = () => {
+        const { top, bottom } = active.getBoundingClientRect();
+        const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+        return top >= 0 && bottom <= innerHeight - padding;
+      };
+      const keepControl = active?.tabIndex >= 0 && active.closest(".main") && !active.closest(".aws-library-editorial") && inView();
       pending.remove();
       page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
       revealLibraryFragment();
-      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
-      // controle focado para fora da janela. "nearest" o traz de volta só se ele saiu da área visível, que o
-      // scroll-padding já desconta da barra inferior fixa, sem mudar o foco. O destino do fragmento, um foco fora da
-      // área principal ou dentro do corpo não são tocados.
-      const active = document.activeElement;
-      if (active !== libraryFragmentTarget && active?.closest(".main") && !active.closest(".aws-library-editorial")) {
-        active.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
+      // "nearest" desconta a barra inferior fixa pelo scroll-padding e não muda o foco.
+      if (keepControl && active !== libraryFragmentTarget) active.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     return;
   }
