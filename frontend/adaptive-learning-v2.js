@@ -4,6 +4,7 @@
 import { adaptivePanel } from "./adaptive-ui-view.js";
 import { isAdapter } from "./adaptive-ui-adapter.js";
 import { clock, defaultForm, remaining, timeLimitFor, unanswered, validForm } from "./adaptive-ui-model.js";
+import { e } from "./ui.js";
 
 const stageTitle = "adaptive-v2-stage-title";
 const messages = {
@@ -29,12 +30,47 @@ export function createController({ adapter, certificationId, now = () => Date.no
   let queue = Promise.resolve();
   let ending = false;
 
+  const exams = new Map();
+  // O GET de retomada carrega os enunciados antes de retornar; a lista pode confirmar o fim nesse intervalo.
+  const closedExams = new Set();
+  let readinessRequest = 0;
+  const isConfirmedExam = (session) => session.mode === "exam" && session.sync?.status === "confirmed" && !session.terminal;
+  function exam() {
+    if (exams.has(ui.session?.id)) return ui.session.id;
+    return [...exams.values()].sort((a, b) => a.deadline - b.deadline || a.id.localeCompare(b.id))[0]?.id;
+  }
+  function confirmExam(session) {
+    if (!isConfirmedExam(session)) return;
+    ++readinessRequest;
+    exams.set(session.id, session);
+  }
+  function closeExam(id) {
+    ++readinessRequest;
+    exams.delete(id);
+    closedExams.add(id);
+    if (ui.readiness?.sessions) ui.readiness = { ...ui.readiness, sessions: ui.readiness.sessions.filter((session) => session.id !== id) };
+  }
+
   async function load() {
-    try { set({ readiness: await adapter.readiness() }); }
-    catch { set({ readiness: { status: "unavailable", canStart: false, sessions: [] } }); }
+    const request = ++readinessRequest;
+    let readiness;
+    try { readiness = await adapter.readiness(); }
+    catch { readiness = { status: "unavailable", canStart: false, sessions: [] }; }
+    if (request !== readinessRequest) return;
+    // Só uma lista completa ou um resultado confirmado pode retirar um exame. Uma falha ou página parcial não o encerra.
+    if (["ready", "start-closed"].includes(readiness.status)) exams.clear();
+    for (const { id, mode } of readiness.completed ?? []) {
+      if (mode !== "exam") continue;
+      exams.delete(id);
+      closedExams.add(id);
+    }
+    const sessions = (readiness.sessions ?? []).filter(({ id }) => !closedExams.has(id));
+    for (const session of sessions) if (isConfirmedExam(session)) exams.set(session.id, session);
+    set({ readiness: { ...readiness, sessions } });
   }
 
   async function showResult(result, notice = "") {
+    closeExam(result.id);
     set({ stage: "result", result, session: null, notice, checks: {}, confirmFinish: false, focus: stageTitle, busy: null });
     ending = false;
   }
@@ -45,7 +81,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
     try {
       const { result } = await adapter.expire(id);
       await showResult(result, messages.expired);
-    } catch { ending = false; set({ notice: messages.finish }); }
+    } catch { ending = false; set({ busy: null, notice: messages.finish }); }
   }
 
   // ---- Sincronização -------------------------------------------------------------------------------------------------
@@ -208,11 +244,16 @@ export function createController({ adapter, certificationId, now = () => Date.no
   }
 
   async function open(id) {
+    if (ui.busy === "resume") return;
     set({ busy: "resume", notice: "" });
     try {
       const session = await adapter.read(id);
+      if (session?.terminal || closedExams.has(id)) {
+        closeExam(id);
+        return reopenResult(id);
+      }
       if (!session) return set({ busy: null, notice: messages.read });
-      if (session.terminal) return reopenResult(id);
+      confirmExam(session);
       const left = remaining(session, now());
       if (left !== null && left <= 0) return expire(id);
       set({ stage: "session", session, busy: null, checks: {}, confirmFinish: false, changed: [], checking: null, focus: "adaptive-v2-question-title" });
@@ -241,9 +282,11 @@ export function createController({ adapter, certificationId, now = () => Date.no
       }
       // Início confirmado exige a leitura do mesmo ID depois do recibo.
       const session = await adapter.read(reply.session.id);
+      if (session?.terminal || closedExams.has(reply.session.id)) return reopenResult(reply.session.id);
       if (!session) return set({ busy: null, notice: messages.unconfirmed, stage: "idle", preview: null, focus: "adaptive-v2-title" });
-      await load();
+      confirmExam(session);
       set({ stage: "session", session, preview: null, busy: null, checks: {}, confirmFinish: false, focus: "adaptive-v2-question-title" });
+      await load();
     } catch { set({ busy: null, notice: messages.unavailable, focus: "adaptive-v2-start" }); }
   }
 
@@ -390,7 +433,7 @@ export function createController({ adapter, certificationId, now = () => Date.no
     return clock(left);
   }
 
-  return { ui, load, dispatch, tick, html: () => adaptivePanel(ui), setChanged(fn) { changed = fn; } };
+  return { ui, load, dispatch, tick, exam, html: () => adaptivePanel(ui), setChanged(fn) { changed = fn; } };
 }
 
 // ---- DOM -----------------------------------------------------------------------------------------------------------------
@@ -399,16 +442,25 @@ let registered = null;
 let current = null;
 let timer = 0;
 let listening = false;
+let pendingMount;
 const slotElement = () => document.querySelector("[data-adaptive-slot]");
 
 /** Ponto de integração: liga o adapter real (Selection Engine + backend). Sem isso, só o fixture de desenvolvimento aparece. */
-export function registerAdapter(adapter) {
-  if (!isAdapter(adapter)) throw new TypeError("Adapter do treino personalizado incompleto.");
-  registered = adapter;
-  current = null;
+const connectionKey = ({ owner, certificationId }) => `${owner}|${certificationId}`;
+
+export function activeExam() {
+  return current?.isCurrent?.() ? current.examId : undefined;
 }
 
-export function reset() {
+export function registerAdapter(adapter, context) {
+  if (!isAdapter(adapter)) throw new TypeError("Adapter do treino personalizado incompleto.");
+  reset();
+  registered = { adapter, key: context ? connectionKey(context) : null };
+}
+
+export function reset({ clearRegistration = false } = {}) {
+  if (clearRegistration) registered = null;
+  pendingMount = null;
   clearInterval(timer);
   timer = 0;
   current = null;
@@ -424,13 +476,24 @@ function ensureStyles() {
   document.head.append(link);
 }
 
+function examResume(id, { busy, notice }) {
+  return `<div class="adaptive-v2">
+    ${notice ? `<p class="adaptive-v2-warning" role="status">${e(notice)}</p>` : ""}
+    <button type="button" class="button primary" id="study-journey-next-action" data-adaptive-action="resume"
+      data-adaptive-id="${e(id)}"${busy ? ' aria-disabled="true"' : ""}>Retomar treino personalizado de exame</button>
+  </div>`;
+}
+
 function paint() {
   const slot = slotElement();
   if (!slot || !current) return;
   ensureStyles();
-  const focusId = current.controller.ui.focus || (slot.contains(document.activeElement) ? document.activeElement.id : "");
-  current.controller.ui.focus = "";
-  slot.innerHTML = current.controller.html();
+  const { controller, examId } = current;
+  const { ui } = controller;
+  const focusId = ui.focus || (slot.contains(document.activeElement) ? document.activeElement.id : "");
+  ui.focus = "";
+  const inExam = ui.stage === "session" && ui.session?.mode === "exam" && ui.session.id === examId;
+  slot.innerHTML = examId && !inExam ? examResume(examId, ui) : controller.html();
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: false });
   startTimer();
 }
@@ -454,9 +517,14 @@ function values(root) {
 function listen() {
   if (listening) return;
   listening = true;
+  const reloadReadiness = () => {
+    if (current?.isCurrent?.() && current.controller.ui.stage !== "session") void current.controller.load();
+  };
+  window.addEventListener("focus", reloadReadiness);
+  window.addEventListener("online", reloadReadiness);
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-adaptive-action]");
-    if (!button || !current || !button.closest("[data-adaptive-slot]") || button.disabled) return;
+    if (!button || !current || !button.closest("[data-adaptive-slot]") || button.disabled || button.getAttribute("aria-disabled") === "true") return;
     current.controller.dispatch(button.dataset.adaptiveAction, { id: button.dataset.adaptiveId, index: button.dataset.adaptiveSlotIndex });
   });
   document.addEventListener("change", (event) => {
@@ -473,7 +541,7 @@ function listen() {
 }
 
 async function adapterFor(options) {
-  if (registered) return registered;
+  if (registered && (!registered.key || registered.key === connectionKey(options))) return registered.adapter;
   if (!options.fixture) return null;
   const { createFixtureAdapter } = await import("./adaptive-ui-fixtures.js");
   const { fixture, owner } = options;
@@ -486,14 +554,30 @@ async function adapterFor(options) {
  */
 export async function mount(slot, options) {
   if (!slot) return;
-  const key = `${options.owner}|${options.certificationId}`;
+  const key = connectionKey(options);
   if (current && current.key !== key) reset();
   if (!current) {
+    const request = { slot, key };
+    pendingMount = request;
     const adapter = await adapterFor(options);
-    if (!adapter) return;
-    if (current) return paint();
-    const controller = createController({ adapter, certificationId: options.certificationId, changed: paint });
-    current = { key, controller };
+    if (pendingMount !== request || !slot.isConnected || !adapter) return;
+    pendingMount = null;
+    const controller = createController({
+      adapter, certificationId: options.certificationId, now: options.now,
+      changed: () => {
+        if (current?.controller !== controller || (options.isCurrent && !options.isCurrent())) return;
+        const examId = options.onExamChange && controller.exam();
+        if (examId !== current.examId) {
+          const focusId = controller.ui.focus;
+          current.examId = examId;
+          options.onExamChange();
+          // A Jornada pode restaurar o foco de uma ação com o mesmo ID ao repor a fila após a prova.
+          const target = focusId && document.getElementById(focusId);
+          if (target && target !== document.activeElement) target.focus();
+        } else paint();
+      },
+    });
+    current = { key, controller, isCurrent: options.isCurrent };
     listen();
     controller.ui.readiness = null;
     paint();

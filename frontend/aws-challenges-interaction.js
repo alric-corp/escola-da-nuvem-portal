@@ -21,6 +21,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   const selected = find("[data-challenge-selection]");
   const feedback = find("[data-challenge-result]");
   const allPlaced = find("[data-challenge-palette-empty]");
+  const setRiskPracticeComplete = definition.diagramPractice ? mountRiskPractice(root, definition.diagramPractice.choices) : null;
   // V1 mantém "classe" nos cartões e "serviço" nos diagramas; os desafios novos declaram o substantivo em `layout.choiceLabel`.
   const empty = definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço");
   let placements = new Map();
@@ -128,6 +129,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     result = current;
     feedback.innerHTML = resultContent(current);
     feedback.hidden = false;
+    setRiskPracticeComplete?.(current.complete);
     for (const { slot, ok, option } of current.slots) {
       const { card, status, target } = slots.get(slot.id);
       card.dataset.outcome = ok ? "met" : "unmet";
@@ -215,6 +217,63 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     }
   });
   updateBoard();
+}
+
+function mountRiskPractice(root, choices) {
+  const practice = root.querySelector("[data-risk-practice]");
+  const disclosure = practice.querySelector("details");
+  const modeButtons = [...practice.querySelectorAll("[data-risk-practice-mode]")];
+  const views = [...practice.querySelectorAll("[data-risk-practice-view]")];
+  const inputs = [...practice.querySelectorAll('input[type="radio"]')];
+  const confirm = practice.querySelector("[data-risk-practice-confirm]");
+  const retry = practice.querySelector("[data-risk-practice-retry]");
+  const feedback = practice.querySelector("[data-risk-practice-feedback]");
+  const title = feedback.querySelector("h3");
+  const explanation = feedback.querySelector("p");
+  let selected = null;
+
+  function select(choice) {
+    selected = choice;
+    for (const input of inputs) input.checked = input.value === selected;
+    confirm.disabled = selected === null;
+    feedback.hidden = true;
+    title.textContent = explanation.textContent = "";
+  }
+
+  practice.addEventListener("change", ({ target }) => {
+    if (inputs.includes(target)) select(target.value);
+  });
+  practice.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const mode = button.dataset.riskPracticeMode;
+    if (mode) {
+      for (const view of views) view.hidden = view.dataset.riskPracticeView !== mode;
+      for (const item of modeButtons) item.setAttribute("aria-pressed", String(item === button));
+    } else if (button === confirm && selected) {
+      const result = choices[selected];
+      title.textContent = result.correct ? "Escolha correta" : "Escolha incorreta";
+      explanation.textContent = result.explanation;
+      feedback.dataset.outcome = result.correct ? "met" : "unmet";
+      feedback.hidden = false;
+      title.focus();
+    } else if (button === retry) {
+      select(null);
+      views.find((view) => !view.hidden).querySelector("input").focus();
+    }
+  });
+  root.addEventListener("click", (event) => {
+    if (practice.hidden || disclosure.hidden || !event.target.closest("[data-risk-practice-open]")) return;
+    disclosure.open = true;
+    disclosure.querySelector("summary").focus();
+  });
+  return (complete) => {
+    practice.hidden = !complete;
+    if (!complete) {
+      disclosure.open = false;
+      select(null);
+    }
+  };
 }
 
 // Pointer Events give mouse, pen and touch the same operation. On touch, use the icon as the grip so the label can still scroll.

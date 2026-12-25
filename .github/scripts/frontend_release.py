@@ -45,6 +45,15 @@ INVALIDATION_PATHS = ["/", "/index.html"]
 POINTER_REWRITES = (("href", "logo.png"), ("href", "styles.css"), ("src", "app.js"))
 CONFIG_KEYS = ("apiUrl", "authDomain", "instructorEmailDomain", "logoutUri", "redirectUri", "region", "scopes",
                "userPoolClientId", "userPoolId")
+OPTIONAL_CONFIG_KEYS = ("learningSync", "adaptiveLearning")
+EDITORIAL_PREFIX = "learning-editorial/"
+EDITORIAL_INDEX = EDITORIAL_PREFIX + "v1/catalog.json"
+EDITORIAL_ASSET = re.compile(r"learning-editorial/v1/([0-9a-f]{64})\.json")
+EDITORIAL_REVISION = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}")
+EDITORIAL_HASH = re.compile(r"[0-9a-f]{64}")
+EDITORIAL_THEME = re.compile(r"[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*")
+EDITORIAL_OPTION = re.compile(r"[A-F]")
+EDITORIAL_ID = {"sourceExamId", "bankVersion", "questionId"}
 MODERN_CONFIG_FETCH = 'new URL("./config.json", import.meta.url)'
 # Recursos que a versão resolve contra o documento (/), e não contra o módulo: precisam existir na raiz.
 DOCUMENT_RELATIVE = {"modern": ("logo.png",), "baseline": ("config.json", "logo.png")}
@@ -99,15 +108,18 @@ def builder_files(builder: Path) -> list:
 
 
 def collect_assets(dist: Path, mode: str, files: list) -> dict:
-    """Arquivos da release a partir do dist plano: os FILES do builder (sem index.html) e, na moderna, config.json."""
+    """Arquivos da release a partir do dist plano, com configuração e assets editoriais opcionais no modo moderno."""
     if mode not in MODES:
         raise ReleaseError(f"Modo desconhecido: {mode}.")
     present = sorted(p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_file())
-    expected = sorted(set(files) | {"config.json"})
+    editorial = {path for path in present if path.startswith(EDITORIAL_PREFIX)} if mode == "modern" else set()
+    expected = sorted(set(files) | {"config.json"} | editorial)
     if present != expected:
         extra, missing = sorted(set(present) - set(expected)), sorted(set(expected) - set(present))
         raise ReleaseError(f"dist diverge do builder: sobrando {extra}, faltando {missing}.")
-    wanted = [f for f in files if f != "index.html"] + (["config.json"] if mode == "modern" else [])
+    wanted = (set(files) - {"index.html"}) | editorial
+    if mode == "modern":
+        wanted.add("config.json")
     assets = {}
     for rel in sorted(wanted):
         if posixpath.splitext(rel)[1] not in MIME:
@@ -126,6 +138,115 @@ def validate_document_bytes(rel: str, data: bytes) -> None:
         raise ReleaseError(f"Documento PDF vazio ou inválido: {rel}.")
 
 
+# ---------------------------------------------------------------- ativos editoriais públicos
+
+def editorial_match(pattern, value) -> bool:
+    return isinstance(value, str) and bool(pattern.fullmatch(value))
+
+
+def editorial_identity(value) -> bool:
+    return (all(editorial_match(EDITORIAL_REVISION, value.get(key)) for key in ("sourceExamId", "bankVersion"))
+            and type(value.get("questionId")) is int and 0 < value["questionId"] < 2**53)
+
+
+def editorial_fields(value, required, optional=()) -> bool:
+    return isinstance(value, dict) and required <= value.keys() <= required | set(optional)
+
+
+def editorial_refs(value) -> bool:
+    return (isinstance(value, list)
+            and all(editorial_match(EDITORIAL_THEME, ref) and len(ref) <= 128 for ref in value))
+
+
+def editorial_text(value, metadata=()) -> bool:
+    return (editorial_fields(value, {"pt"} | set(metadata), {"en"})
+            and all(isinstance(value[lang], str) for lang in ("pt", "en") if lang in value))
+
+
+def editorial_row(row) -> bool:
+    return (
+        editorial_fields(row, EDITORIAL_ID | {"bankId"}, {"editorialRevision", "primaryRefs", "available", "lineage"})
+        and editorial_identity(row) and editorial_match(EDITORIAL_REVISION, row["bankId"])
+        and (row.get("editorialRevision") is None or editorial_match(EDITORIAL_HASH, row["editorialRevision"]))
+        and ("primaryRefs" not in row or editorial_refs(row["primaryRefs"]))
+        and (row.get("editorialRevision") is None or row.get("available") is False or "primaryRefs" in row)
+        and ("available" not in row or type(row["available"]) is bool)
+        and (row.get("lineage") is None or editorial_match(EDITORIAL_REVISION, row["lineage"]))
+    )
+
+
+def editorial_index(value) -> bool:
+    if (not editorial_fields(value, {"catalogRevision", "entries"}, {"contrastByTopic", "topicTitles"})
+            or not editorial_match(EDITORIAL_REVISION, value["catalogRevision"])
+            or not isinstance(value["entries"], list) or not all(editorial_row(row) for row in value["entries"])):
+        return False
+    aliases, lineages, candidates = {}, {}, {}
+    for row in value["entries"]:
+        suffix = (row["bankVersion"], row["questionId"])
+        identity = (row["bankId"], *suffix)
+        if aliases.setdefault((row["sourceExamId"], *suffix), identity) != identity:
+            return False
+        lineage = row.get("lineage")
+        if lineage and lineages.setdefault(identity, lineage) != lineage:
+            return False
+        revision = row.get("editorialRevision")
+        if revision and row.get("available") is not False:
+            candidate = (revision, frozenset(row["primaryRefs"]))
+            if candidates.setdefault(identity, candidate) != candidate:
+                return False
+    contrast, titles = value.get("contrastByTopic", {}), value.get("topicTitles", {})
+    return (isinstance(contrast, dict) and isinstance(titles, dict)
+            and all(editorial_refs([key]) and editorial_refs(refs) for key, refs in contrast.items())
+            and all(editorial_refs([key]) and isinstance(title, str) for key, title in titles.items()))
+
+
+def editorial_question(value) -> bool:
+    required = EDITORIAL_ID | {"editorialRevision", "primaryRefs", "multi", "stem", "options"}
+    if (not editorial_fields(value, required, {"explanation"})
+            or not editorial_identity(value) or not editorial_match(EDITORIAL_HASH, value["editorialRevision"])
+            or type(value["multi"]) is not bool or not editorial_refs(value["primaryRefs"])
+            or not editorial_text(value["stem"])
+            or ("explanation" in value and not editorial_text(value["explanation"]))):
+        return False
+    options = value["options"]
+    return (isinstance(options, list) and 0 < len(options) <= 6
+            and all(editorial_text(option, {"id"}) and editorial_match(EDITORIAL_OPTION, option["id"])
+                    for option in options)
+            and len({option["id"] for option in options}) == len(options))
+
+
+def unique_editorial_keys(items) -> dict:
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError
+    return result
+
+
+def validate_editorial_assets(assets: dict, mode: str, *, enabled=False) -> None:
+    index = None
+    for path, data in assets.items():
+        if not path.startswith(EDITORIAL_PREFIX):
+            continue
+        match = EDITORIAL_ASSET.fullmatch(path)
+        if mode != "modern" or (path != EDITORIAL_INDEX and not match):
+            raise ReleaseError("Nome inválido no diretório editorial adaptativo.")
+        try:
+            document = json.loads(data.decode("utf-8"), object_pairs_hook=unique_editorial_keys)
+        except ValueError:
+            raise ReleaseError("JSON inválido no diretório editorial adaptativo.") from None
+        if path == EDITORIAL_INDEX:
+            if not editorial_index(document):
+                raise ReleaseError("Índice editorial adaptativo inválido.")
+            index = document
+        elif sha256_hex(data) != match[1] or not editorial_question(document):
+            raise ReleaseError("Ativo editorial adaptativo inválido ou com hash divergente.")
+
+    if enabled and (index is None or not any(
+            row.get("available") is not False and row.get("editorialRevision") and row.get("primaryRefs")
+            for row in index["entries"])):
+        raise ReleaseError("adaptiveLearning exige um índice editorial adaptativo com questões disponíveis.")
+
+
 # ---------------------------------------------------------------- configuração pública
 
 def validate_public_origin(origin: str) -> str:
@@ -135,13 +256,14 @@ def validate_public_origin(origin: str) -> str:
 
 
 def validate_config(config, public_origin: str) -> dict:
-    """Configuração pública do frontend e ativação opcional da sincronização."""
+    """Configuração pública do frontend e controles opcionais de exposição."""
     validate_public_origin(public_origin)
     required = set(CONFIG_KEYS)
-    if not isinstance(config, dict) or not required <= config.keys() <= required | {"learningSync"}:
-        raise ReleaseError(f"A configuração exige as chaves {list(CONFIG_KEYS)} e aceita learningSync.")
-    if "learningSync" in config and type(config["learningSync"]) is not bool:
-        raise ReleaseError("learningSync precisa ser booleano.")
+    if not isinstance(config, dict) or not required <= config.keys() <= required | set(OPTIONAL_CONFIG_KEYS):
+        raise ReleaseError(f"A configuração exige as chaves {list(CONFIG_KEYS)} e aceita {list(OPTIONAL_CONFIG_KEYS)}.")
+    for key in OPTIONAL_CONFIG_KEYS:
+        if key in config and type(config[key]) is not bool:
+            raise ReleaseError(f"{key} precisa ser booleano.")
     region = config["region"]
     rules = {
         "region": r"[a-z]{2}-[a-z]+-\d",
@@ -316,6 +438,8 @@ def build_release(mode: str, source_sha: str, dist: Path, builder: Path, api: di
     """(manifest, assets, pointer) determinísticos para um dist plano gerado pelo builder do mesmo commit."""
     files = builder_files(builder)
     assets = collect_assets(dist, mode, files)
+    config = json.loads(assets["config.json"]) if mode == "modern" else {}
+    validate_editorial_assets(assets, mode, enabled=config.get("adaptiveLearning") is True)
     core = manifest_core(mode, source_sha, assets, sha256_hex(builder.read_bytes()), api)
     release_id, digest = release_id_for(core)
     pointer = make_pointer((dist / "index.html").read_bytes(), release_id, assets)
@@ -411,14 +535,18 @@ def validate_release(release_dir: Path, public_origin=None, baseline=None, live_
         problems.append("Ponteiro referencia caminhos fora da própria release.")
     if pointer_release(pointer) != manifest["release_id"]:
         problems.append("Ponteiro sem o meta portal-release da própria release.")
+    config = None
     if manifest["mode"] == "modern":
         try:
             config = validate_config(json.loads(assets["config.json"]), public_origin)
         except ReleaseError as err:
             problems.append(f"Configuração: {err}")
-            config = None
         if config is not None and live_config is not None and config != live_config and not allow_config_change:
             problems.append("A configuração difere da publicada; mudança de config exige aprovação explícita.")
+    try:
+        validate_editorial_assets(assets, manifest["mode"], enabled=bool(config and config.get("adaptiveLearning")))
+    except ReleaseError as err:
+        problems.append(str(err))
     if manifest["mode"] == "baseline":
         if baseline is None:
             problems.append("Release baseline sem baseline.json para conferir.")
