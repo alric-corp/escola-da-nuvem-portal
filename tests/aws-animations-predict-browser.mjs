@@ -223,6 +223,7 @@ test("H1 (#186) · no “E se…?” do NAT, título, inspetor e painel apontam 
     assert.match(await wb.getByRole("region", { name: "Inspeção de endereços IP" }).innerText(), /O NAT Gateway existe, mas a tabela de rotas da sub-rede privada não possui a rota/);
     assert.equal(await wb.locator(".aws-anim-step-counter").innerText(), "Etapa 1 de 7 · Falta a rota até o NAT Gateway (saída indisponível)");
     assert.match(await wb.locator(".aws-anim-svg").getAttribute("aria-label"), /Etapa 1: Falta a rota até o NAT Gateway/);
+    assert.equal(await wb.locator('[data-edge-id="ec2-nat"] .aws-anim-edge-label text').textContent(), "Sem rota 0.0.0.0/0 → NAT");
     const panel = await wb.getByRole("region", { name: "Explicação da etapa atual" }).innerText();
     assert.match(panel, /O NAT Gateway está ativo, mas a tabela de rotas da sub-rede privada não tem a rota/);
     assert.doesNotMatch(panel, /não há NAT Gateway|nem NAT Gateway/);

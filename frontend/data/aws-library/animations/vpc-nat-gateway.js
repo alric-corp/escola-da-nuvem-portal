@@ -207,12 +207,15 @@ function deriveNatVisual({ stepIndex, params }) {
         emphasized: stepIndex === 2 || flowMode === "response",
       },
     },
+    // O rótulo da conexão segue a tabela de rotas: sem a rota, o desenho não pode anunciá-la.
     edges: {
       "ec2-nat": {
+        ...(privateRoute ? {} : { label: "Sem rota 0.0.0.0/0 → NAT" }),
         active: diag.ok && ["outbound-priv", "translating"].includes(flowMode),
         kind: !diag.ok && (diag.blocker === "nat" || diag.blocker === "private-route") ? "blocked" : "traffic",
       },
       "nat-igw": {
+        ...(publicRoute ? {} : { label: "Sem rota 0.0.0.0/0 → IGW" }),
         active: diag.ok && ["translating", "internet-reach"].includes(flowMode),
         kind: natConfigured && privateRoute && !publicRoute ? "blocked" : "traffic",
         dimmed: !natConfigured,

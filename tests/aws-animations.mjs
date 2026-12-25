@@ -709,6 +709,21 @@ test("H1 (#186): sem NAT Gateway, os textos de ausência continuam, e as outras 
   }
 });
 
+test("H1 (#186): no desenho do NAT, o rótulo de cada rota segue a tabela de rotas nas 8 combinações", () => {
+  const toggles = ["toggle-nat", "toggle-private-route", "toggle-public-route"];
+  for (let mask = 0; mask < 8; mask++) {
+    const actions = [1, ...toggles.filter((_, bit) => mask & (1 << bit)), "send-outbound"];
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    const html = renderWorkbenchShell(snapshot);
+    const drawn = (id) => html.match(new RegExp(`data-edge-id="${id}"[\\s\\S]*?<text[^>]*>([^<]*)</text>`))[1];
+    const [publicTable, privateTable] = snapshot.visual.routeTables;
+    for (const [id, table, target] of [["ec2-nat", privateTable, "NAT"], ["nat-igw", publicTable, "IGW"]]) {
+      const absent = table.routes.find(({ destination }) => destination === "0.0.0.0/0").target === "ausente";
+      assert.equal(drawn(id), `${absent ? "Sem rota" : "Rota"} 0.0.0.0/0 → ${target}`, `${actions.join(" > ")}: ${id}`);
+    }
+  }
+});
+
 test("H1 (#186): stepTitleOverride vale no contador, no nome do diagrama e no anúncio, sem mudar a pílula da etapa", () => {
   const model = {
     ...vpcNatGatewayAnimation,
