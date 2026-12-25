@@ -261,7 +261,7 @@ export const conceptVisuals = {
         cards: [
           { id: "do-recurso", name: "Política do recurso, como a de bucket do Amazon S3", english: "Resource-based policy (bucket policy)", pictogram: "folder",
             where: "Ao próprio recurso, como um bucket do Amazon S3, uma fila do Amazon SQS ou uma chave do AWS KMS.",
-            who: "O cliente. É sempre em linha: não existe política baseada em recurso gerenciada.",
+            who: "O cliente. É sempre em linha, ou seja, embutida no próprio recurso: a AWS não oferece versão gerenciada desse tipo.",
             purpose: "Dizer quais entidades principais (principals) podem fazer quais ações no recurso. Um grupo IAM não pode ser a entidade principal." },
           { id: "confianca", name: "Política de confiança da role", english: "Trust policy", pictogram: "lock",
             where: "À role. A política de confiança, baseada em recurso, fica anexada à role. As políticas de permissões, baseadas em identidade, também se associam a ela, por isso a role tem os dois tipos.",
