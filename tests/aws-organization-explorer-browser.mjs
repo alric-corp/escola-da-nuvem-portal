@@ -270,7 +270,7 @@ test("T-A6: com movimento reduzido nenhuma transição ou animação dura mais q
   assert.deepEqual(motion, []);
 });
 
-test("a exploração de cobrança consolidada cabe de 1440 a 320 px, com texto a 200%, e liga ao desafio", async (t) => {
+test("a exploração de cobrança consolidada cabe de 1440 a 320 px, com texto a 200%", async (t) => {
   for (const options of views) {
     const page = await open(t, options);
     await page.goto(libraryUrl("cobranca-e-custos"));
@@ -284,8 +284,6 @@ test("a exploração de cobrança consolidada cabe de 1440 a 320 px, com texto a
     assert.match(await explore.locator(".aws-bill-payer").innerText(), /Conta de gerenciamento/);
     assert.equal(await explore.locator(".aws-bill-arrow").getAttribute("aria-hidden"), "true");
     assert.deepEqual(await splitWords(explore), [], `${label}: palavras partidas`);
-    const link = explore.getByRole("link", { name: "Gerenciamento financeiro" });
-    assert.match(await link.getAttribute("data-aws-library-path"), /desafios\/clf-gerenciamento-financeiro$/);
     assert.equal(await page.locator("#aws-library-foundation-explore").textContent(), "Veja a cobrança consolidada");
   }
 });

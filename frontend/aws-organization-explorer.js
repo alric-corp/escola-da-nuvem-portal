@@ -3,7 +3,6 @@
 // A seleção usa rádios nativos, sem JavaScript: o CSS (aws-visual.css, bloco "#276") destaca as contas da OU escolhida e
 // mostra só o painel dela. Sem suporte a :has(), os cinco painéis aparecem em sequência, cada um com título, sem perda
 // de conteúdo. Nenhum controle anexa política; nada aqui calcula permissão (salvaguardas G1 a G5 da #276).
-import { challengePath } from "./aws-challenges-navigation.js";
 import { organizationTree, accountsUnder, pathTo } from "./data/aws-library/visual/organization-tree.js";
 import { pictogram } from "./aws-visual-pictograms.js";
 import { comparisonTable, officialLink, routeAttrs } from "./pages/aws-library.js";
@@ -183,7 +182,6 @@ export function billingExplorer() {
       <li>A cobrança consolidada é oferecida sem custo adicional.</li>
       <li>Para saber o custo de cada equipe dentro de uma mesma conta, use as tags de alocação de custos.</li>
     </ul>
-    <p>Para praticar a decisão, faça o desafio <a class="text-link" ${routeAttrs(challengePath("clf-gerenciamento-financeiro"))}>Gerenciamento financeiro</a>.</p>
     ${sourceList([4, 1])}
   </div>`;
 }

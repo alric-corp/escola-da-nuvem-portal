@@ -144,7 +144,6 @@ test("T-C6 · a figura de cobrança lista as seis contas-membro derivadas, nomei
   assert.match(texts(billing), /A conta de gerenciamento paga as cobranças de todas as contas-membro/);
   assert.doesNotMatch(texts(billing), /R\$|US\$|\$\s?\d|\d\s?%/);
   assert.match(billing, /aria-hidden="true">→</);
-  assert.match(billing, /clf-c02\/desafios\/clf-gerenciamento-financeiro/);
 });
 
 test("T-C7 · a tabela de antes e depois tem seis linhas, a ressalva da raiz e o bloco Não confunda", () => {
@@ -187,6 +186,12 @@ test("T-C9 · links externos só para domínios oficiais da AWS; os internos usa
   for (const slug of ["organizations", "control-tower"]) {
     assert.ok(certification.services.some((service) => service.slug === slug), slug);
     assert.ok(governance.includes(`data-aws-library-path="clf-c02/${slug}"`), slug);
+  }
+});
+
+test("nenhuma das duas explorações traz link para desafios: elas não se ocultam durante um exame ativo", () => {
+  for (const [name, html] of Object.entries({ governance, billing })) {
+    for (const [, target] of html.matchAll(/(?:href|data-aws-library-path)="([^"]+)"/g)) assert.doesNotMatch(target, /desafios/, name);
   }
 });
 
