@@ -15,8 +15,9 @@ import sys
 import tempfile
 import unittest
 import urllib.request
+import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from release_fixtures import (BASELINE, BASELINE_SHA, MAIN_1, ORIGIN, ROOT, SCRIPTS, Git, api_routes, archive_baseline, block_network,
                               build, child_env, config, copy_app, fr, package)
@@ -43,6 +44,37 @@ def tearDownModule():
 
 def routes(app):
     return api_routes(app, WORK)
+
+
+def editorial_app(folder):
+    app = copy_app(WORK / folder)
+    (app / ".github/scripts").mkdir(parents=True)
+    shutil.copy2(SCRIPTS / "frontend_release.py", app / ".github/scripts")
+    return app
+
+
+def editorial_pair(number=1):
+    bank = f"bank-{number % 2}"
+    identity = dict(sourceExamId=f"exam-{bank}", bankVersion="n1", questionId=(number + 1) // 2,
+                    editorialRevision=f"{number:064x}", primaryRefs=["f:tema"])
+    row = dict(identity, bankId=bank)
+    question = dict(identity, multi=False, stem={"pt": f"Pergunta {number}", "en": f"Question {number}"},
+                    options=[{"id": key, "pt": f"Opção {key}", "en": f"Option {key}"} for key in "AB"])
+    return row, question
+
+
+def editorial_package(rows, *questions):
+    assets = {fr.EDITORIAL_INDEX: fr.canonical_json({"catalogRevision": "n1", "entries": rows})}
+    for question in questions:
+        data = question if isinstance(question, bytes) else fr.canonical_json(question)
+        assets[f"learning-editorial/v1/{fr.sha256_hex(data)}.json"] = data
+    return assets
+
+
+def write_editorial(root, assets):
+    for name, data in assets.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(data)
 
 
 class NetworkGuardTests(unittest.TestCase):
@@ -127,7 +159,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(fr.validate_release(release, ORIGIN)["release_id"], release.name)
 
     def test_adaptive_assets_are_optional_and_bound_to_the_modern_manifest(self):
-        app = copy_app(WORK / "adaptive-editorial")
+        app = editorial_app("adaptive-editorial")
         cfg = dict(config(), adaptiveLearning=True)
         with self.assertRaises(subprocess.CalledProcessError):
             build(app, cfg)
@@ -163,7 +195,9 @@ class PackageTests(unittest.TestCase):
         index = {"catalogRevision": "n1", "entries": [dict(row, bankId="bank-a")]}
         content = fr.canonical_json(question)
         valid_name = "learning-editorial/v1/" + fr.sha256_hex(content) + ".json"
-        fr.validate_editorial_assets({valid_name: content}, "modern")
+        catalog = {fr.EDITORIAL_INDEX: fr.canonical_json(index),
+                   fr.LEARNING_INDEX: (MODERN / "frontend/dist" / fr.LEARNING_INDEX).read_bytes()}
+        fr.validate_editorial_assets({**catalog, valid_name: content}, "modern")
         invalid_content = fr.canonical_json(dict(question, options=[{"id": "A", "pt": "Opção", "correct": True}]))
         invalid_name = "learning-editorial/v1/" + fr.sha256_hex(invalid_content) + ".json"
         for assets, mode, enabled in (
@@ -171,15 +205,180 @@ class PackageTests(unittest.TestCase):
             ({fr.EDITORIAL_INDEX: fr.canonical_json(dict(index, entries=[]))}, "modern", True),
             ({fr.EDITORIAL_INDEX: fr.canonical_json(dict(index, entries=[dict(row, bankId="bank-a", correct=["A"])]))},
              "modern", False),
-            ({invalid_name: invalid_content}, "modern", False),
-            ({invalid_name: content}, "modern", False),
-            ({"learning-editorial/v1/raw.json": content}, "modern", False),
+            ({**catalog, invalid_name: invalid_content}, "modern", False),
+            ({**catalog, invalid_name: content}, "modern", False),
+            ({**catalog, "learning-editorial/v1/raw.json": content}, "modern", False),
             ({valid_name: content}, "baseline", False),
         ):
             with self.subTest(paths=tuple(assets), mode=mode, enabled=enabled), self.assertRaises(fr.ReleaseError):
                 fr.validate_editorial_assets(assets, mode, enabled=enabled)
         with self.assertRaisesRegex(fr.ReleaseError, "adaptiveLearning precisa ser booleano"):
             fr.validate_config(dict(config(), adaptiveLearning="true"), ORIGIN)
+
+    def test_adaptive_zip_contains_only_the_public_projection_even_without_opt_in(self):
+        app = editorial_app("editorial-zip")
+        _, original, _ = fr.load_release_dir(self.make())
+        for size in (10, 20):
+            rows, questions = zip(*(editorial_pair(i) for i in range(1, size + 1)))
+            expected = editorial_package(rows, *questions)
+            write_editorial(app / "frontend", expected)
+            build(app, config())
+            root = self.make(app=app)
+            manifest = fr.validate_release(root, ORIGIN)
+            self.assertNotIn("adaptiveLearning", manifest["config"]["keys"])
+            with zipfile.ZipFile(shutil.make_archive(str(root), "zip", root)) as package_zip:
+                files = {name: package_zip.read(name) for name in package_zip.namelist()
+                         if not name.endswith("/") and name not in ("pointer.html", "manifest.json")}
+                self.assertEqual(set(files), set(original) | set(expected))
+                for name, data in (original | expected).items():
+                    self.assertEqual(files[name], data, name)
+                for name in expected:
+                    self.assertNotRegex(files[name], rb'"(explanation|correct|gradingVersion|_gradingFingerprint)"')
+
+    def test_adaptive_correction_and_ambiguous_documents_never_enter_a_new_package(self):
+        row, question = editorial_pair()
+        valid = editorial_package([row], question)
+        traditional = {fr.LEARNING_INDEX: (MODERN / "frontend/dist" / fr.LEARNING_INDEX).read_bytes()}
+        fr.validate_editorial_assets(traditional | valid, "modern")
+        answer = {"pt": "SENTINELA", "en": "SENTINEL"}
+        for key, value in (("explanation", answer), ("explanation", None), ("correct", ["A"]),
+                           ("optionOrder", ["B", "A"]), ("domain", "1"), ("gradingVersion", 1),
+                           ("_gradingFingerprint", "a" * 64), ("answerKey", "A")):
+            for location, assets in (
+                ("row", editorial_package([dict(row, **{key: value})], question)),
+                ("question", editorial_package([row], dict(question, **{key: value}))),
+                ("stem", editorial_package([row], dict(question, stem=dict(question["stem"], **{key: value})))),
+                ("option", editorial_package([row], dict(question, options=[
+                    dict(question["options"][0], **{key: value}), question["options"][1]]))),
+            ):
+                with self.subTest(key=key, location=location), self.assertRaises(fr.ReleaseError):
+                    fr.validate_editorial_assets(traditional | assets, "modern")
+        duplicate = fr.canonical_json(question).replace(b'"id":"A"', b'"id":"B","id":"A"')
+        for label, assets in (
+            ("duplicate JSON key", editorial_package([row], duplicate)),
+            ("duplicate row", editorial_package([row, row], question)),
+            ("duplicate identity", editorial_package([row], question, dict(question, multi=True))),
+            ("index only", editorial_package([row])),
+            ("orphan", {k: v for k, v in valid.items() if k != fr.EDITORIAL_INDEX}),
+            ("identity", editorial_package([row], dict(question, questionId=2))),
+            ("revision", editorial_package([row], dict(question, editorialRevision="e" * 64))),
+            ("theme", editorial_package([row], dict(question, primaryRefs=["f:outro"]))),
+            ("retired", editorial_package([dict(row, available=False)], question)),
+        ):
+            with self.subTest(label=label), self.assertRaises(fr.ReleaseError):
+                fr.validate_editorial_assets(traditional | assets, "modern")
+        # A identidade de uma questão retirada ainda serve ao histórico de exposição.
+        fr.validate_editorial_assets(editorial_package([dict(row, available=False)]), "modern")
+
+    def test_public_bank_identities_and_declared_lineages_are_exposure_only(self):
+        row, question = editorial_pair()
+        traditional = {fr.LEARNING_INDEX: fr.canonical_json({"questions": {"public": {"1": []}}})}
+        old = dict(row, sourceExamId="public", bankId="public", bankVersion="public",
+                   lineage="seen", available=False)
+        valid = editorial_package([old, row], question)
+        fr.validate_editorial_assets(traditional | valid, "modern")
+        for key in ("sourceExamId", "bankVersion", "bankId", "lineage"):
+            link = {key: old[key]}
+            document = dict(question, **link) if key in question else question
+            assets = editorial_package([old, dict(row, **link)], document)
+            with self.subTest(key=key), self.assertRaisesRegex(fr.ReleaseError, "gabarito já público"):
+                fr.validate_editorial_assets(traditional | assets, "modern")
+        alias = dict(row, sourceExamId="old-alias", lineage="seen", available=False)
+        with self.assertRaisesRegex(fr.ReleaseError, "gabarito já público"):
+            fr.validate_editorial_assets(traditional | editorial_package([old, alias, row], question), "modern")
+        for incomplete in ({}, {fr.LEARNING_INDEX: b"{}"}, {fr.LEARNING_INDEX: b'{"questions":{}}'}):
+            with self.assertRaisesRegex(fr.ReleaseError, "simulados tradicionais"):
+                fr.validate_editorial_assets(incomplete | valid, "modern")
+
+    def test_adaptive_builder_rejects_unsafe_sources_and_linked_destination(self):
+        app = editorial_app("editorial-cli")
+        frontend = app / "frontend"
+        row, question = editorial_pair()
+        valid = editorial_package([row], question)
+        name = next(key for key in valid if key != fr.EDITORIAL_INDEX)
+        builder = app / "scripts/build_frontend.py"
+
+        def refused():
+            result = subprocess.run([sys.executable, "-B", str(builder)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("editorial", result.stderr)
+            self.assertNotIn("SENTINELA", result.stderr)
+
+        for bad in ({"learning-editorial/v1/raw.json": b"{}"}, {**valid, name: valid[name] + b" "},
+                    editorial_package([row], dict(question, explanation={"pt": "SENTINELA"})),
+                    editorial_package([row], dict(question, correct=["B"])),
+                    editorial_package([row], b'{"multi":false,' + fr.canonical_json(question)[1:])):
+            with self.subTest(paths=list(bad)):
+                write_editorial(frontend, bad)
+                refused()
+                self.assertFalse((frontend / "dist").exists())
+                shutil.rmtree(frontend / fr.EDITORIAL_PREFIX)
+        write_editorial(frontend, valid)
+        for rel in ("learning-editorial", "learning-editorial/v1", fr.EDITORIAL_INDEX, name):
+            with self.subTest(link=rel):
+                path = frontend / rel
+                target = path.rename(app / "original")
+                path.symlink_to(target)
+                refused()
+                path.unlink()
+                target.rename(path)
+        dist = build(app, config())
+        saved = (dist / "learning-editorial").rename(app / "outside")
+        (dist / "learning-editorial").symlink_to(saved)
+        refused()
+        self.assertEqual((saved / "v1/catalog.json").read_bytes(), valid[fr.EDITORIAL_INDEX])
+        with self.assertRaises(fr.ReleaseError):
+            self.make(app=app)
+
+    def test_invalid_editorial_rebuild_preserves_the_entire_previous_dist(self):
+        app = editorial_app("editorial-rebuild")
+        frontend = app / "frontend"
+        row, question = editorial_pair()
+        write_editorial(frontend, editorial_package([row], question))
+        dist = build(app, config())
+        (dist / "data/aws-library/summary.js").write_bytes(b"previous build")
+
+        def snapshot():
+            return {p.relative_to(dist): fr.sha256_hex(p.read_bytes()) for p in dist.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        for invalid in ({"learning-editorial/v1/raw.json": b"{}"},
+                        editorial_package([row], dict(question, explanation={"pt": "indevida"}))):
+            with self.subTest(paths=list(invalid)):
+                shutil.rmtree(frontend / fr.EDITORIAL_PREFIX)
+                write_editorial(frontend, invalid)
+                result = subprocess.run([sys.executable, "-B", str(app / "scripts/build_frontend.py")],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("editorial", result.stderr)
+                self.assertEqual(snapshot(), before)
+
+    def test_adaptive_archive_remains_readable_but_cannot_be_republished(self):
+        # Reproduz bytes do formato antigo, sem desabilitar a validação do caminho novo.
+        app = copy_app(WORK / "editorial-old")
+        dist = build(app, config())
+        row, question = editorial_pair()
+        legacy = editorial_package([row], dict(question, explanation={"pt": "Explicação", "en": "Explanation"}))
+        write_editorial(dist, legacy)
+        with self.assertRaisesRegex(fr.ReleaseError, "Ativo editorial"):
+            self.make(app=app)
+        builder = app / "scripts/build_frontend.py"
+        assets = fr.collect_assets(dist, "modern", fr.builder_files(builder))
+        core = fr.manifest_core("modern", MAIN_1, assets, fr.sha256_hex(builder.read_bytes()), self.api)
+        rid, digest = fr.release_id_for(core)
+        pointer = fr.make_pointer((dist / "index.html").read_bytes(), rid, assets)
+        manifest = dict(core, release_id=rid, content_digest=digest,
+                        pointer=dict(sha256=fr.sha256_hex(pointer), md5=fr.md5_hex(pointer), size=len(pointer)))
+        release = fr.write_release(WORK / "past", manifest, assets, pointer)
+        archived, read, _ = fr.load_release_dir(release)
+        self.assertEqual(archived, manifest)
+        self.assertEqual({path: read[path] for path in legacy}, legacy)
+        with self.assertRaisesRegex(fr.ReleaseError, "Ativo editorial"):
+            fr.validate_release(release, ORIGIN)
+        client = Mock()
+        with self.assertRaisesRegex(fr.ReleaseError, "Ativo editorial"):
+            fr.publish_release(client, "test", release, approve=Mock())
+        client.put_object.assert_not_called()
 
     def test_historical_modern_release_can_still_validate_its_original_pptx(self):
         # Revisão anterior à remoção: compatibilidade do formato, sem reeditar

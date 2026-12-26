@@ -22,7 +22,9 @@ async function archivedPreview() {
     const question = questions.get(identity(ref));
     const english = questionContent(question, "en");
     const options = question.options.map(({ id, text }) => ({ id, pt: text, en: english.options[id][0] }));
-    const data = JSON.stringify({ ...ref, stem: { pt: question.prompt, en: english.prompt }, options,
+    const { sourceExamId, bankVersion, questionId, editorialRevision, primaryRefs } = row;
+    const data = JSON.stringify({ sourceExamId, bankVersion, questionId, editorialRevision, primaryRefs,
+      stem: { pt: question.prompt, en: english.prompt }, options,
       multi: question.correct.length > 1 });
     const sha256 = createHash("sha256").update(data).digest("hex");
     assets.set(`/releases/${releaseId}/learning-editorial/v1/${sha256}.json`, data);
@@ -78,7 +80,8 @@ async function archivedSlot(page, record, index = 0) {
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (byte) => byte.toString(16).padStart(2, "0")).join("");
     if (!response.ok || digest !== sha256) return { error: "asset_unavailable" };
-    const question = JSON.parse(new TextDecoder().decode(bytes));
+    const wire = new TextDecoder().decode(bytes);
+    const question = JSON.parse(wire);
     if (!fields.every((field) => question[field] === ref[field])) return { error: "identity_mismatch" };
     const options = new Map(question.options.map((option) => [option.id, option]));
     if (options.size !== question.options.length || options.size !== ref.optionOrder.length ||
@@ -86,10 +89,25 @@ async function archivedSlot(page, record, index = 0) {
       return { error: "options_mismatch" };
     }
     return {
+      wire,
       question: { ...question, options: ref.optionOrder.map((id) => options.get(id)) },
       manifestHash: await adaptiveManifestHash({ ...data, slots: data.questionRefs }),
     };
   }, { data: record.data, index });
+}
+
+function assertPublicEditorial(wire) {
+  // Check the response before any UI projection, including nested options and both languages.
+  assert.doesNotMatch(wire, /"(?:correct|explanation|domain|gradingVersion|_gradingFingerprint|optionOrder)"\s*:/i);
+  assert.doesNotMatch(wire, /Explicação n[12] |Explanation n[12] /i);
+}
+
+function assertActiveExam(data) {
+  assert.equal(data.mode, "exam");
+  assert.equal(data.status, "active");
+  assert.equal(data.result, null);
+  assert.deepEqual(data.checks, {});
+  assert.doesNotMatch(JSON.stringify(data), /"(?:correct|explanation|_gradingFingerprint)"\s*:/i);
 }
 
 test("adaptive wire through the real browser API, Lambda and Moto preserves confirmed state", async (t) => {
@@ -113,12 +131,14 @@ test("adaptive wire through the real browser API, Lambda and Moto preserves conf
   assert.equal(ack.version, 1);
 
   const resumed = (await peer.request("read", id)).data.record;
+  assertActiveExam(resumed.data);
   assert.equal(resumed.version, ack.version);
   assert.equal(resumed.data.deadline, clock + 90 * 60_000);
   assert.ok(new Set(resumed.data.questionRefs.map(({ sourceExamId }) => sourceExamId)).size >= 2);
   assert.equal((await b.request("read", id)).status, 404);
   const asset = await archivedSlot(peer.page, resumed);
   assert.equal(asset.manifestHash, resumed.data.manifestHash);
+  assertPublicEditorial(asset.wire);
   assert.equal(asset.question.multi, profiles[0].correct.length > 1);
   assert.ok(asset.question.stem.pt && asset.question.stem.en);
   assert.deepEqual(asset.question.options.map(({ id }) => id), resumed.data.questionRefs[0].optionOrder);
@@ -190,7 +210,19 @@ test("rollback N+1 → N reads an unseen bilingual revision and closes it agains
   assert.deepEqual((await reader.request("mutate", start)).data, receipt);
   const resumed = (await reader.request("read", id)).data.record;
   assert.deepEqual(resumed, active);
+  assertActiveExam(resumed.data);
   assert.equal(resumed.data.questionRefs.length, 10);
+  const indexWire = await reader.page.evaluate(async (releaseId) => {
+    const response = await fetch(`/releases/${releaseId}/learning-editorial/v1/catalog.json`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Missing editorial index");
+    return response.text();
+  }, current);
+  assertPublicEditorial(indexWire);
+  const { catalogRevision } = resumed.data.selection;
+  const entries = registry.revisions[catalogRevision].questions.map(
+    ({ sourceExamId, bankId, bankVersion, questionId, editorialRevision, primaryRefs, available }) =>
+      ({ sourceExamId, bankId, bankVersion, questionId, editorialRevision, primaryRefs, available }));
+  assert.deepEqual(JSON.parse(indexWire), { catalogRevision, entries });
   const firstPath = "/releases/" + current + "/learning-editorial/v1/" +
     resumed.data.questionRefs[0].editorialAsset.sha256 + ".json";
   const original = releases.get(firstPath);
@@ -203,13 +235,20 @@ test("rollback N+1 → N reads an unseen bilingual revision and closes it agains
     assert.equal(ref.editorialAsset.releaseId, current);
     const path = "/learning-editorial/v1/" + ref.editorialAsset.sha256 + ".json";
     assert.equal(releases.has("/releases/" + previous + path), false);
-    const { question, manifestHash } = await archivedSlot(reader.page, resumed, index);
+    const { question, manifestHash, wire } = await archivedSlot(reader.page, resumed, index);
     assert.equal(manifestHash, resumed.data.manifestHash);
+    assertPublicEditorial(wire);
     assert.match(question.stem.pt, /^Enunciado n2 /);
     assert.match(question.stem.en, /^Question n2 /);
-    assert.ok(question.explanation.pt && question.explanation.en);
+    const key = `${ref.bankVersion} / ${entries[index].bankId} / ${ref.questionId}`;
+    assert.deepEqual(question.stem, { pt: `Enunciado ${key}`, en: `Question ${key}` });
+    assert.ok(!Object.hasOwn(question, "explanation"));
+    assert.deepEqual(question.primaryRefs, entries[index].primaryRefs);
     assert.deepEqual(question.options.map(({ id }) => id), start.data.optionOrder[index + 1]);
     assert.ok(question.options.every(({ pt, en }) => pt && en));
+    for (const option of question.options) {
+      assert.deepEqual(option, { id: option.id, pt: `Opção ${option.id}`, en: `Option ${option.id}` });
+    }
     assert.equal(question.multi, registry.revisions["catalog-n2"].questions[index].correct.length > 1);
     assert.ok(!Object.hasOwn(question, "correct"));
   }
