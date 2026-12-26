@@ -130,6 +130,43 @@ export function matchingFlashcards(cards, { mode, refs = [], category = "", doma
   });
 }
 
+// #120: usa o ranking da Jornada e a agenda da conta atual. O total conta a união por ID.
+export function flashcardsForTopics(analytics, { certificationId, cards, progress, agenda, syncStatus, now }) {
+  if (analytics.status !== "ready") return null;
+  const catalog = new Map();
+  for (const card of cards ?? []) {
+    if (card.certification !== certificationId) continue;
+    const previous = catalog.get(card.id);
+    if (!previous || card.version > previous.version) catalog.set(card.id, card);
+  }
+  const currentCards = [...catalog.values()];
+  // Um índice anterior não permite distinguir ausência de vínculo de falta de metadados.
+  if (!cards || currentCards.some(({ refs }) => !Array.isArray(refs))) return null;
+
+  const schedule = agenda ? agenda.progress : progress;
+  const agendaStatus = !schedule || (agenda?.loading && ["offline", "unavailable"].includes(syncStatus))
+    ? "unavailable" : agenda?.loading ? "loading" : "ready";
+  const currentSchedule = new Map();
+  for (const card of currentCards) {
+    const record = schedule?.get(card.id);
+    if (record?.version === card.version) currentSchedule.set(card.id, record);
+  }
+  const counts = (linked) => {
+    if (agendaStatus !== "ready") return { cards: linked.length, newCards: null, due: null };
+    const { newCards, due } = flashStateBreakdown(linked, currentSchedule, now, []).total;
+    return { cards: linked.length, newCards, due };
+  };
+  const union = new Set();
+  const topics = new Map();
+  for (const { key, rank } of analytics.topics) {
+    if (rank === null) continue;
+    const linked = matchingFlashcards(currentCards, { mode: "related", refs: [key] });
+    for (const card of linked) union.add(card);
+    topics.set(key, counts(linked));
+  }
+  return { topics, total: counts([...union]), agendaStatus };
+}
+
 export function flashStats(cards, progress, now) {
   const date = new Date(now);
   date.setHours(0, 0, 0, 0);

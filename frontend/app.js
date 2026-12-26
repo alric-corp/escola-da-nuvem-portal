@@ -915,6 +915,7 @@ function content(name) {
     const discovery = libraryDiscoveryRoute(route);
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
+      studyJourney.flashcardSummaryRecommendations,
     ) : undefined;
     return awsLibraryPage({
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
