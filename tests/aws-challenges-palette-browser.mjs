@@ -351,8 +351,26 @@ test("toque: com o ícone pressionado o arrasto não rola a página, e o toque l
   await page.addInitScript(() => {
     window.__moves = [];
     window.addEventListener("touchmove", (event) => window.__moves.push(event.defaultPrevented), { passive: true });
+    const trace = window.__paletteTouchTrace = [];
+    function remember(phase, event, afterClick = false) {
+      const button = event.composedPath().find((node) => node.tagName === "BUTTON");
+      const target = button?.dataset.challengeOption ?? button?.dataset.challengeSlot ?? null;
+      const entry = { phase, target, scrollY: Math.round(scrollY) };
+      if (afterClick) {
+        entry.selected = document.querySelector('[data-challenge-option][aria-pressed="true"]')?.dataset.challengeOption ?? null;
+        entry.photos = document.querySelector('[data-challenge-list="fotos"]')?.value ?? null;
+      }
+      trace.push(entry);
+      if (trace.length > 40) trace.shift();
+    }
+    // Registra o alvo antes das alterações do handler e a seleção produzida pelo mesmo clique ao borbulhar.
+    for (const type of ["touchend", "pointercancel", "click", "scrollend"]) {
+      window.addEventListener(type, (event) => remember(type, event), { passive: true, capture: true });
+    }
+    window.addEventListener("click", (event) => remember("click:estado", event, true), { passive: true });
   });
   await openChallenge(page, storage);
+  const workspace = await page.locator("[data-challenge-root]").elementHandle();
   // Fora do ícone, o toque continua livre para rolar: o bloqueio vale só para o arrasto.
   const text = page.locator('[data-challenge-drop="fotos"] .aws-challenge-slot-copy p').first();
   await text.scrollIntoViewIfNeeded();
@@ -363,18 +381,41 @@ test("toque: com o ícone pressionado o arrasto não rola a página, e o toque l
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const free = await page.evaluate(() => window.__moves);
   assert.ok(free.length > 0 && free.every((prevented) => !prevented), JSON.stringify(free));
-  await option(page, "standard").tap();
-  await target(page, "fotos").tap();
-  for (let round = 1; round <= 4; round++) {
-    await page.evaluate(() => { window.__moves = []; });
-    await drag(true, page, cdp, target(page, "fotos"), target(page, "projeto"));
-    assert.equal(await target(page, "fotos").getAttribute("data-filled"), null, `rodada ${round}`);
-    const moves = await page.evaluate(() => window.__moves);
-    assert.ok(moves.length > 0 && moves.every(Boolean), `rodada ${round}: ${JSON.stringify(moves)}`);
-    await target(page, "projeto").tap();
-    assert.equal(await target(page, "projeto").getAttribute("aria-pressed"), "true", `rodada ${round}: o toque depois do arrasto não selecionou`);
+  let phase = "selecionar a peça";
+  let round = 0;
+  try {
+    await option(page, "standard").tap();
+    phase = "posicionar em fotos";
     await target(page, "fotos").tap();
-    assert.match(await target(page, "fotos").textContent(), /S3 Standard/, `rodada ${round}`);
+    for (round = 1; round <= 4; round++) {
+      phase = "arrastar de fotos para projeto";
+      await page.evaluate(() => { window.__moves = []; });
+      await drag(true, page, cdp, target(page, "fotos"), target(page, "projeto"));
+      assert.equal(await target(page, "fotos").getAttribute("data-filled"), null, `rodada ${round}`);
+      const moves = await page.evaluate(() => window.__moves);
+      assert.ok(moves.length > 0 && moves.every(Boolean), `rodada ${round}: ${JSON.stringify(moves)}`);
+      phase = "tocar em projeto depois do arrasto";
+      await target(page, "projeto").tap();
+      assert.equal(await target(page, "projeto").getAttribute("aria-pressed"), "true", `rodada ${round}: o toque depois do arrasto não selecionou`);
+      phase = "tocar em fotos depois de selecionar projeto";
+      await target(page, "fotos").tap();
+      assert.match(await target(page, "fotos").textContent(), /S3 Standard/, `rodada ${round}`);
+    }
+  } catch (error) {
+    const state = await page.evaluate((root) => {
+      const photo = document.querySelector('[data-challenge-slot="fotos"]');
+      return {
+        sameWorkspace: root.isConnected,
+        selected: document.querySelector("[data-challenge-option][aria-pressed=true]")?.dataset.challengeOption ?? null,
+        placement: document.querySelector('[data-challenge-list="fotos"]')?.value ?? null,
+        filled: photo?.hasAttribute("data-filled") ?? false,
+        icon: Boolean(photo?.querySelector(".aws-icon-tile")),
+        notice: document.querySelector("[data-challenge-live]")?.textContent.trim() ?? null,
+        trace: window.__paletteTouchTrace,
+      };
+    }, workspace).catch(() => null);
+    t.diagnostic(JSON.stringify({ phase, round, state }));
+    throw error;
   }
 });
 

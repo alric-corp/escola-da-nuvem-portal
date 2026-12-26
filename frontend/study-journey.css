@@ -12,6 +12,19 @@
 }
 .onboarding { overflow-wrap: anywhere; }
 
+/* #230: primeiro acesso com tela estreita para o tamanho do texto (320 e 390 px a 150% ou 200%). O título desce ao
+   degrau das capas, sem nunca ficar maior que o normal, e a ação principal vem antes da frase de apoio: sem isso, o nome
+   da conta empurra «Começar minha preparação» para trás da barra inferior já na abertura. A ordem do foco não muda,
+   porque a frase não recebe foco. O nome vem do e-mail e pode ser longo: a saudação para em duas linhas, e o e-mail inteiro
+   continua à vista logo acima. */
+@media (max-width: 17rem) {
+  .page-heading:has(.study-onboarding-actions) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+  .page-heading:has(.study-onboarding-actions) > div:first-child { display: contents; }
+  .page-heading:has(.study-onboarding-actions) h1 { font-size: min(var(--type-h1), max(var(--type-h2), 12.5vw)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .page-heading .study-onboarding-actions { order: 1; }
+  .page-heading:has(.study-onboarding-actions) p { order: 2; margin-block-start: var(--space-3); }
+}
+
 .study-journey {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

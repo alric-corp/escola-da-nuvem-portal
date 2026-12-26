@@ -1,4 +1,4 @@
-import { defaultPracticeExamId, practiceExamById, practiceExams, practiceLevels } from "./practice-content.js";
+import { defaultPracticeExamId, practiceCertificationById, practiceExamById, practiceExams, practiceLevels } from "./practice-content.js";
 import { questionById, sameAnswers } from "./practice.js";
 
 const types = {
@@ -18,13 +18,25 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
     bank, new Map(Object.entries(rows).map(([id, [primary, supplementary]]) => [Number(id), { primary, supplementary }])),
   ]));
   const practiceByContent = new Map();
+  const domainsByContent = new Map();
   for (const exam of exams.filter(({ available }) => available)) {
     const refs = new Map();
     const bank = associations.get(exam.bankId);
-    for (const { id } of exam.questions) {
+    const domainMetaById = new Map((practiceCertificationById(exam.certificationId)?.domains || []).map((domain) => [String(domain.id), domain]));
+    for (const { id, domain } of exam.questions) {
       const row = bank?.get(id);
       if (!row) continue;
-      for (const key of [...row.primary, ...row.supplementary]) refs.set(key, (refs.get(key) || 0) + 1);
+      const domainMeta = domain !== undefined && domainMetaById.get(String(domain));
+      for (const key of [...row.primary, ...row.supplementary]) {
+        refs.set(key, (refs.get(key) || 0) + 1);
+        if (domainMeta) {
+          if (!domainsByContent.has(key)) domainsByContent.set(key, new Map());
+          const byDomain = domainsByContent.get(key);
+          const current = byDomain.get(domainMeta.id) || { ...domainMeta, certificationId: exam.certificationId, count: 0 };
+          current.count += 1;
+          byDomain.set(domainMeta.id, current);
+        }
+      }
     }
     for (const [key, count] of refs) {
       if (!practiceByContent.has(key)) practiceByContent.set(key, []);
@@ -33,6 +45,10 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
   }
   for (const list of practiceByContent.values()) list.sort((a, b) =>
     b.count - a.count || a.level.order - b.level.order || stableOrder(a.exam.id, b.exam.id));
+  const orderedDomains = new Map([...domainsByContent].map(([key, byDomain]) => [
+    key,
+    [...byDomain.values()].sort((a, b) => b.count - a.count || stableOrder(String(a.id), String(b.id))),
+  ]));
 
   function questionReferences(examId, id) {
     const row = associations.get(existingVersion(examId))?.get(id);
@@ -118,5 +134,6 @@ export function createLearningIndex({ content, questions }, exams = practiceExam
   }
 
   return { recommendations, reviewPlan, questionReferences, primaryReferences, missedQuestions,
-    relatedExams: (key) => practiceByContent.get(key) || [] };
+    relatedExams: (key) => practiceByContent.get(key) || [],
+    relatedDomains: (key) => orderedDomains.get(key) || [] };
 }

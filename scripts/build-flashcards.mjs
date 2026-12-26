@@ -103,7 +103,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "deck.json"), JSON.stringify(body) + "\n");
     writeFileSync(join(directory, "references.json"), JSON.stringify(references) + "\n");
-    const schedule = body.cards.map(({ id, version, certification, domain }) => ({ id, version, certification, domain }));
+    const schedule = body.cards.map(({ id, version, certification, domain, refs }) => ({ id, version, certification, domain, refs }));
     writeFileSync(join(directory, "schedule.json"), JSON.stringify(schedule) + "\n");
   }
 }

@@ -442,6 +442,9 @@ export default [
         scenario: { situation: "Uma empresa guarda registros por anos e pede os dados dias antes de uma auditoria.", reason: "Há tempo para recuperar uma cópia temporária com Bulk, a opção de menor custo de recuperação nesta classe." },
       },
     ],
+    // #189 (fatia 7): a prática das classes do S3 já existe na ficha do fundamento ("Qual classe você usaria?", #181). O
+    // Comparador leva a ela, em vez de repetir as situações.
+    practiceAt: "classes-do-s3",
     analogy: {
       comparison: "Numa biblioteca, o livro de uso diário fica na estante. Uma obra rara também pode ficar à mão ou exigir um pedido ao depósito. O que muda é quanto o leitor pode esperar.",
       limit: "No S3, a duração mínima afeta a conta. Você pode excluir o objeto antes e pagar pelos dias restantes. Uma regra de retenção é uma exigência à parte.",

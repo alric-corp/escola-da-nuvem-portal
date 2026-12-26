@@ -137,14 +137,14 @@ export const section = (id, title, contents) =>
 export { architectureFlow };
 
 // `dimensions` marca cada linha com o índice da dimensão, para a consulta por dimensão do Comparador.
-export function comparisonTable({ caption, headers, rows, headerIcons = [], rowIcons = [], dimensions = false }) {
+export function comparisonTable({ caption, headers, rows, headerIcons = [], rowIcons = [], dimensions = false, renderText = e, rowNotes = [] }) {
   return `<table class="aws-library-comparison-table" role="table">
-    <caption>${e(caption)}</caption>
+    <caption>${renderText(caption)}</caption>
     <thead role="rowgroup"><tr role="row">${headers.map((header, index) =>
-      `<th scope="col" role="columnheader">${headerIcons[index] || ""}<span>${e(header)}</span></th>`).join("")}</tr></thead>
+      `<th scope="col" role="columnheader">${headerIcons[index] || ""}<span>${renderText(header)}</span></th>`).join("")}</tr></thead>
     <tbody role="rowgroup">${rows.map(([label, ...values], row) => `<tr role="row"${dimensions ? ` data-dimension="${row}"` : ""}>
-      <th scope="row" role="rowheader">${rowIcons[row] || ""}<span>${e(label)}</span></th>
-      ${values.map((value, index) => `<td role="cell"><span class="aws-library-table-mobile-label" aria-hidden="true">${e(headers[index + 1])}</span>${e(value)}</td>`).join("")}
+      <th scope="row" role="rowheader">${rowIcons[row] || ""}<span>${renderText(label)}</span></th>
+      ${values.map((value, index) => `<td role="cell"><span class="aws-library-table-mobile-label" aria-hidden="true">${renderText(headers[index + 1])}</span>${renderText(value)}${index === values.length - 1 ? rowNotes[row] || "" : ""}</td>`).join("")}
     </tr>`).join("")}</tbody>
   </table>`;
 }
@@ -275,7 +275,8 @@ function detailPage(certification, service, study, comparator, visuals, startPat
           ${section("example", "Exemplo concreto", paragraph(service.concreteExample))}
           ${section("architecture", "Arquitetura e fluxo", `
             <div data-aws-diagram-service="${e(service.slug)}">${visuals?.serviceDiagram(service.slug) || ""}</div>
-            ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}`)}
+            ${layeredBlock(ref, "example", architecture(service.architectureExample, exampleFlowVisuals[service.slug]))}
+            ${service.slug === "vpc" ? libraryRouteLink(`${certification.id}/fundamentos/vpc-e-rotas`, "Ver a entrada pelo balanceador em duas zonas e comparar rotas") : ""}`)}
           ${renderInteractiveSection(ref)}
           ${section("analogy", "Analogia", paragraph(service.analogy))}
           ${section("further", "Aprofundar", `<div class="aws-service-disclosures">${pitfalls}${relatedContent}
