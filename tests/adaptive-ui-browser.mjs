@@ -34,8 +34,13 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function open(t, scenario, { width = 1440, height = 1000, scheme = "light", zoom = 1, touch = false, query = "" } = {}) {
-  const context = await browser.newContext({ locale: "pt-BR", colorScheme: scheme, viewport: { width, height }, hasTouch: touch });
+async function open(t, scenario, {
+  width = 1440, height = 1000, scheme = "light", zoom = 1, touch = false, query = "",
+  pageOrigin = origin, adaptiveLearning,
+} = {}) {
+  const context = await browser.newContext({
+    locale: "pt-BR", colorScheme: scheme, viewport: { width, height }, hasTouch: touch, serviceWorkers: "block",
+  });
   const page = await context.newPage();
   const errors = [], outside = [], requested = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -56,19 +61,28 @@ async function open(t, scenario, { width = 1440, height = 1000, scheme = "light"
   });
   await context.route("**/*", async (intercept) => {
     const target = new URL(intercept.request().url());
-    if (target.origin !== origin) { outside.push(target.href); return intercept.abort(); }
-    requested.push(target.pathname);
-    if (target.pathname === prefix + "config.json") return intercept.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (target.origin !== pageOrigin) { outside.push(target.href); return intercept.abort(); }
+    requested.push(target.pathname + target.search);
+    if (target.pathname === prefix + "config.json") {
+      return intercept.fulfill({ json: { apiUrl: pageOrigin + "/api", adaptiveLearning } });
+    }
     if (target.pathname === "/api/me") return intercept.fulfill({ json: learner });
     if (target.pathname === "/api/cohorts") return intercept.fulfill({ json: { cohorts: [] } });
+    if (pageOrigin !== origin) {
+      // O navegador mantém a origem sintética; só o servidor local fornece os arquivos.
+      const response = await intercept.fetch({ url: origin + target.pathname + target.search, maxRedirects: 0 });
+      return intercept.fulfill({ response });
+    }
     return intercept.continue();
   });
-  const url = `${origin}${prefix}?jornada=clf-c02${scenario ? `&adaptiveFixture=${scenario}` : ""}${query}`;
+  const url = `${pageOrigin}${prefix}?jornada=clf-c02${scenario ? `&adaptiveFixture=${scenario}` : ""}${query}`;
   await page.goto(url);
   return { page, requested, url };
 }
 
 const panel = (page) => page.locator(".adaptive-v2");
+const adaptiveRequests = (requested) => requested.filter((url) =>
+  /\/adaptive-|\/learning-editorial\/|[?&]kind=adaptive-attempt(?:&|$)/.test(url));
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const targets = (page) => page.evaluate(() => [...document.querySelectorAll(".adaptive-v2 :is(button, select, a.text-link, .adaptive-v2-choice)")]
   .filter((node) => node.getClientRects().length).map((node) => ({ name: node.textContent.trim().slice(0, 30), h: node.getBoundingClientRect().height }))
@@ -88,10 +102,23 @@ test("sem fixture a Jornada não mostra o treino personalizado nem carrega seus 
   assert.ok(!requested.some((url) => url.includes("adaptive-")));
 });
 
+test("#106 P3-1 · origem fora de loopback ignora a fixture com opt-in fechado", async (t) => {
+  const pageOrigin = "https://portal.example.test";
+  const { page, requested, url } = await open(t, "S01", { pageOrigin, adaptiveLearning: false });
+  assert.equal(page.url(), url);
+  await page.getByRole("heading", { name: "Progresso de estudos", level: 2 }).waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual({
+    nodes: await page.locator("[data-adaptive-slot], .adaptive-v2").count(),
+    requests: adaptiveRequests(requested),
+  }, { nodes: 0, requests: [] });
+});
+
 test("entrada compacta na Jornada, sem novo menu, e fluxo de prévia, início explícito, resposta e retomada", async (t) => {
-  const { page, url } = await open(t, "S01");
+  const { page, requested, url } = await open(t, "S01", { adaptiveLearning: false });
   const section = panel(page);
   await section.getByRole("heading", { name: "Treino personalizado", level: 2 }).waitFor();
+  assert.ok(adaptiveRequests(requested).includes(prefix + "adaptive-learning-v2.js"));
   const menu = await page.getByRole("navigation", { name: "Menu principal" }).innerText();
   assert.doesNotMatch(menu, /Treino personalizado/);
   assert.equal(await section.locator("form").count(), 0);

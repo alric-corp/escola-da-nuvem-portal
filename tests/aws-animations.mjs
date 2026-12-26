@@ -629,6 +629,145 @@ test("Experiência 05 (NAT Gateway): destaca rotas, traduz IP privado para Elast
   assert.deepEqual(pointAlongPolyline([[0, 0], [100, 0], [100, 100]], 0.5), { x: 100, y: 0 });
 });
 
+// Lê o que o aluno vê: contador da etapa, nome do diagrama e os três textos do painel.
+function readStep(snapshot) {
+  const html = renderWorkbenchShell(snapshot);
+  const plain = (text) => text.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const panel = html.match(/<section class="aws-anim-step-panel"[\s\S]*?<\/section>/)[0];
+  const [happening, observation, result] = [...panel.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) => plain(match[1]));
+  return {
+    title: plain(html.match(/<span class="aws-anim-step-counter">([\s\S]*?)<\/span>/)[1]),
+    diagram: html.match(/<svg class="aws-anim-svg"[^>]*aria-label="([^"]*)"/)[1],
+    happening,
+    observation,
+    result,
+  };
+}
+
+function runScenario(model, actions) {
+  const machine = createAnimationMachine(model);
+  for (const action of actions) {
+    if (typeof action === "number") machine.goToStep(action);
+    else assert.equal(machine.dispatch(action).validationError, null, `${model.id}: ${action}`);
+  }
+  return machine.getSnapshot();
+}
+
+test("H1 (#186): com o NAT Gateway ativo, título e painel apontam a rota que falta em cada evento bloqueado", () => {
+  const missing = {
+    privada: { title: /Falta a rota até o NAT Gateway/, table: /rotas da sub-rede privada/, node: "ec2-nat" },
+    publica: { title: /Falta a rota até o Internet Gateway/, table: /rotas da sub-rede pública/, node: "nat-igw" },
+  };
+  const scenarios = [
+    ["privada", [1, "toggle-private-route"]],
+    ["privada", [1, "toggle-private-route", "send-outbound"]],
+    ["privada", [1, "toggle-private-route", "observe-response"]],
+    ["privada", [0, "toggle-nat"]],
+    ["privada", [1, "send-outbound", "toggle-private-route", "send-outbound"]],
+    ["privada", [1, "toggle-private-route", "toggle-public-route", "send-outbound"]],
+    ["publica", [1, "toggle-public-route"]],
+    ["publica", [1, "toggle-public-route", "send-outbound"]],
+    ["publica", [1, "toggle-public-route", "observe-response"]],
+    ["publica", [1, "simulate-unsolicited", "toggle-public-route"]],
+  ];
+  for (const [route, actions] of scenarios) {
+    const label = actions.join(" > ");
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    const { title, table, node } = missing[route];
+    assert.equal(snapshot.visual.nodes.nat.statusLabel, "EIP 198.51.100.42", `${label}: o diagrama mostra o NAT ativo`);
+    assert.equal(snapshot.visual.packets.find(({ kind }) => kind === "blocked").edgeId, node, label);
+    const read = readStep(snapshot);
+    assert.doesNotMatch(Object.values(read).join("\n"), /(?:sem|não há|nem)(?: Public)? NAT Gateway|sem NAT/i, `${label}: nenhum texto nega o NAT`);
+    assert.match(read.title, title, label);
+    assert.match(read.diagram, title, label);
+    assert.match(read.happening, table, label);
+    assert.match(read.observation, table, label);
+    assert.match(read.observation, /0\.0\.0\.0\/0 está ausente/, label);
+    assert.match(read.result, /aponta 0\.0\.0\.0\/0 para/, label);
+  }
+});
+
+test("H1 (#186): sem NAT Gateway, os textos de ausência continuam, e as outras etapas não mudam de título", () => {
+  const steps = vpcNatGatewayAnimation.steps;
+  for (const actions of [[0], [1, "toggle-nat"], [1, "toggle-nat", "send-outbound"], [1, "toggle-private-route", 0]]) {
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    assert.equal(snapshot.visual.nodes.nat.statusLabel, "Não configurado");
+    assert.deepEqual(readStep(snapshot), {
+      title: "Etapa 1 de 7 · Sem NAT Gateway (saída indisponível)",
+      diagram: `${vpcNatGatewayAnimation.title} — Etapa 1: Sem NAT Gateway (saída indisponível)`,
+      happening: steps[0].happening,
+      observation: steps[0].guidedObservation,
+      result: steps[0].resultExplanation,
+    }, actions.join(" > "));
+  }
+  // A entrada não solicitada também ocorre com a rota privada ausente, mas a lição é outra.
+  for (const actions of [...steps.keys()].map((index) => [index]).concat([[0, "toggle-nat", "simulate-unsolicited"]])) {
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    const { title, happening } = readStep(snapshot);
+    assert.equal(title, `Etapa ${snapshot.stepIndex + 1} de 7 · ${snapshot.step.title}`);
+    assert.equal(happening, snapshot.step.happening);
+  }
+});
+
+test("H1 (#186): no desenho do NAT, o rótulo de cada rota segue a tabela de rotas nas 8 combinações", () => {
+  const toggles = ["toggle-nat", "toggle-private-route", "toggle-public-route"];
+  for (let mask = 0; mask < 8; mask++) {
+    const actions = [1, ...toggles.filter((_, bit) => mask & (1 << bit)), "send-outbound"];
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    const html = renderWorkbenchShell(snapshot);
+    const drawn = (id) => html.match(new RegExp(`data-edge-id="${id}"[\\s\\S]*?<text[^>]*>([^<]*)</text>`))[1];
+    const [publicTable, privateTable] = snapshot.visual.routeTables;
+    for (const [id, table, target] of [["ec2-nat", privateTable, "NAT"], ["nat-igw", publicTable, "IGW"]]) {
+      const absent = table.routes.find(({ destination }) => destination === "0.0.0.0/0").target === "ausente";
+      assert.equal(drawn(id), `${absent ? "Sem rota" : "Rota"} 0.0.0.0/0 → ${target}`, `${actions.join(" > ")}: ${id}`);
+    }
+  }
+});
+
+test("H1 (#186): stepTitleOverride vale no contador, no nome do diagrama e no anúncio, sem mudar a pílula da etapa", () => {
+  const model = {
+    ...vpcNatGatewayAnimation,
+    deriveVisualState: (state) => ({ ...vpcNatGatewayAnimation.deriveVisualState(state), stepTitleOverride: "Título do <estado>" }),
+  };
+  const snapshot = createAnimationMachine(model).goToStep(1);
+  const html = renderWorkbenchShell(snapshot);
+  assert.match(html, /Etapa 2 de 7 · <strong>Título do &lt;estado&gt;<\/strong>/);
+  assert.match(html, /<svg class="aws-anim-svg"[^>]*aria-label="[^"]*Etapa 2: Título do &lt;estado&gt;"/);
+  assert.match(snapshot.announcement, /^Etapa 2 de 7: Título do <estado>\. /);
+  assert.match(html, /<span class="aws-anim-step-name">Configuração<\/span>/);
+});
+
+test("P3-1 (#186): a observação do Internet Gateway aponta a causa do bloqueio nas 16 combinações", () => {
+  const toggles = { igwAttached: "toggle-igw", routeConfigured: "toggle-route", publicIpAssigned: "toggle-public-ip", httpsAllowed: "toggle-https" };
+  const keys = Object.keys(toggles);
+  const blockers = [
+    ["igwAttached", /bloqueio logo na borda da VPC/],
+    ["routeConfigured", /sub-rede continua sem rota 0\.0\.0\.0\/0/],
+    ["publicIpAssigned", /instância, que só tem IP privado/],
+    ["httpsAllowed", /parar no Security Group/],
+  ];
+  const wrong = [];
+  for (let mask = 0; mask < 16; mask++) {
+    const wanted = Object.fromEntries(keys.map((key, bit) => [key, Boolean(mask & (1 << bit))]));
+    const snapshot = runScenario(vpcInternetGatewayAnimation, [...keys.filter((key) => wanted[key]).map((key) => toggles[key]), "test-connectivity"]);
+    for (const key of keys) assert.equal(snapshot.params[key], wanted[key], key);
+    const { happening, observation } = readStep(snapshot);
+    const cause = blockers.find(([key]) => !wanted[key])?.[0];
+    const pointed = blockers.filter(([, text]) => text.test(observation)).map(([key]) => key);
+    // Sem IGW, a tabela ainda pode mostrar a rota 0.0.0.0/0: o texto não pode negar essa rota.
+    const deniesRoute = /apenas o destino local/.test(observation) || /nem rota externa/.test(happening);
+    if (String(pointed) !== String(cause ?? "") || (wanted.routeConfigured && deniesRoute)) {
+      wrong.push(`${keys.filter((key) => wanted[key]).join("+") || "nada configurado"} · falta ${cause}: ${observation}`);
+    }
+    if (!wanted.igwAttached && !wanted.routeConfigured) assert.ok(deniesRoute, "sem IGW nem rota, o texto original continua");
+  }
+  assert.deepEqual(wrong, []);
+  // Na etapa guiada do endereçamento, a comparação de IPs continua junto da causa do bloqueio.
+  const guided = readStep(runScenario(vpcInternetGatewayAnimation, [3]));
+  assert.match(guided.observation, /parar no Security Group.*compare no inspetor.*IP privado.*IP público/);
+  assert.equal(guided.title, "Etapa 4 de 6 · Associar IPv4 público ou Elastic IP à instância");
+});
+
 test("P2-199-1 (#186 V1.1): resultado inclui acesso direto ao diagrama ou equivalente estático e preserva introdução após o corpo", () => {
   for (const model of ALL_MODELS) {
     const machine = createAnimationMachine(model);
@@ -671,4 +810,129 @@ test("P2-199-1 (#186 V1.1): resultado inclui acesso direto ao diagrama ou equiva
       `${model.id}: descrição não deve repetir nem embutir o título dentro do parágrafo`,
     );
   }
+});
+
+// H2 (#186): lê o HTML como texto. Os endereços ficam em <code>, sem quebrar a frase.
+function markupText(html) {
+  const entities = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#039;": "'" };
+  return html.replace(/<\/?code[^>]*>/g, "").replace(/<[^>]+>/g, "\n")
+    .replace(/&(?:amp|lt|gt|quot|#0?39);/g, (entity) => entities[entity]).replace(/[ \t]*\n\s*/g, "\n");
+}
+
+const pathTexts = (model, snapshot) => [
+  ...model.staticAlternative.rows.flatMap(([, , action, outcome]) => [action, outcome]),
+  ...snapshot.sequence.steps.flatMap((step) => (step === snapshot.step ? [] : [step.happening, step.resultExplanation])),
+];
+
+test("H2 (#186): explicação e percurso só entram no equivalente estático depois da tentativa, nas duas previsões", async () => {
+  const { renderWorkbenchBodyMarkup } = await import("../frontend/aws-animations-renderer.js");
+  for (const model of ALL_MODELS) {
+    const { prediction } = model;
+    const machine = createAnimationMachine(model, { viewMode: "static" });
+    const start = machine.getSnapshot();
+    const hidden = (text, snapshot, rounds, label) => {
+      for (const round of rounds) {
+        assert.ok(!text.includes(round.explanation), `${label}: explicação antes do teste`);
+        assert.ok(!text.includes(round.options[round.correct]), `${label}: resposta antes do teste`);
+      }
+      for (const entry of pathTexts(model, snapshot)) assert.ok(!text.includes(entry), `${label}: “${entry}”`);
+    };
+    const play = (round) => {
+      if (round.stepId) machine.goToStep(start.sequence.steps.findIndex((step) => step.id === round.stepId));
+      for (const id of round.events) machine.dispatch(id);
+      return machine.getSnapshot();
+    };
+
+    for (const [round, before] of [[prediction, start], [prediction.variation, null]]) {
+      const snapshot = before || machine.getSnapshot();
+      const pending = markupText(renderWorkbenchBodyMarkup(snapshot, { predictionPhase: "pending" }));
+      hidden(pending, snapshot, [round, prediction.variation], `${model.id}, pergunta pendente`);
+      assert.ok(!pending.includes(model.staticAlternative.summary), `${model.id}: o resumo pode conter a resposta`);
+      assert.ok(!pending.includes(snapshot.step.resultExplanation), `${model.id}: o porquê espera o teste`);
+      assert.match(pending, /etapas em texto aparecem depois que você testar ou pular a previsão/);
+
+      const tested = play(round);
+      if (round !== prediction) continue;
+      const html = renderWorkbenchBodyMarkup(tested, { predictionPhase: "tested" });
+      const [path] = html.match(/<details[^>]*aws-anim-static-path[\s\S]*<\/details>/) || [];
+      assert.ok(path && !/^<details[^>]*\sopen/.test(path), `${model.id}: percurso recolhido enquanto houver “E se…?”`);
+      assert.match(path, /<summary>[^<]*Contém a resposta do “E se…\?”<\/summary>/);
+      const visible = markupText(html.replace(path, ""));
+      hidden(visible, tested, [prediction.variation], `${model.id}, resultado com “E se…?” disponível`);
+      assert.ok(visible.includes(model.staticAlternative.summary));
+    }
+
+    const free = renderWorkbenchBodyMarkup(machine.getSnapshot());
+    assert.doesNotMatch(free, /<details/);
+    assert.match(free, /<h4[^>]*>Percurso guiado completo, nas condições iniciais<\/h4>/);
+    for (const entry of pathTexts(model, machine.getSnapshot())) assert.ok(markupText(free).includes(entry), entry);
+  }
+});
+
+test("H2 (#186): em todas as etapas e eventos, o equivalente estático usa o estado do modo interativo", async () => {
+  const { renderWorkbenchBodyMarkup } = await import("../frontend/aws-animations-renderer.js");
+  const blocks = {
+    etapa: /Etapa \d+ de \d+ · <strong>[^<]*<\/strong>/,
+    componentes: /<ul class="aws-anim-state-list" aria-label="Resumo textual dos componentes nesta etapa">[\s\S]*?<\/ul>/,
+    painel: /<section class="aws-anim-step-panel"[\s\S]*?<\/section>/,
+    resultado: /<div class="aws-anim-outcome"[\s\S]*?<\/div>/,
+    medidores: /<div class="aws-anim-widgets">[\s\S]*<\/section>/,
+  };
+  const compare = (machine, label) => {
+    const live = renderWorkbenchBodyMarkup(machine.setViewMode("interactive"));
+    const text = renderWorkbenchBodyMarkup(machine.setViewMode("static"));
+    const visible = live.split('<section class="aws-anim-step-panel"')[0];
+    for (const [name, pattern] of Object.entries(blocks)) {
+      const [expected] = (name === "medidores" ? visible : live).match(pattern) || [];
+      if (expected) assert.ok(text.includes(expected), `${label}: ${name}`);
+      else assert.ok(["resultado", "medidores"].includes(name), `${label}: ${name} ausente no interativo`);
+    }
+  };
+  for (const model of ALL_MODELS) {
+    for (const { id } of model.sequences || [{ id: "main" }]) {
+      const machine = createAnimationMachine(model, { sequenceId: id });
+      const { stepCount, sequence } = machine.getSnapshot();
+      for (let step = 0; step < stepCount; step++) {
+        machine.goToStep(step);
+        compare(machine, `${model.id}/${id}, etapa ${step + 1}`);
+        for (const event of sequence.events) {
+          machine.goToStep(step);
+          if (!machine.dispatch(event.id).validationError) compare(machine, `${model.id}/${id}, etapa ${step + 1}, ${event.id}`);
+        }
+      }
+    }
+  }
+});
+
+test("H2 (#186): o texto diz por onde passa o tráfego e o que está bloqueado, como no desenho", async () => {
+  const { renderWorkbenchBodyMarkup } = await import("../frontend/aws-animations-renderer.js");
+  const connections = (model, setup) => {
+    const machine = createAnimationMachine(model, { viewMode: "static" });
+    setup(machine);
+    const html = renderWorkbenchBodyMarkup(machine.getSnapshot());
+    const [list] = html.match(/<ul[^>]*Resumo textual das conexões nesta etapa[\s\S]*?<\/ul>/) || [html];
+    return markupText(list).trim().split("\n");
+  };
+  const alb = "Application Load Balancer";
+  const http = "Tráfego de aplicação (HTTP/HTTPS)";
+  assert.deepEqual(connections(elasticLoadBalancingAnimation, (m) => m.dispatch("fail-target")), [
+    `Usuários → ${alb}`, `${http} · HTTPS`,
+    `${alb} → Instância EC2 A e Instância EC2 C`, `${http} · HTTP`,
+    `${alb} → Instância EC2 B`, "Verificação de saúde / métrica · Sem tráfego · Health check",
+  ]);
+  assert.deepEqual(connections(ec2AutoScalingAnimation, (m) => { m.dispatch("max-dec"); m.dispatch("simulate-spike"); }), [
+    `Usuários → ${alb}`, `${http} · HTTPS`, `${alb} → EC2 1, EC2 2 e EC2 3`, http,
+  ]);
+  assert.deepEqual(connections(route53DnsFailoverAnimation, (m) => { m.setSequence("dns-failover"); m.dispatch("fail-primary"); }).slice(-6), [
+    "Amazon Route 53 → Destino Secundário", "Verificação de saúde / métrica · Health check",
+    "Novas consultas → Destino Secundário", `${http} · HTTPS direto → Secundário`,
+    "Cliente com cache → Destino Primário", "✕ Bloqueada · Cache antigo → Falha",
+  ]);
+  assert.deepEqual(connections(vpcInternetGatewayAnimation, (m) => m.goToStep(3)), [
+    "Internet → Internet Gateway", `${http} · HTTPS`, "Internet Gateway → Instância EC2", "✕ Bloqueada · SG bloqueia 443",
+  ]);
+  assert.deepEqual(connections(vpcNatGatewayAnimation, (m) => { m.goToStep(1); m.dispatch("toggle-private-route"); m.dispatch("send-outbound"); }), [
+    "Instância EC2 privada → Public NAT Gateway", "✕ Bloqueada · Sem saída IPv4",
+  ]);
+  assert.ok(connections(vpcNatGatewayAnimation, (m) => m.goToStep(1)).includes("Nenhum tráfego nesta etapa."));
 });
