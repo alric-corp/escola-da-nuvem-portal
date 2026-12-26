@@ -561,7 +561,10 @@ function refreshPracticeSettings(reviewBank) {
   const ui = practiceHandlers.view();
   const page = $(".practice-page");
   if (ui?.screen === "setup") return updatePracticeSetup(page, ui);
-  if (ui?.screen === "quick") return updateQuickPractice(page, ui.route.certification, practiceHandlers.modeModel());
+  if (ui?.screen === "quick") {
+    const model = practiceHandlers.modeModel();
+    return !!model && !model.quickGuard && updateQuickPractice(page, ui.route.certification, model);
+  }
   if (ui?.screen === "review" && reviewBank) return updateReviewLimit(page, practiceHandlers.modeModel(), reviewBank);
   return false;
 }

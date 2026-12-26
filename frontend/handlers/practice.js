@@ -379,9 +379,8 @@ export function completedPracticeAttempts(certification) {
   return [...studyPracticeModels(certification).values()].flatMap(({ history }) => history);
 }
 
-function practiceModeHistory(certification) {
+function practiceModeHistory(certification, models) {
   const sync = accountSync();
-  const models = studyPracticeModels(certification);
   const active = [...models.values()].flatMap(({ activeAttempts, current }) =>
     activeAttempts ?? (current && !current.completedAt ? [current] : []))
     .sort((a, b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id));
@@ -416,7 +415,7 @@ function reviewedAttempt(ui) {
   return null;
 }
 
-export function practiceGuidance(certification, sync = accountSync()) {
+export function practiceGuidance(certification, sync = accountSync(), models) {
   if (sync) {
     if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
       command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
@@ -424,7 +423,7 @@ export function practiceGuidance(certification, sync = accountSync()) {
     try { localStorage.getItem(bindingKey(state.me)); }
     catch { return "history"; }
   }
-  return hasActiveChallengeExam(studyPracticeModels(certification), sync?.now() ?? Date.now()) ? "exam" : "ready";
+  return hasActiveChallengeExam(models ?? studyPracticeModels(certification), sync?.now() ?? Date.now()) ? "exam" : "ready";
 }
 
 const reviewGuidance = (ui) => practiceGuidance(ui.route.certification.id, ui.sync);
@@ -452,12 +451,22 @@ export function modeModel() {
   const terminal = reviewedAttempt(ui);
   if (terminal?.completedAt) return { errorReview: reviewModel(ui, terminal) };
   if (screen !== "setup" && !modeScreens.includes(screen)) return null;
-  const history = practiceModeHistory(route.certification.id);
+  const models = studyPracticeModels(route.certification.id);
+  const history = practiceModeHistory(route.certification.id, models);
   // O guia só precisa saber se há tentativa em andamento (guarda de avaliação ativa).
   if (screen === "setup" || screen === "guide") return { history };
   const exams = practiceExamsFor(route.certification.id);
   ui.modeHistoryStatus = ui.sync?.status();
   if (screen === "quick") {
+    if (route.quickDomainId) {
+      const now = ui.sync?.now() ?? Date.now();
+      const guidance = practiceGuidance(route.certification.id, ui.sync, models);
+      const activeExam = guidance === "exam" && history.active.find(({ mode, deadline }) =>
+        mode === "exam" && (deadline == null || deadline > now));
+      ui.quickGuidance = guidance;
+      ui.quickExamDeadline = activeExam?.deadline;
+      if (guidance !== "ready") return { history, quickGuard: { guidance, activeExam } };
+    }
     const banks = trainingBanks(exams, settings, history.attempts, history.busy);
     const bank = pickTrainingBank(banks, settings.bank);
     const key = bank && JSON.stringify([bank.exam.bankId, settings.mode, settings.limit, bank.unseen, bank.older]);
@@ -482,6 +491,9 @@ export function historyStatusChanged() {
   const ui = state.practice;
   if (state.view !== "practice" || !ui?.sync) return;
   if (reviewGuidanceChanged(ui)) return refreshPracticeView(ui);
+  if (ui.screen === "quick" && ui.route.quickDomainId &&
+      (ui.quickGuidance !== reviewGuidance(ui) || (ui.quickGuidance === "history" && ui.modeHistoryStatus !== ui.sync.status())))
+    return refreshPracticeView(ui);
   if (!modeScreens.includes(ui.screen) || ui.sync.hasLoaded("attempt")) return;
   if (ui.modeHistoryStatus !== ui.sync.status()) refreshPracticeView(ui);
 }
@@ -489,6 +501,10 @@ export function historyStatusChanged() {
 export function selectedModePlan(key) {
   const ui = ensure();
   const model = modeModel();
+  if (model?.quickGuard) {
+    refreshPracticeView(ui);
+    return null;
+  }
   if (ui?.screen === "quick" && model?.bank && model.key === key) {
     const { bank, settings } = model;
     return { ...practicePlan(bank.exam, settings.mode, pickTrainingQuestions(bank, settings.limit), null), requiresFreeBank: true };
@@ -565,6 +581,7 @@ export function setting(name, value) {
   if (!allowed() || state.view !== "practice") return;
   const ui = ensure();
   if (ui.screen === "quick") {
+    if (ui.route.quickDomainId && reviewGuidance(ui) !== "ready") return refreshPracticeView(ui);
     const settings = ui.modeSettings;
     const fields = {
       domain: ["all", ...ui.route.certification.domains.map(({ id }) => id)],
@@ -608,6 +625,8 @@ export function configure(options) {
 export function tick() {
   if (!allowed() || state.practice?.owner !== owner()) return null;
   const ui = state.practice;
+  if (state.view === "practice" && ui.screen === "quick" && ui.route.quickDomainId && ui.quickExamDeadline &&
+      ui.quickExamDeadline <= (ui.sync?.now() ?? Date.now())) refreshPracticeView(ui);
   const wasTaking = ui.screen === "attempt";
   let redraw = false;
   for (const model of ui.models.values()) {

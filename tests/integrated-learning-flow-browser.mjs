@@ -475,6 +475,29 @@ test("#328: exame em outra aba oculta Próximos passos e invalida o retorno cont
   assert.equal(await page.locator("[data-challenge-hints]:visible").count(), 0);
   assert.equal(await page.locator("[data-challenge-hints] li").count(), networkChallenge.hints.length);
 
+  for (const path of ["clf-c02/ec2", "clf-c02/vpc", vpcPath, guardDutyPath]) {
+    await otherTab.goto(`${origin}${prefix}?biblioteca=${path}`);
+    const invitation = otherTab.locator('[data-study-guidance]:is([data-practice-route], :has([data-practice-route]))');
+    await invitation.waitFor({ state: "attached" });
+    assert.equal(await invitation.isVisible(), false, `treino oculto em ${path} durante o exame`);
+  }
+
+  for (const id of ["clf-armazenamento-custos", "clf-integracao-aplicacoes"]) {
+    await otherTab.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/${id}`);
+    await heading(otherTab, challengeDefinitions.get(id).title).waitFor();
+    await otherTab.getByRole("button", { name: "Validar solução", exact: true }).click();
+    await otherTab.locator("#aws-challenge-result-title").waitFor();
+    const steps = otherTab.locator("[data-study-guidance]").filter({ hasText: "Próximos passos" });
+    await steps.waitFor({ state: "attached" });
+    assert.equal(await steps.isVisible(), false, `próximos passos ocultos desde a primeira validação em ${id}`);
+  }
+
+  await otherTab.goto(`${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`);
+  await heading(otherTab, "Treino rápido").waitFor();
+  await otherTab.getByRole("link", { name: "Continuar simulado", exact: true })
+    .or(otherTab.getByRole("button", { name: "Continuar simulado", exact: true })).waitFor();
+  assert.equal(await otherTab.locator('#practice-quick-settings, [data-practice-action="launch-mode"]').count(), 0);
+
   // Encerra o exame na outra aba: os próximos passos voltam a ficar visíveis sem perder a validação
   await otherTab.evaluate((key) => localStorage.removeItem(key), storageKey);
   await nextSteps.waitFor();
