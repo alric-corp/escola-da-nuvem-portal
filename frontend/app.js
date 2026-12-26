@@ -1411,8 +1411,20 @@ function restoreFocus(...selectors) {
     if (target) return target.focus({ preventScroll: true });
   }
 }
+// #230: depois de uma resposta, a página só se move para quem não fez nenhum gesto enquanto esperava. Devolve se foi o caso.
+async function awaitUntouched(task) {
+  let untouched = true;
+  const gestures = ["wheel", "touchmove", "pointerdown", "keydown"];
+  const touched = () => { untouched = false; };
+  for (const type of gestures) addEventListener(type, touched, { capture: true, passive: true });
+  try { await task(); }
+  finally { for (const type of gestures) removeEventListener(type, touched, { capture: true }); }
+  return untouched;
+}
 async function busy(element, fn) {
   if (element?.disabled) return;
+  // Desativar o botão tira o foco dele; ao reativar, o foco volta se nada mais o tomou.
+  const focused = element && document.activeElement === element;
   if (element) element.disabled = true;
   try {
     await fn();
@@ -1420,6 +1432,7 @@ async function busy(element, fn) {
     notice(err.message || "Não foi possível concluir a operação.", true);
   } finally {
     if (element?.isConnected) element.disabled = false;
+    if (focused && element.isConnected && (document.activeElement === document.body || !document.activeElement)) element.focus({ preventScroll: true });
   }
 }
 
@@ -1544,9 +1557,18 @@ async function consultFeedback() {
 // Ações dos botões com data-action. Cada uma recebe o botão clicado; erros lançados
 // viram aviso para o usuário via busy().
 const actions = {
-  "retry-boot": (button) => {
+  "retry-boot": async (button) => {
     if (!state.me) return start();
-    return button?.closest(".admin-access") ? consultAccess(button, boot) : boot();
+    if (button?.closest(".admin-access")) return consultAccess(button, boot);
+    const failed = Boolean(state.bootError);
+    const untouched = await awaitUntouched(boot);
+    // #230: se a turma apareceu, o botão deixa de existir; o foco vai ao título da página, não ao corpo.
+    const gone = !$('main [data-action="retry-boot"]');
+    if (gone) { $("main h1")?.setAttribute("tabindex", "-1"); restoreFocus("main h1"); }
+    // O render devolve o foco sem rolar. Quando a tela mudou (erro, volta do erro ou turma), o focado fica à vista, como
+    // no painel de erro a 320 px com texto a 200%. Quando nada mudou, ou a pessoa agiu durante a espera, a rolagem é dela.
+    const active = document.activeElement;
+    if (untouched && (gone || failed || state.bootError) && active?.closest("main")) active.scrollIntoView({ block: "nearest" });
   },
   // C2: a consulta feita em Publicações mostra a versão em vigor: quando o relatório chega, a dúvida da restauração da turma acaba.
   "refresh-report": async () => {
@@ -1641,9 +1663,15 @@ const actions = {
     await boot();
   },
   request: async () => {
-    await api.access.requestInstructorAccess();
-    await boot();
+    const untouched = await awaitUntouched(async () => {
+      await api.access.requestInstructorAccess();
+      await boot();
+    });
     notice("Solicitação enviada ao administrador.");
+    // O botão volta desativado; o foco fica no bloco do pedido, não no corpo da página.
+    for (const title of ["#onboarding-academic-title", "main h1"]) $(title)?.setAttribute("tabindex", "-1");
+    restoreFocus("#onboarding-academic-title", "main h1");
+    if (untouched && document.activeElement?.matches("#onboarding-academic-title, main h1")) document.activeElement.scrollIntoView({ block: "nearest" });
   },
   "refresh-requests": (button) => consultAccess(button, accessHandlers.loadAccess),
   "repeat-student-search": () => searchAccessStudents(() => accessHandlers.searchStudents(state.studentQuery)),
