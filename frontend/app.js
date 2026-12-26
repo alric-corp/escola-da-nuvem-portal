@@ -926,7 +926,7 @@ function content(name) {
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
-      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification) : true,
+      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification, route.foundation) : true,
       showChallengeLinks: showChallengeLinks(route),
     });
   }
@@ -1844,7 +1844,10 @@ window.addEventListener("storage", (event) => {
   sync?.onStorage(event.key);
   practiceHandlers.onStorage(event.key);
   studyJourney.onStorage(event.key);
-  if (state.view === "aws-library" && practiceHandlers.isStudyPracticeStorageKey(event.key, challengeCertification)) refreshChallengeLinks();
+  // No laboratório, o evento é um sinal para reler a conta. Se o vínculo falhar,
+  // a guarda precisa recolher a revisão que já estava aberta.
+  if (state.view === "aws-library" && practiceHandlers.isStudyPracticeStorageKey(event.key, challengeCertification,
+    { recheckLegacy: Boolean($("[data-wa-case]")) })) refreshChallengeLinks();
   if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
       flashcardModule.module.refreshFlashcardDashboard()) render();
 });
@@ -2020,7 +2023,8 @@ function showChallengeLinks({ certification, unknown, service, foundation, compa
 }
 
 // Sem exame ativo na conta. Enquanto o histórico de tentativas não carrega, não há como afirmar que não há exame.
-function challengeGuidanceVisible(certification) {
+function challengeGuidanceVisible(certification, foundation) {
+  if (foundation === "well-architected") return practiceHandlers.canVerifyStudyDecision(certification.id);
   const sync = state.me.userId ? learningSession(state.me.userId) : null;
   if (sync && !sync.hasLoaded("attempt")) return false;
   return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
@@ -2040,7 +2044,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
       return top >= 0 && bottom <= innerHeight - padding;
     };
-    const keepOption = active?.matches(".aws-decisions input[type=radio]") &&
+    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio]") &&
       blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
     for (const block of blocks) block.hidden = hidden;
     if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
@@ -2049,7 +2053,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
       const scenario = node.matches("[data-challenge-hints]")
-        && (node.closest(".aws-decision") || node.nextElementSibling?.closest(".aws-decisions"));
+        && (node.closest(".aws-decision, [data-wa-case]") || node.nextElementSibling?.closest(".aws-decisions"));
       const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
       const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });
@@ -2060,7 +2064,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
   if (links.length) hide(links, Boolean(showChallengeLinks(route)));
   // Dicas dos desafios novos: ocultas durante exame ativo, inclusive se o exame começa em outra aba.
   const hints = document.querySelectorAll(".aws-library-page [data-challenge-hints]");
-  if (hints.length) hide(hints, challengeGuidanceVisible(route.certification));
+  if (hints.length) hide(hints, challengeGuidanceVisible(route.certification, route.foundation));
 }
 
 function refreshLibraryProgress() {
@@ -2298,7 +2302,11 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-comparison-copy")) return libraryComparator.module?.copyComparisonLink($(".aws-library-page"));
-    if (button.hasAttribute("data-aws-decision-check")) return libraryStudy.module?.checkDecision(button);
+    if (button.hasAttribute("data-aws-decision-check")) {
+      // A leitura pode ter falhado depois da renderização e sem evento de outra aba.
+      if (button.closest("[data-wa-case]")) refreshChallengeLinks();
+      return libraryStudy.module?.checkDecision(button);
+    }
     if (button.hasAttribute("data-aws-foundation-domain")) {
       const domain = button.dataset.awsFoundationDomain;
       updateLibraryFilters({ domain: domain === libraryFilters.domain ? "" : domain });

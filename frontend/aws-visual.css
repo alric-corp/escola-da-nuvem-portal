@@ -688,6 +688,103 @@
 .aws-policy-pairs dt { color: var(--color-text); font-size: var(--type-body); }
 .aws-concept[data-concept="policyTypes"] .aws-library-deepen { margin-block-start: var(--space-2); }
 
+/* #327 · Laboratório de arquitetura. Os percursos usam os mesmos contêineres e ícones das fichas. */
+.wa-lab, .wa-content, .wa-lab [data-wa-after], .wa-lab [data-wa-before] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.wa-lab { container-type: inline-size; }
+.wa-lab details {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.wa-lab summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 48px;
+  padding: var(--space-3);
+  border-radius: inherit;
+  list-style: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wa-lab summary::-webkit-details-marker { display: none; }
+.wa-lab summary > span { color: var(--color-action); font-variant-numeric: tabular-nums; }
+.wa-lab summary::after {
+  content: "";
+  inline-size: .55em;
+  block-size: .55em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.wa-lab details[open] summary { background: var(--color-surface-selected); }
+.wa-lab details[open] summary::after { transform: rotate(225deg); }
+.wa-content { padding: var(--space-3); }
+.wa-content :is(h3, h4, p, fieldset, legend) { margin: 0; }
+.wa-content :is(h3, h4, legend) { font-size: var(--type-body); font-weight: 700; }
+.wa-content .aws-library-foundation-flow {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.wa-content :is(fieldset, legend) { min-inline-size: 0; max-inline-size: 100%; border: none; padding: 0; }
+.wa-lab .aws-decision-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: var(--space-2);
+}
+.wa-lab .aws-decision-options label { padding-block: var(--space-2); gap: var(--space-2); }
+.wa-lab .aws-decision-options input { flex: none; }
+.wa-lab .button { max-inline-size: 100%; white-space: normal; }
+.wa-lab [data-wa-feedback]:not(:empty) { margin-block-start: var(--space-3); font-weight: 700; }
+.wa-lab [data-wa-after] { margin-block-start: var(--space-2); }
+.wa-lab :is(.wa-effects, .wa-principles) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-body-small);
+}
+.wa-lab :is(.wa-effects, .wa-principles) > li {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+.wa-effects > li { border-block-start: 3px solid var(--color-line); }
+.wa-lab .wa-effects [data-wa-accepted] { border-color: var(--color-success); background: var(--success-bg); }
+.wa-principles p { margin-block-start: var(--space-2); }
+.wa-effects strong { display: block; margin-block-end: var(--space-2); }
+.wa-effects p + p { margin-block-start: var(--space-2); }
+.wa-principles [lang] { color: var(--color-text-muted); }
+@container (max-width: 24rem) {
+  .wa-lab summary, .wa-content, .wa-content .aws-library-foundation-flow,
+  .wa-lab .aws-decision-options label, .wa-lab :is(.wa-effects, .wa-principles) > li { padding: var(--space-2); }
+}
+
+/* Com o tamanho de texto ampliado, o ícone e o número cedem uma linha ao texto. */
+@container (max-width: 14rem) {
+  .wa-lab summary, .wa-content, .wa-content .aws-library-foundation-flow,
+  .wa-lab .aws-decision-options label, .wa-lab :is(.wa-effects, .wa-principles) > li { padding-inline: 2px; }
+  .wa-lab summary { grid-template-columns: minmax(0, 1fr) auto; padding-inline-end: .4rem; }
+  .wa-lab summary > span { grid-column: 1 / -1; }
+  .wa-lab .aws-library-flow[data-flow-visual="typed"] > li,
+  .wa-lab .aws-library-flow-detail > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .wa-lab .aws-library-flow[data-flow-visual="typed"] > li > span:first-child { grid-column: 1; grid-row: 2; }
+  .wa-lab .aws-library-flow-detail > li::after { display: none; }
+  .wa-lab .aws-decision-options label { flex-direction: column; align-items: start; }
+}
+
 /* Cenários de decisão: rádios nativos, alvo de toque de 44 px e retorno em texto ("Correto." ou "Ainda não."), com
    a borda apenas reforçando o resultado. */
 .aws-decisions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; container-type: inline-size; }
