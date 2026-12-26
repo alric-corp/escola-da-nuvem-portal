@@ -554,6 +554,9 @@ test("#328: reexibir os convites do pós-Desafio preserva foco e posição em Re
   const steps = page.getByRole("region", { name: "Próximos passos" });
   const flashcards = steps.getByRole("link", { name: "Estudar com Flashcards", exact: true });
   await flashcards.focus();
+  await page.keyboard.press("Tab");
+  const quick = steps.getByRole("link", { name: /Treino rápido/ });
+  assert.ok(await quick.evaluate((link) => link === document.activeElement && link.matches(":focus-visible")));
 
   const model = freshPractice(exam.id);
   assert.ok(startPractice(model, { mode: "exam" }, Date.now()));
@@ -565,7 +568,8 @@ test("#328: reexibir os convites do pós-Desafio preserva foco e posição em Re
     const { top, bottom } = button.getBoundingClientRect();
     const reserved = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
     const safeBottom = innerHeight - reserved;
-    return { top, bottom, safeBottom, focused: button === document.activeElement, visible: top >= -1 && bottom <= safeBottom + 1 };
+    return { top, bottom, safeBottom, focused: button === document.activeElement && button.matches(":focus-visible"),
+      visible: top >= -1 && bottom <= safeBottom + 1 };
   });
   assert.ok(previous.focused && previous.visible, `posição inicial ${JSON.stringify(previous)}`);
   await captureEvidence(page, "07-foco-antes-de-reexibir-convites");
@@ -577,7 +581,7 @@ test("#328: reexibir os convites do pós-Desafio preserva foco e posição em Re
     const { top, bottom, left, right } = button.getBoundingClientRect();
     const reserved = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
     const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-    return { top, focused: button === document.activeElement,
+    return { top, focused: button === document.activeElement && button.matches(":focus-visible"),
       visible: top >= -1 && bottom <= innerHeight - reserved + 1 && button.contains(hit) };
   });
   assert.ok(restored.focused && restored.visible, `retorno do foco ${JSON.stringify({ previous, restored })}`);
