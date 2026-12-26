@@ -2,7 +2,7 @@ import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
 import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
-import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
+import { checkPracticeAnswer, decodePractice, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
   ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
@@ -186,12 +186,26 @@ function readSyncedModel(ui, examId, records = ui.sync.records("attempt")) {
   return model;
 }
 
-function readModel(examId, ui) {
+function readModel(examId, ui, confirmLocal = false) {
   const legacyKey = usesLegacyKey(state.me);
   const inMemory = ui?.legacyKey === legacyKey ? ui.models.get(examId) : null;
-  if (demo || (inMemory && ui.storageError)) return inMemory || freshPractice(examId);
+  const preferMemory = inMemory && ui.storageError;
+  if (demo) return inMemory ?? freshPractice(examId);
   const key = localKey({ legacyKey }, examId);
-  return key ? restorePractice(localStorage.getItem(key), examId) : freshPractice(examId);
+  let stored;
+  try { stored = key ? localStorage.getItem(key) : null; }
+  catch (error) {
+    if (preferMemory && !confirmLocal) return inMemory;
+    throw error;
+  }
+  const model = stored == null ? freshPractice(examId) : decodePractice(stored, examId);
+  if (model && preferMemory) {
+    const now = Date.now();
+    if (!hasActiveChallengeExam([model], now) || hasActiveChallengeExam([inMemory], now)) return inMemory;
+  }
+  if (confirmLocal) return model;
+  if (!model && inMemory) ui.storageError = true;
+  return model ?? inMemory ?? freshPractice(examId);
 }
 
 function requestAttemptTransition(ui, attempt, action) {
@@ -358,21 +372,28 @@ export function navigate(path) {
   return ui;
 }
 
-export function studyPracticeModels(certification) {
-  if (!allowed()) return new Map();
+function studyPracticeSnapshot(certification, { confirmLocal = false } = {}) {
+  if (!allowed()) return { models: new Map(), localReadFailed: false };
   const sync = accountSync();
-  const ui = state.practice?.owner === owner() ? state.practice : null;
+  const ui = state.practice?.owner === owner() && state.practice.sync === sync ? state.practice : null;
   // A Jornada pode ser aberta sem ter visitado Simulados.
-  const context = ui?.sync === sync ? ui : null;
-  const syncContext = sync && (context || { sync, localModels: new Map(), selected: new Map() });
+  const syncContext = sync && (ui || { sync, localModels: new Map(), selected: new Map() });
   const records = sync?.records("attempt");
-  return new Map(practiceExamsFor(certification).map(({ id }) => {
-    try { return [id, syncContext ? readSyncedModel(syncContext, id, records) : readModel(id, ui)]; }
-    catch {
-      const sameSource = sync ? ui?.sync === sync : ui?.legacyKey === usesLegacyKey(state.me);
-      return [id, (sameSource && ui?.models.get(id)) || freshPractice(id)];
-    }
+  let localReadFailed = false;
+  const models = new Map(practiceExamsFor(certification).map(({ id }) => {
+    try {
+      const model = syncContext ? readSyncedModel(syncContext, id, records) : readModel(id, ui, confirmLocal);
+      if (model) return [id, model];
+    } catch { /* Mantém o modelo da mesma conta se a leitura falhar. */ }
+    if (!sync) localReadFailed = true;
+    const sameSource = sync || ui?.legacyKey === usesLegacyKey(state.me);
+    return [id, (sameSource && ui?.models.get(id)) || freshPractice(id)];
   }));
+  return { models, localReadFailed };
+}
+
+export function studyPracticeModels(certification) {
+  return studyPracticeSnapshot(certification).models;
 }
 
 export function completedPracticeAttempts(certification) {
@@ -415,7 +436,7 @@ function reviewedAttempt(ui) {
   return null;
 }
 
-export function practiceGuidance(certification, sync = accountSync(), models) {
+export function practiceGuidance(certification, sync = accountSync(), snapshot) {
   if (sync) {
     if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
       command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
@@ -423,7 +444,9 @@ export function practiceGuidance(certification, sync = accountSync(), models) {
     try { localStorage.getItem(bindingKey(state.me)); }
     catch { return "history"; }
   }
-  return hasActiveChallengeExam(models ?? studyPracticeModels(certification), sync?.now() ?? Date.now()) ? "exam" : "ready";
+  const { models, localReadFailed } = snapshot ?? studyPracticeSnapshot(certification, { confirmLocal: true });
+  if (hasActiveChallengeExam(models, sync?.now() ?? Date.now())) return "exam";
+  return localReadFailed ? "history" : "ready";
 }
 
 const reviewGuidance = (ui) => practiceGuidance(ui.route.certification.id, ui.sync);
@@ -451,21 +474,25 @@ export function modeModel() {
   const terminal = reviewedAttempt(ui);
   if (terminal?.completedAt) return { errorReview: reviewModel(ui, terminal) };
   if (screen !== "setup" && !modeScreens.includes(screen)) return null;
-  const models = studyPracticeModels(route.certification.id);
-  const history = practiceModeHistory(route.certification.id, models);
+  const confirmLocal = screen === "quick" && Boolean(route.quickDomainId);
+  const snapshot = studyPracticeSnapshot(route.certification.id, { confirmLocal });
+  const history = practiceModeHistory(route.certification.id, snapshot.models);
   // O guia só precisa saber se há tentativa em andamento (guarda de avaliação ativa).
   if (screen === "setup" || screen === "guide") return { history };
   const exams = practiceExamsFor(route.certification.id);
   ui.modeHistoryStatus = ui.sync?.status();
   if (screen === "quick") {
-    if (route.quickDomainId) {
+    if (confirmLocal) {
       const now = ui.sync?.now() ?? Date.now();
-      const guidance = practiceGuidance(route.certification.id, ui.sync, models);
+      const guidance = practiceGuidance(route.certification.id, ui.sync, snapshot);
       const activeExam = guidance === "exam" && history.active.find(({ mode, deadline }) =>
         mode === "exam" && (deadline == null || deadline > now));
       ui.quickGuidance = guidance;
       ui.quickExamDeadline = activeExam?.deadline;
-      if (guidance !== "ready") return { history, quickGuard: { activeExam } };
+      if (guidance !== "ready") return {
+        history: snapshot.localReadFailed ? { ...history, known: false, unavailable: true } : history,
+        quickGuard: { activeExam },
+      };
     }
     const banks = trainingBanks(exams, settings, history.attempts, history.busy);
     const bank = pickTrainingBank(banks, settings.bank);

@@ -542,6 +542,80 @@ test("#328: exame em outra aba oculta Próximos passos e invalida o retorno cont
   assert.equal(await source.link.evaluate((element) => element === document.activeElement), false);
 });
 
+for (const failure of ["SecurityError", "SyntaxError"]) {
+  test(`#328: exame local com chave do banco ilegível bloqueia as ações de estudo (${failure})`, async (t) => {
+    const sub = "aluna-exame-chave-ilegivel";
+    const email = `${sub}@example.test`;
+    const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
+    const bankKey = practiceKey(email, exam.id);
+    const model = freshPractice(exam.id);
+    assert.ok(startPractice(model, { mode: "exam", timeLimitMinutes: exam.minutes }));
+    const { page, newPage } = await openContext(t, { sub, records: { [bankKey]: model } });
+    const address = origin + prefix;
+    const domainTraining = address + "?simulados=clf-c02/treino-rapido/dominio/3";
+    const service = address + "?biblioteca=clf-c02/ec2";
+
+    await page.goto(domainTraining);
+    await page.evaluate(({ bindingKey, sub }) => localStorage.setItem(bindingKey, sub), { bindingKey, sub });
+    await page.reload();
+    await heading(page, "Treino rápido").waitFor();
+    const resume = page.getByRole("link", { name: "Continuar simulado", exact: true })
+      .or(page.getByRole("button", { name: "Continuar simulado", exact: true }));
+    await resume.waitFor();
+
+    if (failure === "SecurityError") {
+      await page.addInitScript((key) => {
+        const getItem = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (name) {
+          if (this === localStorage && name === key) throw new DOMException("Banco inacessível na fixture", "SecurityError");
+          return getItem.call(this, name);
+        };
+      }, bankKey);
+    } else {
+      await page.evaluate((key) => localStorage.setItem(key, "{"), bankKey);
+    }
+
+    await page.goto(service);
+    await heading(page, /Amazon EC2/).waitFor();
+    await page.waitForLoadState("networkidle");
+    const read = await page.evaluate(({ bindingKey, bankKey }) => {
+      const sessionReadable = Boolean(localStorage.getItem("avanca.session"));
+      const owner = localStorage.getItem(bindingKey);
+      try {
+        JSON.parse(localStorage.getItem(bankKey));
+        return { sessionReadable, owner, bankError: null };
+      } catch (error) {
+        return { sessionReadable, owner, bankError: error.name };
+      }
+    }, { bindingKey, bankKey });
+    assert.deepEqual(read, { sessionReadable: true, owner: sub, bankError: failure });
+    const invitation = page.locator("[data-study-guidance][data-learning-quick-domain]");
+    await invitation.waitFor({ state: "attached" });
+    assert.equal(await invitation.isVisible(), false, "a ficha mantém o convite oculto com a leitura do banco indisponível");
+
+    await page.goto(address + "?biblioteca=clf-c02/desafios/clf-redes-conectividade");
+    await heading(page, "Redes e conectividade").waitFor();
+    await solveNetworkChallenge(page);
+    const nextSteps = page.locator("[data-study-guidance]").filter({ hasText: "Próximos passos" });
+    await nextSteps.waitFor({ state: "attached" });
+    assert.equal(await nextSteps.isVisible(), false, "o pós-Desafio mantém os próximos passos ocultos");
+
+    await page.goto(domainTraining);
+    await heading(page, "Treino rápido").waitFor();
+    assert.equal(await page.locator('#practice-quick-settings, [data-practice-action="launch-mode"]').count(), 0);
+    await page.locator('[data-practice-quick-wait="unavailable"]').waitFor();
+    assert.equal(await resume.count(), 0);
+
+    // A ausência de tentativa em armazenamento novamente legível deixa o treino disponível.
+    await page.evaluate((key) => localStorage.removeItem(key), bankKey);
+    const recovered = await newPage();
+    await recovered.goto(service);
+    await recovered.locator("[data-study-guidance][data-learning-quick-domain]").waitFor();
+    await recovered.goto(domainTraining);
+    await recovered.getByRole("button", { name: "Iniciar treino", exact: true }).waitFor();
+  });
+}
+
 test("#328: Conta A → Conta B → Conta A preserva validação do desafio e histórico de treino por conta", async (t) => {
   const sub = "conta-isolada-a";
   const questions = exam.questions.filter(({ domain }) => domain === "3");

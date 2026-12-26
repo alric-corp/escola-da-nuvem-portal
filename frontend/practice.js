@@ -159,16 +159,19 @@ export function restorePracticeAttempt(attempt, examId, completed = false) {
   };
 }
 
-export function restorePractice(serialized, examId = defaultPracticeExamId) {
-  if (!serialized) return freshPractice(examId);
+export function decodePractice(serialized, examId) {
   try {
     const model = JSON.parse(serialized);
-    if (!practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
-      !model.history.every((attempt) => validAttempt(attempt, examId, true)) || (model.current !== null && !validAttempt(model.current, examId))) return freshPractice(examId);
+    if (!model || !practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
+      !model.history.every((attempt) => validAttempt(attempt, examId, true)) || (model.current !== null && !validAttempt(model.current, examId))) return null;
     return {
       bank: model.bank,
       current: model.current ? restorePracticeAttempt(model.current, examId) : null,
       history: model.history.map((attempt) => restorePracticeAttempt(attempt, examId, true)),
     };
-  } catch { return freshPractice(examId); }
+  } catch { return null; }
+}
+
+export function restorePractice(serialized, examId = defaultPracticeExamId) {
+  return decodePractice(serialized, examId) ?? freshPractice(examId);
 }

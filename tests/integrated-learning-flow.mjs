@@ -3,9 +3,11 @@ import { test } from "node:test";
 import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { createLearningIndex } from "../frontend/aws-learning.js";
+import { state } from "../frontend/state.js";
+import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
-const { practiceGuidance } = await import("../frontend/handlers/practice.js");
+const { navigate, practiceGuidance } = await import("../frontend/handlers/practice.js");
 import {
   challengeForReference, challengePath, challengesForReference,
 } from "../frontend/aws-challenges-navigation.js";
@@ -15,8 +17,8 @@ import {
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { challengeCatalog, challengeDomain } from "../frontend/data/aws-challenges/catalog.js";
 import { awsLibraryService } from "../frontend/data/aws-library/index.js";
-import { practiceCertificationById } from "../frontend/practice-content.js";
-import { practiceHref, practiceModePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
+import { practiceCertificationById, practiceExams } from "../frontend/practice-content.js";
+import { practiceExamPath, practiceHref, practiceModePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { firstDestinationsOnMain } from "./fixtures/aws-challenges/first-destinations-main.mjs";
 import { firstDestinationsOnMainWave2 } from "./fixtures/aws-challenges/first-destinations-main-wave2.mjs";
 
@@ -162,4 +164,62 @@ test("#328: a guarda de estudo espera a confirmação de um início de exame sin
   };
   assert.equal(practiceGuidance("clf-c02", sync), "history");
   assert.equal(practiceGuidance("clf-c02", { ...sync, pending: () => [], now: Date.now }), "ready");
+});
+
+test("#328: a guarda distingue banco local ausente de ilegível e conserva um exame em memória da mesma conta", (t) => {
+  const previous = { me: state.me, practice: state.practice };
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    Object.assign(state, previous);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+  const owner = "conta-local";
+  const email = "conta-local@example.test";
+  const [exam] = practiceExams;
+  const bankKey = practiceKey(email, exam.id);
+  const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
+  const persisted = new Map([[bindingKey, owner]]);
+  let blockedKey;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem(key) {
+      if (key === blockedKey) throw new DOMException("Leitura indisponível", "SecurityError");
+      return persisted.get(key) ?? null;
+    },
+  } });
+  state.me = { email, userId: owner };
+  state.practice = null;
+  assert.equal(practiceGuidance("clf-c02"), "ready", "uma chave ausente confirma que o banco está vazio");
+
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam" }, Date.now()));
+  persisted.set(bankKey, JSON.stringify(model));
+  assert.equal(practiceGuidance("clf-c02"), "exam");
+  blockedKey = bankKey;
+  assert.equal(practiceGuidance("clf-c02"), "history", "a disponibilidade do vínculo não confirma a leitura do banco");
+  blockedKey = undefined;
+  for (const invalid of ["{", "", "{}", JSON.stringify({ ...model, current: {} })]) {
+    persisted.set(bankKey, invalid);
+    assert.equal(practiceGuidance("clf-c02"), "history", `registro inválido ${invalid}`);
+  }
+
+  persisted.set(bankKey, JSON.stringify(model));
+  const path = practiceExamPath(exam);
+  assert.equal(navigate(path).model.current.id, model.current.id);
+  persisted.set(bankKey, "{");
+  assert.equal(practiceGuidance("clf-c02"), "exam", "preserva o exame já carregado no vínculo atual");
+  assert.equal(navigate(path).model.current.id, model.current.id, "a retomada usa o exame já carregado");
+
+  state.practice.models.set(exam.id, freshPractice(exam.id));
+  persisted.set(bankKey, JSON.stringify(model));
+  assert.equal(practiceGuidance("clf-c02"), "exam", "o cache vazio após erro de escrita não esconde um exame legível");
+  assert.equal(navigate(path).model.current.id, model.current.id);
+
+  state.me = { email, userId: "outra-conta" };
+  const protectedKey = `avanca.practice-sub.v1.outra-conta.${exam.id}`;
+  assert.equal(practiceGuidance("clf-c02"), "ready", "a chave antiga e o cache pertencem à primeira conta");
+  blockedKey = protectedKey;
+  assert.equal(practiceGuidance("clf-c02"), "history", "a leitura protegida do banco também é obrigatória");
+  blockedKey = undefined;
+  assert.equal(practiceGuidance("clf-c02"), "ready");
 });
