@@ -84,7 +84,7 @@ export const challengeCatalog = [
     domain: "Segurança e conformidade",
     description: "Escolha o serviço de proteção, detecção, avaliação ou consolidação para sete necessidades da Loja Aurora.",
     icon: ["services","security-hub"],
-    related: ["s:waf","s:shield","s:guardduty","s:inspector","s:security-hub","s:firewall-manager","s:trusted-advisor","f:protecao-e-deteccao"],
+    related: ["s:waf","s:shield","s:guardduty","s:inspector","s:security-hub","s:firewall-manager","s:trusted-advisor","f:protecao-e-deteccao","c:guardduty-inspector-macie-security-hub","c:shield-waf"],
   },
   {
     id: "clf-infraestrutura-global",
@@ -96,7 +96,7 @@ export const challengeCatalog = [
     domain: "Tecnologia e serviços da nuvem",
     description: "Escolha o alcance e a redundância de cada parte da loja para atender clientes em dois países, resistir à falha de uma zona e manter os dados no Brasil.",
     icon: ["groups","region"],
-    related: ["s:cloudfront","s:route-53","s:global-accelerator","s:rds","f:infraestrutura-global","f:multi-az-e-recuperacao","c:disponibilidade-e-recuperacao","c:route-53-cloudfront-global-accelerator","c:disponibilidade-e-replicas-rds"],
+    related: ["s:cloudfront","s:route-53","s:global-accelerator","s:rds","f:infraestrutura-global","f:multi-az-e-recuperacao","f:conectividade-e-dns","c:disponibilidade-e-recuperacao","c:route-53-cloudfront-global-accelerator","c:disponibilidade-e-replicas-rds"],
   },
   {
     id: "clf-escolha-computacao",
@@ -132,7 +132,7 @@ export const challengeCatalog = [
     domain: "Tecnologia e serviços da nuvem",
     description: "Monte a rede de uma loja virtual: publicação da aplicação, dados privados, saída para a internet e conexão do escritório.",
     icon: ["services","vpc"],
-    related: ["s:vpc","s:route-53","s:direct-connect","s:site-to-site-vpn","c:nat-internet-gateway","c:security-groups-network-acls"],
+    related: ["s:vpc","s:route-53","s:direct-connect","s:site-to-site-vpn","f:vpc-e-rotas","f:seguranca-de-redes","f:conectividade-e-dns","c:nat-internet-gateway","c:security-groups-network-acls","c:direct-connect-vpn"],
   },
   {
     id: "clf-modelos-de-preco",
@@ -180,7 +180,7 @@ export const challengeCatalog = [
     domain: "Segurança e conformidade",
     description: "Associe cada pedido da auditoria à fonte de evidência adequada na AWS.",
     icon: ["categories", "security"],
-    related: ["s:cloudtrail", "s:config", "s:cloudwatch", "s:artifact", "c:cloudwatch-cloudtrail-config-x-ray"],
+    related: ["s:cloudtrail", "s:config", "s:cloudwatch", "s:artifact", "f:auditoria-e-observabilidade", "c:cloudwatch-cloudtrail-config-x-ray"],
   },
   {
     id: "clf-armazenamento-objetos-blocos-arquivos",

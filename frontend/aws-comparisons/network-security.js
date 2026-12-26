@@ -73,7 +73,7 @@ export default [
   {
     id: "security-groups-network-acls",
     category: "redes",
-    relatedRefs: [["service", "vpc"]],
+    relatedRefs: [["service", "vpc"], ["service", "ec2"], ["fundamental", "vpc-e-rotas"]],
     title: "Security Groups × Network ACLs",
     description: "Compare o filtro associado a recursos com o filtro que atua na fronteira das sub-redes.",
     objective: "Identificar onde cada regra atua e prever o que acontece com o tráfego de resposta.",
@@ -323,7 +323,7 @@ export default [
   {
     id: "nat-internet-gateway",
     category: "redes",
-    relatedRefs: [["service", "vpc"]],
+    relatedRefs: [["service", "vpc"], ["service", "ec2"], ["fundamental", "seguranca-de-redes"], ["fundamental", "conectividade-e-dns"]],
     title: "NAT Gateway × Internet Gateway",
     description: "Reconheça a saída iniciada por uma sub-rede privada e a comunicação direta de um recurso com a internet.",
     objective: "Ler o caminho pelas tabelas de rotas e distinguir o papel de cada gateway da exposição do recurso.",
@@ -396,7 +396,7 @@ export default [
   {
     id: "gateway-interface-endpoint",
     category: "redes",
-    relatedRefs: [["service", "vpc"], ["service", "privatelink"]],
+    relatedRefs: [["service", "vpc"], ["service", "privatelink"], ["fundamental", "vpc-e-rotas"]],
     title: "Gateway Endpoint × Interface Endpoint",
     description: "Compare duas maneiras de acessar serviços compatíveis por uma VPC sem passar pela internet pública.",
     objective: "Escolher a opção pelo serviço de destino, o local do consumidor e a forma de acesso.",

@@ -39,7 +39,11 @@ export function parseChallengeFilter([domainId, task, ...extra]) {
   return valid ? { domainId, task } : null;
 }
 
-export function hasActiveChallengeExam(models, now) {
+export function isActiveChallengeExam(attempt, now) {
+  return attempt?.mode === "exam" && !attempt.completedAt && (attempt.deadline == null || attempt.deadline > now);
+}
+
+export function hasActiveChallengeExam(models, now, syncedNow = now) {
   return [...models.values()].some(({ current, activeAttempts }) => (activeAttempts ?? [current]).some((attempt) =>
-    attempt?.mode === "exam" && !attempt.completedAt && (attempt.deadline == null || attempt.deadline > now)));
+    isActiveChallengeExam(attempt, attempt?.syncVersion ? syncedNow : now)));
 }
