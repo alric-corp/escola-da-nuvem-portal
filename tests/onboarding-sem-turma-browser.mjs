@@ -460,3 +460,214 @@ test("a 320 e 390 px com texto a 200%, Começar minha preparação recebe foco p
     assert.ok(await fits(page), `${label}: rolagem horizontal`);
   }
 });
+
+// #230 (D5): o foco depois das ações do primeiro acesso. O controle acionado some ou fica desativado durante o redesenho;
+// o foco não pode cair no corpo da página. Perfis: computador por teclado, 320 px e 390 px com texto a 200% nos dois temas.
+const focusProfiles = [
+  { width: 1440, key: "Enter" },
+  { width: 320, height: 800, zoom: 2, key: "Space" },
+  { width: 390, height: 844, zoom: 2, scheme: "dark", key: "Enter", motion: "reduce" },
+  { width: 320, height: 640, zoom: 2, scheme: "dark", hasTouch: true },
+];
+const profileName = (profile) => `${profile.width} px${profile.zoom ? " a 200%" : ""}, ${profile.hasTouch ? "toque" : profile.key}`;
+// Aciona o controle como o perfil faria: toque, ou foco e tecla.
+async function activate(page, control, profile) {
+  if (profile.hasTouch) return control.tap();
+  await control.focus();
+  await page.keyboard.press(profile.key);
+}
+// O que tem o foco, se está inteiro acima da barra fixa e se o anel aparece.
+const focusState = (page) => page.evaluate(() => {
+  const active = document.activeElement, box = active.getBoundingClientRect(), style = getComputedStyle(active);
+  const nav = document.querySelector(".sidebar nav");
+  const limit = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+  return { on: active === document.body ? "body" : active.matches("main h1") ? "título da página"
+      : active.id || active.dataset.action || active.tagName,
+    visible: box.top >= -1 && box.top < limit, box: `topo ${Math.round(box.top)} px, área visível até ${Math.round(limit)} px`,
+    ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 };
+});
+async function assertFocus(page, expected, profile) {
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 4000 }).catch(() => {});
+  const state = await focusState(page);
+  assert.equal(state.on, expected, profileName(profile));
+  assert.ok(state.visible, `${profileName(profile)}: o foco fica fora da área visível (${state.box})`);
+  if (!profile.hasTouch) assert.ok(state.ring, `${profileName(profile)}: sem anel de foco depois do teclado`);
+}
+
+test("D5: quando a turma aparece depois de Verificar novamente, o foco vai ao título da página", async (t) => {
+  for (const profile of focusProfiles) {
+    const account = { me: student("aluna-com-turma"), cohorts: [] };
+    const page = await open(t, account, profile);
+    await ready(page);
+    account.cohorts = linked;
+    await activate(page, academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true }), profile);
+    await page.locator(".onboarding").waitFor({ state: "detached" });
+    await assertFocus(page, "título da página", profile);
+    await page.keyboard.press("Tab");
+    assert.notEqual((await focusState(page)).on, "body", `${profileName(profile)}: o Tab seguinte sai do título`);
+  }
+});
+
+test("D5: depois do pedido de instrutor aceito, o foco fica no bloco Acompanhamento acadêmico", async (t) => {
+  for (const profile of focusProfiles) {
+    const account = { me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 200 };
+    const page = await open(t, account, profile);
+    await ready(page);
+    await activate(page, academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true }), profile);
+    await academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor();
+    await assertFocus(page, "onboarding-academic-title", profile);
+    assert.deepEqual(page.posts, ["/api/access-request"], profileName(profile));
+    await page.keyboard.press("Tab");
+    assert.equal((await focusState(page)).on, "retry-boot", `${profileName(profile)}: o Tab segue dentro do bloco`);
+  }
+});
+
+test("D5: na recusa (403) o foco volta ao botão do pedido, que permite tentar de novo", async (t) => {
+  for (const profile of focusProfiles) {
+    const account = { me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 403 };
+    const page = await open(t, account, profile);
+    await ready(page);
+    const request = academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true });
+    await activate(page, request, profile);
+    await page.locator('[aria-live="polite"]').filter({ hasText: "Somente e-mails institucionais confirmados" }).waitFor();
+    await assertFocus(page, "request", profile);
+    if (profile.hasTouch) continue;
+    await Promise.all([page.waitForResponse((response) => new URL(response.url()).pathname === "/api/access-request"), page.keyboard.press(profile.key)]);
+    assert.equal(page.posts.length, 2, profileName(profile));
+  }
+});
+
+test("D5: se Verificar novamente falhar, o foco vai à nova tentativa; quando ela funciona, volta ao bloco", async (t) => {
+  for (const profile of focusProfiles.filter((item) => !item.hasTouch)) {
+    const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, profile);
+    await ready(page);
+    let failures = 1;
+    await page.route("**/api/cohorts", (intercept) => (failures-- > 0
+      ? intercept.fulfill({ status: 500, json: { error: "Falha sintética ao consultar as turmas." } })
+      : intercept.fallback()));
+    await activate(page, academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true }), profile);
+    await page.getByText("Falha sintética ao consultar as turmas.").first().waitFor();
+    await assertFocus(page, "retry-boot", profile);
+    await page.keyboard.press(profile.key);
+    await ready(page);
+    await assertFocus(page, "retry-boot", profile);
+  }
+});
+
+test("D5: quem move o foco durante a verificação não é puxado de volta", async (t) => {
+  const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, { width: 1440, cohortsDelay: 600 });
+  await ready(page);
+  const retry = academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true });
+  await retry.focus();
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/cohorts");
+  await page.keyboard.press("Enter");
+  await academicBlock(page).getByRole("button", { name: "Entrar com outra conta", exact: true }).focus();
+  await answered;
+  await ready(page);
+  await page.waitForTimeout(100);
+  assert.equal((await focusState(page)).on, "switch-account");
+});
+
+// Acionar sem dar foco ao botão é o que o Safari faz no clique e no toque.
+const clickWithoutFocus = (locator) => locator.evaluate((button) => { document.activeElement?.blur(); button.click(); });
+
+test("D5: se nada muda, a verificação não rola a página nem leva o foco ao título", async (t) => {
+  const profile = { width: 320, height: 800, zoom: 2, cohortsDelay: 600 };
+  for (const way of ["tecla", "sem foco no botão"]) {
+    const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, profile);
+    await ready(page);
+    const retry = academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true });
+    await retry.scrollIntoViewIfNeeded();
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/cohorts");
+    if (way === "tecla") { await retry.focus(); await page.keyboard.press("Enter"); }
+    else await clickWithoutFocus(retry);
+    // Quem volta ao começo da página enquanto a consulta não responde fica onde está.
+    await page.evaluate(() => scrollTo(0, 0));
+    await answered;
+    await ready(page);
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => scrollY), 0, `${way}: a página foi rolada de volta`);
+    assert.equal((await focusState(page)).on, way === "tecla" ? "retry-boot" : "body", way);
+  }
+});
+
+test("D5: quem rola a página durante a consulta não é levado de volta quando a resposta chega", async (t) => {
+  const cases = [
+    { name: "Verificar novamente", path: "**/api/cohorts", answer: (intercept) => intercept.fulfill({ status: 500, json: { error: "Falha sintética ao consultar as turmas." } }),
+      done: (page) => page.getByText("Falha sintética ao consultar as turmas.").first().waitFor() },
+    { name: "Solicitar acesso de instrutor", path: "**/api/access-request", answer: (intercept) => intercept.fallback(),
+      done: (page) => page.getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor() },
+  ];
+  for (const { name, path: route, answer, done } of cases) {
+    const account = { me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 200 };
+    const page = await open(t, account, { width: 320, height: 800, zoom: 2 });
+    await ready(page);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route(route, async (intercept) => { await held; await answer(intercept); });
+    const control = academicBlock(page).getByRole("button", { name, exact: true });
+    await control.focus();
+    await page.keyboard.press("Enter");
+    // Com a resposta retida, a pessoa volta ao começo da página com a roda do mouse.
+    await page.mouse.move(160, 300);
+    await page.mouse.wheel(0, -20000);
+    await page.waitForFunction(() => scrollY === 0);
+    release();
+    await done(page);
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => scrollY), 0, `${name}: a página foi rolada de volta`);
+  }
+});
+
+const instructorCandidate = () => ({ me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 200 });
+const requestButton = (page) => academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true });
+
+test("D5: se o pedido de instrutor falha (erro do servidor ou da rede), o foco volta ao botão, que permite tentar de novo", async (t) => {
+  const failures = [
+    { name: "erro 500", answer: (intercept) => intercept.fulfill({ status: 500, json: { error: "Falha sintética no pedido." } }) },
+    { name: "rede indisponível", answer: (intercept) => intercept.abort() },
+  ];
+  for (const { name, answer } of failures) for (const profile of focusProfiles) {
+    const page = await open(t, instructorCandidate(), profile);
+    await ready(page);
+    let remaining = 1;
+    await page.route("**/api/access-request", (intercept) => (remaining-- > 0 ? answer(intercept) : intercept.fallback()));
+    await activate(page, requestButton(page), profile);
+    await page.locator("[aria-live]").filter({ hasText: /Falha sintética no pedido|Failed to fetch/ }).first().waitFor();
+    await assertFocus(page, "request", profile);
+    assert.ok(await requestButton(page).isEnabled(), `${name}, ${profileName(profile)}: o botão volta a funcionar`);
+    if (profile.hasTouch) await requestButton(page).tap();
+    else await page.keyboard.press(profile.key);
+    await academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor();
+    await assertFocus(page, "onboarding-academic-title", profile);
+  }
+});
+
+test("D5: quem navega enquanto o pedido de instrutor espera resposta mantém o foco e a posição, aceito ou não", async (t) => {
+  for (const status of [200, 403, 500]) {
+    const account = instructorCandidate();
+    const page = await open(t, account, { width: 320, height: 800, zoom: 2 });
+    await ready(page);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route("**/api/access-request", async (intercept) => {
+      await held;
+      if (status === 200) return intercept.fallback();
+      return intercept.fulfill({ status, json: { error: "Falha sintética no pedido." } });
+    });
+    await requestButton(page).focus();
+    await page.keyboard.press("Enter");
+    // Com a resposta retida, a pessoa vai a outro controle e volta ao começo da página.
+    const other = academicBlock(page).getByRole("button", { name: "Entrar com outra conta", exact: true });
+    await other.focus();
+    await page.mouse.move(160, 300);
+    await page.mouse.wheel(0, -20000);
+    await page.waitForFunction(() => scrollY === 0);
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/access-request");
+    release();
+    await answered;
+    await page.waitForTimeout(300);
+    assert.equal((await focusState(page)).on, "switch-account", `resposta ${status}: o foco saiu de onde a pessoa estava`);
+    assert.equal(await page.evaluate(() => scrollY), 0, `resposta ${status}: a página foi rolada de volta`);
+  }
+});
