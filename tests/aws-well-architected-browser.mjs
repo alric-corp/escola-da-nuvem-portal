@@ -1,0 +1,409 @@
+// #327, Onda A: verifica a ficha publicada em uma origem local, com conta e exame sintéticos.
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import {
+  wellArchitectedPillars, wellArchitectedPrinciples, wellArchitectedWaveAScenarios as wellArchitectedCases,
+} from "../frontend/data/aws-library/visual/well-architected-v2.js";
+import { practiceExamsFor } from "../frontend/practice-content.js";
+import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const dist = path.resolve("frontend/dist");
+const prefix = "/releases/well-architected-v2/";
+const route = "clf-c02/fundamentos/well-architected";
+const learner = { userId: "wa-v2-aluna", email: "wa-v2@example.test", roles: ["student"] };
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+  ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png" };
+
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  if (!pathname.startsWith(prefix)) return response.writeHead(404).end();
+  const file = path.resolve(dist, pathname.slice(prefix.length) || "index.html");
+  if (!file.startsWith(dist + path.sep)) return response.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    response.writeHead(200, { "Content-Type": mime[path.extname(file)] ?? "application/octet-stream" }).end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+
+let browser, origin;
+before(async () => {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  if (server.listening) await new Promise((resolve) => server.close(resolve));
+});
+
+async function open(t, {
+  viewport = { width: 1440, height: 900 }, colorScheme = "light", hasTouch = false,
+  reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam,
+} = {}) {
+  const context = await browser.newContext({
+    viewport, colorScheme, hasTouch, reducedMotion, deviceScaleFactor, locale: "pt-BR", serviceWorkers: "block",
+  });
+  const errors = [];
+  const external = [];
+  const blockedFonts = [];
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+  });
+  context.on("page", (page) => page.on("pageerror", (error) => errors.push(error.message)));
+  await context.route("**/*", async (intercept) => {
+    const request = intercept.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) {
+      external.push(url.href);
+      return intercept.abort();
+    }
+    if (blockFont && url.pathname.endsWith("/fonts/inter-latin.woff2")) {
+      blockedFonts.push(url.pathname);
+      return intercept.abort();
+    }
+    if (url.pathname === prefix + "config.json") return intercept.fulfill({ json: { apiUrl: origin + "/api" } });
+    if (url.pathname === "/api/me") return intercept.fulfill({ json: learner });
+    if (url.pathname === "/api/cohorts") return intercept.fulfill({ json: { cohorts: [] } });
+    return intercept.continue();
+  });
+  await context.addInitScript(({ exam, origin }) => {
+    if (location.origin !== origin) return;
+    if (localStorage.getItem("avanca.session")) return;
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "well-architected-fixture", expires: Date.now() + 86_400_000 }));
+    if (exam) localStorage.setItem(exam.key, JSON.stringify(exam.model));
+  }, { exam, origin });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  if (textScale !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * textScale, fixed: 13 * textScale } });
+  }
+  await page.goto(origin + prefix + "?" + new URLSearchParams({ biblioteca: route }));
+  const lab = page.locator('[aria-labelledby="aws-library-foundation-explore"]');
+  await lab.waitFor();
+  return { page, context, lab, blockedFonts };
+}
+
+const normalize = (text) => text.replace(/\s+/gu, " ").trim();
+const expectVerdict = (text, accepted, where) => {
+  assert.match(normalize(text), accepted ? /^Correto[.!]?$/iu : /^(?:Incorreto|Ainda não)[.!]?$/iu, where);
+};
+const summary = (card) => card.locator(":scope > summary");
+const button = (card, id) => card.locator(`button[data-aws-decision-check="${id}"]`);
+const radio = (card, index) => card.locator(`input[type="radio"][value="${index}"]`);
+const feedback = (card) => card.locator("[data-wa-feedback]");
+const revised = (card) => card.locator("[data-wa-after]");
+const cardFor = (lab, id) => lab.locator(`details[data-wa-case="${id}"]`);
+
+async function assertUnrevealed(card, { id, options, principles }) {
+  assert.equal(await revised(card).isVisible(), false, id);
+  const text = normalize(await card.textContent());
+  for (const { feedback } of options) assert.ok(!text.includes(normalize(feedback)), id);
+  for (const { portuguese: pt, english: en } of principles.map((code) => wellArchitectedPrinciples[code])) {
+    assert.ok(!text.includes(normalize(pt)), id);
+    assert.ok(!text.includes(normalize(en)), id);
+  }
+}
+
+async function assertFlows(region, architecture, where) {
+  const segments = [architecture, ...(architecture.continuations ?? [])];
+  const diagrams = region.locator("figure");
+  assert.deepEqual(await diagrams.locator("figcaption").allTextContents(), segments.map(({ caption }) => caption), where);
+  for (const [index, { nodes, steps: flow }] of segments.entries()) {
+    const diagram = diagrams.nth(index);
+    const route = diagram.getByRole("list", { name: "Percurso do fluxo", exact: true });
+    const steps = diagram.getByRole("list", { name: "Etapas do fluxo", exact: true });
+    assert.deepEqual(await route.locator("li > span:first-child").allTextContents(), nodes.map(({ label }) => label), where);
+    assert.deepEqual(await steps.getByRole("listitem").allTextContents(), flow, where);
+  }
+}
+
+async function assertFits(lab, where) {
+  const problem = await lab.evaluate((section) => {
+    const outside = [...section.querySelectorAll("summary, label, button, [data-wa-before], [data-wa-after]")]
+      .filter((node) => node.getClientRects().length > 0)
+      .find((node) => {
+        const box = node.getBoundingClientRect();
+        return box.left < -1 || box.right > innerWidth + 1 ||
+          (node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1);
+      });
+    return { pageOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth), element: outside && [outside.outerHTML.slice(0, 180), outside.clientWidth, outside.scrollWidth] };
+  });
+  assert.ok(problem.pageOverflow <= 1 && !problem.element, `${where}: ${JSON.stringify(problem)}`);
+}
+
+test("#327 · a Onda A só revela o resultado após verificar e explica cada alternativa", async (t) => {
+  const { page, lab } = await open(t);
+  const cards = lab.locator("details[data-wa-case]");
+  const ids = await cards.evaluateAll((nodes) => nodes.map((node) => node.dataset.waCase));
+  assert.deepEqual(ids, wellArchitectedCases.map(({ id }) => id));
+  for (const id of ["A02", "A04", "A06"]) assert.ok(ids.includes(id), id);
+  assert.deepEqual(await lab.locator("details[data-wa-case][open]").evaluateAll((nodes) =>
+    nodes.map((node) => node.dataset.waCase)), ids.slice(0, 1));
+  const legacy = page.locator("#aws-library-foundation-practice").locator("..");
+  assert.equal(await legacy.locator(".aws-decision").count(), 6);
+  assert.equal(await page.locator(".aws-concept[data-concept='pillars'] .aws-wa-card").count(), 6);
+
+  for (const item of wellArchitectedCases) {
+    const { id, title, options, principles, sources: references } = item;
+    const pillar = wellArchitectedPillars[item.primaryPillars[0]].portuguese;
+    const card = cardFor(lab, id);
+    assert.ok(normalize(await summary(card).innerText()).includes(normalize(title)), id);
+    if (!(await card.evaluate((node) => node.open))) await summary(card).click();
+    const initial = card.locator("[data-wa-before]");
+    await initial.waitFor();
+    await assertFlows(initial, item.beforeArchitecture, id);
+    assert.equal(await card.locator("input[type='radio']:checked").count(), 0, id);
+    assert.equal(await card.getByRole("radio").count(), options.length, id);
+    assert.equal(await feedback(card).getAttribute("role"), "status", id);
+    assert.equal(await feedback(card).getAttribute("aria-atomic"), "true", id);
+    assert.equal(normalize(await feedback(card).textContent()), "", id);
+    await assertUnrevealed(card, item);
+    await button(card, id).click();
+    assert.match(normalize(await feedback(card).innerText()), /^Escolha\b/iu, id);
+    await assertUnrevealed(card, item);
+
+    for (const [index, choice] of options.entries()) {
+      const input = radio(card, index);
+      assert.equal(await card.getByRole("radio", { name: choice.label, exact: true }).and(input).count(), 1, id);
+      await input.check();
+      await assertUnrevealed(card, item);
+      await button(card, id).click();
+      expectVerdict(await feedback(card).innerText(), item.accepted.includes(choice.id), `${id}/${index}`);
+      await revised(card).waitFor();
+      const result = normalize(await revised(card).innerText());
+      for (const option of options) assert.ok(result.includes(normalize(option.feedback)), `${id}/${index}: ${option.label}`);
+      assert.ok(await revised(card).getByRole("heading", { name: pillar, exact: true }).isVisible(), id);
+      await assertFlows(revised(card), item.afterArchitecture, `${id}/${index}`);
+      assert.deepEqual(await revised(card).locator("a.aws-library-official").evaluateAll((links) =>
+        links.map((link) => link.href)), references.map(({ url }) => url), id);
+      for (const { portuguese: pt, english: en } of principles.map((code) => wellArchitectedPrinciples[code])) {
+        assert.ok(result.includes(normalize(pt)), `${id}/${index}: princípio em português`);
+        assert.ok(result.includes(normalize(en)), `${id}/${index}: princípio em inglês`);
+      }
+    }
+  }
+});
+
+async function tabTo(page, target) {
+  for (let moves = 0; moves < 28; moves += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((node) => node === document.activeElement)) return;
+  }
+  assert.fail("O destino não foi alcançado pelo teclado.");
+}
+
+test("#327 · summary, opções e verificação são operáveis pelo teclado", async (t) => {
+  const { page, lab } = await open(t);
+  const item = wellArchitectedCases[1];
+  const card = cardFor(lab, item.id);
+  const toggle = summary(card);
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await card.evaluate((node) => node.open), true);
+  // Chromium deve enxergar a região antes da primeira resposta, inclusive vazia.
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument", { depth: 0 });
+  const { nodeId } = await session.send("DOM.querySelector", {
+    nodeId: root.nodeId, selector: `[data-wa-case="${item.id}"] [data-wa-feedback]`,
+  });
+  const statusNode = async () => {
+    const { nodes: [node] } = await session.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+    const value = (key) => node.properties?.find(({ name }) => name === key)?.value.value;
+    assert.equal(node.ignored, false);
+    assert.equal(value("live"), "polite");
+    assert.equal(value("atomic"), true);
+    return node.backendDOMNodeId;
+  };
+  const mounted = await statusNode();
+  await tabTo(page, radio(card, 0));
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  assert.ok(await radio(card, 1).isChecked());
+  await assertUnrevealed(card, item);
+  const check = button(card, item.id);
+  await tabTo(page, check);
+  await page.keyboard.press("Enter");
+  expectVerdict(await feedback(card).innerText(), item.accepted.includes(item.options[1].id), item.id);
+  assert.equal(await statusNode(), mounted);
+  assert.equal(await card.locator('[role="status"], [role="alert"], [aria-live]').count(), 1);
+  assert.ok(await check.evaluate((node) => node === document.activeElement && node.matches(":focus-visible")));
+});
+
+test("#327 · exame ativo protege a verificação e mantém a opção focada, inclusive na troca de aba", async (t) => {
+  const [exam] = practiceExamsFor("clf-c02", "easy");
+  const key = practiceKey(learner.email, exam.id);
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam" }, Date.now() - 1000));
+  const { page, context, lab } = await open(t, { exam: { key, model } });
+  const item = wellArchitectedCases[0];
+  const { id, options, principles } = item;
+  const card = cardFor(lab, id);
+  const check = button(card, id);
+  const status = feedback(card);
+  const wrong = options.findIndex((option) => !item.accepted.includes(option.id));
+  const correct = options.findIndex((option) => item.accepted.includes(option.id));
+  const assertBlocked = async () => {
+    for (const locator of [check, status, revised(card)]) assert.equal(await locator.isVisible(), false, id);
+    const visible = normalize(await card.innerText());
+    for (const { feedback } of options) assert.ok(!visible.includes(normalize(feedback)), id);
+    for (const { portuguese: pt, english: en } of principles.map((code) => wellArchitectedPrinciples[code])) {
+      assert.ok(!visible.includes(normalize(pt)), id);
+      assert.ok(!visible.includes(normalize(en)), id);
+    }
+    assert.equal(await card.getByRole("radio").count(), options.length, id);
+  };
+
+  // A primeira renderização já conhece a tentativa sintética que foi criada antes da navegação.
+  await assertBlocked();
+  await radio(card, wrong).check();
+  await check.evaluate((node) => node.click());
+  assert.equal(normalize(await status.textContent()), "", id);
+  await assertBlocked();
+
+  const other = await context.newPage();
+  await other.goto(origin + prefix + "?" + new URLSearchParams({ biblioteca: "clf-c02/sns" }));
+  const finish = () => other.evaluate((key) => localStorage.removeItem(key), key);
+  const begin = () => other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+  await page.bringToFront();
+
+  await finish();
+  await check.waitFor();
+  const selected = radio(card, correct);
+  await selected.check();
+  await check.focus();
+  await page.keyboard.press("Enter");
+  await revised(card).waitFor();
+  expectVerdict(await status.innerText(), true, id);
+  assert.ok(normalize(await revised(card).innerText()).includes(normalize(options[correct].feedback)));
+
+  // O retorno já revelado é recolhido quando outra aba começa a prova.
+  await begin();
+  await check.waitFor({ state: "hidden" });
+  await assertBlocked();
+  assert.ok(await selected.evaluate((node) =>
+    node.checked && node === document.activeElement && node.matches(":focus-visible")), id);
+
+  await finish();
+  await check.waitFor();
+  await radio(card, wrong).check();
+  await check.click();
+  await revised(card).waitFor();
+  expectVerdict(await status.innerText(), false, id);
+  assert.ok(normalize(await revised(card).innerText()).includes(normalize(options[wrong].feedback)));
+  await other.close();
+});
+
+const layouts = [
+  { name: "390 escuro com toque e movimento reduzido", viewport: { width: 390, height: 844 },
+    colorScheme: "dark", hasTouch: true, reducedMotion: "reduce" },
+  { name: "320 claro com texto a 200%", viewport: { width: 320, height: 844 }, textScale: 2 },
+  { name: "320 por 256 escuro, reflow equivalente a 400% e fonte alternativa",
+    viewport: { width: 320, height: 256 }, colorScheme: "dark", deviceScaleFactor: 4, blockFont: true },
+];
+
+for (const { name, ...layout } of layouts) {
+  test(`#327 · ${name} mantém controles e diagramas dentro da ficha`, async (t) => {
+    const { page, lab, blockedFonts } = await open(t, layout);
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const metrics = await page.evaluate(() => ({
+      viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio,
+      font: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      theme: document.documentElement.dataset.theme,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    }));
+    assert.deepEqual(metrics, {
+      viewport: layout.viewport,
+      dpr: layout.deviceScaleFactor ?? 1,
+      font: 16 * (layout.textScale ?? 1),
+      theme: layout.colorScheme ?? "light",
+      reduced: layout.reducedMotion === "reduce",
+    });
+    if (layout.blockFont) assert.ok(blockedFonts.length > 0, "a fonte web deve ter sido bloqueada pela fixture");
+
+    for (const item of wellArchitectedCases) {
+      const card = cardFor(lab, item.id);
+      if (!await card.evaluate((node) => node.open)) {
+        if (layout.hasTouch) await summary(card).tap();
+        else await summary(card).click();
+      }
+      await card.locator("[data-wa-before]").waitFor();
+      await assertFits(lab, `${name}, antes`);
+      const right = item.options.findIndex((option) => item.accepted.includes(option.id));
+      const check = button(card, item.id);
+      if (layout.hasTouch) {
+        await radio(card, right).tap();
+        await check.tap();
+      } else {
+        await radio(card, right).check();
+        await check.click();
+      }
+      expectVerdict(await feedback(card).innerText(), true, name);
+      await revised(card).waitFor();
+      await assertFits(lab, `${name}, depois`);
+      const split = await card.evaluate((root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const words = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.data.matchAll(/\b(?:CloudWatch|CloudFront|Systems|Manager|Automation|disponibilidade)\b/giu)) {
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            if (new Set([...range.getClientRects()].map((rect) => rect.top)).size > 1) words.push(match[0]);
+          }
+        }
+        return words;
+      });
+      assert.deepEqual(split, [], `${name}, ${item.id}`);
+      await summary(card).click();
+    }
+  });
+}
+
+// Captura opcional no mesmo build e com o mesmo isolamento de rede dos testes.
+if (process.env.WA_EVIDENCE_DIR) {
+  const output = process.env.WA_EVIDENCE_DIR;
+  const capture = async (target, file) => {
+    await mkdir(output, { recursive: true });
+    await target.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await target.screenshot({ path: path.join(output, file + ".jpg"), quality: 90, animations: "disabled" });
+  };
+  test("#327 · evidências de leitura e de decisão", async (t) => {
+    const { page, lab } = await open(t, { viewport: { width: 1366, height: 1440 } });
+    await page.evaluate(() => document.fonts.ready);
+    const api = cardFor(lab, "A02");
+    await summary(api).click();
+    await capture(api, "desktop");
+    await radio(api, 1).check();
+    await button(api, "A02").click();
+    await capture(revised(api), "revisao");
+    const mobile = await open(t, { viewport: { width: 390, height: 1360 }, colorScheme: "dark", hasTouch: true });
+    await mobile.page.evaluate(() => document.fonts.ready);
+    const batch = cardFor(mobile.lab, "A06");
+    await summary(batch).tap();
+    await capture(batch, "mobile");
+    const small = await open(t, { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4, reducedMotion: "reduce" });
+    await small.page.evaluate(() => document.fonts.ready);
+    const az = cardFor(small.lab, "A05");
+    await summary(az).click();
+    await radio(az, 1).check();
+    await button(az, "A05").click();
+    // A área de leitura é menor que a figura. Documente a primeira tela com a navegação fixa real.
+    await revised(az).locator("figure").first().evaluate((node) => node.scrollIntoView({ block: "start", behavior: "instant" }));
+    await small.page.screenshot({ path: path.join(output, "reflow.jpg"), quality: 90 });
+  });
+}

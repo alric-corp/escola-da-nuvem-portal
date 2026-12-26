@@ -1990,7 +1990,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
       return top >= 0 && bottom <= innerHeight - padding;
     };
-    const keepOption = active?.matches(".aws-decisions input[type=radio]") &&
+    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio]") &&
       blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
     for (const block of blocks) block.hidden = hidden;
     if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
@@ -1999,7 +1999,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
       const scenario = node.matches("[data-challenge-hints]")
-        && (node.closest(".aws-decision") || node.nextElementSibling?.closest(".aws-decisions"));
+        && (node.closest(".aws-decision, [data-wa-case]") || node.nextElementSibling?.closest(".aws-decisions"));
       const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
       const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });

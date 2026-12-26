@@ -669,9 +669,10 @@ test("#96: seis cenários, um por pilar, sem revelar respostas no HTML inicial e
   }
   assert.ok(new Set(practice.items.map(({ options, answer }) => options.indexOf(answer))).size > 1, "a resposta não fica sempre na mesma posição");
   const page = fundamentalsPage(certification, "well-architected", { query: "", domain: "" });
-  assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 6);
-  assert.equal((page.match(/role="status"/g) ?? []).length >= 6, true);
-  assert.equal((page.match(/<input type="radio"/g) ?? []).length, 18);
+  const v1 = page.match(/<section [^>]*aria-labelledby="aws-library-foundation-practice"[^>]*>[\s\S]*?<\/section>/)[0];
+  assert.equal((v1.match(/data-aws-decision-check=/g) ?? []).length, 6);
+  assert.equal((v1.match(/role="status"/g) ?? []).length, 6);
+  assert.equal((v1.match(/<input type="radio"/g) ?? []).length, 18);
   for (const { explanation, others } of practice.items) for (const text of [explanation, ...Object.values(others)])
     assert.ok(!page.includes(text), `explicação no HTML inicial: ${text}`);
   assert.doesNotMatch(page, /A resposta é/);
