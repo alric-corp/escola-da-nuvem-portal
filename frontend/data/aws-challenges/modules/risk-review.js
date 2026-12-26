@@ -113,6 +113,9 @@ const slots = elements.map((element) => ({
   assessments: Object.fromEntries(options.map(({ id }) => [id, assessment(element, id)])),
 }));
 
+const servers = elements.find(({ id }) => id === "servidores");
+const sharedZone = `${upper(servers.problem)}. Para reduzir esse risco, ${servers.defense}.`;
+
 export const riskReview = {
   ...(challengeSummary(riskReviewSummary.id) ?? riskReviewSummary),
   factsCheckedAt: "2026-12-14",
@@ -148,6 +151,27 @@ export const riskReview = {
         { slot: "relatorios" }, { slot: "avisos" },
       ],
     }],
+  },
+  diagramPractice: {
+    prompt: "Qual ponto explica por que os dois servidores podem ficar indisponíveis juntos se uma única zona falhar?",
+    route: "O cliente envia o pedido ao balanceador. Um dos servidores processa o pedido e grava no banco.",
+    layout: {
+      diagramLabel: "Caminho de um pedido",
+      steps: [{ title: "Cliente" }, { title: "Balanceador" }, { slot: "servidores" }, { slot: "banco" }],
+    },
+    choices: {
+      servidores: {
+        correct: true,
+        group: "Uma zona de disponibilidade",
+        icons: [["services", "ec2"], ["services", "ec2"]],
+        explanation: `${sharedZone} ${servers.extra}`,
+      },
+      banco: {
+        correct: false,
+        icons: [["services", "rds"]],
+        explanation: `A instância única do banco pode interromper a gravação dos pedidos. ${sharedZone}`,
+      },
+    },
   },
   options,
   slots,

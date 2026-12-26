@@ -134,6 +134,54 @@ test("as etapas destacam o percurso pelo teclado e mantêm todos os componentes 
     Object.keys(localStorage).some((key) => /etapa|step/i.test(key))), false);
 });
 
+test("NIV1 · da ficha VPC ao ALB e às rotas, com teclado e sem iniciar animação", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl("clf-c02/vpc"));
+  await v5Ready(page);
+  const link = page.locator('[data-aws-library-path="clf-c02/fundamentos/vpc-e-rotas"]').filter({ hasText: "balanceador" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), "clf-c02/fundamentos/vpc-e-rotas");
+  const quickPath = page.getByRole("list", { name: "Percurso do fluxo" });
+  assert.equal(await quickPath.getByRole("listitem").count(), 5);
+  const diagram = page.locator('[data-niv1="293"] .aws-diagram');
+  assert.equal(await diagram.isVisible(), false);
+  await page.locator('[data-niv1="293"] > summary').press("Enter");
+  await diagram.waitFor();
+  assert.equal(await quickPath.isVisible(), true);
+  await diagram.getByRole("radio", { name: "Ver o diagrama completo" }).press("ArrowDown");
+  assert.equal(await diagram.locator("[data-diagram-step='1']").isChecked(), true);
+  await diagram.locator(".aws-diagram-description summary").press("Enter");
+  assert.match(await diagram.locator(".aws-diagram-description").innerText(), /Replicação síncrona/i);
+  const summary = page.locator('[data-niv1="294"] > summary');
+  await summary.press("Space");
+  assert.equal(await summary.evaluate((el) => el === document.activeElement && el.parentElement.open), true);
+  await page.locator('[data-niv1="294"] [data-aws-library-section]').press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "aws-library-interactive");
+  assert.equal(await page.locator('[data-aws-anim-open][aria-expanded="false"]').count(), 2);
+});
+
+test("NIV1 · rotas e filtros em 320 px, texto a 200%, toque e leitura linear", async (t) => {
+  const page = await open(t, { width: 320, height: 844, zoom: 2, colorScheme: "dark", hasTouch: true });
+  for (const [slug, id] of [["vpc-e-rotas", 294], ["seguranca-de-redes", 295]]) {
+    await page.goto(libraryUrl("clf-c02/fundamentos/" + slug));
+    const panel = page.locator('[data-niv1="' + id + '"]');
+    await panel.waitFor();
+    if (id === 294) await panel.locator(":scope > summary").tap();
+    await panel.locator("details > summary").tap();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), "32px");
+    assert.equal(await fits(page), true, slug);
+    assert.ok(await panel.getByRole("table").count() === (id === 294 ? 2 : 1));
+    assert.deepEqual(await panel.locator("caption, bdi, .aws-net-path li, .aws-net-policy li").evaluateAll((els) =>
+      els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth + 1)
+        .map((el) => el.textContent.trim())), []);
+    assert.equal(await panel.locator(".aws-net-path").count(), id === 294 ? 1 : 2);
+    assert.equal(await panel.locator(".aws-net-arrow").evaluateAll((arrows) =>
+      arrows.length > 0 && arrows.every((el) => el.offsetHeight > el.offsetWidth)), true);
+  }
+});
+
 test("o tema escuro usa as variantes oficiais Dark dos ícones gerais", async (t) => {
   const page = await open(t, { colorScheme: "dark" });
   await page.goto(libraryUrl("clf-c02/ec2"));
@@ -291,6 +339,34 @@ test("V5: o índice leva ao bloco recolhido e o abre, inclusive para um alvo den
   const studied = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
   await studied.click();
   await page.waitForFunction(() => document.querySelector("#study-reading-studied")?.getAttribute("aria-pressed") === "true");
+});
+
+test("NIV1 · endereços, VPC padrão e CIDR por teclado e toque, com texto ampliado", async (t) => {
+  for (const width of [390, 320]) {
+    const page = await open(t, { width, height: 844, colorScheme: width === 320 ? "dark" : "light",
+      zoom: width === 320 ? 2 : 1, hasTouch: true });
+    for (const [slug, ids] of [["conectividade-e-dns", ["296"]], ["vpc-e-rotas", ["297", "298"]]]) {
+      await page.goto(libraryUrl("clf-c02/fundamentos/" + slug));
+      await page.locator(".aws-address-topic").first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator("html").evaluate((el) => getComputedStyle(el).fontSize), width === 320 ? "32px" : "16px");
+      assert.deepEqual(await page.locator(".aws-address-topic").evaluateAll((items) => items.map((el) => el.dataset.niv1)), ids);
+      for (const id of ids) {
+        const selector = '[data-niv1="' + id + '"]';
+        const panel = page.locator(selector);
+        const action = panel.locator("summary");
+        assert.equal(await panel.evaluate((el) => el.open), false);
+        await action.press("Enter");
+        assert.equal(await action.evaluate((el) => document.activeElement === el && el.parentElement.open), true);
+        assert.equal(await fits(page), true);
+        assert.deepEqual(await panel.locator("code, .aws-address-slots span").evaluateAll((items) => items
+          .filter((el) => el.getClientRects().length > 1 || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)), []);
+        if (id === "298") assert.equal(await panel.locator(".aws-address-slots span").count(), 16);
+        await action.tap();
+        assert.equal(await panel.evaluate((el) => el.open), false);
+      }
+    }
+  }
 });
 
 test("V5: Fundamentos e Comparador mantêm os painéis de prática e as seções como antes", async (t) => {
@@ -630,4 +706,47 @@ test("#96 anúncio: região montada antes da ação, uma mensagem por verificaç
       assert.ok(await fits(page), where);
     }
   }
+});
+
+// #274 (entregas 1 e 5): seção estática "Tipos de política e onde se associam". Sem laboratório nem estado.
+const policyRoute = "clf-c02/fundamentos/identidades-e-permissoes";
+const policyViews = [{ width: 1440, height: 900 }, { width: 390, height: 844, hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 }, { width: 320, height: 844, colorScheme: "light", zoom: 2 }];
+
+test("#274: tipos de política em blocos que levam aos cartões pelo teclado, de 1440 a 320 px com texto a 200%", async (t) => {
+  for (const options of policyViews) {
+    const where = `${options.width} px, zoom ${options.zoom ?? 1}, ${options.colorScheme ?? "light"}`;
+    const page = await open(t, options);
+    await page.goto(libraryUrl(policyRoute));
+    const figure = page.locator(".aws-concept[data-concept='policyTypes']");
+    await figure.waitFor();
+    assert.equal(await figure.locator(".aws-policy-tile").count(), 5, where);
+    assert.equal(await figure.locator(".aws-policy-card").count(), 5, where);
+    assert.ok(await fits(page), `Sem rolagem horizontal: ${where}`);
+    assert.deepEqual(await splitWords(page, ".aws-concept[data-concept='policyTypes']"), [], where);
+    const boxes = await figure.locator(".aws-policy-tile").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ height, left, right }) => ({ height, inside: left >= 0 && right <= innerWidth })));
+    assert.ok(boxes.every(({ height, inside }) => height >= 44 && inside), `${where}: ${JSON.stringify(boxes)}`);
+    // Sem movimento: nenhum elemento da figura tem transição ou animação.
+    assert.ok(await figure.evaluate((root) => [...root.querySelectorAll("*")].every((node) => { const style = getComputedStyle(node); return style.animationName === "none" && parseFloat(style.transitionDuration) === 0; })), where);
+    const tile = figure.getByRole("link", { name: /^Política de confiança da role/ });
+    await tile.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest(".aws-policy-card")?.querySelector("h4")?.textContent.includes("Política de confiança da role"));
+    // A alternativa textual é o próprio texto: títulos, listas de definição e a tabela existente continuam na página.
+    assert.equal(await page.locator(".aws-library-detail-section table tbody tr").count(), 4, where);
+  }
+});
+
+test("#274: com movimento reduzido a figura continua igual, e o aprofundamento abre pelo teclado", async (t) => {
+  const page = await open(t, { width: 390, height: 844, hasTouch: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(libraryUrl(policyRoute));
+  const figure = page.locator(".aws-concept[data-concept='policyTypes']");
+  await figure.waitFor();
+  const summary = figure.locator("summary", { hasText: "Quando um Allow basta" });
+  assert.ok((await summary.boundingBox()).height >= 44);
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  assert.match(await figure.locator("details[open]").textContent(), /Na mesma conta, para a maioria dos recursos/);
+  assert.ok(await fits(page));
 });

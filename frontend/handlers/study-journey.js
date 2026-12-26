@@ -21,6 +21,7 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+const domainTrends = { load: () => import("../study-domain-trends.js") };
 // #191 (O3): mapa editorial por alternativa, carregado à parte. Falha vira "indisponível" na seção; nada é gravado.
 const confusionMap = { load: () => import("../data/clf-confusion-choices.js") };
 function confusionMapFor(certification) {
@@ -99,7 +100,7 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics && entry !== confusionMap) {
+    else if (entry !== analytics && entry !== confusionMap && entry !== domainTrends) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -122,8 +123,9 @@ function adaptiveSubject() {
   return adaptiveEnabled?.() && !demo && allowed() && subject && sessionSubject() === subject ? subject : null;
 }
 
+// A prova adaptativa recolhe as recomendações, mas mantém a própria conexão de retomada.
 function canMountAdaptive(current) {
-  return current && !current.examActive &&
+  return current && !current.traditionalExamActive &&
     (adaptiveFixture || (adaptiveSubject() === current.owner && current.sync?.hasLoaded("attempt")));
 }
 
@@ -147,21 +149,20 @@ function mountAdaptive() {
     const controller = new AbortController();
     const connection = { account: current, sync: current.sync, controller };
     adaptiveConnection = connection;
-    const stillCurrent = () => adaptiveConnection === connection && account === current && active() &&
-      adaptiveSubject() === current.owner && canMountAdaptive(current) && current.sync === connection.sync &&
-      learningSession(current.owner) === connection.sync;
+    connection.isCurrent = () => adaptiveConnection === connection && account === current && active() &&
+      canMountAdaptive(current) && current.sync === connection.sync && learningSession(current.owner) === connection.sync;
     const selectionInput = async () => {
       const catalog = await adaptive.module.loadPreviewCatalog(controller.signal);
-      if (!stillCurrent()) throw new DOMException("Sessão alterada", "AbortError");
+      if (!connection.isCurrent()) throw new DOMException("Sessão alterada", "AbortError");
       return { model: current.adaptiveModel, catalog };
     };
     const adapter = adaptive.module.createHttpAdapter({
       learning, selectionInput, ownerId: current.owner, subject: current.owner, certificationId,
-      current: stillCurrent, signal: controller.signal, now: options.now,
+      current: connection.isCurrent, signal: controller.signal, now: options.now,
     });
     adaptive.module.registerAdapter(adapter, options);
   }
-  void adaptive.module.mount(slot, options);
+  void adaptive.module.mount(slot, { ...options, isCurrent: adaptiveConnection.isCurrent, onExamChange: refresh });
 }
 
 function readContentProgress(current) {
@@ -203,7 +204,8 @@ function keepAttentionFocus() {
   // QA-N5-01: o resumo de «Outras atividades e progresso» também é substituído pelo render (sincronização de outra sessão).
   attentionFocus = focused?.id && focused.closest(".study-journey-attention")
     ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id }
-    : queueFocusIds.has(focused?.id) ? { id: focused.id, queue: true } : null;
+    : focused?.id && (queueFocusIds.has(focused.id) || focused.closest("[data-adaptive-slot]"))
+      ? { id: focused.id, queue: true } : null;
 }
 
 function restoreAttentionFocus() {
@@ -280,7 +282,12 @@ export function content() {
       confusionMap: confusionMapFor(certificationId) })
     : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
       totals: null, topics: [] };
-  current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  current.traditionalExamActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  const adaptiveExam = !current.traditionalExamActive && Boolean(adaptive.module?.activeExam());
+  if (adaptiveExam && !current.examActive && document.activeElement?.closest(".study-journey")) {
+    attentionFocus = { id: "study-journey-next-action", queue: true };
+  }
+  current.examActive = current.traditionalExamActive || adaptiveExam;
   if (adaptiveSubject() === current.owner) {
     current.adaptiveModel = { ownerId: current.owner, certification: model.certification, analytics: model.analytics };
     if (!adaptive.error) void load(adaptive);
@@ -292,6 +299,13 @@ export function content() {
     pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
     practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
   }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  if (model.filters.days && !current.examActive) {
+    if (!domainTrends.error) void load(domainTrends);
+    model.domainTrends = domainTrends.module?.buildStudyDomainTrends({
+      ownerId: current.owner, certification: model.certification, exams, filters: model.filters, now,
+      history: analytics.error ? null : analyticsHistory, period: model.analytics.period,
+    }) ?? { status: domainTrends.error ? "unavailable" : "loading", periods: null, domains: [] };
+  }
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
@@ -308,7 +322,7 @@ export function content() {
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     studyConfirmation, recoverySynced: Boolean(source && current.sync),
-    adaptive: Boolean(adaptive.module && canMountAdaptive(current)),
+    adaptive: Boolean(adaptive.module && canMountAdaptive(current)), adaptiveExam,
   });
 }
 
@@ -363,9 +377,9 @@ function paintReading(slot, current) {
 }
 
 export function syncDom() {
-  restoreAttentionFocus();
   syncRecovery();
   mountAdaptive();
+  restoreAttentionFocus();
   if (active() && account?.draft) {
     const form = $("#study-journey-goals");
     if (form) for (const [name, value] of Object.entries(account.draft)) {
