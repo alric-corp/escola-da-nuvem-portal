@@ -1897,9 +1897,19 @@ function refreshLibraryModule(entry) {
     // #103: o corpo da ficha, montado e hidratado oculto, aparece com o diagrama já no lugar (ou sem ele, se falhou).
     const pending = page?.querySelector("[data-aws-diagram-pending]");
     if (pending) {
+      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
+      // controle focado para fora da janela. Só acompanhe um controle que estava inteiro à vista antes, acima da barra
+      // inferior fixa: quem rolou a ficha durante a carga fica onde está. O título e o <main> recebem foco por código
+      // (tabindex="-1") e não contam, nem um foco fora da área principal ou dentro do corpo.
+      const active = document.activeElement, bar = $(".sidebar nav"), { top, bottom } = active?.getBoundingClientRect() ?? {};
+      const limit = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight;
+      const keepControl = top >= 0 && bottom <= limit && active.tabIndex >= 0 && active.closest(".main") && !active.closest(".aws-library-editorial");
       pending.remove();
       page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
       revealLibraryFragment();
+      // Se o fragmento do endereço levou o foco ao destino dele, o controle anterior não conta mais.
+      // "nearest" desconta a barra inferior fixa pelo scroll-padding e não muda o foco.
+      if (keepControl && document.activeElement === active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     return;
   }
