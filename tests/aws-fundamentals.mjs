@@ -36,7 +36,7 @@ test("fundamentos têm páginas canônicas, conteúdo revisado e referências bi
     assert.equal(getFundamental(id), topic);
     // Fundamentos com nova revisão editorial têm data própria. Os demais herdam a do guia.
     assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(reviewedAt) && reviewedAt >= fundamentalsGuide.reviewedAt, id);
-    const revision = { criptografia: "2026-12-11", "classes-do-s3": "2026-12-12", "well-architected": "2026-12-15" };
+    const revision = { criptografia: "2026-12-11", "classes-do-s3": "2026-12-12", "well-architected": "2026-12-15", "credenciais-e-federacao": "2026-12-19" };
     assert.equal(reviewedAt, revision[id] ?? fundamentalsGuide.reviewedAt, id);
     assert.ok(tasks.some((task) => task.startsWith(`${topic.domain}.`)), id);
     for (const field of ["title", "english", "summary", "example"]) assert.ok(topic[field].trim(), `${id} ${field}`);
