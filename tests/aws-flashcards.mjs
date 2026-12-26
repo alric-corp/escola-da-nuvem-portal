@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildFlashcards, flashMatrix } from "../scripts/build-flashcards.mjs";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { createLearningSync } from "../frontend/learning-sync.js";
 import {
-  cardsForMistakes, day, flashCardKey, flashForecast, flashSessionPlan, flashSessionSchema, flashSessionSummary, flashStateBreakdown,
+  cardsForMistakes, day, flashCardKey, flashcardsForTopics, flashForecast, flashSessionPlan, flashSessionSchema, flashSessionSummary, flashStateBreakdown,
   flashStats, matchingFlashcards, minute, nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards,
 } from "../frontend/aws-flashcards.js";
 import {
@@ -667,4 +671,77 @@ test("#119 cartão repetido: cada cartão conta uma vez, e os estados somam o ba
   assert.equal(total.newCards + total.due + total.scheduled, stateCards.length);
   for (const domain of domains) assert.equal(domain.newCards + domain.due + domain.scheduled, 2);
   assert.equal(flashForecast([...stateCards, stateCards[2]], progress, stateClock).scheduled, 2);
+});
+
+const topicsForCards = {
+  status: "ready",
+  topics: [
+    { key: "f:primeiro", rank: 2 },
+    { key: "c:melhorado", rank: null },
+    { key: "s:segundo", rank: 1 },
+    { key: "f:sem-cartao", rank: 3 },
+  ],
+};
+const recommendationCards = [
+  { id: "compartilhado", version: 2, certification: "clf-c02", refs: ["f:primeiro", "s:segundo"] },
+  { id: "compartilhado", version: 1, certification: "clf-c02", refs: ["f:sem-cartao"] },
+  { id: "outro-catalogo", version: 1, certification: "aif-c01", refs: ["f:primeiro"] },
+  { id: "futuro", version: 1, certification: "clf-c02", refs: ["s:segundo"] },
+  { id: "novo", version: 2, certification: "clf-c02", refs: ["f:primeiro"] },
+  { id: "fora-do-ranking", version: 1, certification: "clf-c02", refs: ["c:melhorado"] },
+];
+const recommendationProgress = new Map([
+  ["compartilhado", { version: 2, dueAt: stateClock }],
+  ["futuro", { version: 1, dueAt: stateClock + 1 }],
+  ["novo", { version: 1, dueAt: stateClock - day }],
+]);
+const recommend = (options, analytics = topicsForCards) =>
+  flashcardsForTopics(analytics, { certificationId: "clf-c02", cards: recommendationCards, now: stateClock, ...options });
+
+test("#120 respeita a ordem de temas, mantém lacunas e conta a união pelo ID vigente", () => {
+  const originalAgenda = agendaSnapshot(recommendationProgress);
+  const plan = recommend({ progress: recommendationProgress });
+  assert.deepEqual([...plan.topics], [
+    ["f:primeiro", { cards: 2, newCards: 1, due: 1 }],
+    ["s:segundo", { cards: 2, newCards: 0, due: 1 }],
+    ["f:sem-cartao", { cards: 0, newCards: 0, due: 0 }],
+  ]);
+  assert.deepEqual(plan.total, { cards: 3, newCards: 1, due: 1 });
+  assert.equal(plan.agendaStatus, "ready");
+  assert.equal(agendaSnapshot(recommendationProgress), originalAgenda);
+});
+
+test("#120 usa a agenda confirmada da conta mesmo quando há avaliações locais pendentes", () => {
+  const pendingLocal = new Map([["compartilhado", { version: 2, dueAt: stateClock + day }]]);
+  const confirmed = { loading: false, pending: 1, progress: recommendationProgress };
+  const accountA = recommend({ agenda: confirmed, progress: pendingLocal, syncStatus: "offline" });
+  assert.deepEqual(accountA.total, { cards: 3, newCards: 1, due: 1 });
+  const accountB = recommend({ agenda: { loading: false, progress: new Map() } });
+  assert.deepEqual(accountB.total, { cards: 3, newCards: 3, due: 0 });
+  assert.deepEqual(recommend({ agenda: confirmed, progress: pendingLocal }), accountA);
+});
+
+test("#120 separa carregamento, indisponibilidade, zero conhecido e análise sem amostra", () => {
+  const agenda = { loading: true, progress: new Map() };
+  const loading = recommend({ agenda, progress: recommendationProgress, syncStatus: "syncing" });
+  assert.equal(loading.agendaStatus, "loading");
+  assert.deepEqual(loading.total, { cards: 3, newCards: null, due: null });
+  assert.deepEqual(loading.topics.get("f:sem-cartao"), { cards: 0, newCards: null, due: null });
+  const unavailable = recommend({ agenda, syncStatus: "unavailable" });
+  assert.equal(unavailable.agendaStatus, "unavailable");
+  assert.deepEqual(unavailable.total, loading.total);
+  assert.equal(recommend({}).agendaStatus, "unavailable");
+  assert.deepEqual(recommend({ cards: [], progress: new Map() }).total, { cards: 0, newCards: 0, due: 0 });
+  assert.equal(recommend({}, { status: "insufficient-sample", topics: topicsForCards.topics }), null);
+  assert.equal(recommend({ cards: [{ id: "legado", version: 1, certification: "clf-c02" }], progress: new Map() }), null);
+});
+
+test("#120 o índice leve publicado preserva os vínculos canônicos e omite conteúdo editorial", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "flashcards-120-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const builder = fileURLToPath(new URL("../scripts/build-flashcards.mjs", import.meta.url));
+  execFileSync(process.execPath, [builder, directory]);
+  const { cards } = JSON.parse(readFileSync(join(directory, "deck.json"), "utf8"));
+  const schedule = JSON.parse(readFileSync(join(directory, "schedule.json"), "utf8"));
+  assert.deepEqual(schedule, cards.map(({ id, version, certification, domain, refs }) => ({ id, version, certification, domain, refs })));
 });
