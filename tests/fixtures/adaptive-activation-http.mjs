@@ -148,8 +148,11 @@ test("#106 P3-5 · a trilha da #165 antecede o painel adaptativo na Jornada", as
   await recovery.waitFor({ state: "visible" });
   await adaptive.waitFor({ state: "visible" });
   await adaptive.getByRole("button", { name: "Montar treino personalizado" }).waitFor();
-  const adaptiveFollows = await recovery.evaluate((node) =>
-    Boolean(node.compareDocumentPosition(document.querySelector(".adaptive-v2")) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const adaptiveFollows = await recovery.evaluate((node) => {
+    const section = document.querySelector(".adaptive-v2");
+    return node.isConnected && section !== null &&
+      Boolean(node.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
   assert.ok(adaptiveFollows, "a trilha de recuperação deve vir antes do painel adaptativo no DOM");
 });
 
