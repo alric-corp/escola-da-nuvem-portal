@@ -92,6 +92,7 @@ export function reset() {
   errorNote = null;
   account = null;
   flashcardSummary = null;
+  restoredResult = null;
   disconnectAdaptive();
 }
 
@@ -325,8 +326,58 @@ function scrollIntoWindow(node) {
   if (box && (box.top < 0 || box.bottom > innerHeight)) node.scrollIntoView({ block: "center" });
 }
 
-export function content() {
+const openAttemptHistory = "#study-journey-evidence[open] #study-journey-attempt-history[open]";
+const resultLink = ({ anchor }) => $(`${openAttemptHistory} #${CSS.escape(anchor)}`);
+let resultPositionFrame = 0;
+let restoredResult = null;
+
+export function captureResultOrigin(link) {
+  if (!active() || !link?.id || !link.closest(openAttemptHistory) || link.dataset.practiceEntry !== "open-result") return null;
+  const current = context();
+  if (!current || current.examActive) return null;
+  return { account: current, id: link.dataset.practiceResult, path: link.dataset.practiceRoute,
+    anchor: link.id, top: link.getBoundingClientRect().top };
+}
+
+function restoreResultPosition(origin, previousTop) {
+  if (resultPositionFrame) return;
+  // A posição automática do navegador é aplicada depois do popstate.
+  resultPositionFrame = requestAnimationFrame(() => {
+    resultPositionFrame = 0;
+    const current = resultLink(origin);
+    if (!current || restoredResult !== origin || !active() || account !== origin.account || current !== document.activeElement) return;
+    const rect = current.getBoundingClientRect();
+    const viewport = getComputedStyle(document.documentElement);
+    const minimum = parseFloat(viewport.scrollPaddingTop) || 0;
+    const maximum = innerHeight - (parseFloat(viewport.scrollPaddingBottom) || 0) - rect.height;
+    const top = Math.max(minimum, Math.min(previousTop, maximum));
+    window.scrollBy({ top: rect.top - top, behavior: "instant" });
+  });
+}
+
+export function focusResultOrigin(origin) {
+  const target = resultLink(origin);
+  if (!target) return false;
+  cancelAnimationFrame(resultPositionFrame);
+  resultPositionFrame = 0;
+  restoredResult = origin;
+  target.focus({ preventScroll: true });
+  restoreResultPosition(origin, origin.top);
+  return true;
+}
+
+export function content(resultOrigin) {
   keepAttentionFocus();
+  // A trilha e a sincronização podem redesenhar a Jornada depois da volta. Acompanhe a tentativa
+  // enquanto seu link estiver focado e visível.
+  if (restoredResult) {
+    const target = resultLink(restoredResult);
+    if (!target || target !== document.activeElement) restoredResult = null;
+    else {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (top >= 0 && bottom <= innerHeight) restoreResultPosition(restoredResult, top);
+    }
+  }
   const current = context();
   if (!current || !panel.module) return `<div class="study-journey">
     ${heading("CLF-C02", "Minha jornada de estudos", "")}
@@ -397,6 +448,9 @@ export function content() {
       history: analytics.error ? null : analyticsHistory, period: model.analytics.period,
     }) ?? { status: domainTrends.error ? "unavailable" : "loading", periods: null, domains: [] };
   }
+  // Os filtros vivem na conta em memória. A linha ainda precisa existir no recorte atual.
+  const restore = !current.examActive && resultOrigin?.account === current &&
+    model.history.rows.some(({ id, path }) => id === resultOrigin.id && path === resultOrigin.path);
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
@@ -404,8 +458,8 @@ export function content() {
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
     attemptHistoryUnavailable: !attemptHistoryReady && ["offline", "unavailable"].includes(current.sync?.status()),
     goalsExpanded: $("#study-journey-edit-goals")?.open,
-    evidenceExpanded: $("#study-journey-evidence")?.open,
-    historyExpanded: $("#study-journey-attempt-history")?.open,
+    evidenceExpanded: restore || $("#study-journey-evidence")?.open,
+    historyExpanded: restore || $("#study-journey-attempt-history")?.open,
     attentionExpanded: $("#study-journey-attention-more")?.open,
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
@@ -468,6 +522,7 @@ function paintReading(slot, current) {
 }
 
 export function syncDom() {
+  if (!active()) restoredResult = null;
   syncRecovery();
   mountAdaptive();
   restoreAttentionFocus();
@@ -521,6 +576,7 @@ export async function markReading(button) {
 
 export function setFilter(target) {
   if (!active() || !context()) return;
+  restoredResult = null;
   const { studyFilter } = target.dataset;
   const { value } = target;
   if (studyFilter === "mode" && ["all", "study", "exam"].includes(value)) account.filters.mode = value;
