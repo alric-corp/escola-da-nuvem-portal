@@ -108,7 +108,7 @@ Nunca colar logs integrais. Citar o trecho mínimo sanitizado e o link ou hash d
 
 ## Integração sequencial de PRs
 
-Política decidida pelo Owner em 12/12/2026 (registro em #65). O desenvolvimento continua paralelo; a integração e a certificação final seguem uma fila sequencial. Vale para Kiro, Codex e Claude Code. O objetivo é eliminar retrabalho de integração (atualizações repetidas de branch, novas execuções de CI e recertificações desnecessárias) sem reduzir a qualidade ou a segurança das entregas.
+Política decidida pelo Owner em 12/12/2026, conforme o [registro na #65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7656436926). O desenvolvimento continua paralelo; a integração e a certificação final seguem uma fila sequencial. Vale para Kiro, Codex e Claude Code. O objetivo é eliminar retrabalho de integração (atualizações repetidas de branch, novas execuções de CI e recertificações desnecessárias) sem reduzir a qualidade ou a segurança das entregas.
 
 ### Política
 
@@ -119,11 +119,11 @@ Política decidida pelo Owner em 12/12/2026 (registro em #65). O desenvolvimento
 5. Os demais PRs continuam em desenvolvimento ou revisão preliminar, sem atualizar suas branches a cada merge da `main`.
 6. Quando chegar a vez do PR, o agente responsável incorpora a `main` vigente à sua branch por merge, preferencialmente com `git pull --no-rebase origin main` ou `git fetch origin` seguido de `git merge origin/main` (ver "Remoto do comando de atualização").
 7. Antes da atualização, conferir branch, worktree, alterações locais e head remoto, preservando o trabalho de outras operações.
-8. Executar o CI integral sobre o candidato atualizado.
+8. Executar, no candidato atualizado, todos os jobs exigidos pelo classificador vigente e conferir a aprovação dos quatro checks obrigatórios. A evidência deve identificar o checkout e a árvore testados. Consulte o [contrato de evidência do CI](../ci-pr-evidence.md) e a [decisão na #65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7901741799).
 9. Reaproveitar os pareceres anteriores como evidência e executar somente os retestes independentes exigidos pelo delta real.
 10. Não considerar pareceres de árvores antigas como certificação automática da nova árvore.
-11. Encaminhar o candidato certificado ao Owner.
-12. Após o merge autorizado e a confirmação da publicação, liberar o próximo PR da fila.
+11. Encaminhar o candidato certificado ao Owner, salvo quando o PR já estiver coberto por autorização expressa e vigente do Owner. Conferir os limites da autorização e vincular o merge ao SHA certificado.
+12. Após o merge autorizado, verificar o CD, registrar o aceite da publicação ou o `NO_DEPLOY` comprovado e atualizar o Project antes de liberar o próximo PR da fila.
 13. Não exigir que o Owner execute manualmente "Update branch". Essa responsabilidade pertence ao agente responsável pelo PR.
 
 ### Exceções
@@ -140,8 +140,8 @@ Complementam a política e não a substituem. Não implicam Merge Queue nativa, 
 - **Parecer por SHA e árvore.** Cada parecer cita o SHA e a árvore revisados. Depois do merge da `main`, o revisor registra qual é o delta e executa os retestes independentes exigidos pelo delta real (ponto 9), ou então revisa o PR inteiro de novo. O merge feito na vez do PR só se torna candidato à integração depois desse reteste do delta. Uma composição local é só prova de compatibilidade, nunca o candidato.
 - **Reservas.** A reserva de arquivos na issue informa a Base. Reservar não autoriza merge fora da ordem da fila.
 - **Ordem declarada.** A ordem da fila é registrada na issue, com o critério usado (dependência, prioridade, maturidade).
-- **Prática operacional do Conductor** (registrada na [#65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7656436926), não é texto do Owner): se o PR da vez ainda estiver em desenvolvimento quando a janela abrir, assume o próximo pronto da lista, com registro na issue.
-- **CI verde de head antigo não cobre o novo head.** Cada head novo exige run integral próprio. Jobs reaproveitados de um rerun parcial legítimo valem só dentro desse run e nas condições do item 5 de "Fluxo de revisão e publicação"; resultado obsoleto ou de outro SHA não conta.
+- **Troca de vez.** Se o PR da vez estiver bloqueado, registrar o impedimento e encaminhar a mudança de ordem ao Owner. A [orientação da #65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7902317717) registra esse procedimento. Uma decisão da rodada pode autorizar o avanço em condições expressas. Na [Rodada 15](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-8101659910), o avanço exige bloqueio objetivo, independência do próximo PR, justificativa publicada e retorno ao item bloqueado. As dependências declaradas na fila continuam valendo.
+- **CI verde de head antigo não cobre o novo head.** Cada head novo exige run próprio, com os jobs exigidos pelo classificador vigente e os quatro checks obrigatórios. Quando a autorização da janela exigir sucesso na primeira tentativa, cumprir essa condição. Jobs reaproveitados de um rerun parcial legítimo valem só dentro desse run e nas condições do item 5 de "Fluxo de revisão e publicação"; resultado obsoleto ou de outro SHA não conta.
 
 ### Remoto do comando de atualização
 
