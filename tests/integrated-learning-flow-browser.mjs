@@ -176,10 +176,11 @@ async function captureJourneyOrigin(page, { navigationAvailable = true } = {}) {
   await period.selectOption("7");
   const link = page.locator(`[data-study-attention-topic="f:vpc-e-rotas"] a[data-study-journey-origin][data-aws-library-path="${vpcPath}"]`);
   await link.waitFor();
+  await page.evaluate(() => document.fonts.ready);
   const id = await link.getAttribute("id");
   assert.ok(id, "o ponto de retorno identifica o link real da Jornada");
   const top = await link.evaluate((element) => {
-    window.scrollBy(0, element.getBoundingClientRect().top - Math.round(innerHeight * 0.44));
+    window.scrollBy({ top: element.getBoundingClientRect().top - Math.round(innerHeight * 0.44), behavior: "instant" });
     return element.getBoundingClientRect().top;
   });
   const entryKey = await page.evaluate(() => window.navigation?.currentEntry?.key);
