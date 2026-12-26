@@ -59,23 +59,25 @@ const libraryUrl = (biblioteca = home) => origin + release + "?" + new URLSearch
 const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
 // Mede o elemento atual numa única leitura dentro da página; uma leitura de elemento
-// substituído ou invisível é descartada e refeita. A primeira medição válida é a usada.
-async function currentBox(locator, timeout = 5000) {
+// substituído ou invisível (`measure` devolve null) é descartada e refeita. A primeira medição válida é a usada.
+async function currentMeasure(locator, measure, timeout = 5000) {
   const deadline = Date.now() + timeout;
   for (;;) {
+    let cause;
     try {
-      const box = await locator.evaluate((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return element.isConnected && width > 0 && height > 0 ? { x, y, width, height } : null;
-      }, undefined, { timeout: Math.max(1, deadline - Date.now()) });
-      if (box) return box;
+      const measured = await locator.evaluate(measure, undefined, { timeout: Math.max(1, deadline - Date.now()) });
+      if (measured) return measured;
     } catch (error) {
-      if (Date.now() >= deadline) throw error;
+      cause = error;
     }
-    if (Date.now() >= deadline) throw new Error("Elemento sem geometria visível e conectada");
+    if (Date.now() >= deadline) throw new Error(`Elemento sem geometria visível e conectada: ${locator}`, { cause });
     await locator.page().waitForTimeout(25);
   }
 }
+const currentBox = (locator) => currentMeasure(locator, (element) => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return element.isConnected && width > 0 && height > 0 ? { x, y, width, height } : null;
+});
 const panel = (page) => page.getByRole("region", { name: "Estude com Flashcards" });
 const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
 const prompt = (page) => page.locator("[data-flashcard-question]");
@@ -376,7 +378,9 @@ test("aviso aberto do tamanho da sessão sem palavras partidas a 320 px com text
     await page.locator("#flashcard-size-toggle").click();
     const note = page.locator(".flashcards-size[open] .flashcards-note");
     await note.waitFor();
-    const result = await note.evaluate((element) => {
+    // O painel se redesenha quando aws-learning.js termina de carregar: a nota localizada antes já não está na página.
+    const result = await currentMeasure(note, (element) => {
+      if (!element.isConnected || !element.getClientRects().length) return null;
       const words = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
