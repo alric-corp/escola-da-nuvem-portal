@@ -362,7 +362,8 @@ function attemptRow(attempt) {
   return `<li><div><strong>${e(attempt.title)}</strong>
     <span>${e(attempt.difficultyTitle)} · ${e(attempt.profile)}${date ? ` · ${e(date)}` : ""}</span></div>
     <p>${e(score)}</p>
-    ${actionLink(resultAction(attempt), "Ver resultado", "text-link", `Ver resultado de ${attempt.title}, ${date || attemptScore(attempt)}`)}
+    ${actionLink(resultAction(attempt), "Ver resultado", "text-link", `Ver resultado de ${attempt.title}, ${date || attemptScore(attempt)}`,
+      `study-journey-result-${attempt.examId}-${attempt.id}`)}
   </li>`;
 }
 

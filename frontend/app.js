@@ -598,6 +598,7 @@ function render(options) {
   if (options?.practiceSettings && state.view === "practice" && refreshPracticeSettings(options.reviewBank)) return;
   syncReadContext();
   guideTabsObserver?.disconnect();
+  if (state.view !== "practice" || !state.me || state.studentView || state.classReport) journeyResultOrigin = null;
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
@@ -653,7 +654,7 @@ function render(options) {
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(withoutClass() && ["overview", "activities", "history"].includes(state.view) ? "Acompanhamento acadêmico" : pageLabel())}</strong></div>${sessionContext()}</header>
-  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.resultOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
   challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
   libraryAnimations.module?.unmountDisconnectedAnimations();
@@ -901,16 +902,18 @@ function onboarding(name) {
     </section>`;
 }
 
-function content(name) {
+function content(name, resultOrigin) {
   // Informação geral autenticada: não depende da matrícula, de notas ou de uma consulta acadêmica bem-sucedida.
   if (state.view === "course-guide") return courseGuidePage();
   if (state.view === "practice" && !state.studentView) {
     const ui = practiceHandlers.view();
     const attempt = pendingLearningAttempt(ui);
     if (attempt) loadLibraryModule(learningModule);
-    return practicePage(ui, learningModule.module, practiceHandlers.modeModel());
+    const modes = practiceHandlers.modeModel();
+    if (!journeyOriginForResult(ui) || modes?.errorReview?.guidance === "exam") journeyResultOrigin = null;
+    return practicePage(ui, learningModule.module, modes, journeyResultOrigin !== null);
   }
-  if (state.view === "study-journey" && !state.studentView) return studyJourney.content();
+  if (state.view === "study-journey" && !state.studentView) return studyJourney.content(resultOrigin);
   if (state.view === "aws-library" && !state.studentView) {
     const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
     const discovery = libraryDiscoveryRoute(route);
@@ -969,6 +972,7 @@ function content(name) {
 // o andamento de quem está na aba. O pedido pode ter sido concluído no servidor; quem está na aba vê a versão em vigor ao
 // consultar. Sair navega para o logout: a página, com as respostas pendentes, acaba ali.
 let sessionGeneration = 0;
+let journeyResultOrigin = null;
 const personOf = (me) => (me ? String(me.userId || me.email || "") : "");
 
 // Publicações da turma (Expansão 5): a restauração é a de antes — confirm(), o pedido com expectedCurrent (409 se a turma
@@ -1779,11 +1783,25 @@ setInterval(updatePracticeClock, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updatePracticeClock(); });
 window.addEventListener("pageshow", updatePracticeClock);
 
-function visitPractice(path, { push = false, entry, resultId, plan } = {}) {
+function journeyOriginForResult(ui = state.practice) {
+  const origin = journeyResultOrigin;
+  return origin && origin.generation === sessionGeneration && state.view === "practice" &&
+    ui?.screen === "result" && ui.route.path === origin.path && ui.reviewId === origin.id &&
+    ui.model.history.some(({ id, completedAt }) => id === origin.id && completedAt) ? origin : null;
+}
+
+function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigin } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
+  journeyResultOrigin = null;
   const previous = practicePath(location.search);
   if (push && path !== previous) {
-    if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+    if (previous === null) {
+      if (journeyOrigin) {
+        const entryKey = window.navigation?.currentEntry?.key;
+        journeyResultOrigin = { ...journeyOrigin, generation: sessionGeneration, entryKey };
+      }
+      history.replaceState({ portalView: state.view }, "", location.href);
+    }
     history.pushState({}, "", practiceHref(path));
   }
   state.view = "practice";
@@ -2180,7 +2198,7 @@ function updateLibraryFilters(change) {
   }
 }
 
-function visitStudyJourney(push = false) {
+function visitStudyJourney(push = false, resultOrigin) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = studyJourneyPath(location.search);
   if (previous !== studyJourneyCertification) {
@@ -2191,7 +2209,8 @@ function visitStudyJourney(push = false) {
   }
   state.view = "study-journey";
   studyJourney.loadPanel();
-  render();
+  render(resultOrigin ? { resultOrigin } : undefined);
+  if (resultOrigin && studyJourney.focusResultOrigin(resultOrigin)) return;
   $("main h1")?.scrollIntoView({ block: "start" });
 }
 
@@ -2237,11 +2256,16 @@ function selectPortalView(view, button) {
 
 window.addEventListener("popstate", () => {
   if (!state.me || state.studentView || state.classReport) return;
+  const origin = journeyOriginForResult();
+  const fromResult = origin && (origin.entryKey
+    ? origin.entryKey === window.navigation?.currentEntry?.key
+    : origin.returningByButton);
+  journeyResultOrigin = null;
   const libraryPath = awsLibraryPath(location.search);
   const path = practicePath(location.search);
   if (libraryPath !== null) visitAwsLibrary(libraryPath || awsLibraryLegacyHome);
   else if (path !== null) visitPractice(path);
-  else if (studyJourneyPath(location.search) !== null) visitStudyJourney();
+  else if (studyJourneyPath(location.search) !== null) visitStudyJourney(false, fromResult ? origin : undefined);
   else if (["practice", "aws-library", "study-journey"].includes(state.view)) {
     const view = history.state?.portalView;
     const exists = portalViews().has(view);
@@ -2274,7 +2298,8 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     const { practiceRoute, practiceEntry, practiceResult, practicePlan } = practiceLink.dataset;
     if (practicePlan) return visitConfirmationPlan(practiceRoute, practicePlan);
-    return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult });
+    const journeyOrigin = studyJourney.captureResultOrigin(practiceLink);
+    return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult, journeyOrigin });
   }
   const button = event.target.closest("button");
   if (!button) return;
@@ -2394,6 +2419,15 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.practiceAction) {
+    if (button.dataset.practiceAction === "return-to-study-journey") {
+      const origin = journeyOriginForResult();
+      if (origin && !origin.returningByButton) {
+        // O botão sempre volta uma entrada, mesmo quando o navegador não expõe a chave da entrada de origem.
+        origin.returningByButton = true;
+        history.back();
+      }
+      return;
+    }
     if (button.dataset.practiceAction === "launch-mode") {
       const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue);
       if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan });
