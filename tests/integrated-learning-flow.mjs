@@ -5,11 +5,11 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { createLearningIndex } from "../frontend/aws-learning.js";
 import { learningSession, setLearningSession } from "../frontend/learning-sync.js";
 import { state } from "../frontend/state.js";
-import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practiceTimeLimits, startPractice } from "../frontend/practice.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
 globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
-const { navigate, practiceGuidance, studyPracticeModels } = await import("../frontend/handlers/practice.js");
+const { action, modeModel, navigate, practiceGuidance, studyPracticeModels } = await import("../frontend/handlers/practice.js");
 import {
   challengeForReference, challengePath, challengesForReference,
 } from "../frontend/aws-challenges-navigation.js";
@@ -322,4 +322,90 @@ test("#328: histórico remoto confirmado não encobre leitura local incompleta d
   assert.equal(guidance(), "history", "vínculo ilegível não autoriza usar dados por e-mail");
   confirmed.push({ id: model.current.id, version: 1, data: { ...importPracticeData(model.current), status: "active" } });
   assert.equal(guidance(), "exam", "a prova confirmada continua retomável com histórico local ilegível");
+});
+
+test("#328: gravar outro banco não remove da guarda o exame que ainda está só em memória", (t) => {
+  const previous = { me: state.me, practice: state.practice, view: state.view };
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    Object.assign(state, previous);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const me = { userId: "erro-gravacao-conta-a", email: "erro-gravacao-a@example.test" };
+  const [exam, otherExam] = practiceExams;
+  const bankKey = practiceKey(me.email, exam.id);
+  const persisted = new Map();
+  let deniedWrite = bankKey;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key) => persisted.get(key) ?? null,
+    setItem(key, value) {
+      if (key === deniedWrite) throw new DOMException("Gravação indisponível", "QuotaExceededError");
+      persisted.set(key, value);
+    },
+  } });
+  Object.assign(state, { me, practice: null, view: "practice" });
+
+  const first = navigate(practiceExamPath(exam));
+  assert.equal(action("setup"), "question");
+  assert.equal(action("start"), "question");
+  const firstId = first.model.current.id;
+  assert.equal(practiceGuidance("clf-c02"), "exam");
+  assert.equal(persisted.has(bankKey), false);
+
+  const other = navigate(practiceExamPath(otherExam));
+  assert.equal(action("setup"), "question");
+  assert.equal(action("start"), "question");
+  action("request-finish");
+  action("finish");
+  assert.ok(other.model.current.completedAt);
+  assert.equal(practiceGuidance("clf-c02"), "exam", "a prova do primeiro banco ainda está ativa");
+
+  state.me = { userId: "erro-gravacao-conta-b", email: "erro-gravacao-b@example.test" };
+  assert.equal(practiceGuidance("clf-c02"), "ready", "outra conta não herda a prova da memória");
+  state.me = me;
+  deniedWrite = undefined;
+  assert.equal(navigate(practiceExamPath(exam)).model.current.id, firstId);
+  assert.equal(action("resume"), "question");
+  action("request-finish");
+  action("finish");
+  assert.equal(practiceGuidance("clf-c02"), "ready", "concluir a prova libera o estudo");
+});
+
+test("#328: uma prova iniciada no navegador usa o relógio local com sincronização ligada", (t) => {
+  const previous = { me: state.me, practice: state.practice, view: state.view };
+  const previousSync = learningSession();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    setLearningSession(previousSync);
+    Object.assign(state, previous);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const subject = "conta-relogios-distintos";
+  let localNow = Date.now();
+  const remoteNow = localNow + 2_000;
+  t.mock.method(Date, "now", () => localNow);
+  const [exam] = practiceExams;
+  const minutes = practiceTimeLimits(exam.id)[0];
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam", timeLimitMinutes: minutes }, localNow - minutes * 60_000 + 1_000));
+  const bankKey = ownedPracticePrefix(subject, exam.id) + model.current.id;
+  const persisted = new Map([[bankKey, JSON.stringify(model.current)]]);
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    get length() { return persisted.size; },
+    key: (index) => [...persisted.keys()][index] ?? null,
+    getItem: (key) => persisted.get(key) ?? null,
+  } });
+  Object.assign(state, { me: { userId: subject, email: `${subject}@example.test` }, practice: null, view: "practice" });
+  setLearningSession({ subject, hasLoaded: () => true, records: () => [], pending: () => [],
+    now: () => remoteNow, status: () => "ready", stop() {} });
+  navigate("clf-c02/treino-rapido/dominio/3");
+  assert.equal(practiceGuidance("clf-c02"), "exam", "o relógio remoto já passou da data-limite");
+  assert.equal(modeModel().quickGuard?.activeExam?.id, model.current.id, "retoma a tentativa enquanto resta tempo local");
+  localNow = model.current.deadline;
+  assert.equal(practiceGuidance("clf-c02"), "ready", "o relógio local libera o treino ao chegar ao prazo");
+  assert.equal(modeModel().quickGuard, undefined);
 });

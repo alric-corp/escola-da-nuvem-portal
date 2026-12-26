@@ -2136,7 +2136,8 @@ function showChallengeLinks({ certification, unknown, service, foundation, compa
 function challengeGuidanceVisible(certification) {
   const sync = state.me.userId ? learningSession(state.me.userId) : null;
   if (sync && !sync.hasLoaded("attempt")) return false;
-  return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
+  const now = Date.now();
+  return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), now, sync?.now() ?? now);
 }
 
 const studyGuidanceVisible = () => practiceHandlers.practiceGuidance(studyJourneyCertification) === "ready";

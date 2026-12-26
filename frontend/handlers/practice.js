@@ -1,7 +1,7 @@
 import { state } from "../state.js";
 import { demo } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
-import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
+import { hasActiveChallengeExam, isActiveChallengeExam } from "../aws-challenges-navigation.js";
 import { checkPracticeAnswer, decodePractice, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
   ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceExamsFor, practiceLevels } from "../practice-content.js";
@@ -46,7 +46,7 @@ function ensure() {
   const legacyKey = !sync && usesLegacyKey(state.me);
   if (previous?.owner !== owner() || previous.sync !== sync || previous.legacyKey !== legacyKey) {
     state.practice = { owner: owner(), sync, legacyKey, examId: "", model: null, models: new Map(),
-      selected: new Map(), localModels: new Map(), route: resolvePracticeRoute(), screen: "catalog",
+      selected: new Map(), localModels: new Map(), unsavedLocalBanks: new Set(), route: resolvePracticeRoute(), screen: "catalog",
       reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
     if (previous?.owner === owner() && previous.sync === sync && previous.legacyKey !== legacyKey)
       return navigate(previous.route.path);
@@ -58,12 +58,14 @@ function save(model = state.practice?.model) {
   const ui = state.practice;
   if (!allowed() || ui?.owner !== owner() || demo || ui.sync || ui.legacyKey !== usesLegacyKey(state.me)) return;
   const key = localKey(ui, model.bank);
+  ui.unsavedLocalBanks.add(model.bank);
   if (!key) {
     ui.storageError = true;
     return;
   }
   try {
     localStorage.setItem(key, JSON.stringify(model));
+    ui.unsavedLocalBanks.delete(model.bank);
     if (ui.model === model) {
       const selection = ui.legacyKey ? practiceSelectionKey(email()) : protectedKey(owner(), "selected");
       localStorage.setItem(selection, model.bank);
@@ -201,7 +203,7 @@ function readSyncedModel(ui, examId, records = ui.sync.records("attempt"), onUnr
 function readModel(examId, ui, confirmLocal = false) {
   const legacyKey = usesLegacyKey(state.me);
   const inMemory = ui?.legacyKey === legacyKey ? ui.models.get(examId) : null;
-  const preferMemory = inMemory && ui.storageError;
+  const preferMemory = inMemory && ui.unsavedLocalBanks?.has(examId);
   if (demo) return inMemory ?? freshPractice(examId);
   const key = localKey({ legacyKey }, examId);
   let stored;
@@ -213,7 +215,9 @@ function readModel(examId, ui, confirmLocal = false) {
   const model = stored == null ? freshPractice(examId) : decodePractice(stored, examId);
   if (model && preferMemory) {
     const now = Date.now();
-    if (!hasActiveChallengeExam([model], now) || hasActiveChallengeExam([inMemory], now)) return inMemory;
+    const cachedId = inMemory.current?.id;
+    const savedAttempt = model.current?.id === cachedId ? model.current : model.history.find(({ id }) => id === cachedId);
+    if (!savedAttempt?.completedAt && (!hasActiveChallengeExam([model], now) || hasActiveChallengeExam([inMemory], now))) return inMemory;
   }
   if (confirmLocal) return model;
   return model ?? inMemory ?? freshPractice(examId);
@@ -265,7 +269,7 @@ function expireModel(ui, model) {
     // Outra aba pode ter avançado desde que esta abriu a página do simulado.
     if (ui.legacyKey !== usesLegacyKey(state.me)) return false;
     const key = localKey(ui, model.bank);
-    if (!demo && !ui.storageError && key) {
+    if (!demo && !ui.storageError && !ui.unsavedLocalBanks?.has(model.bank) && key) {
       try {
         const serialized = localStorage.getItem(key);
         if (serialized) {
@@ -457,7 +461,8 @@ export function practiceGuidance(certification, sync = accountSync(), snapshot) 
     catch { return "history"; }
   }
   const { models, localReadFailed } = snapshot ?? studyPracticeSnapshot(certification, { confirmLocal: true });
-  if (hasActiveChallengeExam(models, sync?.now() ?? Date.now())) return "exam";
+  const now = Date.now();
+  if (hasActiveChallengeExam(models, now, sync?.now() ?? now)) return "exam";
   return localReadFailed ? "history" : "ready";
 }
 
@@ -495,12 +500,10 @@ export function modeModel() {
   ui.modeHistoryStatus = ui.sync?.status();
   if (screen === "quick") {
     if (confirmLocal) {
-      const now = ui.sync?.now() ?? Date.now();
       const guidance = practiceGuidance(route.certification.id, ui.sync, snapshot);
-      const activeExam = guidance === "exam" && history.active.find(({ mode, deadline }) =>
-        mode === "exam" && (deadline == null || deadline > now));
+      const activeExam = guidance === "exam" && history.active.find((attempt) => isActiveChallengeExam(attempt, accountNow(attempt)));
       ui.quickGuidance = guidance;
-      ui.quickExamDeadline = activeExam?.deadline;
+      ui.quickExam = activeExam;
       if (guidance !== "ready") return {
         history: snapshot.localReadFailed ? { ...history, known: false, unavailable: true } : history,
         quickGuard: { activeExam },
@@ -664,8 +667,8 @@ export function configure(options) {
 export function tick() {
   if (!allowed() || state.practice?.owner !== owner()) return null;
   const ui = state.practice;
-  if (state.view === "practice" && ui.screen === "quick" && ui.route.quickDomainId && ui.quickExamDeadline &&
-      ui.quickExamDeadline <= (ui.sync?.now() ?? Date.now())) refreshPracticeView(ui);
+  if (state.view === "practice" && ui.screen === "quick" && ui.route.quickDomainId && ui.quickExam?.deadline &&
+      !isActiveChallengeExam(ui.quickExam, accountNow(ui.quickExam))) refreshPracticeView(ui);
   const wasTaking = ui.screen === "attempt";
   let redraw = false;
   for (const model of ui.models.values()) {

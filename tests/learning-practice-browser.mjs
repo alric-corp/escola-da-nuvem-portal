@@ -469,6 +469,40 @@ test("#328: precedência do exame local ilegível com histórico remoto sincroni
   assert.ok(await launch.isEnabled());
 });
 
+test("#328: exame local conserva seu prazo com o relógio do servidor adiantado", async (t) => {
+  const fixture = await learningFixture(t);
+  const sub = "practice-owned-exam-device-clock";
+  const local = freshPractice(bank);
+  const timeLimitMinutes = practiceExamById(bank).minutes;
+  assert.ok(startPractice(local, { mode: "exam", timeLimitMinutes }));
+  const { id, deadline } = local.current;
+  const key = ownedPracticePrefix(sub, bank) + id;
+
+  await fixture.control({ advance: (timeLimitMinutes + 30) * 60_000 });
+  const training = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick", "3") });
+  const { page } = await fixture.open(sub, training, { [key]: local.current });
+  await synced(page);
+  const { deviceNow, serverNow } = await page.evaluate(async (subject) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return { deviceNow: Date.now(), serverNow: learningSession(subject).now() };
+  }, sub);
+  assert.ok(deviceNow < deadline && deadline < serverNow, "o prazo separa os relógios do dispositivo e da sessão");
+  assert.deepEqual((await remote(fixture, sub)).body.items, []);
+
+  const launch = page.getByRole("button", { name: "Iniciar treino", exact: true });
+  await page.locator('[data-practice-quick-wait="loading"]').waitFor({ state: "detached" });
+  assert.equal(await launch.count(), 0, "o relógio do servidor não encerra a prova que existe só no dispositivo");
+  const continueExam = page.getByRole("link", { name: "Continuar simulado", exact: true });
+  await continueExam.waitFor();
+  assert.equal(await continueExam.getAttribute("data-practice-result"), id);
+
+  await page.evaluate((bankKey) => localStorage.removeItem(bankKey), key);
+  await page.reload();
+  await synced(page);
+  await launch.waitFor();
+  assert.ok(await launch.isEnabled());
+});
+
 test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenvia o progresso", { timeout: 40_000 }, async (t) => {
   const f = await learningFixture(t);
   const sub = "attempt-session-owner", other = "attempt-other-owner";
