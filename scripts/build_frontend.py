@@ -1,17 +1,15 @@
 """Build estático sem dependências npm. Nunca copia CSV, Terraform ou credenciais."""
 import argparse
-import hashlib
 import json
 import pathlib
-import re
 import shutil
 import subprocess
+import sys
 
 from package_aws_library_assets import package_aws_icons, validate_svg
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EDITORIAL_DIR = "learning-editorial/v1"
-EDITORIAL_FILENAME = re.compile(r"[0-9a-f]{64}\.json")
+EDITORIAL_DIR = "learning-editorial"
 FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "learning-sync-view.js", "study-dates.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
           "pages/landing.js", "pages/class-report.js", "pages/student.js", "pages/teacher.js", "pages/reminders.js",
           "pages/history.js", "pages/import.js", "pages/access.js", "pages/activities-overview.js",
@@ -281,21 +279,22 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "documents/normativa-abono-faltas.pdf"]
 
 
-def editorial_assets(source):
-    if source.is_symlink() or (source.exists() and not source.is_dir()):
-        raise ValueError("Diretório editorial adaptativo inválido.")
-    if not source.exists():
+def editorial_assets(frontend, dest, enabled):
+    # Builds sem acervo também funcionam com o checkout mínimo, sem scripts da pipeline.
+    if not enabled and not any((root / EDITORIAL_DIR).is_symlink() or (root / EDITORIAL_DIR).exists()
+                               for root in (frontend, dest)):
         return {}
-    assets = {}
-    for path in sorted(source.iterdir()):
-        if (path.is_symlink() or not path.is_file() or
-                (path.name != "catalog.json" and not EDITORIAL_FILENAME.fullmatch(path.name))):
-            raise ValueError("Nome inválido no diretório editorial adaptativo.")
-        data = path.read_bytes()
-        if path.name != "catalog.json" and hashlib.sha256(data).hexdigest() != path.stem:
-            raise ValueError("Hash divergente no diretório editorial adaptativo.")
-        assets[path.name] = data
-    return assets
+    sys.path.insert(0, str(ROOT / ".github" / "scripts"))
+    from frontend_release import LEARNING_INDEX, ReleaseError, editorial_files, validate_editorial_assets
+
+    try:
+        editorial_files(dest)
+        assets = {name: (frontend / name).read_bytes() for name in editorial_files(frontend)}
+        validate_editorial_assets({**assets, LEARNING_INDEX: (dest / LEARNING_INDEX).read_bytes()},
+                                  "modern", enabled=enabled)
+        return assets
+    except ReleaseError as err:
+        raise ValueError(str(err)) from err
 
 
 def main():
@@ -312,13 +311,10 @@ def main():
                 parser.error(f"{key} precisa ser booleano.")
         if any(not config[k].startswith("https://") for k in ("apiUrl", "authDomain", "redirectUri", "logoutUri")):
             parser.error("Os endpoints publicados devem usar HTTPS.")
-    try:
-        editorial = editorial_assets(ROOT / "frontend" / EDITORIAL_DIR)
-    except ValueError as err:
-        parser.error(str(err))
-    if config.get("adaptiveLearning") and "catalog.json" not in editorial:
-        parser.error("adaptiveLearning exige o índice editorial adaptativo.")
-    dest = ROOT / "frontend" / "dist"
+    frontend = ROOT / "frontend"
+    dest = frontend / "dist"
+    if frontend.is_symlink() or dest.is_symlink():
+        parser.error("Diretório de frontend inválido.")
     dest.mkdir(exist_ok=True)
     # Retirar também a cópia de um build anterior: o pacote atual não oferece
     # mais a apresentação, sem tocar em releases históricas já publicadas.
@@ -331,6 +327,10 @@ def main():
     (dest / library_summary).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", dest / learning_index,
                     dest / library_summary, dest / flashcard_dir / "deck.json"], check=True)
+    try:
+        editorial = editorial_assets(frontend, dest, config.get("adaptiveLearning") is True)
+    except ValueError as err:
+        parser.error(str(err))
     generated = package_aws_icons(ROOT / "frontend", dest, FILES)
     for name in FILES:
         if name in (learning_index, library_summary) or name in generated or name.startswith(f"{flashcard_dir}/"):
@@ -343,10 +343,9 @@ def main():
     editorial_dest = dest / EDITORIAL_DIR
     if editorial_dest.exists():
         shutil.rmtree(editorial_dest)
-    if editorial:
-        editorial_dest.mkdir(parents=True)
-        for name, data in editorial.items():
-            (editorial_dest / name).write_bytes(data)
+    for name, data in editorial.items():
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        (dest / name).write_bytes(data)
     (dest / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     print(f"Build concluído: {dest}")
     if not args.config:
