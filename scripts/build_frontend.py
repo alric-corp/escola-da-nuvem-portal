@@ -1,17 +1,16 @@
 """Build estático sem dependências npm. Nunca copia CSV, Terraform ou credenciais."""
 import argparse
-import hashlib
 import json
 import pathlib
-import re
 import shutil
 import subprocess
+import sys
+import tempfile
 
 from package_aws_library_assets import package_aws_icons, validate_svg
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EDITORIAL_DIR = "learning-editorial/v1"
-EDITORIAL_FILENAME = re.compile(r"[0-9a-f]{64}\.json")
+EDITORIAL_DIR = "learning-editorial"
 FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "learning-sync-view.js", "study-dates.js", "ui.js", "state.js", "handlers/access.js", "handlers/import.js", "handlers/admin-feedback.js", "handlers/feedback.js", "handlers/reminders.js", "handlers/signup-confirmation.js", "auth.js", "canvas-links.js", "student-journey.js", "participation.js", "course-guide-content.js", "demo.js", "logo.png",
           "pages/landing.js", "pages/class-report.js", "pages/student.js", "pages/teacher.js", "pages/reminders.js",
           "pages/history.js", "pages/import.js", "pages/access.js", "pages/activities-overview.js",
@@ -281,21 +280,37 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "documents/normativa-abono-faltas.pdf"]
 
 
-def editorial_assets(source):
-    if source.is_symlink() or (source.exists() and not source.is_dir()):
-        raise ValueError("Diretório editorial adaptativo inválido.")
-    if not source.exists():
+def learning_assets():
+    # A validação editorial precisa do índice novo. Preserve o dist anterior até a admissão.
+    learning_index = "data/aws-learning/learning-index.json"
+    flashcard_dir = "data/aws-flashcards"
+    library_summary = "data/aws-library/summary.js"
+    with tempfile.TemporaryDirectory() as directory:
+        work = pathlib.Path(directory)
+        (work / learning_index).parent.mkdir(parents=True)
+        (work / library_summary).parent.mkdir(parents=True)
+        subprocess.run(["node", ROOT / "scripts" / "build-flashcards.mjs", work / flashcard_dir], check=True)
+        subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", work / learning_index,
+                        work / library_summary, work / flashcard_dir / "deck.json"], check=True)
+        return {name: (work / name).read_bytes() for name in FILES
+                if name in (learning_index, library_summary) or name.startswith(f"{flashcard_dir}/")}
+
+
+def editorial_assets(frontend, dest, learning, enabled):
+    # Builds sem acervo também funcionam com o checkout mínimo, sem scripts da pipeline.
+    if not enabled and not any((root / EDITORIAL_DIR).is_symlink() or (root / EDITORIAL_DIR).exists()
+                               for root in (frontend, dest)):
         return {}
-    assets = {}
-    for path in sorted(source.iterdir()):
-        if (path.is_symlink() or not path.is_file() or
-                (path.name != "catalog.json" and not EDITORIAL_FILENAME.fullmatch(path.name))):
-            raise ValueError("Nome inválido no diretório editorial adaptativo.")
-        data = path.read_bytes()
-        if path.name != "catalog.json" and hashlib.sha256(data).hexdigest() != path.stem:
-            raise ValueError("Hash divergente no diretório editorial adaptativo.")
-        assets[path.name] = data
-    return assets
+    sys.path.insert(0, str(ROOT / ".github" / "scripts"))
+    from frontend_release import ReleaseError, editorial_files, validate_editorial_assets
+
+    try:
+        editorial_files(dest)
+        assets = {name: (frontend / name).read_bytes() for name in editorial_files(frontend)}
+        validate_editorial_assets(learning | assets, "modern", enabled=enabled)
+        return assets
+    except ReleaseError as err:
+        raise ValueError(str(err)) from err
 
 
 def main():
@@ -312,30 +327,27 @@ def main():
                 parser.error(f"{key} precisa ser booleano.")
         if any(not config[k].startswith("https://") for k in ("apiUrl", "authDomain", "redirectUri", "logoutUri")):
             parser.error("Os endpoints publicados devem usar HTTPS.")
+    frontend = ROOT / "frontend"
+    dest = frontend / "dist"
+    if frontend.is_symlink() or dest.is_symlink():
+        parser.error("Diretório de frontend inválido.")
+    learning = learning_assets()
     try:
-        editorial = editorial_assets(ROOT / "frontend" / EDITORIAL_DIR)
+        editorial = editorial_assets(frontend, dest, learning, config.get("adaptiveLearning") is True)
     except ValueError as err:
         parser.error(str(err))
-    if config.get("adaptiveLearning") and "catalog.json" not in editorial:
-        parser.error("adaptiveLearning exige o índice editorial adaptativo.")
-    dest = ROOT / "frontend" / "dist"
     dest.mkdir(exist_ok=True)
     # Retirar também a cópia de um build anterior: o pacote atual não oferece
     # mais a apresentação, sem tocar em releases históricas já publicadas.
     (dest / "documents" / "aula-inaugural-regras-curso.pptx").unlink(missing_ok=True)
-    learning_index = "data/aws-learning/learning-index.json"
-    (dest / learning_index).parent.mkdir(parents=True, exist_ok=True)
-    flashcard_dir = "data/aws-flashcards"
-    subprocess.run(["node", ROOT / "scripts" / "build-flashcards.mjs", dest / flashcard_dir], check=True)
-    library_summary = "data/aws-library/summary.js"
-    (dest / library_summary).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", dest / learning_index,
-                    dest / library_summary, dest / flashcard_dir / "deck.json"], check=True)
     generated = package_aws_icons(ROOT / "frontend", dest, FILES)
     for name in FILES:
-        if name in (learning_index, library_summary) or name in generated or name.startswith(f"{flashcard_dir}/"):
+        if name in generated:
             continue
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        if name in learning:
+            (dest / name).write_bytes(learning[name])
+            continue
         source = ROOT / "frontend" / name
         if source.suffix == ".svg":
             validate_svg(source.read_bytes(), name)
@@ -343,10 +355,9 @@ def main():
     editorial_dest = dest / EDITORIAL_DIR
     if editorial_dest.exists():
         shutil.rmtree(editorial_dest)
-    if editorial:
-        editorial_dest.mkdir(parents=True)
-        for name, data in editorial.items():
-            (editorial_dest / name).write_bytes(data)
+    for name, data in editorial.items():
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        (dest / name).write_bytes(data)
     (dest / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     print(f"Build concluído: {dest}")
     if not args.config:
