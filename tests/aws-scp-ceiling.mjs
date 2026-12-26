@@ -1,9 +1,10 @@
 // Teto da SCP (#277, entregas E1 a E4): conteúdo, rótulos compartilhados, resolução do teto no caminho e HTML do
-// renderizador estático. Sem navegador (a verificação no navegador é da fase 2).
+// renderizador estático na Biblioteca. A suíte de navegador exercita o acesso pela interface.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { organizationTree, pathTo } from "../frontend/data/aws-library/visual/organization-tree.js";
 
 globalThis.location = { hostname: "portal.test", search: "", href: "https://portal.test/" };
 const data = await import("../frontend/data/aws-library/visual/scp-ceiling.js");
@@ -55,12 +56,15 @@ test("CT-04: o escopo traz os casos X1 a X5 com as fontes da conta de gerenciame
   assert.match(scpScopeCases[1].text, /^A SCP não se aplica à conta de gerenciamento, e nada concede a ação\./);
   assert.doesNotMatch(scpScopeCases[1].text, /Sem SCP, nada é concedido/);
   assert.match(scpScopeCases[2].text, /limita também o usuário raiz de uma conta-membro/);
-  assert.match(scpScopeCases[4].who, /service-linked role/);
-  assert.match(scpScopeCases[3].text, /o teto padrão inclui todas as ações/i);
+  assert.match(scpScopeCases[4].who, /^Role vinculada a serviço \(service-linked role\)$/);
+  assert.match(scpScopeCases[3].text, /A FullAWSAccess inclui todas as ações/);
+  assert.match(scpScopeCases[3].text, /a identidade ainda precisa de uma política que conceda a ação/i);
   const rules = scpScope.rules.join(" ");
   assert.match(rules, /conta de gerenciamento não é afetada/);
   assert.match(rules, /usuário raiz de uma conta-membro é afetado/);
-  assert.match(rules, /roles vinculadas a serviço \(service-linked roles\) não são afetadas/);
+  assert.match(rules, /Enterprise Support/);
+  assert.match(rules, /permissões associadas à própria role vinculada a serviço \(service-linked role\) ficam fora do alcance da SCP/);
+  assert.match(scpScopeCases[4].text, /permissões associadas à própria role vinculada a serviço/);
   assert.match(rules, /todos os recursos habilitados/);
   assert.match(rules, /mesmo que a FullAWSAccess permita tudo/);
   for (const id of ["X1", "X2", "X3", "X4", "X5"]) assert.ok(scpSourceRefs[id].includes("S1"), id);
@@ -70,11 +74,20 @@ test("CT-04: o escopo traz os casos X1 a X5 com as fontes da conta de gerenciame
 });
 
 test("CT-05: a delimitação do modelo vem antes do primeiro resultado e lista o que fica fora", () => {
-  assert.ok(text.indexOf("Este é um modelo simplificado") >= 0);
-  assert.ok(text.indexOf("Este é um modelo simplificado") < text.indexOf("Permitido"));
+  assert.match(scpCore.intro, /Neste modelo/);
+  assert.ok(text.indexOf("Neste modelo") >= 0);
+  assert.ok(text.indexOf("Neste modelo") < text.indexOf("Permitido"));
   assert.equal(scpModel.outOfModel.length, 5);
   const outside = scpModel.outOfModel.join(" ");
-  for (const term of [/baseadas em recurso/, /permissions boundary/, /de sessão/, /Resource Control Policies/, /fora da organização/]) assert.match(outside, term);
+  const scopeStart = html.indexOf('<details class="aws-library-deepen aws-scp-scope">');
+  assert.ok(scopeStart >= 0);
+  assert.doesNotMatch(html.slice(0, scopeStart), /Ficam fora do modelo/);
+  const scope = html.slice(scopeStart).split("</details>")[0];
+  assert.match(scope, /Ficam fora do modelo/);
+  for (const term of [/baseadas em recurso/, /permissions boundary/, /de sessão/, /Resource Control Policies/, /fora da organização/]) {
+    assert.match(outside, term);
+    assert.match(scope, term);
+  }
   assert.match(scpModel.intro, /A avaliação real da AWS considera outros tipos de política/);
 });
 
@@ -106,7 +119,7 @@ test("CT-07: na primeira ocorrência de cada tela aparecem o nome oficial em ing
   assert.equal([...html.matchAll(/usuário raiz \(<span lang="en">root user<\/span>\)/gi)].length, 1);
   assert.ok(html.search(/usuário raiz/i) === html.search(/usuário raiz \(<span lang="en">root user<\/span>\)/i));
   assert.doesNotMatch(scpCeilingExplorer({ rootTermIntroduced: true }), /root user/);
-  assert.match(html, /<span lang="en">service-linked roles<\/span>/);
+  assert.match(html, /<span lang="en">service-linked role<\/span>/);
   assert.match(html, /<span lang="en">Deny<\/span>/);
 });
 
@@ -119,7 +132,8 @@ test("CT-08: sem JSON de política, ARN, id de conta, e-mail, comando ou credenc
 
 test("CT-09: cada item tem fonte oficial e a data de verificação segue o padrão existente", () => {
   assert.match(scpReviewedAt, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(text, /Fatos conferidos na documentação oficial em 19\/12\/2026/);
+  const reviewedDate = scpReviewedAt.split("-").reverse().join("/");
+  assert.ok(text.includes(`Fatos conferidos na documentação oficial em ${reviewedDate}`));
   for (const { id, url } of scpSources) assert.match(url, /^https:\/\/docs\.aws\.amazon\.com\//, id);
   const known = new Set(scpSources.map(({ id }) => id));
   for (const [key, ids] of Object.entries(scpSourceRefs)) {
@@ -140,7 +154,7 @@ test("CT-10: o conteúdo não contradiz as frases existentes sobre SCP (R3, R7, 
   assert.match(cards, /por si só, concede permissão para gravar em um bucket\?[\s\S]*?"Não\./);
   assert.match(read("frontend/data/aws-flashcards/depth.js"), /"Não\. A função ainda precisa receber a permissão aplicável\."/);
   assert.match(scpCore.intro, /não concede permissões/);
-  assert.match(scpCore.intro, /só é permitida quando uma política baseada em identidade a concede e ela está dentro do teto da SCP/);
+  assert.match(scpCore.intro, /Neste modelo,?[^.]*só é permitida quando uma política baseada em identidade a concede e ela está dentro do teto da SCP/);
 });
 
 test("tabela de rótulos: as quatro chaves do contrato e os complementos do bloqueio explícito e implícito", () => {
@@ -151,7 +165,7 @@ test("tabela de rótulos: as quatro chaves do contrato e os complementos do bloq
   assert.equal(scpOutcomeLabel({ reason: "outside-ceiling", explicit: true }),
     "Negado: fora do teto, por instrução Deny numa SCP (negação explícita)");
   assert.equal(scpOutcomeLabel({ reason: "outside-ceiling", explicit: false }),
-    "Negado: fora do teto, porque nenhuma SCP de algum nível do caminho inclui a ação num Allow (bloqueio implícito)");
+    "Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação");
   assert.throws(() => scpOutcomeLabel({ reason: "outro" }), /Motivo de resultado desconhecido/);
 });
 
@@ -181,8 +195,9 @@ test("tabela de verdade: T1 a T6 seguem as regras do pacote e os textos de T3 a 
   for (const id of ["T3", "T4", "T5", "T6"]) assert.match(labels[id], /^Negado: fora do teto, /, id);
   assert.match(labels.T4, /negação explícita/);
   assert.match(labels.T6, /negação explícita/);
-  assert.match(labels.T3, /bloqueio implícito/);
-  assert.match(text, /Negado: fora do teto, porque nenhuma SCP de algum nível do caminho inclui a ação num Allow \(bloqueio implícito\)\. Há duas causas/);
+  assert.match(labels.T3, /em pelo menos um nível do caminho, nenhuma SCP permite a ação/);
+  assert.doesNotMatch(labels.T3, /Deny|negação explícita/);
+  assert.match(text, /Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação\. Há duas causas/);
   assert.doesNotMatch(scpTruthTable[4].text + scpTruthTable[5].text, /primeiro|antes de|depois de/);
   assert.match(scpTruthTable[4].text, /O modelo não define ordem entre elas/);
 });
@@ -199,7 +214,7 @@ test("matriz e cenários: três estados e a combinação de controle, cada célu
   assert.deepEqual(scpScenarios.map(({ outcome }) => outcome), ["T1", "T2", "T3"]);
   assert.match(html, /<dt>Resultado<\/dt><dd><strong>Permitido<\/strong><\/dd>/);
   assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: negação implícita<\/strong><\/dd>/);
-  assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: fora do teto, porque nenhuma SCP/);
+  assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação/);
   // Diagrama decorativo, com descrição equivalente nas quatro regiões.
   assert.match(html, /<svg class="aws-scp-venn"[^>]*aria-hidden="true"/);
   assert.equal(scpIntersection.regions.length, 4);
@@ -216,29 +231,34 @@ test("renderizador: estático, sem controle interativo nem script, com títulos 
   for (const id of sections) assert.ok(html.includes(`id="${id}"`), id);
   assert.equal([...html.matchAll(/<h3 /g)].length, 5);
   assert.equal([...html.matchAll(/<h4 /g)].length, 3);
-  assert.equal([...html.matchAll(/<details\b/g)].length, 1);
+  assert.equal([...html.matchAll(/<details\b/g)].length, 2);
   assert.doesNotMatch(html, /<details[^>]*\sopen/);
   // Nada do simulador (E5) nem da hierarquia (E6).
   assert.doesNotMatch(html, /Recomeçar|Verificar|permissionOutcome|organizationTree|organization-tree/);
 });
 
-test("resolução do teto no caminho: tabela da seção 5.6 para criar uma tabela no DynamoDB", () => {
-  const path = (...ids) => ["raiz-organizacao", ...ids];
-  const accounts = [
-    ["conta-gerenciamento", "management", path("conta-gerenciamento"), "none", "none"],
-    ["conta-auditoria", "member", path("ou-seguranca", "conta-auditoria"), "allows", "allows"],
-    ["conta-registros", "member", path("ou-seguranca", "conta-registros"), "allows", "allows"],
-    ["conta-desenvolvimento", "member", path("ou-desenvolvimento", "conta-desenvolvimento"), "allows", "allows"],
-    ["conta-testes", "member", path("ou-desenvolvimento", "conta-testes"), "allows", "allows"],
-    ["conta-producao", "member", path("ou-producao", "conta-producao"), "not-included", "denies"],
-    ["conta-pagamentos", "member", path("ou-producao", "ou-pagamentos", "conta-pagamentos"), "not-included", "denies"],
-  ];
-  for (const [id, role, nodes, base, variant] of accounts) {
-    assert.equal(resolveScpCeiling({ role, path: nodes, action: "dynamodb" }), base, `${id} (cenário base)`);
-    assert.equal(resolveScpCeiling({ role, path: nodes, action: "dynamodb", attachments: scpAttachmentsDenyDynamodb }), variant, `${id} (variante com Deny)`);
-    // S3 e EC2 estão na lista da SCP da OU Produção: todas as contas-membro ficam dentro do teto.
-    for (const action of ["s3", "ec2", "cloudwatch"]) {
-      assert.equal(resolveScpCeiling({ role, path: nodes, action }), role === "management" ? "none" : "allows", `${id} ${action}`);
+test("resolução do teto no caminho das sete contas da organização fictícia", () => {
+  const expected = {
+    "conta-gerenciamento": ["management", "none", "none"],
+    "conta-auditoria": ["member", "allows", "allows"],
+    "conta-registros": ["member", "allows", "allows"],
+    "conta-desenvolvimento": ["member", "allows", "allows"],
+    "conta-testes": ["member", "allows", "allows"],
+    "conta-producao": ["member", "not-included", "denies"],
+    "conta-pagamentos": ["member", "not-included", "denies"],
+  };
+  const accounts = organizationTree.nodes.filter(({ kind }) => kind === "account");
+  assert.deepEqual(accounts.map(({ id }) => id).sort(), Object.keys(expected).sort());
+  assert.deepEqual(pathTo("conta-producao"), ["raiz-organizacao", "ou-producao", "conta-producao"]);
+  assert.deepEqual(pathTo("conta-pagamentos"), ["raiz-organizacao", "ou-producao", "ou-pagamentos", "conta-pagamentos"]);
+  for (const { id, role } of accounts) {
+    const [expectedRole, base, variant] = expected[id];
+    assert.equal(role, expectedRole, id);
+    for (const [name, attachments, dynamodb] of [["base", scpAttachments, base], ["com Deny", scpAttachmentsDenyDynamodb, variant]]) {
+      for (const action of ["s3", "ec2", "cloudwatch", "dynamodb"]) {
+        const ceiling = action === "dynamodb" ? dynamodb : role === "management" ? "none" : "allows";
+        assert.equal(resolveScpCeiling({ role, path: pathTo(id), action, attachments }), ceiling, `${id} ${action} ${name}`);
+      }
     }
   }
 });
@@ -268,7 +288,8 @@ test("IT-06: determinístico e sem leitura ou escrita de progresso, armazenament
   for (const file of ["frontend/aws-scp-ceiling.js", "frontend/data/aws-library/visual/scp-ceiling.js"]) {
     assert.doesNotMatch(read(file), /localStorage|sessionStorage|indexedDB|\bfetch\(|XMLHttpRequest|WebSocket|state\.js|api\.js|Math\.random|Date\.now|new Date\(/, file);
   }
-  assert.doesNotMatch(read("frontend/aws-scp-ceiling.js"), /organization-tree|permissionOutcome/);
+  assert.doesNotMatch(read("frontend/aws-scp-ceiling.js"), /permissionOutcome/);
+  assert.doesNotMatch(read("frontend/data/aws-library/visual/scp-ceiling.js"), /organization-tree/);
 });
 
 test("IT-08: ids novos não colidem com os de desafios, fichas, cartões, comparações nem entre si", () => {
