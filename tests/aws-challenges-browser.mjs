@@ -1292,27 +1292,68 @@ test("capturas dos cinco estados em desktop e celular", { skip: !evidence }, asy
     await page.goto(catalogUrl(prefix));
     await page.locator(".aws-challenge-catalog").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.locator(".aws-challenge-catalog article").count(), total);
     await capture("catalogo", page, true);
-    for (const [name, definition] of [["armazenamento", storage], ["integracao", integration]]) {
+    for (const [name, definition, first, wrong] of [
+      ["armazenamento", storage, "fotos", "one-zone-ia"],
+      ["integracao", integration, "distribuicao", "step-functions"],
+    ]) {
       await openChallenge(page, prefix, definition);
+      const choices = correct[definition.id];
+      const solutions = challengeSolutions(definition);
+      for (const [slot, choice] of Object.entries(choices)) assert.ok(solutions[slot].includes(choice), slot);
+      assert.ok(!solutions[first].includes(wrong), wrong);
+
+      async function assertBoard(expected, validationTitle = "", incorrectSlot = "") {
+        for (const { id } of definition.slots) {
+          const choice = expected[id] ?? "";
+          assert.equal(await list(page, id).inputValue(), choice, id);
+          assert.equal(await target(page, id).getAttribute("data-filled") !== null, Boolean(choice), id);
+          if (choice) {
+            assert.equal((await target(page, id).textContent()).trim(), (await option(page, choice).textContent()).trim(), id);
+          }
+          const outcome = validationTitle ? (id === incorrectSlot ? "unmet" : "met") : null;
+          assert.equal(await dropArea(page, id).getAttribute("data-outcome"), outcome, id);
+        }
+        assert.equal(await result(page).isVisible(), Boolean(validationTitle));
+        if (validationTitle) assert.ok(await heading(page, validationTitle).isVisible());
+      }
+
+      const preview = page.locator(".aws-challenge-drag-preview");
+      const method = touch ? "tap" : "click";
+      const workspace = touch || definition === storage ? board(page) : page;
       await board(page).evaluate((node) => node.scrollIntoView({ block: "start" }));
-      await capture(`${name}-01-vazia`, touch || definition === storage ? board(page) : page);
+      await assertBoard({});
+      assert.equal(await preview.count(), 0);
+      await capture(`${name}-01-vazia`, workspace);
       if (!fiveStates) continue;
-      const choices = { ...correct[definition.id] };
-      const first = Object.keys(choices)[0];
-      const wrong = definition === storage ? "one-zone-ia" : "sqs";
-      await pointer(touch, page, cdp, option(page, choices[first]), target(page, first),
-        () => capture(`${name}-02-posicionando`));
-      await clickChoices(page, Object.fromEntries(Object.entries(choices).slice(1)), touch ? "tap" : "click");
+      const original = option(page, choices[first]);
+      const label = (await original.textContent()).trim();
+      await pointer(touch, page, cdp, original, target(page, first), async () => {
+        assert.ok(await preview.isVisible());
+        assert.equal((await preview.textContent()).trim(), label);
+        assert.notEqual(await dropArea(page, first).getAttribute("data-over"), null);
+        await assertBoard({});
+        await capture(`${name}-02-posicionando`);
+      });
+      const otherChoices = Object.entries(choices).filter(([slot]) => slot !== first);
+      await clickChoices(page, Object.fromEntries(otherChoices), method);
       await board(page).evaluate((node) => node.scrollIntoView({ block: "start" }));
-      await capture(`${name}-03-preenchida`, touch || definition === storage ? board(page) : page);
-      await clickChoices(page, { [first]: wrong }, touch ? "tap" : "click");
-      await validate(page).click();
+      assert.equal(await preview.count(), 0);
+      await assertBoard(choices);
+      if (definition === integration) assert.equal(await option(page, "sqs").isVisible(), false);
+      await capture(`${name}-03-preenchida`, workspace);
+      assert.ok(await option(page, wrong).isVisible(), `${wrong} está disponível para a escolha incorreta`);
+      await clickChoices(page, { [first]: wrong }, method);
+      await validate(page)[method]();
       await heading(page, wrongTitle).waitFor();
+      await assertBoard({ ...choices, [first]: wrong }, wrongTitle, first);
       await capture(`${name}-04-validacao-incorreta`, result(page));
-      await clickChoices(page, { [first]: choices[first] }, touch ? "tap" : "click");
-      await validate(page).click();
+      assert.ok(await original.isVisible(), `${choices[first]} voltou à paleta`);
+      await clickChoices(page, { [first]: choices[first] }, method);
+      await validate(page)[method]();
       await heading(page, doneTitle).waitFor();
+      await assertBoard(choices, doneTitle);
       await capture(`${name}-05-validacao-correta`, result(page));
     }
   }
