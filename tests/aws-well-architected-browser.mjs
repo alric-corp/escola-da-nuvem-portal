@@ -8,6 +8,7 @@ import { after, before, test } from "node:test";
 import {
   wellArchitectedPillars, wellArchitectedPrinciples, wellArchitectedWaveAScenarios as wellArchitectedCases,
 } from "../frontend/data/aws-library/visual/well-architected-v2.js";
+import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
@@ -49,7 +50,7 @@ after(async () => {
 
 async function open(t, {
   viewport = { width: 1440, height: 900 }, colorScheme = "light", hasTouch = false,
-  reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam, unreadable,
+  reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam, unreadable, firstBank,
 } = {}) {
   const context = await browser.newContext({
     viewport, colorScheme, hasTouch, reducedMotion, deviceScaleFactor, locale: "pt-BR", serviceWorkers: "block",
@@ -101,7 +102,20 @@ async function open(t, {
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * textScale, fixed: 13 * textScale } });
   }
-  await page.goto(origin + prefix + "?" + new URLSearchParams({ biblioteca: route }));
+  const destination = "?" + new URLSearchParams({ biblioteca: route });
+  if (firstBank) {
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceExamPath(firstBank) }));
+    await page.locator(".practice-page").waitFor();
+    await page.evaluate(async ({ destination, bank }) => {
+      const { state } = await import("./state.js");
+      if (!state.practice?.storageError || state.practice.model?.bank !== bank || state.practice.model.current)
+        throw new Error("A navegação precisa partir do modelo vazio após a falha de leitura.");
+      history.pushState({}, "", destination);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, { destination, bank: firstBank.id });
+  } else {
+    await page.goto(origin + prefix + destination);
+  }
   const lab = page.locator('[aria-labelledby="aws-library-foundation-explore"]');
   await lab.waitFor();
   return { page, context, lab, blockedFonts };
@@ -317,14 +331,15 @@ test("#327 · exame ativo protege a verificação e mantém a opção focada, in
   await other.close();
 });
 
-for (const source of ["vínculo", "tentativa"]) {
-  test(`#327 · erro ao ler ${source} local protege a decisão até confirmar o fim do exame`, async (t) => {
+for (const source of ["vínculo", "tentativa", "tentativa após visitar Simulados"]) {
+  test(`#327 · erro local ao ler ${source} protege a decisão até confirmar o fim do exame`, async (t) => {
     const [exam] = practiceExamsFor("clf-c02", "easy");
     const key = practiceKey(learner.email, exam.id);
     const model = freshPractice(exam.id);
     assert.ok(startPractice(model, { mode: "exam" }, Date.now() - 1000));
     const unreadable = source === "vínculo" ? "avanca.practice-owner.v1." + encodeURIComponent(learner.email) : key;
-    const { page, lab } = await open(t, { exam: { key, model }, unreadable });
+    const { page, lab } = await open(t, { exam: { key, model }, unreadable,
+      firstBank: source.includes("Simulados") ? exam : null });
     const item = wellArchitectedCases[0];
     const card = cardFor(lab, item.id);
     const check = button(card, item.id);

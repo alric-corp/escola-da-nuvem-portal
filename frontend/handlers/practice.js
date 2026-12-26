@@ -3,7 +3,7 @@ import { demo } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
 import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
 import { checkPracticeAnswer, expirePractice, finishPractice, formatRemaining, freshPractice, practiceKey, practiceSelectionKey,
-  ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
+  ownedPracticePrefix, practiceResult, practiceTimeLimits, questionById, remainingSeconds, parsePractice, restorePractice, restorePracticeAttempt, selectPracticeAnswer, startPractice } from "../practice.js";
 import { practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { resolvePracticeRoute } from "../practice-navigation.js";
 import { pendingMistakes, pickTrainingBank, pickTrainingQuestions, practicePlan, trainingBanks } from "../practice-shortcuts.js";
@@ -25,12 +25,12 @@ const accountNow = (attempt) => attempt?.syncVersion ? accountSync()?.now() ?? D
 const syncPrefix = (examId, me = state.me) => ownedPracticePrefix(me?.userId || "", examId);
 const protectedKey = (sub, suffix) => `avanca.practice-sub.v1.${encodeURIComponent(sub)}.${suffix}`;
 
-function usesLegacyKey(me) {
+function usesLegacyKey(me, onReadError) {
   if (!email(me)) return false;
   try {
     const binding = localStorage.getItem(bindingKey(me));
     return !binding || binding === me.userId;
-  } catch { return false; }
+  } catch { onReadError?.(); return false; }
 }
 
 function localKey(ui, examId) {
@@ -72,7 +72,7 @@ function save(model = state.practice?.model) {
   } catch { ui.storageError = true; }
 }
 
-function localAttempts(ui, examId) {
+function localAttempts(ui, examId, onReadError) {
   const prefix = syncPrefix(examId);
   const attempts = new Map();
   try {
@@ -83,9 +83,10 @@ function localAttempts(ui, examId) {
         const raw = JSON.parse(localStorage.getItem(key));
         const item = restorePracticeAttempt(raw, examId);
         if (item && key === prefix + item.id) attempts.set(item.id, item);
-      } catch { /* Uma entrada inválida fica intacta e as demais continuam acessíveis. */ }
+        else onReadError?.();
+      } catch { onReadError?.(); }
     }
-  } catch { /* Os rascunhos em memória continuam acessíveis nesta aba. */ }
+  } catch { onReadError?.(); }
   for (const [key, draft] of ui?.localModels || []) {
     if (!key.startsWith(prefix)) continue;
     if (draft) attempts.set(draft.id, draft);
@@ -108,19 +109,22 @@ function saveLocalAttempt(ui, attempt, action) {
   if (attempt.completedAt) void ui.sync.importRecord("attempt", attempt.id, importPracticeData(attempt));
 }
 
-function isBound(me) {
+function isBound(me, onReadError) {
   if (!me?.userId || !email(me)) return false;
   try { return localStorage.getItem(bindingKey(me)) === me.userId; }
-  catch { return false; }
+  catch { onReadError?.(); return false; }
 }
 
-function savedPracticeSource(key, examId) {
-  try { return importablePracticeAttempts(localStorage.getItem(key), examId); }
-  catch { return []; }
+function savedPracticeSource(key, examId, onReadError) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (onReadError && raw !== null && !parsePractice(raw, examId)) onReadError();
+    return importablePracticeAttempts(raw, examId);
+  } catch { onReadError?.(); return []; }
 }
 
-function savedLegacy(me, examId) {
-  return email(me) ? savedPracticeSource(practiceKey(email(me), examId), examId) : [];
+function savedLegacy(me, examId, onReadError) {
+  return email(me) ? savedPracticeSource(practiceKey(email(me), examId), examId, onReadError) : [];
 }
 
 function legacyAvailable(me) {
@@ -171,14 +175,14 @@ async function confirmLegacy(ui) {
   render();
 }
 
-function readSyncedModel(ui, examId, records = ui.sync.records("attempt")) {
-  const owned = localAttempts(ui, examId).map((attempt) => {
+function readSyncedModel(ui, examId, records = ui.sync.records("attempt"), onReadError) {
+  const owned = localAttempts(ui, examId, onReadError).map((attempt) => {
     const promoting = !attempt.completedAt && ui.sync.pending("attempt", attempt.id)
       .some(({ command, status }) => command.action === "import" && status !== "conflict");
     return { ...attempt, localOnly: true, ...(promoting ? { transitionPending: "import" } : {}) };
   });
-  const protectedLocal = savedPracticeSource(protectedKey(state.me.userId, examId), examId);
-  const legacy = [...(isBound(state.me) ? savedLegacy(state.me, examId) : []), ...protectedLocal]
+  const protectedLocal = savedPracticeSource(protectedKey(state.me.userId, examId), examId, onReadError);
+  const legacy = [...(isBound(state.me, onReadError) ? savedLegacy(state.me, examId, onReadError) : []), ...protectedLocal]
     .map((attempt) => ({ ...attempt, legacy: true }));
   const model = buildSyncedPractice(examId, owned, legacy, records,
     (id) => ui.sync.pending("attempt", id), ui.selected.get(examId));
@@ -186,12 +190,17 @@ function readSyncedModel(ui, examId, records = ui.sync.records("attempt")) {
   return model;
 }
 
-function readModel(examId, ui) {
-  const legacyKey = usesLegacyKey(state.me);
+function readModel(examId, ui, onReadError) {
+  const legacyKey = usesLegacyKey(state.me, onReadError);
   const inMemory = ui?.legacyKey === legacyKey ? ui.models.get(examId) : null;
-  if (demo || (inMemory && ui.storageError)) return inMemory || freshPractice(examId);
+  if (demo || (inMemory && ui.storageError && !onReadError)) return inMemory || freshPractice(examId);
   const key = localKey({ legacyKey }, examId);
-  return key ? restorePractice(localStorage.getItem(key), examId) : freshPractice(examId);
+  if (!key) return freshPractice(examId);
+  const raw = localStorage.getItem(key);
+  if (!onReadError || raw === null) return restorePractice(raw, examId);
+  const model = parsePractice(raw, examId);
+  if (!model) onReadError();
+  return model || freshPractice(examId);
 }
 
 function requestAttemptTransition(ui, attempt, action) {
@@ -367,7 +376,7 @@ export function studyPracticeModels(certification, onReadError) {
   const syncContext = sync && (context || { sync, localModels: new Map(), selected: new Map() });
   const records = sync?.records("attempt");
   return new Map(practiceExamsFor(certification).map(({ id }) => {
-    try { return [id, syncContext ? readSyncedModel(syncContext, id, records) : readModel(id, ui)]; }
+    try { return [id, syncContext ? readSyncedModel(syncContext, id, records, onReadError) : readModel(id, ui, onReadError)]; }
     catch {
       onReadError?.();
       const sameSource = sync ? ui?.sync === sync : ui?.legacyKey === usesLegacyKey(state.me);
@@ -437,6 +446,9 @@ function reviewGuidance(ui) {
 export function canVerifyStudyDecision(certification) {
   const sync = accountSync();
   if (!reviewHistoryReady(sync)) return false;
+  // Uma gravação pode ter falhado. Um exame ativo só em memória também bloqueia.
+  const ui = state.practice;
+  if (!sync && ui?.owner === owner() && ui.storageError && hasActiveChallengeExam(ui.models, Date.now())) return false;
   let readable = true;
   const models = studyPracticeModels(certification, () => { readable = false; });
   return readable && !hasActiveChallengeExam(models, sync?.now() ?? Date.now());

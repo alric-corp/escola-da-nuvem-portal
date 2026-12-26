@@ -113,3 +113,68 @@ test("#327 · A05 mantém toda a carga de pico em cada zona antes da falha", () 
   assert.match(item.afterArchitecture.steps[0], /Cada AZ já tem dez instâncias EC2 prontas para um pico que exige dez/);
   assert.match(item.afterArchitecture.verification, /carga de pico.*uma zona por vez.*cinco minutos/);
 });
+
+test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fontes locais com sync", async (t) => {
+  const { state } = await import("../frontend/state.js");
+  const { setLearningSession } = await import("../frontend/learning-sync.js");
+  const { canVerifyStudyDecision } = await import("../frontend/handlers/practice.js");
+  const { freshPractice, startPractice, practiceKey, ownedPracticePrefix } = await import("../frontend/practice.js");
+  const userId = "wa-synthetic";
+  const local = new Map();
+  let blocked = "";
+  const previous = { me: state.me, practice: state.practice, storage: Object.getOwnPropertyDescriptor(globalThis, "localStorage") };
+  t.after(() => {
+    setLearningSession(null);
+    state.me = previous.me;
+    state.practice = previous.practice;
+    if (previous.storage === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, "localStorage", previous.storage);
+  });
+  state.me = { userId, email: "wa@example.test", roles: ["student"] };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    get length() {
+      if (blocked === "enumeration") throw new DOMException("indisponível", "SecurityError");
+      return local.size;
+    },
+    key: (i) => [...local.keys()][i] ?? null,
+    getItem(key) {
+      if (blocked === key) throw new DOMException("indisponível", "SecurityError");
+      return local.get(key) ?? null;
+    },
+  } });
+  const ready = () => canVerifyStudyDecision("clf-c02");
+  const model = freshPractice();
+  const now = Date.now();
+  assert.ok(startPractice(model, { mode: "exam" }, now - 1000));
+  const bank = model.bank;
+  const legacy = practiceKey(state.me.email, bank);
+  const binding = "avanca.practice-owner.v1." + encodeURIComponent(state.me.email);
+  const verify = (key, value) => {
+    assert.ok(ready(), "chave ausente");
+    for (const invalid of ["{", "", "null", JSON.stringify({ bank, current: {}, history: [] })]) {
+      local.set(key, invalid);
+      assert.equal(ready(), false, key + " inválida");
+    }
+    local.set(key, JSON.stringify(value));
+    assert.equal(ready(), false, "exame existente");
+    blocked = key;
+    assert.equal(ready(), false, "falha de leitura");
+    blocked = "";
+    assert.equal(ready(), false, "a leitura voltou, o exame ainda está ativo");
+    local.delete(key);
+    assert.ok(ready(), "histórico confirmado sem exame");
+  };
+  verify(legacy, model);
+  state.practice = { owner: userId, sync: null, legacyKey: true, storageError: true, models: new Map([[bank, model]]) };
+  assert.equal(ready(), false, "ainda há um exame em memória depois de uma falha de gravação");
+  state.practice = null;
+  setLearningSession({ subject: userId, hasLoaded: () => true, records: () => [], pending: () => [], now: () => now, stop() {} });
+  local.set(binding, userId);
+  verify(legacy, model);
+  verify("avanca.practice-sub.v1." + userId + "." + bank, model);
+  verify(ownedPracticePrefix(userId, bank) + model.current.id, model.current);
+  blocked = "enumeration";
+  assert.equal(ready(), false);
+  blocked = "";
+  assert.ok(ready());
+});
