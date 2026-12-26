@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 import ci_classify
 from ci_frontend_contract import (AGGREGATORS, ALWAYS_JOBS, CHECKS, CLASSIFY_JOB, DOCS_JOB, HEAVY_JOBS, HEAVY_KEYS, LEGACY_JOBS,
-                                  PLACEHOLDERS)
+                                  PLACEHOLDERS, RECEIPT_RE, TARGETED_CI, docs_runs, parse_jobs, required_jobs)
 from frontend_release import SHA_RE
 
 CHECKOUT_PREFIX = "Verifica checkout testado "
@@ -213,11 +213,12 @@ def _legacy_manual(env, get):
 
 
 def _classified_problem(jobs):
-    """Contrato classificado: devolve o modo (FULL_CI ou DOCS_ONLY) ou levanta ApprovalError.
+    """Contrato classificado: devolve (modo, recibo) ou levanta ApprovalError.
 
-    Os quatro checks e a classificação precisam ter success. Em FULL_CI todos os jobs pesados têm success e a validação
-    documental está skipped. Em DOCS_ONLY a validação documental tem success e todos os jobs pesados estão skipped
-    (matriz ignorada inteira aparece com o nome do modelo, sem expandir). Nome desconhecido ou repetido recusa.
+    Os quatro checks e a classificação precisam ter success. Os jobs pesados exigidos pelo modo (`required_jobs`, do
+    contrato; em TARGETED_CI, os do `jobs=` do recibo) têm success e todos os outros estão skipped (matriz ignorada
+    inteira aparece com o nome do modelo, sem expandir). A validação documental tem success só em DOCS_ONLY.
+    Nome desconhecido ou repetido recusa.
     """
     by_name = {}
     for job in jobs:
@@ -230,30 +231,34 @@ def _classified_problem(jobs):
         raise ApprovalError("O CI não contém exatamente os checks obrigatórios, a classificação e as partes da mesma tentativa.")
     receipt_job = by_name[CLASSIFY_JOB][0]
     steps = [step for step in receipt_job.get("steps", []) if step.get("name", "").startswith("Recibo de classificação")]
-    receipts = [ci_classify.RECEIPT_RE.fullmatch(step.get("name", "")) for step in steps]
+    receipts = [RECEIPT_RE.fullmatch(step.get("name", "")) for step in steps]
     if len(steps) != 1 or not receipts[0] or steps[0].get("conclusion") != "success":
         raise ApprovalError("Recibo de classificação ausente ou repetido.")
     mode = receipts[0][1]
+    try:
+        required = required_jobs(mode, parse_jobs(receipts[0][5] or ""))
+    except ValueError as err:
+        raise ApprovalError(f"Recibo de classificação incoerente: {err}") from err
     ran = {name: [j.get("conclusion") for j in group] for name, group in by_name.items()}
     for name in ALWAYS_JOBS:
         if ran[name] != ["success"]:
             raise ApprovalError(f"Check ou classificação sem success: {name}.")
-    docs_state, heavy_state = ("skipped", "success") if mode == ci_classify.FULL_CI else ("success", "skipped")
+    docs_state = "success" if docs_runs(mode) else "skipped"
     if ran[DOCS_JOB] != [docs_state]:
         raise ApprovalError(f"Validação documental com resultado incompatível com {mode}.")
     for key, names in HEAVY_KEYS.items():
         expanded = [n for n in names if n in by_name]
         placeholder = PLACEHOLDERS.get(key)
-        if mode == ci_classify.FULL_CI:
-            # Todos os jobs pesados executados, um por nome esperado, cada um com success.
+        if key in required:
+            # Job exigido pelo modo executado, um por nome esperado, cada um com success.
             if len(expanded) != len(names) or placeholder in by_name or any(ran[n] != ["success"] for n in names):
-                raise ApprovalError(f"Parte obrigatória ausente, repetida ou sem success em FULL_CI: {key}.")
+                raise ApprovalError(f"Parte obrigatória ausente, repetida ou sem success em {mode}: {key}.")
         else:
             seen = expanded + ([placeholder] if placeholder in by_name else [])
             if not seen or (expanded and placeholder in by_name) or (expanded and len(expanded) != len(names)):
-                raise ApprovalError(f"Parte do modo DOCS_ONLY ausente ou incompleta: {key}.")
+                raise ApprovalError(f"Parte fora do modo {mode} ausente ou incompleta: {key}.")
             if any(c != "skipped" for n in seen for c in ran[n]):
-                raise ApprovalError(f"Suíte pesada executada ou sem o resultado skipped em DOCS_ONLY: {key}.")
+                raise ApprovalError(f"Suíte pesada fora do modo {mode} executada ou sem o resultado skipped: {key}.")
     return mode, receipts[0]
 
 
@@ -347,6 +352,17 @@ def _docs_only_or_raise(get, repo, base_commit, head_tree, context):
     return result
 
 
+def _targeted_covered_or_raise(get, repo, base_commit, tree, ran, context):
+    """Recibo parcial: reclassifica por IMPACTO pela árvore (classificador do gate, da main) e exige que os jobs
+    exigidos sejam subconjunto dos que rodaram com success. Um job pesado fora da seleção recusa."""
+    base_tree, _ = _commit(get, repo, base_commit)
+    impact = ci_classify.classify_impact(_tree_entries(get, repo, base_tree), _tree_entries(get, repo, tree))
+    missing = required_jobs(impact.mode, impact.jobs) - ran
+    if missing:
+        raise ApprovalError(f"O recibo TARGETED_CI não cobre a árvore {context}: pelo impacto ({impact.mode}) faltam "
+                            f"{', '.join(sorted(missing))}. " + "; ".join(impact.reasons[:3]))
+
+
 def pr_approval_problems(env, get, evidence=None):
     """Falha fechada; dados do evento não escolhem CI, PR, tree ou dispensam a verificação."""
     repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
@@ -413,18 +429,25 @@ def pr_approval_problems(env, get, evidence=None):
             # testado e, de novo, a integração (commit final contra o seu primeiro pai).
             _docs_only_or_raise(get, repo, tested_parents[0], tested_tree, "testada")
             _docs_only_or_raise(get, repo, final_parents[0], final_tree, "integrada")
+        if receipt is not None and receipt[1] == TARGETED_CI:
+            ran = required_jobs(TARGETED_CI, parse_jobs(receipt[5]))
+            _targeted_covered_or_raise(get, repo, tested_parents[0], tested_tree, ran, "testada")
+            _targeted_covered_or_raise(get, repo, final_parents[0], final_tree, ran, "integrada")
         if evidence is not None:
             if reused:  # só um rerun parcial acrescenta chaves; a tentativa integral mantém só a certificação
                 evidence["ci_run"] = f"{run['id']}, tentativa {run['run_attempt']}"
                 evidence["reused"] = [f"{name}: tentativa {origin}" for name, origin in reused]
             # Modo da certificação: o Selective CD só aceita publicar com DOCS_ONLY o conteúdo da release ativa.
+            # TARGETED_CI chega aqui só depois de _targeted_covered_or_raise: os jobs exigidos pela árvore rodaram com
+            # success, então certifica como FULL_CI para o Selective CD (o modo real aparece no log do gate).
             evidence["certification"] = ci_classify.DOCS_ONLY if receipt is not None and receipt[1] == ci_classify.DOCS_ONLY \
                 else ci_classify.FULL_CI
         if env.get("GITHUB_ACTIONS") == "true":
             if base_changed:
                 print("A base avançou; equivalência comprovada pela árvore Git integral idêntica, sem repetir a suíte.")
             print(f"CI do PR #{pr['number']}: run {run['id']}, tentativa {run['run_attempt']}; "
-                  f"quatro checks success; checkout {tested_sha}; árvore {tested_tree}; integrado {sha}.")
+                  f"quatro checks success; modo {receipt[1] if receipt is not None else 'serial'}; "
+                  f"checkout {tested_sha}; árvore {tested_tree}; integrado {sha}.")
             for name, origin in reused:
                 print(f"Job reaproveitado de rerun parcial: {name}, tentativa {origin}.")
         return []

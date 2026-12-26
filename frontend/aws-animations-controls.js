@@ -8,6 +8,8 @@ import {
 } from "./aws-animations-renderer.js";
 import { createTimelineController } from "./aws-animations-timeline.js";
 
+const QUESTION_EXIT_MS = 500;
+
 function prefersReducedMotionNow() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,6 +19,9 @@ function captureFocusedControl(container) {
   const active = container?.ownerDocument?.activeElement;
   if (!active || !container.contains(active)) return null;
   if (active.matches(".aws-anim-svg-scroll")) return ".aws-anim-svg-scroll";
+  if (active.matches(".aws-anim-static-title")) return ".aws-anim-static-title";
+  if (active.matches(".aws-anim-static-intro")) return ".aws-anim-static-intro";
+  if (active.matches(".aws-anim-static-path > summary")) return ".aws-anim-static-path > summary";
   for (const attr of ["data-anim-cmd", "data-anim-event", "data-anim-step", "data-anim-sequence", "data-anim-speed"]) {
     if (active.hasAttribute(attr)) {
       const value = active.getAttribute(attr);
@@ -60,6 +65,8 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   const predictionEl = workbench.querySelector("[data-anim-prediction]");
   const introduction = workbench.querySelector("[data-anim-introduction]");
   let round = predictionEl.hidden ? null : model.prediction;
+  // Última rodada mostrada. Depois do teste, `round` já é nulo, mas o "E se…?" dela pode continuar por responder.
+  let shownRound = round;
   let testing = false;
   let renderedVisualState = visualStateWithoutPackets(initial.visual);
   let scenarioEvent = null;
@@ -80,7 +87,7 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
   }
 
   function showPrediction(next) {
-    round = next;
+    round = shownRound = next;
     if (round) liveEl.textContent = "";
     predictionEl.hidden = !round;
     introduction.hidden = Boolean(round);
@@ -108,11 +115,17 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     } finally {
       testing = false;
     }
-    predictionEl.innerHTML = renderPredictionResult(round, Number(choice.value), result);
+    // O leitor de tela perde o título do resultado se o botão focado sumir antes de ele processar a troca de foco.
+    // A pergunta sai da tela e da ordem de Tab agora, e do documento logo depois (#186).
+    const question = predictionEl.firstElementChild;
+    Object.assign(question.style, { position: "absolute", opacity: "0", pointerEvents: "none" });
+    question.querySelectorAll("input, button").forEach((control) => { control.tabIndex = -1; });
+    predictionEl.insertAdjacentHTML("afterbegin", renderPredictionResult(round, Number(choice.value), result));
     introduction.hidden = false;
     round = null;
     render(result, "prediction");
     reveal(predictionEl.querySelector("[tabindex]"));
+    setTimeout(() => question.remove(), QUESTION_EXIT_MS);
   }
 
   function render(snapshot, reason) {
@@ -145,8 +158,15 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     if (restartFocus) {
       focusSelector = confirmingRestart ? '[data-anim-cmd="cancel-restart"]' : restartSelector;
     }
+    const observeBtn = predictionEl.querySelector("[data-prediction-observe]");
+    if (observeBtn) {
+      observeBtn.textContent = snapshot.viewMode === "static" ? "Ver equivalente estático" : "Ver no diagrama";
+    }
     const diagramScroll = bodyEl.querySelector(".aws-anim-svg-scroll")?.scrollLeft ?? 0;
-    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, { scenarioEvent, confirmingRestart, restarted });
+    const pathOpen = Boolean(bodyEl.querySelector("details.aws-anim-static-path")?.open);
+    const predictionPhase = round ? "pending" : shownRound?.variation ? "tested" : null;
+    bodyEl.innerHTML = renderWorkbenchBodyMarkup(snapshot, { scenarioEvent, confirmingRestart, restarted, predictionPhase });
+    bodyEl.querySelector("details.aws-anim-static-path")?.toggleAttribute("open", pathOpen);
     renderedVisualState = nextVisualState;
     const diagram = bodyEl.querySelector(".aws-anim-svg-scroll");
     if (diagram) diagram.scrollLeft = diagramScroll;
@@ -225,13 +245,26 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
         render(machine.getSnapshot(), "keep-configuration");
       }
       if (button.hasAttribute("data-prediction-test")) testPrediction();
+      if (button.hasAttribute("data-prediction-observe")) {
+        const target = bodyEl.querySelector("[data-anim-static-equivalent]")
+          ? bodyEl.querySelector(".aws-anim-static-title")
+            || bodyEl.querySelector(".aws-anim-static-intro")
+            || bodyEl.querySelector("[data-anim-static-equivalent]")
+          : bodyEl.querySelector(".aws-anim-svg-scroll");
+        if (target) {
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+        }
+      }
       if (button.hasAttribute("data-prediction-vary")) {
         showPrediction(model.prediction.variation);
+        render(machine.getSnapshot(), "prediction");
         reveal(predictionEl.querySelector("input"));
       }
       if (button.hasAttribute("data-prediction-skip")) {
         showPrediction(null);
-        liveEl.textContent = machine.getSnapshot().announcement;
+        render(machine.getSnapshot(), "prediction");
         reveal(bodyEl.querySelector(".aws-anim-transport button:not(:disabled)"));
       }
       return;

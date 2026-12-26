@@ -656,6 +656,135 @@
   .aws-wa-tile { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 44px; text-align: start; font-size: var(--type-compact); }
 }
 
+/* #274 · Tipos de política: dois grupos (identidade e recurso) com blocos que levam aos cartões. O nome do grupo e de cada
+   cartão está no texto; a cor só reforça. Alvos de toque de 44 px e uma coluna no contêiner estreito (320 px, texto a 200%). */
+.aws-policy-group, .aws-policy-cards { --policy-accent: var(--color-info); --policy-surface: var(--info-bg); }
+:is(.aws-policy-group, .aws-policy-cards)[data-group="recurso"] { --policy-accent: var(--color-success); --policy-surface: var(--success-bg); }
+.aws-policy-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); }
+.aws-policy-group { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3); border-block-start: 4px solid var(--policy-accent); border-radius: var(--radius-md); background: var(--policy-surface); }
+.aws-policy-group > p { color: var(--color-text-muted); font-size: var(--type-compact); }
+.aws-policy-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-policy-tile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 44px; block-size: 100%; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-weight: 650; text-decoration: none; }
+.aws-policy-tile:hover { border-color: var(--policy-accent); }
+.aws-policy-tile:is(:hover, :focus-visible) span { text-decoration: underline; }
+.aws-policy-tile > span:last-child { flex: 1 1 8rem; min-inline-size: 0; hyphens: manual; overflow-wrap: normal; }
+.aws-library-detail-section :is(.aws-policy-tiles, .aws-policy-cards) > li { margin: 0; }
+.aws-policy-details { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); }
+.aws-policy-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aws-policy-card { display: grid; align-content: start; gap: var(--space-2); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-inline-start: 4px solid var(--policy-accent); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-policy-card h4 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); scroll-margin-block-start: var(--space-4); }
+.aws-policy-card h4 > span:last-child { flex: 1 1 8rem; min-inline-size: 0; }
+.aws-policy-english { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 500; }
+.aws-policy-group h4 .aws-policy-english { display: block; }
+.aws-policy-card .aws-policy-english { display: block; }
+/* Nomes oficiais em inglês não são hifenizados nem quebrados no meio da palavra. */
+.aws-concept[data-concept="policyTypes"] [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-policy-facts { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-policy-facts dt, .aws-policy-pairs dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-policy-facts dd, .aws-policy-pairs dd { margin: 0; }
+.aws-policy-pairs { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
+.aws-policy-pairs dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--space-3); margin: 0; }
+.aws-policy-pairs dl > div { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-policy-pairs dt { color: var(--color-text); font-size: var(--type-body); }
+.aws-concept[data-concept="policyTypes"] .aws-library-deepen { margin-block-start: var(--space-2); }
+
+/* #327 · Laboratório de arquitetura. Os percursos usam os mesmos contêineres e ícones das fichas. */
+.wa-lab, .wa-content, .wa-lab [data-wa-after], .wa-lab [data-wa-before] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.wa-lab { container-type: inline-size; }
+.wa-lab details {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.wa-lab summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 48px;
+  padding: var(--space-3);
+  border-radius: inherit;
+  list-style: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wa-lab summary::-webkit-details-marker { display: none; }
+.wa-lab summary > span { color: var(--color-action); font-variant-numeric: tabular-nums; }
+.wa-lab summary::after {
+  content: "";
+  inline-size: .55em;
+  block-size: .55em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.wa-lab details[open] summary { background: var(--color-surface-selected); }
+.wa-lab details[open] summary::after { transform: rotate(225deg); }
+.wa-content { padding: var(--space-3); }
+.wa-content :is(h3, h4, p, fieldset, legend) { margin: 0; }
+.wa-content :is(h3, h4, legend) { font-size: var(--type-body); font-weight: 700; }
+.wa-content .aws-library-foundation-flow {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.wa-content :is(fieldset, legend) { min-inline-size: 0; max-inline-size: 100%; border: none; padding: 0; }
+.wa-lab .aws-decision-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: var(--space-2);
+}
+.wa-lab .aws-decision-options label { padding-block: var(--space-2); gap: var(--space-2); }
+.wa-lab .aws-decision-options input { flex: none; }
+.wa-lab .button { max-inline-size: 100%; white-space: normal; }
+.wa-lab [data-wa-feedback]:not(:empty) { margin-block-start: var(--space-3); font-weight: 700; }
+.wa-lab [data-wa-after] { margin-block-start: var(--space-2); }
+.wa-lab :is(.wa-effects, .wa-principles) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-body-small);
+}
+.wa-lab :is(.wa-effects, .wa-principles) > li {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+.wa-effects > li { border-block-start: 3px solid var(--color-line); }
+.wa-lab .wa-effects [data-wa-accepted] { border-color: var(--color-success); background: var(--success-bg); }
+.wa-principles p { margin-block-start: var(--space-2); }
+.wa-effects strong { display: block; margin-block-end: var(--space-2); }
+.wa-effects p + p { margin-block-start: var(--space-2); }
+.wa-principles [lang] { color: var(--color-text-muted); }
+@container (max-width: 24rem) {
+  .wa-lab summary, .wa-content, .wa-content .aws-library-foundation-flow,
+  .wa-lab .aws-decision-options label, .wa-lab :is(.wa-effects, .wa-principles) > li { padding: var(--space-2); }
+}
+
+/* Com o tamanho de texto ampliado, o ícone e o número cedem uma linha ao texto. */
+@container (max-width: 14rem) {
+  .wa-lab summary, .wa-content, .wa-content .aws-library-foundation-flow,
+  .wa-lab .aws-decision-options label, .wa-lab :is(.wa-effects, .wa-principles) > li { padding-inline: 2px; }
+  .wa-lab summary { grid-template-columns: minmax(0, 1fr) auto; padding-inline-end: .4rem; }
+  .wa-lab summary > span { grid-column: 1 / -1; }
+  .wa-lab .aws-library-flow[data-flow-visual="typed"] > li,
+  .wa-lab .aws-library-flow-detail > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .wa-lab .aws-library-flow[data-flow-visual="typed"] > li > span:first-child { grid-column: 1; grid-row: 2; }
+  .wa-lab .aws-library-flow-detail > li::after { display: none; }
+  .wa-lab .aws-decision-options label { flex-direction: column; align-items: start; }
+}
+
 /* Cenários de decisão: rádios nativos, alvo de toque de 44 px e retorno em texto ("Correto." ou "Ainda não."), com
    a borda apenas reforçando o resultado. */
 .aws-decisions { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; container-type: inline-size; }
@@ -700,6 +829,51 @@ details[open] > .aws-decision-choice { border-color: var(--color-action); backgr
   .aws-decisions-compare .aws-decision-feedback { padding-inline: var(--space-2) 0; }
   .aws-decision-feedback { padding-inline: var(--space-2); border-inline-start-width: 3px; }
   .aws-decision-feedback ul { padding-inline-start: 0.9em; }
+}
+
+/* #273 · IAM: identidades e proteção do usuário raiz da conta (f:identidades-e-permissoes e f:credenciais-e-federacao).
+   Texto, listas e <details> nativos, sem animação nem transição. Todo estado e todo nome estão em texto; a cor e os
+   ícones só reforçam. Nomes em inglês não são hifenizados, e os cartões empilham em 320 px com texto a 200%. */
+.aws-iam { display: grid; gap: var(--space-5); min-inline-size: 0; }
+.aws-iam [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-iam p { margin: 0; }
+.aws-iam-map, .aws-iam-path { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-iam-map > figcaption, .aws-iam-path > figcaption { font-weight: 650; }
+.aws-iam-cards, .aws-iam-audience ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.aws-library-detail-section :is(.aws-iam-cards, .aws-iam-audience ul) > li { margin: 0; }
+.aws-iam-card, .aws-iam-audience li { min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: break-word; }
+.aws-iam-card { display: grid; align-content: start; gap: var(--space-2); }
+.aws-iam-card h3, .aws-iam-callout h3, .aws-iam-audience h3, .aws-iam-checklist h3, .aws-iam-tasks h3 { margin: 0; font-size: var(--type-body); }
+.aws-iam-card h3 { display: flex; align-items: flex-start; gap: var(--space-2); }
+.aws-iam-card h3 > span:last-child { min-inline-size: 0; }
+.aws-iam-icon { display: inline-flex; flex: none; }
+.aws-iam-english { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); font-weight: 500; }
+.aws-iam-card dl { display: grid; gap: var(--space-2); margin: 0; font-size: var(--type-body-small); }
+.aws-iam-card dt { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-iam-card dd { margin: 0; }
+.aws-iam-audience { display: grid; gap: var(--space-2); }
+.aws-iam-audience li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.aws-iam-callout, .aws-iam-note { padding: var(--space-2) var(--space-3); border-inline-start: 4px solid var(--color-info); background: var(--info-bg); font-size: var(--type-body-small); }
+.aws-iam-callout { display: grid; gap: var(--space-1); }
+.aws-iam-flow { container-type: inline-size; }
+.aws-iam-facts, .aws-iam-notes, .aws-iam-checklist ul, .aws-iam-tasks ul { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-iam-checklist, .aws-iam-tasks { display: grid; gap: var(--space-2); }
+.aws-iam-checklist li > .aws-library-deepen { margin-block-start: var(--space-2); }
+.aws-iam-relations > * + * { margin-block-start: var(--space-3); }
+.aws-iam-notes { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-iam-relation-figure { display: grid; gap: var(--space-2); container-type: inline-size; }
+.aws-iam-relation-head, .aws-iam-relation-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.aws-iam-relation-head { color: var(--color-text-muted); font-size: var(--type-compact); font-weight: 650; }
+.aws-iam-relation-row > span { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow-wrap: break-word; }
+.aws-iam-relation-row > span + span::before { content: "→"; flex: none; color: var(--color-text-muted); }
+@container (max-width: 30rem) {
+  .aws-iam-relation-head { display: none; }
+  .aws-iam-relation-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-block-end: var(--space-2); }
+  .aws-iam-relation-row > span + span::before { content: "↓"; }
+}
+.aws-iam-compare > * + * { margin-block-start: var(--space-3); }
+@media (max-width: 30rem) {
+  .aws-iam-card, .aws-iam-audience li { padding: var(--space-2); }
 }
 
 /* #108 · Criptografia do Amazon S3 (f:criptografia). Rádios nativos escolhem o método; com :has(), só o painel
@@ -751,3 +925,122 @@ details[open] > .aws-decision-choice { border-color: var(--color-action); backgr
   .aws-crypto-options label { padding-inline: var(--space-2); }
 }
 .aws-crypto-term { white-space: nowrap; }
+
+/* #276 · Organização fictícia (f:governanca-e-conformidade e f:cobranca-e-custos). Rádios nativos escolhem a OU; com :has(),
+   as contas dela mostram o texto "Abrangida" e só o painel escolhido aparece. Sem suporte, os cinco painéis ficam em
+   sequência. Nada aqui depende de cor: o tipo do nó vem da palavra inicial do rótulo e do pictograma. */
+.aws-org { display: grid; gap: var(--space-5); min-inline-size: 0; }
+.aws-org h3, .aws-org h4 { margin: 0; font-size: var(--type-body); }
+.aws-org [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-org-explore { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.aws-org-picker { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.aws-org-picker legend { padding: 0; margin-block-end: var(--space-2); font-weight: 600; }
+.aws-org-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.aws-org-options label { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); cursor: pointer; }
+.aws-org-options label:has(:checked) { border-color: var(--color-action); background: var(--color-surface-selected); font-weight: 650; }
+.aws-org-options label:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-org-options input { margin: 0; }
+.aws-org-figure { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-org-figure > figcaption { font-weight: 650; }
+.aws-org-tree, .aws-org-tree ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-org-tree ul { padding-inline-start: min(1.5rem, 6vw); border-inline-start: 1px solid var(--color-line); margin-inline-start: var(--space-2); }
+.aws-org-tree li { min-inline-size: 0; }
+.aws-org-node { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.aws-org-icon { display: inline-flex; flex: none; color: var(--color-action); }
+.aws-org-count { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-purpose { display: block; margin: 0; padding-inline-start: var(--space-2); color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-ou > details > summary { display: list-item; min-block-size: 44px; align-content: center; cursor: pointer; }
+.aws-org-ou > details > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-org-tag, .aws-org-reach { padding: 0 var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); font-size: var(--type-compact); font-weight: 650; }
+.aws-org-reach { display: none; border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-org-paths ul { display: grid; gap: var(--space-1); padding-inline-start: 1.25em; margin: 0; }
+.aws-org-panels { display: grid; min-inline-size: 0; }
+.aws-org-panel { display: grid; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: anywhere; }
+.aws-org-panels { max-inline-size: 100%; }
+.aws-org-panel + .aws-org-panel { margin-block-start: var(--space-3); }
+.aws-org-panel p { margin: 0; }
+.aws-org-path { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-reached { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-notes { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-terms, .aws-org-compare, .aws-org-tower, .aws-org-confuse { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-org-terms dl { display: grid; gap: var(--space-2); margin: 0; }
+.aws-org-terms dd { margin: 0; color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-tower p { margin: 0; }
+.aws-org-confuse ul { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-sources { margin: 0; }
+.aws-org-explore:has(input[value="none"]:checked) .aws-org-panel:not([data-ou="none"]),
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) .aws-org-panel:not([data-ou="ou-seguranca"]),
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) .aws-org-panel:not([data-ou="ou-desenvolvimento"]),
+.aws-org-explore:has(input[value="ou-producao"]:checked) .aws-org-panel:not([data-ou="ou-producao"]),
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) .aws-org-panel:not([data-ou="ou-pagamentos"]) { display: none; }
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) [data-under~="ou-seguranca"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) [data-under~="ou-desenvolvimento"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-producao"]:checked) [data-under~="ou-producao"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) [data-under~="ou-pagamentos"] > .aws-org-node { border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) [data-under~="ou-seguranca"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) [data-under~="ou-desenvolvimento"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-producao"]:checked) [data-under~="ou-producao"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) [data-under~="ou-pagamentos"] .aws-org-reach { display: inline-block; }
+/* Cobrança consolidada: as contas-membro apontam para a conta de gerenciamento. A seta é decorativa. */
+.aws-bill-figure { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-bill-figure > figcaption { font-weight: 650; }
+.aws-bill-flow { display: grid; gap: var(--space-3); justify-items: start; min-inline-size: 0; }
+.aws-bill-members { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.aws-bill-members li, .aws-bill-payer { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.aws-bill-payer { flex-wrap: wrap; border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-bill-payer span:last-child { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-bill-arrow { margin-inline-start: var(--space-4); color: var(--color-action); font-size: 1.5rem; line-height: 1; transform: rotate(90deg); }
+@media (max-width: 30rem) {
+  .aws-org-panel { padding: var(--space-3) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .aws-org-options label { padding-inline: var(--space-2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aws-org-node { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}
+
+/* #277 · Matriz e casos do teto da SCP, com a largura da seção como referência. */
+.aws-scp { display: grid; gap: var(--space-5); min-inline-size: 0; container: aws-scp / inline-size; }
+.aws-scp h3, .aws-scp h4 { margin: 0; font-size: var(--type-body); }
+.aws-scp :is(h3, h4, p, li, th, td) { hyphens: manual; overflow-wrap: break-word; }
+.aws-scp > section { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-scp p { margin: 0; }
+.aws-scp :is(ul, ol) { margin: 0; padding-inline-start: 1.25em; }
+.aws-scp :is(.aws-scp-terms, .aws-scp-card dl) { display: grid; gap: var(--space-2); margin: 0; }
+.aws-scp dt { font-weight: 650; }
+.aws-scp dd { margin: 0; }
+.aws-scp-path { padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--color-field-border); }
+.aws-scp-intersection { display: grid; gap: var(--space-3); margin: 0; min-inline-size: 0; }
+.aws-scp-venn { inline-size: 100%; max-inline-size: 360px; block-size: auto; color: var(--color-text); }
+.aws-scp-venn text { font-size: 1.125rem; font-weight: 700; }
+.aws-scp-intersection figcaption { display: grid; gap: var(--space-2); }
+.aws-scp-regions li::marker { font-weight: 700; }
+.aws-scp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
+.aws-scp-card {
+  display: grid; align-content: start; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.aws-scp-card dt, .aws-scp-sources, .aws-scp-checked { font-size: var(--type-compact); }
+.aws-scp .aws-scp-sources { color: var(--color-text-muted); }
+.aws-scp td .aws-scp-sources { margin-block-start: var(--space-2); }
+.aws-scp details { min-inline-size: 0; margin: 0; }
+.aws-scp details > summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+.aws-scp details > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-scp details > :not(summary) { margin-block-start: var(--space-3); }
+@container aws-scp (min-width: 49rem) {
+  .aws-scp-intersection { grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr); align-items: center; }
+}
+@container aws-scp (max-width: 48rem) {
+  .aws-scp .aws-library-comparison-table { display: block; position: relative; }
+  .aws-scp .aws-library-comparison-table caption { display: block; padding: var(--space-2); margin: 0; }
+  .aws-scp .aws-library-comparison-table thead {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .aws-scp .aws-library-comparison-table :is(tbody, tr, th, td) { display: block; }
+  .aws-scp .aws-library-comparison-table tbody th { background: var(--color-bg); }
+  .aws-scp .aws-library-comparison-table tbody td { border-block-start: 0; }
+  .aws-scp .aws-library-table-mobile-label { display: block; font-weight: 650; }
+}
+@container aws-scp (max-width: 22rem) {
+  .aws-scp-card { padding: var(--space-3) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .aws-scp .aws-library-comparison-table :is(th, td) { padding-inline: var(--space-2); }
+}

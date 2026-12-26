@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { learningFixture, openSyncConflicts, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
 import "./fixtures/adaptive-attempt-http.mjs";
 import "./fixtures/adaptive-activation-http.mjs";
 
@@ -198,7 +198,7 @@ test("um conflito desconhecido não expõe identificadores nem oferece uma vers�
   const fixture = await learningFixture(t);
   const draft = remoteCommand("favorite", "s:material-sem-catalogo", { active: true });
   const { page } = await fixture.open("sync-unknown", "?jornada=clf-c02", queuedConflict("sync-unknown", draft));
-  await openSyncConflicts(page);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
   const row = panel(page).locator("[data-learning-conflict]");
   assert.match(await row.textContent(), /Conteúdo da biblioteca.*Nenhuma informação confirmada disponível/s);
   assert.doesNotMatch(await row.textContent(), /material-sem-catalogo|version_conflict/);
@@ -224,7 +224,29 @@ test("Atualizar recupera o nome canônico após uma falha no catálogo público"
   });
   const page = await context.newPage();
   await page.goto(fixture.origin + "/?jornada=clf-c02");
-  await openSyncConflicts(page);
+  const summary = panel(page).getByText("Revisar alterações em conflito", { exact: true });
+  await summary.scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  const box = await summary.boundingBox();
+  assert.ok(box, "o resumo de conflitos está visível antes do gesto");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const target = await summary.evaluate((node, { x, y }) => ({
+    closed: !node.closest("details").open,
+    underPointer: node.contains(document.elementFromPoint(x, y)),
+  }), point);
+  assert.deepEqual(target, { closed: true, underPointer: true }, "o gesto começa no resumo fechado");
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  const renderDeferred = await page.locator("main h1").evaluate((heading) => {
+    heading.dataset.syncCatalogPress = "pending";
+    window.dispatchEvent(new Event("focus"));
+    return heading.isConnected;
+  });
+  await page.mouse.up();
+  assert.equal(renderDeferred, true, "o render de fundo espera o gesto no resumo terminar");
+  await page.locator("main h1:not([data-sync-catalog-press])").waitFor();
+  assert.equal(await summary.evaluate((node) => node.closest("details").open), true,
+    "um único clique abre o resumo e o render adiado mantém o painel aberto");
   const row = panel(page).locator("[data-learning-conflict]");
   await row.getByText("Conteúdo da biblioteca", { exact: true }).waitFor();
   await waitFor(() => failed >= 2);
@@ -233,26 +255,6 @@ test("Atualizar recupera o nome canônico após uma falha no catálogo público"
   await row.getByText("Identidades e permissões no IAM", { exact: true }).waitFor();
   assert.equal((await pending(page))[0].command.operationId, draft.operationId);
   assert.equal((await fixture.control()).requests.filter(({ method }) => method === "POST").length, 0);
-});
-
-test("a revisão de conflitos abre mesmo quando um render do portal coincide com o clique no resumo", async (t) => {
-  const fixture = await learningFixture(t);
-  const subject = "sync-render-click";
-  const draft = remoteCommand("favorite", "f:identidades-e-permissoes", { active: true });
-  const context = await fixture.context(subject, queuedConflict(subject, draft));
-  // CI do #288 (run 50538404117): um render entre o mousedown e o mouseup tira o resumo do documento e o Chromium não
-  // entrega o click. O handler de focus do portal chama render(); aqui ele roda logo depois do mousedown no resumo.
-  await context.addInitScript(() => document.addEventListener("mousedown", (event) => {
-    if (window.renderedDuringClick || !event.target.matches?.(".learning-sync-conflicts summary")) return;
-    window.renderedDuringClick = true;
-    queueMicrotask(() => dispatchEvent(new Event("focus")));
-  }, true));
-  await context.route("**/data/aws-flashcards/references.json", (route) => route.fulfill({ status: 503 }));
-  const page = await context.newPage();
-  await page.goto(fixture.origin + "/?jornada=clf-c02");
-  await openSyncConflicts(page);
-  assert.equal(await page.evaluate(() => window.renderedDuringClick), true);
-  await panel(page).locator("[data-learning-conflict]").getByText("Conteúdo da biblioteca", { exact: true }).waitFor();
 });
 
 test("uma tentativa indisponível conserva a última informação conhecida sem oferecer a versão remota", async (t) => {
@@ -266,7 +268,7 @@ test("uma tentativa indisponível conserva a última informação conhecida sem 
       kind: "attempt", id, version: 3, data: { examId: "clf-c02-01", status: "active", answers: {} },
     },
   });
-  await openSyncConflicts(page);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
   const row = panel(page).locator("[data-learning-conflict]");
   assert.match(await row.textContent(), /Última confirmação disponível.*Em andamento.*Sua alteração.*Alterar respostas/s);
   assert.equal(await row.getByRole("button", { name: "Usar versão sincronizada" }).count(), 0);
@@ -292,7 +294,7 @@ test("simulados com o mesmo título são distintos pela dificuldade na lista e n
   }
 
   const { page } = await fixture.open(subject, "?jornada=clf-c02", storage);
-  await openSyncConflicts(page);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
   const rows = panel(page).locator("[data-learning-conflict]");
   let question;
   for (const [level] of pendingByLevel) {
@@ -361,7 +363,7 @@ test("avaliações do mesmo assunto mostram a pergunta de cada cartão antes do 
   }
 
   const { page } = await fixture.open(subject, "?jornada=clf-c02", storage);
-  await openSyncConflicts(page);
+  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
   for (const [id, prompt] of cards) {
     const row = panel(page).locator("[data-learning-conflict]").filter({ hasText: prompt });
     await row.waitFor();
@@ -390,7 +392,7 @@ test("avaliações em conflito mostram o horário do aparelho em dois fusos e pr
   const setups = await Promise.all(["America/Sao_Paulo", "Asia/Tokyo"].map((timezoneId) =>
     fixture.open(subject, "?jornada=clf-c02", queuedConflict(subject, draft), { timezoneId })));
   const values = await Promise.all(setups.map(async ({ page }) => {
-    await openSyncConflicts(page);
+    await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
     const info = panel(page).locator("[data-learning-conflict]");
     await waitFor(async () => (await info.textContent()).includes("horário deste dispositivo"));
     assert.match(await info.textContent(), /Lembrei.*Lembrei com esforço/s);

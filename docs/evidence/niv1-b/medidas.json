@@ -1,0 +1,446 @@
+[
+  {
+    "issue": 296,
+    "fundamento": "clf-c02/fundamentos/conectividade-e-dns",
+    "captura": "296-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como o IP leva à instância?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 121,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 33,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 3,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 297,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "297-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "VPC padrão ou sob medida?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 27,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 7,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 298,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "298-1440-claro.jpg",
+    "perfil": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "light"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Quantos IPs cabem em cada bloco CIDR?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 52,
+      "unchecked": 0,
+      "minimum": 5.25,
+      "low": []
+    },
+    "iconesVerificados": 0,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 296,
+    "fundamento": "clf-c02/fundamentos/conectividade-e-dns",
+    "captura": "296-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como o IP leva à instância?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 121,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 33,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 3,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 297,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "297-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "VPC padrão ou sob medida?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 27,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 7,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 298,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "298-320-fonte200.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 32,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "system"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Quantos IPs cabem em cada bloco CIDR?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 52,
+      "unchecked": 0,
+      "minimum": 7.03,
+      "low": []
+    },
+    "iconesVerificados": 0,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 296,
+    "fundamento": "clf-c02/fundamentos/conectividade-e-dns",
+    "captura": "296-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Como o IP leva à instância?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 121,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 33,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 3,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 297,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "297-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "VPC padrão ou sob medida?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 27,
+      "unchecked": 0,
+      "minimum": 7.47,
+      "low": []
+    },
+    "iconesVerificados": 7,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 298,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "298-390-escuro.jpg",
+    "perfil": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "dark",
+      "preference": "dark"
+    },
+    "zoomNativo": 1,
+    "controles": [
+      {
+        "summary": "Quantos IPs cabem em cada bloco CIDR?",
+        "open": true,
+        "focused": true,
+        "visible": false,
+        "outline": "none"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 52,
+      "unchecked": 0,
+      "minimum": 7.03,
+      "low": []
+    },
+    "iconesVerificados": 0,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 296,
+    "fundamento": "clf-c02/fundamentos/conectividade-e-dns",
+    "captura": "296-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "Como o IP leva à instância?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 121,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 33,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 3,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 297,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "297-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "VPC padrão ou sob medida?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 27,
+      "unchecked": 0,
+      "minimum": 5.56,
+      "low": []
+    },
+    "iconesVerificados": 7,
+    "iconesComProblema": 0
+  },
+  {
+    "issue": 298,
+    "fundamento": "clf-c02/fundamentos/vpc-e-rotas",
+    "captura": "298-zoom400.jpg",
+    "perfil": {
+      "width": 320,
+      "height": 234,
+      "dpr": 4,
+      "visualScale": 1,
+      "root": 16,
+      "horizontal": 0,
+      "theme": "light",
+      "preference": "system"
+    },
+    "zoomNativo": 3.9999999999999996,
+    "controles": [
+      {
+        "summary": "Quantos IPs cabem em cada bloco CIDR?",
+        "open": true,
+        "focused": true,
+        "visible": true,
+        "outline": "solid"
+      }
+    ],
+    "termos": 90,
+    "quebras": [],
+    "foraDaJanela": [],
+    "excedentesInternos": [],
+    "contrasteHTML": {
+      "measured": 52,
+      "unchecked": 0,
+      "minimum": 5.25,
+      "low": []
+    },
+    "iconesVerificados": 0,
+    "iconesComProblema": 0
+  }
+]
