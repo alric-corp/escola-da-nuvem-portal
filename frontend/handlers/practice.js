@@ -47,23 +47,29 @@ function markProtected(model) {
   return model;
 }
 
-function modelKey(ui, model) {
+function sourceKey(ui, model) {
   const subject = protectedOwners.get(model);
   if (subject) return subject === state.me?.userId ? protectedKey(subject, model.bank) : null;
-  return ui.legacyKey === usesLegacyKey(state.me) ? localKey(ui, model.bank) : null;
+  return ui.legacyKey && ui.email === email() ? practiceKey(ui.email, model.bank) : null;
+}
+
+function canWriteSource(model) {
+  return protectedOwners.has(model) || usesLegacyKey(state.me);
 }
 
 function ensure() {
   if (!allowed()) return null;
   const sync = accountSync();
   const previous = state.practice;
+  const address = email();
   const legacyKey = !sync && usesLegacyKey(state.me);
-  if (previous?.owner !== owner() || previous.sync !== sync || previous.legacyKey !== legacyKey) {
-    const bindingChanged = previous?.owner === owner() && !sync && !previous.sync && previous.legacyKey !== legacyKey;
-    const protectedDrafts = new Map(bindingChanged ? [...(previous.protectedDrafts || [])].filter(([, model]) =>
-      unsavedModels.has(model) && protectedOwners.get(model) === state.me?.userId) : []);
-    state.practice = { owner: owner(), sync, legacyKey, examId: "", model: null, models: new Map(),
-      selected: new Map(), localModels: new Map(), protectedDrafts, route: resolvePracticeRoute(), screen: "catalog",
+  const sameOwner = previous?.owner === owner();
+  const sameSourceOwner = sameOwner && previous.email === address;
+  if (!sameOwner || previous.sync !== sync || (!sync && !sameSourceOwner) || previous.legacyKey !== legacyKey) {
+    const bindingChanged = sameSourceOwner && !sync && !previous.sync && previous.legacyKey !== legacyKey;
+    const drafts = bindingChanged ? previous.drafts : new Map();
+    state.practice = { owner: owner(), email: address, sync, legacyKey, examId: "", model: null, models: new Map(),
+      selected: new Map(), localModels: new Map(), drafts, route: resolvePracticeRoute(), screen: "catalog",
       reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
     if (bindingChanged) return navigate(previous.route.path);
   }
@@ -75,18 +81,18 @@ function save(model = state.practice?.model) {
   if (!model || !allowed() || ui?.owner !== owner() || demo || ui.sync) return;
   unsavedModels.add(model);
   const subject = protectedOwners.get(model);
-  const key = modelKey(ui, model);
-  if (!key) {
+  const key = sourceKey(ui, model);
+  if (key) ui.drafts.set(key, model);
+  if (!key || !canWriteSource(model)) {
     ui.storageError = true;
     return false;
   }
-  if (subject) ui.protectedDrafts.set(model.bank, model);
   let stored = false;
   try {
     localStorage.setItem(key, JSON.stringify(model));
     stored = true;
     unsavedModels.delete(model);
-    if (ui.protectedDrafts.get(model.bank) === model) ui.protectedDrafts.delete(model.bank);
+    if (ui.drafts.get(key) === model) ui.drafts.delete(key);
     if (ui.model === model) {
       const selection = subject ? protectedKey(subject, "selected") : practiceSelectionKey(email());
       localStorage.setItem(selection, model.bank);
@@ -253,9 +259,10 @@ function preferredLocalModel(examId, stored, cached) {
 
 function readProtectedModel(examId, ui, onUnreadable) {
   const subject = state.me.userId;
-  const stored = markProtected(readSavedModel(protectedKey(subject, examId), examId, onUnreadable));
+  const key = protectedKey(subject, examId);
+  const stored = markProtected(readSavedModel(key, examId, onUnreadable));
   const displayed = ui?.model?.bank === examId ? ui.model : null;
-  const cached = [ui?.protectedDrafts?.get(examId), displayed, ui?.models.get(examId)]
+  const cached = [ui?.drafts?.get(key), displayed, ui?.models.get(examId)]
     .find((model) => protectedOwners.get(model) === subject);
   return { stored, model: markProtected(preferredLocalModel(examId, stored, cached)) };
 }
@@ -269,8 +276,9 @@ function readLocalBank(examId, ui, { onUnreadable, includeProtected = Boolean(on
   let model, stored;
   if (!legacyKey && state.me?.userId) ({ model, stored } = readProtectedModel(examId, ui, onUnreadable));
   else {
-    stored = readSavedModel(localKey({ legacyKey }, examId), examId, onUnreadable);
-    model = preferredLocalModel(examId, stored, cached);
+    const key = localKey({ legacyKey }, examId);
+    stored = readSavedModel(key, examId, onUnreadable);
+    model = preferredLocalModel(examId, stored, ui?.drafts?.get(key) ?? cached);
   }
   if (!includeProtected) return { model };
 
@@ -337,8 +345,8 @@ function expireModel(ui, model) {
     model.history = [before, ...model.history.filter(({ id }) => id !== before.id)];
   } else {
     // Outra aba pode ter avançado desde que esta abriu a página do simulado.
-    const key = modelKey(ui, model);
-    if (!key && !demo) return false;
+    const key = sourceKey(ui, model);
+    if ((!key || !canWriteSource(model)) && !demo) return false;
     if (!demo && !ui.storageError && !unsavedModels.has(model) && key) {
       try {
         const serialized = localStorage.getItem(key);
@@ -485,7 +493,8 @@ export function navigate(path) {
 function studyPracticeSnapshot(certification, { confirmLocal = false } = {}) {
   if (!allowed()) return { models: new Map(), localReadFailed: false };
   const sync = accountSync();
-  const ui = state.practice?.owner === owner() && state.practice.sync === sync ? state.practice : null;
+  const previous = state.practice;
+  const ui = previous?.owner === owner() && previous.sync === sync && (sync || previous.email === email()) ? previous : null;
   // A Jornada pode ser aberta sem ter visitado Simulados.
   const syncContext = sync && (ui || { sync, localModels: new Map(), selected: new Map() });
   const records = sync?.records("attempt");
@@ -916,8 +925,9 @@ function finishAttempt(ui, attempt, action) {
         // A prova continua aberta até a chave de origem confirmar o descarte.
         model.current = attempt;
         if (!pending) {
+          const key = sourceKey(ui, model);
           unsavedModels.delete(model);
-          if (ui.protectedDrafts.get(model.bank) === model) ui.protectedDrafts.delete(model.bank);
+          if (ui.drafts.get(key) === model) ui.drafts.delete(key);
         }
         return false;
       }

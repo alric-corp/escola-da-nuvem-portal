@@ -732,6 +732,7 @@ test("#328: reabrir a prova não gravada conserva a guarda compartilhada do labo
   const email = `${sub}@example.test`;
   const [first, second] = practiceExamsFor("clf-c02", "easy");
   const firstKey = practiceKey(email, first.id);
+  const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
   const labPath = "clf-c02/fundamentos/well-architected";
   const { page } = await openContext(t, { sub });
   const visit = (params) => page.evaluate((query) => {
@@ -745,17 +746,25 @@ test("#328: reabrir a prova não gravada conserva a guarda compartilhada do labo
 
   await page.goto(origin + prefix + "?simulados=" + practiceExamPath(first));
   await page.locator('.practice-page [data-practice-action="setup"]').waitFor();
-  await page.evaluate((key) => {
+  await page.evaluate(({ firstKey, bindingKey, sub }) => {
     const setItem = Storage.prototype.setItem;
+    const getItem = Storage.prototype.getItem;
+    localStorage.setItem(bindingKey, sub);
     window.denyExam = true;
+    Storage.prototype.getItem = function (name) {
+      if (this === localStorage && name === bindingKey && window.denyBinding) {
+        throw new DOMException("Vínculo indisponível", "SecurityError");
+      }
+      return getItem.call(this, name);
+    };
     Storage.prototype.setItem = function (name, value) {
-      if (this === localStorage && name === key && window.denyExam) {
+      if (this === localStorage && name === firstKey && window.denyExam) {
         window.examWriteDenied = true;
         throw new DOMException("Gravação indisponível", "QuotaExceededError");
       }
       return setItem.call(this, name, value);
     };
-  }, firstKey);
+  }, { firstKey, bindingKey, sub });
   await action("setup");
   await action("start");
   assert.equal(await page.evaluate(() => window.examWriteDenied), true);
@@ -777,6 +786,17 @@ test("#328: reabrir a prova não gravada conserva a guarda compartilhada do labo
   await lab.locator("[data-aws-decision-check]").evaluate((node) => node.click());
   assert.equal(await lab.locator("[data-wa-after]").isVisible(), false);
   assert.equal(canResume, true, "o banco original oferece retomar sua própria prova");
+
+  await page.evaluate(() => { window.denyBinding = true; });
+  await bank(second);
+  await page.locator('.practice-page [data-practice-action="setup"]').waitFor();
+  await page.evaluate(() => { window.denyBinding = false; });
+  await visit({ biblioteca: labPath });
+  await lab.waitFor();
+  await lab.getByRole("radio").first().check();
+  assert.equal(await verify.isVisible(), false, "recuperar o vínculo após mudar de banco mantém a prova em memória");
+  await lab.locator("[data-aws-decision-check]").evaluate((node) => node.click());
+  assert.equal(await lab.locator("[data-wa-after]").isVisible(), false);
 
   await page.evaluate(() => { window.denyExam = false; });
   await bank(first);

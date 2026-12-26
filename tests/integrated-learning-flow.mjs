@@ -376,7 +376,7 @@ test("#328: gravar outro banco não remove da guarda o exame que ainda está só
   assert.equal(practiceGuidance("clf-c02"), "ready", "concluir a prova libera o estudo");
 });
 
-test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada na chave protegida", async (t) => {
+test("#328: a mudança de vínculo conserva a guarda da prova da mesma conta", async (t) => {
   const previous = { me: state.me, practice: state.practice, view: state.view };
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   t.after(() => {
@@ -392,14 +392,16 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
   const legacyKey = practiceKey(me.email, exam.id);
   const stored = new Map([[bindingKey, me.userId]]);
   let bindingUnavailable = true;
-  let protectedWriteUnavailable = false;
+  let blockedWriteKey = "";
+  let legacyReads = 0;
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
     getItem(key) {
       if (bindingUnavailable && key === bindingKey) throw new DOMException("Vínculo indisponível", "SecurityError");
+      if (key === legacyKey) legacyReads++;
       return stored.get(key) ?? null;
     },
     setItem(key, value) {
-      if (protectedWriteUnavailable && key === protectedKey) throw new DOMException("Gravação indisponível", "QuotaExceededError");
+      if (key === blockedWriteKey) throw new DOMException("Gravação indisponível", "QuotaExceededError");
       stored.set(key, value);
     },
   } });
@@ -456,7 +458,7 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
     stored.set(bindingKey, me.userId);
     state.practice = null;
     bindingUnavailable = true;
-    protectedWriteUnavailable = true;
+    blockedWriteKey = protectedKey;
     const pending = navigate(practiceExamPath(exam));
     assert.equal(action("setup"), "question");
     assert.equal(action("start"), "question");
@@ -467,7 +469,7 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
     assert.equal(practiceGuidance("clf-c02"), "exam", "mudar de banco após recuperar o vínculo mantém a prova não gravada");
     assert.equal(navigate(practiceExamPath(exam)).model.current.id, pendingId);
     assert.equal(action("resume", pendingId), "question");
-    protectedWriteUnavailable = false;
+    blockedWriteKey = "";
     action("request-finish");
     action("finish");
     const savedPending = JSON.parse(stored.get(protectedKey)).current;
@@ -495,7 +497,7 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
 
     const recovered = navigate(practiceExamPath(exam));
     assert.equal(action("resume", id), "question");
-    protectedWriteUnavailable = true;
+    blockedWriteKey = protectedKey;
     action("request-discard");
     action("discard");
     assert.equal(recovered.model.current.id, id);
@@ -503,11 +505,49 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
     assert.equal(stored.get(protectedKey), raw);
     assert.equal(practiceGuidance("clf-c02"), "exam");
 
-    protectedWriteUnavailable = false;
+    blockedWriteKey = "";
     action("request-discard");
     action("discard");
     assert.equal(JSON.parse(stored.get(protectedKey)).current, null);
     assert.equal(stored.get(legacyKey), legacy);
+    assert.equal(practiceGuidance("clf-c02"), "ready");
+  });
+
+  await t.test("a prova da chave legada sobrevive à falha temporária do vínculo e à mudança de banco", () => {
+    stored.clear();
+    stored.set(bindingKey, me.userId);
+    state.practice = null;
+    bindingUnavailable = false;
+    blockedWriteKey = legacyKey;
+    const opened = navigate(practiceExamPath(exam));
+    assert.equal(action("setup"), "question");
+    setting("extended", true);
+    setting("time", "none");
+    assert.equal(action("start"), "question");
+    const id = opened.model.current.id;
+    assert.equal(stored.has(legacyKey), false);
+    assert.equal(stored.has(protectedKey), false);
+
+    bindingUnavailable = true;
+    const beforeFailure = legacyReads;
+    navigate(practiceExamPath(practiceExams[1]));
+    assert.notEqual(practiceGuidance("clf-c02"), "ready");
+    assert.equal(legacyReads, beforeFailure, "o banco por e-mail permanece fora da leitura durante a falha do vínculo");
+    bindingUnavailable = false;
+    assert.equal(practiceGuidance("clf-c02"), "exam", "a volta do vínculo não apaga a prova legada que ficou em memória");
+    state.me = { userId: "vinculo-recuperado-b", email: me.email };
+    assert.equal(practiceGuidance("clf-c02"), "ready", "a conta com outro sub não herda o rascunho legado");
+    state.me = me;
+
+    assert.equal(navigate(practiceExamPath(exam)).model.current.id, id);
+    assert.equal(action("resume", id), "question");
+    blockedWriteKey = "";
+    action("request-finish");
+    action("finish");
+    const terminal = JSON.parse(stored.get(legacyKey)).current;
+    assert.equal(terminal.id, id);
+    assert.ok(terminal.completedAt);
+    assert.equal(stored.has(protectedKey), false, "a prova legada não muda de chave ao encerrar");
     assert.equal(practiceGuidance("clf-c02"), "ready");
   });
 });
