@@ -2409,6 +2409,7 @@ document.addEventListener("click", (event) => {
   if (libraryLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
       && state.me && !state.studentView && !state.classReport) {
     event.preventDefault();
+    if (libraryLink.closest("[data-study-guidance]") && !studyGuidanceVisible()) return refreshChallengeLinks();
     return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true,
       journeyOrigin: studyJourney.captureStudyOrigin(libraryLink), followJourney: !!libraryLink.closest("main .aws-library-page"),
     });
@@ -2434,7 +2435,7 @@ document.addEventListener("click", (event) => {
     if (practicePlan) return visitConfirmationPlan(practiceRoute, practicePlan);
     const quick = state.view === "aws-library" && practiceLink.closest(".aws-library-page") &&
       resolvePracticeRoute(practiceRoute).quickDomainId;
-    if (quick && !studyGuidanceVisible()) return;
+    if (quick && !studyGuidanceVisible()) return refreshChallengeLinks();
     const journeyOrigin = studyJourney.captureResultOrigin(practiceLink);
     return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult,
       journeyOrigin, journeyStep: quick ? "quick" : undefined,

@@ -3,11 +3,13 @@ import { test } from "node:test";
 import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { createLearningIndex } from "../frontend/aws-learning.js";
+import { learningSession, setLearningSession } from "../frontend/learning-sync.js";
 import { state } from "../frontend/state.js";
-import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, startPractice } from "../frontend/practice.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
 globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
-const { navigate, practiceGuidance } = await import("../frontend/handlers/practice.js");
+const { navigate, practiceGuidance, studyPracticeModels } = await import("../frontend/handlers/practice.js");
 import {
   challengeForReference, challengePath, challengesForReference,
 } from "../frontend/aws-challenges-navigation.js";
@@ -206,10 +208,24 @@ test("#328: a guarda distingue banco local ausente de ilegível e conserva um ex
   persisted.set(bankKey, JSON.stringify(model));
   const path = practiceExamPath(exam);
   assert.equal(navigate(path).model.current.id, model.current.id);
+
+  const otherExam = practiceExams[1];
+  const otherKey = practiceKey(email, otherExam.id);
+  const otherModel = freshPractice(otherExam.id);
+  assert.ok(startPractice(otherModel, { mode: "exam" }, Date.now()));
+  persisted.set(otherKey, JSON.stringify(otherModel));
+  assert.equal(navigate(practiceExamPath(otherExam)).model.current.index, 0);
+  otherModel.current.index = 1;
+  persisted.set(otherKey, JSON.stringify(otherModel));
   persisted.set(bankKey, "{");
+  assert.equal(studyPracticeModels("clf-c02").get(otherExam.id).current.index, 1,
+    "a falha de um banco não troca a leitura válida do outro por um cache antigo");
+  assert.equal(state.practice.storageError, false, "consultar o histórico não altera a tela de Simulados");
+  persisted.delete(otherKey);
   assert.equal(practiceGuidance("clf-c02"), "exam", "preserva o exame já carregado no vínculo atual");
   assert.equal(navigate(path).model.current.id, model.current.id, "a retomada usa o exame já carregado");
 
+  state.practice.storageError = true;
   state.practice.models.set(exam.id, freshPractice(exam.id));
   persisted.set(bankKey, JSON.stringify(model));
   assert.equal(practiceGuidance("clf-c02"), "exam", "o cache vazio após erro de escrita não esconde um exame legível");
@@ -222,4 +238,88 @@ test("#328: a guarda distingue banco local ausente de ilegível e conserva um ex
   assert.equal(practiceGuidance("clf-c02"), "history", "a leitura protegida do banco também é obrigatória");
   blockedKey = undefined;
   assert.equal(practiceGuidance("clf-c02"), "ready");
+});
+
+test("#328: histórico remoto confirmado não encobre leitura local incompleta da conta sincronizada", (t) => {
+  const previous = { me: state.me, practice: state.practice };
+  const previousSync = learningSession();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    setLearningSession(previousSync);
+    Object.assign(state, previous);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const subject = "conta-sincronizada";
+  const email = `${subject}@example.test`;
+  const [exam] = practiceExams;
+  const now = Date.now();
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam" }, now - 1_000));
+  const ownedKey = ownedPracticePrefix(subject, exam.id) + model.current.id;
+  const protectedKey = `avanca.practice-sub.v1.${subject}.${exam.id}`;
+  const legacyKey = practiceKey(email, exam.id);
+  const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
+  const persisted = new Map();
+  let deniedKey, deniedEnumeration;
+
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    get length() {
+      if (deniedEnumeration === "length") throw new DOMException("Enumeração indisponível", "SecurityError");
+      return persisted.size;
+    },
+    key(index) {
+      if (deniedEnumeration === "key") throw new DOMException("Enumeração indisponível", "SecurityError");
+      return [...persisted.keys()][index] ?? null;
+    },
+    getItem(key) {
+      if (key === deniedKey) throw new DOMException("Leitura indisponível", "SecurityError");
+      return persisted.get(key) ?? null;
+    },
+  } });
+  state.me = { userId: subject, email };
+  state.practice = null;
+  const confirmed = [];
+  setLearningSession({ subject, hasLoaded: () => true, records: () => confirmed, pending: () => [], now: () => now, stop() {} });
+
+  const guidance = () => practiceGuidance("clf-c02");
+  assert.equal(guidance(), "ready");
+  persisted.set(ownedKey, JSON.stringify(model.current));
+  assert.equal(guidance(), "exam");
+  deniedKey = ownedKey;
+  assert.equal(guidance(), "history", "a leitura falha só na chave da tentativa própria");
+  deniedKey = undefined;
+  for (const denied of ["length", "key"]) {
+    deniedEnumeration = denied;
+    assert.equal(guidance(), "history", `a enumeração falha em ${denied}`);
+  }
+  deniedEnumeration = undefined;
+  for (const invalid of ["{", "", JSON.stringify({ ...model.current, id: "id-diferente-da-chave" })]) {
+    persisted.set(ownedKey, invalid);
+    assert.equal(guidance(), "history", `registro próprio inválido ${invalid}`);
+  }
+  const completed = structuredClone(model);
+  assert.ok(finishPractice(completed, now));
+  persisted.set(ownedKey, JSON.stringify(completed.current));
+  assert.equal(guidance(), "ready", "uma tentativa própria concluída e legível não bloqueia o estudo");
+  persisted.delete(ownedKey);
+
+  persisted.set(protectedKey, JSON.stringify(model));
+  assert.equal(guidance(), "exam");
+  persisted.set(protectedKey, "{");
+  assert.equal(guidance(), "history", "um registro protegido ilegível também impede confirmar o estado");
+  persisted.delete(protectedKey);
+
+  persisted.set(legacyKey, "{");
+  persisted.set(bindingKey, "outro-subject");
+  assert.equal(guidance(), "ready", "o registro por e-mail de outra conta fica fora da leitura");
+  persisted.set(bindingKey, subject);
+  assert.equal(guidance(), "history", "o registro por e-mail vinculado deve estar legível");
+  persisted.set(legacyKey, JSON.stringify(model));
+  assert.equal(guidance(), "exam");
+  deniedKey = bindingKey;
+  assert.equal(guidance(), "history", "vínculo ilegível não autoriza usar dados por e-mail");
+  confirmed.push({ id: model.current.id, version: 1, data: { ...importPracticeData(model.current), status: "active" } });
+  assert.equal(guidance(), "exam", "a prova confirmada continua retomável com histórico local ilegível");
 });

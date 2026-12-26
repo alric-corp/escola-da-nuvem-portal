@@ -616,6 +616,26 @@ for (const failure of ["SecurityError", "SyntaxError"]) {
   });
 }
 
+test("#328: o convite de Flashcards revalida o histórico ao ser acionado", async (t) => {
+  const sub = "aluna-guarda-ao-acionar";
+  const { page } = await openContext(t, { sub });
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
+  await heading(page, "Redes e conectividade").waitFor();
+  await solveNetworkChallenge(page);
+  const nextSteps = page.getByRole("region", { name: "Próximos passos" });
+  const flashcards = nextSteps.getByRole("link", { name: "Estudar com Flashcards", exact: true });
+  await flashcards.focus();
+  const challengeUrl = page.url();
+
+  // A leitura falha na própria aba depois que o convite recebeu foco.
+  await page.evaluate((key) => localStorage.setItem(key, "{"), practiceKey(`${sub}@example.test`, exam.id));
+  await flashcards.press("Enter");
+  assert.equal(page.url(), challengeUrl);
+  await nextSteps.waitFor({ state: "hidden" });
+  const review = page.getByRole("button", { name: "Revisar escolhas", exact: true });
+  assert.ok(await review.evaluate((element) => element === document.activeElement));
+});
+
 test("#328: Conta A → Conta B → Conta A preserva validação do desafio e histórico de treino por conta", async (t) => {
   const sub = "conta-isolada-a";
   const questions = exam.questions.filter(({ domain }) => domain === "3");
