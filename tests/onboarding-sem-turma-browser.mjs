@@ -622,6 +622,83 @@ test("D5: quem rola a página durante a consulta não é levado de volta quando 
 const instructorCandidate = () => ({ me: { ...student("dani-candidata"), instructorCandidate: true, request: null }, cohorts: [], requestStatus: 200 });
 const requestButton = (page) => academicBlock(page).getByRole("button", { name: "Solicitar acesso de instrutor", exact: true });
 
+for (const resource of ["me", "cohorts"]) {
+  test(`D5: pedido aceito e falha tardia em ${resource} deixam o foco na nova tentativa`, async (t) => {
+    for (const profile of focusProfiles.slice(0, 2)) {
+      const page = await open(t, instructorCandidate(), profile);
+      await ready(page);
+      await page.route(`**/api/${resource}`, (intercept) => intercept.fulfill({
+        status: 500, json: { error: "Falha sintética ao atualizar a conta." },
+      }), { times: 1 });
+      await activate(page, requestButton(page), profile);
+      const error = main(page).getByRole("alert").filter({ hasText: "Falha sintética ao atualizar a conta." });
+      await error.waitFor();
+      assert.equal(await main(page).getByRole("heading", { level: 1 }).count(), 0);
+      await assertFocus(page, "retry-boot", profile);
+      await page.keyboard.press(profile.key);
+      await academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor();
+      assert.deepEqual(page.posts, ["/api/access-request"]);
+    }
+  });
+}
+
+test("D5: turma encontrada e relatório com erro deixam o foco na nova tentativa do relatório", async (t) => {
+  for (const profile of focusProfiles.slice(0, 2)) {
+    const account = { me: student("aluna-com-turma"), cohorts: [] };
+    const page = await open(t, account, profile);
+    await ready(page);
+    account.cohorts = linked;
+    await page.route("**/api/cohorts/*/report", (intercept) => intercept.fulfill({
+      status: 500, json: { error: "Falha sintética no relatório." },
+    }), { times: 1 });
+    await activate(page, academicBlock(page).getByRole("button", { name: "Verificar novamente", exact: true }), profile);
+    const error = main(page).getByRole("alert").filter({ hasText: "Falha sintética no relatório." });
+    await error.waitFor();
+    assert.equal(await main(page).getByRole("heading", { level: 1 }).count(), 0);
+    await assertFocus(page, "refresh-report", profile);
+    await page.keyboard.press(profile.key);
+    await main(page).getByRole("heading", { level: 1 }).waitFor();
+  }
+});
+
+for (const key of ["Tab", "Shift+Tab", "ArrowUp"]) {
+  test(`D5: ${key} durante a atualização após o pedido mantém o foco visível e a rolagem`, async (t) => {
+    const page = await open(t, instructorCandidate(), { width: 320, height: 800, zoom: 2, motion: "reduce" });
+    await ready(page);
+    const response = Promise.withResolvers();
+    await page.route("**/api/me", async (intercept) => {
+      await response.promise;
+      await intercept.fallback();
+    });
+    try {
+      const started = page.waitForRequest("**/api/me");
+      await requestButton(page).focus();
+      await page.keyboard.press("Enter");
+      await started;
+      assert.equal((await focusState(page)).on, "body");
+      const scrollBeforeKey = await page.evaluate(() => scrollY);
+      const scrolled = key === "ArrowUp" ? page.evaluate(() => new Promise((resolve) => {
+        document.addEventListener("scrollend", () => resolve(true), { once: true });
+        setTimeout(() => resolve(false), 1500);
+      })) : null;
+      await page.keyboard.press(key);
+      if (scrolled) assert.ok(await scrolled, "a seta deve rolar a página antes da resposta");
+      const skip = page.locator(".skip-link");
+      if (key === "Tab") assert.ok(await skip.evaluate((node) => node === document.activeElement), "Tab chegou ao atalho durante a espera");
+      const before = await page.evaluate(() => scrollY);
+      if (scrolled) assert.ok(before < scrollBeforeKey);
+      response.resolve();
+      await academicBlock(page).getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor();
+      const state = await focusState(page);
+      assert.ok(await skip.evaluate((node) => node === document.activeElement), `${key}: o foco ficou em ${state.on}, em vez do atalho`);
+      assert.ok(state.visible && state.ring, `${key}: o foco no atalho deve estar visível (${state.box})`);
+      assert.equal(await page.evaluate(() => scrollY), before, `${key}: a posição de rolagem deve ser preservada`);
+    } finally {
+      response.resolve();
+    }
+  });
+}
+
 test("D5: se o pedido de instrutor falha (erro do servidor ou da rede), o foco volta ao botão, que permite tentar de novo", async (t) => {
   const failures = [
     { name: "erro 500", answer: (intercept) => intercept.fulfill({ status: 500, json: { error: "Falha sintética no pedido." } }) },
