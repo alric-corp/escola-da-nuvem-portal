@@ -900,3 +900,50 @@ details[open] > .aws-decision-choice { border-color: var(--color-action); backgr
 @media (prefers-reduced-motion: no-preference) {
   .aws-org-node { transition: background-color 0.15s ease, border-color 0.15s ease; }
 }
+
+/* #277 · Matriz e casos do teto da SCP, com a largura da seção como referência. */
+.aws-scp { display: grid; gap: var(--space-5); min-inline-size: 0; container: aws-scp / inline-size; }
+.aws-scp h3, .aws-scp h4 { margin: 0; font-size: var(--type-body); }
+.aws-scp :is(h3, h4, p, li, th, td) { hyphens: manual; overflow-wrap: break-word; }
+.aws-scp > section { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-scp p { margin: 0; }
+.aws-scp :is(ul, ol) { margin: 0; padding-inline-start: 1.25em; }
+.aws-scp :is(.aws-scp-terms, .aws-scp-card dl) { display: grid; gap: var(--space-2); margin: 0; }
+.aws-scp dt { font-weight: 650; }
+.aws-scp dd { margin: 0; }
+.aws-scp-path { padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--color-field-border); }
+.aws-scp-intersection { display: grid; gap: var(--space-3); margin: 0; min-inline-size: 0; }
+.aws-scp-venn { inline-size: 100%; max-inline-size: 360px; block-size: auto; color: var(--color-text); }
+.aws-scp-venn text { font-size: 1.125rem; font-weight: 700; }
+.aws-scp-intersection figcaption { display: grid; gap: var(--space-2); }
+.aws-scp-regions li::marker { font-weight: 700; }
+.aws-scp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
+.aws-scp-card {
+  display: grid; align-content: start; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.aws-scp-card dt, .aws-scp-sources, .aws-scp-checked { font-size: var(--type-compact); }
+.aws-scp .aws-scp-sources { color: var(--color-text-muted); }
+.aws-scp td .aws-scp-sources { margin-block-start: var(--space-2); }
+.aws-scp details { min-inline-size: 0; margin: 0; }
+.aws-scp details > summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+.aws-scp details > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-scp details > :not(summary) { margin-block-start: var(--space-3); }
+@container aws-scp (min-width: 49rem) {
+  .aws-scp-intersection { grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr); align-items: center; }
+}
+@container aws-scp (max-width: 48rem) {
+  .aws-scp .aws-library-comparison-table { display: block; position: relative; }
+  .aws-scp .aws-library-comparison-table caption { display: block; padding: var(--space-2); margin: 0; }
+  .aws-scp .aws-library-comparison-table thead {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .aws-scp .aws-library-comparison-table :is(tbody, tr, th, td) { display: block; }
+  .aws-scp .aws-library-comparison-table tbody th { background: var(--color-bg); }
+  .aws-scp .aws-library-comparison-table tbody td { border-block-start: 0; }
+  .aws-scp .aws-library-table-mobile-label { display: block; font-weight: 650; }
+}
+@container aws-scp (max-width: 22rem) {
+  .aws-scp-card { padding: var(--space-3) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .aws-scp .aws-library-comparison-table :is(th, td) { padding-inline: var(--space-2); }
+}
