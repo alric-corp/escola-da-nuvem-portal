@@ -343,6 +343,7 @@ function renderStaticView(model, sequence) {
 export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, confirmingRestart = false, restarted = false } = {}) {
   const { model, sequence, stepIndex, stepCount, step, playing, speed, viewMode, visual, outcome, validationError, reducedMotion } = snapshot;
   const [w, h] = sequence.topology.viewBox;
+  const stepTitle = visual.stepTitleOverride || step.title;
   const markerPrefix = `aws-anim-arrow-${model.id}-${sequence.id}`;
   const restartId = e(`aws-anim-restart-${model.id}`);
 
@@ -385,7 +386,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
 
   const stepProgressNav = `<div class="aws-anim-progress">
     <div class="aws-anim-progress-head">
-      <span class="aws-anim-step-counter">Etapa ${stepIndex + 1} de ${stepCount} · <strong>${e(step.title)}</strong></span>
+      <span class="aws-anim-step-counter">Etapa ${stepIndex + 1} de ${stepCount} · <strong>${e(stepTitle)}</strong></span>
       ${reducedMotion ? '<span class="aws-anim-reduced-badge">Movimento reduzido ativo · avance pelas etapas manualmente.</span>' : ""}
     </div>
     <ol class="aws-anim-step-pills" aria-label="Ir direto para uma etapa">
@@ -409,7 +410,7 @@ export function renderWorkbenchBodyMarkup(snapshot, { scenarioEvent = null, conf
     : `<div class="aws-anim-stage-wrap">
         <p class="aws-anim-pan-hint">Em telas estreitas, deslize horizontalmente ou use o resumo de componentes abaixo.</p>
         <div class="aws-anim-svg-scroll" role="region" aria-label="Topologia interativa de ${e(sequence.title)}" tabindex="0">
-          <svg class="aws-anim-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${e(`${sequence.title} — Etapa ${stepIndex + 1}: ${step.title}`)}">
+          <svg class="aws-anim-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${e(`${sequence.title} — Etapa ${stepIndex + 1}: ${stepTitle}`)}">
             <defs>
               <marker id="${e(markerPrefix)}-base" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path class="aws-anim-arrow-base" d="M 0 0 L 10 5 L 0 10 Z"/>

@@ -191,6 +191,54 @@ test("O2 · alternativa estática mantém as duas previsões por toque em 320 px
   }
 });
 
+// O Orca com Firefox só diz se a previsão estava certa quando o botão ainda existe ao processar a troca de foco.
+// Retirar o botão na mesma tarefa, antes ou depois de focar o título, cala o acerto. Por isso a pergunta sai em seguida.
+test("H3 (#186): o foco passa direto de Testar previsão ao resultado, no acerto e no erro, nos dois modos", async (t) => {
+  const page = await openPage(t);
+  for (const [model] of cases) {
+    for (const mode of ["interativo", "estático"]) {
+      const wb = await openDemo(page, model);
+      if (mode === "estático") await wb.locator('[data-anim-cmd="toggle-static"]').press("Enter");
+      const area = wb.locator("[data-anim-prediction]");
+      await area.evaluate((node) => {
+        window.focusTrail = [];
+        node.addEventListener("focusin", ({ target, relatedTarget: from }) => {
+          const entry = { to: target.textContent.trim(), from: from?.textContent.trim() ?? null };
+          window.focusTrail.push(entry);
+          // Os temporizadores vencem em ordem: 50 ms depois do foco, o botão ainda precisa existir para o leitor de tela.
+          setTimeout(() => { entry.alive = Boolean(from?.isConnected && from.checkVisibility({ visibilityProperty: true })); }, 50);
+        });
+      });
+      for (const [round, hit] of [[model.prediction, true], [model.prediction.variation, false]]) {
+        const where = `${model.id}, ${mode}, ${hit ? "acerto" : "erro"}`;
+        if (round !== model.prediction) await wb.locator("[data-prediction-vary]").press("Enter");
+        const index = hit ? round.correct : (round.correct + 1) % round.options.length;
+        await area.getByRole("radio", { name: round.options[index], exact: true }).check();
+        const run = wb.locator("[data-prediction-test]");
+        await run.focus();
+        await page.evaluate(() => { window.focusTrail.length = 0; });
+        await page.keyboard.press("Enter");
+        const title = hit ? "Você previu o resultado" : "O resultado foi diferente";
+        await page.waitForFunction(() => "alive" in (window.focusTrail[0] ?? {}));
+        assert.deepEqual(await page.evaluate(() => window.focusTrail), [{ to: title, from: "Testar previsão", alive: true }], where);
+        // A pergunta já saiu da tela e logo sai do documento, sem mexer no foco.
+        await wb.locator("[data-anim-prediction] fieldset").waitFor({ state: "detached" });
+        assert.deepEqual(await wb.evaluate((node) => ({
+          focused: document.activeElement === node.querySelector("[data-prediction-result] h4"),
+          blocks: node.querySelector("[data-anim-prediction]").childElementCount,
+        })), { focused: true, blocks: 1 }, where);
+        // O resultado do cenário continua na região viva, sem repetir o acerto.
+        const live = await wb.locator("[data-anim-live]").textContent();
+        assert.ok(live && !live.includes(title), where);
+        // A próxima ação está a um Tab.
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-prediction-observe")), true, where);
+      }
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
 test("O2 · pular mantém os controles livres e reiniciar permite outra previsão sem vazamento entre sequências", async (t) => {
   const page = await openPage(t);
   const wb = await openDemo(page, dns);
@@ -208,6 +256,34 @@ test("O2 · pular mantém os controles livres e reiniciar permite outra previsã
   assert.equal(await wb.locator("[data-anim-live]").textContent(), "");
   assert.equal(await wb.getByRole("radio").count(), dns.prediction.options.length);
   assert.equal(await wb.locator("input:checked").count(), 0);
+});
+
+test("H1 (#186) · no “E se…?” do NAT, título, inspetor e painel apontam a mesma rota ausente em 1280 px e em 320 px a 200%", async (t) => {
+  for (const mobile of [false, true]) {
+    const page = await openPage(t, mobile);
+    const wb = await openDemo(page, nat);
+    await checkPrediction(wb, nat.prediction, mobile);
+    const vary = wb.locator("[data-prediction-vary]");
+    if (mobile) await vary.tap();
+    else await vary.press("Enter");
+    await checkPrediction(wb, nat.prediction.variation, mobile);
+
+    assert.match(await wb.getByRole("region", { name: "Inspeção de endereços IP" }).innerText(), /O NAT Gateway existe, mas a tabela de rotas da sub-rede privada não possui a rota/);
+    assert.equal(await wb.locator(".aws-anim-step-counter").innerText(), "Etapa 1 de 7 · Falta a rota até o NAT Gateway (saída indisponível)");
+    assert.match(await wb.locator(".aws-anim-svg").getAttribute("aria-label"), /Etapa 1: Falta a rota até o NAT Gateway/);
+    assert.equal(await wb.locator('[data-edge-id="ec2-nat"] .aws-anim-edge-label text').textContent(), "Sem rota 0.0.0.0/0 → NAT");
+    const panel = await wb.getByRole("region", { name: "Explicação da etapa atual" }).innerText();
+    assert.match(panel, /O NAT Gateway está ativo, mas a tabela de rotas da sub-rede privada não tem a rota/);
+    assert.doesNotMatch(panel, /não há NAT Gateway|nem NAT Gateway/);
+    if (mobile) await checkInspector(wb);
+
+    // A pílula "Sem NAT" leva ao cenário que de fato não tem NAT Gateway, com os textos de ausência.
+    const pill = wb.locator('[data-anim-step="0"]');
+    if (mobile) await pill.tap();
+    else await pill.press("Enter");
+    assert.equal(await wb.locator(".aws-anim-step-counter").innerText(), "Etapa 1 de 7 · Sem NAT Gateway (saída indisponível)");
+    assert.match(await wb.getByRole("region", { name: "Explicação da etapa atual" }).innerText(), /não há NAT Gateway nem rota/);
+  }
 });
 
 async function openCustomPage(t, { width, height, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false }) {

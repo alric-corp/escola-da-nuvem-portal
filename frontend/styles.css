@@ -1737,6 +1737,8 @@ details ul, .onboarding ol { padding-left: 24px; }
 .reminder-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 16px 0; }
 .reminder-panel dd { margin: 0; overflow-wrap: anywhere; }
 .reminder-panel .button, .onboarding .button { margin: 8px 8px 8px 0; }
+/* #230: no primeiro acesso, o rótulo do botão quebra dentro do painel em vez de alargar a página (texto a 200%). */
+.onboarding .button { max-width: 100%; white-space: normal; text-align: center; }
 .table-tools { flex-wrap: wrap; }
 .panel, .metric, .table-tools > *, .two-columns > * { min-width: 0; }
 .main .small, .main .activity-card small { font-size: max(.8125rem, 13px); }
