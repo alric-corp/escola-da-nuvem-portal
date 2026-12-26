@@ -5,6 +5,7 @@ import {
   acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
+import { resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -2078,8 +2079,11 @@ function visitAwsLibrary(path, { push = false } = {}) {
   if (push && previous !== path) {
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
-    const flashOrigin = path.startsWith(`${awsLibraryHome}/flashcards/relacionados/`) &&
-      (source.service || source.foundation || source.comparison) ? previous : null;
+    const { certification, flashcards } = resolveAwsLibraryRoute(path);
+    const owner = state.me.userId;
+    const flashOrigin = source.comparison && source.participants && owner && (demo || sessionSubject() === owner) &&
+      certification?.id === source.certification?.id &&
+      flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
