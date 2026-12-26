@@ -36,32 +36,34 @@ def question(row, edition):
         "stem": {"pt": f"Enunciado {key}", "en": f"Question {key}"},
         "options": [{"id": option, "pt": f"Opção {option}", "en": f"Option {option}"}
                     for option in profile["optionOrder"]],
-        "explanation": {"pt": f"Explicação {key}", "en": f"Explanation {key}"},
     }
     document["editorialRevision"] = profile["editorialRevision"] = fingerprint(document, profile)
     return profile, fr.canonical_json(document)
 
 
+def public_index(revision, profiles):
+    fields = (*IDENTITY, "bankId", "primaryRefs", "available")
+    return {"catalogRevision": revision, "entries": [{key: row[key] for key in fields} for row in profiles]}
+
+
 def release(work, dist, api, edition, source):
-    # Model the future builder's file list outside the checkout. The production list stays untouched.
-    files = fr.builder_files(ROOT / "scripts" / "build_frontend.py")
+    directory = dist / EDITORIAL
+    directory.mkdir(parents=True, exist_ok=True)
     profiles = []
     for row in editorial_questions()[:10]:
         profile, content = question(row, edition)
         digest = fr.sha256_hex(content)
-        filename = f"{EDITORIAL}/{digest}.json"
-        (dist / filename).parent.mkdir(parents=True, exist_ok=True)
-        (dist / filename).write_bytes(content)
-        files.append(filename)
+        (directory / f"{digest}.json").write_bytes(content)
         profiles.append(dict(profile, editorialAsset={"sha256": digest}))
-    listing = work / f"{edition}.py"
-    listing.write_text(f"FILES = {files!r}\n", encoding="utf-8")
-    package = fr.build_release("modern", source, dist, listing, api)
+    index = directory / "catalog.json"
+    index.write_bytes(fr.canonical_json(public_index(f"catalog-{edition}", profiles)))
+    package = fr.build_release("modern", source, dist, ROOT / "scripts" / "build_frontend.py", api)
     path = fr.write_release(work / "releases", *package)
     fr.validate_release(path, ORIGIN)
+    index.unlink()
     for profile in profiles:
         profile["editorialAsset"]["releaseId"] = path.name
-        (dist / EDITORIAL / (profile["editorialAsset"]["sha256"] + ".json")).unlink()
+        (directory / (profile["editorialAsset"]["sha256"] + ".json")).unlink()
     return path, profiles
 
 
@@ -96,7 +98,7 @@ def attest(work, revisions, approvals, previous):
         if not retained or retained["questions"] != baseline["questions"]:
             raise ValueError("previous catalog changed or missing")
     verified = {}
-    for catalog in revisions.values():
+    for revision, catalog in revisions.items():
         seen = set()
         for profile in catalog["questions"]:
             identity = tuple(profile[key] for key in IDENTITY)
@@ -121,11 +123,15 @@ def attest(work, revisions, approvals, previous):
             document = json.loads((work / "releases" / release_id / filename).read_bytes())
             if (tuple(document[key] for key in IDENTITY) != identity
                     or document.get("multi") is not (len(profile["correct"]) > 1)
-                    or {"correct", "gradingVersion", "_gradingFingerprint"}.intersection(document)
+                    or document.keys() != {*IDENTITY, "primaryRefs", "multi", "stem", "options"}
                     or [option["id"] for option in document["options"]] != profile["optionOrder"]
                     or document["primaryRefs"] != profile["primaryRefs"]
                     or fingerprint(document, profile) != profile["editorialRevision"]):
                 raise ValueError("content and grading mismatch")
+        expected = fr.canonical_json(public_index(revision, catalog["questions"]))
+        for release_id in {row["editorialAsset"]["releaseId"] for row in catalog["questions"]}:
+            if verified[release_id].get(f"{EDITORIAL}/catalog.json") != fr.sha256_hex(expected):
+                raise ValueError("content and grading index mismatch")
 
 
 def prepare(work):

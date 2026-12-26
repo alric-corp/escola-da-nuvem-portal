@@ -1054,8 +1054,47 @@
   scroll-margin-block-start: var(--space-3);
 }
 
-.aws-anim-static-intro {
+.aws-anim-static-intro,
+.aws-anim-static-view .aws-anim-step-counter {
   margin: 0;
+}
+
+.aws-anim-static-heading {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: var(--leading-snug);
+}
+
+.aws-anim-static-state,
+.aws-anim-static-group,
+.aws-anim-static-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.aws-anim-static-group {
+  gap: var(--space-2);
+}
+
+.aws-anim-static-group > p {
+  margin: 0;
+}
+
+/* Separa o estado testado do roteiro fixo, que parte de outras condições. */
+.aws-anim-static-path {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-line);
+}
+
+/* O espaço entre itens das listas da ficha desalinha a primeira caixa da grade. */
+.aws-anim-static-view :is(.aws-anim-state-list, .aws-anim-static-states) > li + li {
+  margin-block-start: 0;
+}
+
+.aws-anim-static-view .aws-anim-state-chip {
+  align-content: start;
 }
 
 .aws-anim-static-states {
@@ -1074,7 +1113,7 @@
   border-radius: var(--radius-md);
 }
 
-.aws-anim-static-states :is(h4, dl, dd) {
+.aws-anim-static-states :is(h5, dl, dd) {
   margin: 0;
 }
 
