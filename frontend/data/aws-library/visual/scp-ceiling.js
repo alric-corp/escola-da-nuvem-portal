@@ -1,6 +1,6 @@
 // Teto da SCP (#277, entregas E1 a E4): matriz de três estados, cenários fixos, explicação do resultado, escopo e exceções.
 // Conteúdo estático, fictício e offline. A SCP (Service Control Policy) não concede permissões: define as permissões máximas
-// disponíveis para usuários e roles das contas-membro. Fatos conferidos em 19/12/2026 contra a documentação oficial do AWS
+// disponíveis para usuários e roles das contas-membro. Fatos conferidos em 26/12/2026 contra a documentação oficial do AWS
 // Organizations e do IAM (fontes em scpSources; as páginas em pt_br são tradução automática e o texto em inglês prevalece).
 //
 // Este módulo é também o dono de dois dados compartilhados:
@@ -11,18 +11,19 @@
 // Os ids de contas e OUs (conta-producao, ou-producao...) são os da árvore fictícia da #276. Este módulo não importa a
 // árvore: o caminho entra como argumento de resolveScpCeiling.
 
-export const scpReviewedAt = "2026-12-19";
+export const scpReviewedAt = "2026-12-26";
 
 // Fontes oficiais, uma URL por página. S1 a S12 seguem a numeração do pacote revisado.
 export const scpSources = [
-  { id: "S1", label: "Service control policies (SCPs)", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html" },
-  { id: "S3", label: "SCP evaluation", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html" },
-  { id: "S4", label: "AWS Organizations terminology and concepts", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html" },
-  { id: "S5", label: "Policy evaluation logic", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html" },
-  { id: "S6", label: "Determining whether a request is allowed or denied within an account", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html" },
-  { id: "S7", label: "The difference between explicit and implicit denies", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_AccessPolicyLanguage_Interplay.html" },
-  { id: "S8", label: "Policies and permissions in AWS Identity and Access Management", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html" },
-  { id: "S9", label: "AWS account root user", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html" },
+  { id: "S1", label: "Políticas de controle de serviço (em inglês)", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html" },
+  { id: "S3", label: "Como as SCPs são avaliadas (em inglês)", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html" },
+  { id: "S4", label: "Conceitos do AWS Organizations (em inglês)", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html" },
+  { id: "S5", label: "Como as políticas são avaliadas (em inglês)", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html" },
+  { id: "S6", label: "Decisão de acesso dentro de uma conta (em inglês)", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html" },
+  { id: "S7", label: "Negação explícita e negação implícita (em inglês)", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_AccessPolicyLanguage_Interplay.html" },
+  { id: "S8", label: "Políticas e permissões no IAM (em inglês)", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html" },
+  { id: "S9", label: "Usuário raiz de uma conta AWS (em inglês)", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html" },
+  { id: "S10", label: "Tarefas e entidades fora do alcance das SCPs (em inglês)", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html#not-restricted-by-scp" },
 ];
 
 // Fontes por item (ids de scpSources). Cada afirmação factual aponta para a página oficial que a sustenta.
@@ -30,7 +31,7 @@ export const scpSourceRefs = {
   core: ["S1", "S3"], matrix: ["S1", "S3"], intersection: ["S1"], scope: ["S1", "S3", "S4"],
   "scp-cenario-1": ["S1", "S3"], "scp-cenario-2": ["S1", "S7"], "scp-cenario-3": ["S1", "S3"],
   T1: ["S1", "S3"], T2: ["S1", "S7"], T3: ["S1", "S3"], T4: ["S3", "S7"], T5: ["S1", "S3", "S7"], T6: ["S3", "S7"],
-  X1: ["S1", "S4"], X2: ["S1", "S6"], X3: ["S1", "S8", "S9"], X4: ["S1", "S3"], X5: ["S1"],
+  X1: ["S1", "S4"], X2: ["S1", "S6"], X3: ["S1", "S8", "S9", "S10"], X4: ["S1", "S3"], X5: ["S1", "S10"],
 };
 
 // Rótulos comuns por `reason` (tabela compartilhada com a #274, seção 12.4 do pacote dela). O complemento de
@@ -42,10 +43,9 @@ export const scpOutcomeLabels = {
   "outside-ceiling": {
     label: "Negado: fora do teto",
     explicit: "por instrução Deny numa SCP (negação explícita)",
-    implicit: "nenhuma SCP de algum nível do caminho inclui a ação num Allow (bloqueio implícito)",
-    // Conectores do rótulo completo: "..., por instrução Deny..." e "..., porque nenhuma SCP...".
+    implicit: "em pelo menos um nível do caminho, nenhuma SCP permite a ação",
     explicitJoin: ", ",
-    implicitJoin: ", porque ",
+    implicitJoin: ", porque, ",
   },
 };
 
@@ -60,17 +60,17 @@ export function scpOutcomeLabel({ reason, explicit = false }) {
 // Textos de apoio (E3 e delimitação do modelo).
 export const scpCore = {
   title: "Quem limita não concede",
-  intro: "A política de controle de serviço (Service Control Policy, SCP) do AWS Organizations não concede permissões. Ela define as permissões máximas disponíveis para usuários e roles do AWS Identity and Access Management (IAM) das contas-membro. A ação só é permitida quando uma política baseada em identidade a concede e ela está dentro do teto da SCP.",
+  intro: "A política de controle de serviço (Service Control Policy, SCP) do AWS Organizations não concede permissões. Ela define as permissões máximas disponíveis para usuários e roles do AWS Identity and Access Management (IAM) das contas-membro. Neste modelo, a ação só é permitida quando uma política baseada em identidade a concede e ela está dentro do teto da SCP.",
   notGrant: "A SCP não concede permissões. Ela define as permissões máximas disponíveis para usuários e roles das contas-membro.",
   inside: "Dentro do teto não quer dizer permitido. Sem uma política que conceda a ação, ela é negada por padrão (negação implícita).",
-  outside: "A concessão do IAM não ultrapassa o teto da SCP.",
+  outside: "A concessão do IAM não ultrapassa o teto da SCP. A ação precisa de um Allow em cada nível do caminho e fica bloqueada se houver um Deny explícito em qualquer nível.",
 };
 
 export const scpModel = {
-  intro: "Este é um modelo simplificado: uma conta-membro fictícia, uma política baseada em identidade e as SCPs do caminho. A avaliação real da AWS considera outros tipos de política. Ficam fora do modelo:",
+  intro: "Este é um modelo simplificado com uma conta-membro fictícia, uma política baseada em identidade e as SCPs do caminho. A avaliação real da AWS considera outros tipos de política.",
   outOfModel: [
     "políticas baseadas em recurso;",
-    "limites de permissões do IAM (permissions boundary), que são outro recurso;",
+    "limites de permissões do IAM (permissions boundary), que são outro mecanismo;",
     "políticas de sessão;",
     "políticas de controle de recursos (Resource Control Policies, RCPs);",
     "contas de fora da organização.",
@@ -80,10 +80,16 @@ export const scpModel = {
 // Cenário fictício (5.1 do pacote). Os ids vêm da árvore fictícia da #276.
 export const scpScenario = {
   title: "O cenário fictício",
-  organization: "Uma loja virtual fictícia, com uma organização do AWS Organizations com todos os recursos habilitados (as SCPs não existem numa organização que só tem a cobrança consolidada).",
+  organization: "A loja virtual fictícia usa o AWS Organizations com todos os recursos habilitados. As SCPs só estão disponíveis nesse modo.",
+  accountId: "conta-producao",
+  terms: [
+    { term: "Unidade organizacional (OU)", definition: "Agrupa contas e pode conter outras OUs." },
+    { term: "Conta-membro", definition: "Conta AWS que faz parte de uma organização e é distinta da conta de gerenciamento." },
+    { term: "Caminho", definition: "Sequência que vai da raiz da organização, passa pelas OUs que contêm a conta e chega à própria conta." },
+  ],
   principal: "A entidade principal é uma role IAM da conta de produção da loja, dentro da OU Produção, usada pela equipe de relatórios. Os recursos ficam nessa mesma conta-membro.",
   ceiling: "Em cada nível da hierarquia, a SCP padrão FullAWSAccess permite todos os serviços. A exceção é a OU Produção: nela, a FullAWSAccess foi trocada por uma SCP que só permite o Amazon Simple Storage Service (Amazon S3), o Amazon Elastic Compute Cloud (Amazon EC2) e o Amazon CloudWatch. Pela herança, a regra vale também para a OU Pagamentos, aninhada nela.",
-  premise: "Nenhuma outra política se aplica: não há Deny em política do IAM, política baseada em recurso, limite de permissões, política de sessão nem política de controle de recursos.",
+  premise: "Nenhuma outra política se aplica.",
 };
 
 // Dados de SCP por nó (5.6). Um nó sem anexos tem só a FullAWSAccess, que permite tudo (F14).
@@ -139,7 +145,7 @@ export const scpMatrix = {
       label: "Nenhuma política aplicável concede a ação",
       cells: [
         { state: 2, reason: "no-grant", text: "Estado 2. Dentro do teto, sem concessão: a SCP não concede." },
-        { state: 0, reason: "outside-ceiling", text: "Combinação de controle. Sem concessão e fora do teto." },
+        { state: 0, reason: "outside-ceiling", result: "Negado: sem concessão e fora do teto", text: "Há duas causas para a negação." },
       ],
     },
   ],
@@ -150,8 +156,8 @@ export const scpIntersection = {
   title: "Interseção entre o que o IAM concede e o que a SCP permite",
   regions: [
     { id: "both", name: "Região comum: concedido e dentro do teto", result: "Permitido" },
-    { id: "iam-only", name: "Só concedido pela política baseada em identidade", result: "Negado: fora do teto" },
     { id: "scp-only", name: "Só dentro do teto da SCP", result: "Negado: negação implícita" },
+    { id: "iam-only", name: "Só concedido pela política baseada em identidade", result: "Negado: fora do teto" },
     { id: "neither", name: "Fora das duas regiões", result: "Negado: sem concessão e fora do teto" },
   ],
   text: "Só a região comum é permitida.",
@@ -181,7 +187,7 @@ export const scpScenarios = [
     title: "Estado 3: concedido, mas fora do teto",
     situation: "A role tenta criar uma tabela no Amazon DynamoDB. A política baseada em identidade concede a ação, mas o DynamoDB não está na lista da SCP da OU Produção.",
     outcome: "T3",
-    reason: "Um nível do caminho não permite a ação. A concessão do IAM não ultrapassa o teto da SCP.",
+    reason: "Na OU Produção, nenhuma SCP permite essa ação. A política do IAM concede a ação, mas ela fica fora do teto.",
   },
 ];
 
@@ -201,7 +207,7 @@ export const scpTruthTable = [
     text: "A ação está dentro do teto, mas nenhuma política baseada em identidade a concede. Sem concessão, a ação é negada por padrão.",
   },
   {
-    id: "T3", grant: "Concede", ceiling: "Fora do teto: algum nível não permite",
+    id: "T3", grant: "Concede", ceiling: "Fora do teto: falta um Allow em pelo menos um nível",
     input: { grant: "applicable", deny: "absent", ceiling: "not-included" },
     expected: { decision: "denied", reason: "outside-ceiling", explicit: false, causes: ["outside-ceiling"] },
     text: "A política baseada em identidade concede a ação, mas a concessão não ultrapassa o teto.",
@@ -210,10 +216,10 @@ export const scpTruthTable = [
     id: "T4", grant: "Concede", ceiling: "Fora do teto: Deny numa SCP do caminho",
     input: { grant: "applicable", deny: "absent", ceiling: "denies" },
     expected: { decision: "denied", reason: "outside-ceiling", explicit: true, causes: ["outside-ceiling"] },
-    text: "A política baseada em identidade concede a ação, mas a negação explícita numa SCP do caminho vence a concessão.",
+    text: "Neste caso, a OU Produção mantém a FullAWSAccess e tem outra SCP com Deny para criar uma tabela no Amazon DynamoDB. A política baseada em identidade concede a ação, e a negação explícita prevalece.",
   },
   {
-    id: "T5", grant: "Não concede", ceiling: "Fora do teto: algum nível não permite",
+    id: "T5", grant: "Não concede", ceiling: "Fora do teto: falta um Allow em pelo menos um nível",
     input: { grant: "absent", deny: "absent", ceiling: "not-included" },
     expected: { decision: "denied", reason: "outside-ceiling", explicit: false, causes: ["outside-ceiling", "no-grant"] },
     text: "Há duas causas: a ação está fora do teto e nenhuma política baseada em identidade a concede. O modelo não define ordem entre elas.",
@@ -241,17 +247,17 @@ export const scpScopeCases = [
   {
     id: "X3", who: "Usuário raiz da conta de produção", situation: "Criar a tabela no Amazon DynamoDB, que está fora do teto.",
     input: null,
-    result: "Negado", text: "A SCP limita também o usuário raiz de uma conta-membro, embora ele tenha acesso completo por padrão. Este caso é só texto e fica fora da função de resultado.",
+    result: "Negado", text: "A SCP limita também o usuário raiz de uma conta-membro. Criar a tabela está sujeito a esse limite.",
   },
   {
     id: "X4", who: "Role da conta de desenvolvimento (só a FullAWSAccess no caminho)", situation: "Nenhuma política concede a ação.",
     input: { grant: "absent", deny: "absent", ceiling: "allows" },
-    result: "Negado: negação implícita", text: "O teto padrão inclui todas as ações, e a identidade ainda precisa de concessão.",
+    result: "Negado: negação implícita", text: "A FullAWSAccess inclui todas as ações. A identidade ainda precisa de uma política que conceda a ação.",
   },
   {
-    id: "X5", who: "Role vinculada a serviço (service-linked role)", situation: "Qualquer ação.",
+    id: "X5", who: "Role vinculada a serviço (service-linked role)", situation: "A ação usa as permissões associadas à própria role.",
     input: null,
-    result: "Fora do modelo", text: "A SCP não afeta roles vinculadas a serviço. Este caso é só texto e fica fora da função de resultado.",
+    result: "Fora do escopo da SCP", text: "A SCP não restringe ações executadas com permissões associadas à própria role vinculada a serviço.",
   },
 ];
 
@@ -260,11 +266,10 @@ export const scpScope = {
   summary: "Aprofundamento: escopo e exceções da SCP",
   rules: [
     "A conta de gerenciamento não é afetada pela SCP. A AWS recomenda manter os recursos fora dela, justamente porque a SCP não restringe usuários e roles dessa conta.",
-    "O usuário raiz de uma conta-membro é afetado pela SCP.",
-    "As roles vinculadas a serviço (service-linked roles) não são afetadas pela SCP. A autorização vem das outras políticas aplicáveis.",
-    "A SCP só existe numa organização com todos os recursos habilitados, não numa que só tem a cobrança consolidada.",
+    "O usuário raiz de uma conta-membro é afetado pela SCP. A AWS lista exceções, como contratar o plano Enterprise Support.",
+    "Ações realizadas com permissões associadas à própria role vinculada a serviço (service-linked role) ficam fora do alcance da SCP.",
+    "As SCPs só estão disponíveis em organizações com todos os recursos habilitados.",
     "Sem concessão não há acesso, mesmo que a FullAWSAccess permita tudo.",
-    "O modelo desta página não é o avaliador completo da AWS: deixa de fora o que a delimitação do modelo lista.",
   ],
   member: "Uma conta-membro é uma conta AWS da organização, diferente da conta de gerenciamento. Ela é criada ou convidada a partir da conta de gerenciamento, pertence a uma organização por vez e tem os próprios usuários, roles e usuário raiz.",
   table: {

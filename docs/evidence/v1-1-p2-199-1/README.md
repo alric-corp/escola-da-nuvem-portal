@@ -15,6 +15,7 @@ node docs/evidence/v1-1-p2-199-1/medir.mjs frontend/dist depois
 - **Dados e conta:** execução inteiramente offline em modo `?demo=1` com os builds estáticos locais (nenhum dado real de estudante ou chamada de rede externa).
 - **Perfis avaliados:** desktop `1440×900` (Claro, fonte `16 px`, acionamento por teclado `Enter` em `Ver no diagrama`), mobile `390×844` (Escuro, fonte a `200%` / `32 px`, toque) e mobile `320×800` (Claro, fonte a `200%` / `32 px`, toque), além de alternância estática em `320×800` Escuro a `200%` com `prefers-reduced-motion: reduce`.
 - **Medidas brutas:** registradas em [medicoes.json](medicoes.json).
+- **Atualização de 25/12/2026:** as medidas e capturas de `depois` foram refeitas sobre a `main` `025dba57310e142f75326e1dfda08ce882cf6fac`, que já tem o corretivo do destino estático (#290). As 15 combinações deram os mesmos números. Só mudou o destino do foco no modo estático.
 
 ## Matriz comparativa das 15 combinações
 
@@ -37,7 +38,7 @@ node docs/evidence/v1-1-p2-199-1/medir.mjs frontend/dist depois
 | `320-200-claro` | `vpc-nat-gateway` | `4525 → 3056 px` | `4513 → 3045 px` | `0% → 0%` | **`100%`** (`top 12 px`, alvo `74 px`, toque) |
 
 - **Sem salto automático:** em `15/15` casos imediatamente após `Testar previsão`, o foco permanece no `<h4>` do resultado (`O resultado foi diferente` / `Você previu o resultado`) sem rolagem automática para o SVG.
-- **Modo estático (`320×800`, Escuro, `200%`, `reducedMotion: reduce`):** o botão alterna automaticamente entre `"Ver no diagrama"` e `"Ver equivalente estático"`, direcionando o foco para `.aws-anim-static-intro` (`top: 12 px`, `scrollWidth: 320 === innerWidth`).
+- **Modo estático (`320×800`, Escuro, `200%`, `reducedMotion: reduce`):** o botão alterna automaticamente entre `"Ver no diagrama"` e `"Ver equivalente estático"`, direcionando o foco para o título `h4.aws-anim-static-title`, “Equivalente estático acessível” (`top: 36 px`, `scrollWidth: 320 === innerWidth`). O texto `.aws-anim-static-intro` vem logo depois do título e já aparece na tela (`top: 190 px`). Até o #290, o foco ia direto para esse texto, sem nome de seção para o leitor de tela.
 
 ## Capturas comparativas
 
@@ -51,5 +52,5 @@ node docs/evidence/v1-1-p2-199-1/medir.mjs frontend/dist depois
 ## O que mudou e limites
 
 - **Ordem do DOM:** `[data-anim-introduction]` (`Objetivo de aprendizagem`, contexto e nota ilustrativa) foi movido para logo após `.aws-anim-body` antes do rodapé, removendo a cunha de `158 px` (desktop) / `1238..1535 px` (`200%` mobile) entre o resultado da previsão e os controles/diagrama sem suprimir texto pedagógico.
-- **Acesso explícito:** adicionado `[data-prediction-observe]` em `.aws-anim-forecast-actions` com sincronização entre `"Ver no diagrama"` e `"Ver equivalente estático"`, preservando o foco em `.aws-anim-svg-scroll` ou `.aws-anim-static-intro` e contorno `:focus-visible` `3px solid var(--color-focus)`.
-- **Limites:** verificação local executada no Chromium headless com dados sintéticos; não substitui leitor de tela real (VoiceOver/NVDA) nem dispositivo físico.
+- **Acesso explícito:** adicionado `[data-prediction-observe]` em `.aws-anim-forecast-actions` com sincronização entre `"Ver no diagrama"` e `"Ver equivalente estático"`, preservando o foco em `.aws-anim-svg-scroll` ou, desde o #290, no título `.aws-anim-static-title`, e contorno `:focus-visible` `3px solid var(--color-focus)`.
+- **Limites:** verificação local executada no Chromium headless com dados sintéticos; não substitui leitor de tela real (VoiceOver/NVDA) nem dispositivo físico. O ensaio com Orca e Firefox do destino estático está registrado na [#65](https://github.com/alric-corp/escola-da-nuvem-portal/issues/65#issuecomment-7978964546).

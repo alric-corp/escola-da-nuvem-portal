@@ -669,7 +669,7 @@ export const ec2AutoScalingAnimation = validateExperienceModel({
     { label: "EC2 Auto Scaling e endpoints de VPC", url: "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-vpc-endpoints.html" },
   ],
   staticAlternative: {
-    summary: "Demonstração em oito etapas mostrando um Auto Scaling Group (mínimo 3, desejado 3, máximo 5) escalando horizontalmente com métricas do CloudWatch e distribuição pelo ALB.",
+    summary: "Demonstração em oito etapas mostrando um Auto Scaling Group escalando horizontalmente com métricas do CloudWatch e distribuição pelo ALB.",
     rows: [
       ["1. Operação normal", "ALB + ASG", "3 instâncias InService atendem ao tráfego dentro da faixa-alvo.", "Mín 3 · Desejada 3 · Disponíveis 3 · Máx 5."],
       ["2. Pico de tráfego", "Amazon CloudWatch", "Volume de requisições sobe e eleva a métrica monitorada.", "Alarme acionado para a política de escalabilidade."],

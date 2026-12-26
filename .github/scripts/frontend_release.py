@@ -47,6 +47,7 @@ CONFIG_KEYS = ("apiUrl", "authDomain", "instructorEmailDomain", "logoutUri", "re
                "userPoolClientId", "userPoolId")
 OPTIONAL_CONFIG_KEYS = ("learningSync", "adaptiveLearning")
 EDITORIAL_PREFIX = "learning-editorial/"
+LEARNING_INDEX = "data/aws-learning/learning-index.json"
 EDITORIAL_INDEX = EDITORIAL_PREFIX + "v1/catalog.json"
 EDITORIAL_ASSET = re.compile(r"learning-editorial/v1/([0-9a-f]{64})\.json")
 EDITORIAL_REVISION = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}")
@@ -111,8 +112,8 @@ def collect_assets(dist: Path, mode: str, files: list) -> dict:
     """Arquivos da release a partir do dist plano, com configuração e assets editoriais opcionais no modo moderno."""
     if mode not in MODES:
         raise ReleaseError(f"Modo desconhecido: {mode}.")
+    editorial = set(editorial_files(dist)) if mode == "modern" else set()
     present = sorted(p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_file())
-    editorial = {path for path in present if path.startswith(EDITORIAL_PREFIX)} if mode == "modern" else set()
     expected = sorted(set(files) | {"config.json"} | editorial)
     if present != expected:
         extra, missing = sorted(set(present) - set(expected)), sorted(set(expected) - set(present))
@@ -140,6 +141,25 @@ def validate_document_bytes(rel: str, data: bytes) -> None:
 
 # ---------------------------------------------------------------- ativos editoriais públicos
 
+def editorial_files(root: Path) -> list[str]:
+    """Confere cada componente antes de ler a origem ou substituir uma cópia anterior no dist."""
+    parent = root / EDITORIAL_PREFIX
+    directory = (root / EDITORIAL_INDEX).parent
+    for folder in (root, parent, directory):
+        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+            raise ReleaseError("Diretório editorial adaptativo inválido.")
+    if parent.exists() and any(path != directory for path in parent.iterdir()):
+        raise ReleaseError("Caminho inesperado no diretório editorial adaptativo.")
+    paths = []
+    if directory.exists():
+        for path in sorted(directory.iterdir()):
+            name = path.relative_to(root).as_posix()
+            if path.is_symlink() or not path.is_file() or (name != EDITORIAL_INDEX and not EDITORIAL_ASSET.fullmatch(name)):
+                raise ReleaseError("Nome inválido no diretório editorial adaptativo.")
+            paths.append(name)
+    return paths
+
+
 def editorial_match(pattern, value) -> bool:
     return isinstance(value, str) and bool(pattern.fullmatch(value))
 
@@ -155,7 +175,8 @@ def editorial_fields(value, required, optional=()) -> bool:
 
 def editorial_refs(value) -> bool:
     return (isinstance(value, list)
-            and all(editorial_match(EDITORIAL_THEME, ref) and len(ref) <= 128 for ref in value))
+            and all(editorial_match(EDITORIAL_THEME, ref) and len(ref) <= 128 for ref in value)
+            and len(set(value)) == len(value))
 
 
 def editorial_text(value, metadata=()) -> bool:
@@ -180,12 +201,14 @@ def editorial_index(value) -> bool:
             or not editorial_match(EDITORIAL_REVISION, value["catalogRevision"])
             or not isinstance(value["entries"], list) or not all(editorial_row(row) for row in value["entries"])):
         return False
-    aliases, lineages, candidates = {}, {}, {}
+    aliases, lineages, candidates = set(), {}, {}
     for row in value["entries"]:
         suffix = (row["bankVersion"], row["questionId"])
         identity = (row["bankId"], *suffix)
-        if aliases.setdefault((row["sourceExamId"], *suffix), identity) != identity:
+        alias = (row["sourceExamId"], *suffix)
+        if alias in aliases:
             return False
+        aliases.add(alias)
         lineage = row.get("lineage")
         if lineage and lineages.setdefault(identity, lineage) != lineage:
             return False
@@ -201,12 +224,12 @@ def editorial_index(value) -> bool:
 
 
 def editorial_question(value) -> bool:
+    # O mesmo JSON é público na abertura e na retomada, inclusive no modo exame.
     required = EDITORIAL_ID | {"editorialRevision", "primaryRefs", "multi", "stem", "options"}
-    if (not editorial_fields(value, required, {"explanation"})
+    if (not editorial_fields(value, required)
             or not editorial_identity(value) or not editorial_match(EDITORIAL_HASH, value["editorialRevision"])
             or type(value["multi"]) is not bool or not editorial_refs(value["primaryRefs"])
-            or not editorial_text(value["stem"])
-            or ("explanation" in value and not editorial_text(value["explanation"]))):
+            or not editorial_text(value["stem"])):
         return False
     options = value["options"]
     return (isinstance(options, list) and 0 < len(options) <= 6
@@ -222,8 +245,34 @@ def unique_editorial_keys(items) -> dict:
     return result
 
 
+def check_public_exposure(assets, rows, offered):
+    """Cruza a oferta com as identidades da V1, inclusive aliases e linhagens declarados."""
+    try:
+        banks = json.loads(assets[LEARNING_INDEX], object_pairs_hook=unique_editorial_keys)["questions"]
+    except (KeyError, TypeError, ValueError):
+        raise ReleaseError("Índice dos simulados tradicionais ausente ou inválido.") from None
+    if not isinstance(banks, dict) or not banks or not all(isinstance(ids, dict) and ids for ids in banks.values()):
+        raise ReleaseError("Índice dos simulados tradicionais inválido.")
+
+    def identity(row):
+        return row["bankId"], row["bankVersion"], row["questionId"]
+
+    # Uma linha histórica pode declarar a linhagem de um alias ainda elegível.
+    lineages = {identity(row): row["lineage"] for row in rows if row.get("lineage")}
+    exposed = {identity(row) for row in rows if any(
+        str(row["questionId"]) in banks.get(row[key], {}) for key in ("sourceExamId", "bankId", "bankVersion"))}
+    exposed_lineages = {lineages[key] for key in exposed if key in lineages}
+    if any(identity(row) in exposed or lineages.get(identity(row)) in exposed_lineages for row in offered):
+        raise ReleaseError("Questão adaptativa com gabarito já público em simulado tradicional.")
+
+
 def validate_editorial_assets(assets: dict, mode: str, *, enabled=False) -> None:
+    """Admissão de pacotes novos, independente do opt-in. A leitura histórica usa load_release_dir."""
+    def reference(item):
+        return item["sourceExamId"], item["bankVersion"], item["questionId"], item["editorialRevision"]
+
     index = None
+    questions = {}
     for path, data in assets.items():
         if not path.startswith(EDITORIAL_PREFIX):
             continue
@@ -240,11 +289,22 @@ def validate_editorial_assets(assets: dict, mode: str, *, enabled=False) -> None
             index = document
         elif sha256_hex(data) != match[1] or not editorial_question(document):
             raise ReleaseError("Ativo editorial adaptativo inválido ou com hash divergente.")
+        else:
+            key = reference(document)
+            if key in questions:
+                raise ReleaseError("Questão editorial adaptativa duplicada.")
+            questions[key] = set(document["primaryRefs"])
 
-    if enabled and (index is None or not any(
-            row.get("available") is not False and row.get("editorialRevision") and row.get("primaryRefs")
-            for row in index["entries"])):
+    # Linhas retiradas ou sem revisão ainda resolvem exposição, sem publicar uma questão.
+    rows = index["entries"] if index else ()
+    offered = [row for row in rows if row.get("available") is not False and row.get("editorialRevision")]
+    expected = {reference(row): set(row["primaryRefs"]) for row in offered}
+    if questions != expected:
+        raise ReleaseError("Índice e questões editoriais adaptativas divergem.")
+    if enabled and not any(expected.values()):
         raise ReleaseError("adaptiveLearning exige um índice editorial adaptativo com questões disponíveis.")
+    if offered:
+        check_public_exposure(assets, rows, offered)
 
 
 # ---------------------------------------------------------------- configuração pública
@@ -485,12 +545,15 @@ def manifest_problems(manifest: dict) -> list:
 
 
 def load_release_dir(release_dir: Path, *, manifest_bytes=None) -> tuple:
+    editorial_files(release_dir)
     manifest = json.loads(manifest_bytes if manifest_bytes is not None else (release_dir / "manifest.json").read_bytes())
     problems = manifest_problems(manifest)
     if problems:
         raise ReleaseError(" ".join(problems))
     assets = {}
     for f in manifest["files"]:
+        if f["path"] in assets:
+            raise ReleaseError("Caminho duplicado no manifesto da release.")
         data = (release_dir / f["path"]).read_bytes()
         if sha256_hex(data) != f["sha256"] or md5_hex(data) != f["md5"] or len(data) != f["size"]:
             raise ReleaseError(f"Arquivo local diverge do manifesto: {f['path']}.")
@@ -617,6 +680,9 @@ def publish_release(s3, bucket: str, release_dir: Path, log=print, before_write=
 
     manifest_bytes = (release_dir / "manifest.json").read_bytes()
     manifest, assets, pointer = load_release_dir(release_dir, manifest_bytes=manifest_bytes)
+    # Revalidar os próprios bytes que serão enviados, mesmo com um manifesto consistente.
+    config = json.loads(assets["config.json"]) if manifest["mode"] == "modern" else {}
+    validate_editorial_assets(assets, manifest["mode"], enabled=config.get("adaptiveLearning") is True)
     rid = manifest["release_id"]
     prefix = f"{RELEASES_PREFIX}{rid}/"
     items = [(rel, data, MIME[posixpath.splitext(rel)[1]]) for rel, data in sorted(assets.items())]

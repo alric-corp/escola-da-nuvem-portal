@@ -358,7 +358,7 @@ export const route53DnsFailoverAnimation = validateExperienceModel({
           title: "Route 53 retorna endereço IP e TTL",
           durationMs: 3800,
           happening: "O Route 53 lê o registro A configurado e devolve o endereço 198.51.100.10 acompanhado do TTL ilustrativo de 60 segundos.",
-          guidedObservation: "Acompanhe o marcador tracejado de resposta DNS retornando ao resolvedor com o IP e o TTL.",
+          guidedObservation: "Acompanhe a resposta DNS retornar ao resolvedor com o IP e o TTL.",
           resultExplanation: "O TTL (Time to Live) orienta por quanto tempo resolvedores podem reutilizar aquela resposta antes de consultar novamente o Route 53.",
         },
         {

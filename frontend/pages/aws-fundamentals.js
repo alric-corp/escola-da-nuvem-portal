@@ -5,12 +5,14 @@ import { foundationFlowVisuals } from "../data/aws-library/visual/foundation-flo
 import { conceptVisual } from "../aws-visual-concepts.js";
 import { s3Lifecycle, s3Restore } from "../data/aws-library/visual/concepts.js";
 import { pictogram } from "../aws-visual-pictograms.js";
+import { architectureLab, checkLabDecision, labTitle } from "../aws-well-architected.js";
 import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 import { encryptionExplorer, encryptionExplorerTitle } from "../aws-encryption-explorer.js";
 import {
   iamIdentitiesExplorer, iamIdentitiesExplorerTitle, rootProtectionExplorer, rootProtectionExplorerTitle,
 } from "../aws-iam-explorer.js";
 import { billingExplorer, billingExplorerTitle, organizationExplorer, organizationExplorerTitle } from "../aws-organization-explorer.js";
+import { scpCeilingExplorer, scpCeilingTitle } from "../aws-scp-ceiling.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -166,14 +168,15 @@ export function updateFundamentalsResults(root, certification, { query, domain }
 }
 
 // Explorações próprias de um fundamento, logo depois do exemplo visual. Cada entrada tem título e renderizador.
-const foundationExplorers = {
+const foundationExplorers = (hintsVisible) => ({
+  "well-architected": { title: labTitle, render: () => architectureLab(guard(hintsVisible)) },
   "classes-do-s3": { title: "Lifecycle ou Intelligent-Tiering?", render: s3LifecycleExplorer },
   criptografia: { title: encryptionExplorerTitle, render: encryptionExplorer },
   "identidades-e-permissoes": { title: iamIdentitiesExplorerTitle, render: iamIdentitiesExplorer },
   "credenciais-e-federacao": { title: rootProtectionExplorerTitle, render: rootProtectionExplorer },
   "governanca-e-conformidade": { title: organizationExplorerTitle, render: organizationExplorer },
   "cobranca-e-custos": { title: billingExplorerTitle, render: billingExplorer },
-};
+});
 
 function breadcrumbs(certification, title) {
   return libraryBreadcrumbs(certification, [["Fundamentos", foundationPath(certification)], [title]]);
@@ -362,6 +365,7 @@ const clearOnChange = new Set(["classes-do-s3", "integracao-e-eventos", "identid
 
 export function checkDecision(button) {
   const [topicId, itemId] = button.dataset.awsDecisionCheck.split("/");
+  if (!itemId) return checkLabDecision(button);
   const practice = decisionScenarios[topicId];
   const item = practice?.items.find((entry) => entry.id === itemId);
   const container = button.closest(".aws-decision");
@@ -435,10 +439,12 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
     ["foundation-services", "Serviços relacionados"], ["foundation-sources", "Referências oficiais"],
   ];
   if (topic.visual) index.splice(1, 0, ["foundation-visual", "Veja o exemplo"]);
-  const explorer = foundationExplorers[topic.id];
+  const explorer = foundationExplorers(hintsVisible)[topic.id];
   if (explorer) index.splice(topic.visual ? 2 : 1, 0, ["foundation-explore", explorer.title]);
   const practice = Object.hasOwn(decisionScenarios, topic.id);
-  const before = (topic.visual ? 2 : 1) + (explorer ? 1 : 0);
+  const showScp = topic.id === "governanca-e-conformidade";
+  let before = (topic.visual ? 2 : 1) + (explorer ? 1 : 0);
+  if (showScp) index.splice(before++, 0, ["foundation-scp", scpCeilingTitle]);
   if (practice) index.splice(before, 0, ["foundation-practice", decisionScenarios[topic.id].title]);
   if (hasInteractiveAnimations(ref)) index.splice(before + (practice ? 1 : 0), 0, ["interactive", "Explore como funciona"]);
   // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
@@ -467,6 +473,7 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic) + networkAddressing(topic.id)) : ""}
       ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
+      ${showScp ? section("foundation-scp", scpCeilingTitle, scpCeilingExplorer({ rootTermIntroduced: true })) : ""}
       ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic, hintsVisible)) : ""}
       ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}
@@ -488,7 +495,7 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
 }
 
 // hintsVisible: falso durante um exame ativo ou enquanto o histórico de tentativas carrega (app.js). Só as pistas da
-// #237 dependem dele; o resto da página não muda.
+// #237 e a verificação das práticas guiadas e do laboratório #327 dependem dele.
 export function fundamentalsPage(certification, foundation, filters, comparator, startPathReading, hintsVisible = true) {
   if (!foundation) return catalog(certification, filters);
   const topic = getFundamental(foundation);

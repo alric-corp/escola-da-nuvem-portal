@@ -442,15 +442,18 @@ test("#237: verificar mostra o retorno com a fonte oficial, e trocar a opção o
   assert.equal(storage.listeners.length, 1);
 });
 
-test("#237/#309: só as práticas guiadas de mensagens e de criptografia dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
+// A guarda do laboratório #327 tem testes próprios. Todo o restante da ficha, inclusive a V1, deve continuar idêntico.
+const outsideLab = (html) => !html.includes("data-wa-case") ? html : html.replace(/<section [^>]*aria-labelledby="aws-library-foundation-explore"[^>]*>[\s\S]*?<\/section>/, "");
+
+test("#237/#309: fora do laboratório, só as práticas guiadas de mensagens e de criptografia dependem do valor da guarda", () => {
   for (const { id } of fundamentals) {
     const page = fundamentalsPage(certification, id, noFilters);
     const library = (value) => awsLibraryPage({ certification, foundation: id, study: fundamentalsModule, challengeHintsVisible: value });
     if (hintedIds.includes(id)) continue;
     assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, true), page, id);
-    assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, false), page, id);
-    assert.equal(library(false), library(true), id);
-    assert.doesNotMatch(page, /data-challenge-hints/, id);
+    assert.equal(outsideLab(fundamentalsPage(certification, id, noFilters, undefined, undefined, false)), outsideLab(page), id);
+    assert.equal(outsideLab(library(false)), outsideLab(library(true)), id);
+    assert.doesNotMatch(outsideLab(page), /data-challenge-hints/, id);
   }
   for (const page of ["", "fundamento-inexistente"].map((id) => fundamentalsPage(certification, id, noFilters, undefined, undefined, false)))
     assert.doesNotMatch(page, /data-challenge-hints/);
@@ -562,7 +565,7 @@ test("#309: com a verificação oculta pela guarda, o botão não responde; as p
   // S3, 7 Rs e Well-Architected: botão e retorno direto no cenário, sem bloco da guarda, como antes.
   for (const topicId of [storageId, "estrategias-de-migracao", "well-architected"]) {
     const page = fundamentalsPage(certification, topicId, noFilters, undefined, undefined, false);
-    assert.doesNotMatch(page, /<div data-challenge-hints/, topicId);
+    assert.doesNotMatch(outsideLab(page), /<div data-challenge-hints/, topicId);
     assert.match(page, /<\/fieldset>\n {6}<button type="button" class="button secondary" data-aws-decision-check=/, topicId);
   }
 });
@@ -572,7 +575,7 @@ test("#309: com a verificação oculta pela guarda, o botão não responde; as p
 const appSource = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
 const renderGuard = new Function("route", "challengeGuidanceVisible",
   `return (${appSource.match(/^\s*challengeHintsVisible: (.+),$/m)[1]});`);
-const guidanceSource = appSource.match(/^function challengeGuidanceVisible\(certification\) \{\n[\s\S]*?\n\}$/m)[0];
+const guidanceSource = appSource.match(/^function challengeGuidanceVisible\(certification, foundation\) \{\n[\s\S]*?\n\}$/m)[0];
 const guidance = ({ userId, loaded, models }) => new Function("state", "learningSession", "practiceHandlers", "hasActiveChallengeExam",
   `${guidanceSource}\nreturn challengeGuidanceVisible;`)(
   { me: { userId } },
@@ -611,9 +614,9 @@ test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na pr
   // A guarda por sincronização continua: refreshChallengeLinks procura as pistas na página e aplica a mesma regra.
   const refresh = appSource.match(/^function refreshChallengeLinks\([\s\S]*?\n\}$/m)[0];
   assert.match(refresh, /document\.querySelectorAll\("\.aws-library-page \[data-challenge-hints\]"\)/);
-  assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification\)\)/);
+  assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification, route\.foundation\)\)/);
   // #309: o foco recolhido numa prática guiada vai para a opção marcada do cenário (ou a primeira), à vista.
-  assert.match(refresh, /node\.closest\("\.aws-decision"\) \|\| node\.nextElementSibling\?\.closest\("\.aws-decisions"\)/);
+  assert.match(refresh, /node\.closest\("\.aws-decision, \[data-wa-case\]"\) \|\| node\.nextElementSibling\?\.closest\("\.aws-decisions"\)/);
   assert.match(refresh, /const target = validate \|\| choice \|\| \$\("\.aws-library-page h1"\);/);
   assert.match(refresh, /if \(validate \|\| choice\) target\.scrollIntoView\(\{ block: "center", inline: "nearest" \}\);/);
 });

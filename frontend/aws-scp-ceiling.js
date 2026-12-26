@@ -1,18 +1,16 @@
-// Teto da SCP: visualização estática de IAM Policy × SCP (#277, entregas E1 a E4). Sem estado, sem reinício e sem
-// JavaScript de interação: o aluno lê. O resultado de cada combinação vem escrito nos dados (data/aws-library/visual/scp-ceiling.js),
-// que também traz a tabela de rótulos compartilhada e a resolução do teto no caminho. Sem simulador (E5) e sem a vista da
-// hierarquia (E6): ambas dependem de decisões e da árvore da #276 e ficam fora desta parte.
+// Teto da SCP (#277, E1 a E4). Os exemplos fixos usam a organização fictícia do #276.
 import { comparisonTable, officialLink } from "./pages/aws-library.js";
+import { organizationTree, pathTo } from "./data/aws-library/visual/organization-tree.js";
 import {
   scpCore, scpIntersection, scpMatrix, scpModel, scpOutcomeLabel, scpOutcomeLabels, scpReviewedAt, scpScenario, scpScenarios, scpScope,
   scpScopeCases, scpSourceRefs, scpSources, scpTruthTable,
 } from "./data/aws-library/visual/scp-ceiling.js";
 import { e } from "./ui.js";
 
-export const scpCeilingTitle = "IAM Policy × SCP: o teto da SCP";
+export const scpCeilingTitle = "Política do IAM e o teto da SCP";
 
 // Termos em inglês recebem `lang`, para o leitor de tela trocar a pronúncia.
-const englishTerms = /\b(?:Service Control Policy|service-linked roles?|root user|permissions boundary|Resource Control Policies|FullAWSAccess|Allow|Deny)\b/g;
+const englishTerms = /\b(?:Service Control Polic(?:y|ies)|Identity and Access Management|service-linked roles?|root user|permissions boundary|Resource Control Policies|Enterprise Support|FullAWSAccess|Allow|Deny|bucket|roles?)\b/gi;
 const prose = (text) => e(text).replace(englishTerms, (term) => `<span lang="en">${term}</span>`);
 
 const sourceById = Object.fromEntries(scpSources.map((source) => [source.id, source]));
@@ -21,6 +19,7 @@ const sourceLine = (key) => `<p class="aws-scp-sources">Fontes oficiais: ${scpSo
 
 const outcomeByTruthId = Object.fromEntries(scpTruthTable.map((row) => [row.id, row]));
 const outcomeLabel = (row) => scpOutcomeLabel(row.expected);
+const labels = new Map(organizationTree.nodes.map(({ id, label }) => [id, label]));
 
 const heading = (id, text) => `<h3 id="${id}">${e(text)}</h3>`;
 
@@ -33,48 +32,52 @@ function core() {
 }
 
 function scenario() {
+  const path = pathTo(scpScenario.accountId).map((id) => labels.get(id)).join(" › ");
   return `<section class="aws-scp-scenario" aria-labelledby="aws-scp-scenario-title">
     ${heading("aws-scp-scenario-title", scpScenario.title)}
+    <p>${prose(scpScenario.organization)}</p>
+    <dl class="aws-scp-terms">${scpScenario.terms.map(({ term, definition }) =>
+      `<div><dt>${prose(term)}</dt><dd>${prose(definition)}</dd></div>`).join("")}</dl>
+    <p class="aws-scp-path"><strong>Caminho da conta:</strong> ${e(path)}</p>
     <ul class="aws-scp-scenario-list">
-      <li>${prose(scpScenario.organization)}</li>
       <li>${prose(scpScenario.principal)}</li>
       <li>${prose(scpScenario.ceiling)}</li>
       <li>${prose(scpScenario.premise)}</li>
     </ul>
-    <div class="aws-scp-model">
-      <p>${prose(scpModel.intro)}</p>
-      <ul>${scpModel.outOfModel.map((item) => `<li>${prose(item)}</li>`).join("")}</ul>
-      <p class="aws-scp-checked">Fatos conferidos na documentação oficial em ${e(scpReviewedAt.split("-").reverse().join("/"))}.</p>
-    </div>
+    <p>${prose(scpModel.intro)}</p>
   </section>`;
 }
 
 // Interseção de dois conjuntos. É decorativa: a tabela e a lista de regiões dizem tudo em texto.
 function intersection() {
   return `<figure class="aws-scp-intersection">
-    <svg class="aws-scp-venn" viewBox="0 0 280 130" width="280" height="130" aria-hidden="true" focusable="false">
-      <circle cx="105" cy="65" r="55" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="2"></circle>
-      <circle cx="175" cy="65" r="55" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"></circle>
-      <text x="70" y="62" text-anchor="middle" font-size="11" fill="currentColor">IAM concede</text>
-      <text x="210" y="62" text-anchor="middle" font-size="11" fill="currentColor">Teto da SCP</text>
-      <text x="140" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Permitido</text>
+    <svg class="aws-scp-venn" viewBox="0 0 280 144" aria-hidden="true" focusable="false">
+      <circle cx="99" cy="68" r="58" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="2"></circle>
+      <circle cx="180" cy="68" r="58" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"></circle>
+      <g fill="currentColor" text-anchor="middle" dominant-baseline="central">
+        <text x="139.5" y="68">1</text>
+        <text x="195" y="68">2</text>
+        <text x="84" y="68">3</text>
+        <text x="248" y="116">4</text>
+      </g>
     </svg>
     <figcaption>
       <p><strong>${e(scpIntersection.title)}.</strong> ${prose(scpIntersection.text)}</p>
-      <ul class="aws-scp-regions">${scpIntersection.regions.map((region) =>
-        `<li data-region="${e(region.id)}"><strong>${e(region.result)}.</strong> ${prose(region.name)}.</li>`).join("")}</ul>
+      <p>O círculo contínuo representa o que o IAM concede. O tracejado representa o teto da SCP.</p>
+      <ol class="aws-scp-regions">${scpIntersection.regions.map((region) =>
+        `<li data-region="${e(region.id)}"><strong>${e(region.result)}.</strong> ${prose(region.name)}.</li>`).join("")}</ol>
     </figcaption>
   </figure>`;
 }
 
 function matrix() {
   const rows = scpMatrix.rows.map(({ label, cells }) => [label, ...cells.map((cell) =>
-    `${scpOutcomeLabels[cell.reason].label}. ${cell.text}`)]);
+    `${cell.result ?? scpOutcomeLabels[cell.reason].label}. ${cell.text}`)]);
   return `<section class="aws-scp-matrix" aria-labelledby="aws-scp-matrix-title">
-    ${heading("aws-scp-matrix-title", "Matriz de três estados")}
+    ${heading("aws-scp-matrix-title", "Matriz de concessão e teto")}
     <p>Duas perguntas decidem o resultado: a política baseada em identidade concede a ação? E a ação está dentro do teto da SCP?</p>
     ${intersection()}
-    ${comparisonTable({ caption: scpMatrix.caption, headers: [scpMatrix.rowHeader, ...scpMatrix.columns], rows })}
+    ${comparisonTable({ caption: scpMatrix.caption, headers: [scpMatrix.rowHeader, ...scpMatrix.columns], rows, renderText: prose })}
     ${sourceLine("matrix")}
   </section>`;
 }
@@ -85,7 +88,7 @@ function card(item) {
     <h4 id="${item.id}-title">${e(item.title)}</h4>
     <dl>
       <div><dt>Situação</dt><dd>${prose(item.situation)}</dd></div>
-      <div><dt>Resultado</dt><dd><strong>${e(outcomeLabel(row))}</strong></dd></div>
+      <div><dt>Resultado</dt><dd><strong>${prose(outcomeLabel(row))}</strong></dd></div>
       <div><dt>Motivo</dt><dd>${prose(item.reason)}</dd></div>
     </dl>
     ${sourceLine(item.id)}
@@ -108,23 +111,31 @@ function explanation() {
       <li>${prose(scpCore.inside)}</li>
       <li>${prose(scpCore.outside)}</li>
     </ul>
-    ${comparisonTable({
-      caption: "O resultado de cada combinação, com o motivo",
-      headers: ["Combinação", "Concessão", "Teto da SCP", "Resultado e motivo"],
-      rows,
-    })}
-    ${sourceLine("matrix")}
+    <details class="aws-library-deepen aws-scp-combinations">
+      <summary>Compare as seis combinações</summary>
+      ${comparisonTable({
+        caption: "O resultado de cada combinação, com o motivo",
+        headers: ["Combinação", "Concessão", "Teto da SCP", "Resultado e motivo"],
+        rows, renderText: prose,
+      })}
+      ${sourceLine("matrix")}
+    </details>
   </section>`;
 }
 
 function scope() {
-  const rows = scpScopeCases.map((item) => [item.id, item.who, item.situation, item.result, item.text]);
+  const rows = scpScopeCases.map(({ who, situation, result, text }) => [who, situation, result, text]);
   return `<details class="aws-library-deepen aws-scp-scope">
     <summary>${e(scpScope.summary)}</summary>
     <ul>${scpScope.rules.map((rule) => `<li>${prose(rule)}</li>`).join("")}</ul>
-    <p>${prose(scpScope.member)}</p>
-    ${comparisonTable({ caption: scpScope.table.caption, headers: ["Caso", ...scpScope.table.headers], rows })}
+    <p>Ficam fora do modelo:</p>
+    <ul>${scpModel.outOfModel.map((item) => `<li>${prose(item)}</li>`).join("")}</ul>
+    ${comparisonTable({
+      caption: scpScope.table.caption, headers: scpScope.table.headers, rows, renderText: prose,
+      rowNotes: scpScopeCases.map(({ id }) => sourceLine(id)),
+    })}
     ${sourceLine("scope")}
+    <p class="aws-scp-checked">Fatos conferidos na documentação oficial em <time datetime="${e(scpReviewedAt)}">${e(scpReviewedAt.split("-").reverse().join("/"))}</time>.</p>
   </details>`;
 }
 
