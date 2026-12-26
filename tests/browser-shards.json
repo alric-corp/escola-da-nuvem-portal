@@ -63,10 +63,12 @@
     "tests/aws-challenges-browser.mjs": 392.6,
     "tests/aws-challenges-palette-browser.mjs": 30.0,
     "tests/aws-challenges-names-browser.mjs": 30.0,
+    "tests/aws-organization-explorer-browser.mjs": 30.0,
     "tests/aws-visual-browser.mjs": 111.4,
     "tests/aws-visual-v4-browser.mjs": 142.3,
     "tests/aws-animations-browser.mjs": 107.4,
     "tests/aws-animations-predict-browser.mjs": 12.0,
+    "tests/aws-iam-explorer-browser.mjs": 20.0,
     "tests/recovery-journey-browser.mjs": 11.3,
     "tests/recovery-prescription-browser.mjs": 21.6,
     "tests/aws-comparisons-practice-browser.mjs": 36.1,
@@ -77,7 +79,8 @@
     "tests/journey-next-action-browser.mjs": 5.0,
     "tests/practice-domain-report-browser.mjs": 12.0,
     "tests/onboarding-sem-turma-browser.mjs": 20.0,
-    "tests/mobile-legibility-browser.mjs": 28.4
+    "tests/mobile-legibility-browser.mjs": 28.4,
+    "tests/interaction-press-render-browser.mjs": 12.0
   },
   "shards": [
     [
@@ -115,6 +118,7 @@
       "tests/aws-animations-predict-browser.mjs",
       "tests/aws-challenges-palette-browser.mjs",
       "tests/aws-flashcards-browser.mjs",
+      "tests/aws-iam-explorer-browser.mjs",
       "tests/canvas-links-browser.mjs",
       "tests/canvas-submissions-browser.mjs",
       "tests/cert-guide-browser.mjs",
@@ -142,6 +146,7 @@
       "tests/appearance-browser.mjs",
       "tests/aws-challenges-names-browser.mjs",
       "tests/aws-comparisons-browser.mjs",
+      "tests/aws-organization-explorer-browser.mjs",
       "tests/aws-visual-browser.mjs",
       "tests/aws-visual-v4-browser.mjs",
       "tests/c1-reliability-browser.mjs",
@@ -161,7 +166,8 @@
       "tests/study-journey-storage-browser.mjs",
       "tests/teacher-import-browser.mjs",
       "tests/teacher-publications-browser.mjs",
-      "tests/aws-comparisons-table-browser.mjs"
+      "tests/aws-comparisons-table-browser.mjs",
+      "tests/interaction-press-render-browser.mjs"
     ]
   ]
 }
