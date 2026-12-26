@@ -191,6 +191,54 @@ test("O2 · alternativa estática mantém as duas previsões por toque em 320 px
   }
 });
 
+// O Orca com Firefox só diz se a previsão estava certa quando o botão ainda existe ao processar a troca de foco.
+// Retirar o botão na mesma tarefa, antes ou depois de focar o título, cala o acerto. Por isso a pergunta sai em seguida.
+test("H3 (#186): o foco passa direto de Testar previsão ao resultado, no acerto e no erro, nos dois modos", async (t) => {
+  const page = await openPage(t);
+  for (const [model] of cases) {
+    for (const mode of ["interativo", "estático"]) {
+      const wb = await openDemo(page, model);
+      if (mode === "estático") await wb.locator('[data-anim-cmd="toggle-static"]').press("Enter");
+      const area = wb.locator("[data-anim-prediction]");
+      await area.evaluate((node) => {
+        window.focusTrail = [];
+        node.addEventListener("focusin", ({ target, relatedTarget: from }) => {
+          const entry = { to: target.textContent.trim(), from: from?.textContent.trim() ?? null };
+          window.focusTrail.push(entry);
+          // Os temporizadores vencem em ordem: 50 ms depois do foco, o botão ainda precisa existir para o leitor de tela.
+          setTimeout(() => { entry.alive = Boolean(from?.isConnected && from.checkVisibility({ visibilityProperty: true })); }, 50);
+        });
+      });
+      for (const [round, hit] of [[model.prediction, true], [model.prediction.variation, false]]) {
+        const where = `${model.id}, ${mode}, ${hit ? "acerto" : "erro"}`;
+        if (round !== model.prediction) await wb.locator("[data-prediction-vary]").press("Enter");
+        const index = hit ? round.correct : (round.correct + 1) % round.options.length;
+        await area.getByRole("radio", { name: round.options[index], exact: true }).check();
+        const run = wb.locator("[data-prediction-test]");
+        await run.focus();
+        await page.evaluate(() => { window.focusTrail.length = 0; });
+        await page.keyboard.press("Enter");
+        const title = hit ? "Você previu o resultado" : "O resultado foi diferente";
+        await page.waitForFunction(() => "alive" in (window.focusTrail[0] ?? {}));
+        assert.deepEqual(await page.evaluate(() => window.focusTrail), [{ to: title, from: "Testar previsão", alive: true }], where);
+        // A pergunta já saiu da tela e logo sai do documento, sem mexer no foco.
+        await wb.locator("[data-anim-prediction] fieldset").waitFor({ state: "detached" });
+        assert.deepEqual(await wb.evaluate((node) => ({
+          focused: document.activeElement === node.querySelector("[data-prediction-result] h4"),
+          blocks: node.querySelector("[data-anim-prediction]").childElementCount,
+        })), { focused: true, blocks: 1 }, where);
+        // O resultado do cenário continua na região viva, sem repetir o acerto.
+        const live = await wb.locator("[data-anim-live]").textContent();
+        assert.ok(live && !live.includes(title), where);
+        // A próxima ação está a um Tab.
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-prediction-observe")), true, where);
+      }
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
 test("O2 · pular mantém os controles livres e reiniciar permite outra previsão sem vazamento entre sequências", async (t) => {
   const page = await openPage(t);
   const wb = await openDemo(page, dns);

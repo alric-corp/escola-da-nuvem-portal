@@ -421,8 +421,8 @@ const resultRoute = "?" + new URLSearchParams({ simulados: practiceExamPath(exam
 const noApprovalClaim = /aprovad|reprovad|probabilidade|chance de passar|você passaria|nota oficial|\b(?:700|1000)\b/i;
 
 // Simulado completo com a fração de acertos de cada domínio, na ordem do banco; o restante fica com resposta errada.
-function scoredModel(share) {
-  const model = freshPractice(exam.id), now = Date.now() - 60_000, seen = new Map();
+function scoredModel(share, now = Date.now() - 60_000) {
+  const model = freshPractice(exam.id), seen = new Map();
   startPractice(model, { mode: "exam", questionIds: exam.questions.map(({ id }) => id), shuffle: false, timeLimitMinutes: exam.minutes }, now);
   for (const question of exam.questions) {
     const index = seen.get(question.domain) ?? 0, total = idsOf(question.domain).length;
@@ -434,11 +434,17 @@ function scoredModel(share) {
 }
 
 // Release estática sem sincronização. `account.email` é a conta que /api/me devolve e pode mudar entre recargas.
-async function openAccount(email, entries = []) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "pt-BR" });
+async function openAccount(email, entries = [], { width = 1440, height = 900, text = 1, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", hasTouch, isMobile: hasTouch });
   const page = await context.newPage(), errors = [], account = { email };
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript((records) => {
+  if (text !== 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * text, fixed: 13 * text } });
+  }
+  await context.addInitScript((records) => {
+    if (localStorage.getItem("avanca.session")) return;
     localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "test-only", expires: Date.now() + 86400000 }));
     for (const [key, value] of records) localStorage.setItem(key, JSON.stringify(value));
   }, entries);
@@ -697,4 +703,351 @@ test("a Jornada leva ao resultado concluído e abre o relatório da própria ten
     assert.deepEqual(await domainStates(report), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
+});
+
+const r08JourneyRoute = "?jornada=clf-c02";
+const r08Day = 86_400_000;
+const r08Heading = (page) => page.getByRole("heading", { name: "Minha jornada de estudos" });
+const r08Evidence = (page) => page.locator("#study-journey-evidence");
+const r08History = (page) => page.locator("#study-journey-attempt-history");
+const r08Period = (page) => r08Evidence(page).getByLabel("Período", { exact: true });
+const r08Attempt = (page, { id }) => r08History(page).locator(`[data-practice-result="${id}"]`);
+const r08Back = (page) => page.getByRole("button", { name: "Voltar à Jornada", exact: true });
+const r08BackToExam = (page) => page.getByRole("button", { name: "Voltar ao simulado", exact: true });
+
+function r08Model() {
+  const now = Date.now();
+  const model = scoredModel({ 1: 0, 2: 1, 3: 0, 4: 1 }, now - 2 * r08Day);
+  const older = scoredModel({ 1: 1, 2: 0, 3: 1, 4: 0 }, now - 10 * r08Day).history[0];
+  model.history.push(older);
+  return model;
+}
+
+async function r08OpenList(page, period) {
+  const evidence = r08Evidence(page), history = r08History(page);
+  await evidence.waitFor();
+  if (!await evidence.evaluate((node) => node.open)) await evidence.locator(":scope > summary").click();
+  await r08Period(page).selectOption(period);
+  if (!await history.evaluate((node) => node.open)) await history.locator(":scope > summary").click();
+  if (period !== "0") await evidence.locator('[data-study-domain-trends]:not([data-study-domain-trends="loading"])').waitFor();
+}
+
+async function r08Position(link) {
+  return link.evaluate((node) => {
+    window.scrollBy(0, node.getBoundingClientRect().top - Math.round(innerHeight * 0.47));
+    return { y: window.scrollY, top: node.getBoundingClientRect().top };
+  });
+}
+
+async function r08Report(page, attempt) {
+  const report = page.locator(".practice-domain-report");
+  await report.locator(".practice-domain-report-item").first().waitFor();
+  assert.match(await report.locator(".practice-domain-report-overall").innerText(),
+    new RegExp(`Aproveitamento geral: ${practiceResult(attempt).percent}%`));
+  assert.equal(new URL(page.url()).search, resultRoute);
+}
+
+async function r08EvidenceImage(page, name) {
+  const directory = process.env.PRACTICE_JOURNEY_EVIDENCE;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: path.join(directory, name + ".png"), animations: "disabled" });
+}
+
+async function r08PersistentAttemptEntries(page, attempt) {
+  return page.evaluate((id) => [localStorage, sessionStorage].map((storage) =>
+    Object.entries(storage).filter(([key, value]) => key.includes(id) || value.includes(id))), attempt.id);
+}
+
+async function r08WaitForPosition(page, link, { top }) {
+  const id = await link.getAttribute("data-practice-result");
+  await page.waitForFunction(({ id, top }) => {
+    const focused = document.activeElement;
+    return focused?.dataset.practiceResult === id && Math.abs(focused.getBoundingClientRect().top - top) <= 8;
+  }, { id, top }, { timeout: 4000 });
+}
+
+async function r08Restored(page, period, link, position) {
+  await r08Heading(page).waitFor();
+  assert.equal(await r08Period(page).inputValue(), period, "restaura o período");
+  assert.equal(await r08Evidence(page).evaluate((node) => node.open), true, "mantém Histórico e análise por domínio aberto");
+  assert.equal(await r08History(page).evaluate((node) => node.open), true, "mantém a lista de tentativas aberta");
+  await r08WaitForPosition(page, link, position);
+  const restored = await link.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const center = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return { focused: document.activeElement === node, visible: node.contains(center), y: scrollY, top: rect.top };
+  });
+  assert.equal(restored.focused, true, "o foco volta ao Ver resultado de origem");
+  assert.equal(restored.visible, true, "o foco continua visível na área rolada");
+  assert.ok(Math.abs(restored.y - position.y) <= 8, `posição da página: ${position.y} → ${restored.y}`);
+  assert.ok(Math.abs(restored.top - position.top) <= 8, `posição do link: ${position.top} → ${restored.top}`);
+}
+
+async function r08TabTo(page, target) {
+  for (let step = 0; step < 30; step++) {
+    if (await target.evaluate((node) => document.activeElement === node)) return;
+    await page.keyboard.press("Tab");
+  }
+  assert.fail("o controle precisa estar alcançável com Tab");
+}
+
+async function r08Start(page) {
+  await page.goto(origin + prefix + r08JourneyRoute);
+  await r08Heading(page).waitFor();
+  await page.waitForLoadState("networkidle");
+}
+
+async function r08DisableNavigation(page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "navigation", { value: undefined, configurable: true });
+  });
+}
+
+async function r08Unrestored(page, link) {
+  await r08Heading(page).waitFor();
+  assert.equal(await r08Evidence(page).evaluate((node) => node.open), false, "não reabre a análise sem origem válida");
+  assert.equal(await page.locator("#study-journey-attempt-history[open]").count(), 0);
+  assert.equal(await link.evaluateAll((nodes) => nodes.some((node) => document.activeElement === node)), false);
+}
+
+test("#241 R08-2 Voltar do navegador restaura a origem nos quatro períodos", async () => {
+  const student = "r08-jornada-navegador@example.test", model = r08Model();
+  const c = await openAccount(student, [[practiceKey(student, exam.id), model]]), { page } = c;
+  try {
+    await r08Start(page);
+    for (const [period, index, count] of [["30", 1, 2], ["7", 0, 1], ["90", 1, 2], ["0", 0, 2]]) {
+      await r08OpenList(page, period);
+      assert.equal(await r08History(page).getByRole("link", { name: /^Ver resultado/ }).count(), count);
+      const attempt = model.history[index], link = r08Attempt(page, attempt);
+      const position = await r08Position(link);
+      assert.ok(position.y > 0, "a tentativa de origem fica abaixo do topo da página");
+      const before = await r08PersistentAttemptEntries(page, attempt);
+      if (period === "30") await r08EvidenceImage(page, "01-jornada-origem-30-dias");
+      await link.click();
+      await r08Report(page, attempt);
+      assert.deepEqual(await r08PersistentAttemptEntries(page, attempt), before);
+      if (period === "30") await r08EvidenceImage(page, "02-relatorio-tentativa-antiga");
+      await page.goBack();
+      await r08Heading(page).waitFor();
+      try {
+        await r08Restored(page, period, link, position);
+      } finally {
+        if (period === "30") await r08EvidenceImage(page, "03-jornada-apos-voltar-navegador");
+      }
+      if (period === "30") {
+        await page.goForward();
+        await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).first().waitFor();
+        assert.equal(new URL(page.url()).search, resultRoute);
+        assert.equal(await page.locator(".practice-domain-report").count(), 0);
+        assert.equal(await r08Back(page).count(), 0);
+        await page.goBack();
+        await r08Unrestored(page, link);
+      }
+    }
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("#241 R08-2 um salto no histórico ignora outra entrada da Jornada com a mesma URL", async () => {
+  const student = "r08-jornada-salto@example.test", model = r08Model();
+  const [recent, older] = model.history;
+  for (const navigationAvailable of [true, false]) {
+    const c = await openAccount(student, [[practiceKey(student, exam.id), model]]), { page } = c;
+    try {
+      if (!navigationAvailable) await r08DisableNavigation(page);
+      await r08Start(page);
+      assert.equal(await page.evaluate(() => Boolean(window.navigation)), navigationAvailable);
+      const journeyUrl = page.url();
+      await r08OpenList(page, "30");
+      await r08Attempt(page, older).click();
+      await r08Report(page, older);
+
+      await page.getByRole("navigation", { name: "Menu principal" })
+        .getByRole("button", { name: "Minha jornada de estudos", exact: true }).click();
+      await r08Heading(page).waitFor();
+      assert.equal(page.url(), journeyUrl);
+      await r08OpenList(page, "7");
+      const link = r08Attempt(page, recent);
+      await link.click();
+      await r08Report(page, recent);
+
+      await Promise.all([
+        page.waitForURL(journeyUrl),
+        page.evaluate(() => history.go(-3)),
+      ]);
+      await r08Unrestored(page, link);
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
+});
+
+test("#241 R08-2 Voltar à Jornada funciona por toque e teclado com texto a 200%", async () => {
+  const student = "r08-jornada-celular@example.test", model = r08Model();
+  for (const [width, height, hasTouch, period, index] of [[320, 640, true, "90", 1], [390, 844, false, "7", 0]]) {
+    const c = await openAccount(student, [[practiceKey(student, exam.id), model]], { width, height, text: 2, hasTouch });
+    const { page } = c, attempt = model.history[index], link = r08Attempt(page, attempt);
+    try {
+      if (!hasTouch) await r08DisableNavigation(page);
+      await r08Start(page);
+      assert.equal(await page.locator("html").evaluate((html) => getComputedStyle(html).fontSize), "32px");
+      await r08OpenList(page, period);
+      if (!hasTouch) {
+        await r08History(page).locator(":scope > summary").focus();
+        await r08TabTo(page, link);
+      }
+      const position = await r08Position(link);
+      assert.ok(position.y > 0);
+      if (hasTouch) await link.tap();
+      else await page.keyboard.press("Enter");
+      await r08Report(page, attempt);
+      const back = r08Back(page);
+      assert.equal(await back.count(), 1, "exibe Voltar à Jornada para o resultado aberto pela lista");
+      assert.equal(await r08BackToExam(page).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await r08EvidenceImage(page, `04-relatorio-botao-${width}px-200`);
+      if (hasTouch) await back.tap();
+      else {
+        await r08TabTo(page, back);
+        await page.keyboard.press("Enter");
+      }
+      await r08Restored(page, period, link, position);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (!hasTouch) assert.equal(await link.evaluate((node) => node.matches(":focus-visible")), true, "o teclado recebe foco visível");
+      await r08EvidenceImage(page, `05-jornada-restaurada-${width}px-200`);
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
+});
+
+test("#241 R08-2 restaura a origem no histórico sincronizado", async (t) => {
+  const fixture = await learningFixture(t), subject = "r08-jornada-sincronizada";
+  const model = r08Model(), attempt = model.history[1];
+  for (const completed of model.history) {
+    const response = await fixture.api(subject, null, { kind: "attempt", id: completed.id, operationId: randomUUID(),
+      expectedVersion: 0, action: "import", data: importPracticeData(completed) });
+    assert.equal(response.status, 200);
+  }
+  const { page } = await fixture.open(subject, r08JourneyRoute);
+  await page.locator("#learning-sync-status").getByRole("status").filter({ hasText: /^Sincronizado$/ }).waitFor();
+  await page.waitForLoadState("networkidle");
+  await r08OpenList(page, "30");
+  const link = r08Attempt(page, attempt), position = await r08Position(link);
+  await link.click();
+  await r08Report(page, attempt);
+  // A remontagem da Jornada consulta a trilha de novo. O resultado deve ficar na mesma posição
+  // quando a resposta chega depois do primeiro restauro e a fila acima dele muda de tamanho.
+  const recovery = page.getByText("Verificando sua trilha de recuperação…", { exact: true });
+  const gate = Promise.withResolvers();
+  await page.route((url) => url.pathname === "/learning/clf-c02/progress" && url.searchParams.get("kind") === "prescription",
+    async (route) => { await gate.promise; await route.continue(); }, { times: 1 });
+  try {
+    await r08Back(page).click();
+    await recovery.waitFor();
+    await r08WaitForPosition(page, link, position);
+    gate.resolve();
+    await recovery.waitFor({ state: "detached" });
+    await r08Restored(page, "30", link, position);
+  } finally {
+    gate.resolve();
+  }
+});
+
+test("#241 R08-2 a recarga e o acesso direto mantêm o fluxo do simulado", async () => {
+  const student = "r08-jornada-recarrega@example.test", model = r08Model();
+  const c = await openAccount(student, [[practiceKey(student, exam.id), model]]), { page } = c;
+  const [attempt] = model.history, link = r08Attempt(page, attempt);
+  try {
+    await r08Start(page);
+    await r08OpenList(page, "30");
+    await link.click();
+    await r08Report(page, attempt);
+    assert.equal(await r08Back(page).count(), 1);
+
+    await page.reload();
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    assert.equal(await page.locator(".practice-domain-report").count(), 0);
+    assert.equal(new URL(page.url()).search, resultRoute);
+    await page.goBack();
+    await r08Unrestored(page, link);
+
+    await page.goto(origin + prefix + resultRoute);
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    assert.equal(await r08Back(page).count(), 0);
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).first().click();
+    await r08Report(page, attempt);
+    assert.equal(await r08Back(page).count(), 0);
+    await r08BackToExam(page).click();
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("#241 R08-2 descarta a origem ao trocar de conta na mesma aba", async () => {
+  const first = "r08-jornada-a@example.test", second = "r08-jornada-b@example.test", model = r08Model();
+  const other = boundaryModel([["3", 8, 8]]);
+  const [attempt] = model.history;
+  const c = await openAccount(first, [[practiceKey(first, exam.id), model], [practiceKey(second, exam.id), other]]);
+  const { page } = c, link = r08Attempt(page, attempt);
+  try {
+    await r08Start(page);
+    await r08OpenList(page, "30");
+    await link.click();
+    await r08Report(page, attempt);
+    assert.equal(await r08Back(page).count(), 1);
+
+    const otherTab = await page.context().newPage();
+    await otherTab.goto(origin + "/config.json");
+    c.account.email = second;
+    await Promise.all([
+      page.waitForEvent("domcontentloaded"),
+      otherTab.evaluate(() => localStorage.setItem("avanca.session",
+        JSON.stringify({ accessToken: "test-only-second-account", expires: Date.now() + 60_000 }))),
+    ]);
+    await otherTab.close();
+    await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+    assert.equal(await r08Back(page).count(), 0);
+    await page.goBack();
+    await r08Unrestored(page, link);
+    await r08Attempt(page, other.history[0]).waitFor({ state: "attached" });
+    assert.equal(await link.count(), 0);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("#241 R08-2 descarta a origem se a tentativa sumiu ou um exame começou em outra aba", async () => {
+  for (const activeExam of [false, true]) {
+    const student = "r08-jornada-atualizada@example.test", model = r08Model(), key = practiceKey(student, exam.id);
+    const [remaining, attempt] = model.history, c = await openAccount(student, [[key, model]]), { page } = c;
+    const link = r08Attempt(page, attempt);
+    try {
+      await r08Start(page);
+      await r08OpenList(page, "30");
+      await link.click();
+      await r08Report(page, attempt);
+      assert.equal(await r08Back(page).count(), 1);
+
+      if (activeExam) assert.ok(startPractice(model, { mode: "exam" }));
+      else model.history = [remaining];
+      const otherTab = await page.context().newPage();
+      await otherTab.goto(origin + "/config.json");
+      await otherTab.evaluate(([storageKey, value]) => localStorage.setItem(storageKey, JSON.stringify(value)), [key, model]);
+      await otherTab.close();
+
+      await page.goBack();
+      await r08Unrestored(page, link);
+      if (activeExam) {
+        await page.getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+        assert.equal(await link.count(), 1, "a tentativa ainda existe, mas o exame impede restaurar seu contexto");
+        await page.getByRole("link", { name: "Retomar simulado", exact: true }).click();
+        await page.getByRole("heading", { name: "Questão 1 de 65", exact: true }).waitFor();
+        assert.equal(await page.locator(".practice-domain-report").count(), 0);
+        assert.equal(await r08Back(page).count(), 0);
+      } else {
+        assert.equal(await link.count(), 0);
+        assert.equal(await r08Attempt(page, remaining).count(), 1, "não redireciona o foco para outra tentativa");
+      }
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  }
 });
