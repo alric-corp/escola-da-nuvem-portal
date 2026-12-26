@@ -573,10 +573,10 @@ export function startModePlan(plan) {
   return action("start");
 }
 
-export function isStudyPracticeStorageKey(key, certification) {
+export function isStudyPracticeStorageKey(key, certification, { recheckLegacy = false } = {}) {
   if (!allowed()) return false;
   return key === null || key === bindingKey(state.me) || practiceExamsFor(certification)
-    .some(({ id }) => (usesLegacyKey(state.me) && key === practiceKey(email(), id)) || key.startsWith(syncPrefix(id)) ||
+    .some(({ id }) => (key === practiceKey(email(), id) && (recheckLegacy || usesLegacyKey(state.me))) || key.startsWith(syncPrefix(id)) ||
       (state.me?.userId && key === protectedKey(state.me.userId, id)));
 }
 

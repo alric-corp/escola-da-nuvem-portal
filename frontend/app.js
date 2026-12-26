@@ -1794,7 +1794,10 @@ window.addEventListener("storage", (event) => {
   sync?.onStorage(event.key);
   practiceHandlers.onStorage(event.key);
   studyJourney.onStorage(event.key);
-  if (state.view === "aws-library" && practiceHandlers.isStudyPracticeStorageKey(event.key, challengeCertification)) refreshChallengeLinks();
+  // No laboratório, o evento é um sinal para reler a conta. Se o vínculo falhar,
+  // a guarda precisa recolher a revisão que já estava aberta.
+  if (state.view === "aws-library" && practiceHandlers.isStudyPracticeStorageKey(event.key, challengeCertification,
+    { recheckLegacy: Boolean($("[data-wa-case]")) })) refreshChallengeLinks();
   if (activeFlashcardRoute() && flashcardModule.module?.isFlashcardStorageKey(event.key) &&
       flashcardModule.module.refreshFlashcardDashboard()) render();
 });

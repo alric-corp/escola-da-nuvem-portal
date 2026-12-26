@@ -331,6 +331,46 @@ test("#327 · exame ativo protege a verificação e mantém a opção focada, in
   await other.close();
 });
 
+test("#327 · falha de vínculo durante o evento de outra aba recolhe a revisão já aberta", async (t) => {
+  const { page, context, lab } = await open(t);
+  const card = cardFor(lab, "A01");
+  const check = button(card, "A01");
+  await assertRemoteLabAvailable(page);
+  const other = await context.newPage();
+  await other.goto(origin + prefix + "?" + new URLSearchParams({ biblioteca: "clf-c02/sns" }));
+  await page.bringToFront();
+  await check.focus();
+  const model = freshPractice();
+  assert.ok(startPractice(model, { mode: "exam", timeLimitMinutes: null }));
+  const key = practiceKey(learner.email, model.bank);
+  await page.evaluate(({ key, binding }) => {
+    const read = Storage.prototype.getItem;
+    window.blockHistory = true;
+    Storage.prototype.getItem = function (name) {
+      if (this === localStorage && name === binding && window.blockHistory) {
+        window.deniedBinding = true;
+        throw new DOMException("Vínculo indisponível", "SecurityError");
+      }
+      return read.call(this, name);
+    };
+    window.addEventListener("storage", (event) => {
+      if (event.key === key) window.examEvent = true;
+    });
+  }, { key, binding: "avanca.practice-owner.v1." + encodeURIComponent(learner.email) });
+  await other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+  await page.waitForFunction(() => window.examEvent && window.deniedBinding);
+  assert.equal(await revised(card).isVisible(), false, "O evento precisa recolher a revisão sem outro clique.");
+  assert.equal(await check.isVisible(), false);
+  assert.ok(await card.locator("input:checked").evaluate((node) => node === document.activeElement));
+  await page.evaluate(() => { window.blockHistory = false; });
+  await check.evaluate((node) => node.click());
+  assert.equal(await revised(card).isVisible(), false);
+  assert.ok(finishPractice(model));
+  await other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+  await check.waitFor();
+  await assertRemoteLabAvailable(page);
+});
+
 test("#327 · só a conclusão do mesmo exame em outra aba supera uma gravação que falhou", async (t) => {
   const [a, b] = practiceExamsFor("clf-c02", "easy");
   const key = practiceKey(learner.email, a.id);
