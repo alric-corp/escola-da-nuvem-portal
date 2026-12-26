@@ -3,10 +3,12 @@ import { sessionSubject } from "../auth.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
+import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
+import { flashcardsForTopics } from "../aws-flashcards.js";
 import { flashStoragePrefix } from "../aws-flashcards-storage.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
-import { isStudyPracticeStorageKey, studyPracticeModels } from "./practice.js";
+import { isStudyPracticeStorageKey, practiceGuidance, studyPracticeModels } from "./practice.js";
 
 const defaults = { mode: "all", type: "all", difficulty: "all", days: 0 };
 // #165: a fonte da trilha é opcional. Se o módulo ou o contrato faltarem, a Jornada abre sem a trilha.
@@ -21,6 +23,7 @@ const panel = { load: async () => {
   return { ...data, ...resources };
 } };
 const analytics = { load: () => import("../learning-analytics.js") };
+const domainTrends = { load: () => import("../study-domain-trends.js") };
 // #191 (O3): mapa editorial por alternativa, carregado à parte. Falha vira "indisponível" na seção; nada é gravado.
 const confusionMap = { load: () => import("../data/clf-confusion-choices.js") };
 function confusionMapFor(certification) {
@@ -45,6 +48,7 @@ const adaptiveFixture = (() => {
   return scenario ? { scenario, sync: query.get("adaptiveSync") || "confirmed", examMs: Number(query.get("adaptiveExamMs")) || undefined } : null;
 })();
 let account;
+let flashcardSummary;
 let render, cachedFlashcards, learningForJourney, refreshLibrary;
 
 export function configure(options) {
@@ -87,6 +91,8 @@ export function reset() {
   recovery?.reset();
   errorNote = null;
   account = null;
+  flashcardSummary = null;
+  restoredOrigin = null;
   disconnectAdaptive();
 }
 
@@ -99,7 +105,8 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics && entry !== confusionMap) {
+    else if (entry === analytics) refreshFlashcardSummary();
+    else if (entry !== confusionMap && entry !== domainTrends) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -122,8 +129,9 @@ function adaptiveSubject() {
   return adaptiveEnabled?.() && !demo && allowed() && subject && sessionSubject() === subject ? subject : null;
 }
 
+// A prova adaptativa recolhe as recomendações, mas mantém a própria conexão de retomada.
 function canMountAdaptive(current) {
-  return current && !current.examActive &&
+  return current && !current.traditionalExamActive &&
     (adaptiveFixture || (adaptiveSubject() === current.owner && current.sync?.hasLoaded("attempt")));
 }
 
@@ -147,21 +155,20 @@ function mountAdaptive() {
     const controller = new AbortController();
     const connection = { account: current, sync: current.sync, controller };
     adaptiveConnection = connection;
-    const stillCurrent = () => adaptiveConnection === connection && account === current && active() &&
-      adaptiveSubject() === current.owner && canMountAdaptive(current) && current.sync === connection.sync &&
-      learningSession(current.owner) === connection.sync;
+    connection.isCurrent = () => adaptiveConnection === connection && account === current && active() &&
+      canMountAdaptive(current) && current.sync === connection.sync && learningSession(current.owner) === connection.sync;
     const selectionInput = async () => {
       const catalog = await adaptive.module.loadPreviewCatalog(controller.signal);
-      if (!stillCurrent()) throw new DOMException("Sessão alterada", "AbortError");
+      if (!connection.isCurrent()) throw new DOMException("Sessão alterada", "AbortError");
       return { model: current.adaptiveModel, catalog };
     };
     const adapter = adaptive.module.createHttpAdapter({
       learning, selectionInput, ownerId: current.owner, subject: current.owner, certificationId,
-      current: stillCurrent, signal: controller.signal, now: options.now,
+      current: connection.isCurrent, signal: controller.signal, now: options.now,
     });
     adaptive.module.registerAdapter(adapter, options);
   }
-  void adaptive.module.mount(slot, options);
+  void adaptive.module.mount(slot, { ...options, isCurrent: adaptiveConnection.isCurrent, onExamChange: refresh });
 }
 
 function readContentProgress(current) {
@@ -203,7 +210,8 @@ function keepAttentionFocus() {
   // QA-N5-01: o resumo de «Outras atividades e progresso» também é substituído pelo render (sincronização de outra sessão).
   attentionFocus = focused?.id && focused.closest(".study-journey-attention")
     ? { id: focused.id, toggle: focused.closest("details")?.querySelector(":scope > summary")?.id }
-    : queueFocusIds.has(focused?.id) ? { id: focused.id, queue: true } : null;
+    : focused?.id && (queueFocusIds.has(focused.id) || focused.closest("[data-adaptive-slot]"))
+      ? { id: focused.id, queue: true } : null;
 }
 
 function restoreAttentionFocus() {
@@ -225,6 +233,92 @@ function restoreAttentionFocus() {
   scrollIntoWindow(next);
 }
 
+function readQuestionAnalytics(ownerId, certification, models, sync) {
+  return analytics.module?.readLearningAnalyticsHistory({
+    ownerId, certificationId: certification, models, sync, localAvailable: Boolean(sync) || localHistoryAvailable(),
+  });
+}
+
+function questionAnalytics(history, filters, exams, learning, now, map) {
+  return history
+    ? analytics.module.buildLearningAnalytics({ history, filters, exams, learning, now, confusionMap: map })
+    : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
+      totals: null, topics: [] };
+}
+
+function flashcardSummaryAnalysis(me, certification, now) {
+  if (!allowed() || state.me !== me || state.view !== "aws-library" || certification !== certificationId ||
+      adaptiveFixture || adaptiveEnabled?.() || (!demo && sessionSubject() !== me.userId)) return null;
+  const sync = demo || !me.userId ? null : learningSession(me.userId);
+  if (sync && (!sync.hasLoaded("attempt") || ["offline", "unavailable"].includes(sync.status()) || sync.issues().access)) return null;
+  const models = studyPracticeModels(certification);
+  if (hasActiveChallengeExam(models, now) || sync?.records("attempt").some(({ data }) =>
+    data.mode === "exam" && data.status === "active" && (!Number.isSafeInteger(data.deadline) || data.deadline > now))) return null;
+  if (!analytics.module && !analytics.error) void load(analytics);
+  const history = readQuestionAnalytics(me.userId || me.email, certification, models, sync);
+  if (history?.status !== "ready") return null;
+  const learning = history.attempts.length ? learningForJourney() : undefined;
+  // #105 defaults to 30 days. The summary is independent of filters selected on the Journey.
+  return questionAnalytics(history, defaults, practiceExamsFor(certification), learning, now);
+}
+
+export function flashcardSummaryRecommendations(me, certification, markup) {
+  const projection = { me, certification, markup, html: "" };
+  flashcardSummary = projection;
+  projection.html = renderFlashcardSummary(projection);
+  return projection.html;
+}
+
+function renderFlashcardSummary({ me, certification, markup }) {
+  const now = learningSession(me.userId)?.now() ?? Date.now();
+  return markup(flashcardSummaryAnalysis(me, certification, now), now);
+}
+
+function refreshFlashcardSummary() {
+  if (!flashcardSummary || state.view !== "aws-library") return;
+  const slot = $("[data-flashcard-summary-recommendations]");
+  if (!slot) {
+    flashcardSummary = null;
+    return;
+  }
+  const html = renderFlashcardSummary(flashcardSummary);
+  if (html === flashcardSummary.html) return;
+  // Uma atualização da contagem não deve interromper a ativação de um link.
+  const count = slot.querySelector("[data-flashcard-summary-count]");
+  if (count && html) {
+    const next = document.createElement("template");
+    next.innerHTML = html;
+    const nextCount = next.content.querySelector("[data-flashcard-summary-count]");
+    if (nextCount) {
+      const text = nextCount.textContent;
+      nextCount.textContent = count.textContent;
+      if (next.innerHTML === slot.innerHTML) {
+        count.textContent = text;
+        flashcardSummary.html = html;
+        return;
+      }
+    }
+  }
+  const activeElement = document.activeElement;
+  const focused = slot.contains(activeElement) && activeElement;
+  const adjacentControl = !focused && html && activeElement?.closest(".flash-session") === slot.parentElement
+    ? activeElement : null;
+  const isVisible = (element) => {
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+    return bounds.top >= 0 && bounds.bottom <= innerHeight && element.contains(hit);
+  };
+  const keepVisible = adjacentControl && isVisible(adjacentControl);
+  flashcardSummary.html = html;
+  slot.innerHTML = html;
+  if (focused) {
+    const replacement = [...slot.querySelectorAll("a")].find((link) => link.href === focused.href);
+    (replacement || $("#flashcard-session-summary"))?.focus();
+  } else if (keepVisible && document.activeElement === adjacentControl && !isVisible(adjacentControl)) {
+    adjacentControl.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }
+}
+
 // QA-105-03: preventScroll evita saltos, mas o render pode encolher a página (outra aba apagou o histórico, texto
 // ampliado) e deixar o destino fora da janela. Só nesse caso rola até ele; a folga vem do scroll-padding da raiz.
 function scrollIntoWindow(node) {
@@ -232,8 +326,89 @@ function scrollIntoWindow(node) {
   if (box && (box.top < 0 || box.bottom > innerHeight)) node.scrollIntoView({ block: "center" });
 }
 
-export function content() {
+const openAttemptHistory = "#study-journey-evidence[open] #study-journey-attempt-history[open]";
+function returnLink(origin) {
+  const link = document.getElementById(origin.anchor);
+  if (origin.kind === "result") return link?.closest(openAttemptHistory) ? link : null;
+  return link?.matches(".study-journey [data-study-journey-origin]") && link.dataset.awsLibraryPath === origin.path ? link : null;
+}
+let returnPositionFrame = 0;
+let restoredOrigin = null;
+
+export function captureResultOrigin(link) {
+  if (!active() || !link?.id || !link.closest(openAttemptHistory) || link.dataset.practiceEntry !== "open-result") return null;
+  const current = context();
+  if (!current || current.examActive) return null;
+  return { kind: "result", account: current, id: link.dataset.practiceResult, path: link.dataset.practiceRoute,
+    anchor: link.id, top: link.getBoundingClientRect().top };
+}
+
+export function captureStudyOrigin(link) {
+  if (!active() || !link?.id || !link.matches(".study-journey [data-study-journey-origin]")) return null;
+  const current = context();
+  if (!current || current.examActive) return null;
+  const disclosures = [...document.querySelectorAll(".study-journey details[id][open]")].map(({ id }) => id);
+  return { kind: "study", account: current, path: link.dataset.awsLibraryPath, anchor: link.id,
+    top: link.getBoundingClientRect().top, filters: { ...current.filters }, disclosures };
+}
+
+function sameStudyOrigin(origin) {
+  return origin.account === context() && Object.entries(origin.filters).every(([key, value]) => account.filters[key] === value);
+}
+
+export function canReturnToStudyOrigin(origin) {
+  return sameStudyOrigin(origin) && !adaptive.module?.activeExam() && practiceGuidance(certificationId, account.sync) === "ready";
+}
+
+function restoreReturnPosition(origin, previousTop) {
+  if (returnPositionFrame) return;
+  // A posição automática do navegador é aplicada depois do popstate.
+  returnPositionFrame = requestAnimationFrame(() => {
+    returnPositionFrame = 0;
+    const current = returnLink(origin);
+    if (!current || restoredOrigin !== origin || !active() || account !== origin.account || current !== document.activeElement) return;
+    const rect = current.getBoundingClientRect();
+    const viewport = getComputedStyle(document.documentElement);
+    const minimum = parseFloat(viewport.scrollPaddingTop) || 0;
+    const maximum = innerHeight - (parseFloat(viewport.scrollPaddingBottom) || 0) - rect.height;
+    const top = Math.max(minimum, Math.min(previousTop, maximum));
+    window.scrollBy({ top: rect.top - top, behavior: "instant" });
+  });
+}
+
+export function focusReturnOrigin(origin) {
+  if (origin.kind === "study" && (!sameStudyOrigin(origin) || account.examActive)) return false;
+  const target = returnLink(origin);
+  if (!target) return false;
+  if (origin.kind === "study") {
+    const disclosures = origin.disclosures.map((id) => document.getElementById(id))
+      .filter((node) => node?.matches(".study-journey details:not([open])"));
+    for (const disclosure of disclosures) disclosure.open = true;
+    if (!target.checkVisibility()) {
+      for (const disclosure of disclosures) disclosure.open = false;
+      return false;
+    }
+  }
+  cancelAnimationFrame(returnPositionFrame);
+  returnPositionFrame = 0;
+  restoredOrigin = origin;
+  target.focus({ preventScroll: true });
+  restoreReturnPosition(origin, origin.top);
+  return true;
+}
+
+export function content(returnOrigin) {
   keepAttentionFocus();
+  // A trilha e a sincronização podem redesenhar a Jornada depois da volta. Acompanhe o link
+  // de origem enquanto estiver focado e visível.
+  if (restoredOrigin) {
+    const target = returnLink(restoredOrigin);
+    if (!target || target !== document.activeElement) restoredOrigin = null;
+    else {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (top >= 0 && bottom <= innerHeight) restoreReturnPosition(restoredOrigin, top);
+    }
+  }
   const current = context();
   if (!current || !panel.module) return `<div class="study-journey">
     ${heading("CLF-C02", "Minha jornada de estudos", "")}
@@ -263,9 +438,7 @@ export function content() {
   const { readingLoaded, readingStatus } = readingAvailability(current);
   const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
     (readingLoaded && current.sync.hasLoaded("favorite"));
-  const analyticsHistory = analytics.module?.readLearningAnalyticsHistory({
-    ownerId: current.owner, certificationId, models, sync: current.sync, localAvailable: Boolean(current.sync) || localHistoryAvailable(),
-  });
+  const analyticsHistory = readQuestionAnalytics(current.owner, certificationId, models, current.sync);
   current.attemptSyncStatus = analyticsHistory?.syncStatus;
   const learning = hasHistory || analyticsHistory?.attempts.some(({ completedAt }) => completedAt) ? learningForJourney() : undefined;
   const exams = practiceExamsFor(certificationId);
@@ -275,12 +448,19 @@ export function content() {
     flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown, readingLoaded,
     practiceModes: true, synced: !!current.sync,
   });
-  model.analytics = analyticsHistory
-    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now,
-      confusionMap: confusionMapFor(certificationId) })
-    : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
-      totals: null, topics: [] };
-  current.examActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  model.analytics = questionAnalytics(analyticsHistory, current.filters, exams, learning, now, confusionMapFor(certificationId));
+  current.traditionalExamActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
+  const adaptiveExam = !current.traditionalExamActive && Boolean(adaptive.module?.activeExam());
+  if (adaptiveExam && !current.examActive && document.activeElement?.closest(".study-journey")) {
+    attentionFocus = { id: "study-journey-next-action", queue: true };
+  }
+  current.examActive = current.traditionalExamActive || adaptiveExam;
+  if (attemptHistoryReady && !current.examActive) {
+    model.flashcardRecommendations = flashcardsForTopics(model.analytics, {
+      certificationId, ...flashcards, now, syncStatus: current.sync?.status(),
+      progress: flashcards.localAgendaAvailable || demo ? flashcards.progress : null,
+    });
+  }
   if (adaptiveSubject() === current.owner) {
     current.adaptiveModel = { ownerId: current.owner, certification: model.certification, analytics: model.analytics };
     if (!adaptive.error) void load(adaptive);
@@ -292,6 +472,16 @@ export function content() {
     pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
     practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
   }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  if (model.filters.days && !current.examActive) {
+    if (!domainTrends.error) void load(domainTrends);
+    model.domainTrends = domainTrends.module?.buildStudyDomainTrends({
+      ownerId: current.owner, certification: model.certification, exams, filters: model.filters, now,
+      history: analytics.error ? null : analyticsHistory, period: model.analytics.period,
+    }) ?? { status: domainTrends.error ? "unavailable" : "loading", periods: null, domains: [] };
+  }
+  // Os filtros vivem na conta em memória. A linha ainda precisa existir no recorte atual.
+  const restore = !current.examActive && returnOrigin?.kind === "result" && returnOrigin.account === current &&
+    model.history.rows.some(({ id, path }) => id === returnOrigin.id && path === returnOrigin.path);
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
@@ -299,8 +489,8 @@ export function content() {
     goalsRevision: progress.goalsRevision, syncing: Boolean(current.sync), attemptHistoryReady, readingStatus,
     attemptHistoryUnavailable: !attemptHistoryReady && ["offline", "unavailable"].includes(current.sync?.status()),
     goalsExpanded: $("#study-journey-edit-goals")?.open,
-    evidenceExpanded: $("#study-journey-evidence")?.open,
-    historyExpanded: $("#study-journey-attempt-history")?.open,
+    evidenceExpanded: restore || $("#study-journey-evidence")?.open,
+    historyExpanded: restore || $("#study-journey-attempt-history")?.open,
     attentionExpanded: $("#study-journey-attention-more")?.open,
     attentionImprovedExpanded: $("#study-journey-attention-improved")?.open,
     attentionMethodExpanded: $("#study-journey-attention-method")?.open,
@@ -308,7 +498,7 @@ export function content() {
     flashcardCount: (key) => panel.module.journeyContent.get(key)?.count ?? 0,
     contentEntry: (key) => panel.module.journeyContent.get(key) ?? null,
     studyConfirmation, recoverySynced: Boolean(source && current.sync),
-    adaptive: Boolean(adaptive.module && canMountAdaptive(current)),
+    adaptive: Boolean(adaptive.module && canMountAdaptive(current)), adaptiveExam,
   });
 }
 
@@ -363,9 +553,10 @@ function paintReading(slot, current) {
 }
 
 export function syncDom() {
-  restoreAttentionFocus();
+  if (!active()) restoredOrigin = null;
   syncRecovery();
   mountAdaptive();
+  restoreAttentionFocus();
   if (active() && account?.draft) {
     const form = $("#study-journey-goals");
     if (form) for (const [name, value] of Object.entries(account.draft)) {
@@ -416,6 +607,7 @@ export async function markReading(button) {
 
 export function setFilter(target) {
   if (!active() || !context()) return;
+  restoredOrigin = null;
   const { studyFilter } = target.dataset;
   const { value } = target;
   if (studyFilter === "mode" && ["all", "study", "exam"].includes(value)) account.filters.mode = value;
@@ -463,10 +655,12 @@ export function syncChanged() {
   const current = context();
   if (slot && current) paintReading(slot, current);
   refreshLibrary?.();
+  refreshFlashcardSummary();
 }
 
 export function readingStatusChanged() {
   if (!active() && state.view !== "aws-library") return;
+  refreshFlashcardSummary();
   const current = context();
   if (!current?.sync) return;
   const status = current.sync.status();
@@ -479,6 +673,7 @@ export function readingStatusChanged() {
 
 export function onStorage(key) {
   if (!allowed()) return;
+  if (isStudyPracticeStorageKey(key, certificationId)) refreshFlashcardSummary();
   const current = context();
   if (active() && (key === null || key === current?.store.storageKey ||
       isStudyPracticeStorageKey(key, certificationId) ||

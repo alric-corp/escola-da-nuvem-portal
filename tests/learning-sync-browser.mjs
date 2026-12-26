@@ -224,7 +224,29 @@ test("Atualizar recupera o nome canônico após uma falha no catálogo público"
   });
   const page = await context.newPage();
   await page.goto(fixture.origin + "/?jornada=clf-c02");
-  await panel(page).getByText("Revisar alterações em conflito", { exact: true }).click();
+  const summary = panel(page).getByText("Revisar alterações em conflito", { exact: true });
+  await summary.scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  const box = await summary.boundingBox();
+  assert.ok(box, "o resumo de conflitos está visível antes do gesto");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const target = await summary.evaluate((node, { x, y }) => ({
+    closed: !node.closest("details").open,
+    underPointer: node.contains(document.elementFromPoint(x, y)),
+  }), point);
+  assert.deepEqual(target, { closed: true, underPointer: true }, "o gesto começa no resumo fechado");
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  const renderDeferred = await page.locator("main h1").evaluate((heading) => {
+    heading.dataset.syncCatalogPress = "pending";
+    window.dispatchEvent(new Event("focus"));
+    return heading.isConnected;
+  });
+  await page.mouse.up();
+  assert.equal(renderDeferred, true, "o render de fundo espera o gesto no resumo terminar");
+  await page.locator("main h1:not([data-sync-catalog-press])").waitFor();
+  assert.equal(await summary.evaluate((node) => node.closest("details").open), true,
+    "um único clique abre o resumo e o render adiado mantém o painel aberto");
   const row = panel(page).locator("[data-learning-conflict]");
   await row.getByText("Conteúdo da biblioteca", { exact: true }).waitFor();
   await waitFor(() => failed >= 2);

@@ -222,6 +222,7 @@ await withSession({ width: 320, height: 800, colorScheme: "light", fontScale: 2 
 
   await page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
   const nat = page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  await nat.getByRole("button", { name: "Pular previsão" }).click();
   await nat.getByRole("button", { name: "Visualização estática" }).click();
   const firstState = nat.locator(".aws-anim-static-states > li").first();
   await firstState.scrollIntoViewIfNeeded();
