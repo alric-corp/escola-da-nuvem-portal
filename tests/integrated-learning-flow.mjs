@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
+import { buildFlashcards } from "../scripts/build-flashcards.mjs";
+import { createLearningIndex } from "../frontend/aws-learning.js";
+globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
+const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
+import {
+  challengeForReference, challengePath, challengesForReference,
+} from "../frontend/aws-challenges-navigation.js";
+import {
+  comparisonPath, comparisonsForReference, getComparison,
+} from "../frontend/aws-comparisons/index.js";
+import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
+import { challengeCatalog, challengeDomain } from "../frontend/data/aws-challenges/catalog.js";
+import { awsLibraryService } from "../frontend/data/aws-library/index.js";
+import { practiceCertificationById } from "../frontend/practice-content.js";
+import { practiceHref, practiceModePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
+import { firstDestinationsOnMain } from "./fixtures/aws-challenges/first-destinations-main.mjs";
+import { firstDestinationsOnMainWave2 } from "./fixtures/aws-challenges/first-destinations-main-wave2.mjs";
+
+const index = buildLearningIndex();
+const learning = createLearningIndex(index);
+const { references: flashcardRefs } = buildFlashcards();
+
+test("#328: referências centrais de Redes, Segurança e Auditoria resolvem desafios válidos sem quebrar primeiros destinos históricos", () => {
+  assert.equal(challengeForReference("f:vpc-e-rotas")?.id, "clf-redes-conectividade");
+  assert.equal(challengeForReference("f:seguranca-de-redes")?.id, "clf-redes-conectividade");
+  assert.equal(challengeForReference("c:direct-connect-vpn")?.id, "clf-redes-conectividade");
+  assert.equal(challengeForReference("f:conectividade-e-dns")?.id, "clf-infraestrutura-global");
+  assert.deepEqual(
+    challengesForReference("f:conectividade-e-dns").map(({ id }) => id),
+    ["clf-infraestrutura-global", "clf-redes-conectividade"],
+  );
+  assert.equal(challengeForReference("c:guardduty-inspector-macie-security-hub")?.id, "clf-central-seguranca");
+  assert.equal(challengeForReference("c:shield-waf")?.id, "clf-central-seguranca");
+  assert.equal(challengeForReference("f:auditoria-e-observabilidade")?.id, "clf-auditoria-governanca-conformidade");
+
+  for (const entry of challengeCatalog) {
+    assert.equal(new Set(entry.related).size, entry.related.length, `duplicata em ${entry.id}`);
+    assert.equal(resolveAwsLibraryRoute(challengePath(entry.id)).challenge, entry.id);
+    assert.ok(challengeDomain(entry.domainId)?.number >= 1 && challengeDomain(entry.domainId)?.number <= 4, entry.id);
+  }
+
+  for (const [ref, expectedId] of Object.entries(firstDestinationsOnMain.refs)) {
+    assert.equal(challengeForReference(ref)?.id, expectedId, `main wave1: ${ref}`);
+  }
+  for (const [ref, expectedId] of Object.entries(firstDestinationsOnMainWave2.refs)) {
+    assert.equal(challengeForReference(ref)?.id, expectedId, `main wave2: ${ref}`);
+  }
+});
+
+test("#328: percurso EC2 em sub-rede privada conecta serviços, fundamentos, animações, comparações, flashcards e desafios sem duplicatas", () => {
+  const ec2 = awsLibraryService("ec2");
+  const vpc = awsLibraryService("vpc");
+  assert.ok(ec2.relatedServices.includes("vpc"), "s:ec2 deve apontar para s:vpc");
+  assert.ok(vpc.relatedServices.includes("ec2"), "s:vpc deve apontar para s:ec2");
+  assert.equal(new Set(ec2.relatedServices).size, ec2.relatedServices.length);
+
+  const ec2Comparisons = comparisonsForReference("service", "ec2").map(({ group }) => group.id);
+  assert.equal(new Set(ec2Comparisons).size, ec2Comparisons.length);
+  assert.ok(ec2Comparisons.includes("security-groups-network-acls"));
+  assert.ok(ec2Comparisons.includes("nat-internet-gateway"));
+
+  const vpcRoutesComparisons = comparisonsForReference("fundamental", "vpc-e-rotas").map(({ group }) => group.id);
+  assert.equal(new Set(vpcRoutesComparisons).size, vpcRoutesComparisons.length);
+  for (const expected of ["nat-internet-gateway", "security-groups-network-acls", "gateway-interface-endpoint"]) {
+    assert.ok(vpcRoutesComparisons.includes(expected), `f:vpc-e-rotas deve listar c:${expected}`);
+    assert.equal(resolveAwsLibraryRoute(comparisonPath(getComparison(expected))).comparison, expected);
+  }
+
+  for (const ref of ["s:vpc", "f:vpc-e-rotas", "c:nat-internet-gateway"]) {
+    const animIds = animationsForReference(ref).map(({ id }) => id);
+    assert.ok(animIds.includes("vpc-internet-gateway"), `${ref} → IGW`);
+    assert.ok(animIds.includes("vpc-nat-gateway"), `${ref} → NAT`);
+  }
+
+  for (const ref of [
+    "s:ec2", "s:vpc", "f:vpc-e-rotas", "f:seguranca-de-redes", "f:conectividade-e-dns",
+    "c:nat-internet-gateway", "c:security-groups-network-acls",
+    "c:direct-connect-vpn", "c:guardduty-inspector-macie-security-hub", "c:shield-waf",
+  ]) {
+    assert.ok(flashcardRefs[ref]?.count > 0, `flashcards para ${ref}`);
+    assert.ok(challengeForReference(ref), `desafio para ${ref}`);
+  }
+  // Preserva o invariante da #165: endpoints de VPC têm flashcards, sem falso vínculo a um desafio que não os exercita.
+  assert.ok(flashcardRefs["c:gateway-interface-endpoint"]?.count > 0);
+  assert.equal(challengeForReference("c:gateway-interface-endpoint"), undefined);
+});
+
+test("#328: practiceModePath e resolvePracticeRoute suportam Treino rápido por domínio e falham fechados para domínios inválidos", () => {
+  assert.equal(practiceModePath("clf-c02", "quick"), "clf-c02/treino-rapido");
+  assert.equal(practiceModePath("clf-c02", "quick", ""), "clf-c02/treino-rapido");
+  assert.equal(practiceModePath("clf-c02", "quick", "all"), "clf-c02/treino-rapido");
+  assert.equal(practiceModePath("clf-c02", "review", "3"), "clf-c02/revisar-erros");
+
+  const certification = practiceCertificationById("clf-c02");
+  for (const domain of certification.domains) {
+    const path = practiceModePath("clf-c02", "quick", domain.id);
+    assert.equal(path, `clf-c02/treino-rapido/dominio/${domain.id}`);
+    const resolved = resolvePracticeRoute(path);
+    assert.equal(resolved.screen, "quick");
+    assert.equal(resolved.path, path);
+    assert.equal(resolved.quickDomainId, domain.id);
+    const href = practiceHref(path, "https://portal.escoladanuvem.org/?biblioteca=clf-c02/fundamentos/vpc-e-rotas#topo");
+    assert.equal(href, `/?simulados=${encodeURIComponent(path)}`);
+  }
+
+  const baseQuick = resolvePracticeRoute("clf-c02/treino-rapido");
+  assert.equal(baseQuick.screen, "quick");
+  assert.equal(baseQuick.quickDomainId, undefined);
+
+  for (const invalid of [
+    "clf-c02/treino-rapido/dominio",
+    "clf-c02/treino-rapido/dominio/",
+    "clf-c02/treino-rapido/dominio/0",
+    "clf-c02/treino-rapido/dominio/5",
+    "clf-c02/treino-rapido/dominio/all",
+    "clf-c02/treino-rapido/dominio/seguranca",
+    "clf-c02/treino-rapido/dominio/3/extra",
+  ]) {
+    const resolved = resolvePracticeRoute(invalid);
+    assert.equal(resolved.screen, "certification", invalid);
+    assert.equal(resolved.quickDomainId, undefined, invalid);
+    assert.match(resolved.message, /Domínio não encontrado para treino rápido/, invalid);
+  }
+});
+
+test("#328: relatedDomains deriva os domínios oficiais CLF-C02 a partir do índice de questões e aplica fallback vazio quando indisponível", () => {
+  assert.equal(learning.relatedDomains("f:beneficios-da-nuvem")[0]?.id, "1");
+  assert.equal(learning.relatedDomains("f:seguranca-de-redes")[0]?.id, "2");
+  assert.equal(learning.relatedDomains("c:guardduty-inspector-macie-security-hub")[0]?.id, "2");
+  assert.equal(learning.relatedDomains("f:vpc-e-rotas")[0]?.id, "3");
+  assert.equal(learning.relatedDomains("s:vpc")[0]?.id, "3");
+  assert.equal(learning.relatedDomains("c:nat-internet-gateway")[0]?.id, "3");
+  assert.equal(learning.relatedDomains("f:modelos-de-compra")[0]?.id, "4");
+
+  for (const [ref, rows] of Object.entries(index.content).map(([key]) => [key, learning.relatedDomains(key)])) {
+    assert.ok(rows.length >= 1, `domínio mapeado para ${ref}`);
+    const totalByDomain = rows.reduce((sum, { count }) => sum + count, 0);
+    const totalByExam = learning.relatedExams(ref).reduce((sum, { count }) => sum + count, 0);
+    assert.equal(totalByDomain, totalByExam, `soma de questões consistente em ${ref}`);
+    for (let i = 1; i < rows.length; i += 1) {
+      assert.ok(
+        rows[i - 1].count > rows[i].count || (rows[i - 1].count === rows[i].count && rows[i - 1].id < rows[i].id),
+        `ordem determinística em ${ref}`,
+      );
+    }
+  }
+
+  assert.deepEqual(learning.relatedDomains("s:servico-inexistente"), []);
+  assert.deepEqual(learning.relatedExams("s:servico-inexistente"), []);
+  const emptyLearning = createLearningIndex({ content: {}, questions: {} }, []);
+  assert.deepEqual(emptyLearning.relatedDomains("f:vpc-e-rotas"), []);
+});

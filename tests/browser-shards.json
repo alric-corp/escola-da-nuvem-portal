@@ -80,7 +80,8 @@
     "tests/practice-domain-report-browser.mjs": 12.0,
     "tests/onboarding-sem-turma-browser.mjs": 20.0,
     "tests/mobile-legibility-browser.mjs": 28.4,
-    "tests/interaction-press-render-browser.mjs": 12.0
+    "tests/interaction-press-render-browser.mjs": 12.0,
+    "tests/integrated-learning-flow-browser.mjs": 15.0
   },
   "shards": [
     [
@@ -138,7 +139,8 @@
       "tests/shell-browser.mjs",
       "tests/signup-confirmation-browser.mjs",
       "tests/student-home-browser.mjs",
-      "tests/study-journey-browser.mjs"
+      "tests/study-journey-browser.mjs",
+      "tests/integrated-learning-flow-browser.mjs"
     ],
     [
       "tests/adaptive-ui-browser.mjs",

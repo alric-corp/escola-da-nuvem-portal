@@ -351,7 +351,7 @@ export function navigate(path) {
   const route = resolvePracticeRoute(path);
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
     reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false, waitingId: "", syncMessage: "",
-    modeSettings: { domain: "all", difficulty: "intermediate", limit: 10, bank: "", mode: "study", reviewLimits: new Map() } });
+    modeSettings: { domain: route.quickDomainId || "all", difficulty: "intermediate", limit: 10, bank: "", mode: "study", reviewLimits: new Map() } });
   if (route.exam) ui.model = modelFor(ui, route.exam.id, true);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   attemptsForScreen(ui);
