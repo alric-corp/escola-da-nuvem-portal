@@ -5,6 +5,7 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import { createLearningIndex } from "../frontend/aws-learning.js";
 globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
+const { practiceGuidance } = await import("../frontend/handlers/practice.js");
 import {
   challengeForReference, challengePath, challengesForReference,
 } from "../frontend/aws-challenges-navigation.js";
@@ -152,4 +153,13 @@ test("#328: relatedDomains deriva os domínios oficiais CLF-C02 a partir do índ
   assert.deepEqual(learning.relatedExams("s:servico-inexistente"), []);
   const emptyLearning = createLearningIndex({ content: {}, questions: {} }, []);
   assert.deepEqual(emptyLearning.relatedDomains("f:vpc-e-rotas"), []);
+});
+
+test("#328: a guarda de estudo espera a confirmação de um início de exame sincronizado", () => {
+  const sync = {
+    hasLoaded: (kind) => kind === "attempt",
+    pending: (kind) => kind === "attempt" ? [{ status: "queued", command: { action: "create", data: { mode: "exam" } } }] : [],
+  };
+  assert.equal(practiceGuidance("clf-c02", sync), "history");
+  assert.equal(practiceGuidance("clf-c02", { ...sync, pending: () => [], now: Date.now }), "ready");
 });

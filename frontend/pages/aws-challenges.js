@@ -286,7 +286,7 @@ function resultCard({ slot, option, ok, explanation, rows, validOptions }) {
   </article>`;
 }
 
-function resultContent(definition, { complete, metRequirements, slots }, hintsVisible) {
+function resultContent(definition, { complete, metRequirements, slots }, hintsVisible, journeyReturnLabel, studyGuidanceVisible) {
   const count = slots.reduce((total, { rows }) => total + rows.length, 0);
   const domainNumber = challengeDomain(definition.domainId)?.number;
   const quickPath = domainNumber ? practiceModePath(challengeCertification, "quick", String(domainNumber)) : "";
@@ -308,7 +308,7 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
       <h3 id="aws-challenge-related">Conceitos relacionados</h3>
       <ul>${definition.related.map((ref) => `<li>${relatedLink(ref)}</li>`).join("")}</ul>
     </section>
-    ${(flashcardsPath || quickPath) ? `<section class="aws-challenge-related" aria-labelledby="aws-challenge-next" data-challenge-hints${hintsVisible ? "" : " hidden"}>
+    ${(flashcardsPath || quickPath) ? `<section class="aws-challenge-related" aria-labelledby="aws-challenge-next" data-challenge-hints data-study-guidance${hintsVisible && studyGuidanceVisible ? "" : " hidden"}>
       <h3 id="aws-challenge-next">Próximos passos</h3>
       <p>Reforce os temas deste cenário com cartões de revisão ou questões do domínio.</p>
       <div class="aws-challenge-actions">
@@ -323,7 +323,7 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
     <div class="aws-challenge-actions">
       <button type="button" class="button secondary" data-challenge-action="review" id="aws-challenge-review">Revisar escolhas</button>
       ${libraryRouteLink(challengeCatalogPath, "Voltar aos desafios")}
-      <button type="button" class="button secondary" data-view="study-journey">Abrir minha Jornada de estudos</button>
+      <button type="button" class="button secondary" id="aws-challenge-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>
     </div>`;
 }
 
@@ -353,14 +353,14 @@ export function challengesPage(certification, id, me, filter, hintsVisible = tru
   </article>`;
 }
 
-export function mountChallengePage(root, previous, me) {
+export function mountChallengePage(root, previous, me, studyJourneyReturnLabel = () => "Abrir minha Jornada de estudos", studyGuidanceVisible = () => true) {
   if (!root) return;
   const id = root.dataset.challengeRoot;
   const owner = me.userId || me.email;
   if (mounted.get(previous) === owner && previous.dataset.challengeRoot === id) {
     // A página mantém o desafio em andamento; só o estado das dicas (exame ativo) vem da renderização nova.
     const hintsHidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
-    for (const hints of previous.querySelectorAll("[data-challenge-hints]")) hints.hidden = hintsHidden;
+    for (const hints of previous.querySelectorAll("[data-challenge-hints]:not([data-study-guidance])")) hints.hidden = hintsHidden;
     root.replaceWith(previous);
     return;
   }
@@ -369,7 +369,8 @@ export function mountChallengePage(root, previous, me) {
   mounted.set(root, owner);
   mountChallenge(root, definition, {
     optionVisual,
-    resultContent: (result) => resultContent(definition, result, !root.querySelector("[data-challenge-hints]")?.hidden),
+    resultContent: (result) => resultContent(definition, result, !root.querySelector("[data-challenge-hints]")?.hidden,
+      studyJourneyReturnLabel(), studyGuidanceVisible()),
     record: (met) => store.record(definition, met),
     temporaryNotice: demo ? "" : "O armazenamento local está indisponível. Esta tentativa fica na memória desta aba.",
   });

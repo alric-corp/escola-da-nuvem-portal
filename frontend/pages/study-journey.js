@@ -34,7 +34,8 @@ function actionAttrs({ area, path, entry, resultId, kind, examId, questionIds })
 }
 
 function actionLink(action, label, className = "text-link", accessibleLabel = "", id = "") {
-  return `<a${id ? ` id="${e(id)}"` : ""} class="${className}" ${actionAttrs(action)}${accessibleLabel ? ` aria-label="${e(accessibleLabel)}"` : ""}>${e(label)}</a>`;
+  const origin = id && action.area === "library" ? " data-study-journey-origin" : "";
+  return `<a${id ? ` id="${e(id)}"` : ""}${origin} class="${className}" ${actionAttrs(action)}${accessibleLabel ? ` aria-label="${e(accessibleLabel)}"` : ""}>${e(label)}</a>`;
 }
 
 const libraryLink = (path, label) => actionLink({ area: "library", path }, label);
@@ -149,7 +150,8 @@ function nextActions(certification, { state, actions, deferred = null }, { nextR
     </details>` : ""}
     ${confirmationCycle}
     ${!readingLoaded && open ? `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` : ""}
-    ${challenge && open ? `<p>Pratique este tema com o desafio de ${libraryLink(challengePath(challenge.id), challenge.title.toLocaleLowerCase("pt-BR"))}.</p>` : ""}
+    ${challenge && open ? `<p>Pratique este tema com o desafio de ${actionLink({ area: "library", path: challengePath(challenge.id) },
+      challenge.title.toLocaleLowerCase("pt-BR"), "text-link", "", "study-journey-next-challenge")}.</p>` : ""}
   </section>`;
 }
 
@@ -741,7 +743,7 @@ function libraryPanel(certification, library, planned) {
         `<li>${libraryLink(item.path, item.title)}</li>`).join("")}</ul>` :
         "<p>Favorite um conteúdo da Biblioteca para voltar a ele por aqui.</p>"}
     </details>` : "<p>Os dados de leitura da Biblioteca estão indisponíveis agora.</p>"}
-    ${libraryLink(certification.id, "Abrir Biblioteca AWS")}
+    ${actionLink({ area: "library", path: certification.id }, "Abrir Biblioteca AWS", "text-link", "", "study-journey-library-home")}
   </section>`;
 }
 

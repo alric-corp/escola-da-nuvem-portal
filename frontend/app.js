@@ -15,7 +15,7 @@ import * as signupConfirmationHandlers from "./handlers/signup-confirmation.js";
 import * as practiceHandlers from "./handlers/practice.js";
 import * as studyJourney from "./handlers/study-journey.js";
 import { closePracticeNavigation, mountPracticeNavigation, openPracticeNavigation } from "./practice-focus.js";
-import { practiceExamPath, practiceHref, practicePath } from "./practice-navigation.js";
+import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } from "./practice-navigation.js";
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { challengeCatalogPath, challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
@@ -598,7 +598,9 @@ function render(options) {
   if (options?.practiceSettings && state.view === "practice" && refreshPracticeSettings(options.reviewBank)) return;
   syncReadContext();
   guideTabsObserver?.disconnect();
-  if (state.view !== "practice" || !state.me || state.studentView || state.classReport) journeyResultOrigin = null;
+  if (!learningViews.includes(state.view) || (journeyReturnOrigin?.kind === "result" && state.view !== "practice"))
+    journeyReturnOrigin = null;
+  currentJourneyOrigin();
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
@@ -653,9 +655,12 @@ function render(options) {
   ${focusMode ? `<dialog id="practice-navigation" class="practice-navigation-dialog" aria-modal="true" aria-labelledby="practice-menu-title"><div class="practice-menu-heading"><h2 id="practice-menu-title">Navegação do portal</h2><button type="button" class="button secondary" data-practice-menu-close>Fechar menu</button></div></dialog>` : ""}
   ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(withoutClass() && ["overview", "activities", "history"].includes(state.view) ? "Acompanhamento acadêmico" : pageLabel())}</strong></div>${sessionContext()}</header>
-  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.resultOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.returnOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   studyJourney.syncDom();
-  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me);
+  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me,
+    studyJourneyReturnLabel, studyGuidanceVisible);
+  if (state.view === "aws-library") refreshChallengeLinks();
+  else refreshStudyJourneyReturnLabels();
   libraryAnimations.module?.unmountDisconnectedAnimations();
   paintLearningStatus(previousLearningStatus);
   fitFeedbackMessages();
@@ -901,7 +906,7 @@ function onboarding(name) {
     </section>`;
 }
 
-function content(name, resultOrigin) {
+function content(name, returnOrigin) {
   // Informação geral autenticada: não depende da matrícula, de notas ou de uma consulta acadêmica bem-sucedida.
   if (state.view === "course-guide") return courseGuidePage();
   if (state.view === "practice" && !state.studentView) {
@@ -909,16 +914,19 @@ function content(name, resultOrigin) {
     const attempt = pendingLearningAttempt(ui);
     if (attempt) loadLibraryModule(learningModule);
     const modes = practiceHandlers.modeModel();
-    if (!journeyOriginForResult(ui) || modes?.errorReview?.guidance === "exam") journeyResultOrigin = null;
-    return practicePage(ui, learningModule.module, modes, journeyResultOrigin !== null);
+    const blocked = modes?.errorReview?.guidance === "exam";
+    if (blocked || (journeyReturnOrigin?.kind === "result" && !journeyOriginForResult(ui))) journeyReturnOrigin = null;
+    const returnToJourney = !blocked && Boolean(journeyOriginForResult(ui) || journeyOriginForTrainingResult(ui));
+    return practicePage(ui, learningModule.module, modes, returnToJourney);
   }
-  if (state.view === "study-journey" && !state.studentView) return studyJourney.content(resultOrigin);
+  if (state.view === "study-journey" && !state.studentView) return studyJourney.content(returnOrigin);
   if (state.view === "aws-library" && !state.studentView) {
     const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
     const discovery = libraryDiscoveryRoute(route);
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
       studyJourney.flashcardSummaryRecommendations,
+      resolveFlashcardFilter(route.flashcards)?.mode === "related" ? studyJourneyReturnLabel() : undefined,
     ) : undefined;
     return awsLibraryPage({
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
@@ -971,7 +979,7 @@ function content(name, resultOrigin) {
 // o andamento de quem está na aba. O pedido pode ter sido concluído no servidor; quem está na aba vê a versão em vigor ao
 // consultar. Sair navega para o logout: a página, com as respostas pendentes, acaba ali.
 let sessionGeneration = 0;
-let journeyResultOrigin = null;
+let journeyReturnOrigin = null;
 const personOf = (me) => (me ? String(me.userId || me.email || "") : "");
 
 // Publicações da turma (Expansão 5): a restauração é a de antes — confirm(), o pedido com expectedCurrent (409 se a turma
@@ -1733,30 +1741,112 @@ setInterval(updatePracticeClock, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updatePracticeClock(); });
 window.addEventListener("pageshow", updatePracticeClock);
 
+const journeyEntryKey = () => window.navigation?.currentEntry?.key;
+
+function currentJourneyOrigin() {
+  const origin = journeyReturnOrigin;
+  if (origin && (!state.me || state.studentView || state.classReport ||
+      origin.generation !== sessionGeneration || origin.person !== personOf(state.me) ||
+      (!demo && state.me.userId && sessionSubject() !== state.me.userId))) journeyReturnOrigin = null;
+  return journeyReturnOrigin;
+}
+
+function startJourneyOrigin(origin) {
+  journeyReturnOrigin = { ...origin, entryKey: journeyEntryKey(), generation: sessionGeneration, person: personOf(state.me) };
+  if (origin.kind === "study") journeyReturnOrigin.routeEntries = new Map();
+}
+
+function currentStudyJourneyStep() {
+  const origin = currentJourneyOrigin();
+  return origin?.kind === "study" ? origin.routeEntries.get(journeyEntryKey()) : undefined;
+}
+
+function rememberStudyJourneyStep(kind) {
+  const key = journeyEntryKey();
+  const step = { kind };
+  if (key && journeyReturnOrigin?.kind === "study") journeyReturnOrigin.routeEntries.set(key, step);
+  return step;
+}
+
+function rememberJourneyTrainingAttempt(step, ui) {
+  if (step?.kind !== "training" || step.attemptId || !ui?.setup?.preset) return;
+  step.attemptId = ui.waitingId || (ui.screen === "attempt" ? ui.model.current?.id : null);
+}
+
 function journeyOriginForResult(ui = state.practice) {
-  const origin = journeyResultOrigin;
-  return origin && origin.generation === sessionGeneration && state.view === "practice" &&
-    ui?.screen === "result" && ui.route.path === origin.path && ui.reviewId === origin.id &&
+  const origin = currentJourneyOrigin();
+  return origin?.kind === "result" && state.view === "practice" && ui?.screen === "result" &&
+    ui.route.path === origin.path && ui.reviewId === origin.id &&
     ui.model.history.some(({ id, completedAt }) => id === origin.id && completedAt) ? origin : null;
 }
 
-function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigin } = {}) {
+function studyJourneySourceEntry(origin) {
+  return window.navigation?.entries().find((entry) => entry.key === origin.entryKey && entry.sameDocument);
+}
+
+function studyJourneyReturnOrigin() {
+  const origin = currentJourneyOrigin();
+  if (origin?.kind !== "study" || !origin.routeEntries.has(journeyEntryKey())) return null;
+  if (!studyJourneySourceEntry(origin) || !studyJourney.canReturnToStudyOrigin(origin)) {
+    journeyReturnOrigin = null;
+    return null;
+  }
+  return origin;
+}
+
+function journeyOriginForTrainingResult(ui = state.practice) {
+  const step = currentStudyJourneyStep();
+  return step?.kind === "training" && step.attemptId && ui?.screen === "result" &&
+    ui.reviewId === step.attemptId && ui.model.history.some(({ id, completedAt }) => id === step.attemptId && completedAt)
+    ? studyJourneyReturnOrigin() : null;
+}
+
+function studyJourneyReturnLabel() {
+  return studyJourneyReturnOrigin() ? "Voltar à Jornada" : "Abrir minha Jornada de estudos";
+}
+
+function refreshStudyJourneyReturnLabels() {
+  const labels = document.querySelectorAll("button[data-study-journey-return] [data-study-journey-return-label]");
+  if (!labels.length) return;
+  const text = studyJourneyReturnLabel();
+  for (const label of labels) if (label.textContent !== text) label.textContent = text;
+}
+
+function returnToStudyJourney(origin) {
+  if (!origin) return visitStudyJourney(true);
+  if (origin.returningByButton) return;
+  origin.returningByButton = true;
+  if (origin.kind === "result") return history.back();
+  const navigation = window.navigation;
+  const key = journeyEntryKey();
+  const source = studyJourneySourceEntry(origin);
+  if (!source || source.index >= navigation.currentEntry.index) return visitStudyJourney(true);
+  const { committed, finished } = navigation.traverseTo(source.key);
+  void Promise.all([committed, finished]).catch(() => {
+    if (journeyReturnOrigin !== origin) return;
+    origin.returningByButton = false;
+    if (key === journeyEntryKey()) visitStudyJourney(true);
+  });
+}
+
+function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigin, journeyStep } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
-  journeyResultOrigin = null;
   const previous = practicePath(location.search);
-  if (push && path !== previous) {
-    if (previous === null) {
-      if (journeyOrigin) {
-        const entryKey = window.navigation?.currentEntry?.key;
-        journeyResultOrigin = { ...journeyOrigin, generation: sessionGeneration, entryKey };
-      }
-      history.replaceState({ portalView: state.view }, "", location.href);
+  const follow = push && journeyStep && studyJourneyReturnOrigin();
+  let step;
+  if (push) {
+    if (journeyOrigin && previous === null && path !== previous) startJourneyOrigin(journeyOrigin);
+    else if (!follow) journeyReturnOrigin = null;
+    if (path !== previous) {
+      if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+      history.pushState({}, "", practiceHref(path));
+      if (follow) step = rememberStudyJourneyStep(journeyStep);
     }
-    history.pushState({}, "", practiceHref(path));
   }
   state.view = "practice";
-  practiceHandlers.navigate(path);
+  const ui = practiceHandlers.navigate(path);
   const destination = plan ? practiceHandlers.startModePlan(plan) : entry && practiceHandlers.action(entry, resultId);
+  rememberJourneyTrainingAttempt(step, ui);
   if (!destination) render();
   focusPractice(destination || "heading");
 }
@@ -1899,8 +1989,10 @@ function refreshLibraryModule(entry) {
     if (state.view === "study-journey") studyJourney.refresh();
     else if (flashRoute && flashcardModule.module?.refreshFlashcardDashboard()) render();
     else if (discovery && entry.module) libraryDiscovery.module?.updateDiscoveryCounts($(".aws-library-page"), entry.module);
-    else if (state.view === "aws-library") entry.module?.hydrateLearning($(".aws-library-page"));
-    else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
+    else if (state.view === "aws-library") {
+      entry.module?.hydrateLearning($(".aws-library-page"));
+      refreshChallengeLinks();
+    } else if (state.view === "practice") entry.module?.hydrateLearning($(".practice-page"), pendingLearningAttempt(practiceHandlers.view()));
     return;
   }
   if (state.view !== "aws-library") return;
@@ -1994,6 +2086,8 @@ function challengeGuidanceVisible(certification) {
   return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
 }
 
+const studyGuidanceVisible = () => practiceHandlers.practiceGuidance(studyJourneyCertification) === "ready";
+
 function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(location.search))) {
   if (!state.me) return;
   const hide = (nodes, visible) => {
@@ -2013,6 +2107,15 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
     for (const block of blocks) block.hidden = hidden;
     if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
     if (node) {
+      if (node.hasAttribute("data-study-guidance")) {
+        const control = node.closest("[data-challenge-result]")?.querySelector('[data-challenge-action="review"]') ||
+          node.closest(".learning-continue, .aws-service-practice")?.querySelector("[data-study-journey-return]");
+        if (control) {
+          control.focus({ preventScroll: true });
+          control.scrollIntoView({ block: "nearest" });
+          return;
+        }
+      }
       const validate = node.matches("[data-challenge-hints]")
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
@@ -2027,8 +2130,12 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
   const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");
   if (links.length) hide(links, Boolean(showChallengeLinks(route)));
   // Dicas dos desafios novos: ocultas durante exame ativo, inclusive se o exame começa em outra aba.
-  const hints = document.querySelectorAll(".aws-library-page [data-challenge-hints]");
+  const allHints = [...document.querySelectorAll(".aws-library-page [data-challenge-hints]")];
+  const hints = allHints.filter((node) => !node.hasAttribute("data-study-guidance"));
   if (hints.length) hide(hints, challengeGuidanceVisible(route.certification));
+  const studyHints = allHints.filter((node) => node.hasAttribute("data-study-guidance"));
+  if (studyHints.length) hide(studyHints, studyGuidanceVisible());
+  refreshStudyJourneyReturnLabels();
 }
 
 function refreshLibraryProgress() {
@@ -2092,9 +2199,22 @@ function holdLibraryFragment() {
   else libraryFragmentTarget = null;
 }
 
-function visitAwsLibrary(path, { push = false } = {}) {
+function libraryJourneyStep(path) {
+  const { home, unknown, certification, challenge, flashcards } = resolveAwsLibraryRoute(path);
+  if (home) return "library";
+  if (unknown || certification?.id !== studyJourneyCertification) return null;
+  if (flashcards !== undefined) return resolveFlashcardFilter(flashcards)?.mode === "related" ? "flashcards" : null;
+  return challenge ? "challenge" : "library";
+}
+
+function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = awsLibraryPath(location.search);
+  const step = push && libraryJourneyStep(path);
+  const startsFromJourney = step && journeyOrigin && journeyEntryKey();
+  const follow = startsFromJourney || (step && followJourney && studyJourneyReturnOrigin());
+  if (startsFromJourney) startJourneyOrigin(journeyOrigin);
+  else if (push && !follow) journeyReturnOrigin = null;
   if (push && previous !== path) {
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
@@ -2104,6 +2224,7 @@ function visitAwsLibrary(path, { push = false } = {}) {
       certification?.id === source.certification?.id &&
       flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
+    if (follow) rememberStudyJourneyStep(step);
   }
   state.view = "aws-library";
   libraryMainMenu = false;
@@ -2144,8 +2265,9 @@ function updateLibraryFilters(change) {
   }
 }
 
-function visitStudyJourney(push = false, resultOrigin) {
+function visitStudyJourney(push = false, returnOrigin) {
   if (!state.me || state.studentView || state.classReport) return;
+  if (push) journeyReturnOrigin = null;
   const previous = studyJourneyPath(location.search);
   if (previous !== studyJourneyCertification) {
     if (push && previous === null) history.replaceState({ portalView: state.view }, "", location.href);
@@ -2155,8 +2277,11 @@ function visitStudyJourney(push = false, resultOrigin) {
   }
   state.view = "study-journey";
   studyJourney.loadPanel();
-  render(resultOrigin ? { resultOrigin } : undefined);
-  if (resultOrigin && studyJourney.focusResultOrigin(resultOrigin)) return;
+  render(returnOrigin ? { returnOrigin } : undefined);
+  if (returnOrigin) {
+    if (studyJourney.focusReturnOrigin(returnOrigin)) return;
+    if (journeyReturnOrigin === returnOrigin) journeyReturnOrigin = null;
+  }
   $("main h1")?.scrollIntoView({ block: "start" });
 }
 
@@ -2166,6 +2291,7 @@ function selectPortalView(view, button) {
   if (view === "aws-library") return visitAwsLibrary(awsLibraryHome, { push: true });
   if (view === "flashcards" && studentOnly()) return visitAwsLibrary(`${awsLibraryLegacyHome}/flashcards`, { push: true });
   if (view === "study-journey") return visitStudyJourney(true);
+  journeyReturnOrigin = null;
   if (previousView === "practice" && practicePath(location.search) !== null)
     history.pushState({ portalView: view }, "", practiceHref(null));
   if (previousView === "aws-library" && awsLibraryPath(location.search) !== null)
@@ -2202,16 +2328,23 @@ function selectPortalView(view, button) {
 
 window.addEventListener("popstate", () => {
   if (!state.me || state.studentView || state.classReport) return;
-  const origin = journeyOriginForResult();
-  const fromResult = origin && (origin.entryKey
-    ? origin.entryKey === window.navigation?.currentEntry?.key
-    : origin.returningByButton);
-  journeyResultOrigin = null;
+  const origin = currentJourneyOrigin();
+  const key = journeyEntryKey();
+  let returning;
+  if (origin?.kind === "result") {
+    if (journeyOriginForResult() && (origin.entryKey ? origin.entryKey === key : origin.returningByButton)) returning = origin;
+    journeyReturnOrigin = null;
+  } else if (origin?.kind === "study") {
+    if (origin.entryKey === key && studyJourney.canReturnToStudyOrigin(origin)) {
+      origin.returningByButton = false;
+      returning = origin;
+    } else if (!origin.routeEntries.has(key)) journeyReturnOrigin = null;
+  }
   const libraryPath = awsLibraryPath(location.search);
   const path = practicePath(location.search);
   if (libraryPath !== null) visitAwsLibrary(libraryPath || awsLibraryLegacyHome);
   else if (path !== null) visitPractice(path);
-  else if (studyJourneyPath(location.search) !== null) visitStudyJourney(false, fromResult ? origin : undefined);
+  else if (studyJourneyPath(location.search) !== null) visitStudyJourney(false, returning);
   else if (["practice", "aws-library", "study-journey"].includes(state.view)) {
     const view = history.state?.portalView;
     const exists = portalViews().has(view);
@@ -2223,7 +2356,9 @@ document.addEventListener("click", (event) => {
   if (libraryLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
       && state.me && !state.studentView && !state.classReport) {
     event.preventDefault();
-    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true });
+    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true,
+      journeyOrigin: studyJourney.captureStudyOrigin(libraryLink), followJourney: !!libraryLink.closest("main .aws-library-page"),
+    });
   }
   const sectionLink = event.target.closest("a[data-aws-library-section], a[data-aws-compare-section], a[data-practice-review-section], a[data-practice-levels-link]");
   if (sectionLink && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -2244,11 +2379,17 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     const { practiceRoute, practiceEntry, practiceResult, practicePlan } = practiceLink.dataset;
     if (practicePlan) return visitConfirmationPlan(practiceRoute, practicePlan);
+    const quick = state.view === "aws-library" && practiceLink.closest(".aws-library-page") &&
+      resolvePracticeRoute(practiceRoute).quickDomainId;
+    if (quick && !studyGuidanceVisible()) return;
     const journeyOrigin = studyJourney.captureResultOrigin(practiceLink);
-    return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult, journeyOrigin });
+    return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult,
+      journeyOrigin, journeyStep: quick ? "quick" : undefined,
+    });
   }
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.hasAttribute("data-study-journey-return")) return returnToStudyJourney(studyJourneyReturnOrigin());
   if (button.dataset.studyReading) return studyJourney.markReading(button);
   if (button.hasAttribute("data-study-retry") && state.view === "study-journey") return studyJourney.loadPanel();
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();
@@ -2361,21 +2502,18 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.practiceAction) {
-    if (button.dataset.practiceAction === "return-to-study-journey") {
-      const origin = journeyOriginForResult();
-      if (origin && !origin.returningByButton) {
-        // O botão sempre volta uma entrada, mesmo quando o navegador não expõe a chave da entrada de origem.
-        origin.returningByButton = true;
-        history.back();
-      }
-      return;
-    }
+    if (button.dataset.practiceAction === "return-to-study-journey")
+      return returnToStudyJourney(journeyOriginForResult() || journeyOriginForTrainingResult());
     if (button.dataset.practiceAction === "launch-mode") {
       const plan = practiceHandlers.selectedModePlan(button.dataset.practiceValue);
-      if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan });
+      if (plan) visitPractice(practiceExamPath(plan.exam), { push: true, plan,
+        journeyStep: currentStudyJourneyStep()?.kind === "quick" ? "training" : undefined,
+      });
       return;
     }
     const destination = practiceHandlers.action(button.dataset.practiceAction, button.dataset.practiceValue);
+    if (["start", "start-local"].includes(button.dataset.practiceAction))
+      rememberJourneyTrainingAttempt(currentStudyJourneyStep(), state.practice);
     if (destination) focusPractice(destination);
     return;
   }

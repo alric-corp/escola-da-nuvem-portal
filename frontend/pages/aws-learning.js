@@ -185,7 +185,7 @@ export function renderRelatedPractice(ref, layout = "") {
   // completa de simulados, com nível e quantidade, abre sob demanda.
   if (layout === "service") {
     const total = rows.reduce((sum, { count }) => sum + count, 0);
-    const quickItem = primaryDomain ? `<section class="aws-practice-item" data-learning-quick-domain="${e(primaryDomain.id)}" aria-labelledby="learning-quick-title">
+    const quickItem = primaryDomain ? `<section class="aws-practice-item" data-learning-quick-domain="${e(primaryDomain.id)}" aria-labelledby="learning-quick-title" data-challenge-hints data-study-guidance hidden>
       <h3 id="learning-quick-title">Treino rápido por domínio</h3>
       <p>Até 10 questões de ${e(primaryDomain.title)} sem limite de tempo.</p>
       <a class="text-link" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}">Abrir treino rápido ${icon("arrow", 16)}</a>
@@ -193,7 +193,7 @@ export function renderRelatedPractice(ref, layout = "") {
     const journeyItem = `<section class="aws-practice-item" aria-labelledby="learning-journey-title">
       <h3 id="learning-journey-title">Minha jornada de estudos</h3>
       <p>Acesse o seu plano e veja a próxima etapa.</p>
-      <button type="button" class="text-link" data-view="study-journey">Abrir minha Jornada ${icon("arrow", 16)}</button>
+      <button type="button" class="text-link" id="learning-journey-return" data-study-journey-return><span data-study-journey-return-label>Abrir minha Jornada de estudos</span> ${icon("arrow", 16)}</button>
     </section>`;
     return `<section class="aws-practice-item" aria-labelledby="learning-reverse-title">
       <h3 id="learning-reverse-title">Simulados que incluem este tema</h3>
@@ -205,8 +205,8 @@ export function renderRelatedPractice(ref, layout = "") {
     <h2 id="learning-quick-title">Treino rápido por domínio</h2>
     <p>Pratique até 10 questões de ${e(primaryDomain.title)} sem limite de tempo ou acompanhe seu plano.</p>
     <div class="learning-continue-actions">
-      <a class="text-link learning-title" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}">Abrir treino rápido · Domínio ${e(primaryDomain.id)} <span aria-hidden="true">→</span></a>
-      <button type="button" class="text-link learning-title" data-view="study-journey">Abrir minha Jornada de estudos <span aria-hidden="true">→</span></button>
+      <a class="text-link learning-title" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}" data-challenge-hints data-study-guidance hidden>Abrir treino rápido · Domínio ${e(primaryDomain.id)} <span aria-hidden="true">→</span></a>
+      <button type="button" class="text-link learning-title" id="learning-journey-return" data-study-journey-return><span data-study-journey-return-label>Abrir minha Jornada de estudos</span> <span aria-hidden="true">→</span></button>
     </div>
   </section>` : "";
   return `<section class="learning-panel learning-reverse" aria-labelledby="learning-reverse-title">

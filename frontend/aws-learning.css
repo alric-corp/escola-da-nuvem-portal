@@ -24,6 +24,7 @@
 }
 .learning-question { margin-block-start: var(--space-3); }
 .learning-plan, .learning-reverse, .learning-continue { margin-block: var(--space-3); }
+.learning-continue [data-challenge-hints][hidden], .aws-practice-item[data-challenge-hints][hidden] { display: none; }
 .learning-continue-actions {
   display: flex;
   flex-wrap: wrap;

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,10 @@ const mime = {
 };
 
 const exam = practiceExams[0];
+const vpcPath = "clf-c02/fundamentos/vpc-e-rotas";
+const vpcTitle = "VPC, sub-redes e rotas";
+const guardDutyPath = "clf-c02/comparador/guardduty-inspector-macie-security-hub";
+const journeyTitle = "Minha jornada de estudos";
 const networkChallenge = challengeDefinitions.get("clf-redes-conectividade");
 const networkSolution = {
   rede: "vpc",
@@ -71,9 +75,17 @@ async function openContext(t, {
   hasTouch = false,
   reducedMotion = "no-preference",
   text = 1,
+  records = {},
 } = {}) {
   const state = { sub };
-  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, hasTouch, reducedMotion });
+  const context = await browser.newContext({
+    viewport: { width, height }, locale: "pt-BR", colorScheme, hasTouch, isMobile: hasTouch, reducedMotion,
+  });
+  await context.addInitScript(({ accessToken, records }) => {
+    if (localStorage.getItem("avanca.session")) return;
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86_400_000 }));
+    for (const [key, model] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(model));
+  }, { accessToken: tokenFor(sub), records });
   const errors = [];
   const external = [];
   await context.route("**/*", async (route) => {
@@ -105,10 +117,6 @@ async function openContext(t, {
   };
 
   const page = await newPage();
-  await page.goto(origin + prefix);
-  await page.evaluate(({ accessToken }) => {
-    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86_400_000 }));
-  }, { accessToken: tokenFor(state.sub) });
 
   t.after(async () => {
     await context.close();
@@ -129,28 +137,94 @@ async function openContext(t, {
   };
 }
 
-function completedAttemptFor(domainId = "3") {
-  const model = freshPractice(exam.id);
-  const now = Date.now() - 60_000;
-  const domainQuestions = exam.questions.filter((q) => q.domain === domainId).slice(0, 4);
-  const questionIds = domainQuestions.map(({ id }) => id);
-  startPractice(model, { mode: "study", questionIds, shuffle: false, timeLimitMinutes: null }, now);
-  for (const q of domainQuestions) {
+function completeWithErrors(model, questions, startedAt) {
+  const questionIds = questions.map(({ id }) => id);
+  assert.ok(startPractice(model, { mode: "study", questionIds, shuffle: false, timeLimitMinutes: null }, startedAt));
+  for (const q of questions) {
     const wrong = q.options.find((opt) => !q.correct.includes(opt.id)).id;
     model.current.answers[q.id] = [wrong, ...q.correct.slice(1)];
   }
-  finishPractice(model, now + 5_000);
+  assert.ok(finishPractice(model, startedAt + 5_000));
   return model;
 }
 
+function networkHistory(sub) {
+  const now = Date.now(), day = 86_400_000;
+  const first = practiceExams.find(({ id }) => id === "clf-c02-easy-05-v1");
+  const second = practiceExams.find(({ id }) => id === "clf-c02-very-hard-01-v1");
+  // Questões de referência principal única f:vpc-e-rotas. Três respostas completas em dois bancos.
+  const firstQuestion = first.questions.find(({ id }) => id === 29);
+  const secondQuestion = second.questions.find(({ id }) => id === 18);
+  const firstModel = completeWithErrors(freshPractice(first.id), [firstQuestion], now - 3 * day);
+  completeWithErrors(firstModel, [firstQuestion], now - day);
+  const secondModel = completeWithErrors(freshPractice(second.id), [secondQuestion], now - 2 * day);
+  return {
+    [practiceKey(`${sub}@example.test`, first.id)]: firstModel,
+    [practiceKey(`${sub}@example.test`, second.id)]: secondModel,
+  };
+}
+
+const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: typeof name === "string" });
+
+async function captureJourneyOrigin(page) {
+  await page.goto(`${origin}${prefix}?jornada=clf-c02`);
+  await heading(page, journeyTitle).waitFor();
+  await page.waitForLoadState("networkidle");
+  const period = page.getByLabel("Período da análise", { exact: true });
+  await period.selectOption("7");
+  const link = page.locator(`[data-study-attention-topic="f:vpc-e-rotas"] a[data-study-journey-origin][data-aws-library-path="${vpcPath}"]`);
+  await link.waitFor();
+  const id = await link.getAttribute("id");
+  assert.ok(id, "o ponto de retorno identifica o link real da Jornada");
+  const top = await link.evaluate((element) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - Math.round(innerHeight * 0.44));
+    return element.getBoundingClientRect().top;
+  });
+  const entryKey = await page.evaluate(() => window.navigation?.currentEntry?.key);
+  assert.ok(entryKey, "a volta contextual de várias etapas usa a entrada nativa");
+  return { link, id, top, url: page.url(), entryKey };
+}
+
+async function assertJourneyRestored(page, { id, top, url, entryKey }) {
+  await heading(page, journeyTitle).waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(await page.evaluate(() => window.navigation.currentEntry.key), entryKey);
+  assert.equal(await page.getByLabel("Período da análise", { exact: true }).inputValue(), "7");
+  await page.waitForFunction(({ id, top }) => {
+    const target = document.getElementById(id);
+    if (!target || document.activeElement !== target) return false;
+    const box = target.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return Math.abs(box.top - top) <= 8 && target.contains(hit);
+  }, { id, top }, { timeout: 5000 });
+}
+
+async function captureEvidence(page, name, visibleControl) {
+  const directory = process.env.INTEGRATED_LEARNING_EVIDENCE;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  await visibleControl?.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.resolve(directory, name + ".png"), animations: "disabled" });
+}
+
 async function solveNetworkChallenge(page) {
-  const listDisclosure = page.locator("details.aws-challenge-list > summary");
-  await listDisclosure.click();
+  const listDisclosure = page.locator("details.aws-challenge-list");
+  if (!await listDisclosure.evaluate((details) => details.open)) await listDisclosure.locator(":scope > summary").click();
   for (const [slotId, optionId] of Object.entries(networkSolution)) {
     await page.locator(`#aws-challenge-list-${slotId}`).selectOption(optionId);
   }
   await page.locator("#aws-challenge-validate").click();
   await page.locator("#aws-challenge-result-title").waitFor({ state: "visible" });
+}
+
+async function startRelatedCards(page) {
+  await page.getByRole("link", { name: "Ver cartões relacionados", exact: true }).click();
+  await heading(page, "Flashcards AWS").waitFor();
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+  await page.getByRole("button", { name: "Revelar resposta" }).click();
+  await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+  await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
+  await heading(page, /^Sessão (encerrada|concluída)$/).waitFor();
 }
 
 const brokenWordsIn = (page, selector) => page.locator(selector).evaluateAll((roots) => {
@@ -184,18 +258,8 @@ const brokenWordsIn = (page, selector) => page.locator(selector).evaluateAll((ro
   return broken.sort();
 });
 
-test("#328: percurso completo EC2 em sub-rede privada conecta Jornada, Biblioteca, Animação, Comparador, Flashcards, Desafio, Treino rápido no Domínio 3 e retorno à Jornada", async (t) => {
+test("#328: fichas de EC2 e VPC conectam serviços, comparações, animações e desafios", async (t) => {
   const { page } = await openContext(t, { sub: "aluna-ec2-privada" });
-  const seeded = completedAttemptFor("3");
-  await page.evaluate(({ key, model }) => {
-    localStorage.setItem(key, JSON.stringify(model));
-  }, { key: practiceKey("aluna-ec2-privada@example.test", exam.id), model: seeded });
-
-  // 1. Diagnóstico na Minha jornada de estudos
-  await page.goto(`${origin}${prefix}?jornada=clf-c02`);
-  await page.getByRole("heading", { name: "Minha jornada de estudos", level: 1 }).waitFor();
-
-  // 2. Ficha s:ec2 -> simetria com s:vpc, comparações de rede/segurança, treino rápido por domínio e retorno à jornada
   await page.goto(`${origin}${prefix}?biblioteca=clf-c02/ec2`);
   await page.getByRole("heading", { level: 1, name: /Amazon EC2/ }).waitFor();
   await page.locator("details[data-disclosure='related'] > summary").click();
@@ -208,72 +272,133 @@ test("#328: percurso completo EC2 em sub-rede privada conecta Jornada, Bibliotec
   await servicePractice.getByRole("region", { name: "Treino rápido por domínio" }).waitFor();
   await servicePractice.getByRole("region", { name: "Minha jornada de estudos" }).waitFor();
 
-  // 3. Fundamento f:vpc-e-rotas -> animações IGW/NAT, 3 comparações de rede, flashcards, desafio Redes e conectividade
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/vpc-e-rotas`);
-  await page.getByRole("heading", { level: 1, name: "VPC, sub-redes e rotas" }).waitFor();
-  assert.ok(await page.locator("[data-aws-anim-open]").count() >= 2, "animações IGW e NAT presentes em f:vpc-e-rotas");
+  await page.goto(`${origin}${prefix}?biblioteca=${vpcPath}`);
+  await heading(page, vpcTitle).waitFor();
+  await page.locator("[data-aws-anim-open]").nth(1).waitFor({ state: "attached" });
   for (const title of ["NAT Gateway × Internet Gateway", "Security Groups × Network ACLs", "Gateway Endpoint × Interface Endpoint"]) {
     await page.getByRole("link", { name: new RegExp(title) }).first().waitFor();
   }
   const challengeSuggestion = page.locator("[data-aws-challenge-suggestion]");
   await challengeSuggestion.getByRole("link", { name: "Redes e conectividade" }).waitFor();
 
-  // 4. Comparador Security Groups × Network ACLs -> Flashcards relacionados -> retorno
-  await page.getByRole("link", { name: /Security Groups × Network ACLs/ }).first().click();
-  await page.getByRole("heading", { level: 1, name: "Security Groups × Network ACLs" }).waitFor();
-  await page.getByRole("link", { name: /Ver cartões relacionados/ }).click();
-  await page.getByRole("heading", { level: 1, name: /Flashcards/ }).waitFor();
-  await page.goBack();
-  await page.getByRole("heading", { level: 1, name: "Security Groups × Network ACLs" }).waitFor();
+  await page.locator(".learning-continue").getByRole("button", { name: "Abrir minha Jornada de estudos", exact: true }).click();
+  await heading(page, journeyTitle).waitFor();
+  assert.equal(new URL(page.url()).search, "?jornada=clf-c02");
+});
 
-  // 5. Desafio Redes e conectividade -> validação -> abertura canônica da Jornada direto do pós-Desafio validado (#241 precedência)
-  await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Redes e conectividade" }).click();
-  await page.getByRole("heading", { level: 1, name: "Redes e conectividade" }).waitFor();
+test("#328: o pós-Desafio aberto diretamente oferece a entrada canônica da Jornada", async (t) => {
+  const { page } = await openContext(t);
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
+  await heading(page, "Redes e conectividade").waitFor();
   await solveNetworkChallenge(page);
   assert.equal(await page.evaluate(() => document.activeElement?.id), "aws-challenge-result-title");
 
   const relatedConcepts = page.getByRole("region", { name: "Conceitos relacionados" });
-  for (const label of ["VPC, sub-redes e rotas", "Security Groups e Network ACLs", "DNS e conectividade privada ou híbrida", "Direct Connect × Site-to-Site VPN"]) {
-    await relatedConcepts.getByRole("link", { name: label }).waitFor();
+  for (const path of [vpcPath, "clf-c02/fundamentos/seguranca-de-redes", "clf-c02/fundamentos/conectividade-e-dns",
+    "clf-c02/comparador/direct-connect-vpn"]) {
+    await relatedConcepts.locator(`a[data-aws-library-path="${path}"]`).waitFor();
   }
 
   const nextSteps = page.getByRole("region", { name: "Próximos passos" });
   await nextSteps.getByRole("link", { name: "Estudar com Flashcards" }).waitFor();
   await nextSteps.getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem" }).waitFor();
 
-  const journeyBtn = page.getByRole("button", { name: "Abrir minha Jornada de estudos" });
-  await journeyBtn.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("jornada"), "clf-c02");
-  assert.equal(new URL(page.url()).searchParams.has("biblioteca"), false);
+  assert.equal(await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Abrir minha Jornada de estudos", exact: true }).press("Enter");
+  await heading(page, journeyTitle).waitFor();
+  assert.equal(new URL(page.url()).search, "?jornada=clf-c02");
+});
 
-  // 6. Do pós-Desafio validado -> Treino rápido pré-filtrado no Domínio 3 (Tecnologia e serviços da nuvem) via teclado
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
-  await page.getByRole("heading", { level: 1, name: "Redes e conectividade" }).waitFor();
+test("#328: da Jornada ao resumo de Flashcards, o retorno restaura a leitura por teclado após mudar a largura", async (t) => {
+  const sub = "aluna-jornada-cartoes";
+  const { page } = await openContext(t, {
+    sub, width: 320, height: 800, text: 2, colorScheme: "dark", reducedMotion: "reduce", records: networkHistory(sub),
+  });
+  const source = await captureJourneyOrigin(page);
+  await captureEvidence(page, "01-jornada-origem-320");
+  await source.link.press("Enter");
+  await heading(page, vpcTitle).waitFor();
+  await startRelatedCards(page);
+  const topics = page.getByRole("region", { name: "Temas para reforçar" });
+  await topics.getByRole("link", { name: vpcTitle, exact: true }).waitFor();
+  const back = page.locator("button[data-study-journey-return]")
+    .and(page.getByRole("button", { name: "Voltar à Jornada", exact: true }));
+  await back.waitFor();
+  await captureEvidence(page, "02-resumo-flashcards-320", back);
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  await back.press("Enter");
+  await assertJourneyRestored(page, source);
+  assert.ok(await source.link.evaluate((element) => element.matches(":focus-visible")));
+  await captureEvidence(page, "03-jornada-restaurada-390");
+});
+
+test("#328: da Jornada ao Desafio e ao resultado do treino por domínio, a volta por toque alcança a origem", async (t) => {
+  const sub = "aluna-jornada-treino";
+  const { page } = await openContext(t, {
+    sub, width: 390, height: 844, text: 2, hasTouch: true, reducedMotion: "reduce", records: networkHistory(sub),
+  });
+  const source = await captureJourneyOrigin(page);
+  await source.link.tap();
+  await heading(page, vpcTitle).waitFor();
+  await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Redes e conectividade", exact: true }).tap();
+  await heading(page, "Redes e conectividade").waitFor();
   await solveNetworkChallenge(page);
-  const quickLink = page.getByRole("region", { name: "Próximos passos" })
-    .getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem" });
-  await quickLink.focus();
-  await page.keyboard.press("Enter");
-
-  await page.getByRole("heading", { level: 1, name: "Treino rápido" }).waitFor();
+  await page.getByRole("region", { name: "Próximos passos" })
+    .getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem", exact: true }).tap();
+  await heading(page, "Treino rápido").waitFor();
   assert.equal(new URL(page.url()).searchParams.get("simulados"), "clf-c02/treino-rapido/dominio/3");
   assert.equal(await page.locator("#practice-shortcut-domain").inputValue(), "3");
   assert.match(await page.locator("#practice-quick-summary").textContent(), /Tecnologia e serviços da nuvem/);
+  await page.getByRole("button", { name: "Iniciar treino", exact: true }).tap();
+  await heading(page, "Questão 1 de 10").waitFor();
+  assert.equal(await page.locator(".practice-question-context").textContent(), "Tecnologia e serviços da nuvem");
+  await page.getByRole("button", { name: "Revisar e concluir tentativa", exact: true }).tap();
+  await page.getByRole("button", { name: "Concluir e ver resultado", exact: true }).tap();
+  await heading(page, "Resultado do treino").waitFor();
+  const back = page.locator('button[data-practice-action="return-to-study-journey"]')
+    .and(page.getByRole("button", { name: "Voltar à Jornada", exact: true }));
+  await back.waitFor();
+  await captureEvidence(page, "04-resultado-treino-390", back);
+  await back.tap();
+  await assertJourneyRestored(page, source);
+  await captureEvidence(page, "05-jornada-apos-treino-390");
+});
 
-  // 7. Abertura direta de fundamento sem passar antes pela Jornada -> Abrir minha Jornada de estudos leva à rota canônica
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/vpc-e-rotas`);
-  await page.getByRole("heading", { level: 1, name: "VPC, sub-redes e rotas" }).waitFor();
-  await page.locator(".learning-continue").getByRole("button", { name: /Abrir minha Jornada de estudos/ }).click();
-  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("jornada"), "clf-c02");
+test("#328: a volta dos Flashcards ao Comparador mantém a seleção não padrão do #317", async (t) => {
+  const { page } = await openContext(t, { sub: "aluna-comparador" });
+  const comparison = heading(page, "GuardDuty × Inspector × Macie × Security Hub");
+  await page.goto(`${origin}${prefix}?biblioteca=${guardDutyPath}`);
+  await comparison.waitFor();
+  await page.locator('[data-aws-compare-participant="macie"]').click();
+  await page.locator('[data-aws-compare-participant="security-hub"]').click();
+  const selected = () => page.locator("[data-aws-compare-participant]:checked")
+    .evaluateAll((nodes) => nodes.map((node) => node.dataset.awsCompareParticipant));
+  const original = page.url();
+  assert.deepEqual(await selected(), ["guardduty", "inspector"]);
+  await startRelatedCards(page);
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  const back = page.getByRole("link", { name: /^Voltar a GuardDuty/ });
+  await back.waitFor();
+  assert.equal(await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).count(), 0);
+  await page.goBack();
+  const checkReturn = async () => {
+    await comparison.waitFor();
+    assert.equal(page.url(), original);
+    assert.deepEqual(await selected(), ["guardduty", "inspector"]);
+    assert.ok(await comparison.evaluate((node) => node === document.activeElement));
+  };
+  await checkReturn();
+  await page.goForward();
+  await back.press("Enter");
+  await checkReturn();
+  await captureEvidence(page, "06-comparador-restaurado");
 });
 
 test("#328: Segurança (GuardDuty×Inspector×Macie×Security Hub → Central de segurança → Domínio 2) e fallbacks para domínio ou conteúdo indisponível", async (t) => {
   const { page } = await openContext(t, { sub: "aluna-seguranca" });
 
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/comparador/guardduty-inspector-macie-security-hub`);
+  await page.goto(`${origin}${prefix}?biblioteca=${guardDutyPath}`);
   await page.getByRole("heading", { level: 1, name: "GuardDuty × Inspector × Macie × Security Hub" }).waitFor();
   await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Central de segurança" }).waitFor();
 
@@ -288,31 +413,40 @@ test("#328: Segurança (GuardDuty×Inspector×Macie×Security Hub → Central de
   await page.getByText("Domínio não encontrado para treino rápido.").waitFor();
   assert.equal(await page.locator("#practice-shortcut-domain").count(), 0);
 
-  // Fallback para ficha sem questões mapeadas diretamente no learning-index (ex.: s:aurora-dsql ou similar sem vínculo)
-  const unmappedSlug = await page.evaluate(async () => {
+  // Amazon Q tem cartões, mas não tem vínculo direto no índice de questões.
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/amazon-q`);
+  await heading(page, /Amazon Q/).waitFor();
+  await page.getByRole("region", { name: "Estude com Flashcards" }).waitFor();
+  const indexed = await page.evaluate(async () => {
     const res = await fetch("data/aws-learning/learning-index.json");
     const { content } = await res.json();
-    const { awsLibraryCertifications } = await import("./data/aws-library/index.js");
-    const services = awsLibraryCertifications[0].services;
-    return services.find(({ slug }) => !Object.hasOwn(content, `s:${slug}`))?.slug || "";
+    return Object.hasOwn(content, "s:amazon-q");
   });
-  if (unmappedSlug) {
-    await page.goto(`${origin}${prefix}?biblioteca=clf-c02/${unmappedSlug}`);
-    await page.locator(".aws-library-page h1").waitFor();
-    assert.equal(await page.locator("[data-learning-quick-domain]").count(), 0);
-    await page.getByRole("region", { name: "Estude com Flashcards" }).waitFor();
-  }
+  assert.equal(indexed, false);
+  assert.equal(await page.locator("[data-learning-quick-domain]").count(), 0);
 });
 
-test("#328: proteção durante simulado em modo exame ativo oculta Próximos passos do desafio entre abas e restaura ao encerrar", async (t) => {
-  const { page, newPage } = await openContext(t, { sub: "aluna-exame-ativo" });
+test("#328: exame em outra aba oculta Próximos passos e invalida o retorno contextual", async (t) => {
+  const sub = "aluna-exame-ativo";
+  const { page, newPage } = await openContext(t, { sub, records: networkHistory(sub) });
   const otherTab = await newPage();
   await otherTab.goto(`${origin}${prefix}?jornada=clf-c02`);
 
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
-  await page.getByRole("heading", { level: 1, name: "Redes e conectividade" }).waitFor();
+  const source = await captureJourneyOrigin(page);
+  await source.link.click();
+  await heading(page, vpcTitle).waitFor();
+  await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Redes e conectividade", exact: true }).click();
+  await heading(page, "Redes e conectividade").waitFor();
   await solveNetworkChallenge(page);
-  await page.getByRole("region", { name: "Próximos passos" }).waitFor({ state: "visible" });
+  const nextSteps = page.getByRole("region", { name: "Próximos passos" });
+  await nextSteps.waitFor();
+  const back = page.getByRole("button", { name: "Voltar à Jornada", exact: true });
+  const open = page.getByRole("button", { name: "Abrir minha Jornada de estudos", exact: true });
+  await back.waitFor();
+  await nextSteps.getByRole("link", { name: "Estudar com Flashcards", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  const quick = nextSteps.getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem", exact: true });
+  assert.ok(await quick.evaluate((element) => element === document.activeElement && element.matches(":focus-visible")));
 
   // Inicia um simulado em modo exame ativo na outra aba da mesma conta
   const activeExamModel = freshPractice(exam.id);
@@ -320,50 +454,71 @@ test("#328: proteção durante simulado em modo exame ativo oculta Próximos pas
     mode: "exam",
     questionIds: exam.questions.slice(0, 10).map(({ id }) => id),
     shuffle: false,
-    timeLimitMinutes: 90,
+    timeLimitMinutes: exam.minutes,
   }, Date.now());
 
-  const storageKey = practiceKey("aluna-exame-ativo@example.test", exam.id);
+  const storageKey = practiceKey(`${sub}@example.test`, exam.id);
   await otherTab.evaluate(({ key, model }) => {
     localStorage.setItem(key, JSON.stringify(model));
   }, { key: storageKey, model: activeExamModel });
 
-  await page.getByRole("region", { name: "Próximos passos" }).waitFor({ state: "hidden" });
+  await nextSteps.waitFor({ state: "hidden" });
+  await open.waitFor();
+  const review = page.getByRole("button", { name: "Revisar escolhas", exact: true });
+  assert.ok(await review.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return element === document.activeElement && element.matches(":focus-visible") &&
+      top >= 0 && bottom <= innerHeight && element.contains(hit);
+  }), "ao ocultar o atalho focado, Revisar escolhas recebe foco visível");
+  assert.equal(await back.count(), 0);
   assert.equal(await page.locator("[data-challenge-hints]:visible").count(), 0);
   assert.equal(await page.locator("[data-challenge-hints] li").count(), networkChallenge.hints.length);
 
   // Encerra o exame na outra aba: os próximos passos voltam a ficar visíveis sem perder a validação
   await otherTab.evaluate((key) => localStorage.removeItem(key), storageKey);
-  await page.getByRole("region", { name: "Próximos passos" }).waitFor({ state: "visible" });
+  await nextSteps.waitFor();
   assert.equal(await page.locator("#aws-challenge-result-title").isVisible(), true);
+  assert.equal(await back.count(), 0);
+  await open.click();
+  await heading(page, journeyTitle).waitFor();
+  assert.equal(await source.link.evaluate((element) => element === document.activeElement), false);
 });
 
-test("#328: isolamento estrito entre contas (Conta A → Conta B) não compartilha validação de desafio nem histórico de treino", async (t) => {
-  const { page, switchAccount } = await openContext(t, { sub: "conta-isolada-a" });
-
-  // Conta A valida o desafio e possui histórico de simulado
-  const seededA = completedAttemptFor("3");
-  await page.evaluate(({ key, model }) => {
-    localStorage.setItem(key, JSON.stringify(model));
-  }, { key: practiceKey("conta-isolada-a@example.test", exam.id), model: seededA });
+test("#328: Conta A → Conta B → Conta A preserva validação do desafio e histórico de treino por conta", async (t) => {
+  const sub = "conta-isolada-a";
+  const questions = exam.questions.filter(({ domain }) => domain === "3");
+  assert.ok(questions.length >= 20);
+  const seededA = completeWithErrors(freshPractice(exam.id), questions, Date.now() - 60_000);
+  const { page, switchAccount } = await openContext(t, {
+    sub, records: { [practiceKey(`${sub}@example.test`, exam.id)]: seededA },
+  });
+  const openCatalog = async () => {
+    await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios`);
+    return page.locator(".aws-challenge-catalog-card").filter({ hasText: "Redes e conectividade" });
+  };
+  const checkQuickHistory = async (novelty) => {
+    await page.goto(`${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`);
+    await heading(page, "Treino rápido").waitFor();
+    await page.getByText("Escolher banco", { exact: true }).click();
+    await page.locator("#practice-shortcut-bank").selectOption(exam.id);
+    await page.locator("#practice-shortcut-limit").selectOption("20");
+    await page.locator("#practice-quick-summary").getByText(novelty, { exact: true }).waitFor();
+  };
 
   await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
-  await page.getByRole("heading", { level: 1, name: "Redes e conectividade" }).waitFor();
+  await heading(page, "Redes e conectividade").waitFor();
   await solveNetworkChallenge(page);
+  await (await openCatalog()).getByText(/1 validação\./).waitFor();
+  await checkQuickHistory("0 inéditas e 20 respondidas anteriormente.");
 
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios`);
-  const cardA = page.locator(".aws-challenge-catalog-card").filter({ hasText: "Redes e conectividade" });
-  await cardA.getByText(/1 validação\./).waitFor();
-
-  // Troca para Conta B no mesmo navegador
   await switchAccount("conta-isolada-b");
-  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios`);
-  const cardB = page.locator(".aws-challenge-catalog-card").filter({ hasText: "Redes e conectividade" });
-  await cardB.getByText("Ainda sem validação.").waitFor();
+  await (await openCatalog()).getByText("Ainda sem validação.").waitFor();
+  await checkQuickHistory("Todas inéditas no histórico disponível.");
 
-  await page.goto(`${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`);
-  await page.getByRole("heading", { level: 1, name: "Treino rápido" }).waitFor();
-  await page.locator("#practice-quick-summary").getByText("Todas inéditas no histórico disponível.").waitFor();
+  await switchAccount(sub);
+  await (await openCatalog()).getByText(/1 validação\./).waitFor();
+  await checkQuickHistory("0 inéditas e 20 respondidas anteriormente.");
 });
 
 test("#328: Claro/Escuro, toque, movimento reduzido e 1440/390/320 px com texto a 200% sem rolagem horizontal nem palavras partidas", async (t) => {
@@ -381,13 +536,15 @@ test("#328: Claro/Escuro, toque, movimento reduzido e 1440/390/320 px com texto 
     // Ficha de serviço s:ec2
     await page.goto(`${origin}${prefix}?biblioteca=clf-c02/ec2`);
     await page.getByRole("heading", { level: 1, name: /Amazon EC2/ }).waitFor();
+    await page.getByRole("region", { name: "Treino rápido por domínio" }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `ec2 overflow ${label}`);
     assert.deepEqual(await brokenWordsIn(page, ".aws-service-practice"), [], `ec2 palavras ${label}`);
 
     // Fundamento f:vpc-e-rotas
     await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/vpc-e-rotas`);
-    await page.getByRole("heading", { level: 1, name: "VPC, sub-redes e rotas" }).waitFor();
+    await heading(page, vpcTitle).waitFor();
+    await page.locator(".learning-continue").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `vpc-e-rotas overflow ${label}`);
     assert.deepEqual(await brokenWordsIn(page, ".learning-continue"), [], `vpc-e-rotas palavras ${label}`);
     for (const box of await page.locator(".learning-continue :is(a, button)").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {

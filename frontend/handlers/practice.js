@@ -416,8 +416,7 @@ function reviewedAttempt(ui) {
   return null;
 }
 
-function reviewGuidance(ui) {
-  const { sync } = ui;
+export function practiceGuidance(certification, sync = accountSync()) {
   if (sync) {
     if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
       command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
@@ -425,8 +424,10 @@ function reviewGuidance(ui) {
     try { localStorage.getItem(bindingKey(state.me)); }
     catch { return "history"; }
   }
-  return hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), sync?.now() ?? Date.now()) ? "exam" : "ready";
+  return hasActiveChallengeExam(studyPracticeModels(certification), sync?.now() ?? Date.now()) ? "exam" : "ready";
 }
+
+const reviewGuidance = (ui) => practiceGuidance(ui.route.certification.id, ui.sync);
 
 function reviewGuidanceChanged(ui) {
   return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidance !== reviewGuidance(ui);

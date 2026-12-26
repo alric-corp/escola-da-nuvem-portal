@@ -34,9 +34,9 @@ Adotamos uma **arquitetura incremental de integração por contratos e rotas can
    - [../frontend/practice-navigation.js](../frontend/practice-navigation.js) estende `practiceModePath(certificationId, mode, domainId)` e `resolvePracticeRoute(path)` com validação *fail-closed* sobre `certification.domains`.
    - [../frontend/handlers/practice.js](../frontend/handlers/practice.js) inicializa `modeSettings.domain` com `route.quickDomainId ?? "all"`, reutilizando o motor existente `trainingBanks` de [../frontend/practice-shortcuts.js](../frontend/practice-shortcuts.js) sem duplicar regras de seleção ou exclusão de bancos ocupados.
 4. **Ações contextualizadas de continuidade e retorno nas superfícies existentes (sem novo dashboard ou menu global):**
-   - Em [../frontend/pages/aws-learning.js](../frontend/pages/aws-learning.js), fichas de Serviço, Fundamentos e Comparador ganham acesso direto ao `Treino rápido` pré-filtrado no domínio predominante do tema e atalho canônico `Abrir minha Jornada de estudos` (`data-view="study-journey"`), mantendo intacta a seção existente *Simulados que incluem este tema*.
-   - Em [../frontend/pages/aws-challenges.js](../frontend/pages/aws-challenges.js), a validação do Desafio passa a exibir próximos passos para **Flashcards relacionados** e **Treino rápido no domínio do desafio** (protegidos por `data-challenge-hints` durante simulado em modo exame ativo) e botão `Abrir minha Jornada de estudos` (`data-view="study-journey"`).
-   - **Precedência estrita da `#241 R08-2`:** nenhum segundo mecanismo de retorno contextual (histórico paralelo, `sessionStorage` ou manipulador próprio em `app.js`) é criado. Quem chega diretamente ou encerra uma prática aciona a rota canônica da Jornada via `data-view="study-journey"`, enquanto a restauração contextual de período, seções, posição e foco permanece sob responsabilidade única do contrato central da `#241 R08-2`.
+   - Em [../frontend/pages/aws-learning.js](../frontend/pages/aws-learning.js), fichas de Serviço, Fundamentos e Comparador oferecem `Treino rápido` no domínio predominante do tema e uma ação para a Jornada junto à seção *Simulados que incluem este tema*.
+   - Em [../frontend/pages/aws-challenges.js](../frontend/pages/aws-challenges.js), a validação do Desafio oferece **Flashcards relacionados**, **Treino rápido no domínio do desafio** e uma ação para a Jornada. `data-challenge-hints` protege Flashcards e Treino rápido enquanto o histórico de exames é desconhecido ou há exame ativo.
+   - **Precedência da `#241 R08-2`:** o [roteador do portal](../frontend/app.js) guarda em memória a entrada da Jornada, a sessão da conta e o link de origem. O resumo de Flashcards e o resultado do treino podem devolver o aluno à entrada exata. O mesmo retorno restaura a posição e o foco no controle original. Em acesso direto ou sem uma entrada verificável para o percurso de várias etapas, o destino é a rota canônica da Jornada. O botão de uma etapa do R08-2 também funciona sem Navigation API. [Draft do R08-2](https://github.com/alric-corp/escola-da-nuvem-portal/pull/334)
 
 ---
 
@@ -57,10 +57,10 @@ Adotamos uma **arquitetura incremental de integração por contratos e rotas can
   - Várias referências canônicas possuem apenas `1` a `4` questões distribuídas em bancos distintos (e `4` fichas possuem `0` questões diretas), enquanto o `Treino rápido` opera sobre um banco livre por vez (`10` ou `20` questões) para não bloquear nem contaminar vários simulados simultaneamente.
   - Filtrar pelo **domínio oficial CLF-C02** predominante do tema garante estoque amplo em qualquer nível de dificuldade, alinha-se ao guia oficial do exame e mantém fronteira limpa com a Confirmação Espaçada O4 (`study-confirmation.js`) e com o Simulado Personalizado (`#106`).
 
-### Alternativa D — Alterar `frontend/app.js` ou `frontend/pages/study-journey.js` para passar estado imperativo de navegação
+### Alternativa D — Encadear os botões de retorno com chamadas de `history.back()`
 - **Por que foi rejeitada:**
-  - `app.js` já delega globalmente `a[data-practice-route]`, `a[data-aws-library-route]` e `button[data-view="study-journey"]` com suporte completo a `history.pushState` e `popstate`.
-  - Evitar edições em `app.js` e `study-journey.js` elimina acoplamento desnecessário e preserva isolamento total em relação às reservas ativas da Rodada 12 (`#230`, `#241`, `#317`, `#319`, `#320`).
+  - Um percurso com Biblioteca, Flashcards, Desafio e Simulados pode deixar várias entradas antes da Jornada. A chave fornecida pelo navegador identifica a entrada real, inclusive quando há outra entrada com a mesma URL.
+  - A delegação existente de `a[data-practice-route]` e `a[data-aws-library-path]` preserva as rotas e o retorno próprio dos cartões ao Comparador.
 
 ---
 
@@ -68,7 +68,7 @@ Adotamos uma **arquitetura incremental de integração por contratos e rotas can
 
 ### Benefícios
 - **Zero duplicação de catálogo ou estado:** um único vínculo adicionado em `catalog.js` ou `network-security.js` ilumina simultaneamente a ficha da Biblioteca, o Comparador, os *Outros apoios* da revisão de erros O3, os *Conceitos relacionados* do Desafio e o conjunto de Flashcards pós-desafio.
-- **Percurso flexível e resiliente:** todas as transições são links/rotas canônicas (`?biblioteca=...`, `?simulados=clf-c02/treino-rapido/dominio/<id>`, `?jornada=clf-c02`), funcionando com clique, teclado (`Tab`/`Enter`), abertura em nova aba e botões Voltar/Avançar do navegador.
+- **Destinos canônicos:** links para Biblioteca e Treino rápido podem ser abertos diretamente ou em nova aba. Botões de retorno usam a entrada validada no roteador e aceitam teclado e toque.
 - **Segurança em modo exame e isolamento entre contas:** reutiliza integralmente `hasActiveChallengeExam` (`data-challenge-hints`), a guarda de avaliação ativa em Simulados/Jornada e o particionamento por `userId`/`sub`.
 - **Baixo acoplamento e fácil integração na `main`:** nenhuma dependência de backend, infraestrutura ou flags de produção.
 
