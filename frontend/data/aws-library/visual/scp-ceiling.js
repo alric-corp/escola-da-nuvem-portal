@@ -45,7 +45,7 @@ export const scpOutcomeLabels = {
     explicit: "por instrução Deny numa SCP (negação explícita)",
     implicit: "em pelo menos um nível do caminho, nenhuma SCP permite a ação",
     explicitJoin: ", ",
-    implicitJoin: ", porque ",
+    implicitJoin: ", porque, ",
   },
 };
 
@@ -252,12 +252,12 @@ export const scpScopeCases = [
   {
     id: "X4", who: "Role da conta de desenvolvimento (só a FullAWSAccess no caminho)", situation: "Nenhuma política concede a ação.",
     input: { grant: "absent", deny: "absent", ceiling: "allows" },
-    result: "Negado: negação implícita", text: "O teto padrão inclui todas as ações, e a identidade ainda precisa de concessão.",
+    result: "Negado: negação implícita", text: "A FullAWSAccess inclui todas as ações. A identidade ainda precisa de uma política que conceda a ação.",
   },
   {
-    id: "X5", who: "Função vinculada a serviço (service-linked role)", situation: "A ação usa as permissões associadas à própria função.",
+    id: "X5", who: "Role vinculada a serviço (service-linked role)", situation: "A ação usa as permissões associadas à própria role.",
     input: null,
-    result: "Fora do escopo da SCP", text: "A SCP não restringe ações executadas com permissões associadas à própria função vinculada a serviço.",
+    result: "Fora do escopo da SCP", text: "A SCP não restringe ações executadas com permissões associadas à própria role vinculada a serviço.",
   },
 ];
 
@@ -267,10 +267,9 @@ export const scpScope = {
   rules: [
     "A conta de gerenciamento não é afetada pela SCP. A AWS recomenda manter os recursos fora dela, justamente porque a SCP não restringe usuários e roles dessa conta.",
     "O usuário raiz de uma conta-membro é afetado pela SCP. A AWS lista exceções, como contratar o plano Enterprise Support.",
-    "Ações realizadas com permissões associadas à própria função vinculada a serviço (service-linked role) ficam fora do alcance da SCP.",
+    "Ações realizadas com permissões associadas à própria role vinculada a serviço (service-linked role) ficam fora do alcance da SCP.",
     "As SCPs só estão disponíveis em organizações com todos os recursos habilitados.",
     "Sem concessão não há acesso, mesmo que a FullAWSAccess permita tudo.",
-    "O modelo desta página não é o avaliador completo da AWS: deixa de fora o que a delimitação do modelo lista.",
   ],
   member: "Uma conta-membro é uma conta AWS da organização, diferente da conta de gerenciamento. Ela é criada ou convidada a partir da conta de gerenciamento, pertence a uma organização por vez e tem os próprios usuários, roles e usuário raiz.",
   table: {

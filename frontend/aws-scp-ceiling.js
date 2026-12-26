@@ -118,8 +118,6 @@ function explanation() {
         headers: ["Combinação", "Concessão", "Teto da SCP", "Resultado e motivo"],
         rows, renderText: prose,
       })}
-      <p>Ficam fora do modelo:</p>
-      <ul>${scpModel.outOfModel.map((item) => `<li>${prose(item)}</li>`).join("")}</ul>
       ${sourceLine("matrix")}
     </details>
   </section>`;
@@ -130,6 +128,8 @@ function scope() {
   return `<details class="aws-library-deepen aws-scp-scope">
     <summary>${e(scpScope.summary)}</summary>
     <ul>${scpScope.rules.map((rule) => `<li>${prose(rule)}</li>`).join("")}</ul>
+    <p>Ficam fora do modelo:</p>
+    <ul>${scpModel.outOfModel.map((item) => `<li>${prose(item)}</li>`).join("")}</ul>
     ${comparisonTable({
       caption: scpScope.table.caption, headers: scpScope.table.headers, rows, renderText: prose,
       rowNotes: scpScopeCases.map(({ id }) => sourceLine(id)),

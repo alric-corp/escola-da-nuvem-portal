@@ -56,14 +56,15 @@ test("CT-04: o escopo traz os casos X1 a X5 com as fontes da conta de gerenciame
   assert.match(scpScopeCases[1].text, /^A SCP não se aplica à conta de gerenciamento, e nada concede a ação\./);
   assert.doesNotMatch(scpScopeCases[1].text, /Sem SCP, nada é concedido/);
   assert.match(scpScopeCases[2].text, /limita também o usuário raiz de uma conta-membro/);
-  assert.match(scpScopeCases[4].who, /service-linked role/);
-  assert.match(scpScopeCases[3].text, /o teto padrão inclui todas as ações/i);
+  assert.match(scpScopeCases[4].who, /^Role vinculada a serviço \(service-linked role\)$/);
+  assert.match(scpScopeCases[3].text, /A FullAWSAccess inclui todas as ações/);
+  assert.match(scpScopeCases[3].text, /a identidade ainda precisa de uma política que conceda a ação/i);
   const rules = scpScope.rules.join(" ");
   assert.match(rules, /conta de gerenciamento não é afetada/);
   assert.match(rules, /usuário raiz de uma conta-membro é afetado/);
   assert.match(rules, /Enterprise Support/);
-  assert.match(rules, /permissões associadas à própria função vinculada a serviço \(service-linked role\) ficam fora do alcance da SCP/);
-  assert.match(scpScopeCases[4].text, /permissões.*(?:própria função|função vinculada)/i);
+  assert.match(rules, /permissões associadas à própria role vinculada a serviço \(service-linked role\) ficam fora do alcance da SCP/);
+  assert.match(scpScopeCases[4].text, /permissões associadas à própria role vinculada a serviço/);
   assert.match(rules, /todos os recursos habilitados/);
   assert.match(rules, /mesmo que a FullAWSAccess permita tudo/);
   for (const id of ["X1", "X2", "X3", "X4", "X5"]) assert.ok(scpSourceRefs[id].includes("S1"), id);
@@ -78,7 +79,15 @@ test("CT-05: a delimitação do modelo vem antes do primeiro resultado e lista o
   assert.ok(text.indexOf("Neste modelo") < text.indexOf("Permitido"));
   assert.equal(scpModel.outOfModel.length, 5);
   const outside = scpModel.outOfModel.join(" ");
-  for (const term of [/baseadas em recurso/, /permissions boundary/, /de sessão/, /Resource Control Policies/, /fora da organização/]) assert.match(outside, term);
+  const scopeStart = html.indexOf('<details class="aws-library-deepen aws-scp-scope">');
+  assert.ok(scopeStart >= 0);
+  assert.doesNotMatch(html.slice(0, scopeStart), /Ficam fora do modelo/);
+  const scope = html.slice(scopeStart).split("</details>")[0];
+  assert.match(scope, /Ficam fora do modelo/);
+  for (const term of [/baseadas em recurso/, /permissions boundary/, /de sessão/, /Resource Control Policies/, /fora da organização/]) {
+    assert.match(outside, term);
+    assert.match(scope, term);
+  }
   assert.match(scpModel.intro, /A avaliação real da AWS considera outros tipos de política/);
 });
 
@@ -156,7 +165,7 @@ test("tabela de rótulos: as quatro chaves do contrato e os complementos do bloq
   assert.equal(scpOutcomeLabel({ reason: "outside-ceiling", explicit: true }),
     "Negado: fora do teto, por instrução Deny numa SCP (negação explícita)");
   assert.equal(scpOutcomeLabel({ reason: "outside-ceiling", explicit: false }),
-    "Negado: fora do teto, porque em pelo menos um nível do caminho, nenhuma SCP permite a ação");
+    "Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação");
   assert.throws(() => scpOutcomeLabel({ reason: "outro" }), /Motivo de resultado desconhecido/);
 });
 
@@ -188,7 +197,7 @@ test("tabela de verdade: T1 a T6 seguem as regras do pacote e os textos de T3 a 
   assert.match(labels.T6, /negação explícita/);
   assert.match(labels.T3, /em pelo menos um nível do caminho, nenhuma SCP permite a ação/);
   assert.doesNotMatch(labels.T3, /Deny|negação explícita/);
-  assert.match(text, /Negado: fora do teto, porque em pelo menos um nível do caminho, nenhuma SCP permite a ação\. Há duas causas/);
+  assert.match(text, /Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação\. Há duas causas/);
   assert.doesNotMatch(scpTruthTable[4].text + scpTruthTable[5].text, /primeiro|antes de|depois de/);
   assert.match(scpTruthTable[4].text, /O modelo não define ordem entre elas/);
 });
@@ -205,7 +214,7 @@ test("matriz e cenários: três estados e a combinação de controle, cada célu
   assert.deepEqual(scpScenarios.map(({ outcome }) => outcome), ["T1", "T2", "T3"]);
   assert.match(html, /<dt>Resultado<\/dt><dd><strong>Permitido<\/strong><\/dd>/);
   assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: negação implícita<\/strong><\/dd>/);
-  assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: fora do teto, porque em pelo menos um nível do caminho, nenhuma SCP permite a ação/);
+  assert.match(html, /<dt>Resultado<\/dt><dd><strong>Negado: fora do teto, porque, em pelo menos um nível do caminho, nenhuma SCP permite a ação/);
   // Diagrama decorativo, com descrição equivalente nas quatro regiões.
   assert.match(html, /<svg class="aws-scp-venn"[^>]*aria-hidden="true"/);
   assert.equal(scpIntersection.regions.length, 4);
