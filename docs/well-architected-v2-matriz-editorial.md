@@ -349,7 +349,7 @@ Qual decisão atende ao requisito?
 
 **Requisito.** Duas equipes compartilham tarefas de processamento. Reconcilie o gasto total do mês e compare custo por mil documentos validados. Tentativas repetidas aumentam o gasto e não aumentam o número de documentos válidos.
 
-**Partida.** Duas filas → serviço ECS compartilhado → uma fatura sem atribuição de tarefas.
+**Partida.** Duas filas → serviço ECS compartilhado → uma fatura sem atribuição de tarefas. Cada documento tem equipe e identificador conhecidos. A aplicação mede o tempo de processamento por equipe, inclusive nas repetições.
 
 Qual decisão atende ao requisito?
 
@@ -362,11 +362,11 @@ Qual decisão atende ao requisito?
 
 **Pilar principal** Otimização de custos. **Princípios** CUS1, CUS3, CUS5.
 
-- **A.** Aceita. Combine custo direto, uma regra verificável para recursos compartilhados e uma linha explícita de saldo sem atribuição. Divida pelo número de documentos únicos aprovados de cada equipe.
-- **B.** Dá visibilidade ao custo total do recurso, mas atribui a ela trabalho da outra equipe. Ativar uma tag não divide o componente compartilhado automaticamente.
+- **A.** Aceita. Ative as tags de alocação dos recursos exclusivos. Rateie o processamento comum pela fração do tempo consumida por cada equipe. Confira se os custos diretos, rateados e sem atribuição somam o total da fatura. Para cada equipe, divida seu custo direto mais sua parcela comum pelo número de documentos únicos aprovados e multiplique por 1.000.
+- **B.** A tag identifica quem opera o cluster ECS. O cluster não propaga essa tag às tarefas. Essa marcação isolada não mede quanto cada equipe consome do serviço compartilhado.
 - **C.** É simples, mas equipes com perfis diferentes recebem o mesmo gasto e duplicatas inflam o resultado. O indicador pode parecer melhorar quando há mais reprocessamento.
 
-**Depois.** Custos exclusivos e uso compartilhado → relatório reconciliado → custo por mil documentos válidos → revisão mensal. O denominador também serve de base para medir recursos por resultado em Sustentabilidade. [Alocação de custos por uso compartilhado](https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html)
+**Depois.** Custos exclusivos e uso compartilhado → relatório reconciliado → custo por mil documentos válidos → revisão mensal. O denominador também serve de base para medir recursos por resultado em Sustentabilidade. [Tags no Amazon ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-using-tags.html) · [Alocação de custos por uso compartilhado](https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html)
 
 </details>
 
@@ -514,7 +514,7 @@ Qual decisão atende ao requisito?
 
 **Pilar principal** Segurança. **Princípios** SEG1, SEG3, SEG4, REL2.
 
-- **A.** Aceita para a proteção pedida. Validar previamente as regras da modo de bloqueio (governança ou conformidade), escopo e prazo, especialmente o período de carência do modo de conformidade. Versionar a política do cofre, separar a role de restauração da role de rotina e manter o ensaio de restauração.
+- **A.** Aceita para a proteção pedida. Validar previamente as regras do modo de bloqueio (governança ou conformidade), escopo e prazo, especialmente o período de carência do modo de conformidade. Versionar a política do cofre, separar a role de restauração da role de rotina e manter o ensaio de restauração.
 - **B.** A frequência de cópia favorece Confiabilidade. Encurta o intervalo entre pontos de cópia, desde que sobrevivam. A mesma identidade continua capaz de apagá-los.
 - **C.** O failover favorece Confiabilidade. Melhora a resposta a certas falhas de infraestrutura. As permissões do cofre continuam permitindo apagar os pontos de recuperação.
 
