@@ -195,6 +195,7 @@ test("O2 · alternativa estática mantém as duas previsões por toque em 320 px
 // Retirar o botão na mesma tarefa, antes ou depois de focar o título, cala o acerto. Por isso a pergunta sai em seguida.
 test("H3 (#186): o foco passa direto de Testar previsão ao resultado, no acerto e no erro, nos dois modos", async (t) => {
   const page = await openPage(t);
+  await page.clock.install();
   for (const [model] of cases) {
     for (const mode of ["interativo", "estático"]) {
       const wb = await openDemo(page, model);
@@ -216,23 +217,45 @@ test("H3 (#186): o foco passa direto de Testar previsão ao resultado, no acerto
         await area.getByRole("radio", { name: round.options[index], exact: true }).check();
         const run = wb.locator("[data-prediction-test]");
         await run.focus();
+        // A navegação e a abertura da animação mantêm o relógio em execução.
+        // Pausamos somente durante a retirada da pergunta.
+        const now = await page.evaluate(() => Date.now());
+        await page.clock.pauseAt(now + 30_000);
         await page.evaluate(() => { window.focusTrail.length = 0; });
         await page.keyboard.press("Enter");
         const title = hit ? "Você previu o resultado" : "O resultado foi diferente";
-        await page.waitForFunction(() => "alive" in (window.focusTrail[0] ?? {}));
+        // Enquanto a pergunta espera a retirada, ela não aparece nem entra na ordem de Tab.
+        assert.deepEqual(await area.evaluate((node) => {
+          const question = node.querySelector("fieldset")?.closest("[data-anim-prediction] > *");
+          return question && { opacity: getComputedStyle(question).opacity, tabStops: [...question.querySelectorAll("input, button")].filter((control) => control.tabIndex >= 0).length };
+        }), { opacity: "0", tabStops: 0 }, where);
+        await page.clock.runFor(50);
         assert.deepEqual(await page.evaluate(() => window.focusTrail), [{ to: title, from: "Testar previsão", alive: true }], where);
-        // A pergunta já saiu da tela e logo sai do documento, sem mexer no foco.
-        await wb.locator("[data-anim-prediction] fieldset").waitFor({ state: "detached" });
-        assert.deepEqual(await wb.evaluate((node) => ({
-          focused: document.activeElement === node.querySelector("[data-prediction-result] h4"),
-          blocks: node.querySelector("[data-anim-prediction]").childElementCount,
-        })), { focused: true, blocks: 1 }, where);
+        assert.ok(await area.locator("[data-prediction-result] h4").evaluate((node) => node === document.activeElement), where);
         // O resultado do cenário continua na região viva, sem repetir o acerto.
         const live = await wb.locator("[data-anim-live]").textContent();
         assert.ok(live && !live.includes(title), where);
-        // A próxima ação está a um Tab.
-        await page.keyboard.press("Tab");
-        assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-prediction-observe")), true, where);
+
+        // O relógio fica parado durante os três Tabs, com a pergunta ainda presente no DOM.
+        for (let tab = 1; tab <= 3; tab += 1) {
+          await page.keyboard.press("Tab");
+          assert.ok(await area.locator("fieldset").evaluate((node) => !node.contains(document.activeElement)),
+            `${where}: Tab ${tab} não volta à pergunta`);
+          if (tab === 1) {
+            assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-prediction-observe")), true, where);
+          }
+        }
+        const focusAfterTabs = await page.evaluateHandle(() => document.activeElement);
+        await page.clock.runFor(449);
+        assert.equal(await area.locator("fieldset").count(), 1, where);
+        await page.clock.runFor(1);
+        assert.equal(await area.locator("fieldset").count(), 0, where);
+        assert.deepEqual(await area.evaluate((node, focused) => ({
+          focused: document.activeElement === focused,
+          blocks: node.childElementCount,
+        }), focusAfterTabs), { focused: true, blocks: 1 }, where);
+        await focusAfterTabs.dispose();
+        await page.clock.resume();
       }
       await page.keyboard.press("Escape");
     }
@@ -277,7 +300,7 @@ test("H1 (#186) · no “E se…?” do NAT, título, inspetor e painel apontam 
     assert.doesNotMatch(panel, /não há NAT Gateway|nem NAT Gateway/);
     if (mobile) await checkInspector(wb);
 
-    // A pílula "Sem NAT" leva ao cenário que de fato não tem NAT Gateway, com os textos de ausência.
+    // A pílula "Sem saída" leva ao cenário que de fato não tem NAT Gateway, com os textos de ausência.
     const pill = wb.locator('[data-anim-step="0"]');
     if (mobile) await pill.tap();
     else await pill.press("Enter");
@@ -659,7 +682,7 @@ test("H2 (#186): em cada fase das cinco experiências, o texto estático traz o 
       assert.notDeepEqual([tested.step, tested.components, tested.widgets], [marked.step, marked.components, marked.widgets],
         `${model.id}, ${phase}: o teste muda o estado descrito`);
     }
-    assert.ok(await wb.getByRole("heading", { name: "Percurso guiado completo, nas condições iniciais" }).isVisible());
+    assert.ok(await wb.getByRole("heading", { name: "Percurso guiado completo, a partir das condições iniciais" }).isVisible());
   }
 });
 
@@ -769,7 +792,7 @@ test("H2 (#186): pular libera o percurso, anuncia uma vez e mantém o estado; a 
   const text = await wb.locator("[data-anim-static-equivalent]").innerText();
   assert.match(text, /Estado atual do cenário\s+Etapa 1 de 5 · Operação normal no destino primário/);
   assert.match(text, /Amazon Route 53 → Destino Primário\s+Verificação de saúde/);
-  assert.match(text, /Percurso guiado completo, nas condições iniciais/);
+  assert.match(text, /Percurso guiado completo, a partir das condições iniciais/);
   await wb.locator('[data-anim-sequence="dns-resolution"]').press("Enter");
   assert.equal(await wb.locator(".aws-anim-static-path").count(), 0, "a previsão volta a segurar o percurso");
 });

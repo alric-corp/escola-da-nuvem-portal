@@ -116,9 +116,10 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
       testing = false;
     }
     // O leitor de tela perde o título do resultado se o botão focado sumir antes de ele processar a troca de foco.
-    // A pergunta sai da tela agora e do documento logo depois (#186).
+    // A pergunta sai da tela e da ordem de Tab agora, e do documento logo depois (#186).
     const question = predictionEl.firstElementChild;
     Object.assign(question.style, { position: "absolute", opacity: "0", pointerEvents: "none" });
+    question.querySelectorAll("input, button").forEach((control) => { control.tabIndex = -1; });
     predictionEl.insertAdjacentHTML("afterbegin", renderPredictionResult(round, Number(choice.value), result));
     introduction.hidden = false;
     round = null;
