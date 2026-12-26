@@ -337,3 +337,21 @@ test("disponibilidade · toda solução válida repete escolha, então o desafio
   assert.deepEqual([...slotsPerOption].filter(([, count]) => count > 1).map(([option]) => option).sort(), ["adequado", "ponto-unico"]);
   assert.equal(definition.layout.reuseNote, Object.fromEntries(definition.assumptions).Montagem);
 });
+
+test("fase 2 · o caminho do pedido reutiliza os elementos e distingue a falha conjunta do risco do banco", () => {
+  const practice = definition.diagramPractice;
+  assert.deepEqual(practice.layout.steps.map(({ title, slot }) => title ?? slot),
+    ["Cliente", "Balanceador", "servidores", "banco"]);
+  assert.deepEqual(Object.keys(practice.choices), stepSlots(practice.layout.steps));
+  assert.match(practice.prompt, /dois servidores.+uma única zona/);
+  assert.match(practice.route, /cliente.+balanceador.+servidores.+banco/);
+  assert.deepEqual(Object.entries(practice.choices).filter(([, choice]) => choice.correct).map(([id]) => id), ["servidores"]);
+  for (const [id, { explanation, icons }] of Object.entries(practice.choices)) {
+    assert.ok(definition.slots.some((slot) => slot.id === id));
+    assert.match(explanation, /mesma zona de disponibilidade.+pelo menos duas zonas/);
+    assert.ok(icons.every(([kind, key]) => awsIconCatalog[kind][key]));
+    assert.deepEqual(challengeSolutions(definition)[id], ["ponto-unico"]);
+  }
+  assert.match(practice.choices.banco.explanation, /instância única do banco pode interromper a gravação dos pedidos/);
+  assert.equal(validateChallenge(definition, placements(solution)).metRequirements.length, 14);
+});

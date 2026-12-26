@@ -89,7 +89,10 @@ export const domain2Topics = [
     references: [
       { label: "Identidades no IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id.html" },
       { label: "Políticas do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html" },
-      { label: "Boas práticas de segurança do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html" }
+      { label: "Boas práticas de segurança do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html" },
+      { label: "Grupos de usuários do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html" },
+      { label: "Como o IAM funciona", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html" },
+      { label: "Autenticação multifator (MFA) no IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html" }
     ]
   },
   {
@@ -137,7 +140,9 @@ export const domain2Topics = [
       { label: "Credenciais temporárias do AWS STS", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html" },
       { label: "Guia do IAM Identity Center", url: "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html" },
       { label: "Guia do AWS Secrets Manager", url: "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html" },
-      { label: "Guia do Systems Manager Parameter Store", url: "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html" }
+      { label: "Guia do Systems Manager Parameter Store", url: "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html" },
+      { label: "Boas práticas para o usuário raiz", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html" },
+      { label: "Política de senha da conta no IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_account-policy.html" }
     ]
   },
   {

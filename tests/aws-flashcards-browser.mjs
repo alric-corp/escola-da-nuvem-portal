@@ -59,23 +59,25 @@ const libraryUrl = (biblioteca = home) => origin + release + "?" + new URLSearch
 const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
 // Mede o elemento atual numa única leitura dentro da página; uma leitura de elemento
-// substituído ou invisível é descartada e refeita. A primeira medição válida é a usada.
-async function currentBox(locator, timeout = 5000) {
+// substituído ou invisível (`measure` devolve null) é descartada e refeita. A primeira medição válida é a usada.
+async function currentMeasure(locator, measure, timeout = 5000) {
   const deadline = Date.now() + timeout;
   for (;;) {
+    let cause;
     try {
-      const box = await locator.evaluate((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return element.isConnected && width > 0 && height > 0 ? { x, y, width, height } : null;
-      }, undefined, { timeout: Math.max(1, deadline - Date.now()) });
-      if (box) return box;
+      const measured = await locator.evaluate(measure, undefined, { timeout: Math.max(1, deadline - Date.now()) });
+      if (measured) return measured;
     } catch (error) {
-      if (Date.now() >= deadline) throw error;
+      cause = error;
     }
-    if (Date.now() >= deadline) throw new Error("Elemento sem geometria visível e conectada");
+    if (Date.now() >= deadline) throw new Error(`Elemento sem geometria visível e conectada: ${locator}`, { cause });
     await locator.page().waitForTimeout(25);
   }
 }
+const currentBox = (locator) => currentMeasure(locator, (element) => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return element.isConnected && width > 0 && height > 0 ? { x, y, width, height } : null;
+});
 const panel = (page) => page.getByRole("region", { name: "Estude com Flashcards" });
 const plan = (page) => page.getByRole("region", { name: "Seu plano de revisão" });
 const prompt = (page) => page.locator("[data-flashcard-question]");
@@ -376,7 +378,9 @@ test("aviso aberto do tamanho da sessão sem palavras partidas a 320 px com text
     await page.locator("#flashcard-size-toggle").click();
     const note = page.locator(".flashcards-size[open] .flashcards-note");
     await note.waitFor();
-    const result = await note.evaluate((element) => {
+    // O painel se redesenha quando aws-learning.js termina de carregar: a nota localizada antes já não está na página.
+    const result = await currentMeasure(note, (element) => {
+      if (!element.isConnected || !element.getClientRects().length) return null;
       const words = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -753,14 +757,15 @@ test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (
 const journeyKey = `avanca.study-journey.v1:${encodeURIComponent(learner.userId)}:${certification}`;
 // Registros sintéticos coerentes com os intervalos do motor: os `due` primeiros vencidos há uma hora (estágio 0, 1 dia)
 // e os `future` seguintes com revisão daqui a cinco dias (estágio 2, 7 dias), todos avaliados antes de hoje.
+// Entre 0h e 1h, uma hora atrás seria ontem e a página mostraria a frase de atrasados: o vencimento para na meia-noite local.
 async function seedReviews(page, { due = 0, future = 0, goal = null } = {}) {
   await page.addInitScript(({ prefix, keys, due, goal, journeyKey }) => {
     if (sessionStorage.getItem("seeded-115")) return;
     sessionStorage.setItem("seeded-115", "1");
-    const now = Date.now();
+    const now = Date.now(), pastDue = Math.max(now - 3600000, new Date(now).setHours(0, 0, 0, 0));
     keys.forEach((key, index) => localStorage.setItem(`${prefix}.${key}`, JSON.stringify({
       schema: 1, version: 1, stage: index < due ? 0 : 2, rating: "recalled", token: `sintetico-${index}`,
-      reviewedAt: index < due ? now - 25 * 3600000 : now - 2 * 86400000, dueAt: index < due ? now - 3600000 : now + 5 * 86400000, count: 1,
+      reviewedAt: index < due ? pastDue - 86400000 : now - 2 * 86400000, dueAt: index < due ? pastDue : now + 5 * 86400000, count: 1,
     })));
     if (goal) localStorage.setItem(journeyKey, JSON.stringify({ schema: 1, contents: {}, lastViewed: null,
       goals: { flashcardsPerDay: goal, contentsPerWeek: null, examsPerWeek: null, examDate: null }, goalsRevision: 1 }));
@@ -1149,3 +1154,157 @@ function brokenWords(root) {
   }
   return broken;
 }
+
+// #119 fase 2 · Estados da agenda por domínio em "Progresso no baralho" e atrasados dentro dos disponíveis. Prazos
+// ancorados na meia-noite local: dois à meia-noite de hoje (disponíveis, sem atraso), um uma hora antes (atrasado) e
+// um daqui a 5 dias (agendado), em domínios do próprio cartão. O exemplo da Codex OP 5: 3 disponíveis, dos quais
+// 1 atrasado, nunca 4. Nada é gravado: as leituras não mudam os registros semeados.
+const pickCards = (domain, count) => deck.cards.filter((card) => card.certification === certification && card.domain === domain).slice(0, count);
+const defaultStates = () => {
+  const [late, today] = pickCards("1", 2), [otherToday] = pickCards("3", 1), [later] = pickCards("4", 1);
+  return [[late, "late"], [today, "today"], [otherToday, "today"], [later, "later"]];
+};
+async function seedStates(page, plan = defaultStates()) {
+  const seeded = plan.map(([card, when]) => ({ key: flashCardKey(card), version: card.version, when }));
+  await page.addInitScript(({ prefix, seeded }) => {
+    if (sessionStorage.getItem("seeded-119-estados")) return;
+    sessionStorage.setItem("seeded-119-estados", "1");
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const now = Date.now(), hour = 3600000;
+    const dueAt = { late: midnight.getTime() - hour, today: midnight.getTime(), later: now + 5 * 24 * hour };
+    seeded.forEach(({ key, version, when }, index) => localStorage.setItem(`${prefix}.${key}`, JSON.stringify({
+      schema: 1, version, stage: 0, rating: "recalled", token: `sintetico-119-estado-${index}`,
+      reviewedAt: dueAt[when] - 24 * hour, dueAt: dueAt[when], count: 1,
+    })));
+  }, { prefix, seeded });
+}
+const expectedDomains = () => deck.domains.map(({ id, name }) => {
+  const total = deck.cards.filter((card) => card.certification === certification && card.domain === id).length;
+  const counts = { "1": [2, 1, 0], "3": [1, 0, 0], "4": [0, 0, 1] }[id] ?? [0, 0, 0];
+  return { id, name, newCards: total - counts[0] - counts[2], due: counts[0], overdue: counts[1], scheduled: counts[2] };
+});
+const dlValues = (locator) => locator.locator("dl > div").evaluateAll((items) =>
+  Object.fromEntries(items.map((item) => [item.querySelector("dt").textContent, item.querySelector("dd").textContent])));
+
+for (const [name, viewport] of [
+  ["1440 px, Claro", { height: 900 }],
+  ["390 px com texto a 200%, Escuro", { width: 390, height: 844, zoom: 2, colorScheme: "dark" }],
+  ["320 px com texto a 200%, Claro", { width: 320, height: 800, zoom: 2 }],
+  ["320 px com texto a 200%, Escuro", { width: 320, height: 800, zoom: 2, colorScheme: "dark" }],
+]) {
+  test(`#119: estados por domínio separam os atrasados dentro dos disponíveis, sem somar (${name})`, async (t) => {
+    const { page } = await open(t, viewport);
+    await seedStates(page);
+    await page.goto(libraryUrl());
+    await button(page, "Começar revisão").waitFor();
+    const stored = await reviewRecords(page);
+    assert.equal(stored.length, 4);
+    // Teclado: o bloco recolhido abre pelo resumo focado, sem ponteiro.
+    const metricsBlock = page.locator(".flashcards-metrics");
+    await page.locator("#flashcard-metrics-toggle").focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await metricsBlock.evaluate((node) => node.open), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-metrics-toggle");
+    const total = deck.cards.filter((card) => card.certification === certification).length;
+    assert.deepEqual(await dlValues(metricsBlock), {
+      "Cartões no baralho": String(total), Novos: String(total - 4), "Revisões pendentes": "3", Agendados: "1", "Revisados hoje": "0",
+    });
+    assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
+      "Revisões pendentes são os cartões disponíveis para revisar agora. Dos 3 disponíveis, 1 está atrasado: a revisão venceu antes de hoje.");
+    assert.match(await metricsBlock.locator("[data-flashcard-states-note]").innerText(),
+      /^Estados da agenda de revisão de cada cartão: não medem o quanto você sabe do conteúdo\. Fonte: agenda neste navegador\.$/u);
+    const domainList = metricsBlock.getByRole("list", { name: "Por domínio" });
+    const lines = await domainList.getByRole("listitem").evaluateAll((items) => items.map((item) => ({
+      id: item.dataset.flashcardDomain, name: item.firstElementChild.textContent, text: item.lastElementChild.textContent,
+    })));
+    // Número e palavra unidos por espaço inseparável: "0" não fica sozinho no fim da linha.
+    const counts = ({ newCards, due, overdue, scheduled }) => `${newCards}\u00a0${newCards === 1 ? "novo" : "novos"} · ${due}\u00a0${due === 1 ? "disponível" : "disponíveis"}${
+      overdue ? `, dos quais ${overdue}\u00a0${overdue === 1 ? "atrasado" : "atrasados"}` : ""} · ${scheduled}\u00a0${scheduled === 1 ? "agendado" : "agendados"}`;
+    assert.deepEqual(lines, expectedDomains().map((domain) => ({ id: domain.id, name: domain.name, text: counts(domain) })));
+    assert.equal(expectedDomains().reduce((sum, { newCards, due, scheduled }) => sum + newCards + due + scheduled, 0), total);
+    assert.doesNotMatch(await metricsBlock.innerText(), /\b4 disponíveis\b|\b4 revisões\b/u, "atrasado não é somado aos disponíveis");
+    assert.equal(await metricsBlock.locator('[role="status"]').count(), 0, "sem sincronização não há agenda a carregar");
+    assert.deepEqual(await metricsBlock.evaluate(brokenWords), []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    for (const [part, target] of [["totais", "#flashcard-metrics-toggle"], ["dominios", "#flashcard-domains-title"]]) {
+      await page.locator(target).evaluate((node) => node.scrollIntoView({ block: "start" }));
+      await capture(`119-estados-${part}-${name.replace(/[^\w]+/gu, "-")}`, page);
+    }
+
+    // Previsão: a linha de "Disponíveis agora" continua com os 3; o atraso vem numa frase à parte e as linhas somam 4.
+    await start(page);
+    await button(page, "Encerrar sessão").click();
+    await heading(page, "Sessão encerrada").waitFor();
+    const forecast = page.locator(".flashcards-forecast");
+    const rows = await forecast.getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
+    assert.equal(rows[0], "Disponíveis agora: 3 cartões");
+    assert.equal(rows.reduce((sum, row) => sum + Number(row.match(/: (\d+) cart/u)[1]), 0), 4);
+    assert.equal(await forecast.locator("[data-flashcard-forecast-overdue]").innerText(),
+      "Dos 3 disponíveis, 1 está atrasado: a revisão venceu antes de hoje.");
+    assert.equal(await forecast.locator("li time[datetime]").count(), 1, "o agendado aparece no dia dele no calendário");
+    assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 13 dias.");
+    assert.deepEqual(await forecast.evaluate(brokenWords), []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    // Captura da tela, não do elemento: o recorte de um bloco mais alto que a tela sai em branco com o texto ampliado.
+    await forecast.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await capture(`119-previsao-${name.replace(/[^\w]+/gu, "-")}`, page);
+    assert.deepEqual(await reviewRecords(page), stored, "ler os estados e a previsão não grava nada");
+  });
+}
+
+// #119 · P3 das revisões do #312: as frases de atraso concordam quando há um só disponível, quando todos estão atrasados e
+// quando mais de um está atrasado entre outros disponíveis, no bloco e na previsão; a linha do domínio diz o mesmo.
+for (const [name, plan, sentence, lineEnd] of [
+  ["um só disponível, atrasado", () => [[pickCards("2", 1)[0], "late"]],
+    "O único cartão disponível está atrasado: a revisão venceu antes de hoje.", ["2", "1\u00a0disponível, atrasado"]],
+  ["todos atrasados", () => pickCards("1", 2).map((card) => [card, "late"]),
+    "Os 2 disponíveis estão atrasados: as revisões venceram antes de hoje.", ["1", "2\u00a0disponíveis, todos atrasados"]],
+  ["2 atrasados entre 3", () => [...pickCards("1", 2).map((card) => [card, "late"]), [pickCards("1", 3)[2], "today"]],
+    "Dos 3 disponíveis, 2 estão atrasados: as revisões venceram antes de hoje.", ["1", "3\u00a0disponíveis, dos quais 2\u00a0atrasados"]],
+]) {
+  test(`#119: a frase de atraso concorda com os disponíveis (${name})`, async (t) => {
+    const { page } = await open(t, { width: 320, height: 800, zoom: 2 });
+    await seedStates(page, plan());
+    await page.goto(libraryUrl());
+    await button(page, "Começar revisão").waitFor();
+    await disclose(page, ".flashcards-metrics");
+    const metricsBlock = page.locator(".flashcards-metrics");
+    assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
+      `Revisões pendentes são os cartões disponíveis para revisar agora. ${sentence}`);
+    const [domain, counts] = lineEnd;
+    assert.ok((await metricsBlock.locator(`[data-flashcard-domain="${domain}"]`).innerText()).includes(` · ${counts} · `));
+    assert.equal(await metricsBlock.getByRole("list", { name: "Por domínio" }).getAttribute("role"), "list");
+    assert.deepEqual(await metricsBlock.evaluate(brokenWords), []);
+    await start(page);
+    await button(page, "Encerrar sessão").click();
+    await heading(page, "Sessão encerrada").waitFor();
+    assert.equal(await page.locator(".flashcards-forecast [data-flashcard-forecast-overdue]").innerText(), sentence);
+  });
+}
+
+// #119 fase 2 · Isolamento por conta: a outra conta, no mesmo navegador, não vê os estados da primeira; sem avaliações,
+// tudo é novo e não há frase de atraso nem de revisões disponíveis a separar.
+test("#119: os estados por domínio são da conta atual e não carregam a agenda de outra conta", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844, zoom: 2 });
+  await seedStates(page);
+  await page.goto(libraryUrl());
+  await button(page, "Começar revisão").waitFor();
+  await disclose(page, ".flashcards-metrics");
+  assert.equal((await dlValues(page.locator(".flashcards-metrics")))["Revisões pendentes"], "3");
+  await page.evaluate(() => localStorage.setItem("avanca.session", JSON.stringify({
+    accessToken: "flashcards-outro", expires: Date.now() + 86400000,
+  })));
+  await page.reload();
+  await heading(page, "Flashcards AWS").waitFor();
+  await disclose(page, ".flashcards-metrics");
+  const metricsBlock = page.locator(".flashcards-metrics");
+  const total = deck.cards.filter((card) => card.certification === certification).length;
+  assert.deepEqual(await dlValues(metricsBlock), {
+    "Cartões no baralho": String(total), Novos: String(total), "Revisões pendentes": "0", Agendados: "0", "Revisados hoje": "0",
+  });
+  assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(), "Revisões pendentes são os cartões disponíveis para revisar agora.");
+  assert.equal(await metricsBlock.getByText(/atrasad/u).count(), 0);
+  assert.equal((await reviewRecords(page, secondLearner)).length, 0);
+  assert.equal((await reviewRecords(page)).length, 4, "a agenda da primeira conta fica intacta");
+});
