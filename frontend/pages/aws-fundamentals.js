@@ -11,6 +11,7 @@ import {
   iamIdentitiesExplorer, iamIdentitiesExplorerTitle, rootProtectionExplorer, rootProtectionExplorerTitle,
 } from "../aws-iam-explorer.js";
 import { billingExplorer, billingExplorerTitle, organizationExplorer, organizationExplorerTitle } from "../aws-organization-explorer.js";
+import { scpCeilingExplorer, scpCeilingTitle } from "../aws-scp-ceiling.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -438,7 +439,9 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
   const explorer = foundationExplorers[topic.id];
   if (explorer) index.splice(topic.visual ? 2 : 1, 0, ["foundation-explore", explorer.title]);
   const practice = Object.hasOwn(decisionScenarios, topic.id);
-  const before = (topic.visual ? 2 : 1) + (explorer ? 1 : 0);
+  const showScp = topic.id === "governanca-e-conformidade";
+  let before = (topic.visual ? 2 : 1) + (explorer ? 1 : 0);
+  if (showScp) index.splice(before++, 0, ["foundation-scp", scpCeilingTitle]);
   if (practice) index.splice(before, 0, ["foundation-practice", decisionScenarios[topic.id].title]);
   if (hasInteractiveAnimations(ref)) index.splice(before + (practice ? 1 : 0), 0, ["interactive", "Explore como funciona"]);
   // Como distinguir, palavras-chave e erros comuns respondem à mesma pergunta: como reconhecer o conceito na prova.
@@ -467,6 +470,7 @@ function detail(certification, topic, comparator, startPathReading, hintsVisible
       ${section("foundation-explanation", "Entenda o conceito", layeredParagraphs(`f:${topic.id}`, "explanation", topic.explanation))}
       ${topic.visual ? section("foundation-visual", "Veja o exemplo", visualExample(topic) + networkAddressing(topic.id)) : ""}
       ${explorer ? section("foundation-explore", explorer.title, explorer.render()) : ""}
+      ${showScp ? section("foundation-scp", scpCeilingTitle, scpCeilingExplorer({ rootTermIntroduced: true })) : ""}
       ${practice ? section("foundation-practice", decisionScenarios[topic.id].title, decisionPractice(topic, hintsVisible)) : ""}
       ${renderInteractiveSection(ref)}
       ${section("foundation-how", "Como funciona", `<ol>${topic.how.map((step) => `<li>${e(step)}</li>`).join("")}</ol>`)}

@@ -6,6 +6,7 @@ import { finishPractice, freshPractice, startPractice } from "../../frontend/pra
 import { importPracticeData } from "../../frontend/practice-sync.js";
 import { identity, realQuestionFixture } from "./adaptive-selection-integration.mjs";
 import { learningFixture, token, waitFor } from "./learning-browser.mjs";
+import { createPrescriptionStore, identities } from "./recovery-prescription-identities.mjs";
 
 const kind = "adaptive-attempt";
 const progressPath = "/learning/clf-c02/progress";
@@ -118,6 +119,41 @@ test("#106 · a Jornada exige opt-in e sincronização antes de montar o adapter
     assert.ok(!requests.some(Boolean));
   }
   assert.ok(!(await fixture.control()).requests.some((request) => request.kind === kind));
+});
+
+test("#106 P3-5 · a trilha da #165 antecede o painel adaptativo na Jornada", async (t) => {
+  const source = realQuestionFixture();
+  const { input: { ownerId, asOf, catalog }, history } = source;
+  const fixture = await learningFixture(t, { adaptive: {
+    ...editorialFixture(source), clock: asOf, enabled: true, generation: 1,
+  } });
+  await seedTraditionalHistory(fixture, ownerId, history);
+  const { plan } = identities[0];
+  const prescriptions = createPrescriptionStore();
+  prescriptions.assign(ownerId, plan);
+  const page = await openJourney(t, fixture, {
+    owner: ownerId, now: asOf, enabled: true, catalog,
+    async routeRequest(route, url) {
+      if (url.pathname !== progressPath || url.searchParams.get("kind") !== "prescription") {
+        return route.continue();
+      }
+      assert.equal(route.request().method(), "GET");
+      assert.equal(await route.request().headerValue("authorization"), "Bearer " + token(ownerId));
+      const { status, body } = prescriptions.read(ownerId, { kind: "prescription", id: url.searchParams.get("id") });
+      return route.fulfill({ status, json: body });
+    },
+  });
+  const recovery = page.locator(`[data-recovery-plan="${plan.planId}"]`);
+  const adaptive = panel(page);
+  await recovery.waitFor({ state: "visible" });
+  await adaptive.waitFor({ state: "visible" });
+  await adaptive.getByRole("button", { name: "Montar treino personalizado" }).waitFor();
+  const adaptiveFollows = await recovery.evaluate((node) => {
+    const section = document.querySelector(".adaptive-v2");
+    return node.isConnected && section !== null &&
+      Boolean(node.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(adaptiveFollows, "a trilha de recuperação deve vir antes do painel adaptativo no DOM");
 });
 
 test("#106 · HTTP da Jornada comuta a guarda sintética e preserva retomada, correção e revisão", async (t) => {
