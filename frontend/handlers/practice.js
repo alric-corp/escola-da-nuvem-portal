@@ -465,7 +465,7 @@ export function modeModel() {
         mode === "exam" && (deadline == null || deadline > now));
       ui.quickGuidance = guidance;
       ui.quickExamDeadline = activeExam?.deadline;
-      if (guidance !== "ready") return { history, quickGuard: { guidance, activeExam } };
+      if (guidance !== "ready") return { history, quickGuard: { activeExam } };
     }
     const banks = trainingBanks(exams, settings, history.attempts, history.busy);
     const bank = pickTrainingBank(banks, settings.bank);
@@ -502,7 +502,7 @@ export function selectedModePlan(key) {
   const ui = ensure();
   const model = modeModel();
   if (model?.quickGuard) {
-    refreshPracticeView(ui);
+    render();
     return null;
   }
   if (ui?.screen === "quick" && model?.bank && model.key === key) {

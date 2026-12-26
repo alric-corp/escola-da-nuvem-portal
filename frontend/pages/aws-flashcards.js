@@ -606,10 +606,8 @@ function summary(certification, ui, recommendations, journeyReturnLabel) {
       ${recommendations && reviewed + practiced ? `<div data-flashcard-summary-recommendations>${recommendations(
         (analytics, now) => summaryRecommendations(ui, result, analytics, now))}</div>` : ""}
       ${forecast(ui, Boolean(schedule))}
-      <div class="flashcards-actions">
-        ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
-        ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
-      </div>
+      ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
+      ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
     </section>`;
 }
 
