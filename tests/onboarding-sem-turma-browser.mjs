@@ -305,6 +305,90 @@ test("sem turma, Jornada, Biblioteca, Simulados e Flashcards têm acesso direto 
   }
 });
 
+// #230: na abertura, a barra inferior não cobre a ação principal. O título usa o começo do e-mail: nomes curto e longo.
+const startName = "Começar minha preparação";
+const headingBoxes = (page) => page.evaluate((name) => {
+  const button = [...document.querySelectorAll("main button")].find((item) => item.textContent.trim() === name);
+  const nav = document.querySelector(".sidebar nav"), fixed = getComputedStyle(nav).position === "fixed";
+  const rect = (element) => element.getBoundingClientRect();
+  return { fixed, barTop: fixed ? rect(nav).top : innerHeight, button: rect(button).toJSON(),
+    title: rect(document.querySelector("main h1")).toJSON(), lead: rect(document.querySelector("main .page-heading p")).toJSON(),
+    scrollY, wide: document.documentElement.scrollWidth > innerWidth + 1,
+    cut: document.querySelector("main h1").scrollHeight > document.querySelector("main h1").clientHeight + 1 };
+}, startName);
+
+test("a 320 e 390 px com texto a 200%, Começar minha preparação abre inteiro acima da barra fixa", async (t) => {
+  // 720 px é a menor altura em que a barra ainda é fixa a 200%: o caso mais apertado.
+  const profiles = [{ width: 320, height: 720 }, { width: 320, height: 800 }, { width: 320, height: 844, motion: "reduce" },
+    { width: 360, height: 720, scheme: "dark" }, { width: 390, height: 844, scheme: "dark", hasTouch: true }, { width: 390, height: 720 }];
+  for (const local of ["ana", "ana-sem-turma", "maria.eduarda.santos.oliveira"]) {
+    for (const profile of profiles) {
+      const page = await open(t, { me: student(local), cohorts: [] }, { ...profile, zoom: 2 });
+      await ready(page);
+      const label = `${local}, ${profile.width}×${profile.height}`;
+      const seen = await headingBoxes(page);
+      assert.ok(seen.fixed, `${label}: o caso pede a barra fixa`);
+      assert.ok(seen.button.top >= 0 && seen.button.bottom <= seen.barTop + 0.5,
+        `${label}: o botão vai de ${Math.round(seen.button.top)} a ${Math.round(seen.button.bottom)} px e a barra começa em ${Math.round(seen.barTop)} px`);
+      assert.equal(seen.scrollY, 0, `${label}: a tela abre no topo`);
+      assert.ok(!seen.wide, `${label}: rolagem horizontal`);
+      // Só o nome longo é abreviado; o e-mail inteiro segue na tela.
+      if (local === "ana" || local === "ana-sem-turma") assert.ok(!seen.cut, `${label}: saudação abreviada`);
+      else assert.ok(await page.getByText(`${local}@example.test`).first().isVisible(), `${label}: e-mail inteiro`);
+      if (profile.hasTouch) {
+        await academicBlock(page).waitFor();
+        await page.getByRole("button", { name: startName, exact: true }).tap();
+        await studyPlan(page).waitFor();
+      }
+    }
+  }
+});
+
+test("a ação vem antes da frase de apoio só com a tela estreita para o texto; o título nunca cresce por isso", async (t) => {
+  const sizes = [];
+  for (const profile of [{ width: 1440 }, { width: 390, height: 844 }, { width: 320, height: 800 },
+    { width: 320, height: 800, zoom: 2 }, { width: 390, height: 844, zoom: 2 }]) {
+    const page = await open(t, { me: student("ana-sem-turma"), cohorts: [] }, profile);
+    await ready(page);
+    const label = `${profile.width} px${profile.zoom ? " a 200%" : ""}`;
+    const { button, lead, title } = await headingBoxes(page);
+    if (profile.zoom) assert.ok(title.bottom <= button.top && button.bottom <= lead.top, `${label}: título, ação, frase`);
+    else if (profile.width < 761) assert.ok(title.bottom <= lead.top && lead.bottom <= button.top, `${label}: título, frase, ação`);
+    else assert.ok(button.left >= lead.right || button.top >= lead.bottom, `${label}: ação depois da frase`);
+    sizes.push(await page.locator("main h1").evaluate((element) => parseFloat(getComputedStyle(element).fontSize)));
+  }
+  const [, at390, at320, big320, big390] = sizes;
+  assert.ok(big320 >= at320 && big390 >= at390, `título menor com texto maior: ${sizes.join(", ")}`);
+});
+
+test("a 320×800 com texto a 200%, Escuro e movimento reduzido, Começar minha preparação está livre para o toque e para o teclado", async (t) => {
+  const profile = { width: 320, height: 800, zoom: 2, scheme: "dark", motion: "reduce", hasTouch: true };
+  for (const local of ["ana", "ana-sem-turma", "maria.eduarda.santos.oliveira"]) {
+    for (const how of ["toque", "teclado"]) {
+      const page = await open(t, { me: student(local), cohorts: [] }, profile);
+      await ready(page);
+      const start = page.getByRole("button", { name: startName, exact: true });
+      // O que o dedo alcança: o centro e os quatro cantos do botão são o próprio botão, não a barra.
+      const covered = await start.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return [[box.width / 2, box.height / 2], [6, 6], [box.width - 6, 6], [6, box.height - 6], [box.width - 6, box.height - 6]]
+          .filter(([x, y]) => !button.contains(document.elementFromPoint(box.left + x, box.top + y))).length;
+      });
+      assert.equal(covered, 0, `${local}: pontos do botão encobertos`);
+      if (how === "toque") await start.tap();
+      else {
+        for (let step = 0; step < 40; step++) {
+          await page.keyboard.press("Tab");
+          if (await start.evaluate((button) => document.activeElement === button)) break;
+        }
+        assert.ok(await start.evaluate((button) => document.activeElement === button), `${local}: o Tab não chega ao botão`);
+        await page.keyboard.press("Enter");
+      }
+      await studyPlan(page).waitFor();
+    }
+  }
+});
+
 test("com turma, a trilha do topo continua Meu desempenho", async (t) => {
   const page = await open(t, { me: student("aluna-com-turma"), cohorts: linked });
   await page.locator(".student-academic-nav [data-view=overview]").waitFor();
