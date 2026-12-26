@@ -10,6 +10,7 @@ import { encryptionExplorer, encryptionExplorerTitle } from "../aws-encryption-e
 import {
   iamIdentitiesExplorer, iamIdentitiesExplorerTitle, rootProtectionExplorer, rootProtectionExplorerTitle,
 } from "../aws-iam-explorer.js";
+import { billingExplorer, billingExplorerTitle, organizationExplorer, organizationExplorerTitle } from "../aws-organization-explorer.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -170,6 +171,8 @@ const foundationExplorers = {
   criptografia: { title: encryptionExplorerTitle, render: encryptionExplorer },
   "identidades-e-permissoes": { title: iamIdentitiesExplorerTitle, render: iamIdentitiesExplorer },
   "credenciais-e-federacao": { title: rootProtectionExplorerTitle, render: rootProtectionExplorer },
+  "governanca-e-conformidade": { title: organizationExplorerTitle, render: organizationExplorer },
+  "cobranca-e-custos": { title: billingExplorerTitle, render: billingExplorer },
 };
 
 function breadcrumbs(certification, title) {

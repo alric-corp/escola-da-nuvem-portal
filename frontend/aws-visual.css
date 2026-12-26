@@ -828,3 +828,75 @@ details[open] > .aws-decision-choice { border-color: var(--color-action); backgr
   .aws-crypto-options label { padding-inline: var(--space-2); }
 }
 .aws-crypto-term { white-space: nowrap; }
+
+/* #276 · Organização fictícia (f:governanca-e-conformidade e f:cobranca-e-custos). Rádios nativos escolhem a OU; com :has(),
+   as contas dela mostram o texto "Abrangida" e só o painel escolhido aparece. Sem suporte, os cinco painéis ficam em
+   sequência. Nada aqui depende de cor: o tipo do nó vem da palavra inicial do rótulo e do pictograma. */
+.aws-org { display: grid; gap: var(--space-5); min-inline-size: 0; }
+.aws-org h3, .aws-org h4 { margin: 0; font-size: var(--type-body); }
+.aws-org [lang="en"] { hyphens: manual; overflow-wrap: normal; }
+.aws-org-explore { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.aws-org-picker { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.aws-org-picker legend { padding: 0; margin-block-end: var(--space-2); font-weight: 600; }
+.aws-org-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.aws-org-options label { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-field-border); border-radius: var(--radius-md); cursor: pointer; }
+.aws-org-options label:has(:checked) { border-color: var(--color-action); background: var(--color-surface-selected); font-weight: 650; }
+.aws-org-options label:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-org-options input { margin: 0; }
+.aws-org-figure { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-org-figure > figcaption { font-weight: 650; }
+.aws-org-tree, .aws-org-tree ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.aws-org-tree ul { padding-inline-start: min(1.5rem, 6vw); border-inline-start: 1px solid var(--color-line); margin-inline-start: var(--space-2); }
+.aws-org-tree li { min-inline-size: 0; }
+.aws-org-node { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.aws-org-icon { display: inline-flex; flex: none; color: var(--color-action); }
+.aws-org-count { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-purpose { display: block; margin: 0; padding-inline-start: var(--space-2); color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-ou > details > summary { display: list-item; min-block-size: 44px; align-content: center; cursor: pointer; }
+.aws-org-ou > details > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.aws-org-tag, .aws-org-reach { padding: 0 var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-md); font-size: var(--type-compact); font-weight: 650; }
+.aws-org-reach { display: none; border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-org-paths ul { display: grid; gap: var(--space-1); padding-inline-start: 1.25em; margin: 0; }
+.aws-org-panels { display: grid; min-inline-size: 0; }
+.aws-org-panel { display: grid; gap: var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow-wrap: anywhere; }
+.aws-org-panels { max-inline-size: 100%; }
+.aws-org-panel + .aws-org-panel { margin-block-start: var(--space-3); }
+.aws-org-panel p { margin: 0; }
+.aws-org-path { display: block; color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-reached { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-notes { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-terms, .aws-org-compare, .aws-org-tower, .aws-org-confuse { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.aws-org-terms dl { display: grid; gap: var(--space-2); margin: 0; }
+.aws-org-terms dd { margin: 0; color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-org-tower p { margin: 0; }
+.aws-org-confuse ul { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
+.aws-org-sources { margin: 0; }
+.aws-org-explore:has(input[value="none"]:checked) .aws-org-panel:not([data-ou="none"]),
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) .aws-org-panel:not([data-ou="ou-seguranca"]),
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) .aws-org-panel:not([data-ou="ou-desenvolvimento"]),
+.aws-org-explore:has(input[value="ou-producao"]:checked) .aws-org-panel:not([data-ou="ou-producao"]),
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) .aws-org-panel:not([data-ou="ou-pagamentos"]) { display: none; }
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) [data-under~="ou-seguranca"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) [data-under~="ou-desenvolvimento"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-producao"]:checked) [data-under~="ou-producao"] > .aws-org-node,
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) [data-under~="ou-pagamentos"] > .aws-org-node { border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-org-explore:has(input[value="ou-seguranca"]:checked) [data-under~="ou-seguranca"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-desenvolvimento"]:checked) [data-under~="ou-desenvolvimento"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-producao"]:checked) [data-under~="ou-producao"] .aws-org-reach,
+.aws-org-explore:has(input[value="ou-pagamentos"]:checked) [data-under~="ou-pagamentos"] .aws-org-reach { display: inline-block; }
+/* Cobrança consolidada: as contas-membro apontam para a conta de gerenciamento. A seta é decorativa. */
+.aws-bill-figure { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; }
+.aws-bill-figure > figcaption { font-weight: 650; }
+.aws-bill-flow { display: grid; gap: var(--space-3); justify-items: start; min-inline-size: 0; }
+.aws-bill-members { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.aws-bill-members li, .aws-bill-payer { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.aws-bill-payer { flex-wrap: wrap; border-color: var(--color-action); background: var(--color-surface-selected); }
+.aws-bill-payer span:last-child { color: var(--color-text-muted); font-size: var(--type-body-small); }
+.aws-bill-arrow { margin-inline-start: var(--space-4); color: var(--color-action); font-size: 1.5rem; line-height: 1; transform: rotate(90deg); }
+@media (max-width: 30rem) {
+  .aws-org-panel { padding: var(--space-3) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .aws-org-options label { padding-inline: var(--space-2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aws-org-node { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}
