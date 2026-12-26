@@ -40,6 +40,8 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "data/aws-library/animations/elastic-load-balancing.js", "data/aws-library/animations/ec2-auto-scaling.js",
           "data/aws-library/animations/route-53-dns-failover.js", "data/aws-library/animations/vpc-internet-gateway.js",
           "data/aws-library/animations/vpc-nat-gateway.js",
+          "data/aws-library/visual/well-architected-v2.js",
+          "aws-well-architected.js", "data/aws-library/visual/well-architected.js", "data/aws-library/visual/well-architected-flows.js",
           "aws-visual-flows.js", "aws-visual-pictograms.js", "aws-visual-concepts.js", "data/aws-library/visual/example-flows.js",
           "data/aws-library/visual/concepts.js", "data/aws-library/visual/decisions.js", "aws-encryption-explorer.js", "data/aws-library/visual/encryption-methods.js", "aws-reading-layers.js", "data/aws-library/visual/reading-layers.js",
           "aws-iam-explorer.js", "data/aws-library/visual/iam-identities.js",

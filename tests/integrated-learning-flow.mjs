@@ -361,6 +361,9 @@ test("#328: gravar outro banco não remove da guarda o exame que ainda está só
   action("finish");
   assert.ok(other.model.current.completedAt);
   assert.equal(practiceGuidance("clf-c02"), "exam", "a prova do primeiro banco ainda está ativa");
+  assert.equal(navigate(practiceExamPath(exam)).model.current.id, firstId,
+    "reabrir o banco conserva a prova que ainda não foi gravada");
+  assert.equal(practiceGuidance("clf-c02"), "exam", "reabrir o banco não libera as ações de estudo");
 
   state.me = { userId: "erro-gravacao-conta-b", email: "erro-gravacao-b@example.test" };
   assert.equal(practiceGuidance("clf-c02"), "ready", "outra conta não herda a prova da memória");
@@ -371,6 +374,63 @@ test("#328: gravar outro banco não remove da guarda o exame que ainda está só
   action("request-finish");
   action("finish");
   assert.equal(practiceGuidance("clf-c02"), "ready", "concluir a prova libera o estudo");
+});
+
+test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada na chave protegida", (t) => {
+  const previous = { me: state.me, practice: state.practice, view: state.view };
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    Object.assign(state, previous);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const me = { userId: "vinculo-recuperado-a", email: "vinculo-recuperado@example.test" };
+  const [exam] = practiceExams;
+  const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(me.email)}`;
+  const protectedKey = `avanca.practice-sub.v1.${me.userId}.${exam.id}`;
+  const legacyKey = practiceKey(me.email, exam.id);
+  const stored = new Map([[bindingKey, me.userId]]);
+  let bindingUnavailable = true;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem(key) {
+      if (bindingUnavailable && key === bindingKey) throw new DOMException("Vínculo indisponível", "SecurityError");
+      return stored.get(key) ?? null;
+    },
+    setItem: (key, value) => stored.set(key, value),
+  } });
+  Object.assign(state, { me, practice: null, view: "practice" });
+  const opened = navigate(practiceExamPath(exam));
+  assert.equal(action("setup"), "question");
+  assert.equal(action("start"), "question");
+  const protectedAttempt = JSON.parse(stored.get(protectedKey)).current;
+  assert.equal(protectedAttempt.id, opened.model.current.id);
+  assert.equal(stored.has(legacyKey), false);
+  assert.notEqual(practiceGuidance("clf-c02"), "ready");
+
+  bindingUnavailable = false;
+  assert.equal(practiceGuidance("clf-c02"), "exam", "vínculo legível não apaga o exame protegido da conta");
+  state.me = { userId: "vinculo-recuperado-b", email: me.email };
+  assert.equal(practiceGuidance("clf-c02"), "ready", "outro sub com o mesmo e-mail não herda a prova protegida");
+  state.me = me;
+
+  const alternate = freshPractice(exam.id);
+  assert.ok(startPractice(alternate, { mode: "study" }, Date.now()));
+  stored.set(legacyKey, JSON.stringify(alternate));
+  navigate("clf-c02/treino-rapido/dominio/3");
+  const { quickGuard } = modeModel();
+  assert.ok(quickGuard, "a rota direta mantém a guarda fechada");
+  if (quickGuard.activeExam) assert.equal(quickGuard.activeExam.id, protectedAttempt.id, "a ação nunca retoma o outro ID");
+  assert.ok(finishPractice(alternate, Date.now()));
+  stored.set(legacyKey, JSON.stringify(alternate));
+  assert.equal(practiceGuidance("clf-c02"), "exam", "encerrar outro ID não encerra a prova protegida");
+
+  const completed = freshPractice(exam.id);
+  completed.current = protectedAttempt;
+  assert.ok(finishPractice(completed, Date.now()));
+  stored.set(legacyKey, JSON.stringify(completed));
+  assert.equal(practiceGuidance("clf-c02"), "ready", "o mesmo ID concluído na fonte legível libera a Jornada");
+  assert.equal(JSON.parse(stored.get(protectedKey)).current.completedAt, null, "a consulta não regrava a fonte protegida");
 });
 
 test("#328: uma prova iniciada no navegador usa o relógio local com sincronização ligada", (t) => {

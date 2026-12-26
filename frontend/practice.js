@@ -159,7 +159,8 @@ export function restorePracticeAttempt(attempt, examId, completed = false) {
   };
 }
 
-export function decodePractice(serialized, examId) {
+// A guarda de estudo precisa distinguir uma chave ausente de uma cópia ilegível.
+export function parsePractice(serialized, examId = defaultPracticeExamId) {
   try {
     const model = JSON.parse(serialized);
     if (!model || !practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
@@ -173,5 +174,5 @@ export function decodePractice(serialized, examId) {
 }
 
 export function restorePractice(serialized, examId = defaultPracticeExamId) {
-  return decodePractice(serialized, examId) ?? freshPractice(examId);
+  return parsePractice(serialized, examId) ?? freshPractice(examId);
 }

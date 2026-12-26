@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
-import { practiceExams } from "../frontend/practice-content.js";
+import { practiceExams, practiceExamsFor } from "../frontend/practice-content.js";
+import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
 const require = createRequire(import.meta.url);
@@ -542,6 +543,48 @@ test("#328: exame em outra aba oculta Próximos passos e invalida o retorno cont
   assert.equal(await source.link.evaluate((element) => element === document.activeElement), false);
 });
 
+test("#328: reexibir os convites do pós-Desafio preserva foco e posição em Revisar escolhas", async (t) => {
+  const sub = "aluna-revisar-pos-exame";
+  const { page, newPage } = await openContext(t, { sub, width: 390, height: 844, text: 2, reducedMotion: "reduce" });
+  const otherTab = await newPage();
+  await otherTab.goto(`${origin}${prefix}?jornada=clf-c02`);
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
+  await heading(page, "Redes e conectividade").waitFor();
+  await solveNetworkChallenge(page);
+  const steps = page.getByRole("region", { name: "Próximos passos" });
+  const flashcards = steps.getByRole("link", { name: "Estudar com Flashcards", exact: true });
+  await flashcards.focus();
+
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam" }, Date.now()));
+  const bankKey = practiceKey(`${sub}@example.test`, exam.id);
+  await otherTab.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key: bankKey, model });
+  await steps.waitFor({ state: "hidden" });
+  const review = page.getByRole("button", { name: "Revisar escolhas", exact: true });
+  const previous = await review.evaluate((button) => {
+    const { top, bottom } = button.getBoundingClientRect();
+    const reserved = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    const safeBottom = innerHeight - reserved;
+    return { top, bottom, safeBottom, focused: button === document.activeElement, visible: top >= -1 && bottom <= safeBottom + 1 };
+  });
+  assert.ok(previous.focused && previous.visible, `posição inicial ${JSON.stringify(previous)}`);
+  await captureEvidence(page, "07-foco-antes-de-reexibir-convites");
+
+  await otherTab.evaluate((key) => localStorage.removeItem(key), bankKey);
+  await steps.waitFor();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const restored = await review.evaluate((button) => {
+    const { top, bottom, left, right } = button.getBoundingClientRect();
+    const reserved = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return { top, focused: button === document.activeElement,
+      visible: top >= -1 && bottom <= innerHeight - reserved + 1 && button.contains(hit) };
+  });
+  assert.ok(restored.focused && restored.visible, `retorno do foco ${JSON.stringify({ previous, restored })}`);
+  assert.ok(Math.abs(restored.top - previous.top) <= 8, `o botão muda de ${previous.top} para ${restored.top} px`);
+  await captureEvidence(page, "08-foco-apos-reexibir-convites");
+});
+
 for (const failure of ["SecurityError", "SyntaxError"]) {
   test(`#328: exame local com chave do banco ilegível bloqueia as ações de estudo (${failure})`, async (t) => {
     const sub = "aluna-exame-chave-ilegivel";
@@ -634,6 +677,100 @@ test("#328: o convite de Flashcards revalida o histórico ao ser acionado", asyn
   await nextSteps.waitFor({ state: "hidden" });
   const review = page.getByRole("button", { name: "Revisar escolhas", exact: true });
   assert.ok(await review.evaluate((element) => element === document.activeElement));
+});
+
+test("#328: a prova na chave protegida continua na guarda quando o vínculo volta", async (t) => {
+  const sub = "aluna-vinculo-recuperado";
+  const email = `${sub}@example.test`;
+  const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
+  const protectedKey = `avanca.practice-sub.v1.${encodeURIComponent(sub)}.${exam.id}`;
+  const protectedModel = freshPractice(exam.id);
+  assert.ok(startPractice(protectedModel, { mode: "exam" }, Date.now()));
+  const legacyModel = freshPractice(exam.id);
+  assert.ok(startPractice(legacyModel, { mode: "study" }, Date.now()));
+  const { page } = await openContext(t, { sub, records: {
+    [protectedKey]: protectedModel, [practiceKey(email, exam.id)]: legacyModel,
+  } });
+  const service = `${origin}${prefix}?biblioteca=clf-c02/ec2`;
+  const quick = `${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`;
+  await page.goto(service);
+  await page.evaluate(({ bindingKey, sub }) => localStorage.setItem(bindingKey, sub), { bindingKey, sub });
+  await page.reload();
+  const invitation = page.locator("[data-study-guidance][data-learning-quick-domain]");
+  await invitation.waitFor({ state: "attached" });
+  await page.waitForLoadState("networkidle");
+  assert.equal(await invitation.isVisible(), false);
+
+  await page.goto(quick);
+  await page.locator('[data-practice-quick-wait="unavailable"]').waitFor();
+  assert.equal(await page.locator('[data-practice-entry="resume"]').count(), 0,
+    "a rota não oferece retomar a tentativa de estudo que está na chave por e-mail");
+  assert.equal(await page.locator('#practice-quick-settings, [data-practice-action="launch-mode"]').count(), 0);
+
+  assert.ok(finishPractice(protectedModel, Date.now()));
+  await page.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key: protectedKey, model: protectedModel });
+  await page.reload();
+  await page.getByRole("button", { name: "Iniciar treino", exact: true }).waitFor();
+});
+
+test("#328: reabrir a prova não gravada conserva a guarda compartilhada do laboratório", async (t) => {
+  const sub = "aluna-guarda-em-memoria";
+  const email = `${sub}@example.test`;
+  const [first, second] = practiceExamsFor("clf-c02", "easy");
+  const firstKey = practiceKey(email, first.id);
+  const labPath = "clf-c02/fundamentos/well-architected";
+  const { page } = await openContext(t, { sub });
+  const visit = (params) => page.evaluate((query) => {
+    history.pushState({}, "", query);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, "?" + new URLSearchParams(params));
+  const bank = (exam) => visit({ simulados: practiceExamPath(exam) });
+  const action = (name) => page.locator(`[data-practice-action="${name}"]`).click();
+  const lab = page.locator('details[data-wa-case="A01"]');
+  const verify = lab.getByRole("button", { name: "Verificar decisão", exact: true });
+
+  await page.goto(origin + prefix + "?simulados=" + practiceExamPath(first));
+  await page.locator('.practice-page [data-practice-action="setup"]').waitFor();
+  await page.evaluate((key) => {
+    const setItem = Storage.prototype.setItem;
+    window.denyExam = true;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key && window.denyExam) {
+        window.examWriteDenied = true;
+        throw new DOMException("Gravação indisponível", "QuotaExceededError");
+      }
+      return setItem.call(this, name, value);
+    };
+  }, firstKey);
+  await action("setup");
+  await action("start");
+  assert.equal(await page.evaluate(() => window.examWriteDenied), true);
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), firstKey), null);
+
+  await bank(second);
+  await action("setup");
+  await page.locator("#practice-mode-study").check();
+  await action("start");
+  const secondKey = practiceKey(email, second.id);
+  assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).current.mode, secondKey), "study");
+
+  await bank(first);
+  const canResume = await page.getByRole("button", { name: "Continuar simulado", exact: true }).isVisible();
+  await visit({ biblioteca: labPath });
+  await lab.waitFor();
+  await lab.getByRole("radio").first().check();
+  assert.equal(await verify.isVisible(), false, "reabrir o banco não libera a verificação do laboratório");
+  await lab.locator("[data-aws-decision-check]").evaluate((node) => node.click());
+  assert.equal(await lab.locator("[data-wa-after]").isVisible(), false);
+  assert.equal(canResume, true, "o banco original oferece retomar sua própria prova");
+
+  await page.evaluate(() => { window.denyExam = false; });
+  await bank(first);
+  await action("resume");
+  await action("request-finish");
+  await action("finish");
+  await visit({ biblioteca: labPath });
+  await verify.waitFor();
 });
 
 test("#328: Conta A → Conta B → Conta A preserva validação do desafio e histórico de treino por conta", async (t) => {
