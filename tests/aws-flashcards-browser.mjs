@@ -753,14 +753,15 @@ test("os links de estudo chegam sem recriar o diagrama móvel da ficha", async (
 const journeyKey = `avanca.study-journey.v1:${encodeURIComponent(learner.userId)}:${certification}`;
 // Registros sintéticos coerentes com os intervalos do motor: os `due` primeiros vencidos há uma hora (estágio 0, 1 dia)
 // e os `future` seguintes com revisão daqui a cinco dias (estágio 2, 7 dias), todos avaliados antes de hoje.
+// Entre 0h e 1h, uma hora atrás seria ontem e a página mostraria a frase de atrasados: o vencimento para na meia-noite local.
 async function seedReviews(page, { due = 0, future = 0, goal = null } = {}) {
   await page.addInitScript(({ prefix, keys, due, goal, journeyKey }) => {
     if (sessionStorage.getItem("seeded-115")) return;
     sessionStorage.setItem("seeded-115", "1");
-    const now = Date.now();
+    const now = Date.now(), pastDue = Math.max(now - 3600000, new Date(now).setHours(0, 0, 0, 0));
     keys.forEach((key, index) => localStorage.setItem(`${prefix}.${key}`, JSON.stringify({
       schema: 1, version: 1, stage: index < due ? 0 : 2, rating: "recalled", token: `sintetico-${index}`,
-      reviewedAt: index < due ? now - 25 * 3600000 : now - 2 * 86400000, dueAt: index < due ? now - 3600000 : now + 5 * 86400000, count: 1,
+      reviewedAt: index < due ? pastDue - 86400000 : now - 2 * 86400000, dueAt: index < due ? pastDue : now + 5 * 86400000, count: 1,
     })));
     if (goal) localStorage.setItem(journeyKey, JSON.stringify({ schema: 1, contents: {}, lastViewed: null,
       goals: { flashcardsPerDay: goal, contentsPerWeek: null, examsPerWeek: null, examDate: null }, goalsRevision: 1 }));
