@@ -213,7 +213,31 @@ function pillars({ pillars: items, pairs }, key) {
   return overview + details + confusions;
 }
 
-const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives, strategies, pillars };
+// Tipos de política (#274): dois grupos (baseadas em identidade e em recurso) com blocos que levam aos cartões; cada cartão
+// diz onde a política se associa, quem a mantém e para que serve. Os pares que confundem e os aprofundamentos ficam em texto.
+function policyTypes({ groups, pairs, deepen }, key) {
+  const anchor = (id) => `${key}-${e(id)}`;
+  const overview = `<div class="aws-policy-overview">${groups.map((group) => `<section class="aws-policy-group" data-group="${e(group.id)}" aria-labelledby="${anchor(`grupo-${group.id}`)}">
+      <h4 id="${anchor(`grupo-${group.id}`)}">${e(group.title)} <span class="aws-policy-english" lang="en">${e(group.english)}</span></h4><p>${e(group.focus)}</p>
+      <ul class="aws-policy-tiles">${group.cards.map((item) => `<li><a class="aws-policy-tile" href="#${anchor(item.id)}" data-aws-library-section="${anchor(item.id)}">
+        ${picto(item.pictogram)}<span>${e(item.name)}</span></a></li>`).join("")}</ul>
+    </section>`).join("")}</div>`;
+  const details = `<div class="aws-policy-details">${groups.map((group) => `<ul class="aws-policy-cards" data-group="${e(group.id)}" aria-label="${e(group.title)}">${
+    group.cards.map((item) => `<li class="aws-policy-card">
+      <h4 id="${anchor(item.id)}">${picto(item.pictogram)}<span>${e(item.name)} <span class="aws-policy-english" lang="en">${e(item.english)}</span></span></h4>
+      <dl class="aws-policy-facts">
+        <div><dt>Onde se associa</dt><dd>${e(item.where)}</dd></div>
+        <div><dt>Quem mantém</dt><dd>${e(item.who)}</dd></div>
+        <div><dt>Para que serve</dt><dd>${e(item.purpose)}</dd></div>
+      </dl>
+    </li>`).join("")}</ul>`).join("")}</div>`;
+  const confusions = `<div class="aws-policy-pairs"><h4 id="${anchor("pares")}">Diferenças que confundem</h4>
+    <dl>${pairs.map(([pair, text]) => `<div><dt>${e(pair)}</dt><dd>${e(text)}</dd></div>`).join("")}</dl></div>`;
+  const more = deepen.map((item) => `<details class="aws-library-deepen"><summary>${e(item.summary)}</summary><p>${e(item.text)}</p></details>`).join("");
+  return overview + details + confusions + more;
+}
+
+const renderers = { matrix, regions, scaling, availability, storage, purchase, consumption, coupling, perspectives, strategies, pillars, policyTypes };
 
 export function conceptVisual(id) {
   const spec = Object.hasOwn(conceptVisuals, id) && conceptVisuals[id];
