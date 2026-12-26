@@ -227,7 +227,7 @@ Qual decisão atende ao requisito?
 Qual decisão atende ao requisito?
 
 - **A.** Usar instâncias EC2 maiores na mesma AZ e aumentar a frequência dos backups
-- **B.** Distribuir o Auto Scaling entre duas AZs e usar uma instância RDS Multi-AZ
+- **B.** Manter duas AZs, cada uma pronta para toda a carga, e usar RDS Multi-AZ
 - **C.** Encaminhar o tráfego para uma réplica de leitura quando o escritor falhar
 
 <details>
@@ -236,10 +236,10 @@ Qual decisão atende ao requisito?
 **Pilar principal** Confiabilidade. **Princípios** REL1, REL2, REL3.
 
 - **A.** Há mais capacidade em condições normais e pontos adicionais de restauração, mas toda a camada de aplicação ainda perde a mesma AZ.
-- **B.** Aceita para testar. O ALB envia tráfego a destinos saudáveis. A replicação síncrona para o standby preserva as gravações confirmadas ao perder uma AZ. A troca do banco costuma levar de 60 a 120 segundos e pode demorar mais. A aplicação precisa se reconectar pelo endpoint do banco. Gravações devem ser repetíveis sem duplicar comprovantes. O exercício mede a interrupção e confirma se o prazo é cumprido.
+- **B.** Aceita para testar. O ALB envia tráfego a destinos saudáveis. A replicação síncrona para o standby preserva as gravações confirmadas ao perder uma AZ. A troca do banco costuma levar de 60 a 120 segundos e pode demorar mais. A aplicação precisa se reconectar pelo endpoint do banco. Gravações devem ser repetíveis sem duplicar comprovantes. Cada zona já deve sustentar a carga prevista sozinha. Se o pico exige dez instâncias EC2, mantenha dez prontas em cada zona. Com cinco em cada, restariam apenas cinco após a falha. No ensaio sob carga de pico, interrompa uma zona por vez, cronometre a retomada das gravações e reconcilie os comprovantes.
 - **C.** A réplica melhora o caminho de leitura. Para assumir gravações exige uma estratégia de promoção e roteamento, além de verificar atraso. Isso não resolve a perda da camada de aplicação na mesma AZ.
 
-**Depois.** ALB → grupo EC2 em AZ A e AZ B → instância de banco ativa e standby do RDS em AZs distintas. Durante a falha, tráfego nos destinos saudáveis e reconexão ao banco. O standby de uma implantação Multi-AZ de instância não atende consultas. O prazo deve ser medido. A redundância acrescenta custo. [Auto Scaling com balanceador](https://docs.aws.amazon.com/autoscaling/ec2/userguide/autoscaling-load-balancer.html) · [RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) · [Tempo de failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html)
+**Depois.** ALB → grupo de Auto Scaling com capacidade para toda a carga em cada AZ → instância de banco ativa e standby do RDS em AZs distintas. Durante a falha, tráfego nos destinos saudáveis e reconexão ao banco. O standby de uma implantação Multi-AZ de instância não atende consultas. O prazo deve ser medido. A redundância acrescenta custo. [Capacidade pronta antes da falha](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp05.html) · [Auto Scaling com balanceador](https://docs.aws.amazon.com/autoscaling/ec2/userguide/autoscaling-load-balancer.html) · [RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) · [Tempo de failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html)
 
 </details>
 
