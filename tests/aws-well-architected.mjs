@@ -165,9 +165,6 @@ test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fo
     assert.ok(ready(), "histórico confirmado sem exame");
   };
   verify(legacy, model);
-  state.practice = { owner: userId, sync: null, legacyKey: true, storageError: true, models: new Map([[bank, model]]) };
-  assert.equal(ready(), false, "ainda há um exame em memória depois de uma falha de gravação");
-  state.practice = null;
   setLearningSession({ subject: userId, hasLoaded: () => true, records: () => [], pending: () => [], now: () => now, stop() {} });
   local.set(binding, userId);
   verify(legacy, model);
@@ -177,4 +174,112 @@ test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fo
   assert.equal(ready(), false);
   blocked = "";
   assert.ok(ready());
+  const localKey = ownedPracticePrefix(userId, bank) + model.current.id;
+  local.set(localKey, JSON.stringify(model.current));
+  setLearningSession({ subject: userId, hasLoaded: () => true, records: () => [], pending: () => [],
+    now: () => model.current.deadline + 60000, stop() {} });
+  assert.equal(ready(), false, "o relógio remoto adiantado não encerra a tentativa local");
+  local.clear();
+  assert.ok(ready());
+});
+
+test("#327 · a guarda acompanha o banco e a conta através de falhas locais", async (t) => {
+  const { state } = await import("../frontend/state.js");
+  const { action, navigate, onStorage, canVerifyStudyDecision } = await import("../frontend/handlers/practice.js");
+  const { practiceExamsFor } = await import("../frontend/practice-content.js");
+  const { practiceExamPath } = await import("../frontend/practice-navigation.js");
+  const { finishPractice, practiceKey } = await import("../frontend/practice.js");
+  const [a, b] = practiceExamsFor("clf-c02", "easy");
+  const previous = { me: state.me, view: state.view, practice: state.practice };
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    Object.assign(state, previous);
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage);
+    else delete globalThis.localStorage;
+  });
+  const email = "wa-transition@example.test";
+  const userId = "wa-transition";
+  const keyA = practiceKey(email, a.id);
+  const binding = "avanca.practice-owner.v1." + encodeURIComponent(email);
+  const protectedKey = "avanca.practice-sub.v1." + userId + "." + a.id;
+  const local = new Map();
+  let deniedRead, deniedWrite;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem(key) {
+      if (key === deniedRead) throw new DOMException("indisponível", "SecurityError");
+      return local.get(key) ?? null;
+    },
+    setItem(key, value) {
+      if (key === deniedWrite) throw new DOMException("sem espaço", "QuotaExceededError");
+      local.set(key, value);
+    },
+  } });
+  const reset = () => {
+    Object.assign(state, { me: { userId, email, roles: ["student"] }, view: "practice", practice: null });
+    local.clear();
+    deniedRead = deniedWrite = null;
+  };
+  const start = (bank) => {
+    const ui = navigate(practiceExamPath(bank));
+    action("setup");
+    action("start");
+    assert.equal(ui.model.current.mode, "exam");
+    assert.equal(ui.model.current.completedAt, null);
+    return ui;
+  };
+  const ready = () => canVerifyStudyDecision("clf-c02");
+  const finishElsewhere = (key) => {
+    const model = JSON.parse(local.get(key));
+    assert.ok(finishPractice(model));
+    local.set(key, JSON.stringify(model));
+    onStorage(key);
+  };
+  await t.test("ao recuperar o vínculo, o exame protegido da conta continua ativo", () => {
+    reset();
+    local.set(binding, userId);
+    deniedRead = binding;
+    start(a);
+    assert.ok(local.has(protectedKey));
+    assert.equal(ready(), false);
+    deniedRead = null;
+    state.view = "aws-library";
+    assert.equal(ready(), false);
+    state.practice = null;
+    assert.equal(ready(), false, "mesmo em uma nova visita");
+    finishElsewhere(protectedKey);
+    assert.ok(ready());
+    local.set(binding, "outra-conta");
+    local.set(keyA, "{");
+    assert.ok(ready(), "o histórico de outra conta não entra na decisão");
+  });
+  await t.test("gravar B não descarta o exame de A que ficou apenas em memória", () => {
+    reset();
+    deniedWrite = keyA;
+    const ui = start(a);
+    assert.ok(ui.storageError);
+    assert.equal(ready(), false);
+    start(b);
+    action("request-finish");
+    action("finish");
+    assert.ok(ui.model.current.completedAt);
+    assert.equal(ui.storageError, false);
+    assert.equal(local.has(keyA), false);
+    assert.equal(ui.models.get(a.id).current.completedAt, null);
+    assert.equal(ready(), false);
+    deniedWrite = null;
+    assert.ok(finishPractice(ui.models.get(a.id)));
+    assert.ok(ready());
+  });
+  await t.test("falha de leitura em B não esconde o encerramento de A em outra aba", () => {
+    reset();
+    start(a);
+    deniedRead = practiceKey(email, b.id);
+    navigate(practiceExamPath(b));
+    assert.ok(state.practice.storageError);
+    deniedRead = null;
+    state.view = "aws-library";
+    assert.equal(ready(), false);
+    finishElsewhere(keyA);
+    assert.ok(ready());
+  });
 });

@@ -54,9 +54,15 @@ function ensure() {
   return state.practice;
 }
 
+// storageError descreve a última operação da tela, que pode ser de outro banco.
+// Só um modelo ainda não gravado precisa participar da guarda além da cópia em disco.
+const unsavedModels = new WeakSet();
+
 function save(model = state.practice?.model) {
   const ui = state.practice;
-  if (!allowed() || ui?.owner !== owner() || demo || ui.sync || ui.legacyKey !== usesLegacyKey(state.me)) return;
+  if (!allowed() || ui?.owner !== owner() || demo || ui.sync) return;
+  unsavedModels.add(model);
+  if (ui.legacyKey !== usesLegacyKey(state.me)) return;
   const key = localKey(ui, model.bank);
   if (!key) {
     ui.storageError = true;
@@ -64,6 +70,7 @@ function save(model = state.practice?.model) {
   }
   try {
     localStorage.setItem(key, JSON.stringify(model));
+    unsavedModels.delete(model);
     if (ui.model === model) {
       const selection = ui.legacyKey ? practiceSelectionKey(email()) : protectedKey(owner(), "selected");
       localStorage.setItem(selection, model.bank);
@@ -190,17 +197,31 @@ function readSyncedModel(ui, examId, records = ui.sync.records("attempt"), onRea
   return model;
 }
 
-function readModel(examId, ui, onReadError) {
-  const legacyKey = usesLegacyKey(state.me, onReadError);
-  const inMemory = ui?.legacyKey === legacyKey ? ui.models.get(examId) : null;
-  if (demo || (inMemory && ui.storageError && !onReadError)) return inMemory || freshPractice(examId);
-  const key = localKey({ legacyKey }, examId);
+function readSavedModel(key, examId, onReadError) {
   if (!key) return freshPractice(examId);
   const raw = localStorage.getItem(key);
   if (!onReadError || raw === null) return restorePractice(raw, examId);
   const model = parsePractice(raw, examId);
   if (!model) onReadError();
   return model || freshPractice(examId);
+}
+
+function readModel(examId, ui, onReadError) {
+  const legacyKey = usesLegacyKey(state.me, onReadError);
+  const inMemory = ui?.models.get(examId);
+  const cached = ui?.legacyKey === legacyKey ? inMemory : null;
+  if (demo || (cached && ui.storageError && !onReadError)) return cached || freshPractice(examId);
+  const model = readSavedModel(localKey({ legacyKey }, examId), examId, onReadError);
+  if (!onReadError) return model;
+  const activeAttempts = [model.current];
+  // Se o vínculo falhou no início da prova, a chave protegida da própria conta
+  // pode continuar ativa mesmo depois de o vínculo voltar a ser legível.
+  if (legacyKey && state.me?.userId) {
+    const protectedModel = readSavedModel(protectedKey(state.me.userId, examId), examId, onReadError);
+    activeAttempts.push(protectedModel.current);
+  }
+  if (unsavedModels.has(inMemory)) activeAttempts.push(inMemory.current);
+  return { ...model, activeAttempts };
 }
 
 function requestAttemptTransition(ui, attempt, action) {
@@ -446,12 +467,12 @@ function reviewGuidance(ui) {
 export function canVerifyStudyDecision(certification) {
   const sync = accountSync();
   if (!reviewHistoryReady(sync)) return false;
-  // Uma gravação pode ter falhado. Um exame ativo só em memória também bloqueia.
-  const ui = state.practice;
-  if (!sync && ui?.owner === owner() && ui.storageError && hasActiveChallengeExam(ui.models, Date.now())) return false;
   let readable = true;
   const models = studyPracticeModels(certification, () => { readable = false; });
-  return readable && !hasActiveChallengeExam(models, sync?.now() ?? Date.now());
+  if (!readable) return false;
+  // Uma sessão sincronizada também pode ter provas que usam o relógio local.
+  const attempts = [...models.values()].flatMap(({ current, activeAttempts }) => activeAttempts ?? [current]);
+  return !attempts.some((current) => current && hasActiveChallengeExam([{ current }], accountNow(current)));
 }
 
 function reviewGuidanceChanged(ui) {
