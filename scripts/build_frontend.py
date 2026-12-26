@@ -5,6 +5,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from package_aws_library_assets import package_aws_icons, validate_svg
 
@@ -279,19 +280,34 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "documents/normativa-abono-faltas.pdf"]
 
 
-def editorial_assets(frontend, dest, enabled):
+def learning_assets():
+    # A validação editorial precisa do índice novo. Preserve o dist anterior até a admissão.
+    learning_index = "data/aws-learning/learning-index.json"
+    flashcard_dir = "data/aws-flashcards"
+    library_summary = "data/aws-library/summary.js"
+    with tempfile.TemporaryDirectory() as directory:
+        work = pathlib.Path(directory)
+        (work / learning_index).parent.mkdir(parents=True)
+        (work / library_summary).parent.mkdir(parents=True)
+        subprocess.run(["node", ROOT / "scripts" / "build-flashcards.mjs", work / flashcard_dir], check=True)
+        subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", work / learning_index,
+                        work / library_summary, work / flashcard_dir / "deck.json"], check=True)
+        return {name: (work / name).read_bytes() for name in FILES
+                if name in (learning_index, library_summary) or name.startswith(f"{flashcard_dir}/")}
+
+
+def editorial_assets(frontend, dest, learning, enabled):
     # Builds sem acervo também funcionam com o checkout mínimo, sem scripts da pipeline.
     if not enabled and not any((root / EDITORIAL_DIR).is_symlink() or (root / EDITORIAL_DIR).exists()
                                for root in (frontend, dest)):
         return {}
     sys.path.insert(0, str(ROOT / ".github" / "scripts"))
-    from frontend_release import LEARNING_INDEX, ReleaseError, editorial_files, validate_editorial_assets
+    from frontend_release import ReleaseError, editorial_files, validate_editorial_assets
 
     try:
         editorial_files(dest)
         assets = {name: (frontend / name).read_bytes() for name in editorial_files(frontend)}
-        validate_editorial_assets({**assets, LEARNING_INDEX: (dest / LEARNING_INDEX).read_bytes()},
-                                  "modern", enabled=enabled)
+        validate_editorial_assets(learning | assets, "modern", enabled=enabled)
         return assets
     except ReleaseError as err:
         raise ValueError(str(err)) from err
@@ -315,27 +331,23 @@ def main():
     dest = frontend / "dist"
     if frontend.is_symlink() or dest.is_symlink():
         parser.error("Diretório de frontend inválido.")
+    learning = learning_assets()
+    try:
+        editorial = editorial_assets(frontend, dest, learning, config.get("adaptiveLearning") is True)
+    except ValueError as err:
+        parser.error(str(err))
     dest.mkdir(exist_ok=True)
     # Retirar também a cópia de um build anterior: o pacote atual não oferece
     # mais a apresentação, sem tocar em releases históricas já publicadas.
     (dest / "documents" / "aula-inaugural-regras-curso.pptx").unlink(missing_ok=True)
-    learning_index = "data/aws-learning/learning-index.json"
-    (dest / learning_index).parent.mkdir(parents=True, exist_ok=True)
-    flashcard_dir = "data/aws-flashcards"
-    subprocess.run(["node", ROOT / "scripts" / "build-flashcards.mjs", dest / flashcard_dir], check=True)
-    library_summary = "data/aws-library/summary.js"
-    (dest / library_summary).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["node", ROOT / "scripts" / "build-learning-index.mjs", dest / learning_index,
-                    dest / library_summary, dest / flashcard_dir / "deck.json"], check=True)
-    try:
-        editorial = editorial_assets(frontend, dest, config.get("adaptiveLearning") is True)
-    except ValueError as err:
-        parser.error(str(err))
     generated = package_aws_icons(ROOT / "frontend", dest, FILES)
     for name in FILES:
-        if name in (learning_index, library_summary) or name in generated or name.startswith(f"{flashcard_dir}/"):
+        if name in generated:
             continue
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        if name in learning:
+            (dest / name).write_bytes(learning[name])
+            continue
         source = ROOT / "frontend" / name
         if source.suffix == ".svg":
             validate_svg(source.read_bytes(), name)

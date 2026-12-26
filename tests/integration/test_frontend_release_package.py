@@ -311,7 +311,7 @@ class PackageTests(unittest.TestCase):
             with self.subTest(paths=list(bad)):
                 write_editorial(frontend, bad)
                 refused()
-                self.assertFalse((frontend / "dist" / fr.EDITORIAL_PREFIX).exists())
+                self.assertFalse((frontend / "dist").exists())
                 shutil.rmtree(frontend / fr.EDITORIAL_PREFIX)
         write_editorial(frontend, valid)
         for rel in ("learning-editorial", "learning-editorial/v1", fr.EDITORIAL_INDEX, name):
@@ -329,6 +329,29 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((saved / "v1/catalog.json").read_bytes(), valid[fr.EDITORIAL_INDEX])
         with self.assertRaises(fr.ReleaseError):
             self.make(app=app)
+
+    def test_invalid_editorial_rebuild_preserves_the_entire_previous_dist(self):
+        app = editorial_app("editorial-rebuild")
+        frontend = app / "frontend"
+        row, question = editorial_pair()
+        write_editorial(frontend, editorial_package([row], question))
+        dist = build(app, config())
+        (dist / "data/aws-library/summary.js").write_bytes(b"previous build")
+
+        def snapshot():
+            return {p.relative_to(dist): fr.sha256_hex(p.read_bytes()) for p in dist.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        for invalid in ({"learning-editorial/v1/raw.json": b"{}"},
+                        editorial_package([row], dict(question, explanation={"pt": "indevida"}))):
+            with self.subTest(paths=list(invalid)):
+                shutil.rmtree(frontend / fr.EDITORIAL_PREFIX)
+                write_editorial(frontend, invalid)
+                result = subprocess.run([sys.executable, "-B", str(app / "scripts/build_frontend.py")],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("editorial", result.stderr)
+                self.assertEqual(snapshot(), before)
 
     def test_adaptive_archive_remains_readable_but_cannot_be_republished(self):
         # Reproduz bytes do formato antigo, sem desabilitar a validação do caminho novo.
