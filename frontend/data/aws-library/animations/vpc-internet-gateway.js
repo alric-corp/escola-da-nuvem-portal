@@ -82,6 +82,10 @@ function deriveVpcIgwVisual({ stepIndex, params }) {
 
   return {
     headline: diag.reason,
+    ...(diag.blocker === "igw" && routeConfigured ? {
+      happeningOverride: "O tráfego externo tenta alcançar a aplicação na instância EC2, mas a VPC não tem Internet Gateway anexado. A rota 0.0.0.0/0 existe, porém aponta para um gateway indisponível.",
+      observationOverride: "Observe o bloqueio logo na borda da VPC. Na tabela de rotas, confira que a linha 0.0.0.0/0 existe, mas o Internet Gateway de destino não está anexado.",
+    } : {}),
     boundaries: {
       subnet: {
         kind: subnetIsPublic ? "public" : "logical",
@@ -306,7 +310,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
       title: "Adicionar rota 0.0.0.0/0 → Internet Gateway",
       durationMs: 4200,
       happening: "A tabela de rotas da sub-rede recebe a regra 0.0.0.0/0 apontando para o Internet Gateway, tornando esta sub-rede pública.",
-      guidedObservation: "Veja a mudança visual do limite da sub-rede para pública e a linha 0.0.0.0/0 destacada na tabela de rotas.",
+      guidedObservation: "Veja a mudança visual do limite da sub-rede para pública e a linha 0.0.0.0/0 destacada na tabela de rotas. A requisição ainda não chega à instância, que só tem IP privado.",
       resultExplanation: "Na AWS, o que define uma sub-rede pública é justamente sua tabela de rotas encaminhar tráfego destinado à internet (0.0.0.0/0) para um Internet Gateway.",
     },
     {
@@ -315,7 +319,7 @@ export const vpcInternetGatewayAnimation = validateExperienceModel({
       title: "Associar IPv4 público ou Elastic IP à instância",
       durationMs: 4200,
       happening: "A instância EC2 recebe o endereço público 198.51.100.25 além de seu endereço privado 10.0.1.15 dentro da sub-rede.",
-      guidedObservation: "Compare no inspetor de cabeçalho IP a diferença entre o IP privado usado na rede interna da VPC e o IP público usado na internet.",
+      guidedObservation: "Veja no diagrama a requisição parar no Security Group, que não permite a entrada HTTPS (TCP 443). Depois, compare no inspetor de cabeçalho IP a diferença entre o IP privado usado na rede interna da VPC e o IP público usado na internet.",
       resultExplanation: "Endereços privados RFC 1918 (como 10.0.1.15) não são roteáveis na internet pública; o IGW traduz entre o IP público/Elastic IP e o IP privado da instância.",
     },
     {

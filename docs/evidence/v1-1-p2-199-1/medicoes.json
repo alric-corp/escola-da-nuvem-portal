@@ -642,8 +642,11 @@
       "labelInteractive": "Ver no diagrama",
       "labelStatic": "Ver equivalente estático",
       "staticFocus": {
-        "focusedStaticIntro": true,
-        "top": 12,
+        "focusedStaticTitle": true,
+        "title": "Equivalente estático acessível",
+        "introFollowsTitle": true,
+        "top": 36,
+        "introTop": 190,
         "scrollWidth": 320,
         "innerWidth": 320
       }

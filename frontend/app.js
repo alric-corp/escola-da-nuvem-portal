@@ -5,6 +5,7 @@ import {
   acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
+import { resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -626,6 +627,7 @@ function render(options) {
   if (changedView) lastFocusSelector = "";
   else if (learningFocus) lastFocusSelector = "";
   else if (focusId) lastFocusSelector = `#${CSS.escape(focusId)}`;
+  else if (focused?.matches(".skip-link")) lastFocusSelector = ".skip-link";
   else if (focused?.matches("button")) {
     const attr = ["data-action", "data-view", "data-filter", "data-student-pending", "data-practice-action", "data-flashcard-action"].find((name) => focused.hasAttribute(name));
     if (attr) lastFocusSelector = `button[${attr}="${CSS.escape(focused.getAttribute(attr))}"]`;
@@ -914,6 +916,7 @@ function content(name) {
     const discovery = libraryDiscoveryRoute(route);
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
+      studyJourney.flashcardSummaryRecommendations,
     ) : undefined;
     return awsLibraryPage({
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
@@ -1410,8 +1413,32 @@ function restoreFocus(...selectors) {
     if (target) return target.focus({ preventScroll: true });
   }
 }
+// #230: o último gesto durante a espera decide se a resposta pode mover a página.
+async function awaitOnboardingGesture(task) {
+  let gesture;
+  const gestures = ["wheel", "touchmove", "pointerdown", "keydown"];
+  const touched = (event) => { gesture = event.type; };
+  for (const type of gestures) addEventListener(type, touched, { capture: true, passive: true });
+  try { await task(); }
+  finally { for (const type of gestures) removeEventListener(type, touched, { capture: true }); }
+  return gesture;
+}
+const onboardingErrorRetry = 'main [role="alert"] :is([data-action="retry-boot"], [data-action="refresh-report"])';
+function restoreOnboardingFocus(gesture, ...selectors) {
+  if (!gesture) return restoreFocus(...selectors);
+  const bottom = innerHeight - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0);
+  const visible = selectors.filter((selector) => {
+    const box = $(selector)?.getBoundingClientRect();
+    return box && box.height > 0 && box.top >= 0 && box.bottom <= bottom;
+  });
+  // Se o teclado ficou sem controle, o atalho fica visível ao receber foco e não muda a rolagem.
+  if (gesture === "keydown") visible.push(".skip-link");
+  restoreFocus(...visible);
+}
 async function busy(element, fn) {
   if (element?.disabled) return;
+  // Desativar o botão tira o foco dele; ao reativar, o foco volta se nada mais o tomou.
+  const focused = element && document.activeElement === element;
   if (element) element.disabled = true;
   try {
     await fn();
@@ -1419,6 +1446,7 @@ async function busy(element, fn) {
     notice(err.message || "Não foi possível concluir a operação.", true);
   } finally {
     if (element?.isConnected) element.disabled = false;
+    if (focused && element.isConnected && (document.activeElement === document.body || !document.activeElement)) element.focus({ preventScroll: true });
   }
 }
 
@@ -1543,9 +1571,23 @@ async function consultFeedback() {
 // Ações dos botões com data-action. Cada uma recebe o botão clicado; erros lançados
 // viram aviso para o usuário via busy().
 const actions = {
-  "retry-boot": (button) => {
+  "retry-boot": async (button) => {
     if (!state.me) return start();
-    return button?.closest(".admin-access") ? consultAccess(button, boot) : boot();
+    if (button?.closest(".admin-access")) return consultAccess(button, boot);
+    const failed = Boolean(state.bootError);
+    const generation = sessionGeneration, view = state.view;
+    const gesture = await awaitOnboardingGesture(boot);
+    if (sessionGeneration !== generation || state.view !== view) return;
+    // #230: quando a turma aparece, o título ou a nova tentativa do relatório recebe o foco perdido.
+    const gone = !$('main [data-action="retry-boot"]');
+    if (gone) {
+      $("main h1")?.setAttribute("tabindex", "-1");
+      restoreOnboardingFocus(gesture, "main h1", onboardingErrorRetry);
+    }
+    // O render devolve o foco sem rolar. Quando a tela mudou (erro, volta do erro ou turma), o focado fica à vista, como
+    // no painel de erro a 320 px com texto a 200%. Quando nada mudou, ou a pessoa agiu durante a espera, a rolagem é dela.
+    const active = document.activeElement;
+    if (!gesture && (gone || failed || state.bootError) && active?.closest("main")) active.scrollIntoView({ block: "nearest" });
   },
   // C2: a consulta feita em Publicações mostra a versão em vigor: quando o relatório chega, a dúvida da restauração da turma acaba.
   "refresh-report": async () => {
@@ -1640,9 +1682,19 @@ const actions = {
     await boot();
   },
   request: async () => {
-    await api.access.requestInstructorAccess();
-    await boot();
+    const generation = sessionGeneration, view = state.view;
+    const gesture = await awaitOnboardingGesture(async () => {
+      await api.access.requestInstructorAccess();
+      await boot();
+    });
     notice("Solicitação enviada ao administrador.");
+    if (sessionGeneration !== generation || state.view !== view) return;
+    // O botão volta desativado; o bloco do pedido ou a nova tentativa recebe o foco perdido.
+    for (const title of ["#onboarding-academic-title", "main h1"]) $(title)?.setAttribute("tabindex", "-1");
+    const destinations = ["#onboarding-academic-title", "main h1", onboardingErrorRetry];
+    restoreOnboardingFocus(gesture, ...destinations);
+    const active = document.activeElement;
+    if (!gesture && active?.matches(destinations.join(", "))) active.scrollIntoView({ block: "nearest" });
   },
   "refresh-requests": (button) => consultAccess(button, accessHandlers.loadAccess),
   "repeat-student-search": () => searchAccessStudents(() => accessHandlers.searchStudents(state.studentQuery)),
@@ -1897,9 +1949,19 @@ function refreshLibraryModule(entry) {
     // #103: o corpo da ficha, montado e hidratado oculto, aparece com o diagrama já no lugar (ou sem ele, se falhou).
     const pending = page?.querySelector("[data-aws-diagram-pending]");
     if (pending) {
+      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
+      // controle focado para fora da janela. Só acompanhe um controle que estava inteiro à vista antes, acima da barra
+      // inferior fixa: quem rolou a ficha durante a carga fica onde está. O título e o <main> recebem foco por código
+      // (tabindex="-1") e não contam, nem um foco fora da área principal ou dentro do corpo.
+      const active = document.activeElement, bar = $(".sidebar nav"), { top, bottom } = active?.getBoundingClientRect() ?? {};
+      const limit = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight;
+      const keepControl = top >= 0 && bottom <= limit && active.tabIndex >= 0 && active.closest(".main") && !active.closest(".aws-library-editorial");
       pending.remove();
       page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
       revealLibraryFragment();
+      // Se o fragmento do endereço levou o foco ao destino dele, o controle anterior não conta mais.
+      // "nearest" desconta a barra inferior fixa pelo scroll-padding e não muda o foco.
+      if (keepControl && document.activeElement === active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     return;
   }
@@ -2068,8 +2130,11 @@ function visitAwsLibrary(path, { push = false } = {}) {
   if (push && previous !== path) {
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
-    const flashOrigin = path.startsWith(`${awsLibraryHome}/flashcards/relacionados/`) &&
-      (source.service || source.foundation || source.comparison) ? previous : null;
+    const { certification, flashcards } = resolveAwsLibraryRoute(path);
+    const owner = state.me.userId;
+    const flashOrigin = source.comparison && source.participants && owner && (demo || sessionSubject() === owner) &&
+      certification?.id === source.certification?.id &&
+      flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
