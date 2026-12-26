@@ -253,14 +253,28 @@ export const decisionScenarios = {
   },
   // #108: a resposta depende de onde a criptografia acontece, de quem controla a chave e do que está sendo protegido
   // (o canal ou o objeto gravado). SSE-C e DSSE-KMS aparecem marcados como aprofundamento.
+  // #237 (O8), segunda fatia: caso resolvido e pistas em níveis. O caso resolvido decide por um serviço que não é opção
+  // da prática (Secrets Manager), então não antecipa nenhum cenário. Em cada cenário, a pista 1 aponta a condição e a
+  // pista 2 o princípio, sem nomear opção nem serviço.
   criptografia: {
     title: "Pratique a escolha",
-    intro: "Escolha uma opção em cada cenário e depois verifique. A explicação só aparece depois da sua tentativa.",
+    intro: "Se quiser, abra antes o caso resolvido. Depois decida os cenários. As pistas abrem uma de cada vez, e a explicação só aparece depois que você verificar.",
     empty: "Escolha uma opção antes de verificar.",
     // Espaço sem quebra em "HTTPS (TLS)": o rótulo da opção não se divide em duas linhas a 320 px com texto a 200%.
     labels: {
       "client-side": "Client-Side Encryption", "sse-s3": "SSE-S3", "sse-kms": "SSE-KMS", "sse-c": "SSE-C",
       "dsse-kms": "DSSE-KMS", tls: "HTTPS\u00a0(TLS)",
+    },
+    example: {
+      summary: "Ver um caso resolvido",
+      situation: "Uma aplicação de agendamento usa a senha do banco de dados, que hoje está escrita no código. A equipe quer guardar a senha fora do código, protegida por criptografia, e trocá-la a cada 30 dias sem editar nem reimplantar a aplicação.",
+      steps: [
+        ["Leia a condição", "O que precisa de proteção é uma credencial que a aplicação busca e usa, e não um arquivo gravado nem o tráfego."],
+        ["Elimine a opção plausível", "O AWS KMS parece servir, porque cifra dados. Mas ele gerencia chaves: não guarda a senha para a aplicação buscar nem a troca no banco."],
+        ["Compare o que sobra", "Um arquivo com a senha num bucket com SSE-KMS ficaria protegido em repouso, mas a troca a cada 30 dias continuaria manual."],
+        ["Decida", "AWS Secrets Manager. Ele guarda o segredo protegido por uma chave do KMS, a aplicação o busca por API, e a rotação automática troca a senha conforme o agendamento."],
+      ],
+      reference: { label: "Rotação de segredos no AWS Secrets Manager", url: "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html" },
     },
     items: [
       {
@@ -268,6 +282,10 @@ export const decisionScenarios = {
         situation: "Uma loja guarda no S3 as fotos públicas do catálogo. Não há exigência de controlar ou auditar a chave, e a equipe quer proteção em repouso sem configurar nada nem pagar a mais.",
         options: ["sse-kms", "sse-s3", "dsse-kms"],
         answer: "sse-s3",
+        hints: [
+          "O cenário pede algum controle sobre a chave ou só proteção em repouso?",
+          "Compare o que cada opção exige de configuração e custo para atender à proteção em repouso pedida.",
+        ],
         explanation: "O SSE-S3 já é a criptografia padrão de todo objeto novo, sem custo adicional, e o S3 gerencia a chave.",
         others: {
           "sse-kms": "SSE-KMS acrescenta controle e auditoria da chave no KMS, com custo de requisições, sem que o cenário exija isso.",
@@ -279,6 +297,10 @@ export const decisionScenarios = {
         situation: "Uma equipe financeira quer decidir quem pode usar a chave que protege os relatórios no S3 e consultar cada uso dessa chave no CloudTrail. A aplicação não deve cifrar os arquivos.",
         options: ["sse-s3", "client-side", "sse-kms"],
         answer: "sse-kms",
+        hints: [
+          "Quem deve cifrar os relatórios: a aplicação ou o serviço de armazenamento?",
+          "A chave precisa de uma política para definir quem a usa. A auditoria precisa do registro das chamadas.",
+        ],
         explanation: "Com SSE-KMS e uma chave gerenciada pelo cliente, a política da chave define quem pode usá-la, e o CloudTrail registra cada uso. O S3 continua cifrando o objeto.",
         others: {
           "sse-s3": "No SSE-S3, a chave é gerenciada pelo S3. Não há uma chave do cliente no KMS com política própria e registro de uso.",
@@ -290,6 +312,10 @@ export const decisionScenarios = {
         situation: "Um laboratório exige que os laudos já saiam cifrados dos próprios servidores. Nenhum serviço da AWS pode receber o conteúdo legível.",
         options: ["client-side", "sse-kms", "sse-c"],
         answer: "client-side",
+        hints: [
+          "Em que momento o conteúdo já precisa estar cifrado: antes de sair dos servidores ou ao ser gravado?",
+          "Se nenhum serviço pode receber o conteúdo legível, a cifra precisa acontecer antes do envio, em quem gera o dado.",
+        ],
         explanation: "Na criptografia do lado do cliente, a aplicação cifra antes do envio e só ela decifra essa camada. O S3 recebe o objeto já cifrado e pode acrescentar a própria criptografia em repouso, mas nunca vê o conteúdo legível.",
         others: {
           "sse-kms": "No SSE-KMS, o S3 recebe o objeto legível, protegido apenas pelo TLS durante o envio, e cifra antes de gravar.",
@@ -301,6 +327,10 @@ export const decisionScenarios = {
         situation: "Os objetos de um bucket já usam SSE-KMS. Uma auditoria descobre que um script antigo envia arquivos ao bucket por HTTP, sem criptografia na conexão.",
         options: ["dsse-kms", "tls", "sse-s3"],
         answer: "tls",
+        hints: [
+          "Os objetos gravados já estão protegidos. O que ainda fica exposto?",
+          "A criptografia em repouso não protege o caminho. A falha está na conexão entre o script e o serviço.",
+        ],
         explanation: "Falta proteger o caminho. O script deve usar HTTPS, e a política do bucket pode negar toda requisição feita sem TLS.",
         others: {
           "dsse-kms": "DSSE-KMS acrescenta uma camada ao objeto gravado, mas não protege o tráfego entre o script e o S3.",
@@ -313,6 +343,10 @@ export const decisionScenarios = {
         options: ["sse-kms", "client-side", "dsse-kms"],
         answer: "dsse-kms",
         deepen: true,
+        hints: [
+          "Quantas camadas a norma exige, e quem deve aplicá-las?",
+          "Proteger a chave de dados com outra chave não é uma segunda camada sobre os dados. A norma pede duas camadas aplicadas pelo próprio serviço.",
+        ],
         explanation: "No DSSE-KMS, o próprio S3 cifra os dados duas vezes ao gravá-los: com uma chave de dados gerada pelo KMS e de novo com uma chave AES-256 separada, gerenciada pelo S3. A aplicação não cifra nada.",
         others: {
           "sse-kms": "No SSE-KMS, os dados recebem uma camada. A chave KMS protege a chave de dados, mas isso não é uma segunda camada sobre o objeto.",
@@ -325,6 +359,10 @@ export const decisionScenarios = {
         options: ["sse-kms", "sse-c", "client-side"],
         answer: "sse-c",
         deepen: true,
+        hints: [
+          "Onde a chave deve ficar, e quem deve cifrar?",
+          "Se a chave não pode ficar guardada na AWS, mas é o serviço que cifra, a chave precisa acompanhar cada requisição.",
+        ],
         explanation: "No SSE-C, o cliente envia a chave em cada requisição por HTTPS, o S3 cifra e não armazena a chave. Nas Regiões em que novos buckets de uso geral vêm com o SSE-C desabilitado desde abril de 2026, é preciso habilitá-lo explicitamente antes de usar; a FAQ da AWS registra Bahrein e EAU como exceções.",
         others: {
           "sse-kms": "No SSE-KMS, a chave fica no AWS KMS, contra a exigência da política.",
@@ -390,6 +428,83 @@ export const decisionScenarios = {
           topic: "Cada função receberia uma cópia, mas sem uma fila de pendências própria. Se ela ficar parada além do que a política de entrega cobre, o SNS descarta a mensagem, salvo se a assinatura tiver uma fila de mensagens não entregues.",
         },
         reference: { label: "Fanout do Amazon SNS para filas Amazon SQS", url: "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html" },
+      },
+    ],
+  },
+  // #273 (SIGV1): do login ao resultado. Cenários fixos e escritos antes, numa conta autônoma fictícia, sem SCP e sem
+  // negação explícita. Os rótulos descrevem desfechos em português (labelLang). Nenhum cenário tem o usuário raiz como
+  // ator; a MFA reforça a autenticação e não concede permissão. O S5 é o aprofundamento, sobre a sessão de uma role.
+  "identidades-e-permissoes": {
+    title: "Do login ao resultado",
+    intro: "Premissa de todos os cenários: uma conta AWS autônoma e fictícia, fora de qualquer organização, onde só existem as políticas citadas em cada cenário. Escolha o desfecho de cada tentativa e verifique. A explicação só aparece depois.",
+    empty: "Escolha um desfecho antes de verificar.",
+    labelLang: "pt-BR",
+    labels: {
+      authn: "Falha na autenticação",
+      denied: "Autenticada; ação negada",
+      allowed: "Autenticada; ação permitida",
+    },
+    items: [
+      {
+        id: "mfa-incompleta",
+        situation: "Ana entra no console com o usuário IAM dela. A senha está correta, mas ela não consegue informar o código do dispositivo MFA registrado para ela.",
+        options: ["authn", "denied", "allowed"],
+        answer: "authn",
+        explanation: "Com MFA configurada, as credenciais e a resposta do dispositivo são exigidas para concluir a entrada. Sem o código, a autenticação não termina e nenhuma permissão chega a ser avaliada.",
+        others: {
+          denied: "Uma ação só é permitida ou negada depois da autenticação. Aqui a entrada não foi concluída.",
+          allowed: "Sem entrar, Ana não faz ação alguma. A senha correta sozinha não basta quando a MFA está configurada.",
+        },
+        reference: { label: "Autenticação multifator (MFA) no IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html" },
+      },
+      {
+        id: "grupo-com-permissao",
+        situation: "Ana entra com senha e MFA e abre o relatório do mês. O grupo Financeiro, do qual ela é membro, tem permissão para ler essa pasta.",
+        options: ["authn", "denied", "allowed"],
+        answer: "allowed",
+        explanation: "Depois de autenticada, a ação é avaliada pelas políticas aplicáveis. A permissão do grupo vale para cada membro, então a leitura é permitida.",
+        others: {
+          authn: "Ana concluiu a entrada com senha e MFA. A autenticação não falhou.",
+          denied: "Existe uma permissão aplicável, concedida ao grupo do qual Ana é membro.",
+        },
+        reference: { label: "Grupos de usuários do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html" },
+      },
+      {
+        id: "excluir-sem-permissao",
+        situation: "Ana, já autenticada com MFA, tenta excluir a pasta de relatórios. Nenhuma política aplicável a ela permite excluir.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A autenticação foi concluída. Sem permissão aplicável, o pedido é negado por padrão.",
+        others: {
+          authn: "Ana já está autenticada. O problema não está na entrada.",
+          allowed: "Nenhuma política permite a exclusão, e o que não foi permitido é negado por padrão.",
+        },
+        reference: { label: "Como o IAM funciona: autorização", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html#intro-structure-authorization" },
+      },
+      {
+        id: "mfa-nao-concede",
+        situation: "Caio ativou MFA ontem. Hoje ele entra com senha e MFA e tenta administrar usuários IAM. Nenhuma política aplicável a ele permite administrar usuários IAM.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A MFA reforça a autenticação. O que Caio pode fazer continua definido pelas políticas, e nenhuma concede essa ação.",
+        others: {
+          authn: "Caio concluiu a entrada com senha e MFA. A autenticação não falhou.",
+          allowed: "Ter MFA não concede permissão. Sem uma política que permita a ação, ela é negada por padrão.",
+        },
+        reference: { label: "Como o IAM funciona: autorização", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html#intro-structure-authorization" },
+      },
+      {
+        id: "role-fora-da-pasta",
+        deepen: true,
+        situation: "A aplicação de relatórios usa a sessão temporária da role dela e tenta gravar fora da única pasta em que as políticas de permissões da role concedem gravação.",
+        options: ["authn", "denied", "allowed"],
+        answer: "denied",
+        explanation: "A sessão da role só faz o que as políticas de permissões da role concedem. Gravar fora da pasta não foi concedido e, por isso, é negado por padrão.",
+        others: {
+          authn: "A sessão temporária da role já foi obtida. A autenticação foi concluída.",
+          allowed: "Só a pasta citada tem permissão de gravação. Fora dela, nenhuma política concede a ação.",
+        },
+        reference: { label: "Roles do IAM", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html" },
       },
     ],
   },

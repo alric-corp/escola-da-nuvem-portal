@@ -790,6 +790,7 @@ function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnava
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,
   attemptHistoryReady = !syncing, readingStatus, goalsExpanded = false, evidenceExpanded = false, historyExpanded = false,
   attentionExpanded = false, attentionImprovedExpanded = false, attentionMethodExpanded = false, flashcardCount, contentEntry, adaptive = false,
+  adaptiveExam = false,
   // N5: estado aberto de «Outras atividades e progresso», preservado na re-renderização.
   pendingExpanded = false,
   // Fonte autorizada do plano (#165): ausente nesta fatia; sem ela o cartão não é montado.
@@ -800,6 +801,16 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   attemptHistoryUnavailable = false } = {}) {
   const { certification, recommendations: basePlan, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
     analytics } = model;
+  const title = `<p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
+    <h1 tabindex="-1">Minha jornada de estudos</h1>`;
+  if (adaptiveExam) return `<div class="study-journey">
+    <header class="study-journey-header">${title}</header>
+    <section class="study-journey-plan" aria-labelledby="study-journey-plan-title" data-study-journey-queue="exam">
+      <h2 id="study-journey-plan-title">Simulado personalizado em andamento</h2>
+      <p class="study-journey-note">As outras atividades voltam quando o exame terminar.</p>
+      <div data-adaptive-slot></div>
+    </section>
+  </div>`;
   const examActive = Boolean(exams.active?.some(({ mode }) => mode === "exam"));
   const { recommendations: composed, cycle: confirmationCycle } = studyConfirmationPlan(basePlan, { studyConfirmation, examActive,
     recoveryState, recoveryPlan, recoverySynced, contentEntry });
@@ -814,8 +825,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   const planned = new Set([nextReading?.key, ...recommendations.map(({ key }) => key)]);
   return `<div class="study-journey">
     <header class="study-journey-header">
-      <p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
-      <h1 tabindex="-1">Minha jornada de estudos</h1>
+      ${title}
       ${practiceGuideCertifications.includes(certification.id) ? guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnavailable, examActive }) : ""}
     </header>
     ${nextActions(certification, journeyQueue, { nextReading, library, challenge, readingLoaded, readingStatus, confirmationCycle,
