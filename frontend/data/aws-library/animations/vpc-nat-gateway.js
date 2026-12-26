@@ -43,6 +43,29 @@ function diagnoseOutbound(params) {
   };
 }
 
+// Toda saída bloqueada volta à etapa "Sem NAT Gateway". Com o NAT ativo, a causa é a rota que falta. Sem o NAT, a rota
+// da sub-rede privada pode continuar na tabela, sem destino ativo.
+const orphanRouteTexts = {
+  happeningOverride: "A instância privada (10.0.2.25) tenta acessar um serviço externo na internet (203.0.113.50). A rota 0.0.0.0/0 está na tabela da sub-rede privada, mas aponta para um NAT Gateway que não está ativo.",
+  observationOverride: "Na tabela de rotas da sub-rede privada, confira que a linha 0.0.0.0/0 existe, mas o NAT Gateway de destino está ausente.",
+  resultOverride: "A rota não basta sozinha: sem um NAT Gateway ativo no destino, o tráfego que segue por ela é descartado.",
+};
+
+const missingRouteTexts = {
+  "private-route": {
+    stepTitleOverride: "Falta a rota até o NAT Gateway (saída indisponível)",
+    happeningOverride: "A instância privada (10.0.2.25) tenta acessar um serviço externo na internet (203.0.113.50). O NAT Gateway está ativo, mas a tabela de rotas da sub-rede privada não tem a rota 0.0.0.0/0 que leva até ele.",
+    observationOverride: "Compare o NAT Gateway ativo com a tabela de rotas da sub-rede privada, em que a rota 0.0.0.0/0 está ausente.",
+    resultOverride: "Estar na mesma VPC não basta. A sub-rede privada só usa o NAT Gateway quando sua tabela de rotas aponta 0.0.0.0/0 para ele. Sem essa rota, a requisição nem chega ao NAT Gateway.",
+  },
+  "public-route": {
+    stepTitleOverride: "Falta a rota até o Internet Gateway (saída indisponível)",
+    happeningOverride: "A requisição da instância privada (10.0.2.25) chega ao NAT Gateway e para ali. A tabela de rotas da sub-rede pública não tem a rota 0.0.0.0/0 que leva ao Internet Gateway.",
+    observationOverride: "Siga a requisição até o NAT Gateway. Depois, veja na tabela de rotas da sub-rede pública que a rota 0.0.0.0/0 está ausente.",
+    resultOverride: "O NAT Gateway também depende de uma rota. Ele só alcança a internet quando a tabela da sub-rede pública, onde ele fica, aponta 0.0.0.0/0 para o Internet Gateway.",
+  },
+};
+
 function deriveNatVisual({ stepIndex, params }) {
   const { natConfigured, privateRoute, publicRoute, flowMode } = params;
   const diag = diagnoseOutbound(params);
@@ -149,6 +172,7 @@ function deriveNatVisual({ stepIndex, params }) {
     headline: flowMode === "unsolicited"
       ? "Tentativa externa não solicitada descartada no NAT Gateway: a instância privada não aceita conexões iniciadas pela internet."
       : diag.reason,
+    ...(flowMode === "outbound-blocked" ? diag.blocker === "nat" && privateRoute ? orphanRouteTexts : missingRouteTexts[diag.blocker] : {}),
     boundaries: {
       "pub-sub": { emphasized: highlightPublicDefault || stepIndex === 1 },
       "priv-sub": { emphasized: highlightPrivateDefault || stepIndex === 0 },
@@ -190,12 +214,15 @@ function deriveNatVisual({ stepIndex, params }) {
         emphasized: stepIndex === 2 || flowMode === "response",
       },
     },
+    // O rótulo da conexão segue a tabela de rotas: sem a rota, o desenho não pode anunciá-la.
     edges: {
       "ec2-nat": {
+        ...(!privateRoute ? { label: "Sem rota 0.0.0.0/0 → NAT" } : !natConfigured ? { label: "Rota 0.0.0.0/0 sem destino" } : {}),
         active: diag.ok && ["outbound-priv", "translating"].includes(flowMode),
         kind: !diag.ok && (diag.blocker === "nat" || diag.blocker === "private-route") ? "blocked" : "traffic",
       },
       "nat-igw": {
+        ...(publicRoute ? {} : { label: "Sem rota 0.0.0.0/0 → IGW" }),
         active: diag.ok && ["translating", "internet-reach"].includes(flowMode),
         kind: natConfigured && privateRoute && !publicRoute ? "blocked" : "traffic",
         dimmed: !natConfigured,
@@ -357,7 +384,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
   steps: [
     {
       id: "without-nat",
-      shortTitle: "Sem NAT",
+      shortTitle: "Sem saída",
       title: "Sem NAT Gateway (saída indisponível)",
       durationMs: 3800,
       happening: "A instância privada (10.0.2.25) tenta acessar um serviço externo na internet (203.0.113.50), mas não há NAT Gateway nem rota 0.0.0.0/0 na sub-rede privada.",
@@ -406,7 +433,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       title: "Resposta legítima traduzida de volta",
       durationMs: 4200,
       happening: "O IGW mapeia o destino de Elastic IP para 10.0.1.10. Em seguida, o NAT Gateway restaura o destino 10.0.2.25 e entrega a resposta à instância privada.",
-      guidedObservation: "Siga as setas de retorno e compare o endereço de destino antes do IGW, entre o IGW e o NAT Gateway, e na sub-rede privada.",
+      guidedObservation: "Siga o retorno e compare o endereço de destino antes do IGW, entre o IGW e o NAT Gateway, e na sub-rede privada.",
       resultExplanation: "Respostas a conexões iniciadas de dentro da sub-rede privada são reconhecidas na tabela de estado do NAT Gateway e encaminhadas normalmente.",
     },
     {
@@ -415,7 +442,7 @@ export const vpcNatGatewayAnimation = validateExperienceModel({
       title: "Tentativa externa não solicitada é descartada",
       durationMs: 4400,
       happening: "Um cliente externo (203.0.113.99) tenta iniciar por conta própria uma nova conexão apontando para o Elastic IP do NAT Gateway.",
-      guidedObservation: "Compare visualmente esta tentativa vermelha bloqueada no NAT Gateway com a resposta legítima da etapa anterior.",
+      guidedObservation: "Compare esta tentativa, bloqueada no NAT Gateway, com a resposta legítima da etapa anterior.",
       resultExplanation: "O Public NAT Gateway permite conexões iniciadas de dentro para fora (e suas respostas), mas não encaminha novas conexões iniciadas na internet para instâncias privadas.",
     },
   ],

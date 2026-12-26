@@ -10,6 +10,8 @@ import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
+import { importPracticeData } from "../frontend/practice-sync.js";
+import { learningFixture, token } from "./fixtures/learning-browser.mjs";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 
 const require = createRequire(import.meta.url);
@@ -213,13 +215,32 @@ test("UX-10: a data da prova é uma referência pessoal e o plano permanece igua
   assert.ok(await help.isVisible());
   assert.match(await help.innerText(), /referência pessoal.*atividades, revisões e leituras.*quantidade de estudo não muda automaticamente/);
 
-  for (const examDate of ["2026-12-07", "2027-03-06"]) {
+  // N1 (#65): datas relativas a hoje. No passado nada muda; a mais de 30 dias só aparece a linha dos dias restantes, e as
+  // atividades, revisões e leituras da fila continuam as mesmas. A orientação logística dos 30 dias é testada na N1.
+  const localDay = (days) => {
+    const day = new Date();
+    day.setDate(day.getDate() + days);
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  };
+  for (const [examDate, countdown] of [[localDay(-11), null], [localDay(78), "Faltam 78 dias"]]) {
     await date.fill(examDate);
     await goals.getByRole("button", { name: "Salvar metas", exact: true }).click();
     const saved = goals.locator(`time[datetime="${examDate}"]`);
     await saved.waitFor();
     assert.match(await saved.locator("..").innerText(), /referência pessoal$/);
-    assert.equal(await plan(page).innerText(), originalPlan);
+    const line = plan(page).locator(".study-journey-countdown");
+    if (!countdown) {
+      assert.equal(await line.count(), 0);
+      assert.equal(await plan(page).innerText(), originalPlan);
+      continue;
+    }
+    // Uma única linha, com o texto completo e a data do <time>; a exceção vale só para essa linha ao comparar a fila.
+    assert.equal(await line.count(), 1);
+    assert.equal(await line.locator(`time[datetime="${examDate}"]`).count(), 1);
+    const lineText = await line.innerText();
+    assert.equal(lineText.replace(/\s+/g, " ").trim(), `${countdown} para a data pretendida da prova, ${examDate.split("-").reverse().join("/")}.`);
+    const studyPlan = (await plan(page).innerText()).replace(lineText, "");
+    assert.equal(studyPlan.replace(/\s+/g, " ").trim(), originalPlan.replace(/\s+/g, " ").trim());
   }
 });
 
@@ -1057,4 +1078,578 @@ test("#105 QA-105-03: o foco de reserva fica dentro da janela em 320 px com text
   assert.ok(focus.bottom > 0 && focus.top < focus.height, `o foco ficou fora da janela: ${JSON.stringify(focus)}`);
   assert.ok(focus.top >= 0 && focus.bottom <= focus.height, `o foco ficou cortado: ${JSON.stringify(focus)}`);
   assert.equal(focus.covered, false, `o foco ficou sob outro elemento: ${JSON.stringify(focus)}`);
+});
+
+const longitudinalBank = practiceExamsFor("clf-c02").find(({ id }) => id === "clf-c02-65-v1");
+const longitudinalDomain = longitudinalBank.questions.find(({ domain }) =>
+  longitudinalBank.questions.filter((entry) => entry.domain === domain).length >= 9).domain;
+const longitudinalItems = longitudinalBank.questions.filter(({ domain }) => domain === longitudinalDomain);
+const longitudinalPanel = (page) => page.getByRole("region", { name: "Evolução por domínio" });
+
+async function seedLongitudinal(fixture, subject, { now, days, count, hits, mode = "exam", active = false }) {
+  const start = now - days * 86_400_000 - 60_000;
+  const questions = longitudinalItems.slice(0, count);
+  const model = freshPractice(longitudinalBank.id);
+  assert.ok(startPractice(model, { mode, questionIds: questions.map(({ id }) => id), shuffle: false }, start));
+  const attempt = model.current;
+  for (const question of questions.slice(0, hits)) attempt.answers[question.id] = question.correct;
+  if (!active) assert.ok(finishPractice(model, start + 1000));
+  const payload = { kind: "attempt", id: attempt.id, action: "import", operationId: crypto.randomUUID(),
+    expectedVersion: 0, data: importPracticeData(attempt) };
+  const response = await fixture.api(subject, null, payload);
+  assert.equal(response.status, 200);
+  return payload;
+}
+
+async function chooseLongitudinal(page, days = "7", keyboard = false) {
+  const panel = page.locator("#study-journey-evidence");
+  await panel.locator(":scope > summary").waitFor();
+  if (await panel.getAttribute("open") === null) await panel.locator(":scope > summary").press("Enter");
+  const filter = panel.getByLabel("Período", { exact: true });
+  if (keyboard) {
+    await panel.getByLabel("Dificuldade", { exact: true }).focus();
+    await page.keyboard.press("Tab");
+    assert.ok(await hasLabelFocus(page, "Período"));
+  }
+  await filter.selectOption(days);
+  return filter;
+}
+
+test("N2 apresenta os dois períodos por modalidade, com teclado, fonte a 200% e dados isolados", async (t) => {
+  const fixture = await learningFixture(t);
+  const first = "longitudinal-n2-primeira-conta", second = "longitudinal-n2-segunda-conta";
+  const now = Date.now();
+  const duplicate = await seedLongitudinal(fixture, first, { now, days: 2, count: 8, hits: 6 });
+  assert.equal((await fixture.api(first, null, duplicate)).status, 200);
+  await seedLongitudinal(fixture, first, { now, days: 9, count: 8, hits: 4 });
+  await seedLongitudinal(fixture, first, { now, days: 2, count: 9, hits: 7, mode: "study" });
+  await seedLongitudinal(fixture, first, { now, days: 9, count: 7, hits: 5, mode: "study" });
+
+  const context = await fixture.context(first, {}, { viewport: { width: 320, height: 900 }, colorScheme: "dark" });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await page.locator("#learning-sync-status [role=status]", { hasText: "Sincronizado" }).waitFor();
+  await chooseLongitudinal(page, "7", true);
+  const trends = longitudinalPanel(page);
+  const exam = trends.getByRole("region", { name: "Exame", exact: true });
+  const practice = trends.getByRole("region", { name: "Prática", exact: true });
+  await exam.getByText("Diferença observada: +25 pontos percentuais.").waitFor();
+  assert.match(await exam.innerText(), /75% de aproveitamento.*?1 tentativa · 8 questões avaliáveis · 6 acertos/s);
+  assert.match(await exam.innerText(), /50% de aproveitamento.*?1 tentativa · 8 questões avaliáveis · 4 acertos/s);
+  assert.match(await exam.innerText(), /confirmada: 5 · não identificada: 0 · incerta: 3/);
+  assert.match(await practice.innerText(), /Evidência insuficiente.*8 questões avaliáveis/);
+  assert.ok(await page.evaluate(() => {
+    const filter = document.getElementById("study-journey-filter-days");
+    return filter === document.activeElement && filter.matches(":focus-visible");
+  }));
+  assert.deepEqual(await trends.evaluate((element) => ({
+    root: getComputedStyle(document.documentElement).fontSize,
+    fits: element.scrollWidth <= element.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
+    hidden: element.closest("details")?.open === false,
+  })), { root: "32px", fits: true, hidden: false });
+
+  await chooseLongitudinal(page, "30");
+  await exam.getByText("Sem amostra avaliável em um dos períodos.").waitFor();
+  await chooseLongitudinal(page, "90");
+  assert.match(await trends.innerText(), /Período anterior/);
+  await chooseLongitudinal(page, "0");
+  assert.equal(await trends.count(), 0);
+
+  const tab = await context.newPage();
+  await tab.goto(fixture.origin + "/");
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    tab.evaluate((accessToken) => {
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 }));
+    }, token(second)),
+  ]);
+  await chooseLongitudinal(page);
+  await trends.getByText("Sem resultados confirmados nos dois períodos com estes filtros.").waitFor();
+  assert.equal(await trends.getByText(/acertos|75%/).count(), 0);
+  assert.equal((await fixture.control()).requests.filter(({ method, sub }) => method === "POST" && sub === first).length, 5);
+  assert.equal((await fixture.control()).requests.some(({ method, sub }) => method === "POST" && sub === second), false);
+});
+
+test("N2 distingue histórico indisponível e omite a comparação durante um exame ativo", async (t) => {
+  const fixture = await learningFixture(t);
+  const incomplete = "n2-sem-leitura", active = "n2-exame-ativo";
+  const context = await fixture.context(incomplete);
+  const page = await context.newPage();
+  let blocked = false;
+  await context.route((url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id"), (route) => {
+    blocked = true;
+    return route.fulfill({ status: 503, json: { error: "historico_indisponivel" } });
+  });
+  await page.goto(fixture.origin + "/?jornada=clf-c02");
+  await chooseLongitudinal(page);
+  await longitudinalPanel(page).getByText("Histórico confirmado indisponível para comparar períodos.").waitFor();
+  assert.equal(blocked, true);
+  assert.equal(await longitudinalPanel(page).getByText(/Sem resultados confirmados|Aproveitamento/).count(), 0);
+  assert.equal(await page.getByRole("region", { name: "O que estudar hoje" }).locator("a").count(), 0);
+
+  await seedLongitudinal(fixture, active, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  const second = await fixture.open(active);
+  const nextAction = second.page.getByRole("region", { name: "O que estudar hoje" });
+  await nextAction.getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.equal(await nextAction.getAttribute("data-study-journey-queue"), "exam");
+  await chooseLongitudinal(second.page);
+  assert.equal(await longitudinalPanel(second.page).count(), 0);
+  assert.equal(await nextAction.locator("a").count(), 1);
+});
+
+test("#120 mostra a união e abre a configuração relacionada sem começar uma sessão", async (t) => {
+  const now = Date.now();
+  const example = await attentionFixtures(now);
+  const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+  assert.ok(linked.length > 1);
+  const first = linked[0];
+  const records = { ...example.records, [`${flashStoragePrefix(learner.userId, "clf-c02")}.${flashCardKey(first)}`]: {
+    schema: 1, version: first.version, token: "fc10-local", ...nextFlashReview(null, "missed", now - 1_200_000),
+  } };
+  const { page, requested } = await open(t, { records, width: 320, height: 900, zoom: 2, scheme: "dark" });
+  await page.goto(journey());
+  const region = attentionRegion(page);
+  const summary = region.locator("[data-study-attention-flashcards='ready']");
+  await summary.getByText(new RegExp(`${linked.length} Flashcards distintos`)).waitFor();
+  assert.match(await summary.innerText(), new RegExp(`${linked.length - 1} novos · 1 revisão disponível`));
+  assert.ok(!requested.some((url) => url.endsWith("/deck.json")), "a Jornada usa apenas o índice leve");
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  assert.ok(await fits(page));
+  const more = region.locator("#study-journey-attention-more > summary");
+  await more.press("Enter");
+  const keys = await region.locator("[data-study-attention-topic]").evaluateAll((rows) => rows.map((row) => row.dataset.studyAttentionTopic));
+  assert.deepEqual(keys, example.attention.map(({ key }) => key).sort());
+  const key = keys.find((id) => first.refs.includes(id));
+  const row = region.locator(`[data-study-attention-topic="${key}"]`);
+  assert.match(await row.locator("[data-study-attention-flashcard-counts]").innerText(), /1 revisão disponível/);
+  await row.getByRole("link", { name: /^Flashcards de / }).press("Enter");
+  await page.getByRole("heading", { name: "Cartões relacionados" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("biblioteca"), `clf-c02/flashcards/relacionados/${key}`);
+  assert.equal(await page.locator("[data-flashcard-question]").count(), 0);
+  await page.getByRole("button", { name: /Começar revisão/ }).waitFor();
+});
+
+test("#120 distingue agenda local legível e vazia de agenda desconhecida", async (t) => {
+  const example = await attentionFixtures(Date.now());
+  const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+  const { page } = await open(t, { records: example.records });
+  await page.goto(journey());
+  const summary = attentionRegion(page).locator("[data-study-attention-flashcards='ready']");
+  await summary.getByText(new RegExp(`${linked.length} novos · 0 revisões disponíveis`)).waitFor();
+});
+
+for (const failure of ["sem Web Locks", "falha ao ler a chave do cartão"]) {
+  test(`#120 a agenda local fica desconhecida: ${failure}`, async (t) => {
+    const now = Date.now();
+    const example = await attentionFixtures(now);
+    const linked = cards.filter(({ refs }) => example.attention.some(({ key }) => refs.includes(key)));
+    assert.ok(linked.length > 1);
+    const first = linked[0];
+    const key = `${flashStoragePrefix(learner.userId, "clf-c02")}.${flashCardKey(first)}`;
+    const records = { ...example.records, [key]: {
+      schema: 1, version: first.version, token: "fc10-unreadable", ...nextFlashReview(null, "missed", now - 1_200_000),
+    } };
+    const { page } = await open(t, { records });
+    await page.addInitScript(({ failure, key }) => {
+      if (failure === "sem Web Locks") {
+        Object.defineProperty(navigator, "locks", { value: undefined });
+      } else {
+        const getItem = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (name) {
+          if (this === localStorage && name === key) throw new DOMException("Leitura indisponível em QA", "SecurityError");
+          return getItem.call(this, name);
+        };
+      }
+    }, { failure, key });
+    await page.goto(journey());
+    const region = attentionRegion(page);
+    const summary = region.locator("[data-study-attention-flashcards]");
+    await summary.waitFor();
+    assert.equal(await summary.getAttribute("data-study-attention-flashcards"), "unavailable");
+    assert.match(await summary.innerText(), new RegExp(`${linked.length} Flashcards distintos`));
+    assert.match(await summary.innerText(), /agenda dos cartões está indisponível/);
+    assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+    assert.equal(await page.evaluate((key) => Object.keys(localStorage).includes(key), key), true);
+    await region.getByRole("link", { name: /^Flashcards de / }).first().click();
+    await page.getByRole("heading", { name: "Cartões relacionados" }).waitFor();
+    await page.goBack();
+    await summary.waitFor();
+    assert.equal(await summary.getAttribute("data-study-attention-flashcards"), "unavailable");
+  });
+}
+
+test("#120 conserva a agenda confirmada, distingue falha de zero e troca a projeção com a conta", { timeout: 90_000 }, async (t) => {
+  const fixture = await learningFixture(t);
+  const owner = "fc10-primeira-conta", other = "fc10-segunda-conta";
+  const now = Date.now();
+  const { records, attention } = await attentionFixtures(now, { topics: 2 });
+  const history = Object.values(records).flatMap((model) => model.history);
+  for (const account of [owner, other]) {
+    for (const attempt of history) {
+      const { status } = await fixture.api(account, null, {
+        kind: "attempt", id: attempt.id, action: "import", operationId: crypto.randomUUID(),
+        expectedVersion: 0, data: importPracticeData(attempt),
+      });
+      assert.equal(status, 200);
+    }
+  }
+  const linked = cards.filter(({ refs }) => attention.some(({ key }) => refs.includes(key)));
+  assert.ok(linked.length > 1);
+  const [due, pending] = linked;
+  assert.equal((await fixture.api(owner, null, {
+    kind: "flashcard", id: flashCardKey(due), action: "import", operationId: crypto.randomUUID(),
+    expectedVersion: 0, data: nextFlashReview(null, "missed", now - 1_200_000),
+  })).status, 200);
+  const context = await fixture.context(owner);
+  const page = await context.newPage();
+  const agendaRead = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "flashcard" && !url.searchParams.has("id");
+  const held = Promise.withResolvers();
+  t.after(held.resolve);
+  let failing = true;
+  await page.route(agendaRead, async (route) => {
+    await held.promise;
+    return failing ? route.fulfill({ status: 503, json: { error: "agenda_indisponivel" } }) : route.continue();
+  });
+  const address = fixture.origin + "/?jornada=clf-c02";
+  await page.goto(address);
+  const region = attentionRegion(page);
+  const summary = region.locator("[data-study-attention-flashcards]");
+  await summary.getByText(/Carregando a agenda dos cartões/).waitFor();
+  assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+  held.resolve();
+  await summary.getByText(/A agenda dos cartões está indisponível/).waitFor();
+  assert.equal(await region.locator("[data-study-attention-flashcard-counts]").count(), 0);
+  failing = false;
+  await page.reload();
+  const waitForOne = () => summary.getByText(new RegExp(`${linked.length - 1} novos · 1 revisão disponível`)).waitFor();
+  await waitForOne();
+  await context.setOffline(true);
+  try {
+    const result = await page.evaluate(async ({ account, card, now }) => {
+      const { learningSession } = await import("/learning-sync.js");
+      const { createFlashStorage } = await import("/aws-flashcards-storage.js");
+      const store = createFlashStorage({ ownerId: account, certificationId: "clf-c02",
+        local: localStorage, session: sessionStorage, locks: navigator.locks, sync: learningSession(account) });
+      return (await store.rate(card, store.review(card), "missed", "fc10-pending", () => now)).status;
+    }, { account: owner, card: pending, now });
+    assert.equal(result, "pending");
+    assert.equal((await fixture.api(owner, { kind: "flashcard", id: flashCardKey(pending) })).status, 404);
+    await waitForOne();
+  } finally {
+    await context.setOffline(false);
+  }
+  const confirmed = `${linked.length - 2} ${linked.length === 3 ? "novo" : "novos"} · 1 revisão disponível`;
+  await summary.getByText(new RegExp(confirmed)).waitFor();
+  const tab = await context.newPage();
+  await tab.goto(fixture.origin + "/config.json");
+  const switchAccount = async (account) => {
+    const changed = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/me" && reply.status() === 200);
+    await tab.evaluate((accessToken) => localStorage.setItem("avanca.session",
+      JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 })), token(account));
+    assert.equal((await (await changed).json()).userId, account);
+  };
+  await switchAccount(other);
+  await summary.getByText(new RegExp(`${linked.length} novos · 0 revisões disponíveis`)).waitFor();
+  await switchAccount(owner);
+  await summary.getByText(new RegExp(confirmed)).waitFor();
+
+  await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  await page.reload();
+  await plan(page).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.equal(await summary.count(), 0);
+  assert.equal(await region.getByRole("link", { name: /^Flashcards de / }).count(), 0);
+});
+
+async function waitForSummarySync(page, account, kind, status) {
+  const session = await page.evaluateHandle(async () => (await import("/learning-sync.js")).learningSession);
+  try {
+    await page.waitForFunction(({ session, account, kind, status }) => {
+      const current = session(account);
+      return Boolean(current && (!kind || current.hasLoaded(kind)) && (!status || current.status() === status));
+    }, { session, account, kind, status });
+  } finally {
+    await session.dispose();
+  }
+}
+
+test("#120 resumo: aguarda o histórico, retira a recomendação se outra aba abre exame e isola resposta atrasada", { timeout: 90_000 }, async (t) => {
+  const fixture = await learningFixture(t);
+  const owner = "fc10-resumo-primeira", other = "fc10-resumo-segunda";
+  const now = Date.now();
+  const example = await attentionFixtures(now, { topics: 2 });
+  const target = example.attention.find(({ key }) => cards.some(({ refs }) => refs.includes(key)));
+  assert.ok(target);
+  const address = fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key;
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(owner, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  const context = await fixture.context(owner, {}, { viewport: { width: 320, height: 844 }, colorScheme: "dark", hasTouch: true });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  const confirmHistory = Promise.withResolvers(), historyRequested = Promise.withResolvers();
+  t.after(confirmHistory.resolve);
+  const attemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
+    url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
+  await page.route(attemptList, async (route) => {
+    historyRequested.resolve();
+    await confirmHistory.promise;
+    await route.continue();
+  });
+  const openSummary = async () => {
+    await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+    await page.getByRole("button", { name: "Revelar resposta" }).click();
+    await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+    await page.locator("[data-flashcard-question]").waitFor();
+    await page.getByRole("button", { name: "Encerrar sessão" }).click();
+    await page.getByRole("heading", { name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+  };
+  await page.goto(address);
+  await historyRequested.promise;
+  const recommendations = page.getByRole("region", { name: "Temas para reforçar" });
+  await openSummary();
+  assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).fontSize), "32px");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await recommendations.count(), 0);
+  confirmHistory.resolve();
+  const link = recommendations.getByRole("link", { name: target.title, exact: true });
+  await link.waitFor();
+
+  const title = page.locator("#flashcard-session-summary");
+  const home = page.getByRole("button", { name: "Voltar aos Flashcards" });
+  const agenda = page.getByRole("region", { name: "Próximos 14 dias" });
+  const visibleFocus = (locator) => locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const center = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    return element === document.activeElement && element.matches(":focus-visible") &&
+      box.top >= 0 && box.bottom <= innerHeight && element.contains(center);
+  });
+  const waitingForStatus = (status) => waitForSummarySync(page, owner, null, status);
+  const wake = () => page.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await waitingForStatus("synced");
+  await link.waitFor();
+  // Apenas o refresh retorna 503, sem nenhum tipo alterado. A recuperação repõe a sugestão no mesmo DOM.
+  const refreshPattern = (url) => attemptList(url);
+  const refreshing = Promise.withResolvers(), failRefresh = Promise.withResolvers();
+  t.after(failRefresh.resolve);
+  await page.route(refreshPattern, async (route) => {
+    refreshing.resolve();
+    await failRefresh.promise;
+    await route.fulfill({ status: 503, json: { error: "historico_indisponivel" } });
+  });
+  await wake();
+  await refreshing.promise;
+  const keep = await agenda.elementHandle();
+  await link.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await visibleFocus(link), true);
+  failRefresh.resolve();
+  await waitingForStatus("unavailable");
+  await recommendations.waitFor({ state: "detached" });
+  assert.equal(await title.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await visibleFocus(title), true);
+  assert.equal(await keep.evaluate((node) => node.isConnected), true, "a notificação de status não recria a agenda");
+  await page.unroute(refreshPattern);
+  await page.keyboard.press("Tab");
+  assert.equal(await visibleFocus(home), true);
+  await wake();
+  await waitingForStatus("synced");
+  await link.waitFor();
+  assert.equal(await home.evaluate((node) => node === document.activeElement), true);
+  assert.equal(await visibleFocus(home), true);
+  // O app já redesenha a agenda quando o backend volta a confirmar flashcards ou journey.
+  // O reinício da guarda de exame abaixo usa o nó resultante dessas leituras.
+  const afterRecovery = await agenda.elementHandle();
+
+  const peer = await context.newPage();
+  await peer.goto(fixture.origin + "/?simulados=" + practiceExamPath(longitudinalBank));
+  await waitForSummarySync(peer, owner, "attempt");
+  await link.focus();
+  const active = await seedLongitudinal(fixture, owner, { now: Date.now(), days: 0, count: 8, hits: 0, active: true });
+  await peer.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await recommendations.waitFor({ state: "detached" });
+  assert.equal(await afterRecovery.evaluate((node) => node.isConnected), true, "a atualização de exame só toca as recomendações");
+  assert.equal(await title.evaluate((node) => node === document.activeElement), true);
+  const live = (await fixture.api(owner, { kind: "attempt", id: active.id })).body.record;
+  assert.equal(live.data.status, "active");
+  assert.equal((await fixture.api(owner, null, {
+    kind: "attempt", id: active.id, action: "finalize", data: {}, expectedVersion: live.version, operationId: crypto.randomUUID(),
+  })).status, 200);
+  await peer.evaluate(async (account) => {
+    const { learningSession } = await import("/learning-sync.js");
+    learningSession(account).wake({ force: true });
+  }, owner);
+  await link.waitFor();
+
+  await page.unroute(attemptList);
+
+  const late = Promise.withResolvers(), requested = Promise.withResolvers(), settled = Promise.withResolvers();
+  t.after(late.resolve);
+  await page.route(attemptList, async (route) => {
+    if (route.request().headers().authorization !== "Bearer " + token(owner)) return route.continue();
+    const response = await route.fetch();
+    requested.resolve();
+    await late.promise;
+    try { await route.fulfill({ response }); } catch { /* A troca pode abortar o documento anterior. */ }
+    finally { settled.resolve(); }
+  });
+  await page.reload();
+  await requested.promise;
+  await openSummary();
+  assert.equal(await recommendations.count(), 0);
+  const me = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/me" && reply.status() === 200);
+  await peer.evaluate((accessToken) => localStorage.setItem("avanca.session",
+    JSON.stringify({ accessToken, expires: Date.now() + 3_600_000 })), token(other));
+  assert.equal((await (await me).json()).userId, other);
+  late.resolve();
+  await settled.promise;
+  await openSummary();
+  await waitForSummarySync(page, other, "attempt");
+  assert.equal(await recommendations.count(), 0);
+  assert.ok((await fixture.control()).requests.every(({ kind }) => !kind?.startsWith("adaptive-")));
+});
+
+test("#120 resumo: opt-in adaptativo sem estado conhecido oculta recomendações e não consulta a API adaptativa", async (t) => {
+  const fixture = await learningFixture(t);
+  const account = "fc10-resumo-opt-in";
+  const example = await attentionFixtures(Date.now(), { topics: 1 });
+  const [target] = example.attention;
+  assert.ok(cards.some(({ refs }) => refs.includes(target.key)));
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(account, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  const context = await fixture.context(account);
+  const page = await context.newPage();
+  const relevant = [];
+  page.on("request", (request) => relevant.push(new URL(request.url())));
+  await page.route("**/config.json", (route) => route.fulfill({
+    json: { apiUrl: fixture.origin, learningSync: true, adaptiveLearning: true },
+  }));
+  const history = page.waitForResponse((reply) => new URL(reply.url()).searchParams.get("kind") === "attempt" && reply.ok());
+  await page.goto(fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key);
+  await history;
+  await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+  await page.getByRole("button", { name: "Revelar resposta" }).click();
+  await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+  await page.locator("[data-flashcard-question]").waitFor();
+  await page.getByRole("button", { name: "Encerrar sessão" }).click();
+  await page.getByRole("heading", { name: /^Sessão (encerrada|concluída)$/ }).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Temas para reforçar" }).count(), 0);
+  assert.ok(!relevant.some((url) => url.searchParams.get("kind")?.startsWith("adaptive-") ||
+    url.pathname.includes("adaptive-learning-v2") || url.pathname.endsWith("/learning-analytics.js")));
+});
+
+test("#120 resumo: a atualização da agenda preserva um clique iniciado sobre o tema", async (t) => {
+  const fixture = await learningFixture(t);
+  const account = "fc10-resumo-ponteiro";
+  const example = await attentionFixtures(Date.now(), { topics: 1 });
+  const [target] = example.attention;
+  const related = cards.filter(({ refs }) => refs.includes(target.key));
+  assert.ok(related.length > 1);
+  const entry = fixture.origin + "/?biblioteca=clf-c02/flashcards/relacionados/" + target.key;
+  for (const attempt of Object.values(example.records).flatMap(({ history }) => history)) {
+    assert.equal((await fixture.api(account, null, {
+      kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+      data: importPracticeData(attempt),
+    })).status, 200);
+  }
+  for (const update of [false, true]) {
+    const { page } = await fixture.open(account, new URL(entry).search);
+    await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
+    await page.getByRole("button", { name: "Revelar resposta" }).click();
+    await page.getByRole("button", { name: "Lembrei", exact: true }).click();
+    await page.locator("[data-flashcard-question]").waitFor();
+    await page.getByRole("button", { name: "Encerrar sessão" }).click();
+    const region = page.getByRole("region", { name: "Temas para reforçar" });
+    const link = region.getByRole("link", { name: target.title, exact: true });
+    await link.waitFor();
+    await waitForSummarySync(page, account, "flashcard", "synced");
+    const scheduled = (await fixture.api(account, { kind: "flashcard" })).body.items;
+    const extra = related.find((card) => !scheduled.some(({ id }) => id === flashCardKey(card)));
+    assert.ok(extra);
+    const newCount = region.getByText(/0 revisões disponíveis/);
+    await newCount.waitFor();
+    await link.scrollIntoViewIfNeeded();
+    const original = await link.elementHandle();
+    const box = await link.boundingBox();
+    assert.ok(box);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const href = await link.getAttribute("href");
+    const hrefAtPoint = () => page.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"), point);
+    assert.equal(await hrefAtPoint(), href);
+    // Captura o evento real sem navegar para poder conferir a quantidade e o destino no mesmo documento.
+    await original.evaluate((node) => {
+      const events = { presses: 0, destinations: [] };
+      window.summaryPointer = events;
+      node.parentElement.addEventListener("pointerdown", () => events.presses++);
+      document.addEventListener("click", (event) => {
+        const destination = event.target.closest("[data-flashcard-summary-recommendations] a");
+        if (!destination) return;
+        events.destinations.push(destination.getAttribute("href"));
+        event.preventDefault();
+      }, true);
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    try {
+      assert.equal(await page.evaluate(() => window.summaryPointer.presses), 1);
+      if (update) {
+        assert.equal((await fixture.api(account, null, {
+          kind: "flashcard", id: flashCardKey(extra), action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+          data: nextFlashReview(null, "missed", Date.now() - 1_200_000),
+        })).status, 200);
+        await page.evaluate(async (account) => {
+          const { learningSession } = await import("/learning-sync.js");
+          learningSession(account).wake({ force: true });
+        }, account);
+        await region.getByText(/1 revisão disponível/).waitFor({ timeout: 1050 });
+      }
+      assert.equal(await hrefAtPoint(), href);
+      assert.equal(await original.evaluate((node) => node.isConnected), true);
+    } finally {
+      await page.mouse.up();
+    }
+    assert.deepEqual(await page.evaluate(() => window.summaryPointer.destinations), [href]);
+    if (update) {
+      // Uma resposta correta posterior e confirmada às duas questões retira o tema do ranking.
+      const corrected = freshPractice(target.exam.id);
+      const questions = [target.first, target.second];
+      const completedAt = Date.now();
+      assert.ok(startPractice(corrected, { mode: "study", questionIds: questions.map(({ id }) => id),
+        shuffle: false }, completedAt - 1000));
+      for (const { id, correct } of questions) corrected.current.answers[id] = correct;
+      assert.ok(finishPractice(corrected, completedAt));
+      const [attempt] = corrected.history;
+      assert.equal((await fixture.api(account, null, {
+        kind: "attempt", id: attempt.id, action: "import", expectedVersion: 0, operationId: crypto.randomUUID(),
+        data: importPracticeData(attempt),
+      })).status, 200);
+      await page.evaluate(async (account) => {
+        const { learningSession } = await import("/learning-sync.js");
+        learningSession(account).wake({ force: true });
+      }, account);
+      await link.waitFor({ state: "detached" });
+      assert.equal(await original.evaluate((node) => node.isConnected), false);
+    }
+    await page.close();
+  }
 });

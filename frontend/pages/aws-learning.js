@@ -4,7 +4,7 @@ import { comparisonPath, comparisonReference, getComparison } from "../aws-compa
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
 import { clfConfusionChoiceMap } from "../data/clf-confusion-choices.js";
 import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
-import { practiceExamPath, practiceHref } from "../practice-navigation.js";
+import { practiceExamPath, practiceHref, practiceModePath } from "../practice-navigation.js";
 import { practiceCertificationById, practiceCertificationForExam, practiceExamById } from "../practice-content.js";
 import { questionById, sameAnswers } from "../practice.js";
 import { e, icon, plural } from "../ui.js";
@@ -34,6 +34,7 @@ function renderPracticeFlashcards(certificationId, refs, label) {
 
 export const flashcardMistakes = (attempts) => learning.missedQuestions(attempts);
 export const relatedQuestionCount = (ref) => learning.relatedExams(ref).reduce((total, { count }) => total + count, 0);
+export const relatedDomains = (ref) => learning.relatedDomains(ref);
 export const studyLearning = { reviewPlan: learning.reviewPlan, primaryReferences: learning.primaryReferences };
 
 function typeLabel(item) {
@@ -178,22 +179,42 @@ function practiceRows(rows) {
 export function renderRelatedPractice(ref, layout = "") {
   const rows = learning.relatedExams(ref);
   if (!rows.length) return "";
+  const [primaryDomain] = learning.relatedDomains(ref);
+  const quickPath = primaryDomain ? practiceModePath(primaryDomain.certificationId, "quick", primaryDomain.id) : "";
   // Variante compacta de "Praticar", na ficha de serviço: o total de questões relacionadas fica visível e a lista
   // completa de simulados, com nível e quantidade, abre sob demanda.
   if (layout === "service") {
     const total = rows.reduce((sum, { count }) => sum + count, 0);
+    const quickItem = primaryDomain ? `<section class="aws-practice-item" data-learning-quick-domain="${e(primaryDomain.id)}" aria-labelledby="learning-quick-title" data-challenge-hints data-study-guidance hidden>
+      <h3 id="learning-quick-title">Treino rápido por domínio</h3>
+      <p>Até 10 questões de ${e(primaryDomain.title)} sem limite de tempo.</p>
+      <a class="text-link" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}">Abrir treino rápido ${icon("arrow", 16)}</a>
+    </section>` : "";
+    const journeyItem = `<section class="aws-practice-item" aria-labelledby="learning-journey-title">
+      <h3 id="learning-journey-title">Minha jornada de estudos</h3>
+      <p>Acesse o seu plano e veja a próxima etapa.</p>
+      <button type="button" class="text-link" id="learning-journey-return" data-study-journey-return><span data-study-journey-return-label>Abrir minha Jornada de estudos</span> ${icon("arrow", 16)}</button>
+    </section>`;
     return `<section class="aws-practice-item" aria-labelledby="learning-reverse-title">
       <h3 id="learning-reverse-title">Simulados que incluem este tema</h3>
       <p>${e(plural(total, "questão relacionada", "questões relacionadas"))} em ${e(plural(rows.length, "simulado", "simulados"))}. Cada simulado também trata de outros assuntos.</p>
       <details class="aws-practice-exams"><summary>Ver os simulados (${rows.length})</summary>${practiceRows(rows)}</details>
-    </section>`;
+    </section>${quickItem}${journeyItem}`;
   }
+  const continuePanel = primaryDomain ? `<section class="learning-panel learning-continue" data-learning-quick-domain="${e(primaryDomain.id)}" aria-labelledby="learning-quick-title">
+    <h2 id="learning-quick-title">Treino rápido por domínio</h2>
+    <p>Pratique até 10 questões de ${e(primaryDomain.title)} sem limite de tempo ou acompanhe seu plano.</p>
+    <div class="learning-continue-actions">
+      <a class="text-link learning-title" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}" data-challenge-hints data-study-guidance hidden>Abrir treino rápido · Domínio ${e(primaryDomain.id)} <span aria-hidden="true">→</span></a>
+      <button type="button" class="text-link learning-title" id="learning-journey-return" data-study-journey-return><span data-study-journey-return-label>Abrir minha Jornada de estudos</span> <span aria-hidden="true">→</span></button>
+    </div>
+  </section>` : "";
   return `<section class="learning-panel learning-reverse" aria-labelledby="learning-reverse-title">
     <h2 id="learning-reverse-title">Simulados que incluem este tema</h2>
     <p>Cada link abre o simulado de origem, com questões sobre este tema e outros assuntos.</p>
     ${practiceRows(rows.slice(0, 3))}
     ${rows.length > 3 ? `<details><summary>Mais simulados (${rows.length - 3})</summary>${practiceRows(rows.slice(3))}</details>` : ""}
-  </section>`;
+  </section>${continuePanel}`;
 }
 
 export function hydrateLearning(root, attempt) {

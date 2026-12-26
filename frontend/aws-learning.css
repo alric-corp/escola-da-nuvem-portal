@@ -23,7 +23,34 @@
   cursor: pointer;
 }
 .learning-question { margin-block-start: var(--space-3); }
-.learning-plan, .learning-reverse { margin-block: var(--space-3); }
+.learning-plan, .learning-reverse, .learning-continue { margin-block: var(--space-3); }
+.learning-continue [data-challenge-hints][hidden], .aws-practice-item[data-challenge-hints][hidden] { display: none; }
+.learning-continue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+}
+.learning-continue-actions .learning-title {
+  text-align: start;
+  cursor: pointer;
+}
+.aws-practice-item > button.text-link {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  justify-self: end;
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+.aws-practice-item > button.text-link svg { vertical-align: middle; }
+@container (max-width: 30rem) {
+  .aws-practice-item > button.text-link {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
 .learning-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));

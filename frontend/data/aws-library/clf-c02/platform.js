@@ -189,7 +189,7 @@ export const platformServices = {
         "Reserved Instances e Savings Plans oferecem descontos com compromisso de um ou três anos. Uma RI zonal reserva capacidade na zona escolhida. RI regional e Savings Plans dão desconto sem reservar capacidade.",
         "Savings Plans exigem um compromisso de valor por hora. O Compute Savings Plans também pode cobrir uso elegível de Fargate e Lambda."
       ],
-      relatedServices: ["ebs", "lambda", "fargate", "elastic-beanstalk", "batch"],
+      relatedServices: ["vpc", "ebs", "lambda", "fargate", "elastic-beanstalk", "batch"],
       officialLinks: [
         { label: "Guia do Amazon EC2", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html" },
         { label: "Reserved Instances e reserva de capacidade", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html" },
@@ -526,7 +526,7 @@ export const platformServices = {
       aliases: ["ACM", "certificado TLS", "SSL", "HTTPS"],
       examRelevance: "essencial",
       summary: "Emite, importa e gerencia certificados usados pelo HTTPS.",
-      whatIs: "ACM gerencia o ciclo de vida de certificados TLS. Você pode associá-los a serviços integrados, como CloudFront e Elastic Load Balancing, ou usar opções exportáveis quando aplicáveis.",
+      whatIs: "O nome oficial é AWS Certificate Manager (ACM). O título desta ficha segue o padrão da Biblioteca e aparece como AWS ACM (Certificate Manager). ACM gerencia o ciclo de vida de certificados TLS. Você pode associá-los a serviços integrados, como CloudFront e Elastic Load Balancing, ou usar opções exportáveis quando aplicáveis.",
       useCases: ["Configurar HTTPS no domínio de uma aplicação.", "Administrar a renovação de certificados emitidos pelo ACM e elegíveis ao processo."],
       analogy: "É uma central que emite e acompanha a validade das credenciais usadas para provar a identidade de um site.",
       concreteExample: "Uma loja solicita um certificado para seu domínio e o associa à distribuição CloudFront.",
