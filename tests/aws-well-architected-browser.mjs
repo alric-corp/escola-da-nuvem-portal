@@ -49,7 +49,7 @@ after(async () => {
 
 async function open(t, {
   viewport = { width: 1440, height: 900 }, colorScheme = "light", hasTouch = false,
-  reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam,
+  reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam, unreadable,
 } = {}) {
   const context = await browser.newContext({
     viewport, colorScheme, hasTouch, reducedMotion, deviceScaleFactor, locale: "pt-BR", serviceWorkers: "block",
@@ -79,12 +79,21 @@ async function open(t, {
     if (url.pathname === "/api/cohorts") return intercept.fulfill({ json: { cohorts: [] } });
     return intercept.continue();
   });
-  await context.addInitScript(({ exam, origin }) => {
+  await context.addInitScript(({ exam, origin, unreadable }) => {
+    if (location.origin === origin && unreadable) {
+      const get = Storage.prototype.getItem;
+      window.blockHistory = true;
+      Storage.prototype.getItem = function (key) {
+        if (this === localStorage && window.blockHistory && key === unreadable)
+          throw new DOMException("Histórico indisponível", "SecurityError");
+        return get.call(this, key);
+      };
+    }
     if (location.origin !== origin) return;
     if (localStorage.getItem("avanca.session")) return;
     localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "well-architected-fixture", expires: Date.now() + 86_400_000 }));
     if (exam) localStorage.setItem(exam.key, JSON.stringify(exam.model));
-  }, { exam, origin });
+  }, { exam, origin, unreadable });
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   if (textScale !== 1) {
@@ -308,6 +317,44 @@ test("#327 · exame ativo protege a verificação e mantém a opção focada, in
   await other.close();
 });
 
+for (const source of ["vínculo", "tentativa"]) {
+  test(`#327 · erro ao ler ${source} local protege a decisão até confirmar o fim do exame`, async (t) => {
+    const [exam] = practiceExamsFor("clf-c02", "easy");
+    const key = practiceKey(learner.email, exam.id);
+    const model = freshPractice(exam.id);
+    assert.ok(startPractice(model, { mode: "exam" }, Date.now() - 1000));
+    const unreadable = source === "vínculo" ? "avanca.practice-owner.v1." + encodeURIComponent(learner.email) : key;
+    const { page, lab } = await open(t, { exam: { key, model }, unreadable });
+    const item = wellArchitectedCases[0];
+    const card = cardFor(lab, item.id);
+    const check = button(card, item.id);
+    await radio(card, 1).check();
+    assert.equal(await check.isVisible(), false);
+    await check.evaluate((node) => node.click());
+    await assertUnrevealed(card, item);
+    assert.equal(await feedback(card).textContent(), "");
+    // Voltar a ler não basta enquanto o exame armazenado continua ativo.
+    await page.evaluate((key) => {
+      window.blockHistory = false;
+      if (!localStorage.getItem(key)) throw new Error("Exame local ausente");
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    }, key);
+    assert.equal(await check.isVisible(), false);
+    await page.evaluate((key) => {
+      localStorage.removeItem(key);
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    }, key);
+    await check.click();
+    expectVerdict(await feedback(card).textContent(), true, item.id);
+    await revised(card).waitFor();
+    // Uma falha posterior de leitura também bloqueia uma nova tentativa, mesmo sem evento de storage.
+    await page.evaluate(() => { window.blockHistory = true; });
+    await check.click();
+    assert.equal(await check.isVisible(), false);
+    assert.equal(await revised(card).isVisible(), false);
+  });
+}
+
 const layouts = [
   { name: "390 escuro com toque e movimento reduzido", viewport: { width: 390, height: 844 },
     colorScheme: "dark", hasTouch: true, reducedMotion: "reduce" },
@@ -407,3 +454,129 @@ if (process.env.WA_EVIDENCE_DIR) {
     await small.page.screenshot({ path: path.join(output, "reflow.jpg"), quality: 90 });
   });
 }
+
+const remoteProgressPath = "/learning/clf-c02/progress";
+const remoteLabPath = "/?" + new URLSearchParams({ biblioteca: route });
+const remoteCase = (page) => cardFor(page.locator('[aria-labelledby="aws-library-foundation-explore"]'), "A01");
+const remoteSynced = (page) => page.locator("#learning-sync-status").getByText("Sincronizado", { exact: true }).waitFor();
+
+async function assertRemoteLabBlocked(page, where) {
+  const card = remoteCase(page);
+  const check = button(card, "A01");
+  const status = feedback(card);
+  await radio(card, 0).check();
+  await check.evaluate((node) => node.click());
+  assert.deepEqual({
+    verificationVisible: await check.isVisible(),
+    statusVisible: await status.isVisible(),
+    status: normalize(await status.textContent()),
+    reviews: await revised(card).count(),
+    accepted: await card.locator("[data-wa-accepted]").count(),
+  }, { verificationVisible: false, statusVisible: false, status: "", reviews: 0, accepted: 0 }, where);
+}
+
+async function assertRemoteLabAvailable(page) {
+  const card = remoteCase(page);
+  const item = wellArchitectedCases.find(({ id }) => id === "A01");
+  const index = item.options.findIndex(({ id }) => item.accepted.includes(id));
+  await radio(card, index).check();
+  await button(card, item.id).click();
+  expectVerdict(await feedback(card).innerText(), true, item.id);
+  await revised(card).waitFor();
+  assert.equal(await card.locator("[data-wa-accepted]").count(), item.accepted.length);
+}
+
+test("#327 · histórico remoto pendente bloqueia o laboratório até o primeiro GET", { timeout: 40_000 }, async (t) => {
+  const { learningFixture } = await import("./fixtures/learning-browser.mjs");
+  const fixture = await learningFixture(t);
+  const context = await fixture.context("wa-history-pending");
+  const page = await context.newPage();
+  const requested = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route((url) => url.pathname === remoteProgressPath && url.searchParams.get("kind") === "attempt"
+    && !url.searchParams.has("id"), async (intercept) => {
+    requested.resolve(intercept.request().method());
+    await release.promise;
+    await intercept.continue();
+  }, { times: 1 });
+  try {
+    await page.goto(fixture.origin + remoteLabPath);
+    assert.equal(await requested.promise, "GET");
+    await assertRemoteLabBlocked(page, "A leitura do histórico da conta ainda está pendente.");
+  } finally {
+    release.resolve();
+  }
+  await remoteSynced(page);
+  await assertRemoteLabAvailable(page);
+});
+
+test("#327 · criação remota de exame bloqueia o laboratório antes e depois do ACK", { timeout: 40_000 }, async (t) => {
+  const { learningFixture } = await import("./fixtures/learning-browser.mjs");
+  const { practiceModePath } = await import("../frontend/practice-navigation.js");
+  const fixture = await learningFixture(t);
+  const owner = "wa-exam-create-pending";
+  const quick = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick") });
+  const { page } = await fixture.open(owner, quick);
+  await remoteSynced(page);
+
+  const persisted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const isAttemptCreation = (request) => request.method() === "POST" &&
+    request.postDataJSON()?.kind === "attempt" && request.postDataJSON()?.action === "create";
+  await page.route((url) => url.pathname === remoteProgressPath && !url.search, async (intercept) => {
+    if (!isAttemptCreation(intercept.request())) return intercept.continue();
+    const response = await intercept.fetch();
+    persisted.resolve({ command: intercept.request().postDataJSON(), status: response.status() });
+    await release.promise;
+    return intercept.fulfill({ response });
+  });
+
+  let ack;
+  let attemptId;
+  try {
+    await page.getByRole("combobox", { name: "Modo", exact: true }).selectOption("exam");
+    await page.getByRole("button", { name: "Iniciar treino", exact: true }).click();
+    const { command, status } = await persisted.promise;
+    attemptId = command.id;
+    assert.equal(command.data.mode, "exam");
+    assert.equal(status, 200);
+    const { body, status: readStatus } = await fixture.api(owner, { kind: "attempt", id: attemptId });
+    assert.equal(readStatus, 200);
+    assert.equal(body.record.id, attemptId);
+    assert.equal(body.record.data.mode, "exam");
+    assert.equal(body.record.data.status, "active");
+
+    // A navegação interna mantém a criação pendente na mesma aba.
+    await page.evaluate((destination) => {
+      history.pushState({}, "", destination);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, remoteLabPath);
+    await remoteCase(page).waitFor();
+    assert.ok(await page.evaluate(async ({ owner, attemptId }) => {
+      const { learningSession } = await import("/learning-sync.js");
+      return learningSession(owner)?.pending("attempt", attemptId).some(({ command, status }) =>
+        command.action === "create" && status !== "conflict");
+    }, { owner, attemptId }), "O navegador ainda aguarda o ACK da criação persistida no servidor.");
+    await assertRemoteLabBlocked(page, "O servidor criou o exame, mas o navegador ainda aguarda o ACK.");
+    ack = page.waitForResponse((response) => new URL(response.url()).pathname === remoteProgressPath &&
+      isAttemptCreation(response.request()));
+  } finally {
+    release.resolve();
+  }
+
+  assert.equal((await ack).status(), 200);
+  await remoteSynced(page);
+  await assertRemoteLabBlocked(page, "O exame segue ativo após o ACK.");
+
+  await page.goto(fixture.origin + "/?simulados=clf-c02");
+  await page.locator(`[data-practice-entry="resume"][data-practice-result="${attemptId}"]`).click();
+  await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+  await page.locator('[data-practice-action="request-finish"]').click();
+  await page.locator('[data-practice-action="finish"]').click();
+  await page.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
+  await remoteSynced(page);
+  assert.equal((await fixture.api(owner, { kind: "attempt", id: attemptId })).body.record.data.status, "completed");
+  await page.goto(fixture.origin + remoteLabPath);
+  await remoteSynced(page);
+  await assertRemoteLabAvailable(page);
+});

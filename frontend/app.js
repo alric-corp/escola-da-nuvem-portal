@@ -925,7 +925,7 @@ function content(name) {
       discovery: discovery ? libraryDiscovery : null,
       catalogOptions: discovery ? libraryCatalogOptions(route) : null,
       challengeModule: challengeModule.module, challengeError: challengeModule.error, challengeAccount: state.me,
-      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification) : true,
+      challengeHintsVisible: route.challenge || route.foundation ? challengeGuidanceVisible(route.certification, route.foundation) : true,
       showChallengeLinks: showChallengeLinks(route),
     });
   }
@@ -1970,7 +1970,8 @@ function showChallengeLinks({ certification, unknown, service, foundation, compa
 }
 
 // Sem exame ativo na conta. Enquanto o histórico de tentativas não carrega, não há como afirmar que não há exame.
-function challengeGuidanceVisible(certification) {
+function challengeGuidanceVisible(certification, foundation) {
+  if (foundation === "well-architected") return practiceHandlers.canVerifyStudyDecision(certification.id);
   const sync = state.me.userId ? learningSession(state.me.userId) : null;
   if (sync && !sync.hasLoaded("attempt")) return false;
   return !hasActiveChallengeExam(practiceHandlers.studyPracticeModels(certification.id), sync?.now() ?? Date.now());
@@ -2010,7 +2011,7 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
   if (links.length) hide(links, Boolean(showChallengeLinks(route)));
   // Dicas dos desafios novos: ocultas durante exame ativo, inclusive se o exame começa em outra aba.
   const hints = document.querySelectorAll(".aws-library-page [data-challenge-hints]");
-  if (hints.length) hide(hints, challengeGuidanceVisible(route.certification));
+  if (hints.length) hide(hints, challengeGuidanceVisible(route.certification, route.foundation));
 }
 
 function refreshLibraryProgress() {
@@ -2248,7 +2249,11 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (button.hasAttribute("data-aws-comparison-copy")) return libraryComparator.module?.copyComparisonLink($(".aws-library-page"));
-    if (button.hasAttribute("data-aws-decision-check")) return libraryStudy.module?.checkDecision(button);
+    if (button.hasAttribute("data-aws-decision-check")) {
+      // A leitura pode ter falhado depois da renderização e sem evento de outra aba.
+      if (button.closest("[data-wa-case]")) refreshChallengeLinks();
+      return libraryStudy.module?.checkDecision(button);
+    }
     if (button.hasAttribute("data-aws-foundation-domain")) {
       const domain = button.dataset.awsFoundationDomain;
       updateLibraryFilters({ domain: domain === libraryFilters.domain ? "" : domain });

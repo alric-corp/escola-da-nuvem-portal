@@ -358,7 +358,7 @@ export function navigate(path) {
   return ui;
 }
 
-export function studyPracticeModels(certification) {
+export function studyPracticeModels(certification, onReadError) {
   if (!allowed()) return new Map();
   const sync = accountSync();
   const ui = state.practice?.owner === owner() ? state.practice : null;
@@ -369,6 +369,7 @@ export function studyPracticeModels(certification) {
   return new Map(practiceExamsFor(certification).map(({ id }) => {
     try { return [id, syncContext ? readSyncedModel(syncContext, id, records) : readModel(id, ui)]; }
     catch {
+      onReadError?.();
       const sameSource = sync ? ui?.sync === sync : ui?.legacyKey === usesLegacyKey(state.me);
       return [id, (sameSource && ui?.models.get(id)) || freshPractice(id)];
     }
@@ -416,16 +417,29 @@ function reviewedAttempt(ui) {
   return null;
 }
 
-function reviewGuidance(ui) {
-  const { sync } = ui;
-  if (sync) {
-    if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
-      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
-  } else if (!demo) {
+function reviewHistoryReady(sync) {
+  if (sync) return sync.hasLoaded("attempt") && !sync.pending("attempt").some(({ command, status }) =>
+    command.action === "create" && command.data.mode === "exam" && status !== "conflict");
+  if (!demo) {
     try { localStorage.getItem(bindingKey(state.me)); }
-    catch { return "history"; }
+    catch { return false; }
   }
-  return hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), sync?.now() ?? Date.now()) ? "exam" : "ready";
+  return true;
+}
+
+function reviewGuidance(ui) {
+  if (!reviewHistoryReady(ui.sync)) return "history";
+  return hasActiveChallengeExam(studyPracticeModels(ui.route.certification.id), ui.sync?.now() ?? Date.now()) ? "exam" : "ready";
+}
+
+// #327 · Mesmo com o vínculo legível, a leitura de uma tentativa pode falhar.
+// O modelo de contingência serve à Jornada, mas não comprova a ausência de exame.
+export function canVerifyStudyDecision(certification) {
+  const sync = accountSync();
+  if (!reviewHistoryReady(sync)) return false;
+  let readable = true;
+  const models = studyPracticeModels(certification, () => { readable = false; });
+  return readable && !hasActiveChallengeExam(models, sync?.now() ?? Date.now());
 }
 
 function reviewGuidanceChanged(ui) {

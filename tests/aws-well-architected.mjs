@@ -104,3 +104,12 @@ test("#327 · o contrato permite duas decisões na onda C, sem exigir uma troca 
     { beforeArchitecture: {} }, { afterArchitecture: undefined }, { reviewedAt: "2026-02-30" },
   ]) assert.throws(() => validate([{ ...cases[0], ...delta }]), /inválido/);
 });
+
+test("#327 · A05 mantém toda a carga de pico em cada zona antes da falha", () => {
+  const item = cases.find(({ id }) => id === "A05");
+  const option = item.options.find(({ id }) => item.accepted.includes(id));
+  assert.match(option.label, /cada uma pronta para toda a carga/);
+  assert.match(option.feedback, /pico exige dez instâncias EC2, mantenha dez prontas em cada zona/);
+  assert.match(item.afterArchitecture.steps[0], /Cada AZ já tem dez instâncias EC2 prontas para um pico que exige dez/);
+  assert.match(item.afterArchitecture.verification, /carga de pico.*uma zona por vez.*cinco minutos/);
+});

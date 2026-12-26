@@ -575,7 +575,7 @@ test("#309: com a verificação oculta pela guarda, o botão não responde; as p
 const appSource = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
 const renderGuard = new Function("route", "challengeGuidanceVisible",
   `return (${appSource.match(/^\s*challengeHintsVisible: (.+),$/m)[1]});`);
-const guidanceSource = appSource.match(/^function challengeGuidanceVisible\(certification\) \{\n[\s\S]*?\n\}$/m)[0];
+const guidanceSource = appSource.match(/^function challengeGuidanceVisible\(certification, foundation\) \{\n[\s\S]*?\n\}$/m)[0];
 const guidance = ({ userId, loaded, models }) => new Function("state", "learningSession", "practiceHandlers", "hasActiveChallengeExam",
   `${guidanceSource}\nreturn challengeGuidanceVisible;`)(
   { me: { userId } },
@@ -614,7 +614,7 @@ test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na pr
   // A guarda por sincronização continua: refreshChallengeLinks procura as pistas na página e aplica a mesma regra.
   const refresh = appSource.match(/^function refreshChallengeLinks\([\s\S]*?\n\}$/m)[0];
   assert.match(refresh, /document\.querySelectorAll\("\.aws-library-page \[data-challenge-hints\]"\)/);
-  assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification\)\)/);
+  assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification, route\.foundation\)\)/);
   // #309: o foco recolhido numa prática guiada vai para a opção marcada do cenário (ou a primeira), à vista.
   assert.match(refresh, /node\.closest\("\.aws-decision, \[data-wa-case\]"\) \|\| node\.nextElementSibling\?\.closest\("\.aws-decisions"\)/);
   assert.match(refresh, /const target = validate \|\| choice \|\| \$\("\.aws-library-page h1"\);/);
