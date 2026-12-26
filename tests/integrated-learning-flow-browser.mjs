@@ -8,6 +8,8 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
+import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
@@ -166,7 +168,7 @@ function networkHistory(sub) {
 
 const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: typeof name === "string" });
 
-async function captureJourneyOrigin(page) {
+async function captureJourneyOrigin(page, { navigationAvailable = true } = {}) {
   await page.goto(`${origin}${prefix}?jornada=clf-c02`);
   await heading(page, journeyTitle).waitFor();
   await page.waitForLoadState("networkidle");
@@ -181,7 +183,7 @@ async function captureJourneyOrigin(page) {
     return element.getBoundingClientRect().top;
   });
   const entryKey = await page.evaluate(() => window.navigation?.currentEntry?.key);
-  assert.ok(entryKey, "a volta contextual de várias etapas usa a entrada nativa");
+  assert.equal(Boolean(entryKey), navigationAvailable, "a volta contextual de várias etapas usa a entrada nativa");
   return { link, id, top, url: page.url(), entryKey };
 }
 
@@ -219,6 +221,10 @@ async function solveNetworkChallenge(page) {
 
 async function startRelatedCards(page) {
   await page.getByRole("link", { name: "Ver cartões relacionados", exact: true }).click();
+  await completeRelatedCards(page);
+}
+
+async function completeRelatedCards(page) {
   await heading(page, "Flashcards AWS").waitFor();
   await page.getByRole("button", { name: /^Começar (revisão|prática)$/ }).click();
   await page.getByRole("button", { name: "Revelar resposta" }).click();
@@ -307,6 +313,33 @@ test("#328: o pós-Desafio aberto diretamente oferece a entrada canônica da Jor
   await page.getByRole("button", { name: "Abrir minha Jornada de estudos", exact: true }).press("Enter");
   await heading(page, journeyTitle).waitFor();
   assert.equal(new URL(page.url()).search, "?jornada=clf-c02");
+});
+
+test("#328: Flashcards do pós-Desafio oferecem a Jornada canônica sem Navigation API", async (t) => {
+  const sub = "aluna-navegacao-legada";
+  const { page } = await openContext(t, { sub, records: networkHistory(sub) });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "navigation", { value: undefined, configurable: true });
+  });
+  const source = await captureJourneyOrigin(page, { navigationAvailable: false });
+  await source.link.click();
+  await heading(page, vpcTitle).waitFor();
+  await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Redes e conectividade", exact: true }).click();
+  await heading(page, "Redes e conectividade").waitFor();
+  await solveNetworkChallenge(page);
+  await page.getByRole("region", { name: "Próximos passos" })
+    .getByRole("link", { name: "Estudar com Flashcards", exact: true }).click();
+  await completeRelatedCards(page);
+  const cardsUrl = page.url();
+  assert.equal(new URL(cardsUrl).searchParams.get("biblioteca"), flashcardRoute("clf-c02", networkChallenge.related));
+  assert.equal(await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Abrir minha Jornada de estudos", exact: true }).press("Enter");
+  const journey = heading(page, journeyTitle);
+  await journey.waitFor();
+  assert.equal(page.url(), source.url);
+  assert.ok(await journey.evaluate((node) => node === document.activeElement));
+  await page.goBack();
+  assert.equal(page.url(), cardsUrl);
 });
 
 test("#328: da Jornada ao resumo de Flashcards, o retorno restaura a leitura por teclado após mudar a largura", async (t) => {
@@ -532,6 +565,8 @@ test("#328: Conta A → Conta B → Conta A preserva validação do desafio e hi
   await page.goto(`${origin}${prefix}?biblioteca=clf-c02/desafios/clf-redes-conectividade`);
   await heading(page, "Redes e conectividade").waitFor();
   await solveNetworkChallenge(page);
+  const progressKey = challengeProgressKey(sub, "clf-c02", networkChallenge);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.attempts === 1, progressKey);
   await (await openCatalog()).getByText(/1 validação\./).waitFor();
   await checkQuickHistory("0 inéditas e 20 respondidas anteriormente.");
 
