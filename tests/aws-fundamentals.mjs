@@ -617,3 +617,13 @@ test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na pr
   assert.match(refresh, /const target = validate \|\| choice \|\| \$\("\.aws-library-page h1"\);/);
   assert.match(refresh, /if \(validate \|\| choice\) target\.scrollIntoView\(\{ block: "center", inline: "nearest" \}\);/);
 });
+
+// #274 (entregas 1 e 5): a seção estática dos tipos de política não muda rota, ID, mapeamento nem data do fundamento.
+test("#274: identidades-e-permissoes mantém ID, rota, referências oficiais e data, e ganha a figura dos tipos de política", () => {
+  const topic = getFundamental("identidades-e-permissoes");
+  assert.equal(topic.id, "identidades-e-permissoes");
+  assert.equal(resolveAwsLibraryRoute("clf-c02/fundamentos/identidades-e-permissoes").foundation, "identidades-e-permissoes");
+  assert.ok(topic.references.length && topic.references.every(({ url }) => new URL(url).hostname === "docs.aws.amazon.com"));
+  assert.equal(topic.visual.type, "table");
+  assert.ok(topic.tasks.includes("2.3"));
+});
