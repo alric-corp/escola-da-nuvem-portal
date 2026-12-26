@@ -3,6 +3,8 @@ import { sessionSubject } from "../auth.js";
 import { state } from "../state.js";
 import { $, demo, heading } from "../ui.js";
 import { learningSession } from "../learning-sync.js";
+import { hasActiveChallengeExam } from "../aws-challenges-navigation.js";
+import { flashcardsForTopics } from "../aws-flashcards.js";
 import { flashStoragePrefix } from "../aws-flashcards-storage.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
@@ -46,6 +48,7 @@ const adaptiveFixture = (() => {
   return scenario ? { scenario, sync: query.get("adaptiveSync") || "confirmed", examMs: Number(query.get("adaptiveExamMs")) || undefined } : null;
 })();
 let account;
+let flashcardSummary;
 let render, cachedFlashcards, learningForJourney, refreshLibrary;
 
 export function configure(options) {
@@ -88,6 +91,7 @@ export function reset() {
   recovery?.reset();
   errorNote = null;
   account = null;
+  flashcardSummary = null;
   disconnectAdaptive();
 }
 
@@ -100,7 +104,8 @@ async function load(entry) {
   finally {
     entry.loading = false;
     if (active()) refresh();
-    else if (entry !== analytics && entry !== confusionMap && entry !== domainTrends) {
+    else if (entry === analytics) refreshFlashcardSummary();
+    else if (entry !== confusionMap && entry !== domainTrends) {
       if (entry === reader) syncDom();
       refreshLibrary?.();
     }
@@ -227,6 +232,92 @@ function restoreAttentionFocus() {
   scrollIntoWindow(next);
 }
 
+function readQuestionAnalytics(ownerId, certification, models, sync) {
+  return analytics.module?.readLearningAnalyticsHistory({
+    ownerId, certificationId: certification, models, sync, localAvailable: Boolean(sync) || localHistoryAvailable(),
+  });
+}
+
+function questionAnalytics(history, filters, exams, learning, now, map) {
+  return history
+    ? analytics.module.buildLearningAnalytics({ history, filters, exams, learning, now, confusionMap: map })
+    : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
+      totals: null, topics: [] };
+}
+
+function flashcardSummaryAnalysis(me, certification, now) {
+  if (!allowed() || state.me !== me || state.view !== "aws-library" || certification !== certificationId ||
+      adaptiveFixture || adaptiveEnabled?.() || (!demo && sessionSubject() !== me.userId)) return null;
+  const sync = demo || !me.userId ? null : learningSession(me.userId);
+  if (sync && (!sync.hasLoaded("attempt") || ["offline", "unavailable"].includes(sync.status()) || sync.issues().access)) return null;
+  const models = studyPracticeModels(certification);
+  if (hasActiveChallengeExam(models, now) || sync?.records("attempt").some(({ data }) =>
+    data.mode === "exam" && data.status === "active" && (!Number.isSafeInteger(data.deadline) || data.deadline > now))) return null;
+  if (!analytics.module && !analytics.error) void load(analytics);
+  const history = readQuestionAnalytics(me.userId || me.email, certification, models, sync);
+  if (history?.status !== "ready") return null;
+  const learning = history.attempts.length ? learningForJourney() : undefined;
+  // #105 defaults to 30 days. The summary is independent of filters selected on the Journey.
+  return questionAnalytics(history, defaults, practiceExamsFor(certification), learning, now);
+}
+
+export function flashcardSummaryRecommendations(me, certification, markup) {
+  const projection = { me, certification, markup, html: "" };
+  flashcardSummary = projection;
+  projection.html = renderFlashcardSummary(projection);
+  return projection.html;
+}
+
+function renderFlashcardSummary({ me, certification, markup }) {
+  const now = learningSession(me.userId)?.now() ?? Date.now();
+  return markup(flashcardSummaryAnalysis(me, certification, now), now);
+}
+
+function refreshFlashcardSummary() {
+  if (!flashcardSummary || state.view !== "aws-library") return;
+  const slot = $("[data-flashcard-summary-recommendations]");
+  if (!slot) {
+    flashcardSummary = null;
+    return;
+  }
+  const html = renderFlashcardSummary(flashcardSummary);
+  if (html === flashcardSummary.html) return;
+  // Uma atualização da contagem não deve interromper a ativação de um link.
+  const count = slot.querySelector("[data-flashcard-summary-count]");
+  if (count && html) {
+    const next = document.createElement("template");
+    next.innerHTML = html;
+    const nextCount = next.content.querySelector("[data-flashcard-summary-count]");
+    if (nextCount) {
+      const text = nextCount.textContent;
+      nextCount.textContent = count.textContent;
+      if (next.innerHTML === slot.innerHTML) {
+        count.textContent = text;
+        flashcardSummary.html = html;
+        return;
+      }
+    }
+  }
+  const activeElement = document.activeElement;
+  const focused = slot.contains(activeElement) && activeElement;
+  const adjacentControl = !focused && html && activeElement?.closest(".flash-session") === slot.parentElement
+    ? activeElement : null;
+  const isVisible = (element) => {
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+    return bounds.top >= 0 && bounds.bottom <= innerHeight && element.contains(hit);
+  };
+  const keepVisible = adjacentControl && isVisible(adjacentControl);
+  flashcardSummary.html = html;
+  slot.innerHTML = html;
+  if (focused) {
+    const replacement = [...slot.querySelectorAll("a")].find((link) => link.href === focused.href);
+    (replacement || $("#flashcard-session-summary"))?.focus();
+  } else if (keepVisible && document.activeElement === adjacentControl && !isVisible(adjacentControl)) {
+    adjacentControl.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }
+}
+
 // QA-105-03: preventScroll evita saltos, mas o render pode encolher a página (outra aba apagou o histórico, texto
 // ampliado) e deixar o destino fora da janela. Só nesse caso rola até ele; a folga vem do scroll-padding da raiz.
 function scrollIntoWindow(node) {
@@ -265,9 +356,7 @@ export function content() {
   const { readingLoaded, readingStatus } = readingAvailability(current);
   const readingKnown = !current.sync || Object.keys(progress.contents).length > 0 || Boolean(progress.lastViewed) ||
     (readingLoaded && current.sync.hasLoaded("favorite"));
-  const analyticsHistory = analytics.module?.readLearningAnalyticsHistory({
-    ownerId: current.owner, certificationId, models, sync: current.sync, localAvailable: Boolean(current.sync) || localHistoryAvailable(),
-  });
+  const analyticsHistory = readQuestionAnalytics(current.owner, certificationId, models, current.sync);
   current.attemptSyncStatus = analyticsHistory?.syncStatus;
   const learning = hasHistory || analyticsHistory?.attempts.some(({ completedAt }) => completedAt) ? learningForJourney() : undefined;
   const exams = practiceExamsFor(certificationId);
@@ -277,17 +366,19 @@ export function content() {
     flashcards, progress, filters: current.filters, now, attemptsKnown, readingKnown, readingLoaded,
     practiceModes: true, synced: !!current.sync,
   });
-  model.analytics = analyticsHistory
-    ? analytics.module.buildLearningAnalytics({ history: analyticsHistory, filters: current.filters, exams, learning, now,
-      confusionMap: confusionMapFor(certificationId) })
-    : { status: analytics.error ? "unavailable" : "loading", period: null, filters: null, history: null, indexStatus: null,
-      totals: null, topics: [] };
+  model.analytics = questionAnalytics(analyticsHistory, current.filters, exams, learning, now, confusionMapFor(certificationId));
   current.traditionalExamActive = Boolean(model.exams?.active?.some(({ mode }) => mode === "exam"));
   const adaptiveExam = !current.traditionalExamActive && Boolean(adaptive.module?.activeExam());
   if (adaptiveExam && !current.examActive && document.activeElement?.closest(".study-journey")) {
     attentionFocus = { id: "study-journey-next-action", queue: true };
   }
   current.examActive = current.traditionalExamActive || adaptiveExam;
+  if (attemptHistoryReady && !current.examActive) {
+    model.flashcardRecommendations = flashcardsForTopics(model.analytics, {
+      certificationId, ...flashcards, now, syncStatus: current.sync?.status(),
+      progress: flashcards.localAgendaAvailable || demo ? flashcards.progress : null,
+    });
+  }
   if (adaptiveSubject() === current.owner) {
     current.adaptiveModel = { ownerId: current.owner, certification: model.certification, analytics: model.analytics };
     if (!adaptive.error) void load(adaptive);
@@ -477,10 +568,12 @@ export function syncChanged() {
   const current = context();
   if (slot && current) paintReading(slot, current);
   refreshLibrary?.();
+  refreshFlashcardSummary();
 }
 
 export function readingStatusChanged() {
   if (!active() && state.view !== "aws-library") return;
+  refreshFlashcardSummary();
   const current = context();
   if (!current?.sync) return;
   const status = current.sync.status();
@@ -493,6 +586,7 @@ export function readingStatusChanged() {
 
 export function onStorage(key) {
   if (!allowed()) return;
+  if (isStudyPracticeStorageKey(key, certificationId)) refreshFlashcardSummary();
   const current = context();
   if (active() && (key === null || key === current?.store.storageKey ||
       isStudyPracticeStorageKey(key, certificationId) ||

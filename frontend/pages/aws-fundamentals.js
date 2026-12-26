@@ -7,6 +7,10 @@ import { s3Lifecycle, s3Restore } from "../data/aws-library/visual/concepts.js";
 import { pictogram } from "../aws-visual-pictograms.js";
 import { decisionScenarios } from "../data/aws-library/visual/decisions.js";
 import { encryptionExplorer, encryptionExplorerTitle } from "../aws-encryption-explorer.js";
+import {
+  iamIdentitiesExplorer, iamIdentitiesExplorerTitle, rootProtectionExplorer, rootProtectionExplorerTitle,
+} from "../aws-iam-explorer.js";
+import { billingExplorer, billingExplorerTitle, organizationExplorer, organizationExplorerTitle } from "../aws-organization-explorer.js";
 import { layeredParagraphs } from "../aws-reading-layers.js";
 import { hasInteractiveAnimations, renderInteractiveSection } from "../aws-animations-catalog.js";
 import { awsIconTile } from "../aws-library-icons.js";
@@ -165,6 +169,10 @@ export function updateFundamentalsResults(root, certification, { query, domain }
 const foundationExplorers = {
   "classes-do-s3": { title: "Lifecycle ou Intelligent-Tiering?", render: s3LifecycleExplorer },
   criptografia: { title: encryptionExplorerTitle, render: encryptionExplorer },
+  "identidades-e-permissoes": { title: iamIdentitiesExplorerTitle, render: iamIdentitiesExplorer },
+  "credenciais-e-federacao": { title: rootProtectionExplorerTitle, render: rootProtectionExplorer },
+  "governanca-e-conformidade": { title: organizationExplorerTitle, render: organizationExplorer },
+  "cobranca-e-custos": { title: billingExplorerTitle, render: billingExplorer },
 };
 
 function breadcrumbs(certification, title) {
@@ -350,7 +358,7 @@ function decisionPractice(topic, hintsVisible) {
 }
 
 // Nestas práticas, trocar a opção depois de verificar retira o retorno anterior (S3 e, pela #237, mensagens).
-const clearOnChange = new Set(["classes-do-s3", "integracao-e-eventos"]);
+const clearOnChange = new Set(["classes-do-s3", "integracao-e-eventos", "identidades-e-permissoes"]);
 
 export function checkDecision(button) {
   const [topicId, itemId] = button.dataset.awsDecisionCheck.split("/");
