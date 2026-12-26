@@ -689,7 +689,7 @@ test("H1 (#186): com o NAT Gateway ativo, título e painel apontam a rota que fa
 
 test("H1 (#186): sem NAT Gateway, os textos de ausência continuam, e as outras etapas não mudam de título", () => {
   const steps = vpcNatGatewayAnimation.steps;
-  for (const actions of [[0], [1, "toggle-nat"], [1, "toggle-nat", "send-outbound"], [1, "toggle-private-route", 0]]) {
+  for (const actions of [[0], [1, "toggle-private-route", "toggle-nat"], [1, "toggle-private-route", 0]]) {
     const snapshot = runScenario(vpcNatGatewayAnimation, actions);
     assert.equal(snapshot.visual.nodes.nat.statusLabel, "Não configurado");
     assert.deepEqual(readStep(snapshot), {
@@ -709,6 +709,37 @@ test("H1 (#186): sem NAT Gateway, os textos de ausência continuam, e as outras 
   }
 });
 
+test("P3 (#186): sem NAT Gateway e com a rota privada mantida, o painel diz que a rota ficou sem destino ativo", () => {
+  for (const actions of [[1, "toggle-nat"], [1, "toggle-nat", "send-outbound"], [0, "toggle-private-route"], [1, "toggle-nat", "toggle-public-route", "send-outbound"]]) {
+    const label = actions.join(" > ");
+    const snapshot = runScenario(vpcNatGatewayAnimation, actions);
+    assert.equal(snapshot.visual.nodes.nat.statusLabel, "Não configurado", label);
+    assert.equal(snapshot.visual.routeTables[1].routes[1].target, "nat (ausente)", label);
+    const read = readStep(snapshot);
+    assert.match(read.title, /Sem NAT Gateway \(saída indisponível\)$/, label);
+    assert.doesNotMatch(Object.values(read).join("\n"), /nem rota|apenas o destino interno/, `${label}: nenhum texto nega a rota da tabela`);
+    assert.match(read.happening, /aponta para um NAT Gateway que não está ativo/, label);
+    assert.match(read.observation, /linha 0\.0\.0\.0\/0 existe/, label);
+  }
+});
+
+test("P3 (#186): o limite da sub-rede do Internet Gateway não nega a rota que está na tabela", () => {
+  const title = (actions) => runScenario(vpcInternetGatewayAnimation, actions).visual.boundaries.subnet.title;
+  assert.match(title([0]), /sem rota de internet/);
+  assert.match(title([0, "toggle-route"]), /rota sem gateway anexado/);
+  assert.match(title([0, "toggle-route", "toggle-igw"]), /^Sub-rede pública/);
+});
+
+test("P3 (#186): nenhum texto do painel manda olhar o diagrama, que não aparece no modo estático", () => {
+  const seen = [];
+  for (const model of [elasticLoadBalancingAnimation, ec2AutoScalingAnimation, route53DnsFailoverAnimation, vpcInternetGatewayAnimation, vpcNatGatewayAnimation]) {
+    for (const sequence of model.sequences ?? [model]) for (const step of sequence.steps) seen.push([`${model.id}/${step.id}`, step.happening, step.guidedObservation, step.resultExplanation]);
+  }
+  for (const actions of [[1, "toggle-private-route"], [1, "toggle-public-route"], [1, "toggle-nat"]]) seen.push([`nat/${actions[1]}`, ...Object.values(readStep(runScenario(vpcNatGatewayAnimation, actions)))].filter((text) => !text.startsWith(vpcNatGatewayAnimation.title)));
+  assert.ok(seen.length > 30);
+  for (const [where, ...texts] of seen) assert.doesNotMatch(texts.join("\n"), /diagrama|tracejad|vermelh|setas|visual/i, where);
+});
+
 test("H1 (#186): no desenho do NAT, o rótulo de cada rota segue a tabela de rotas nas 8 combinações", () => {
   const toggles = ["toggle-nat", "toggle-private-route", "toggle-public-route"];
   for (let mask = 0; mask < 8; mask++) {
@@ -718,8 +749,9 @@ test("H1 (#186): no desenho do NAT, o rótulo de cada rota segue a tabela de rot
     const drawn = (id) => html.match(new RegExp(`data-edge-id="${id}"[\\s\\S]*?<text[^>]*>([^<]*)</text>`))[1];
     const [publicTable, privateTable] = snapshot.visual.routeTables;
     for (const [id, table, target] of [["ec2-nat", privateTable, "NAT"], ["nat-igw", publicTable, "IGW"]]) {
-      const absent = table.routes.find(({ destination }) => destination === "0.0.0.0/0").target === "ausente";
-      assert.equal(drawn(id), `${absent ? "Sem rota" : "Rota"} 0.0.0.0/0 → ${target}`, `${actions.join(" > ")}: ${id}`);
+      const route = table.routes.find(({ destination }) => destination === "0.0.0.0/0").target;
+      const label = route === "ausente" ? `Sem rota 0.0.0.0/0 → ${target}` : route === "nat (ausente)" ? "Rota 0.0.0.0/0 sem destino" : `Rota 0.0.0.0/0 → ${target}`;
+      assert.equal(drawn(id), label, `${actions.join(" > ")}: ${id}`);
     }
   }
 });
@@ -864,7 +896,7 @@ test("H2 (#186): explicação e percurso só entram no equivalente estático dep
 
     const free = renderWorkbenchBodyMarkup(machine.getSnapshot());
     assert.doesNotMatch(free, /<details/);
-    assert.match(free, /<h4[^>]*>Percurso guiado completo, nas condições iniciais<\/h4>/);
+    assert.match(free, /<h4[^>]*>Percurso guiado completo, a partir das condições iniciais<\/h4>/);
     for (const entry of pathTexts(model, machine.getSnapshot())) assert.ok(markupText(free).includes(entry), entry);
   }
 });

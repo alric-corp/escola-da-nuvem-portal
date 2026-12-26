@@ -389,7 +389,7 @@ function renderStaticView(snapshot, predictionPhase, alertsMarkup) {
 }
 
 function renderStaticPath(model, sequence, holdsNextAnswer) {
-  const title = "Percurso guiado completo, nas condições iniciais";
+  const title = "Percurso guiado completo, a partir das condições iniciais";
   const path = `<ol class="aws-anim-static-states" role="list" aria-label="Resumo de estados de ${e(model.title)}">
       ${model.staticAlternative.rows.map(([stage, actor, action, outcome]) => `<li>
         <h5>${e(stage)}</h5>
