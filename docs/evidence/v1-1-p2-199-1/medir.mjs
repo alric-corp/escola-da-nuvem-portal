@@ -187,11 +187,14 @@ try {
     const labelStatic = await observeBtn.innerText();
     await observeBtn.tap();
     const staticFocus = await wb.evaluate(() => {
+      const title = document.querySelector(".aws-anim-static-title");
       const intro = document.querySelector(".aws-anim-static-intro");
-      const r = intro.getBoundingClientRect();
       return {
-        focusedStaticIntro: document.activeElement === intro,
-        top: Math.round(r.top),
+        focusedStaticTitle: document.activeElement === title,
+        title: title.textContent.trim(),
+        introFollowsTitle: title.nextElementSibling === intro,
+        top: Math.round(title.getBoundingClientRect().top),
+        introTop: Math.round(intro.getBoundingClientRect().top),
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       };
