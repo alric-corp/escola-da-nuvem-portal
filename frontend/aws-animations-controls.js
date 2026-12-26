@@ -8,6 +8,8 @@ import {
 } from "./aws-animations-renderer.js";
 import { createTimelineController } from "./aws-animations-timeline.js";
 
+const QUESTION_EXIT_MS = 500;
+
 function prefersReducedMotionNow() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -110,11 +112,16 @@ export function mountInteractiveAnimation(slot, model, { opener = null, onClose 
     } finally {
       testing = false;
     }
-    predictionEl.innerHTML = renderPredictionResult(round, Number(choice.value), result);
+    // O leitor de tela perde o título do resultado se o botão focado sumir antes de ele processar a troca de foco.
+    // A pergunta sai da tela agora e do documento logo depois (#186).
+    const question = predictionEl.firstElementChild;
+    Object.assign(question.style, { position: "absolute", opacity: "0", pointerEvents: "none" });
+    predictionEl.insertAdjacentHTML("afterbegin", renderPredictionResult(round, Number(choice.value), result));
     introduction.hidden = false;
     round = null;
     render(result, "prediction");
     reveal(predictionEl.querySelector("[tabindex]"));
+    setTimeout(() => question.remove(), QUESTION_EXIT_MS);
   }
 
   function render(snapshot, reason) {
