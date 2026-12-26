@@ -207,6 +207,76 @@ test("a 320 px com texto a 200%, nos dois temas, a página cabe na tela e funcio
   }
 });
 
+// #230/7904217347: com texto a 200%, os botões do primeiro acesso ficam dentro do painel, com e sem candidatura a
+// instrutor, antes e depois do pedido. A regra antiga (`white-space: nowrap` sem limite de largura) alargava a página.
+async function buttonsFit(page) {
+  return page.evaluate(() => ({
+    page: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    buttons: [...document.querySelectorAll(".onboarding .button")].map((button) => {
+      const panel = button.closest(".panel").getBoundingClientRect(), box = button.getBoundingClientRect();
+      return { name: button.textContent.trim(), inPanel: box.left >= panel.left - 1 && box.right <= panel.right + 1,
+        textInside: button.scrollWidth <= button.clientWidth + 1 };
+    }),
+  }));
+}
+function assertFits(result, label) {
+  assert.ok(result.page, `${label}: rolagem horizontal`);
+  assert.ok(result.buttons.length >= 2, `${label}: botões do painel`);
+  for (const button of result.buttons) {
+    assert.ok(button.inPanel, `${label}: «${button.name}» passa da borda do painel`);
+    assert.ok(button.textInside, `${label}: o texto de «${button.name}» passa da caixa do botão`);
+  }
+}
+
+test("a 320 e 390 px com texto a 200%, os botões do primeiro acesso cabem no painel, antes e depois do pedido de instrutor", async (t) => {
+  const profiles = [{ width: 320, height: 640, zoom: 2 }, { width: 320, height: 800, zoom: 2, scheme: "dark" },
+    { width: 390, height: 844, zoom: 2, hasTouch: true }, { width: 320, height: 640 }];
+  for (const candidate of [false, true]) for (const profile of profiles) {
+    const label = `${candidate ? "candidata" : "sem candidatura"}, ${profile.width}×${profile.height} a ${(profile.zoom ?? 1) * 100}%`;
+    const account = { me: { ...student("aluna-sem-turma"), instructorCandidate: candidate }, cohorts: [] };
+    const page = await open(t, account, profile);
+    const posts = [];
+    await page.route("**/api/access-request", (intercept) => {
+      posts.push(intercept.request().method());
+      account.me = { ...account.me, request: { status: "pending" } };
+      return intercept.fulfill({ json: { status: "pending" } });
+    });
+    await page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
+    assertFits(await buttonsFit(page), `${label}, antes`);
+    const request = page.locator(".onboarding [data-action=request]");
+    assert.equal(await request.count(), candidate ? 1 : 0, label);
+    if (!candidate) continue;
+    // Por teclado: o botão focado fica inteiro na largura da tela, com o anel de foco visível.
+    await page.locator(".onboarding [data-action=switch-account]").focus();
+    await page.keyboard.press("Tab");
+    const focused = await request.evaluate((button) => {
+      const box = button.getBoundingClientRect(), style = getComputedStyle(button);
+      return { active: document.activeElement === button, inside: box.left >= -1 && box.right <= innerWidth + 1,
+        ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 };
+    });
+    assert.deepEqual(focused, { active: true, inside: true, ring: true }, `${label}: foco no botão de instrutor`);
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Solicitação enviada ao administrador", exact: true }).waitFor();
+    assert.deepEqual(posts, ["POST"], label);
+    assertFits(await buttonsFit(page), `${label}, depois`);
+  }
+});
+
+test("a 1440 px, a regra do primeiro acesso não muda o tamanho dos botões", async (t) => {
+  const page = await open(t, { me: { ...student("aluna-sem-turma"), instructorCandidate: true }, cohorts: [] });
+  await page.getByRole("heading", { level: 2, name: "Acompanhamento acadêmico", exact: true }).waitFor();
+  const sizes = () => page.locator(".onboarding .button").evaluateAll((buttons) => buttons.map((button) => {
+    const box = button.getBoundingClientRect();
+    return [button.textContent.trim(), Math.round(box.width), Math.round(box.height)];
+  }));
+  const current = await sizes();
+  assert.equal(current.length, 3);
+  // Controle: o mesmo painel com a regra global de botão, sem o limite do primeiro acesso.
+  await page.addStyleTag({ content: ".onboarding .button { max-width: none; white-space: nowrap; }" });
+  assert.deepEqual(current, await sizes());
+  assert.ok(await fits(page));
+});
+
 const trail = (page) => page.locator(".location-context strong").innerText();
 const preparation = ["Minha jornada de estudos", "Biblioteca AWS", "Simulados AWS", "Flashcards"];
 

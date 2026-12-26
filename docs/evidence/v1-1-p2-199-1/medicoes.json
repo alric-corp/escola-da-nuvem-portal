@@ -1,0 +1,652 @@
+{
+  "antes": {
+    "combinations": 15,
+    "records": [
+      {
+        "viewport": "1440-claro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 614,
+          "svgTop": 978,
+          "svgHeight": 423,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 666,
+          "svgTop": 1272,
+          "svgHeight": 460,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 774,
+          "svgTop": 1169,
+          "svgHeight": 354,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 666,
+          "svgTop": 1008,
+          "svgHeight": 364,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 666,
+          "svgTop": 1279,
+          "svgHeight": 387,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1238,
+          "offsetHeaderToSvg": 3629,
+          "svgTop": 3618,
+          "svgHeight": 444,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1287,
+          "offsetHeaderToSvg": 4244,
+          "svgTop": 4232,
+          "svgHeight": 483,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1238,
+          "offsetHeaderToSvg": 4484,
+          "svgTop": 4472,
+          "svgHeight": 372,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1287,
+          "offsetHeaderToSvg": 3948,
+          "svgTop": 3936,
+          "svgHeight": 383,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1337,
+          "offsetHeaderToSvg": 4124,
+          "svgTop": 4112,
+          "svgHeight": 407,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 3981,
+          "svgTop": 3969,
+          "svgHeight": 444,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 4737,
+          "svgTop": 4725,
+          "svgHeight": 483,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1386,
+          "offsetHeaderToSvg": 4832,
+          "svgTop": 4820,
+          "svgHeight": 372,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 4438,
+          "svgTop": 4426,
+          "svgHeight": 383,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1535,
+          "offsetHeaderToSvg": 4525,
+          "svgTop": 4513,
+          "svgHeight": 407,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": false
+        },
+        "afterObserve": null
+      }
+    ]
+  },
+  "depois": {
+    "combinations": 15,
+    "records": [
+      {
+        "viewport": "1440-claro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 444,
+          "svgTop": 807,
+          "svgHeight": 423,
+          "svgPercentInViewport": 22,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 44,
+          "focusedSvg": true,
+          "svgTop": 24,
+          "svgBottom": 447,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px solid"
+        }
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 496,
+          "svgTop": 1101,
+          "svgHeight": 460,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 44,
+          "focusedSvg": true,
+          "svgTop": 24,
+          "svgBottom": 484,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px solid"
+        }
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 604,
+          "svgTop": 999,
+          "svgHeight": 354,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 44,
+          "focusedSvg": true,
+          "svgTop": 24,
+          "svgBottom": 378,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px solid"
+        }
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 496,
+          "svgTop": 838,
+          "svgHeight": 364,
+          "svgPercentInViewport": 17,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 44,
+          "focusedSvg": true,
+          "svgTop": 24,
+          "svgBottom": 388,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px solid"
+        }
+      },
+      {
+        "viewport": "1440-claro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 158,
+          "offsetHeaderToSvg": 496,
+          "svgTop": 1109,
+          "svgHeight": 387,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 44,
+          "focusedSvg": true,
+          "svgTop": 24,
+          "svgBottom": 411,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px solid"
+        }
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1238,
+          "offsetHeaderToSvg": 2458,
+          "svgTop": 2447,
+          "svgHeight": 444,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 456,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1287,
+          "offsetHeaderToSvg": 3023,
+          "svgTop": 3011,
+          "svgHeight": 483,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 495,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1238,
+          "offsetHeaderToSvg": 3313,
+          "svgTop": 3300,
+          "svgHeight": 372,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 384,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1287,
+          "offsetHeaderToSvg": 2727,
+          "svgTop": 2716,
+          "svgHeight": 383,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 395,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "390-200-escuro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1337,
+          "offsetHeaderToSvg": 2854,
+          "svgTop": 2842,
+          "svgHeight": 407,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 418,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "elastic-load-balancing",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 2562,
+          "svgTop": 2550,
+          "svgHeight": 444,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 456,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "ec2-auto-scaling",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 3318,
+          "svgTop": 3306,
+          "svgHeight": 483,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 495,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "route-53-dns-failover",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1386,
+          "offsetHeaderToSvg": 3512,
+          "svgTop": 3500,
+          "svgHeight": 372,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 384,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "vpc-internet-gateway",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "O resultado foi diferente",
+          "introHeight": 1485,
+          "offsetHeaderToSvg": 3019,
+          "svgTop": 3007,
+          "svgHeight": 383,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 395,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      },
+      {
+        "viewport": "320-200-claro",
+        "model": "vpc-nat-gateway",
+        "afterTest": {
+          "scrollWidth": 320,
+          "innerWidth": 320,
+          "activeTag": "H4",
+          "activeText": "Você previu o resultado",
+          "introHeight": 1535,
+          "offsetHeaderToSvg": 3056,
+          "svgTop": 3045,
+          "svgHeight": 407,
+          "svgPercentInViewport": 0,
+          "hasObserveButton": true
+        },
+        "afterObserve": {
+          "observeButtonHeight": 74,
+          "focusedSvg": true,
+          "svgTop": 12,
+          "svgBottom": 418,
+          "svgPercentInViewport": 100,
+          "scrollFits": true,
+          "outline": "3px none"
+        }
+      }
+    ],
+    "staticCheck": {
+      "labelInteractive": "Ver no diagrama",
+      "labelStatic": "Ver equivalente estático",
+      "staticFocus": {
+        "focusedStaticIntro": true,
+        "top": 12,
+        "scrollWidth": 320,
+        "innerWidth": 320
+      }
+    }
+  }
+}

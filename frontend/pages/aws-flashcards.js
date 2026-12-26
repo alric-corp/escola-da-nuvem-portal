@@ -1,3 +1,4 @@
+import { comparisonPath, getComparison, selectedParticipants } from "../aws-comparisons/index.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import {
   cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStateBreakdown, flashStats, flashcardModes, flashcardTypes,
@@ -5,6 +6,7 @@ import {
   recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
 import { cleanFlashcardHref, flashcardRoute, resolveFlashcardFilter } from "../aws-flashcards-navigation.js";
+import { resolveAwsLibraryRoute } from "../aws-library-navigation.js";
 import { createFlashStorage, flashReviewImports, hasUnconfirmedFlashReview, sameFlashRevision } from "../aws-flashcards-storage.js";
 import { learningSession } from "../learning-sync.js";
 import { createStudyJourneyStorage, studyJourneyStorageKey } from "../study-journey-storage.js";
@@ -276,10 +278,20 @@ function setup(ui, pool, selected) {
   ].filter(Boolean);
   const kinds = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}` : parts[0];
   const referenceLinks = ui.mode === "related" ? ui.refs.map((ref) => flashcardReferences[ref]).filter(Boolean) : [];
-  const original = history.state?.flashOrigin;
   const reference = referenceLinks.length === 1 ? referenceLinks[0] : null;
-  const returnPath = reference && (original === reference.path ||
-    (reference.path.includes("/comparador/") && typeof original === "string" && original.startsWith(reference.path + "/")) ? original : reference.path);
+  let returnPath = reference?.path;
+  const original = history.state?.flashOrigin;
+  if (reference && original?.owner === ui.owner &&
+      typeof original.path === "string" && original.path.startsWith(`${reference.path}/`)) {
+    const { comparison, participants } = resolveAwsLibraryRoute(original.path);
+    const group = getComparison(comparison);
+    if (group && reference.path === comparisonPath(group) && participants) {
+      const selected = selectedParticipants(group, participants);
+      if (selected.length === participants.length && selected.every(({ id }) => participants.includes(id))) {
+        returnPath = original.path;
+      }
+    }
+  }
   return `
     <p id="flashcard-available" class="flashcards-count" role="status">${changed ? "A sessão mudou desde a última atualização. " : ""}${e(status)}</p>
     ${selected.length ? `<p id="flashcard-kinds" data-flashcard-scheduled="${preview.due + preview.newCards}" data-flashcard-practice="${preview.practice}"

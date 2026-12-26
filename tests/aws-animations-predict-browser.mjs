@@ -209,3 +209,278 @@ test("O2 · pular mantém os controles livres e reiniciar permite outra previsã
   assert.equal(await wb.getByRole("radio").count(), dns.prediction.options.length);
   assert.equal(await wb.locator("input:checked").count(), 0);
 });
+
+async function openCustomPage(t, { width, height, colorScheme = "light", reducedMotion = "no-preference", fontScale = 1, hasTouch = false }) {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    colorScheme,
+    reducedMotion,
+    hasTouch,
+    isMobile: hasTouch,
+    locale: "pt-BR",
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.href.startsWith(release) || route.request().method() !== "GET") {
+      errors.push(url.pathname);
+      return route.abort();
+    }
+    const file = path.resolve(dist, url.pathname.slice(new URL(release).pathname.length) || "index.html");
+    assert.ok(file.startsWith(dist + path.sep));
+    return route.fulfill({ path: file });
+  });
+  if (fontScale !== 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * fontScale), fixed: Math.round(13 * fontScale) } });
+  }
+  return page;
+}
+
+test("P2-199-1 (#186 V1.1): pós-previsão preserva introdução sem interpor antes do diagrama e Ver no diagrama alcança o SVG por mouse e teclado", async (t) => {
+  const page = await openCustomPage(t, { width: 1440, height: 900, colorScheme: "light" });
+  for (const [index, [model]] of cases.entries()) {
+    const useKeyboard = index >= 2;
+    const wb = await openDemo(page, model);
+    const radios = wb.locator('[data-anim-prediction] input[type="radio"]');
+    await radios.first().check();
+    const testBtn = wb.locator("[data-prediction-test]");
+    if (useKeyboard) await testBtn.press("Enter");
+    else await testBtn.click();
+    await wb.locator("[data-prediction-result]").waitFor();
+
+    const postState = await wb.evaluate((node) => {
+      const h4 = node.querySelector("[data-prediction-result] h4");
+      const h4Rect = h4.getBoundingClientRect();
+      const body = node.querySelector("[data-anim-body]");
+      const intro = node.querySelector("[data-anim-introduction]");
+      const relation = body.compareDocumentPosition(intro);
+      return {
+        activeTag: document.activeElement?.tagName,
+        activeInResult: document.activeElement === h4,
+        h4Visible: h4Rect.top >= 0 && h4Rect.bottom <= innerHeight,
+        introAfterBody: Boolean(relation & Node.DOCUMENT_POSITION_FOLLOWING),
+        introVisible: !intro.hidden,
+        hasObjective: intro.textContent.includes("Objetivo de aprendizagem:"),
+        hasObserveBtn: !!node.querySelector("[data-prediction-observe]"),
+      };
+    });
+    assert.deepEqual(postState, {
+      activeTag: "H4",
+      activeInResult: true,
+      h4Visible: true,
+      introAfterBody: true,
+      introVisible: true,
+      hasObjective: true,
+      hasObserveBtn: true,
+    }, `${model.id}: estado imediatamente após Testar previsão`);
+
+    const observeBtn = wb.locator("[data-prediction-observe]");
+    assert.equal(await observeBtn.innerText(), "Ver no diagrama");
+    const box = await observeBtn.boundingBox();
+    assert.ok(box.height >= 44, `${model.id}: alvo >= 44 px`);
+
+    if (useKeyboard) await observeBtn.press("Enter");
+    else await observeBtn.click();
+
+    const afterObserve = await wb.evaluate((node, kbd) => {
+      const svg = node.querySelector(".aws-anim-svg-scroll");
+      const sr = svg.getBoundingClientRect();
+      const style = getComputedStyle(svg);
+      return {
+        focused: document.activeElement === svg,
+        fullyVisible: sr.top >= 0 && sr.bottom <= innerHeight,
+        fitsWidth: document.documentElement.scrollWidth <= innerWidth,
+        outlineOk: !kbd || (style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2),
+      };
+    }, useKeyboard);
+    assert.deepEqual(afterObserve, {
+      focused: true,
+      fullyVisible: true,
+      fitsWidth: true,
+      outlineOk: true,
+    }, `${model.id}: Ver no diagrama via ${useKeyboard ? "teclado" : "mouse"}`);
+  }
+});
+
+test("P2-199-1 (#186 V1.1): toque a 390/320 px @ 200%, movimento reduzido e sincronização dinâmica com Ver equivalente estático", async (t) => {
+  const mobile390 = await openCustomPage(t, { width: 390, height: 844, colorScheme: "dark", fontScale: 2, hasTouch: true });
+  const wbNat = await openDemo(mobile390, nat);
+  await wbNat.locator('[data-anim-prediction] input[type="radio"]').first().tap();
+  await wbNat.locator("[data-prediction-test]").tap();
+  await wbNat.locator("[data-prediction-result]").waitFor();
+  const btn390 = wbNat.locator("[data-prediction-observe]");
+  assert.ok((await btn390.boundingBox()).height >= 44);
+  await btn390.tap();
+  assert.deepEqual(await wbNat.evaluate((node) => {
+    const svg = node.querySelector(".aws-anim-svg-scroll");
+    const sr = svg.getBoundingClientRect();
+    return {
+      focused: document.activeElement === svg,
+      fullyVisible: sr.top >= 0 && sr.bottom <= innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  }), { focused: true, fullyVisible: true, scrollWidth: 390 });
+
+  const mobile320 = await openCustomPage(t, {
+    width: 320, height: 800, colorScheme: "dark", reducedMotion: "reduce", fontScale: 2, hasTouch: true,
+  });
+  const wbAlb = await openDemo(mobile320, alb);
+  assert.ok(await wbAlb.locator('[data-anim-cmd="toggle-play"]').isDisabled());
+  await wbAlb.locator('[data-anim-prediction] input[type="radio"]').first().tap();
+  await wbAlb.locator("[data-prediction-test]").tap();
+  await wbAlb.locator("[data-prediction-result]").waitFor();
+  assert.equal(await wbAlb.evaluate(() => document.activeElement?.tagName), "H4");
+
+  const observeBtn = wbAlb.locator("[data-prediction-observe]");
+  assert.equal(await observeBtn.innerText(), "Ver no diagrama");
+  await observeBtn.tap();
+  assert.equal(await wbAlb.evaluate((node) => {
+    const svg = node.querySelector(".aws-anim-svg-scroll");
+    const sr = svg.getBoundingClientRect();
+    return document.activeElement === svg && sr.top >= 0 && sr.bottom <= innerHeight;
+  }), true);
+
+  await wbAlb.locator('[data-anim-cmd="toggle-static"]').tap();
+  assert.equal(await observeBtn.innerText(), "Ver equivalente estático");
+  await observeBtn.tap();
+  assert.deepEqual(await wbAlb.evaluate((node) => {
+    const heading = node.querySelector(".aws-anim-static-title");
+    const r = heading?.getBoundingClientRect();
+    return {
+      isHeading: heading?.tagName === "H4",
+      focused: !!heading && document.activeElement === heading,
+      inViewport: !!r && r.top >= 0 && r.bottom <= innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  }), { isHeading: true, focused: true, inViewport: true, scrollWidth: 320 });
+
+  // Na variação E se...? em modo estático, o rótulo e o foco no equivalente estático são preservados.
+  await wbAlb.locator("[data-prediction-vary]").tap();
+  await wbAlb.locator('[data-anim-prediction] input[type="radio"]').first().tap();
+  await wbAlb.locator("[data-prediction-test]").tap();
+  assert.equal(await observeBtn.innerText(), "Ver equivalente estático");
+  await observeBtn.tap();
+  assert.equal(await wbAlb.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-static-title")), true);
+
+  await wbAlb.locator('[data-anim-cmd="toggle-static"]').tap();
+  assert.equal(await observeBtn.innerText(), "Ver no diagrama");
+});
+
+test("P2-199-1 / P2 Orca (#186): Ver equivalente estático foca título nomeado em h4 com descrição intacta e preservação no re-render", async (t) => {
+  // Desktop Claro: reproduz o cenário exato do NAT Gateway e valida todas as 5 experiências em modo estático.
+  const desktop = await openCustomPage(t, { width: 1440, height: 900, colorScheme: "light" });
+  for (const [model] of cases) {
+    const wb = await openDemo(desktop, model);
+    await wb.locator('[data-anim-cmd="toggle-static"]').press("Enter");
+    await wb.locator('[data-anim-prediction] input[type="radio"]').first().check();
+    await wb.locator("[data-prediction-test]").press("Enter");
+    await wb.locator("[data-prediction-result]").waitFor();
+    await desktop.keyboard.press("Tab");
+    assert.equal(await desktop.evaluate(() => document.activeElement?.textContent?.trim()), "Ver equivalente estático");
+    await desktop.keyboard.press("Enter");
+
+    const titleLoc = wb.locator(".aws-anim-static-title");
+    await titleLoc.waitFor();
+    const ariaText = await titleLoc.ariaSnapshot();
+    assert.match(ariaText, /heading "Equivalente estático acessível" \[level=4\]/, `${model.id}: título estático precisa ser heading nível 4`);
+    // Sem região envolvente duplicando o mesmo nome.
+    assert.equal(await wb.locator('[data-anim-static-equivalent][role="region"]').count(), 0);
+
+    const state = await wb.evaluate((node, summaryText) => {
+      const staticView = node.querySelector("[data-anim-static-equivalent]");
+      const heading = staticView?.querySelector(".aws-anim-static-title");
+      const intro = staticView?.querySelector(".aws-anim-static-intro");
+      const hr = heading?.getBoundingClientRect();
+      const style = heading ? getComputedStyle(heading) : null;
+      const hit = hr ? document.elementFromPoint(hr.left + 4, hr.top + 4) : null;
+      return {
+        tag: document.activeElement?.tagName,
+        focused: !!heading && document.activeElement === heading,
+        visible: !!hr && hr.top >= 0 && hr.bottom <= innerHeight,
+        notCovered: !!hit && !!heading && (heading === hit || heading.contains(hit)),
+        outlineOk: !!style && style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2,
+        nextIsIntro: heading?.nextElementSibling === intro,
+        introStartsWithSummary: intro?.textContent?.trim().startsWith(summaryText),
+        introRepeatsHeading: intro?.textContent?.includes("Equivalente estático acessível"),
+        fitsWidth: document.documentElement.scrollWidth <= innerWidth,
+      };
+    }, model.staticAlternative.summary);
+
+    assert.deepEqual(state, {
+      tag: "H4",
+      focused: true,
+      visible: true,
+      notCovered: true,
+      outlineOk: true,
+      nextIsIntro: true,
+      introStartsWithSummary: true,
+      introRepeatsHeading: false,
+      fitsWidth: true,
+    }, `${model.id}: destino estático semanticamente nomeado e ordem de leitura preservada`);
+  }
+
+  // Preservação de foco no re-render (alteração de preferência de movimento) e navegação NAT a 320 px @ 200% Escuro.
+  const mobileNat = await openCustomPage(t, {
+    width: 320, height: 800, colorScheme: "dark", reducedMotion: "reduce", fontScale: 2, hasTouch: true,
+  });
+  const wbNat = await openDemo(mobileNat, nat);
+  await wbNat.locator('[data-anim-cmd="toggle-static"]').tap();
+  await wbNat.locator('[data-anim-prediction] input[type="radio"]').first().tap();
+  await wbNat.locator("[data-prediction-test]").tap();
+  await mobileNat.keyboard.press("Tab");
+  await mobileNat.keyboard.press("Enter");
+
+  const mobileState = await wbNat.evaluate((node) => {
+    const heading = node.querySelector(".aws-anim-static-title");
+    const r = heading?.getBoundingClientRect();
+    const bottomNav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-height")) || 0;
+    const hit = r ? document.elementFromPoint(r.left + 4, r.top + 4) : null;
+    const broken = [];
+    if (heading) {
+      const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let tn = walker.nextNode(); tn; tn = walker.nextNode()) {
+        for (const m of tn.data.matchAll(/[^\s]+/g)) {
+          const range = document.createRange();
+          range.setStart(tn, m.index);
+          range.setEnd(tn, m.index + m[0].length);
+          const tops = new Set([...range.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+          if (tops.size > 1 && !m[0].includes("-")) broken.push(m[0]);
+        }
+      }
+    }
+    return {
+      focused: !!heading && document.activeElement === heading,
+      visibleAboveBar: !!r && r.top >= 0 && r.bottom <= innerHeight - bottomNav,
+      notCovered: !!hit && !!heading && (heading === hit || heading.contains(hit)),
+      brokenHeadingWords: broken.length,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+  assert.deepEqual(mobileState, {
+    focused: true,
+    visibleAboveBar: true,
+    notCovered: true,
+    brokenHeadingWords: 0,
+    scrollWidth: 320,
+  });
+
+  // Novo render com foco no título estático (ex.: mudança de preferência de movimento) não perde o foco.
+  await mobileNat.emulateMedia({ reducedMotion: "no-preference" });
+  assert.equal(
+    await wbNat.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-static-title")),
+    true,
+    "foco em .aws-anim-static-title deve sobreviver a re-renderização",
+  );
+  // Modo interativo ("Ver no diagrama") continua intacto após retorno ao diagrama.
+  await wbNat.locator('[data-anim-cmd="toggle-static"]').tap();
+  assert.equal(await wbNat.locator("[data-prediction-observe]").innerText(), "Ver no diagrama");
+  await wbNat.locator("[data-prediction-observe]").press("Enter");
+  assert.equal(await wbNat.evaluate((node) => document.activeElement === node.querySelector(".aws-anim-svg-scroll")), true);
+});

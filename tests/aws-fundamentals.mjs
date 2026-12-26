@@ -214,6 +214,9 @@ const { freshPractice, startPractice } = await import("../frontend/practice.js")
 const { fundamentalsPage, checkDecision } = fundamentalsModule;
 const messagingId = "integracao-e-eventos";
 const messaging = decisionScenarios[messagingId];
+const cryptoId = "criptografia";
+const crypto = decisionScenarios[cryptoId];
+const hintedIds = [messagingId, cryptoId];
 const noFilters = { query: "", domain: "" };
 const practiceHtml = (page) => page.slice(page.indexOf('aria-labelledby="aws-library-foundation-practice"'),
   page.indexOf('aria-labelledby="aws-library-foundation-how"'));
@@ -224,6 +227,14 @@ const scenarioHtml = (page, id) => {
 // A segunda pista fica dentro da primeira; só a primeira leva a guarda dos desafios.
 const hintsMarkup = ([first, second], hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>` +
   `<summary>Pista 1 de 2</summary><p>${e(first)}</p><details class="aws-library-deepen"><summary>Pista 2 de 2</summary><p>${e(second)}</p></details></details>`;
+// #309 (opção B da OWNER_DECISION de 21/12/2026): numa prática guiada, a guarda cobre também o caso resolvido e, em cada
+// cenário, o bloco do botão de verificação com a região de anúncio e o bloco do retorno. São 1 + 3 marcas por cenário.
+const exampleMarkup = (hidden = false) => `<details class="aws-library-deepen" data-challenge-hints${hidden ? " hidden" : ""}>\n    <summary>Ver um caso resolvido</summary>`;
+const guardCount = (practice) => 1 + 3 * practice.items.length;
+const guardedCheck = (topicId, item, hidden = false) => `<div data-challenge-hints${hidden ? " hidden" : ""}><button type="button" class="button secondary" ` +
+  `data-aws-decision-check="${topicId}/${item.id}">Verificar resposta</button>\n      ` +
+  `<p class="sr-only" data-aws-decision-announce aria-live="polite" aria-atomic="true"></p></div>\n      <div data-challenge-hints${hidden ? " hidden" : ""}>` +
+  `<div class="aws-decision-feedback" id="aws-decision-${topicId}-${item.id}-feedback" role="status" aria-live="off"></div></div>`;
 
 test("NIV1 · #293 reutiliza a topologia das duas zonas sem expor o RDS à internet", async () => {
   const { ec2 } = await import("../frontend/data/aws-library/diagrams/ec2.js");
@@ -335,7 +346,7 @@ test("#237: a página abre o caso resolvido só por ação, aninha as pistas e n
   const order = ["aws-library-foundation-visual", "aws-library-foundation-practice", "aws-library-foundation-how"].map((id) => page.indexOf(`id="${id}"`));
   assert.ok(order.every((index, position) => index > 0 && (!position || index > order[position - 1])), String(order));
   // Caso resolvido: fechado, antes dos cenários, com a fonte oficial.
-  const example = practice.indexOf('<details class="aws-library-deepen">\n    <summary>Ver um caso resolvido</summary>');
+  const example = practice.indexOf(exampleMarkup());
   assert.ok(example > 0 && example < practice.indexOf('<ol class="aws-decisions">'));
   assert.doesNotMatch(practice, /<details[^>]*\sopen/);
   assert.ok(practice.includes(e(messaging.example.reference.url)));
@@ -345,7 +356,7 @@ test("#237: a página abre o caso resolvido só por ação, aninha as pistas e n
   assert.ok(practice.indexOf("<ol><li><p><strong>") > example);
   // Cenários: rádios em branco, rótulos em português, pistas depois das opções e antes do botão.
   assert.equal((page.match(/data-aws-decision-check=/g) ?? []).length, 2);
-  assert.equal((page.match(/data-challenge-hints/g) ?? []).length, 2);
+  assert.equal((page.match(/data-challenge-hints/g) ?? []).length, guardCount(messaging));
   for (const item of messaging.items) {
     const scenario = scenarioHtml(page, item.id);
     assert.equal((scenario.match(/type="radio"/g) ?? []).length, 3, item.id);
@@ -354,7 +365,7 @@ test("#237: a página abre o caso resolvido só por ação, aninha as pistas e n
     const hints = scenario.indexOf(hintsMarkup(item.hints));
     assert.ok(hints > scenario.indexOf("</fieldset>") && hints < scenario.indexOf("data-aws-decision-check="), item.id);
     assert.ok(scenario.includes(`data-aws-decision-check="${messagingId}/${item.id}"`), item.id);
-    assert.ok(scenario.includes(`id="aws-decision-${messagingId}-${item.id}-feedback" role="status" aria-live="off"></div>`), item.id);
+    assert.ok(scenario.includes(guardedCheck(messagingId, item)), item.id);
     // Nada do retorno no HTML inicial, nem a fonte do retorno, cujo título indicaria a resposta.
     for (const text of [item.explanation, ...Object.values(item.others), item.reference.label, item.reference.url])
       assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);
@@ -431,11 +442,11 @@ test("#237: verificar mostra o retorno com a fonte oficial, e trocar a opção o
   assert.equal(storage.listeners.length, 1);
 });
 
-test("#237: só as pistas de mensagens dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
+test("#237/#309: só as práticas guiadas de mensagens e de criptografia dependem do valor da guarda; os outros fundamentos renderizam igual com verdadeiro ou falso", () => {
   for (const { id } of fundamentals) {
     const page = fundamentalsPage(certification, id, noFilters);
     const library = (value) => awsLibraryPage({ certification, foundation: id, study: fundamentalsModule, challengeHintsVisible: value });
-    if (id === messagingId) continue;
+    if (hintedIds.includes(id)) continue;
     assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, true), page, id);
     assert.equal(fundamentalsPage(certification, id, noFilters, undefined, undefined, false), page, id);
     assert.equal(library(false), library(true), id);
@@ -443,22 +454,117 @@ test("#237: só as pistas de mensagens dependem do valor da guarda; os outros fu
   }
   for (const page of ["", "fundamento-inexistente"].map((id) => fundamentalsPage(certification, id, noFilters, undefined, undefined, false)))
     assert.doesNotMatch(page, /data-challenge-hints/);
-  // Mensagens: com o valor falso, as duas pistas saem ocultas já na renderização; o restante da página é o mesmo.
+  // Mensagens: com o valor falso, as pistas, o caso resolvido, a verificação e o retorno saem ocultos já na renderização;
+  // o restante da página (situações e opções) é o mesmo.
   const visible = fundamentalsPage(certification, messagingId, noFilters);
   const hidden = fundamentalsPage(certification, messagingId, noFilters, undefined, undefined, false);
   assert.equal(fundamentalsPage(certification, messagingId, noFilters, undefined, undefined, true), visible);
-  assert.equal((hidden.match(/data-challenge-hints hidden>/g) ?? []).length, 2);
+  assert.equal((hidden.match(/data-challenge-hints hidden>/g) ?? []).length, guardCount(messaging));
   assert.equal((visible.match(/data-challenge-hints hidden/g) ?? []).length, 0);
   assert.equal(hidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), visible);
-  for (const item of messaging.items) assert.ok(scenarioHtml(hidden, item.id).includes(hintsMarkup(item.hints, true)), item.id);
+  assert.ok(practiceHtml(hidden).includes(exampleMarkup(true)));
+  for (const item of messaging.items) {
+    assert.ok(scenarioHtml(hidden, item.id).includes(hintsMarkup(item.hints, true)), item.id);
+    assert.ok(scenarioHtml(hidden, item.id).includes(guardedCheck(messagingId, item, true)), item.id);
+    // As opções continuam à vista: o aluno lê o cenário, mas não verifica durante o exame.
+    assert.equal((scenarioHtml(hidden, item.id).match(/type="radio"/g) ?? []).length, 3, item.id);
+  }
   // A Biblioteca repassa o valor, e as pistas ficam dentro de .aws-library-page, onde refreshChallengeLinks as procura.
   for (const value of [true, false]) {
     const library = awsLibraryPage({ certification, foundation: messagingId, study: fundamentalsModule, challengeHintsVisible: value });
     assert.ok(library.startsWith('<div class="aws-library-page">'));
-    assert.equal((library.match(/data-challenge-hints hidden>/g) ?? []).length, value ? 0 : 2);
-    assert.equal((library.match(/data-challenge-hints/g) ?? []).length, 2);
+    assert.equal((library.match(/data-challenge-hints hidden>/g) ?? []).length, value ? 0 : guardCount(messaging));
+    assert.equal((library.match(/data-challenge-hints/g) ?? []).length, guardCount(messaging));
   }
   assert.ok(awsLibraryPage({ certification, foundation: messagingId, study: fundamentalsModule }).includes("data-challenge-hints>"));
+  // Criptografia (segunda fatia da O8): caso resolvido e, nos seis cenários, pistas, verificação e retorno, ocultos com o
+  // valor falso, e o restante da página igual.
+  const cryptoVisible = fundamentalsPage(certification, cryptoId, noFilters);
+  const cryptoHidden = fundamentalsPage(certification, cryptoId, noFilters, undefined, undefined, false);
+  assert.equal((cryptoHidden.match(/data-challenge-hints hidden>/g) ?? []).length, guardCount(crypto));
+  for (const item of crypto.items) assert.ok(scenarioHtml(cryptoHidden, item.id).includes(guardedCheck(cryptoId, item, true)), item.id);
+  assert.equal((cryptoVisible.match(/data-challenge-hints hidden/g) ?? []).length, 0);
+  assert.equal(cryptoHidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), cryptoVisible);
+});
+
+test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e duas pistas por cenário, sem nomear opção nem serviço", async () => {
+  const { labels, items, example } = crypto;
+  // A prática anterior fica igual: mesmos cenários, opções, respostas e retornos; o título continua "Pratique a escolha".
+  assert.equal(crypto.title, "Pratique a escolha");
+  assert.deepEqual(items.map(({ id, answer }) => [id, answer]), [
+    ["sem-exigencia-de-chave", "sse-s3"], ["auditar-uso-da-chave", "sse-kms"], ["ilegivel-para-a-aws", "client-side"],
+    ["trafego-sem-tls", "tls"], ["norma-de-camadas", "dsse-kms"], ["chave-fora-da-aws", "sse-c"],
+  ]);
+  // Situações, opções (e a ordem delas), respostas e retornos iguais aos da main cfd2f31c: só as pistas são novas.
+  const { createHash } = await import("node:crypto");
+  assert.equal(createHash("sha256").update(JSON.stringify(items.map(({ hints, ...rest }) => rest))).digest("hex"),
+    "365781fc3734550d3cd946895c0c5d411861e6cb965dbb4322c891040d02df68");
+  const names = /SSE|KMS|DSSE|TLS|HTTPS|S3|CloudTrail|Secrets Manager|Certificate Manager|ACM|CloudHSM|lado do cliente|Client-Side/;
+  for (const { id, hints } of items) {
+    assert.equal(hints.length, 2, id);
+    for (const hint of hints) {
+      assert.ok(hint.trim().length > 20, `${id}: ${hint}`);
+      assert.doesNotMatch(hint, names, `${id}: ${hint}`);
+      for (const label of Object.values(labels)) assert.ok(!hint.includes(label), `${id}: ${hint}`);
+    }
+    // A pista 1 é pergunta sobre a condição; a 2 enuncia o princípio.
+    assert.match(hints[0], /\?$/, id);
+    assert.doesNotMatch(hints[1], /\?$/, id);
+  }
+  // Parecer da Codex OP 5 (#237/7904133968): a pista não repete a propriedade que define a resposta (criptografia padrão
+  // de todo objeto novo, sem custo) nem atribui ao serviço de chaves o registro das chamadas, que é do CloudTrail.
+  const hintOf = (id) => items.find((item) => item.id === id).hints[1];
+  assert.doesNotMatch(hintOf("sem-exigencia-de-chave"), /padrão|todo objeto|já aplica|sem custo/);
+  assert.match(hintOf("sem-exigencia-de-chave"), /^Compare o que cada opção exige de configuração e custo/);
+  assert.doesNotMatch(hintOf("auditar-uso-da-chave"), /serviço de chaves que regist|chaves registr/);
+  assert.match(hintOf("auditar-uso-da-chave"), /política para definir quem a usa\. A auditoria precisa do registro das chamadas\.$/);
+  // Caso resolvido: decide por um serviço que não é opção da prática, então não antecipa nenhum cenário.
+  assert.equal(example.summary, "Ver um caso resolvido");
+  assert.deepEqual(example.steps.map(([title]) => title), ["Leia a condição", "Elimine a opção plausível", "Compare o que sobra", "Decida"]);
+  assert.ok(example.steps.at(-1)[1].startsWith("AWS Secrets Manager."));
+  assert.ok(Object.values(labels).every((label) => !example.steps.at(-1)[1].startsWith(label)));
+  assert.match(example.situation, /senha do banco de dados.*30 dias sem editar nem reimplantar/);
+  assert.match(example.steps[1][1], /KMS.*gerencia chaves.*não guarda a senha/);
+  assert.match(example.steps[2][1], /SSE-KMS.*continuaria manual/);
+  assert.match(example.steps[3][1], /chave do KMS.*rotação automática/);
+  assert.equal(example.reference.url, "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html");
+});
+
+test("#237 (O8, fatia 2): a página de criptografia abre o caso resolvido só por ação e não mostra a resposta antes da verificação", () => {
+  const page = fundamentalsPage(certification, cryptoId, noFilters);
+  const practice = practiceHtml(page);
+  const example = practice.indexOf(exampleMarkup());
+  assert.ok(example > 0 && example < practice.indexOf('<ol class="aws-decisions">'));
+  assert.doesNotMatch(practice, /<details[^>]*\sopen/);
+  assert.ok(practice.includes(e(crypto.example.reference.url)));
+  assert.equal((page.match(/data-challenge-hints/g) ?? []).length, guardCount(crypto));
+  for (const item of crypto.items) {
+    const scenario = scenarioHtml(page, item.id);
+    assert.doesNotMatch(scenario, /checked/, item.id);
+    const hints = scenario.indexOf(hintsMarkup(item.hints));
+    assert.ok(hints > scenario.indexOf("</fieldset>") && hints < scenario.indexOf("data-aws-decision-check="), item.id);
+    for (const text of [item.explanation, ...Object.values(item.others)]) assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);
+  }
+  assert.doesNotMatch(page, /A resposta é|Correto\.|Ainda não\./);
+});
+
+test("#309: com a verificação oculta pela guarda, o botão não responde; as práticas sem caso resolvido nem pistas não mudam", () => {
+  // A guarda oculta o bloco do botão; uma ativação programática não grava retorno nem registra a troca de opção.
+  for (const [topicId, chosen] of [[messagingId, "queue"], [cryptoId, "sse-s3"]]) {
+    const ref = `${topicId}/${decisionScenarios[topicId].items[0].id}`;
+    const blocked = decisionStub(chosen);
+    checkDecision({ dataset: { awsDecisionCheck: ref }, parentElement: { hidden: true }, closest: () => blocked.container });
+    assert.deepEqual([blocked.feedback.innerHTML, blocked.feedback.dataset, blocked.listeners], ["", {}, []], topicId);
+    const open = decisionStub(chosen);
+    checkDecision({ dataset: { awsDecisionCheck: ref }, parentElement: { hidden: false }, closest: () => open.container });
+    assert.ok(open.feedback.dataset.result, topicId);
+  }
+  // S3, 7 Rs e Well-Architected: botão e retorno direto no cenário, sem bloco da guarda, como antes.
+  for (const topicId of [storageId, "estrategias-de-migracao", "well-architected"]) {
+    const page = fundamentalsPage(certification, topicId, noFilters, undefined, undefined, false);
+    assert.doesNotMatch(page, /<div data-challenge-hints/, topicId);
+    assert.match(page, /<\/fieldset>\n {6}<button type="button" class="button secondary" data-aws-decision-check=/, topicId);
+  }
 });
 
 // app.js não roda em Node: o teste executa o trecho publicado (a expressão da renderização e challengeGuidanceVisible)
@@ -495,7 +601,7 @@ test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na pr
     const visible = renderGuard(foundation, guidance(account));
     assert.equal(visible, expected, name);
     const page = awsLibraryPage({ ...foundation, study: fundamentalsModule, challengeHintsVisible: visible });
-    assert.equal((page.match(/data-challenge-hints hidden>/g) ?? []).length, expected ? 0 : 2, name);
+    assert.equal((page.match(/data-challenge-hints hidden>/g) ?? []).length, expected ? 0 : guardCount(messaging), name);
   }
   // As rotas de desafio seguem a mesma guarda; o catálogo de fundamentos e as fichas de serviço não usam o valor.
   const blocked = () => false;
@@ -506,4 +612,18 @@ test("#237: com exame ativo ou histórico em carga, as pistas saem ocultas na pr
   const refresh = appSource.match(/^function refreshChallengeLinks\([\s\S]*?\n\}$/m)[0];
   assert.match(refresh, /document\.querySelectorAll\("\.aws-library-page \[data-challenge-hints\]"\)/);
   assert.match(refresh, /hide\(hints, challengeGuidanceVisible\(route\.certification\)\)/);
+  // #309: o foco recolhido numa prática guiada vai para a opção marcada do cenário (ou a primeira), à vista.
+  assert.match(refresh, /node\.closest\("\.aws-decision"\) \|\| node\.nextElementSibling\?\.closest\("\.aws-decisions"\)/);
+  assert.match(refresh, /const target = validate \|\| choice \|\| \$\("\.aws-library-page h1"\);/);
+  assert.match(refresh, /if \(validate \|\| choice\) target\.scrollIntoView\(\{ block: "center", inline: "nearest" \}\);/);
+});
+
+// #274 (entregas 1 e 5): a seção estática dos tipos de política não muda rota, ID, mapeamento nem data do fundamento.
+test("#274: identidades-e-permissoes mantém ID, rota, referências oficiais e data, e ganha a figura dos tipos de política", () => {
+  const topic = getFundamental("identidades-e-permissoes");
+  assert.equal(topic.id, "identidades-e-permissoes");
+  assert.equal(resolveAwsLibraryRoute("clf-c02/fundamentos/identidades-e-permissoes").foundation, "identidades-e-permissoes");
+  assert.ok(topic.references.length && topic.references.every(({ url }) => new URL(url).hostname === "docs.aws.amazon.com"));
+  assert.equal(topic.visual.type, "table");
+  assert.ok(topic.tasks.includes("2.3"));
 });

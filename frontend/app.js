@@ -5,6 +5,7 @@ import {
   acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
+import { resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -1898,9 +1899,19 @@ function refreshLibraryModule(entry) {
     // #103: o corpo da ficha, montado e hidratado oculto, aparece com o diagrama já no lugar (ou sem ele, se falhou).
     const pending = page?.querySelector("[data-aws-diagram-pending]");
     if (pending) {
+      // #304: com o corpo oculto, o Tab passa pela ficha e chega ao rodapé; o corpo que aparece acima empurraria o
+      // controle focado para fora da janela. Só acompanhe um controle que estava inteiro à vista antes, acima da barra
+      // inferior fixa: quem rolou a ficha durante a carga fica onde está. O título e o <main> recebem foco por código
+      // (tabindex="-1") e não contam, nem um foco fora da área principal ou dentro do corpo.
+      const active = document.activeElement, bar = $(".sidebar nav"), { top, bottom } = active?.getBoundingClientRect() ?? {};
+      const limit = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight;
+      const keepControl = top >= 0 && bottom <= limit && active.tabIndex >= 0 && active.closest(".main") && !active.closest(".aws-library-editorial");
       pending.remove();
       page.querySelector(".aws-library-editorial")?.removeAttribute("hidden");
       revealLibraryFragment();
+      // Se o fragmento do endereço levou o foco ao destino dele, o controle anterior não conta mais.
+      // "nearest" desconta a barra inferior fixa pelo scroll-padding e não muda o foco.
+      if (keepControl && document.activeElement === active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     return;
   }
@@ -1968,15 +1979,31 @@ function challengeGuidanceVisible(certification) {
 function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(location.search))) {
   if (!state.me) return;
   const hide = (nodes, visible) => {
-    for (const node of nodes) {
-      const restoreFocus = !visible && node.contains(document.activeElement);
-      node.hidden = !visible;
-      if (!restoreFocus) continue;
+    // #309: o caso e as pistas acima da opção podem deslocá-la nos dois sentidos.
+    // Só acompanhe uma opção que estava à vista e só depois de ajustar todos os blocos.
+    const active = document.activeElement;
+    const blocks = [...nodes];
+    const hidden = !visible;
+    const node = hidden && blocks.find((block) => block.contains(active));
+    const inView = () => {
+      const { top, bottom } = active.getBoundingClientRect();
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+      return top >= 0 && bottom <= innerHeight - padding;
+    };
+    const keepOption = active?.matches(".aws-decisions input[type=radio]") &&
+      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
+    for (const block of blocks) block.hidden = hidden;
+    if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
+    if (node) {
       const validate = node.matches("[data-challenge-hints]")
         && node.closest(".aws-challenge-workspace")?.querySelector('[data-challenge-action="validate"]');
-      const target = validate || $(".aws-library-page h1");
+      // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
+      const scenario = node.matches("[data-challenge-hints]")
+        && (node.closest(".aws-decision") || node.nextElementSibling?.closest(".aws-decisions"));
+      const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
+      const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });
-      if (validate) validate.scrollIntoView({ block: "center", inline: "nearest" });
+      if (validate || choice) target.scrollIntoView({ block: "center", inline: "nearest" });
     }
   };
   const links = document.querySelectorAll(".aws-library-page [data-aws-challenge-suggestion]");
@@ -2053,8 +2080,11 @@ function visitAwsLibrary(path, { push = false } = {}) {
   if (push && previous !== path) {
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
-    const flashOrigin = path.startsWith(`${awsLibraryHome}/flashcards/relacionados/`) &&
-      (source.service || source.foundation || source.comparison) ? previous : null;
+    const { certification, flashcards } = resolveAwsLibraryRoute(path);
+    const owner = state.me.userId;
+    const flashOrigin = source.comparison && source.participants && owner && (demo || sessionSubject() === owner) &&
+      certification?.id === source.certification?.id &&
+      flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
   }
   state.view = "aws-library";
