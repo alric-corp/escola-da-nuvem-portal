@@ -688,12 +688,13 @@ test("#328: a prova na chave protegida continua na guarda quando o vínculo volt
   const email = `${sub}@example.test`;
   const bindingKey = `avanca.practice-owner.v1.${encodeURIComponent(email)}`;
   const protectedKey = `avanca.practice-sub.v1.${encodeURIComponent(sub)}.${exam.id}`;
+  const legacyKey = practiceKey(email, exam.id);
   const protectedModel = freshPractice(exam.id);
-  assert.ok(startPractice(protectedModel, { mode: "exam" }, Date.now()));
+  assert.ok(startPractice(protectedModel, { mode: "exam", timeLimitMinutes: null }, Date.now()));
   const legacyModel = freshPractice(exam.id);
   assert.ok(startPractice(legacyModel, { mode: "study" }, Date.now()));
   const { page } = await openContext(t, { sub, records: {
-    [protectedKey]: protectedModel, [practiceKey(email, exam.id)]: legacyModel,
+    [protectedKey]: protectedModel, [legacyKey]: legacyModel,
   } });
   const service = `${origin}${prefix}?biblioteca=clf-c02/ec2`;
   const quick = `${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`;
@@ -706,14 +707,23 @@ test("#328: a prova na chave protegida continua na guarda quando o vínculo volt
   assert.equal(await invitation.isVisible(), false);
 
   await page.goto(quick);
-  await page.locator('[data-practice-quick-wait="unavailable"]').waitFor();
-  assert.equal(await page.locator('[data-practice-entry="resume"]').count(), 0,
-    "a rota não oferece retomar a tentativa de estudo que está na chave por e-mail");
+  const resume = page.getByRole("link", { name: "Continuar simulado", exact: true });
+  await resume.waitFor();
+  assert.equal(await resume.getAttribute("data-practice-result"), protectedModel.current.id);
   assert.equal(await page.locator('#practice-quick-settings, [data-practice-action="launch-mode"]').count(), 0);
 
-  assert.ok(finishPractice(protectedModel, Date.now()));
-  await page.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key: protectedKey, model: protectedModel });
-  await page.reload();
+  await resume.click();
+  await heading(page, /Questão 1 de/).waitFor();
+  await page.locator('[data-practice-action="request-finish"]').click();
+  await page.locator('[data-practice-action="finish"]').click();
+  const saved = await page.evaluate(({ protectedKey, legacyKey }) => ({
+    protectedModel: JSON.parse(localStorage.getItem(protectedKey)),
+    legacyModel: JSON.parse(localStorage.getItem(legacyKey)),
+  }), { protectedKey, legacyKey });
+  assert.equal(saved.protectedModel.current.id, protectedModel.current.id);
+  assert.ok(saved.protectedModel.current.completedAt);
+  assert.deepEqual(saved.legacyModel, legacyModel);
+  await page.goto(quick);
   await page.getByRole("button", { name: "Iniciar treino", exact: true }).waitFor();
 });
 

@@ -24,6 +24,9 @@ const bindingKey = (me) => `avanca.practice-owner.v1.${encodeURIComponent(email(
 const accountNow = (attempt) => attempt?.syncVersion ? accountSync()?.now() ?? Date.now() : Date.now();
 const syncPrefix = (examId, me = state.me) => ownedPracticePrefix(me?.userId || "", examId);
 const protectedKey = (sub, suffix) => `avanca.practice-sub.v1.${encodeURIComponent(sub)}.${suffix}`;
+const protectedOwners = new WeakMap();
+// A gravação de outro banco não confirma o rascunho deste modelo.
+const unsavedModels = new WeakSet();
 
 function usesLegacyKey(me, onUnreadable) {
   if (!email(me)) return false;
@@ -39,43 +42,58 @@ function localKey(ui, examId) {
   return null;
 }
 
+function markProtected(model) {
+  if (model && state.me?.userId) protectedOwners.set(model, state.me.userId);
+  return model;
+}
+
+function modelKey(ui, model) {
+  const subject = protectedOwners.get(model);
+  if (subject) return subject === state.me?.userId ? protectedKey(subject, model.bank) : null;
+  return ui.legacyKey === usesLegacyKey(state.me) ? localKey(ui, model.bank) : null;
+}
+
 function ensure() {
   if (!allowed()) return null;
   const sync = accountSync();
   const previous = state.practice;
   const legacyKey = !sync && usesLegacyKey(state.me);
   if (previous?.owner !== owner() || previous.sync !== sync || previous.legacyKey !== legacyKey) {
+    const bindingChanged = previous?.owner === owner() && !sync && !previous.sync && previous.legacyKey !== legacyKey;
+    const protectedDrafts = new Map(bindingChanged ? [...(previous.protectedDrafts || [])].filter(([, model]) =>
+      unsavedModels.has(model) && protectedOwners.get(model) === state.me?.userId) : []);
     state.practice = { owner: owner(), sync, legacyKey, examId: "", model: null, models: new Map(),
-      selected: new Map(), localModels: new Map(), route: resolvePracticeRoute(), screen: "catalog",
+      selected: new Map(), localModels: new Map(), protectedDrafts, route: resolvePracticeRoute(), screen: "catalog",
       reviewId: "", filter: "wrong", confirm: "", storageError: false, setup: null, showHint: false };
-    if (previous?.owner === owner() && previous.sync === sync && previous.legacyKey !== legacyKey)
-      return navigate(previous.route.path);
+    if (bindingChanged) return navigate(previous.route.path);
   }
   return state.practice;
 }
-
-// A gravação de outro banco não confirma o rascunho deste modelo.
-const unsavedModels = new WeakSet();
 
 function save(model = state.practice?.model) {
   const ui = state.practice;
   if (!model || !allowed() || ui?.owner !== owner() || demo || ui.sync) return;
   unsavedModels.add(model);
-  if (ui.legacyKey !== usesLegacyKey(state.me)) return;
-  const key = localKey(ui, model.bank);
+  const subject = protectedOwners.get(model);
+  const key = modelKey(ui, model);
   if (!key) {
     ui.storageError = true;
-    return;
+    return false;
   }
+  if (subject) ui.protectedDrafts.set(model.bank, model);
+  let stored = false;
   try {
     localStorage.setItem(key, JSON.stringify(model));
+    stored = true;
     unsavedModels.delete(model);
+    if (ui.protectedDrafts.get(model.bank) === model) ui.protectedDrafts.delete(model.bank);
     if (ui.model === model) {
-      const selection = ui.legacyKey ? practiceSelectionKey(email()) : protectedKey(owner(), "selected");
+      const selection = subject ? protectedKey(subject, "selected") : practiceSelectionKey(email());
       localStorage.setItem(selection, model.bank);
     }
     ui.storageError = false;
   } catch { ui.storageError = true; }
+  return stored;
 }
 
 function localAttempts(ui, examId, onUnreadable) {
@@ -221,35 +239,58 @@ function readSavedModel(key, examId, onUnreadable) {
 }
 
 function hasCompletedAttempt(model, id) {
-  return Boolean(model && ((model.current?.id === id && model.current.completedAt) ||
+  return Boolean(id && model && ((model.current?.id === id && model.current.completedAt) ||
     model.history.some((attempt) => attempt.id === id)));
 }
 
-function readModel(examId, ui, onUnreadable) {
-  const legacyKey = usesLegacyKey(state.me, onUnreadable);
-  const inMemory = ui?.models.get(examId);
-  const cached = ui?.legacyKey === legacyKey ? inMemory : null;
-  if (demo) return cached ?? freshPractice(examId);
-
-  const stored = readSavedModel(localKey({ legacyKey }, examId), examId, onUnreadable);
+function preferredLocalModel(examId, stored, cached) {
   const now = Date.now();
   const preferMemory = unsavedModels.has(cached) && !hasCompletedAttempt(stored, cached.current?.id) &&
-    (!isActiveChallengeExam(stored?.current, now) || isActiveChallengeExam(cached.current, now));
-  const model = preferMemory ? cached : stored ?? cached ?? freshPractice(examId);
-  if (!onUnreadable) return model;
+    (!isActiveChallengeExam(stored?.current, now) || stored.current.id === cached.current?.id ||
+      isActiveChallengeExam(cached.current, now));
+  return preferMemory ? cached : stored ?? cached ?? freshPractice(examId);
+}
 
-  // A guarda também vê a chave protegida da conta se o vínculo voltou a apontar para o legado.
-  // A leitura comum continua usando a fonte canônica para retomar e salvar.
-  const protectedModel = legacyKey && state.me?.userId
-    ? readSavedModel(protectedKey(state.me.userId, examId), examId, onUnreadable) : null;
-  const pending = unsavedModels.has(inMemory) ? inMemory.current : null;
-  const active = new Map();
-  for (const attempt of [model.current, stored?.current, protectedModel?.current, pending]) {
-    if (attempt && !attempt.completedAt && !active.has(attempt.id) &&
-        !hasCompletedAttempt(stored, attempt.id) && !hasCompletedAttempt(protectedModel, attempt.id))
-      active.set(attempt.id, attempt);
+function readProtectedModel(examId, ui, onUnreadable) {
+  const subject = state.me.userId;
+  const stored = markProtected(readSavedModel(protectedKey(subject, examId), examId, onUnreadable));
+  const displayed = ui?.model?.bank === examId ? ui.model : null;
+  const cached = [ui?.protectedDrafts?.get(examId), displayed, ui?.models.get(examId)]
+    .find((model) => protectedOwners.get(model) === subject);
+  return { stored, model: markProtected(preferredLocalModel(examId, stored, cached)) };
+}
+
+function readLocalBank(examId, ui, { onUnreadable, includeProtected = Boolean(onUnreadable),
+  onAlternateUnreadable = onUnreadable } = {}) {
+  const legacyKey = usesLegacyKey(state.me, onUnreadable);
+  const cached = ui?.legacyKey === legacyKey ? ui?.models.get(examId) : null;
+  if (demo) return { model: cached ?? freshPractice(examId) };
+
+  let model, stored;
+  if (!legacyKey && state.me?.userId) ({ model, stored } = readProtectedModel(examId, ui, onUnreadable));
+  else {
+    stored = readSavedModel(localKey({ legacyKey }, examId), examId, onUnreadable);
+    model = preferredLocalModel(examId, stored, cached);
   }
-  return { ...model, activeAttempts: [...active.values()] };
+  if (!includeProtected) return { model };
+
+  const alternate = legacyKey && state.me?.userId ? readProtectedModel(examId, ui, onAlternateUnreadable) : null;
+  const sources = [model, alternate?.model, stored, alternate?.stored];
+  const active = new Map();
+  for (const source of sources) {
+    const attempt = source?.current;
+    if (attempt && !attempt.completedAt && !active.has(attempt.id) &&
+        !sources.some((candidate) => hasCompletedAttempt(candidate, attempt.id))) active.set(attempt.id, source);
+  }
+  const resumable = [...active.values()].filter((source) => source === model || source === alternate?.model);
+  return { model, alternate: alternate?.model, active, resumable };
+}
+
+function readModel(examId, ui, onUnreadable) {
+  const { model, active, resumable } = readLocalBank(examId, ui, { onUnreadable });
+  if (!active) return model;
+  return { ...model, activeAttempts: [...active.values()].map((source) => source.current),
+    resumableIds: new Set(resumable.map(({ current }) => current.id)) };
 }
 
 function requestAttemptTransition(ui, attempt, action) {
@@ -296,8 +337,8 @@ function expireModel(ui, model) {
     model.history = [before, ...model.history.filter(({ id }) => id !== before.id)];
   } else {
     // Outra aba pode ter avançado desde que esta abriu a página do simulado.
-    if (ui.legacyKey !== usesLegacyKey(state.me)) return false;
-    const key = localKey(ui, model.bank);
+    const key = modelKey(ui, model);
+    if (!key && !demo) return false;
     if (!demo && !ui.storageError && !unsavedModels.has(model) && key) {
       try {
         const serialized = localStorage.getItem(key);
@@ -326,12 +367,37 @@ function modelFor(ui, examId, refresh = false) {
     try { ui.models.set(examId, ui.sync ? readSyncedModel(ui, examId) : readModel(examId, ui)); }
     catch {
       ui.storageError = true;
-      if (!ui.models.has(examId)) ui.models.set(examId, freshPractice(examId));
+      if (!ui.models.has(examId)) {
+        const fallback = freshPractice(examId);
+        ui.models.set(examId, !ui.sync && !ui.legacyKey ? markProtected(fallback) : fallback);
+      }
     }
   }
   const model = ui.models.get(examId);
   expireModel(ui, model);
   return model;
+}
+
+function localBankForScreen(ui, id) {
+  const { model, alternate, resumable } = readLocalBank(ui.examId, ui, {
+    onUnreadable: () => { ui.storageError = true; }, onAlternateUnreadable: () => {},
+  });
+  ui.models.set(ui.examId, model);
+  if (id) return resumable?.find(({ current }) => current.id === id);
+  const source = resumable?.find(({ current }) => isActiveChallengeExam(current, accountNow(current)));
+  // Quando uma fonte já concluiu o mesmo ID, a cópia ativa não pode voltar à tela de prova.
+  return source ?? (hasCompletedAttempt(alternate, model.current?.id) ? alternate : model);
+}
+
+function bankForScreen(ui) {
+  if (ui.sync || demo || !ui.legacyKey || !state.me?.userId) return modelFor(ui, ui.examId, true);
+  const chosen = localBankForScreen(ui);
+  if (expireModel(ui, chosen) && protectedOwners.has(chosen)) return localBankForScreen(ui);
+  return chosen;
+}
+
+function canonicalBankAfterProtected(ui) {
+  return ui.legacyKey && protectedOwners.has(ui.model) ? bankForScreen(ui) : ui.model;
 }
 
 function examOf({ command, optimistic }, sync) {
@@ -410,7 +476,7 @@ export function navigate(path) {
   Object.assign(ui, { route, screen: route.screen, examId: route.exam?.id || "", model: null,
     reviewId: "", filter: "wrong", confirm: "", setup: null, showHint: false, waitingId: "", syncMessage: "",
     modeSettings: { domain: route.quickDomainId || "all", difficulty: "intermediate", limit: 10, bank: "", mode: "study", reviewLimits: new Map() } });
-  if (route.exam) ui.model = modelFor(ui, route.exam.id, true);
+  if (route.exam) ui.model = bankForScreen(ui);
   else if (route.screen === "level") for (const exam of route.exams) modelFor(ui, exam.id);
   attemptsForScreen(ui);
   return ui;
@@ -536,8 +602,8 @@ export function modeModel() {
     if (confirmLocal) {
       const guidance = practiceGuidance(route.certification.id, ui.sync, snapshot);
       const exam = guidance === "exam" && history.active.find((attempt) => isActiveChallengeExam(attempt, accountNow(attempt)));
-      // Uma prova só visível na chave protegida bloqueia o treino, mas não muda a fonte da retomada.
-      const activeExam = exam && (ui.sync || snapshot.models.get(exam.examId)?.current?.id === exam.id) ? exam : null;
+      const activeExam = exam && (ui.sync || snapshot.models.get(exam.examId)?.resumableIds?.has(exam.id) ||
+        demo && snapshot.models.get(exam.examId)?.current?.id === exam.id) ? exam : null;
       ui.quickGuidance = guidance;
       ui.quickExam = exam;
       if (guidance !== "ready") return {
@@ -602,6 +668,7 @@ export function selectedModePlan(key) {
 export function startModePlan(plan) {
   const ui = ensure();
   if (!ui || ui.route.exam !== plan.exam) return;
+  ui.model = canonicalBankAfterProtected(ui);
   const active = ui.model.activeAttempts ?? (ui.model.current && !ui.model.current.completedAt ? [ui.model.current] : []);
   if (((!ui.sync || plan.requiresFreeBank) && active.length) || ui.waitingStart?.length) {
     ui.syncMessage = "Este banco já tem uma tentativa em andamento. Continue a tentativa pelo banco.";
@@ -708,7 +775,9 @@ export function tick() {
       !isActiveChallengeExam(ui.quickExam, accountNow(ui.quickExam))) refreshPracticeView(ui);
   const wasTaking = ui.screen === "attempt";
   let redraw = false;
-  for (const model of ui.models.values()) {
+  const models = new Set(ui.models.values());
+  if (ui.model) models.add(ui.model);
+  for (const model of models) {
     if (expireModel(ui, model) && (model === ui.model ||
         (ui.screen === "level" && ui.route.exams.some(({ id }) => id === model.bank)))) redraw = true;
   }
@@ -799,6 +868,15 @@ function resumeAttempt(ui, id) {
       return true;
     }
     attempt = id ? choices.find((item) => item.id === id) : choices[0] || attempt;
+  } else {
+    const requestedId = id || (protectedOwners.has(ui.model) && !attempt?.completedAt ? attempt?.id : "");
+    if (requestedId && !demo && state.me?.userId) {
+      const source = localBankForScreen(ui, requestedId);
+      if (!source) return false;
+      ui.model = source;
+      expireModel(ui, source);
+      attempt = source.current;
+    }
   }
   if (!attempt || (id && attempt.id !== id)) return false;
   if (ui.sync) ui.selected.set(ui.examId, attempt.id);
@@ -830,7 +908,21 @@ function finishAttempt(ui, attempt, action) {
       saveLocalAttempt(ui, attempt, "discard");
       ui.selected.delete(ui.examId);
       ui.model = modelFor(ui, ui.examId, true);
-    } else ui.model.current = null;
+    } else {
+      const model = ui.model;
+      const pending = unsavedModels.has(model);
+      model.current = null;
+      if (!save(model) && protectedOwners.has(model)) {
+        // A prova continua aberta até a chave de origem confirmar o descarte.
+        model.current = attempt;
+        if (!pending) {
+          unsavedModels.delete(model);
+          if (ui.protectedDrafts.get(model.bank) === model) ui.protectedDrafts.delete(model.bank);
+        }
+        return false;
+      }
+      ui.model = canonicalBankAfterProtected(ui);
+    }
     ui.screen = "exam";
   } else {
     if (ui.sync) {
@@ -869,6 +961,7 @@ export function action(name, value = "") {
   if (name === "sync-local-attempt" && attempt?.localOnly && editable(ui, attempt))
     return void syncLocalAttempt(ui, attempt);
   if (name === "home") {
+    ui.model = canonicalBankAfterProtected(ui);
     Object.assign(ui, { screen: "exam", confirm: "", showHint: false, waitingId: "" });
     moveFocus = true;
   } else if (name === "resume") {
@@ -878,20 +971,32 @@ export function action(name, value = "") {
     ui.waitingId = value;
     ui.screen = "waiting";
     moveFocus = true;
-  } else if (name === "setup" && (!attempt || attempt.completedAt || ui.sync)) {
+  } else if (name === "setup") {
+    const bank = canonicalBankAfterProtected(ui);
+    if (!ui.sync && bank.current && !bank.current.completedAt) return;
+    ui.model = bank;
     ui.setup = freshSetup(ui.examId); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
   } else if (["start", "start-local"].includes(name) && ui.screen === "setup") {
     moveFocus = startAttempt(ui, name === "start-local");
   } else if (name === "open-result") {
-    const result = ui.model.history.find(({ id }) => id === value);
+    let source = ui.model;
+    if (!ui.sync && !demo && state.me?.userId && !source.history.some(({ id }) => id === value)) {
+      const { model, alternate } = readLocalBank(ui.examId, ui, { onUnreadable: () => {} });
+      source = [model, alternate].find((candidate) => candidate?.history.some(({ id }) => id === value)) ?? source;
+      if (source === model) ui.models.set(ui.examId, model);
+    }
+    const result = source.history.find(({ id }) => id === value);
     if (!result) return;
+    ui.model = source;
     ui.reviewId = result.id; ui.screen = "result"; ui.filter = "wrong"; moveFocus = true;
   } else if (name === "filter") ui.filter = value === "all" ? "all" : "wrong";
   else if (name === "retry-wrong") {
     const result = ui.model.history.find(({ id }) => id === ui.reviewId);
     if (!result) return;
     const wrong = practiceResult(result).wrongIds;
-    if (!wrong.length || (attempt && !attempt.completedAt)) return;
+    const bank = canonicalBankAfterProtected(ui);
+    if (!wrong.length || bank.current && !bank.current.completedAt) return;
+    ui.model = bank;
     ui.setup = freshSetup(ui.examId, wrong); ui.screen = "setup"; ui.confirm = ""; moveFocus = true;
   } else if (name === "request-discard") {
     if (value && !resumeAttempt(ui, value)) return;
@@ -923,8 +1028,8 @@ export function action(name, value = "") {
     if (name === "jump" || name === "flag") saveProgress(ui, attempt, previous);
   } else if (attempt?.completedAt && ui.screen === "result") moveFocus = true;
   else return;
-  // Retomar ou consultar um resultado troca apenas a tela.
-  if (name !== "resume" && name !== "open-result" && name !== "jump" && name !== "flag") save();
+  // Descartar, navegar e salvar progresso já tratam a fonte correspondente.
+  if (!["home", "discard", "resume", "open-result", "jump", "flag"].includes(name)) save();
   render();
   return moveFocus || name === "cancel" ? "question" : ui.confirm ? "confirm" : "";
 }

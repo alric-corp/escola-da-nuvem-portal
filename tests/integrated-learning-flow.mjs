@@ -9,7 +9,7 @@ import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practi
 import { importPracticeData } from "../frontend/practice-sync.js";
 globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
-const { action, modeModel, navigate, practiceGuidance, studyPracticeModels } = await import("../frontend/handlers/practice.js");
+const { action, modeModel, navigate, practiceGuidance, setting, studyPracticeModels } = await import("../frontend/handlers/practice.js");
 import {
   challengeForReference, challengePath, challengesForReference,
 } from "../frontend/aws-challenges-navigation.js";
@@ -376,7 +376,7 @@ test("#328: gravar outro banco não remove da guarda o exame que ainda está só
   assert.equal(practiceGuidance("clf-c02"), "ready", "concluir a prova libera o estudo");
 });
 
-test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada na chave protegida", (t) => {
+test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada na chave protegida", async (t) => {
   const previous = { me: state.me, practice: state.practice, view: state.view };
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   t.after(() => {
@@ -392,45 +392,124 @@ test("#328: recuperar o vínculo conserva a guarda de uma prova que foi gravada 
   const legacyKey = practiceKey(me.email, exam.id);
   const stored = new Map([[bindingKey, me.userId]]);
   let bindingUnavailable = true;
+  let protectedWriteUnavailable = false;
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
     getItem(key) {
       if (bindingUnavailable && key === bindingKey) throw new DOMException("Vínculo indisponível", "SecurityError");
       return stored.get(key) ?? null;
     },
-    setItem: (key, value) => stored.set(key, value),
+    setItem(key, value) {
+      if (protectedWriteUnavailable && key === protectedKey) throw new DOMException("Gravação indisponível", "QuotaExceededError");
+      stored.set(key, value);
+    },
   } });
-  Object.assign(state, { me, practice: null, view: "practice" });
-  const opened = navigate(practiceExamPath(exam));
-  assert.equal(action("setup"), "question");
-  assert.equal(action("start"), "question");
-  const protectedAttempt = JSON.parse(stored.get(protectedKey)).current;
-  assert.equal(protectedAttempt.id, opened.model.current.id);
-  assert.equal(stored.has(legacyKey), false);
-  assert.notEqual(practiceGuidance("clf-c02"), "ready");
 
-  bindingUnavailable = false;
-  assert.equal(practiceGuidance("clf-c02"), "exam", "vínculo legível não apaga o exame protegido da conta");
-  state.me = { userId: "vinculo-recuperado-b", email: me.email };
-  assert.equal(practiceGuidance("clf-c02"), "ready", "outro sub com o mesmo e-mail não herda a prova protegida");
-  state.me = me;
+  await t.test("prova persistida sem prazo retoma e termina o mesmo ID", () => {
+    Object.assign(state, { me, practice: null, view: "practice" });
+    const opened = navigate(practiceExamPath(exam));
+    assert.equal(action("setup"), "question");
+    setting("extended", true);
+    setting("time", "none");
+    assert.equal(action("start"), "question");
+    const protectedAttempt = JSON.parse(stored.get(protectedKey)).current;
+    assert.equal(protectedAttempt.id, opened.model.current.id);
+    assert.equal(protectedAttempt.deadline, null);
+    assert.equal(stored.has(legacyKey), false);
+    assert.notEqual(practiceGuidance("clf-c02"), "ready");
 
-  const alternate = freshPractice(exam.id);
-  assert.ok(startPractice(alternate, { mode: "study" }, Date.now()));
-  stored.set(legacyKey, JSON.stringify(alternate));
-  navigate("clf-c02/treino-rapido/dominio/3");
-  const { quickGuard } = modeModel();
-  assert.ok(quickGuard, "a rota direta mantém a guarda fechada");
-  if (quickGuard.activeExam) assert.equal(quickGuard.activeExam.id, protectedAttempt.id, "a ação nunca retoma o outro ID");
-  assert.ok(finishPractice(alternate, Date.now()));
-  stored.set(legacyKey, JSON.stringify(alternate));
-  assert.equal(practiceGuidance("clf-c02"), "exam", "encerrar outro ID não encerra a prova protegida");
+    bindingUnavailable = false;
+    assert.equal(practiceGuidance("clf-c02"), "exam", "vínculo legível não apaga o exame protegido da conta");
+    state.me = { userId: "vinculo-recuperado-b", email: me.email };
+    assert.equal(practiceGuidance("clf-c02"), "ready", "outro sub com o mesmo e-mail não herda a prova protegida");
+    state.me = me;
 
-  const completed = freshPractice(exam.id);
-  completed.current = protectedAttempt;
-  assert.ok(finishPractice(completed, Date.now()));
-  stored.set(legacyKey, JSON.stringify(completed));
-  assert.equal(practiceGuidance("clf-c02"), "ready", "o mesmo ID concluído na fonte legível libera a Jornada");
-  assert.equal(JSON.parse(stored.get(protectedKey)).current.completedAt, null, "a consulta não regrava a fonte protegida");
+    const alternate = freshPractice(exam.id);
+    assert.ok(startPractice(alternate, { mode: "study" }, Date.now()));
+    stored.set(legacyKey, JSON.stringify(alternate));
+    state.practice = null;
+    navigate("clf-c02/treino-rapido/dominio/3");
+    const { quickGuard } = modeModel();
+    assert.ok(quickGuard, "a rota direta mantém a guarda fechada");
+    assert.equal(quickGuard.activeExam?.id, protectedAttempt.id, "a rota oferece retomar a prova protegida no mesmo banco");
+    const unrelated = structuredClone(alternate);
+    assert.ok(finishPractice(unrelated, Date.now()));
+    stored.set(legacyKey, JSON.stringify(unrelated));
+    assert.equal(practiceGuidance("clf-c02"), "exam", "encerrar outro ID não encerra a prova protegida");
+    const legacyBytes = JSON.stringify(alternate);
+    stored.set(legacyKey, legacyBytes);
+
+    const recovered = navigate(practiceExamPath(exam));
+    assert.equal(recovered.model.current.id, protectedAttempt.id);
+    assert.equal(action("resume", "id-de-outra-conta"), undefined, "a ação dirigida exige um ID acessível na conta atual");
+    assert.equal(action("resume", protectedAttempt.id), "question");
+    action("request-finish");
+    action("finish");
+    const terminal = JSON.parse(stored.get(protectedKey)).current;
+    assert.equal(terminal.id, protectedAttempt.id);
+    assert.ok(terminal.completedAt);
+    assert.equal(stored.get(legacyKey), legacyBytes, "encerrar a prova não regrava a tentativa de estudo na chave por e-mail");
+    assert.equal(practiceGuidance("clf-c02"), "ready");
+  });
+
+  await t.test("prova sem gravação sobrevive à recuperação do vínculo e à mudança de banco", () => {
+    stored.clear();
+    stored.set(bindingKey, me.userId);
+    state.practice = null;
+    bindingUnavailable = true;
+    protectedWriteUnavailable = true;
+    const pending = navigate(practiceExamPath(exam));
+    assert.equal(action("setup"), "question");
+    assert.equal(action("start"), "question");
+    const pendingId = pending.model.current.id;
+    assert.equal(stored.has(protectedKey), false);
+    bindingUnavailable = false;
+    navigate(practiceExamPath(practiceExams[1]));
+    assert.equal(practiceGuidance("clf-c02"), "exam", "mudar de banco após recuperar o vínculo mantém a prova não gravada");
+    assert.equal(navigate(practiceExamPath(exam)).model.current.id, pendingId);
+    assert.equal(action("resume", pendingId), "question");
+    protectedWriteUnavailable = false;
+    action("request-finish");
+    action("finish");
+    const savedPending = JSON.parse(stored.get(protectedKey)).current;
+    assert.equal(savedPending.id, pendingId);
+    assert.ok(savedPending.completedAt);
+    assert.equal(stored.has(legacyKey), false, "o rascunho protegido não migra de chave ao encerrar");
+    assert.equal(practiceGuidance("clf-c02"), "ready");
+  });
+
+  await t.test("o descarte confirmado só limpa a prova protegida na chave de origem", () => {
+    stored.clear();
+    stored.set(bindingKey, me.userId);
+    state.practice = null;
+    bindingUnavailable = true;
+    const original = navigate(practiceExamPath(exam));
+    assert.equal(action("setup"), "question");
+    assert.equal(action("start"), "question");
+    const id = original.model.current.id;
+    const raw = stored.get(protectedKey);
+    bindingUnavailable = false;
+    const study = freshPractice(exam.id);
+    assert.ok(startPractice(study, { mode: "study" }, Date.now()));
+    const legacy = JSON.stringify(study);
+    stored.set(legacyKey, legacy);
+
+    const recovered = navigate(practiceExamPath(exam));
+    assert.equal(action("resume", id), "question");
+    protectedWriteUnavailable = true;
+    action("request-discard");
+    action("discard");
+    assert.equal(recovered.model.current.id, id);
+    assert.equal(recovered.storageError, true);
+    assert.equal(stored.get(protectedKey), raw);
+    assert.equal(practiceGuidance("clf-c02"), "exam");
+
+    protectedWriteUnavailable = false;
+    action("request-discard");
+    action("discard");
+    assert.equal(JSON.parse(stored.get(protectedKey)).current, null);
+    assert.equal(stored.get(legacyKey), legacy);
+    assert.equal(practiceGuidance("clf-c02"), "ready");
+  });
 });
 
 test("#328: uma prova iniciada no navegador usa o relógio local com sincronização ligada", (t) => {
