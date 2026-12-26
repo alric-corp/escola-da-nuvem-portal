@@ -97,6 +97,41 @@ test("#105 corretivo: durante simulado em modo exame, a seção mostra a leitura
   assert.doesNotMatch(render({ status: "ready", topics, totals: totals({ answered: 3, errors: 2 }) }, { reviewAvailable: true }), /voltam quando/);
 });
 
+test("#120 exibe a união de cartões e os subtotais confirmados sem mudar a ordem ou o destino dos temas", () => {
+  const analytics = { status: "ready", topics: [topic("f:a", 3, 2), topic("s:b", 3, 2)] };
+  const flashcardRecommendations = {
+    agendaStatus: "ready",
+    total: { cards: 3, newCards: 1, due: 1 },
+    topics: new Map([
+      ["f:a", { cards: 2, newCards: 1, due: 1 }],
+      ["s:b", { cards: 2, newCards: 0, due: 1 }],
+    ]),
+  };
+  const html = render(analytics, { flashcardRecommendations });
+  assert.ok(html.indexOf('data-study-attention-topic="f:a"') < html.indexOf('data-study-attention-topic="s:b"'));
+  assert.match(text(html), /3 Flashcards distintos nos temas priorizados\. 1 novo · 1 revisão disponível/);
+  assert.match(html, /id="study-journey-attention-cards-f:a"[^>]*data-aws-library-path="clf-c02\/flashcards\/relacionados\/f:a"/);
+  assert.match(html, /data-study-attention-flashcard-counts>0 novos · 1 revisão disponível/);
+  for (const protection of [{ examActive: true }, { flashcardLinks: false }]) {
+    const guarded = render(analytics, { flashcardCount: () => 5, flashcardRecommendations, ...protection });
+    assert.doesNotMatch(guarded, /data-study-attention-flashcards|\/flashcards\/relacionados\//);
+  }
+});
+
+test("#120 informa quando a agenda está desconhecida e preserva o atalho que já existia", () => {
+  const analytics = { status: "ready", topics: [topic("f:a", 3, 2)] };
+  for (const [agendaStatus, message] of [["loading", /Carregando a agenda/], ["unavailable", /agenda dos cartões está indisponível/]]) {
+    const total = { cards: 2, newCards: null, due: null };
+    const html = render(analytics, { flashcardRecommendations: { agendaStatus, total, topics: new Map([["f:a", total]]) } });
+    assert.match(text(html), message);
+    assert.match(text(html), /Flashcards \(2\)/);
+    assert.doesNotMatch(html, /data-study-attention-flashcard-counts|0 novos|0 revisões/);
+  }
+  const fallback = render(analytics, { flashcardCount: () => 2 });
+  assert.match(fallback, /Flashcards \(2\)/);
+  assert.doesNotMatch(fallback, /data-study-attention-flashcards/);
+});
+
 test("#105 corretivo: a evolução observada fala só dos temas e conta os erros sem tema que ficaram de fora", () => {
   const improved = topic("f:melhora", 5, 2, { status: "improvement-observed", rank: null });
   const message = (values) => text(render({ status: "improvement-observed", topics: [improved], totals: totals(values) })

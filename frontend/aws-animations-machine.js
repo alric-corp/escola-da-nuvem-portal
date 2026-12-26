@@ -85,7 +85,7 @@ export function createAnimationMachine(rawModel, options = {}) {
     const announcement = state.validationError
       ? `Configuração impedida: ${state.validationError}`
       : state.outcome?.announcement ||
-        `Etapa ${state.stepIndex + 1} de ${seq.steps.length}: ${step.title}. ${visual.headline || step.happening}`;
+        `Etapa ${state.stepIndex + 1} de ${seq.steps.length}: ${visual.stepTitleOverride || step.title}. ${visual.headline || step.happening}`;
 
     return {
       model,

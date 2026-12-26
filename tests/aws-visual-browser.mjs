@@ -707,3 +707,46 @@ test("#96 anúncio: região montada antes da ação, uma mensagem por verificaç
     }
   }
 });
+
+// #274 (entregas 1 e 5): seção estática "Tipos de política e onde se associam". Sem laboratório nem estado.
+const policyRoute = "clf-c02/fundamentos/identidades-e-permissoes";
+const policyViews = [{ width: 1440, height: 900 }, { width: 390, height: 844, hasTouch: true },
+  { width: 320, height: 844, colorScheme: "dark", zoom: 2 }, { width: 320, height: 844, colorScheme: "light", zoom: 2 }];
+
+test("#274: tipos de política em blocos que levam aos cartões pelo teclado, de 1440 a 320 px com texto a 200%", async (t) => {
+  for (const options of policyViews) {
+    const where = `${options.width} px, zoom ${options.zoom ?? 1}, ${options.colorScheme ?? "light"}`;
+    const page = await open(t, options);
+    await page.goto(libraryUrl(policyRoute));
+    const figure = page.locator(".aws-concept[data-concept='policyTypes']");
+    await figure.waitFor();
+    assert.equal(await figure.locator(".aws-policy-tile").count(), 5, where);
+    assert.equal(await figure.locator(".aws-policy-card").count(), 5, where);
+    assert.ok(await fits(page), `Sem rolagem horizontal: ${where}`);
+    assert.deepEqual(await splitWords(page, ".aws-concept[data-concept='policyTypes']"), [], where);
+    const boxes = await figure.locator(".aws-policy-tile").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ height, left, right }) => ({ height, inside: left >= 0 && right <= innerWidth })));
+    assert.ok(boxes.every(({ height, inside }) => height >= 44 && inside), `${where}: ${JSON.stringify(boxes)}`);
+    // Sem movimento: nenhum elemento da figura tem transição ou animação.
+    assert.ok(await figure.evaluate((root) => [...root.querySelectorAll("*")].every((node) => { const style = getComputedStyle(node); return style.animationName === "none" && parseFloat(style.transitionDuration) === 0; })), where);
+    const tile = figure.getByRole("link", { name: /^Política de confiança da role/ });
+    await tile.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest(".aws-policy-card")?.querySelector("h4")?.textContent.includes("Política de confiança da role"));
+    // A alternativa textual é o próprio texto: títulos, listas de definição e a tabela existente continuam na página.
+    assert.equal(await page.locator(".aws-library-detail-section table tbody tr").count(), 4, where);
+  }
+});
+
+test("#274: com movimento reduzido a figura continua igual, e o aprofundamento abre pelo teclado", async (t) => {
+  const page = await open(t, { width: 390, height: 844, hasTouch: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(libraryUrl(policyRoute));
+  const figure = page.locator(".aws-concept[data-concept='policyTypes']");
+  await figure.waitFor();
+  const summary = figure.locator("summary", { hasText: "Quando um Allow basta" });
+  assert.ok((await summary.boundingBox()).height >= 44);
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  assert.match(await figure.locator("details[open]").textContent(), /Na mesma conta, para a maioria dos recursos/);
+  assert.ok(await fits(page));
+});

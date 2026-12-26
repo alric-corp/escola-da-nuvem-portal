@@ -5,6 +5,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { comparisonCatalog, comparisonPath, comparisons, getComparison } from "../frontend/aws-comparisons/index.js";
+import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
 import { practiceExams } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 
@@ -685,4 +686,160 @@ test("S3 · a matriz com quatro participantes acompanha a largura disponível em
   assert.equal(await table(page).locator("tbody td:visible").count(), 32);
   assert.ok(await table(page).locator(".aws-library-table-mobile-label").first().isVisible());
   await s3Readable(page);
+});
+
+const transferGroup = getComparison("ferramentas-de-transferencia");
+const transferSelection = ["snow-family", "data-transfer-terminal"];
+const transferSource = comparisonPath(transferGroup, transferSelection);
+const transferCards = flashcardRoute("clf-c02", [`c:${transferGroup.id}`]);
+const flashcardHeading = (page) => page.getByRole("heading", { level: 1, name: "Flashcards AWS", exact: true });
+const returnToTransfer = (page) => page.getByRole("link", { name: `Voltar a ${transferGroup.title}`, exact: true });
+const linkedFlashcards = (page) => page.getByRole("link", { name: "Ver cartões relacionados", exact: true });
+const historyLength = (page) => page.evaluate(() => history.length);
+const focused = (node) => node.evaluate((element) => element === document.activeElement);
+
+test("#315 · clique e Enter voltam ao Comparador com a seleção, o endereço e o foco originais", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl(comparisonPath(transferGroup)));
+  await comparisonHeading(page, transferGroup).waitFor();
+  for (const id of [...transferSelection, ...transferGroup.initial])
+    await page.locator(`[data-aws-compare-participant="${id}"]`).click();
+  const original = page.url();
+  assert.equal(libraryPath(page), transferSource);
+  assert.deepEqual(await selected(page), transferSelection);
+  const start = await historyLength(page);
+  await linkedFlashcards(page).click();
+  await flashcardHeading(page).waitFor();
+  assert.equal(libraryPath(page), transferCards);
+  assert.equal(await historyLength(page), start + 1);
+  const related = page.url();
+
+  const checkReturn = async () => {
+    const heading = comparisonHeading(page, transferGroup);
+    await heading.waitFor();
+    assert.equal(page.url(), original);
+    assert.deepEqual(await selected(page), transferSelection);
+    assert.ok(await focused(heading));
+  };
+  await page.goBack();
+  await checkReturn();
+  await page.goForward();
+  await returnToTransfer(page).waitFor();
+  assert.equal(page.url(), related);
+  assert.equal(await historyLength(page), start + 1);
+
+  await returnToTransfer(page).press("Enter");
+  await checkReturn();
+  assert.equal(await historyLength(page), start + 2);
+  await linkedFlashcards(page).click();
+  await returnToTransfer(page).click();
+  await checkReturn();
+  assert.equal(await historyLength(page), start + 4);
+});
+
+test("#315 · origem inválida, entrada direta e troca de conta usam o destino canônico", async (t) => {
+  const page = await open(t);
+  const context = page.context();
+  const token = (id) => `fixture.${Buffer.from(JSON.stringify({ sub: id })).toString("base64url")}.fixture`;
+  const authorization = Object.fromEntries(["qa-315-a", "qa-315-b"].map((id) => [`Bearer ${token(id)}`, id]));
+  await context.route(origin + prefix + "config.json", (route) => route.fulfill({ json: { apiUrl: origin + "/api" } }));
+  await context.route(origin + "/api/**", async (route) => {
+    const id = authorization[route.request().headers().authorization];
+    if (!id) return route.fulfill({ status: 401, json: {} });
+    if (route.request().url().endsWith("/me"))
+      return route.fulfill({ json: { userId: id, email: id + "@example.test", roles: ["student"] } });
+    if (route.request().url().endsWith("/cohorts")) return route.fulfill({ json: { cohorts: [] } });
+    return route.fulfill({ status: 404, json: {} });
+  });
+  const setAccount = (page, id) => page.evaluate((accessToken) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3600000 }));
+  }, token(id));
+  const authenticatedUrl = (path) => origin + prefix + "?" + new URLSearchParams({ biblioteca: path });
+  const confirmation = (id) => page.waitForResponse((response) => response.url() === origin + "/api/me" &&
+    response.status() === 200 && response.request().headers().authorization === `Bearer ${token(id)}`);
+  const back = returnToTransfer(page);
+  const canonical = comparisonPath(transferGroup);
+  await page.addInitScript((accessToken) => {
+    if (!localStorage.getItem("avanca.session"))
+      localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 3600000 }));
+  }, token("qa-315-a"));
+  await page.goto(authenticatedUrl(transferCards));
+  await back.waitFor();
+  assert.equal(await back.getAttribute("data-aws-library-path"), canonical);
+  const invalidOrigins = [
+    canonical + "/stale",
+    canonical + "/" + [transferSelection[0], transferSelection[0]].join(","),
+    comparisonPath(compute, compute.initial),
+  ];
+  for (const source of invalidOrigins) {
+    await page.evaluate((path) => history.replaceState({ flashOrigin: { owner: "qa-315-a", path } }, "", location.href), source);
+    await page.reload();
+    await back.waitFor();
+    assert.equal(await back.getAttribute("data-aws-library-path"), canonical);
+  }
+
+  await page.goto(authenticatedUrl(transferSource));
+  await comparisonHeading(page, transferGroup).waitFor();
+  await linkedFlashcards(page).click();
+  await back.waitFor();
+  assert.equal(await back.getAttribute("data-aws-library-path"), transferSource);
+  const length = await historyLength(page);
+  const address = page.url();
+  const sibling = await context.newPage();
+  await sibling.goto(authenticatedUrl("clf-c02"));
+  const next = confirmation("qa-315-b");
+  await setAccount(sibling, "qa-315-b");
+  assert.equal((await (await next).json()).userId, "qa-315-b");
+  await page.locator(".sidebar .account strong").getByText("qa-315-b", { exact: true }).waitFor();
+  await back.waitFor();
+  assert.equal(await back.getAttribute("data-aws-library-path"), canonical);
+  assert.deepEqual(await page.evaluate(() => history.state.flashOrigin), { owner: "qa-315-a", path: transferSource });
+  assert.equal(page.url(), address);
+  assert.equal(await historyLength(page), length);
+  await back.click();
+  await comparisonHeading(page, transferGroup).waitFor();
+  assert.deepEqual(await selected(page), transferGroup.initial);
+
+  const returnToA = confirmation("qa-315-a");
+  await setAccount(sibling, "qa-315-a");
+  assert.equal((await (await returnToA).json()).userId, "qa-315-a");
+  await page.locator(".sidebar .account strong").getByText("qa-315-a", { exact: true }).waitFor();
+  await page.goto(authenticatedUrl(transferSource));
+  const related = linkedFlashcards(page);
+  await related.waitFor();
+  await related.evaluate((_link, path) => {
+    // Exercise the interval after storage has changed but before the portal handles that event.
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "avanca.session") return;
+      const currentLink = document.querySelector(`a[data-aws-library-path="${CSS.escape(path)}"]`);
+      currentLink?.click();
+      sessionStorage.setItem("qa-315-capture", JSON.stringify({
+        path: new URLSearchParams(location.search).get("biblioteca"), origin: history.state?.flashOrigin ?? null,
+      }));
+    }, { capture: true });
+  }, transferCards);
+  const afterRace = confirmation("qa-315-b");
+  await setAccount(sibling, "qa-315-b");
+  assert.equal((await (await afterRace).json()).userId, "qa-315-b");
+  await page.locator(".sidebar .account strong").getByText("qa-315-b", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-315-capture"))), { path: transferCards, origin: null });
+});
+
+test("#315 · a volta dos cartões para a ficha S3 e a volta do resumo preservam a navegação", async (t) => {
+  const page = await open(t);
+  await page.goto(libraryUrl("clf-c02/s3"));
+  const start = page.url();
+  await linkedFlashcards(page).click();
+  await flashcardHeading(page).waitFor();
+  const related = page.url();
+  const length = await historyLength(page);
+  await page.getByRole("button", { name: "Começar revisão", exact: true }).click();
+  await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  await flashcardHeading(page).waitFor();
+  assert.ok(await focused(flashcardHeading(page)));
+  assert.equal(page.url(), related);
+  assert.equal(await historyLength(page), length);
+  await page.getByRole("link", { name: /^Voltar a Amazon S3/ }).click();
+  assert.equal(page.url(), start);
 });

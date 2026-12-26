@@ -550,9 +550,13 @@ function attentionCoverage({ totals, history }) {
   return notes;
 }
 
-function attentionTopic(topic, certificationId, flashcardCount, links) {
+function attentionFlashcardCounts({ newCards, due }) {
+  return `${plural(newCards, "novo", "novos")} · ${plural(due, "revisão disponível", "revisões disponíveis")}`;
+}
+
+function attentionTopic(topic, certificationId, flashcardCount, links, recommendation) {
   const { open, improvement } = topic;
-  const cards = flashcardCount(topic.key);
+  const cards = links ? recommendation?.cards ?? flashcardCount(topic.key) : 0;
   // "Em aberto": erro ainda sem acerto posterior na mesma questão, conforme o contrato do motor.
   const openLine = `Em aberto: ${plural(open.questions, "questão", "questões")}${open.recurring ? `, em ${plural(open.attempts, "tentativa", "tentativas")}` : ""}.`;
   const evolution = [
@@ -572,6 +576,8 @@ function attentionTopic(topic, certificationId, flashcardCount, links) {
         `Flashcards (${cards})`, "text-link", `Flashcards de ${topic.title}, ${plural(cards, "cartão", "cartões")}`,
         attentionId("cards", topic.key)) : ""}
     </div>` : ""}
+    ${links && recommendation?.cards && recommendation.due !== null
+      ? `<p class="study-journey-note" data-study-attention-flashcard-counts>${e(attentionFlashcardCounts(recommendation))}</p>` : ""}
   </li>`;
 }
 
@@ -645,7 +651,8 @@ function confusionBlock(analytics, { contentEntry, recoveryPlan, examActive }) {
 // Durante um simulado em modo exame, a seção mostra a leitura sem links de estudo: Biblioteca e Flashcards do tema da
 // questão em andamento ajudariam a responder. Os links voltam quando o exame termina.
 export function attentionPanel(analytics, { certification, levels, filters, reviewAvailable, flashcardCount = () => 0, expanded = false,
-  improvedExpanded = false, methodExpanded = false, examActive = false, contentEntry = () => null, recoveryPlan }) {
+  improvedExpanded = false, methodExpanded = false, examActive = false, contentEntry = () => null, recoveryPlan, flashcardRecommendations,
+  flashcardLinks = true }) {
   const scope = attentionScope(analytics, filters, levels);
   const ranked = analytics.topics.filter(({ rank }) => rank !== null);
   const improved = analytics.topics.filter(({ status }) => status === "improvement-observed");
@@ -653,10 +660,20 @@ export function attentionPanel(analytics, { certification, levels, filters, revi
   const coverage = attentionCoverage(analytics);
   const pending = ["loading", "index-loading"].includes(analytics.status);
   const links = !examActive;
-  const topic = (item) => attentionTopic(item, certification.id, flashcardCount, links);
+  const topic = (item) => attentionTopic(item, certification.id, flashcardLinks ? flashcardCount : () => 0, links,
+    flashcardLinks ? flashcardRecommendations?.topics.get(item.key) : undefined);
   let body = "";
   if (analytics.status === "ready") {
-    body = `<ol class="study-journey-attention-list">${first.map(topic).join("")}</ol>
+    const { total, agendaStatus } = flashcardRecommendations ?? {};
+    const cards = links && flashcardLinks && total
+      ? `<p class="study-journey-note" data-study-attention-flashcards="${e(agendaStatus)}"${agendaStatus === "loading" ? ' role="status"' : ""}>
+        ${total.cards ? `${e(plural(total.cards, "Flashcard distinto", "Flashcards distintos"))} nos temas priorizados.
+          ${agendaStatus === "ready" ? e(attentionFlashcardCounts(total)) : agendaStatus === "loading"
+            ? "Carregando a agenda dos cartões…" : "A agenda dos cartões está indisponível agora."}`
+          : "Nenhum Flashcard relacionado aos temas priorizados."}
+      </p>`
+      : "";
+    body = `${cards}<ol class="study-journey-attention-list">${first.map(topic).join("")}</ol>
       ${rest.length ? `<details id="study-journey-attention-more" class="study-journey-disclosure"${expanded ? " open" : ""}>
         <summary id="study-journey-attention-more-toggle">Ver mais ${plural(rest.length, "tema", "temas")}</summary>
         <ol class="study-journey-attention-list" start="${attentionVisible + 1}">${rest.map(topic).join("")}</ol>
@@ -800,7 +817,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
   // QA-168-01: leitura do histórico de tentativas indisponível (offline ou erro), sem confirmação.
   attemptHistoryUnavailable = false } = {}) {
   const { certification, recommendations: basePlan, nextReading, flashcards, exams, history, library, levels, goals, goalProgress, evidence, readingLoaded,
-    analytics } = model;
+    analytics, flashcardRecommendations } = model;
   const title = `<p class="study-journey-certification">${e(certification.shortTitle || certification.title || certification.name)} · ${e(certification.code)}</p>
     <h1 tabindex="-1">Minha jornada de estudos</h1>`;
   if (adaptiveExam) return `<div class="study-journey">
@@ -834,7 +851,7 @@ export function studyJourneyPage(model, { filters = model.filters, status = "", 
     ${adaptive ? '<div data-adaptive-slot></div>' : ""}
     ${analytics ? attentionPanel(analytics, { certification, levels, filters, reviewAvailable: exams.reviewAvailable, flashcardCount,
       expanded: attentionExpanded, improvedExpanded: attentionImprovedExpanded, methodExpanded: attentionMethodExpanded, examActive,
-      contentEntry, recoveryPlan }) : ""}
+      contentEntry, recoveryPlan, flashcardRecommendations, flashcardLinks: attemptHistoryReady }) : ""}
     ${flashcardPanel(certification, flashcards)}
     <section class="study-journey-section" aria-labelledby="study-journey-progress-title">
       <h2 id="study-journey-progress-title">Progresso de estudos</h2>
