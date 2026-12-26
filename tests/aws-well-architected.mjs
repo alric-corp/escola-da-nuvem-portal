@@ -118,7 +118,7 @@ test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fo
   const { state } = await import("../frontend/state.js");
   const { setLearningSession } = await import("../frontend/learning-sync.js");
   const { canVerifyStudyDecision } = await import("../frontend/handlers/practice.js");
-  const { freshPractice, startPractice, practiceKey, ownedPracticePrefix } = await import("../frontend/practice.js");
+  const { freshPractice, finishPractice, startPractice, practiceKey, ownedPracticePrefix } = await import("../frontend/practice.js");
   const userId = "wa-synthetic";
   const local = new Map();
   let blocked = "";
@@ -176,9 +176,19 @@ test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fo
   assert.ok(ready());
   const localKey = ownedPracticePrefix(userId, bank) + model.current.id;
   local.set(localKey, JSON.stringify(model.current));
-  setLearningSession({ subject: userId, hasLoaded: () => true, records: () => [], pending: () => [],
-    now: () => model.current.deadline + 60000, stop() {} });
+  const sync = { subject: userId, hasLoaded: () => true, records: () => [], pending: () => [],
+    now: () => model.current.deadline + 60000, stop() {} };
+  setLearningSession(sync);
   assert.equal(ready(), false, "o relógio remoto adiantado não encerra a tentativa local");
+  state.practice = { owner: userId, sync, localModels: new Map([[localKey, model.current]]), selected: new Map() };
+  const terminal = structuredClone(model);
+  assert.ok(finishPractice(terminal));
+  local.set(localKey, JSON.stringify(terminal.current));
+  assert.ok(ready(), "o disco confirmou a conclusão da tentativa local da sessão sincronizada");
+  assert.equal(model.current.completedAt, null, "a guarda não altera o rascunho");
+  local.delete(localKey);
+  assert.equal(ready(), false, "uma tentativa apenas em memória continua protegida");
+  state.practice = null;
   local.clear();
   assert.ok(ready());
 });
@@ -267,6 +277,14 @@ test("#327 · a guarda acompanha o banco e a conta através de falhas locais", a
     assert.equal(ui.models.get(a.id).current.completedAt, null);
     assert.equal(ready(), false);
     deniedWrite = null;
+    const stored = structuredClone(ui.models.get(a.id));
+    assert.ok(finishPractice(stored));
+    stored.current = null;
+    local.set(keyA, JSON.stringify(stored));
+    assert.ok(ready(), "a conclusão do mesmo ID também vale quando já está apenas no histórico");
+    assert.equal(ui.models.get(a.id).current.completedAt, null);
+    local.delete(keyA);
+    assert.equal(ready(), false, "a guarda não apagou o rascunho");
     assert.ok(finishPractice(ui.models.get(a.id)));
     assert.ok(ready());
   });

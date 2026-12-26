@@ -96,6 +96,7 @@ function localAttempts(ui, examId, onReadError) {
   } catch { onReadError?.(); }
   for (const [key, draft] of ui?.localModels || []) {
     if (!key.startsWith(prefix)) continue;
+    if (onReadError && draft && attempts.get(draft.id)?.completedAt) continue;
     if (draft) attempts.set(draft.id, draft);
     else attempts.delete(key.slice(prefix.length));
   }
@@ -213,14 +214,20 @@ function readModel(examId, ui, onReadError) {
   if (demo || (cached && ui.storageError && !onReadError)) return cached || freshPractice(examId);
   const model = readSavedModel(localKey({ legacyKey }, examId), examId, onReadError);
   if (!onReadError) return model;
-  const activeAttempts = [model.current];
+  const sources = [model];
   // Se o vínculo falhou no início da prova, a chave protegida da própria conta
   // pode continuar ativa mesmo depois de o vínculo voltar a ser legível.
   if (legacyKey && state.me?.userId) {
-    const protectedModel = readSavedModel(protectedKey(state.me.userId, examId), examId, onReadError);
-    activeAttempts.push(protectedModel.current);
+    sources.push(readSavedModel(protectedKey(state.me.userId, examId), examId, onReadError));
   }
-  if (unsavedModels.has(inMemory)) activeAttempts.push(inMemory.current);
+  const activeAttempts = sources.map(({ current }) => current);
+  const pending = unsavedModels.has(inMemory) && inMemory.current;
+  // Outra aba pode ter concluído exatamente esta tentativa e até iniciado outra.
+  // A conclusão de um ID distinto nunca substitui o rascunho desta aba.
+  if (pending && !sources.some(({ current, history }) =>
+    (current?.id === pending.id && current.completedAt) || history.some(({ id }) => id === pending.id))) {
+    activeAttempts.push(pending);
+  }
   return { ...model, activeAttempts };
 }
 

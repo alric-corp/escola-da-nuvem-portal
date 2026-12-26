@@ -10,7 +10,7 @@ import {
 } from "../frontend/data/aws-library/visual/well-architected-v2.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
-import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -329,6 +329,62 @@ test("#327 · exame ativo protege a verificação e mantém a opção focada, in
   expectVerdict(await status.innerText(), false, id);
   assert.ok(normalize(await revised(card).innerText()).includes(normalize(options[wrong].feedback)));
   await other.close();
+});
+
+test("#327 · só a conclusão do mesmo exame em outra aba supera uma gravação que falhou", async (t) => {
+  const [a, b] = practiceExamsFor("clf-c02", "easy");
+  const key = practiceKey(learner.email, a.id);
+  const model = freshPractice(a.id);
+  assert.ok(startPractice(model, { mode: "exam", timeLimitMinutes: null }, Date.now() - 2000));
+  const { page, context, lab } = await open(t, { exam: { key, model } });
+  const visit = (params) => page.evaluate((query) => {
+    history.pushState({}, "", query);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, "?" + new URLSearchParams(params));
+  await visit({ simulados: practiceExamPath(a) });
+  await page.getByRole("button", { name: "Continuar simulado", exact: true }).click();
+  await page.evaluate((key) => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) {
+        window.writeDenied = true;
+        throw new DOMException("Espaço indisponível", "QuotaExceededError");
+      }
+      return write.call(this, name, value);
+    };
+  }, key);
+  const action = (name) => page.locator(`[data-practice-action="${name}"]`).click();
+  await action("flag");
+  assert.ok(await page.evaluate(() => window.writeDenied));
+  await visit({ simulados: practiceExamPath(b) });
+  for (const name of ["setup", "start", "request-finish", "finish"]) await action(name);
+  await page.getByRole("heading", { name: /Resultado do simulado/ }).waitFor();
+  await visit({ biblioteca: route });
+  await lab.waitFor();
+  await assertRemoteLabBlocked(page, "Ainda existe uma prova sem prazo.");
+  const other = await context.newPage();
+  await other.goto(origin + prefix + "?" + new URLSearchParams({ biblioteca: "clf-c02/sns" }));
+  await page.bringToFront();
+  const publish = async (terminal) => {
+    await page.evaluate((key) => {
+      window.finishedId = null;
+      window.addEventListener("storage", (event) => {
+        if (event.key === key) window.finishedId = JSON.parse(event.newValue).current.id;
+      }, { once: true });
+    }, key);
+    await other.evaluate(({ key, terminal }) => localStorage.setItem(key, JSON.stringify(terminal)), { key, terminal });
+    await page.waitForFunction((id) => window.finishedId === id, terminal.current.id);
+  };
+  const unrelated = freshPractice(a.id);
+  assert.ok(startPractice(unrelated, { mode: "exam" }));
+  assert.notEqual(unrelated.current.id, model.current.id);
+  assert.ok(finishPractice(unrelated));
+  await publish(unrelated);
+  await assertRemoteLabBlocked(page, "Concluir outro ID do mesmo banco não encerra a prova desta aba.");
+  assert.ok(finishPractice(model));
+  await publish(model);
+  assert.ok(await button(cardFor(lab, "A01"), "A01").isVisible(), "A conclusão do mesmo ID deve reabrir o laboratório.");
+  await assertRemoteLabAvailable(page);
 });
 
 for (const source of ["vínculo", "tentativa", "tentativa após visitar Simulados"]) {
