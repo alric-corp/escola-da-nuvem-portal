@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { day, minute, nextFlashReview } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
-import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { learningFixture, openSyncConflicts, token, waitFor } from "./fixtures/learning-browser.mjs";
 import { leaveLibrary } from "./fixtures/student-navigation.mjs";
 
 // #115: os outros modos ficam recolhidos em "Outras formas de estudar".
@@ -403,7 +403,7 @@ test("Flashcards em contextos independentes preservam a agenda no retry e mostra
   await mobile.page.locator('[data-flashcard-rating="missed"]').click();
   await syncStatus(mobile.page, "Conflito que precisa de atenção");
   await flashStatus(mobile.page, "Sua avaliação ficou guardada para conciliação");
-  await mobile.page.getByText("Revisar alterações em conflito", { exact: true }).click();
+  await openSyncConflicts(mobile.page);
   mobile.page.once("dialog", (dialog) => dialog.accept());
   await mobile.page.getByRole("button", { name: "Usar versão sincronizada" }).click();
   await syncStatus(mobile.page, "Sincronizado");

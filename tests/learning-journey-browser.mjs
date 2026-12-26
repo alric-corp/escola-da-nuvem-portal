@@ -6,7 +6,7 @@ import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/cl
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, startPractice } from "../frontend/practice.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
-import { learningFixture, token, waitFor } from "./fixtures/learning-browser.mjs";
+import { learningFixture, openSyncConflicts, token, waitFor } from "./fixtures/learning-browser.mjs";
 
 const synchronization = (page) => page.locator("#learning-sync-status [role=status]");
 const readingButton = (page, kind, pressed) =>
@@ -183,7 +183,7 @@ test("escolher o favorito removido no servidor conserva sua remoção e encerra 
   const legacy = { schema: 1, contents: { [id]: { favorite: true } }, goals: emptyGoals, goalsRevision: 0 };
   const { page } = await fixture.open(subject, "?biblioteca=clf-c02/sqs", { [key]: legacy });
   await synchronization(page).filter({ hasText: /^Conflito que precisa de atenção$/ }).waitFor();
-  await page.getByText("Revisar alterações em conflito", { exact: true }).click();
+  await openSyncConflicts(page);
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Usar versão sincronizada" }).click();
   await ready(page);

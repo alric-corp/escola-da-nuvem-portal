@@ -147,3 +147,16 @@ export async function waitFor(check, message) {
   }
   assert.fail(message ?? "A condição de sincronização não foi observada.");
 }
+
+// Abre "Revisar alterações em conflito" e confirma que o painel abriu. Um render do portal entre o mousedown e o
+// mouseup tira o resumo do documento (o painel volta ao lugar, fechado) e o Chromium não entrega o click; por isso o
+// resumo só é clicado de novo enquanto o painel continuar fechado (CI do #288, run 50538404117).
+export async function openSyncConflicts(page) {
+  const summary = page.getByRole("region", { name: "Sincronização do progresso" })
+    .getByText("Revisar alterações em conflito", { exact: true });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await summary.click();
+    if (await summary.evaluate((element) => element.parentElement.open)) return;
+  }
+  assert.fail("A revisão das alterações em conflito não abriu.");
+}
