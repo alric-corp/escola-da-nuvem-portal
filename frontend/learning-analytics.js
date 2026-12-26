@@ -28,16 +28,18 @@ export function readLearningAnalyticsHistory({ ownerId, certificationId, models,
   const conflicts = changes.filter(({ status }) => status === "conflict").length;
   const ready = sync.hasLoaded("attempt");
   const unavailable = ["offline", "unavailable"].includes(syncStatus) || sync.issues?.().access;
-  const attempts = ready ? sync.records("attempt").flatMap((record) => {
+  const records = ready ? sync.records("attempt") : [];
+  const attempts = records.flatMap((record) => {
     const { id, version: syncVersion, data } = record ?? {};
     if (!data || !Number.isSafeInteger(syncVersion) || syncVersion < 1) return [];
     const { examId, bankVersion, status, mode, completedAt, questionIds } = data;
     // Uma versão sem banco disponível ainda informa o alcance do histórico. Suas respostas não entram no cálculo.
     return [attemptFromRecord(record) ??
       { id, syncVersion, examId, bankVersion, status, mode, completedAt, questionIds, unscorable: true }];
-  }) : [];
+  });
   return { source: "confirmed", status: ready ? "ready" : unavailable ? "unavailable" : "loading",
-    syncStatus, pending: changes.length - conflicts, conflicts, attempts };
+    syncStatus, pending: changes.length - conflicts, conflicts, ownerId, certificationId,
+    unresolved: records.length - attempts.length, attempts };
 }
 
 function analysisPeriod(filters, range, now) {
@@ -73,7 +75,7 @@ function resultSignature(attempt) {
     answers, remoteErrors ? [...remoteErrors].sort((a, b) => a - b) : null);
 }
 
-function newestByAttempt(attempts) {
+export function newestByAttempt(attempts, details) {
   const latest = new Map();
   for (const attempt of attempts) {
     if (typeof attempt.examId !== "string" || !attempt.examId || typeof attempt.id !== "string" || !attempt.id) continue;
@@ -82,7 +84,8 @@ function newestByAttempt(attempts) {
     const previous = latest.get(key);
     if (!previous || revision > previous.revision) {
       latest.set(key, { key, attempt, revision, conflicts: [] });
-    } else if (revision === previous.revision && resultSignature(attempt) !== resultSignature(previous.attempt)) {
+    } else if (revision === previous.revision && (resultSignature(attempt) !== resultSignature(previous.attempt) ||
+      (details && details(attempt) !== details(previous.attempt)))) {
       previous.conflicts.push(attempt);
     }
   }
@@ -313,7 +316,7 @@ export function buildLearningAnalytics({ history, exams, learning, confusionMap,
     difficulty: exams.some(({ difficultyId }) => difficultyId === filters.difficulty) ? filters.difficulty : "all",
     type: ["complete", "training"].includes(filters.type) ? filters.type : "all",
   };
-  const { attempts, ...source } = history;
+  const { attempts, ownerId, certificationId, unresolved, ...source } = history;
   const primaryReferences = learning?.primaryReferences;
   const indexStatus = primaryReferences ? "ready" : learning === null ? "unavailable" : "loading";
   const output = { period, filters: selected, history: source, indexStatus };

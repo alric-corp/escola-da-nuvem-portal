@@ -195,6 +195,8 @@ test("resposta da VPC aparece junto ao toque e leitura estática do NAT usa a la
   await enlarged.page.goto(libraryUrl("clf-c02/vpc"));
   await enlarged.page.locator('[data-aws-anim-open="vpc-nat-gateway"]').click();
   const nat = enlarged.page.locator('[data-aws-anim-workbench="vpc-nat-gateway"]');
+  // H2 (#186): o percurso só entra na leitura estática depois de testar ou pular a previsão.
+  await nat.getByRole("button", { name: "Pular previsão" }).press("Enter");
   const staticToggle = nat.getByRole("button", { name: "Visualização estática" });
   await staticToggle.evaluate((element) => element.scrollIntoView({ block: "start" }));
   await staticToggle.press("Enter");
@@ -464,11 +466,12 @@ test("categoria, NAT e Desafios funcionam juntos em 320 px, Escuro e texto a 200
   ]), [320, 320, "32px", "dark"]);
   assert.ok(await nat.getByRole("button", { name: "Reproduzir" }).isDisabled());
 
+  await nat.getByRole("button", { name: "Pular previsão" }).press("Enter");
   await nat.getByRole("button", { name: "Visualização estática" }).press("Enter");
   const alternative = nat.locator("[data-anim-static-equivalent]");
   assert.equal(await alternative.locator(".aws-anim-static-states > li").count(), 7);
   assert.equal(await alternative.locator(".aws-anim-static-steps > li").count(), 7);
-  assert.equal(await nat.getByRole("table").count(), 0);
+  assert.equal(await alternative.locator(".aws-anim-static-path").getByRole("table").count(), 0);
   for (const group of ["intro", "states", "steps"]) {
     await assertWholeWords(alternative.locator(`.aws-anim-static-${group}`), `Equivalente estático / ${group}`);
   }

@@ -1,6 +1,6 @@
 import { flashStats } from "./aws-flashcards.js";
 import { studyStartPath, studyStartRoute } from "./data/aws-library/clf-c02/start-path.js";
-import { practiceExamPath, practiceModePath } from "./practice-navigation.js";
+import { practiceExamPath, practiceGuideCertifications, practiceGuidePath, practiceModePath } from "./practice-navigation.js";
 import { pendingMistakes, practiceAttemptKind } from "./practice-shortcuts.js";
 import { practiceResult, sameAnswers } from "./practice.js";
 
@@ -212,6 +212,43 @@ function resumeAction(current) {
     reason: `${current.mode === "exam" ? "Exame" : "Prática"} · questão ${current.index + 1} de ${current.total} · ${current.difficultyTitle}.` };
 }
 
+// N1 (#65), primeira fatia: recortes de 30, 14 e 7 dias até a data pretendida da prova (goals.examDate), contados em dias
+// de calendário local. Nada é gravado: o recorte é derivado da meta a cada renderização. Sem data, com data inválida ou
+// no passado, a N1 não aparece.
+export const examWindowCuts = Object.freeze([7, 14, 30]);
+const dayMs = 86_400_000;
+
+export function examWindow(examDate, now = Date.now()) {
+  const match = typeof examDate === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(examDate);
+  const today = new Date(now);
+  if (!match || !Number.isFinite(+today)) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const target = new Date(0);
+  target.setUTCFullYear(year, month - 1, day);
+  if (target.getUTCFullYear() !== year || target.getUTCMonth() !== month - 1 || target.getUTCDate() !== day) return null;
+  const start = new Date(0);
+  start.setUTCFullYear(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((target - start) / dayMs);
+  if (days < 0) return null;
+  return { date: examDate, days, cut: examWindowCuts.find((cut) => days <= cut) ?? null };
+}
+
+// Uma orientação por recorte, sempre para o Guia da certificação. O motivo diz por que ela aparece agora e qual seção ler.
+const examLogisticsSteps = {
+  30: { title: "Agendar a prova",
+    reason: "Com até 30 dias para a data pretendida, vale garantir o horário. No Guia, «Como agendar» mostra os passos na Pearson VUE e o que conferir antes de reservar." },
+  14: { title: "Conferir documentos e modalidade",
+    reason: "Com até 14 dias para a data pretendida, confirme como e onde vai fazer a prova. No Guia, «Onde fazer a prova» e «Documentos, idiomas e acomodações» mostram as modalidades e os documentos aceitos." },
+  7: { title: "Preparar o dia da prova",
+    reason: "Na semana da data pretendida, deixe pronto o que o dia exige. No Guia, «Onde fazer a prova» diz o que levar ao centro de testes, e o checklist do OnVUE e o check-in valem para a prova online." },
+};
+
+export function examLogistics(timing, certification) {
+  const step = timing?.cut && examLogisticsSteps[timing.cut];
+  if (!step || !practiceGuideCertifications.includes(certification.id)) return null;
+  return { key: "exam-logistics", kind: "logistics", area: "practice", path: practiceGuidePath(certification.id), cut: timing.cut, ...step };
+}
+
 function recommendationPlan({ certification, views, progress, flashcards, topics, nextReading, quickAvailable }) {
   const plans = new Map();
   const add = (plan) => { if (!plans.has(plan.key)) plans.set(plan.key, plan); };
@@ -304,6 +341,7 @@ export function buildStudyJourney({
     historyForMode(history.filter(({ info }) => info.mode === mode), levels, certification.domains)]));
   const complete = views.complete.filter(({ info }) => info.type === "complete");
   const busy = new Set([...views.active, ...views.expired].map(({ examId }) => examId));
+  const examTiming = examWindow(progress.goals?.examDate, now);
   return {
     certification, levels, filters: selected,
     exams: {
@@ -335,6 +373,9 @@ export function buildStudyJourney({
     goals: {
       flashcardsPerDay: null, contentsPerWeek: null, examsPerWeek: null, examDate: null, ...progress.goals,
     },
+    // N1: dias até a data pretendida e a orientação logística do recorte. A página decide se ela vira a ação principal.
+    examWindow: examTiming,
+    examLogistics: examLogistics(examTiming, certification),
     goalProgress: progressForGoals(library, views, now, content, progress, status, attemptsKnown),
   };
 }

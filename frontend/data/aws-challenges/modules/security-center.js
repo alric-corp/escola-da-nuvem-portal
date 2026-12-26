@@ -13,7 +13,7 @@ export const securityCenterSummary = {
   domain: "Segurança e conformidade",
   description: "Escolha o serviço de proteção, detecção, avaliação ou consolidação para sete necessidades da Loja Aurora.",
   icon: ["services", "security-hub"],
-  related: ["s:waf", "s:shield", "s:guardduty", "s:inspector", "s:security-hub", "s:firewall-manager", "s:trusted-advisor", "f:protecao-e-deteccao"],
+  related: ["s:waf", "s:shield", "s:guardduty", "s:inspector", "s:security-hub", "s:firewall-manager", "s:trusted-advisor", "f:protecao-e-deteccao", "c:guardduty-inspector-macie-security-hub", "c:shield-waf"],
 };
 
 const requirements = {

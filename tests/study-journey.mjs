@@ -409,3 +409,130 @@ test("N5 · página: estados de histórico não confirmado, exame e falta de evi
   assert.match(empty, /Ainda não há tentativas concluídas para indicar um tema\./);
   assert.match(empty, /Explorar a Biblioteca AWS/);
 });
+
+// N1 (#65), primeira fatia: dias até a data pretendida (goals.examDate), recortes de 30, 14 e 7 dias e a orientação
+// logística, que só vira a ação principal sem outra atividade prioritária.
+const { examLogistics, examWindow } = await import("../frontend/study-journey.js");
+const { withExamLogistics } = await import("../frontend/pages/study-journey.js");
+const localDate = (time) => {
+  const date = new Date(time);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+const daysAhead = (days, from = now) => { const date = new Date(from); date.setDate(date.getDate() + days); return localDate(date); };
+
+test("N1 · fronteiras: 31, 30, 15, 14, 8, 7, 1 e 0 dias; data no passado, inválida ou ausente não aparece", () => {
+  const cuts = [[31, null], [30, 30], [15, 30], [14, 14], [8, 14], [7, 7], [1, 7], [0, 7]];
+  for (const [days, cut] of cuts) {
+    assert.deepEqual(examWindow(daysAhead(days), now), { date: daysAhead(days), days, cut }, `${days} dias`);
+  }
+  assert.equal(examWindow(daysAhead(400), now).cut, null);
+  for (const value of [daysAhead(-1), "2026-02-30", "2026-13-01", "10/12/2026", "", null, undefined, 20261210]) {
+    assert.equal(examWindow(value, now), null, String(value));
+  }
+  assert.equal(examWindow(daysAhead(3), Number.NaN), null);
+});
+
+test("N1 · virada do dia no horário local e um ano inteiro sem salto, inclusive em mudança de horário", () => {
+  const lastSecond = new Date(2026, 11, 10, 23, 59, 59).getTime();
+  const midnight = new Date(2026, 11, 11, 0, 0, 0).getTime();
+  assert.equal(examWindow("2026-12-11", lastSecond).days, 1);
+  assert.equal(examWindow("2026-12-11", midnight).days, 0);
+  assert.equal(examWindow("2026-12-10", midnight), null, "a véspera vira passado à meia-noite local");
+  const target = "2027-12-31";
+  let previous = examWindow(target, new Date(2027, 0, 1, 12).getTime()).days;
+  for (let day = 2; day <= 365; day++) {
+    const current = examWindow(target, new Date(2027, 0, day, 0, 30).getTime()).days;
+    assert.equal(current, previous - 1, `dia ${day} de 2027`);
+    previous = current;
+  }
+});
+
+test("N1 · uma orientação por recorte, sempre para o Guia; sem recorte ou sem guia não há orientação", () => {
+  const at = (days) => examLogistics(examWindow(daysAhead(days), now), certification);
+  assert.deepEqual([30, 15, 14, 8, 7, 0].map((days) => at(days)?.title), ["Agendar a prova", "Agendar a prova",
+    "Conferir documentos e modalidade", "Conferir documentos e modalidade", "Preparar o dia da prova", "Preparar o dia da prova"]);
+  const step = at(20);
+  assert.deepEqual([step.key, step.kind, step.area, step.path], ["exam-logistics", "logistics", "practice", "clf-c02/guia-da-certificacao"]);
+  assert.match(step.reason, /«Como agendar»/);
+  assert.match(at(10).reason, /«Onde fazer a prova» e «Documentos, idiomas e acomodações»/);
+  assert.match(at(3).reason, /«Onde fazer a prova» diz o que levar ao centro de testes, e o checklist do OnVUE e o check-in valem para a prova online/,
+    "na semana da prova, a orientação não presume a modalidade online");
+  assert.equal(at(31), null);
+  assert.equal(examLogistics(null, certification), null);
+  assert.equal(examLogistics(examWindow(daysAhead(5), now), { ...certification, id: "saa-c03" }), null);
+  const journey = setup({ progress: { goals: { examDate: daysAhead(10) } } });
+  assert.deepEqual(journey.examWindow, { date: daysAhead(10), days: 10, cut: 14 });
+  assert.equal(journey.examLogistics.title, "Conferir documentos e modalidade");
+  assert.equal(journey.recommendations.some(({ kind }) => kind === "logistics"), false,
+    "a orientação não entra em recommendationPlan: a ordem e as três vagas da N5 e da O4 ficam iguais");
+  assert.deepEqual(setup().recommendations, setup({ progress: { goals: { examDate: daysAhead(10) } } }).recommendations);
+});
+
+test("N1 · guardas: exame ativo e histórico não confirmado não mudam; prioridade, #165 e deduplicação preservadas", () => {
+  const logistics = examLogistics(examWindow(daysAhead(5), now), certification);
+  const resume = item("exam:x", "resume", "practice", "p", { entry: "resume" });
+  for (const queue of [{ state: "exam", actions: [resume] }, { state: "history-loading", actions: [] },
+    { state: "history-unavailable", actions: [] }]) {
+    assert.deepEqual(withExamLogistics(queue, logistics), { ...queue, deferred: null }, queue.state);
+  }
+  const reading = item("f:beneficios-da-nuvem", "reading"), quick = item("quick", "quick", "practice", "quick");
+  assert.deepEqual(withExamLogistics({ state: "empty", actions: [] }, logistics), { state: "ready", actions: [logistics], deferred: null });
+  assert.deepEqual(withExamLogistics({ state: "ready", actions: [reading, quick] }, logistics).actions, [logistics, reading, quick],
+    "sem prioridade, a orientação passa à frente só da leitura e do Treino rápido");
+  const priorities = [resume, item("flashcards", "review", "library", "clf-c02/flashcards"), item("s:sqs", "difficulty"),
+    item("study-confirmation:s:sqs", "study-confirmation", "practice", "exam-a", { topicRef: "s:sqs", questionIds: [1] }),
+    item("study-confirmation-practice:s:sqs", "study-confirmation-practice", "practice", "quick-b", { topicRef: "s:sqs" })];
+  for (const priority of priorities) {
+    const { actions } = withExamLogistics({ state: "ready", actions: [priority, reading] }, logistics);
+    assert.deepEqual(actions, [priority, reading, logistics], `${priority.kind} continua à frente`);
+  }
+  const track = new Set(["s:sqs"]);
+  assert.deepEqual(withExamLogistics({ state: "ready", actions: [reading] }, logistics, { prescribed: track }).actions, [reading, logistics],
+    "a trilha da #165 é prioridade: a orientação não passa a leitura para trás");
+  assert.deepEqual(withExamLogistics({ state: "empty", actions: [] }, logistics, { prescribed: track }),
+    { state: "empty", actions: [], deferred: logistics }, "só com a trilha, a orientação fica em «Outras atividades»");
+  assert.deepEqual(withExamLogistics({ state: "ready", actions: [reading] }, null), { state: "ready", actions: [reading], deferred: null });
+  const plan = [item("s:sqs", "difficulty", "library", "clf-c02/sqs"), item("f:outro", "reading", "library", "clf-c02/sqs")];
+  const queue = withExamLogistics(journeyNextActions(plan, {}), logistics);
+  assert.deepEqual(queue.actions.map(({ key }) => key), ["s:sqs", "exam-logistics"], "a deduplicação da N5 vem antes e não muda");
+  assert.deepEqual(withExamLogistics(journeyNextActions(plan, {}), logistics), withExamLogistics(journeyNextActions(structuredClone(plan), {}), logistics));
+});
+
+test("N1 · página: dias restantes numa linha e a orientação como ação principal só sem outra prioridade", () => {
+  const journey = (examDate, extra = {}) => ({ ...setup({ progress: { goals: { examDate } } }), ...extra });
+  const first = planSection(studyJourneyPage(journey(daysAhead(20)), { contentEntry: () => null }));
+  assert.match(plainText(first), new RegExp(`Faltam 20 dias para a data pretendida da prova, ${daysAhead(20).split("-").reverse().join("/")} ?\\.`));
+  assert.match(first, new RegExp(`<time datetime="${daysAhead(20)}">`));
+  assert.equal((first.match(/button primary/g) ?? []).length, 1);
+  assert.match(plainText(first), /Preparação da prova Agendar a prova Por que esta ação: Com até 30 dias/);
+  assert.match(first, /id="study-journey-next-action"[^>]*href="[^"]*guia-da-certificacao[^"]*"[^>]*>Abrir o Guia</);
+  assert.match(plainText(first), /Outras atividades \(1\) e progresso/, "a leitura do percurso vai para «Outras atividades»");
+
+  assert.match(plainText(planSection(studyJourneyPage(journey(daysAhead(1)), { contentEntry: () => null }))), /Falta 1 dia para/);
+  const today = plainText(planSection(studyJourneyPage(journey(daysAhead(0)), { contentEntry: () => null })));
+  assert.match(today, /A data pretendida da prova é hoje/);
+  assert.match(today, /Preparar o dia da prova/);
+
+  const far = planSection(studyJourneyPage(journey(daysAhead(45)), { contentEntry: () => null }));
+  assert.match(plainText(far), /Faltam 45 dias/);
+  assert.doesNotMatch(far, /Preparação da prova|Abrir o Guia/);
+  for (const examDate of [daysAhead(-1), null]) {
+    const html = planSection(studyJourneyPage(journey(examDate), { contentEntry: () => null }));
+    assert.equal(html, planSection(studyJourneyPage(setup(), { contentEntry: () => null })), `sem N1 com ${examDate}`);
+  }
+
+  const due = item("flashcards", "review", "library", "clf-c02/flashcards");
+  const busy = planSection(studyJourneyPage(journey(daysAhead(5), { recommendations: [due] }), { contentEntry: () => null }));
+  assert.match(plainText(busy), /Revisão programada Título flashcards Por que esta ação: Motivo flashcards\./);
+  assert.match(plainText(busy), /Outras atividades \(2\) e progresso/);
+  assert.match(busy, /data-study-recommendation><p class="study-journey-action-kind">Preparação da prova/);
+
+  const loading = planSection(studyJourneyPage(journey(daysAhead(5)), { syncing: true, attemptHistoryReady: false, contentEntry: () => null }));
+  assert.doesNotMatch(loading, /data-study-exam-days|Preparação da prova/);
+  const model = freshPractice(intermediate.id);
+  addAttempt(model, { mode: "exam", questionIds: [1, 2], startedAt: now - 60_000 });
+  const exam = planSection(studyJourneyPage({ ...setup({ models: new Map([[intermediate.id, model]]),
+    progress: { goals: { examDate: daysAhead(5) } } }) }, { contentEntry: () => null }));
+  assert.match(exam, /data-study-journey-queue="exam"/);
+  assert.doesNotMatch(exam, /data-study-exam-days|Preparação da prova|Abrir o Guia/);
+});

@@ -206,7 +206,7 @@ test("a situação e a pista não entregam a resposta por nome, forma curta ou j
 
 // Aceite global da fase 1 (#189): a lista dos grupos que ainda mostram "Cenários concretos" só diminui. A fase 1 fecha
 // quando ela estiver vazia. Ao admitir uma fatia, tire daqui os grupos que passam a ter prática.
-const pendingGroups = ["classes-do-s3", "disponibilidade-e-replicas-rds"];
+const pendingGroups = ["disponibilidade-e-replicas-rds"];
 // #189 (6b): um grupo com `practiceAt` leva à prática que já existe na ficha do fundamento, em vez de repetir as situações.
 const linkedGroups = comparisons.filter((group) => group.practiceAt);
 test("os grupos que ainda mostram Cenários concretos estão listados por nome", () => {
@@ -283,7 +283,7 @@ test("a página troca Cenários concretos pela prática só nos grupos da fatia"
 });
 
 test("um grupo com practiceAt leva à prática da ficha do fundamento, sem repetir as situações", () => {
-  assert.deepEqual(linkedGroups.map(({ id }) => id), ["estrategias-de-migracao"]);
+  assert.deepEqual(linkedGroups.map(({ id }) => id).sort(), ["classes-do-s3", "estrategias-de-migracao"]);
   for (const group of linkedGroups) {
     assert.ok(!group.practice && !group.decisionScenarios, group.id);
     // A prática de destino existe e não muda: o teste só confere que ela está lá.

@@ -420,6 +420,89 @@ test("uma tentativa local pode ser promovida após voltar online com o mesmo pra
   assert.equal(await elsewhere.locator('[data-practice-option="A"]').isChecked(), true);
 });
 
+test("#328: precedência do exame local ilegível com histórico remoto sincronizado e vazio", async (t) => {
+  const fixture = await learningFixture(t);
+  const sub = "practice-owned-exam-unreadable";
+  const local = freshPractice(bank);
+  assert.ok(startPractice(local, { mode: "exam", timeLimitMinutes: practiceExamById(bank).minutes }));
+  const attemptId = local.current.id;
+  const key = ownedPracticePrefix(sub, bank) + attemptId;
+  const training = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick", "3") });
+  const library = "?" + new URLSearchParams({ biblioteca: "clf-c02/ec2" });
+  const root = fixture.origin + "/";
+  const { page, context } = await fixture.open(sub, training, { [key]: local.current });
+  const continueExam = page.getByRole("link", { name: "Continuar simulado", exact: true });
+  await synced(page);
+  await continueExam.waitFor();
+  assert.equal(await continueExam.getAttribute("data-practice-result"), attemptId);
+  assert.deepEqual((await remote(fixture, sub)).body.items, []);
+
+  await page.addInitScript((blockedKey) => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (this === localStorage && name === blockedKey) throw new DOMException("Tentativa local ilegível na fixture", "SecurityError");
+      return getItem.call(this, name);
+    };
+  }, key);
+  await page.reload();
+  await synced(page);
+  assert.ok(await page.evaluate((blockedKey) => Object.keys(localStorage).includes(blockedKey), key));
+  await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
+  assert.equal(await page.locator('#practice-quick-settings, [data-practice-action="launch-mode"]').count(), 0,
+    "sem concluir a leitura local, o acesso direto não configura nem inicia treino");
+  await page.locator('[data-practice-quick-wait="unavailable"]').waitFor();
+  assert.equal(await continueExam.count(), 0);
+
+  await page.goto(root + library);
+  await synced(page);
+  const invitation = page.locator("[data-study-guidance][data-learning-quick-domain]");
+  await invitation.waitFor({ state: "attached" });
+  assert.equal(await invitation.isVisible(), false, "histórico remoto vazio não libera o convite com a tentativa local ilegível");
+
+  await page.evaluate((blockedKey) => localStorage.removeItem(blockedKey), key);
+  const recovered = await context.newPage();
+  await recovered.goto(root + training);
+  await synced(recovered);
+  assert.equal(await recovered.evaluate((bankKey) => localStorage.getItem(bankKey), key), null);
+  const launch = recovered.getByRole("button", { name: "Iniciar treino", exact: true });
+  await launch.waitFor();
+  assert.ok(await launch.isEnabled());
+});
+
+test("#328: exame local conserva seu prazo com o relógio do servidor adiantado", async (t) => {
+  const fixture = await learningFixture(t);
+  const sub = "practice-owned-exam-device-clock";
+  const local = freshPractice(bank);
+  const timeLimitMinutes = practiceExamById(bank).minutes;
+  assert.ok(startPractice(local, { mode: "exam", timeLimitMinutes }));
+  const { id, deadline } = local.current;
+  const key = ownedPracticePrefix(sub, bank) + id;
+
+  await fixture.control({ advance: (timeLimitMinutes + 30) * 60_000 });
+  const training = "?" + new URLSearchParams({ simulados: practiceModePath("clf-c02", "quick", "3") });
+  const { page } = await fixture.open(sub, training, { [key]: local.current });
+  await synced(page);
+  const { deviceNow, serverNow } = await page.evaluate(async (subject) => {
+    const { learningSession } = await import("/learning-sync.js");
+    return { deviceNow: Date.now(), serverNow: learningSession(subject).now() };
+  }, sub);
+  assert.ok(deviceNow < deadline && deadline < serverNow, "o prazo separa os relógios do dispositivo e da sessão");
+  assert.deepEqual((await remote(fixture, sub)).body.items, []);
+
+  const launch = page.getByRole("button", { name: "Iniciar treino", exact: true });
+  await page.locator('[data-practice-quick-wait="loading"]').waitFor({ state: "detached" });
+  assert.equal(await launch.count(), 0, "o relógio do servidor não encerra a prova que existe só no dispositivo");
+  const continueExam = page.getByRole("link", { name: "Continuar simulado", exact: true });
+  await continueExam.waitFor();
+  assert.equal(await continueExam.getAttribute("data-practice-result"), id);
+
+  await page.evaluate((bankKey) => localStorage.removeItem(bankKey), key);
+  await page.reload();
+  await synced(page);
+  await launch.waitFor();
+  assert.ok(await launch.isEnabled());
+});
+
 test("renovação e novo login mantêm tentativa, prazo e fila; só o dono reenvia o progresso", { timeout: 40_000 }, async (t) => {
   const f = await learningFixture(t);
   const sub = "attempt-session-owner", other = "attempt-other-owner";

@@ -11,7 +11,7 @@ export const auditGovernanceSummary = {
   domain: "Segurança e conformidade",
   description: "Associe cada pedido da auditoria à fonte de evidência adequada na AWS.",
   icon: ["categories", "security"],
-  related: ["s:cloudtrail", "s:config", "s:cloudwatch", "s:artifact", "c:cloudwatch-cloudtrail-config-x-ray"],
+  related: ["s:cloudtrail", "s:config", "s:cloudwatch", "s:artifact", "f:auditoria-e-observabilidade", "c:cloudwatch-cloudtrail-config-x-ray"],
 };
 
 const options = [
