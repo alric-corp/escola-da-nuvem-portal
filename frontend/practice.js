@@ -163,7 +163,7 @@ export function restorePracticeAttempt(attempt, examId, completed = false) {
 export function parsePractice(serialized, examId = defaultPracticeExamId) {
   try {
     const model = JSON.parse(serialized);
-    if (!practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
+    if (!model || !practiceExamById(examId) || model.bank !== examId || !Array.isArray(model.history) || model.history.length > 20 ||
       !model.history.every((attempt) => validAttempt(attempt, examId, true)) || (model.current !== null && !validAttempt(model.current, examId))) return null;
     return {
       bank: model.bank,
@@ -174,5 +174,5 @@ export function parsePractice(serialized, examId = defaultPracticeExamId) {
 }
 
 export function restorePractice(serialized, examId = defaultPracticeExamId) {
-  return (serialized && parsePractice(serialized, examId)) || freshPractice(examId);
+  return parsePractice(serialized, examId) ?? freshPractice(examId);
 }

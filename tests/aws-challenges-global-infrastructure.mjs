@@ -21,7 +21,7 @@ const summary = {
   icon: ["groups", "region"],
   related: [
     "s:cloudfront", "s:route-53", "s:global-accelerator", "s:rds",
-    "f:infraestrutura-global", "f:multi-az-e-recuperacao",
+    "f:infraestrutura-global", "f:multi-az-e-recuperacao", "f:conectividade-e-dns",
     "c:disponibilidade-e-recuperacao", "c:route-53-cloudfront-global-accelerator", "c:disponibilidade-e-replicas-rds",
   ],
 };

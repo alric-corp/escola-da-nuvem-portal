@@ -971,11 +971,16 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
   const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
   const { key, model } = guidedExam();
   const { page, prefix } = await open(t, { me: learner, records: { [key]: model } });
+  const quickPractice = "[data-learning-quick-domain] a[data-study-guidance][data-challenge-hints]";
   const assertBlocked = async (topicId, how) => {
     const practice = decisionScenarios[topicId];
     const where = `${topicId} (${how})`;
     await page.locator(`[data-decision="${practice.items.at(-1).id}"]`).waitFor();
-    assert.equal(await page.locator(".aws-library-page [data-challenge-hints]").count(), 1 + 3 * practice.items.length, where);
+    const guidedPractice = page.locator('section[aria-labelledby="aws-library-foundation-practice"]');
+    assert.equal(await guidedPractice.locator("[data-challenge-hints]").count(), 1 + 3 * practice.items.length, where);
+    const quick = page.locator(quickPractice);
+    await quick.waitFor({ state: "attached" });
+    assert.equal(await quick.isVisible(), false, where);
     assert.equal(await page.locator(".aws-library-page [data-challenge-hints]:visible").count(), 0, where);
     assert.equal(await page.getByRole("button", { name: "Verificar resposta" }).count(), 0, where);
     assert.equal(await page.getByText("Ver um caso resolvido", { exact: true }).isVisible(), false, where);
@@ -999,6 +1004,12 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
   // As outras práticas não mudam com o exame: o botão continua.
   await page.locator('a[data-aws-library-path="clf-c02/fundamentos/classes-do-s3"]').first().click();
   await page.getByRole("button", { name: "Verificar resposta" }).first().waitFor();
+
+  const withoutExam = await open(t, { me: learner });
+  for (const topicId of guidedTopics) {
+    await withoutExam.page.goto(withoutExam.prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
+    await withoutExam.page.locator(quickPractice).waitFor({ state: "visible" });
+  }
 });
 
 for (const view of [{ width: 1440 }, { width: 390, height: 844, touch: true }, { width: 320, height: 844, zoom: true, scheme: "dark" }]) {

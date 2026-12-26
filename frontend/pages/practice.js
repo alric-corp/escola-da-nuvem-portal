@@ -514,6 +514,27 @@ function waitingPage(ui) {
     <p role="status" data-practice-sync-wait>Aguardando o servidor confirmar o início e o prazo da tentativa.</p>`;
 }
 
+function resumeExamLink(attempt, exam) {
+  return practiceLink(practiceExamPath(exam), "Continuar simulado", "button primary",
+    ` data-practice-entry="resume" data-practice-result="${e(attempt.id)}"`);
+}
+
+function guardedQuickPage(certification, { quickGuard, history }) {
+  const title = heading(e(certification.code), "Treino rápido", "");
+  const exam = practiceExamById(quickGuard.activeExam?.examId);
+  if (exam) return `${title}
+    <section class="practice-catalog-notice" role="status"><h2>Simulado em andamento</h2>
+      <p>Continue a tentativa em modo de exame. O treino por domínio fica disponível quando ela terminar.</p>
+      <p>${resumeExamLink(quickGuard.activeExam, exam)}</p>
+    </section>`;
+  return `${title}
+    <div class="practice-catalog-notice" role="status" data-practice-quick-wait="${history.unavailable ? "unavailable" : "loading"}">
+      <p>${history.unavailable ? "Não foi possível confirmar seu histórico agora. O treino por domínio abre quando o histórico for confirmado."
+        : "Confirmando se há um simulado em andamento antes de abrir o treino por domínio…"}</p>
+    </div>
+    ${history.unavailable && history.synced ? '<button type="button" class="button secondary" data-action="refresh-learning-sync">Tentar novamente</button>' : ""}`;
+}
+
 // #168: guia da certificação. Com um simulado em condições de prova em andamento, o guia não aparece: a página só
 // oferece continuar a tentativa (nada de ajuda durante a avaliação, nem pela URL direta). QA-168-01: sem o histórico
 // de tentativas confirmado, o guia também não monta; a página aguarda a leitura ou informa que ela está indisponível.
@@ -533,7 +554,7 @@ function guidePage(ui, modes) {
     return `${heading(e(certification.code), "Guia da certificação", "")}
       <section class="practice-catalog-notice" role="status"><h2>Simulado em andamento</h2>
         <p>Você tem um simulado em condições de prova em andamento. O guia fica disponível quando a tentativa terminar.</p>
-        <p>${practiceLink(practiceExamPath(item), "Continuar simulado", "button primary", ` data-practice-entry="resume" data-practice-result="${e(attempt.id)}"`)}</p>
+        <p>${resumeExamLink(attempt, item)}</p>
       </section>`;
   }
   const page = certGuidePage(guideModules);
@@ -547,7 +568,8 @@ export function practicePage(ui, learning, modes, returnToJourney = false) {
   const step = { setup: "Configuração", attempt: "Tentativa", result: "Resultado", waiting: "Início" }[ui.screen];
   const content = ui.screen === "guide" ? practiceBreadcrumbs(ui.route, "Guia da certificação") + guidePage(ui, modes) :
     ui.screen === "quick" || ui.screen === "review" ? practiceBreadcrumbs(ui.route, ui.screen === "quick" ? "Treino rápido" : "Revisar meus erros") +
-    practiceModesPage(ui.route, modes) : !ui.route.exam ? practiceCatalogPage(ui, modes) :
+    (modes?.quickGuard ? guardedQuickPage(ui.route.certification, modes) : practiceModesPage(ui.route, modes)) :
+    !ui.route.exam ? practiceCatalogPage(ui, modes) :
     ui.screen === "attempt" ? attemptPage(ui, learning, modes?.errorReview) : practiceBreadcrumbs(ui.route, step) +
     (ui.screen === "setup" ? setupPage(ui, modes?.history) :
       ui.screen === "result" ? resultPage(ui, undefined, learning, modes?.errorReview, returnToJourney) :

@@ -4,8 +4,10 @@ import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallen
 import { challengeOptionName, challengeOptionService, challengeReuseNote } from "../aws-challenges.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
-import { challengeCertification, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
+import { flashcardRoute } from "../aws-flashcards-navigation.js";
+import { challengeCertification, challengeDomain, challengeDomains, challengeTasks } from "../data/aws-challenges/catalog.js";
 import { challengeDefinitions } from "../data/aws-challenges/registry.js";
+import { practiceHref, practiceModePath } from "../practice-navigation.js";
 import { demo, e } from "../ui.js";
 import { libraryBreadcrumbs, libraryRouteLink, officialLink, routeAttrs, serviceTitle } from "./aws-library.js";
 
@@ -284,8 +286,11 @@ function resultCard({ slot, option, ok, explanation, rows, validOptions }) {
   </article>`;
 }
 
-function resultContent(definition, { complete, metRequirements, slots }, hintsVisible) {
+function resultContent(definition, { complete, metRequirements, slots }, hintsVisible, journeyReturnLabel, studyGuidanceVisible) {
   const count = slots.reduce((total, { rows }) => total + rows.length, 0);
+  const domainNumber = challengeDomain(definition.domainId)?.number;
+  const quickPath = domainNumber ? practiceModePath(challengeCertification, "quick", String(domainNumber)) : "";
+  const flashcardsPath = definition.related?.length ? flashcardRoute(challengeCertification, definition.related) : "";
   return `<h2 id="aws-challenge-result-title" tabindex="-1">${complete ? "A solução atende a todos os requisitos" : "Revise os requisitos da solução"}</h2>
     <p>${metRequirements.length} de ${count} requisitos atendidos nesta validação.</p>
     <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>${complete && definition.diagramPractice ? `
@@ -303,6 +308,14 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
       <h3 id="aws-challenge-related">Conceitos relacionados</h3>
       <ul>${definition.related.map((ref) => `<li>${relatedLink(ref)}</li>`).join("")}</ul>
     </section>
+    ${(flashcardsPath || quickPath) ? `<section class="aws-challenge-related" aria-labelledby="aws-challenge-next" data-challenge-hints data-study-guidance${hintsVisible && studyGuidanceVisible ? "" : " hidden"}>
+      <h3 id="aws-challenge-next">Próximos passos</h3>
+      <p>Reforce os temas deste cenário com cartões de revisão ou questões do domínio.</p>
+      <div class="aws-challenge-actions">
+        ${flashcardsPath ? libraryRouteLink(flashcardsPath, "Estudar com Flashcards", "button secondary") : ""}
+        ${quickPath ? `<a class="button secondary" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}">${e(`Treino rápido · ${definition.domain}`)}</a>` : ""}
+      </div>
+    </section>` : ""}
     <details class="aws-challenge-disclosure">
       <summary>Referências oficiais · revisadas em ${e(date.format(new Date(definition.factsCheckedAt)))}</summary>
       <ul>${definition.references.map(([label, url]) => `<li>${officialLink({ label, url })}</li>`).join("")}</ul>
@@ -310,6 +323,7 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
     <div class="aws-challenge-actions">
       <button type="button" class="button secondary" data-challenge-action="review" id="aws-challenge-review">Revisar escolhas</button>
       ${libraryRouteLink(challengeCatalogPath, "Voltar aos desafios")}
+      <button type="button" class="button secondary" id="aws-challenge-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>
     </div>`;
 }
 
@@ -339,14 +353,14 @@ export function challengesPage(certification, id, me, filter, hintsVisible = tru
   </article>`;
 }
 
-export function mountChallengePage(root, previous, me) {
+export function mountChallengePage(root, previous, me, studyJourneyReturnLabel = () => "Abrir minha Jornada de estudos", studyGuidanceVisible = () => true) {
   if (!root) return;
   const id = root.dataset.challengeRoot;
   const owner = me.userId || me.email;
   if (mounted.get(previous) === owner && previous.dataset.challengeRoot === id) {
     // A página mantém o desafio em andamento; só o estado das dicas (exame ativo) vem da renderização nova.
     const hintsHidden = root.querySelector("[data-challenge-hints]")?.hidden ?? false;
-    for (const hints of previous.querySelectorAll("[data-challenge-hints]")) hints.hidden = hintsHidden;
+    for (const hints of previous.querySelectorAll("[data-challenge-hints]:not([data-study-guidance])")) hints.hidden = hintsHidden;
     root.replaceWith(previous);
     return;
   }
@@ -355,7 +369,8 @@ export function mountChallengePage(root, previous, me) {
   mounted.set(root, owner);
   mountChallenge(root, definition, {
     optionVisual,
-    resultContent: (result) => resultContent(definition, result, !root.querySelector("[data-challenge-hints]")?.hidden),
+    resultContent: (result) => resultContent(definition, result, !root.querySelector("[data-challenge-hints]")?.hidden,
+      studyJourneyReturnLabel(), studyGuidanceVisible()),
     record: (met) => store.record(definition, met),
     temporaryNotice: demo ? "" : "O armazenamento local está indisponível. Esta tentativa fica na memória desta aba.",
   });

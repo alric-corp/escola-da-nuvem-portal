@@ -8,7 +8,7 @@ import { flashcardsForTopics } from "../aws-flashcards.js";
 import { flashStoragePrefix } from "../aws-flashcards-storage.js";
 import { practiceCertificationById, practiceExamsFor, practiceLevels } from "../practice-content.js";
 import { studyJourneyCertification as certificationId } from "../study-journey-navigation.js";
-import { isStudyPracticeStorageKey, studyPracticeModels } from "./practice.js";
+import { isStudyPracticeStorageKey, practiceGuidance, studyPracticeModels } from "./practice.js";
 
 const defaults = { mode: "all", type: "all", difficulty: "all", days: 0 };
 // #165: a fonte da trilha é opcional. Se o módulo ou o contrato faltarem, a Jornada abre sem a trilha.
@@ -92,7 +92,7 @@ export function reset() {
   errorNote = null;
   account = null;
   flashcardSummary = null;
-  restoredResult = null;
+  restoredOrigin = null;
   disconnectAdaptive();
 }
 
@@ -327,25 +327,46 @@ function scrollIntoWindow(node) {
 }
 
 const openAttemptHistory = "#study-journey-evidence[open] #study-journey-attempt-history[open]";
-const resultLink = ({ anchor }) => $(`${openAttemptHistory} #${CSS.escape(anchor)}`);
-let resultPositionFrame = 0;
-let restoredResult = null;
+function returnLink(origin) {
+  const link = document.getElementById(origin.anchor);
+  if (origin.kind === "result") return link?.closest(openAttemptHistory) ? link : null;
+  return link?.matches(".study-journey [data-study-journey-origin]") && link.dataset.awsLibraryPath === origin.path ? link : null;
+}
+let returnPositionFrame = 0;
+let restoredOrigin = null;
 
 export function captureResultOrigin(link) {
   if (!active() || !link?.id || !link.closest(openAttemptHistory) || link.dataset.practiceEntry !== "open-result") return null;
   const current = context();
   if (!current || current.examActive) return null;
-  return { account: current, id: link.dataset.practiceResult, path: link.dataset.practiceRoute,
+  return { kind: "result", account: current, id: link.dataset.practiceResult, path: link.dataset.practiceRoute,
     anchor: link.id, top: link.getBoundingClientRect().top };
 }
 
-function restoreResultPosition(origin, previousTop) {
-  if (resultPositionFrame) return;
+export function captureStudyOrigin(link) {
+  if (!active() || !link?.id || !link.matches(".study-journey [data-study-journey-origin]")) return null;
+  const current = context();
+  if (!current || current.examActive) return null;
+  const disclosures = [...document.querySelectorAll(".study-journey details[id][open]")].map(({ id }) => id);
+  return { kind: "study", account: current, path: link.dataset.awsLibraryPath, anchor: link.id,
+    top: link.getBoundingClientRect().top, filters: { ...current.filters }, disclosures };
+}
+
+function sameStudyOrigin(origin) {
+  return origin.account === context() && Object.entries(origin.filters).every(([key, value]) => account.filters[key] === value);
+}
+
+export function canReturnToStudyOrigin(origin) {
+  return sameStudyOrigin(origin) && !adaptive.module?.activeExam() && practiceGuidance(certificationId, account.sync) === "ready";
+}
+
+function restoreReturnPosition(origin, previousTop) {
+  if (returnPositionFrame) return;
   // A posição automática do navegador é aplicada depois do popstate.
-  resultPositionFrame = requestAnimationFrame(() => {
-    resultPositionFrame = 0;
-    const current = resultLink(origin);
-    if (!current || restoredResult !== origin || !active() || account !== origin.account || current !== document.activeElement) return;
+  returnPositionFrame = requestAnimationFrame(() => {
+    returnPositionFrame = 0;
+    const current = returnLink(origin);
+    if (!current || restoredOrigin !== origin || !active() || account !== origin.account || current !== document.activeElement) return;
     const rect = current.getBoundingClientRect();
     const viewport = getComputedStyle(document.documentElement);
     const minimum = parseFloat(viewport.scrollPaddingTop) || 0;
@@ -355,27 +376,37 @@ function restoreResultPosition(origin, previousTop) {
   });
 }
 
-export function focusResultOrigin(origin) {
-  const target = resultLink(origin);
+export function focusReturnOrigin(origin) {
+  if (origin.kind === "study" && (!sameStudyOrigin(origin) || account.examActive)) return false;
+  const target = returnLink(origin);
   if (!target) return false;
-  cancelAnimationFrame(resultPositionFrame);
-  resultPositionFrame = 0;
-  restoredResult = origin;
+  if (origin.kind === "study") {
+    const disclosures = origin.disclosures.map((id) => document.getElementById(id))
+      .filter((node) => node?.matches(".study-journey details:not([open])"));
+    for (const disclosure of disclosures) disclosure.open = true;
+    if (!target.checkVisibility()) {
+      for (const disclosure of disclosures) disclosure.open = false;
+      return false;
+    }
+  }
+  cancelAnimationFrame(returnPositionFrame);
+  returnPositionFrame = 0;
+  restoredOrigin = origin;
   target.focus({ preventScroll: true });
-  restoreResultPosition(origin, origin.top);
+  restoreReturnPosition(origin, origin.top);
   return true;
 }
 
-export function content(resultOrigin) {
+export function content(returnOrigin) {
   keepAttentionFocus();
-  // A trilha e a sincronização podem redesenhar a Jornada depois da volta. Acompanhe a tentativa
-  // enquanto seu link estiver focado e visível.
-  if (restoredResult) {
-    const target = resultLink(restoredResult);
-    if (!target || target !== document.activeElement) restoredResult = null;
+  // A trilha e a sincronização podem redesenhar a Jornada depois da volta. Acompanhe o link
+  // de origem enquanto estiver focado e visível.
+  if (restoredOrigin) {
+    const target = returnLink(restoredOrigin);
+    if (!target || target !== document.activeElement) restoredOrigin = null;
     else {
       const { top, bottom } = target.getBoundingClientRect();
-      if (top >= 0 && bottom <= innerHeight) restoreResultPosition(restoredResult, top);
+      if (top >= 0 && bottom <= innerHeight) restoreReturnPosition(restoredOrigin, top);
     }
   }
   const current = context();
@@ -449,8 +480,8 @@ export function content(resultOrigin) {
     }) ?? { status: domainTrends.error ? "unavailable" : "loading", periods: null, domains: [] };
   }
   // Os filtros vivem na conta em memória. A linha ainda precisa existir no recorte atual.
-  const restore = !current.examActive && resultOrigin?.account === current &&
-    model.history.rows.some(({ id, path }) => id === resultOrigin.id && path === resultOrigin.path);
+  const restore = !current.examActive && returnOrigin?.kind === "result" && returnOrigin.account === current &&
+    model.history.rows.some(({ id, path }) => id === returnOrigin.id && path === returnOrigin.path);
   const source = recoverySource();
   return reader.module.studyJourneyPage(model, {
     ...(source && reader.module.source.pageOptions(source.view(), { contents: progress.contents, versions: current.versions })),
@@ -522,7 +553,7 @@ function paintReading(slot, current) {
 }
 
 export function syncDom() {
-  if (!active()) restoredResult = null;
+  if (!active()) restoredOrigin = null;
   syncRecovery();
   mountAdaptive();
   restoreAttentionFocus();
@@ -576,7 +607,7 @@ export async function markReading(button) {
 
 export function setFilter(target) {
   if (!active() || !context()) return;
-  restoredResult = null;
+  restoredOrigin = null;
   const { studyFilter } = target.dataset;
   const { value } = target;
   if (studyFilter === "mode" && ["all", "study", "exam"].includes(value)) account.filters.mode = value;

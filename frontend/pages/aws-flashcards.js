@@ -585,7 +585,7 @@ function summaryRecommendations(ui, sessionSummary, analytics, now) {
   </section>`;
 }
 
-function summary(certification, ui, recommendations) {
+function summary(certification, ui, recommendations, journeyReturnLabel) {
   const { session } = ui;
   const result = flashSessionSummary(session);
   const { reviewed, practiced, remaining, exhausted, ratings, reentries, otherTab } = result;
@@ -607,6 +607,7 @@ function summary(certification, ui, recommendations) {
         (analytics, now) => summaryRecommendations(ui, result, analytics, now))}</div>` : ""}
       ${forecast(ui, Boolean(schedule))}
       ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
+      ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
     </section>`;
 }
 
@@ -702,11 +703,11 @@ function tutorialAction(ui, action, target, render) {
   return render("#flashcard-tutorial-heading");
 }
 
-export function renderFlashcards(certification, segments, me, getMissedQuestions, getRecommendations) {
+export function renderFlashcards(certification, segments, me, getMissedQuestions, getRecommendations, journeyReturnLabel = "") {
   const ui = viewFor(me, certification.id, segments);
   const recommendations = getRecommendations && ((markup) => getRecommendations(me, certification.id, markup));
   if (ui.screen === "study") return study(certification, ui, recommendations);
-  if (ui.screen === "summary") return summary(certification, ui, recommendations);
+  if (ui.screen === "summary") return summary(certification, ui, recommendations, journeyReturnLabel);
   return home(certification, ui, getMissedQuestions);
 }
 
