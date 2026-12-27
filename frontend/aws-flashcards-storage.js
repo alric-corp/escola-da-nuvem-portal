@@ -194,8 +194,12 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
 
   // Um registro ausente lido com sucesso entra no cache como null. Uma chave ainda não lida
   // após falha do armazenamento pode conter histórico e não pode contar como cartão novo.
+  function localReviewKnown(card) {
+    return memoryOnly || cache.has(keyFor(card));
+  }
+
   function hasLocalProgress(cards) {
-    return memoryOnly || cards.every((card) => cache.has(keyFor(card)));
+    return cards.every(localReviewKnown);
   }
 
   function confirmedAgenda(cards) {
@@ -295,7 +299,8 @@ export function createFlashStorage({ ownerId, certificationId, local, session, l
   }
 
   return {
-    prefix, review, progress, hasLocalProgress, confirmedAgenda, rate, recoveredRating, confirmation, loadSession, saveSession,
+    prefix, review, progress, localReviewKnown, hasLocalProgress, confirmedAgenda, rate,
+    recoveredRating, confirmation, loadSession, saveSession,
     warning: () => ({ progress: unavailable, session: sessionUnavailable }),
   };
 }

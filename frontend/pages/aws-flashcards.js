@@ -61,8 +61,9 @@ function presentation(ui, card, now = flashClock(ui.sync)) {
   const key = flashCardKey(card);
   if (ui.session?.practice?.includes(key)) return "practice";
   const { sync } = ui;
+  const record = ui.store.review(card);
   return classifyFlashPresentation({
-    record: ui.store.review(card), now, sourceKnown: !sync || sync.hasLoaded("flashcard"),
+    record, now, sourceKnown: sync ? sync.hasLoaded("flashcard") : ui.store.localReviewKnown(card),
     blocked: Boolean(sync?.pending("flashcard", key).length),
   });
 }
@@ -127,7 +128,8 @@ function modeSettings(ui, getMissedQuestions) {
   const midnight = new Date(ui.clock);
   midnight.setHours(24, 0, 0, 0);
   ui.refreshAt = Math.min(stats.upcoming[0] ?? Infinity, schedule.upcoming[0] ?? Infinity, midnight.getTime());
-  return { available, pool, selected, progress, stats, agenda, schedule };
+  const agendaReady = agenda ? !agenda.loading : ui.store.hasLocalProgress(available);
+  return { available, pool, selected, progress, stats, agenda, schedule, agendaReady };
 }
 
 function storageNotice(ui) {
@@ -145,24 +147,24 @@ function flashBreadcrumbs(certification, tail) {
   return libraryBreadcrumbs(certification, tail ? [["Flashcards", `${certification.id}/flashcards`], [tail]] : [["Flashcards"]]);
 }
 
-// Estados da agenda, em ordem de prioridade para o aluno: sem conexão, conflito, pendência, só neste navegador e carregando.
+// Avisos adicionais à leitura da agenda, que o painel do catálogo informa separadamente.
 function agendaStates(ui, agenda) {
   return [
     ui.sync?.status() === "offline" && "Sem conexão. Novas avaliações ficam pendentes e são confirmadas quando a conexão voltar.",
     agenda?.conflicts && `${plural(agenda.conflicts, "avaliação em conflito", "avaliações em conflito")}. Confira o painel de sincronização.`,
     agenda?.pending && `${plural(agenda.pending, "avaliação pendente", "avaliações pendentes")} de sincronização.`,
     agenda?.localOnly && `${plural(agenda.localOnly, "avaliação salva", "avaliações salvas")} neste navegador, sem sincronização.`,
-    agenda?.loading && "Carregando a agenda confirmada…",
   ].filter(Boolean);
 }
 
 // A disponibilidade total aparece no catálogo. Aqui ficam os próximos horários e os avisos de sincronização.
-function upcoming(ui, agenda, schedule) {
-  const dueTimes = [...new Set(schedule.upcoming)].slice(0, 3);
+function upcoming(ui, agenda, schedule, agendaReady) {
+  const dueTimes = agendaReady ? [...new Set(schedule.upcoming)].slice(0, 3) : [];
   const states = agendaStates(ui, agenda);
   if (!dueTimes.length && !states.length) return "";
+  const title = agenda?.loading ? "Sincronização dos Flashcards" : agenda ? "Agenda confirmada" : "Próximas revisões";
   return `<section class="flashcards-next" aria-labelledby="flashcards-next-heading">
-    <h2 id="flashcards-next-heading">${agenda ? "Agenda confirmada" : "Próximas revisões"}</h2>
+    <h2 id="flashcards-next-heading">${title}</h2>
     ${dueTimes.length ? `<p>Próxima a partir de ${time(dueTimes[0])} ${localTimeNote}.</p>` : ""}
     ${dueTimes.length > 1 ? `<ul aria-label="Horários seguintes">${dueTimes.slice(1).map((value) => `<li>${time(value)}</li>`).join("")}</ul>` : ""}
     ${states.length ? `<div class="flashcards-states" role="status">${states.map((message) => `<p>${e(message)}</p>`).join("")}</div>` : ""}
@@ -202,8 +204,8 @@ const stateLine = ({ newCards, due, overdue, scheduled }) => [
 // agendados somam os cartões do baralho; práticas e reapresentações não mudam a agenda e não aparecem aqui.
 // "Revisados hoje" segue a mesma fonte: com sincronização, `schedule` vem da agenda confirmada (sem número antes da
 // leitura, e a avaliação pendente só conta depois de confirmada); sem ela, da agenda deste navegador.
-function metrics(ui, available, progress, schedule, agenda) {
-  const unread = agenda ? agenda.loading : !ui.store.hasLocalProgress(available);
+function metrics(ui, available, progress, schedule, agenda, agendaReady) {
+  const unread = !agendaReady;
   const { total, domains: byDomain } = unread ? {} :
     flashStateBreakdown(available, agenda?.progress ?? progress, ui.clock, domains);
   const items = [["Cartões no catálogo", available.length],
@@ -313,7 +315,7 @@ function setup(ui, pool, selected) {
 }
 
 // Meta diária de Minha jornada, só leitura: avaliações de hoje (cartões distintos), sem contar prática nem reapresentações.
-function dailyGoal(ui, stats) {
+function dailyGoal(ui, stats, agendaReady) {
   // Metas sincronizadas ainda a caminho: o painel diz que está carregando, em vez de afirmar que não há meta (QA-115-03).
   if (ui.sync && !ui.sync.hasLoaded("journey") && ui.sync.status() === "syncing")
     return '<p class="flashcards-goal" role="status">Carregando a meta de Minha jornada…</p>';
@@ -325,6 +327,7 @@ function dailyGoal(ui, stats) {
     }).read().goals.flashcardsPerDay;
   } catch { goal = null; }
   if (!goal) return `<p class="flashcards-goal">Sem meta diária de Flashcards. <button type="button" class="text-link" data-view="study-journey">Definir em Minha jornada</button></p>`;
+  if (!agendaReady) return `<p class="flashcards-goal" data-flashcard-goal="${goal}">Meta de hoje em Minha jornada: ${e(plural(goal, "cartão", "cartões"))}. O total revisado depende da leitura da agenda.</p>`;
   return `<p class="flashcards-goal" data-flashcard-goal="${goal}" data-flashcard-today="${stats.today}">Meta de hoje em Minha jornada: ${e(`${stats.today} de ${plural(goal, "cartão", "cartões")}`)}${
     stats.today >= goal ? " · concluída" : ""}.</p>`;
 }
@@ -352,7 +355,7 @@ function otherStudyModes(ui) {
 }
 
 function home(certification, ui, getMissedQuestions) {
-  const { available, pool, selected, progress, stats, agenda, schedule } = modeSettings(ui, getMissedQuestions);
+  const { available, pool, selected, progress, stats, agenda, schedule, agendaReady } = modeSettings(ui, getMissedQuestions);
   const { offer, actions } = setup(ui, pool, selected);
   return `${flashBreadcrumbs(certification)}
     <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
@@ -377,16 +380,16 @@ function home(certification, ui, getMissedQuestions) {
         <div id="flashcard-offer" role="status">${offer}</div>
         <div id="flashcard-next-actions">${actions}</div>
       </div>
-      ${dailyGoal(ui, stats)}
+      ${dailyGoal(ui, stats, agendaReady)}
       <details class="flashcards-size" ${disclosure("size")}>
         <summary id="flashcard-size-toggle">${e(sizeLabel(ui.size))}</summary>
         <div class="flashcards-fields">${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}</div>
         <p class="flashcards-note">Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
       </details>
     </section>
-    ${metrics(ui, available, progress, schedule, agenda)}
+    ${metrics(ui, available, progress, schedule, agenda, agendaReady)}
     ${tutorialInvite(ui)}
-    ${upcoming(ui, agenda, schedule)}
+    ${upcoming(ui, agenda, schedule, agendaReady)}
     <details class="flashcards-modes" ${disclosure("modes")}>
       <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
       <ul id="flashcard-study-modes" role="list">${otherStudyModes(ui)}</ul>
