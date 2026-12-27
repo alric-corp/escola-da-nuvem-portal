@@ -316,7 +316,7 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
         ${quickPath ? `<a class="button secondary" href="${e(practiceHref(quickPath))}" data-practice-route="${e(quickPath)}">${e(`Treino rápido · ${definition.domain}`)}</a>` : ""}
       </div>
     </section>` : ""}
-    <details class="aws-challenge-disclosure">
+    <details class="aws-challenge-disclosure aws-challenge-review-references">
       <summary>Referências oficiais · revisadas em <time class="aws-challenge-review-date" datetime="${e(definition.factsCheckedAt)}">${e(date.format(new Date(definition.factsCheckedAt)))}</time></summary>
       <ul>${definition.references.map(([label, url]) => `<li>${officialLink({ label, url })}</li>`).join("")}</ul>
     </details>

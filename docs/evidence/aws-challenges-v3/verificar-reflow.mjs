@@ -109,7 +109,8 @@ try {
     }
     await root.getByRole("button", { name: "Validar solução", exact: true }).click();
     await root.getByRole("heading", { name: "A solução atende a todos os requisitos" }).waitFor();
-    const summary = root.locator("summary").filter({ hasText: /^Referências oficiais/ });
+    const references = root.locator(".aws-challenge-review-references");
+    const summary = references.locator("summary");
     await summary.scrollIntoViewIfNeeded();
     const date = await summary.evaluate(reviewDateLayout);
     await inspect("retorno");
@@ -121,7 +122,7 @@ try {
     }
     measurements.push({ id, dimensions: await first(), date, fonts, zoomFactor, phases });
     if (verdana) {
-      await summary.screenshot({ path: path.join(out, `${profile}-${id}.jpg`), type: "jpeg", quality: 90 });
+      await references.screenshot({ path: path.join(out, `${profile}-${id}.jpg`), type: "jpeg", quality: 90 });
     }
     if (native && id === "clf-grande-migracao-aws") {
       await summary.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -131,7 +132,7 @@ try {
   }
   await writeFile(path.join(out, `${profile}.json`), `${JSON.stringify({ profile, zoom, measurements, errors }, null, 2)}\n`);
   if (errors.length || measurements.some(({ dimensions, date, fonts, phases }) =>
-    dimensions.width !== 320 || date.rects !== 1 || !date.fits || !date.datetime ||
+    dimensions.width !== 320 || date.rects !== 1 || !date.fits || !date.fitsSummary || !date.fitsPanel || !date.datetime ||
     (verdana && (dimensions.root !== "32px" || !fonts.some(({ familyName }) => familyName === "Verdana"))) ||
     phases.some(({ viewport, page, fragments }) => page > viewport + 1 || fragments.length > 0))) process.exitCode = 1;
 } finally {

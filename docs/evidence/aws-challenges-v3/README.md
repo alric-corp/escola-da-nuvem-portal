@@ -122,7 +122,7 @@ Conferidas em 27/12/2026.
 
 ### Saneamento do #347
 
-A contraprova no head `67139c8` encontrou duas caixas de texto na data de cada um dos oito desafios com Verdana, 320 CSS px e texto a 200%. O saneamento mantém cada data em uma linha no elemento `time`, permitindo que o rótulo reflua. O teste novo exige uma única caixa para a data, totalmente contida na linha disponível, e confere a presença de `datetime`.
+A contraprova no head `67139c8` encontrou duas caixas de texto na data de cada um dos oito desafios com Verdana, 320 CSS px e texto a 200%. O saneamento mantém cada data em uma linha no elemento `time`, permitindo que o rótulo reflua. Na primeira correção, o último algarismo avançava 4,125 px além do `summary` nesse perfil e ficava parcialmente cortado no recorte. O recuo compacto devolve essa largura à linha. O teste agora exige uma única caixa de texto para a data, contida no `summary`, no painel e no viewport, e confere `datetime`. As capturas em Verdana incluem o painel inteiro. [Contraprova independente](https://github.com/alric-corp/escola-da-nuvem-portal/issues/338#issuecomment-8124592807)
 
 | Perfil | Largura × altura CSS | Texto e escala | Datas inteiras | Estados medidos |
 | --- | --- | --- | ---: | ---: |

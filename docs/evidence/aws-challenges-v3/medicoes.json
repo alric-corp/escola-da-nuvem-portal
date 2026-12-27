@@ -15,7 +15,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -76,7 +81,12 @@
             "text": "27/12/2026",
             "datetime": "2026-12-27",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -122,7 +132,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -183,7 +198,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -244,7 +264,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -290,7 +315,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -336,7 +366,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -382,7 +417,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 267.125,
+            "summaryRight": 279,
+            "panelRight": 296
           },
           "fonts": [
             {
@@ -449,7 +489,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -502,7 +547,12 @@
             "text": "27/12/2026",
             "datetime": "2026-12-27",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 237.5625,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -540,7 +590,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -593,7 +648,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -646,7 +706,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -684,7 +749,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -722,7 +792,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -760,7 +835,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "phases": [
             {
@@ -834,7 +914,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -888,7 +973,12 @@
             "text": "27/12/2026",
             "datetime": "2026-12-27",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 237.55859375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -927,7 +1017,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -981,7 +1076,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -1035,7 +1135,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -1074,7 +1179,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -1113,7 +1223,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [
@@ -1152,7 +1267,12 @@
             "text": "26/12/2026",
             "datetime": "2026-12-26",
             "rects": 1,
-            "fits": true
+            "fits": true,
+            "fitsSummary": true,
+            "fitsPanel": true,
+            "right": 238.609375,
+            "summaryRight": 279,
+            "panelRight": 292
           },
           "zoomFactor": 3.9999999999999996,
           "phases": [

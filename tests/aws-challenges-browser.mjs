@@ -775,8 +775,12 @@ test("as datas de revisão dos oito desafios V3 permanecem inteiras a 320 px com
     const summary = result(page).locator("summary").filter({ hasText: /^Referências oficiais/ });
     dates.push({ id, expectedDate: definition.factsCheckedAt, ...await summary.evaluate(reviewDateLayout) });
   }
-  assert.deepEqual(dates.map(({ rects, fits, text, datetime, expectedDate }) => [rects, fits, Boolean(text) && datetime === expectedDate]),
-    v3ChallengeIds.map(() => [1, true, true]), JSON.stringify(dates));
+  assert.deepEqual(
+    dates.map(({ rects, fits, fitsSummary, fitsPanel, text, datetime, expectedDate }) =>
+      [rects, fits, fitsSummary, fitsPanel, Boolean(text) && datetime === expectedDate]),
+    v3ChallengeIds.map(() => [1, true, true, true, true]),
+    JSON.stringify(dates),
+  );
 });
 
 // Desafios novos (não V1): teclado, foco, aria-live e dicas durante exame ativo.

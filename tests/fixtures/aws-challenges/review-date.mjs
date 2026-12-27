@@ -14,12 +14,21 @@ export function reviewDateLayout(summary) {
     range.setStart(node, match.index);
     range.setEnd(node, match.index + match[0].length);
     const rects = [...range.getClientRects()];
+    const summaryBounds = summary.getBoundingClientRect();
+    const panelBounds = summary.parentElement.getBoundingClientRect();
+    const fitsWithin = ({ left, right }) => rects.length > 0 &&
+      rects.every((rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5);
     return {
       text: match[0],
       datetime: summary.querySelector("time")?.getAttribute("datetime") ?? null,
       rects: rects.length,
-      fits: rects.length > 0 && rects.every(({ left, right }) => left >= 0 && right <= innerWidth + 1),
+      fits: fitsWithin({ left: 0, right: innerWidth }),
+      fitsSummary: fitsWithin(summaryBounds),
+      fitsPanel: fitsWithin(panelBounds),
+      right: rects.length ? Math.max(...rects.map(({ right }) => right)) : null,
+      summaryRight: summaryBounds.right,
+      panelRight: panelBounds.right,
     };
   }
-  return { text: null, datetime: null, rects: 0, fits: false };
+  return { text: null, datetime: null, rects: 0, fits: false, fitsSummary: false, fitsPanel: false };
 }
