@@ -159,7 +159,7 @@ export default [
 
   // 2.2 e 2.4 · Evidências, proteção de dados e segurança operacional.
   ["d2-trilha-cloudtrail-retencao", "2.2", "cenario",
-    "Em janeiro, a equipe precisa começar a guardar por um ano o registro de mudanças de permissões. Como manter esse histórico?",
+    "A equipe quer manter em seu bucket S3, por um ano, o registro de chamadas à API que alterarem permissões a partir de hoje. Que recurso entrega esses eventos diretamente ao bucket?",
     "Uma trilha do AWS CloudTrail envia os eventos ao S3.",
     "O histórico de eventos da região cobre os últimos 90 dias de eventos de gerenciamento. Uma trilha registra os eventos futuros conforme o escopo configurado. A equipe define por quanto tempo mantém os registros no bucket.",
     ["s:cloudtrail", "f:auditoria-e-observabilidade", "s:s3"],
@@ -180,7 +180,7 @@ export default [
     "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html", 1, reviewedAt],
 
   ["d2-audit-manager-evidencia-controles", "2.2", "cenario",
-    "Uma equipe que já coletava evidências com um serviço AWS precisa retomar a avaliação dos controles dos seus recursos. O relatório SOC da AWS já está em mãos. Qual serviço reúne evidências para essa avaliação?",
+    "A conta já tem uma avaliação formal que associa evidências de eventos de API e de regras de configuração a controles da empresa. Que serviço mantém a coleta para essa avaliação?",
     "AWS Audit Manager: coleta evidências dos controles em escopo.",
     "O AWS Artifact fornece relatórios e acordos da AWS. Na conta e região em que já está configurado, o AWS Audit Manager reúne evidências da avaliação. Interpretar essas evidências e comprovar os controles continua sendo trabalho da equipe.",
     ["f:governanca-e-conformidade", "s:artifact", "f:auditoria-e-observabilidade"],
@@ -222,7 +222,7 @@ export default [
     "https://docs.aws.amazon.com/inspector/latest/user/scanning-machine-images.html", 1, reviewedAt],
 
   ["d2-security-hub-cspm-controle", "2.4", "comparacao",
-    "O painel já mostra alertas de ameaças. A equipe agora quer verificar se suas configurações cumprem controles de um padrão de segurança. Que capacidade atende esse objetivo?",
+    "Dentro da família AWS Security Hub, a equipe quer gerar achados quando a configuração de um recurso fica fora dos controles de um padrão. Qual capacidade gera esses achados para a triagem?",
     "AWS Security Hub CSPM: avalia os recursos contra controles definidos.",
     "O AWS Security Hub reúne achados para priorizar e coordenar a resposta. O Security Hub CSPM gera achados da avaliação de configurações contra controles e pode enviá-los ao painel.",
     ["s:security-hub", "f:protecao-e-deteccao", "c:guardduty-inspector-macie-security-hub"],
