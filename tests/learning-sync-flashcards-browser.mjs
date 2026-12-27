@@ -716,7 +716,12 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
   const values = () => page.locator(".flashcards-overview dl > div, .flashcards-metrics dl > div").evaluateAll((items) =>
     Object.fromEntries(items.map((item) => [item.querySelector("dt").textContent, Number(item.querySelector("dd").textContent)])));
   const unread = page.locator(".flashcards-overview [data-flashcard-states-unread]");
+  const upcoming = page.locator(".flashcards-next");
+  const notices = page.getByRole("region", { name: "Sincronização dos Flashcards", exact: true });
+  const confirmedAgenda = page.getByRole("region", { name: "Agenda confirmada", exact: true });
   await unread.getByText("Carregando a agenda confirmada…", { exact: true }).waitFor();
+  assert.equal(await confirmedAgenda.count(), 0);
+  assert.equal(await upcoming.locator("time").count(), 0);
   assert.deepEqual(Object.keys(await values()), ["Cartões no catálogo"], "nenhum estado nem Revisados hoje antes da leitura");
   assert.equal(await metricsBlock.getByRole("list", { name: "Por domínio" }).count(), 0);
   held.resolve();
@@ -724,11 +729,15 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
   await unread.getByText("A agenda confirmada está indisponível agora. Os números aparecem quando ela for carregada.", { exact: true })
     .waitFor({ timeout: 5_000 });
   assert.deepEqual(Object.keys(await values()), ["Cartões no catálogo"]);
+  assert.equal(await confirmedAgenda.count(), 0);
+  assert.equal(await upcoming.locator("time").count(), 0);
 
   failing = false;
   await page.locator('#learning-sync-status [data-action="refresh-learning-sync"]').click();
   await syncStatus(page, "Sincronizado");
   await unread.waitFor({ state: "detached" });
+  await notices.waitFor({ state: "detached" });
+  assert.equal(await confirmedAgenda.count(), 0);
   assert.equal(await metricsBlock.evaluate((node) => node.open), true, "a atualização não fecha o bloco aberto");
   assert.deepEqual(await values(), {
     "Cartões no catálogo": deckCards.length, "Sem avaliação confirmada": deckCards.length, "Revisões disponíveis": 0, "Revisões futuras": 0, "Revisados hoje": 0,
@@ -742,6 +751,7 @@ test("#119: estados por domínio só com a agenda confirmada, sem zero antes da 
   await syncStatus(page, "Sincronizado");
   assert.equal((await review(fixture, subject, flashCardKey(reviewed))).status, 200);
   await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).click();
+  await confirmedAgenda.locator("time").waitFor();
   await metricsBlock.locator("summary").waitFor();
   if (!(await metricsBlock.evaluate((node) => node.open))) await metricsBlock.locator("summary").click();
   await metricsBlock.getByRole("list", { name: "Por domínio" }).waitFor();

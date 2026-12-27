@@ -886,34 +886,78 @@ test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões
   assert.deepEqual(await session(page), running, "a fila de 50 e a avaliação anterior sobrevivem à recarga");
 });
 
-test("#350: falha de leitura da agenda deste navegador mantém a sessão em memória sem inventar zeros", async (t) => {
+test("#350: uma agenda local ilegível permite prática sem inventar revisões nem progresso da meta", async (t) => {
   const { page } = await open(t);
-  const [overdue] = deck.cards;
-  await seedStates(page, [[overdue, "late"]]);
-  await page.addInitScript((storagePrefix) => {
+  const [overdue, reviewedToday] = deck.cards;
+  const overdueKey = flashCardKey(overdue), reviewedTodayKey = flashCardKey(reviewedToday);
+  await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
+  await seedReviews(page, { goal: 3 });
+  await page.addInitScript(({ storagePrefix, overdueKey, reviewedTodayKey, day }) => {
+    if (sessionStorage.getItem("seeded-agenda-ilegivel")) return;
+    sessionStorage.setItem("seeded-agenda-ilegivel", "1");
+    const now = Date.now(), today = new Date(now).setHours(0, 0, 0, 0);
+    const records = [[overdueKey, now - day - 3600000], [reviewedTodayKey, today]];
+    for (const [key, reviewedAt] of records) {
+      localStorage.setItem(storagePrefix + "." + key, JSON.stringify({
+        schema: 1, version: Number(key.split(".v").at(-1)), rating: "recalled", stage: 0, count: 1,
+        reviewedAt, dueAt: reviewedAt + day, token: "agenda-ilegivel-" + reviewedAt,
+      }));
+    }
     const getItem = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
       if (this === localStorage && key.startsWith(storagePrefix + ".")) throw new Error("Falha de leitura simulada");
       return getItem.call(this, key);
     };
-  }, prefix);
+  }, { storagePrefix: prefix, overdueKey, reviewedTodayKey, day });
   await page.goto(libraryUrl());
-  const startButton = button(page, "Começar revisão");
-  await startButton.waitFor();
   const overview = page.locator(".flashcards-overview");
-  assert.deepEqual(await dlValues(overview), { "Cartões no catálogo": String(deck.cards.filter((card) => card.certification === certification).length) });
-  await overview.getByText("A agenda deste navegador está indisponível. A sessão usa o progresso desta aba.", { exact: true }).waitFor();
+  await overview.getByText(/A agenda deste navegador está indisponível/u).waitFor();
+  const total = deck.cards.filter((card) => card.certification === certification).length;
+  assert.deepEqual(await dlValues(overview), { "Cartões no catálogo": String(total) });
+
+  const goal = page.locator(".flashcards-goal");
+  await goal.filter({ hasText: "3 cartões" }).waitFor();
+  const unavailableGoal = await goal.innerText();
+  assert.match(unavailableGoal, /depende da leitura da agenda/u);
+  assert.doesNotMatch(unavailableGoal, /\b\d+\s+de\s+3\b/u);
+  assert.equal(await goal.getAttribute("data-flashcard-today"), null);
+  const preview = await kinds(page);
+  assert.deepEqual({ due: preview.due, new: preview.new }, { due: 0, new: 0 });
+  assert.ok(preview.practice > 1 && preview.practice <= 20);
+  assert.equal(await button(page, "Começar revisão").count(), 0);
   const stored = await reviewRecords(page);
-  assert.equal(stored.length, 1, "o registro vencido está gravado e a falha simula somente a leitura");
-  await startButton.click();
+  assert.equal(stored.length, 2, "há um cartão vencido e outro avaliado hoje no armazenamento");
+  await button(page, "Começar prática").click();
   await prompt(page).waitFor();
-  assert.equal((await session(page)).queue.length, 10);
+  const { queue, practice } = await session(page);
+  assert.equal(queue.length, preview.practice);
+  assert.deepEqual(practice, queue);
+  await answerCard(page);
+  assert.deepEqual((await session(page)).outcomes, ["recalled"]);
   await button(page, "Encerrar sessão").click();
   await heading(page, "Sessão encerrada").waitFor();
+  await page.getByText(/1 cartão com primeira avaliação · 0 revisões programadas/u).waitFor();
+  await page.getByText(/^1 cartão em prática/u).waitFor();
   const forecast = page.getByRole("region", { name: "Próximos 14 dias" });
   assert.match(await forecast.innerText(), /agenda deste navegador.*indisponível/iu);
   assert.doesNotMatch(await forecast.innerText(), /Ainda não há revisões agendadas/u);
   assert.equal(await forecast.getByRole("list", { name: "Revisões por dia" }).count(), 0);
+  assert.equal(await page.locator(".flashcards-agenda time, .flashcards-forecast time").count(), 0);
+  assert.deepEqual(await reviewRecords(page), stored);
+
+  await button(page, "Voltar aos Flashcards").click();
+  assert.deepEqual(await kinds(page), { due: 0, new: 0, practice: preview.practice });
+  await page.reload();
+  await button(page, "Começar revisão").waitFor();
+  assert.deepEqual(await dlValues(overview), {
+    "Cartões no catálogo": String(total), "Nunca avaliados": String(total - 2), "Revisões disponíveis": "1", "Revisões futuras": "1",
+  });
+  assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 1 de 3 cartões.");
+  assert.deepEqual(await kinds(page), { due: 1, new: 10, practice: 0 });
+  await start(page);
+  const restored = await session(page);
+  assert.equal(restored.queue[0], overdueKey);
+  assert.equal(restored.queue.includes(reviewedTodayKey), false);
   assert.deepEqual(await reviewRecords(page), stored);
 });
 
