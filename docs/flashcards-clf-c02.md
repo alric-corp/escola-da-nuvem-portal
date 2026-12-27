@@ -2,30 +2,41 @@
 
 Entre em **Biblioteca AWS → Flashcards**. Tente responder de memória e revele a resposta para conferir o que conseguiu explicar. Após revelar, escolha **Não lembrei**, **Lembrei com esforço** ou **Lembrei**. Nas revisões programadas, o intervalo estimado aparece antes da confirmação.
 
-Uma sessão oferece até **10, 20 ou 30 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão. Avaliar um cartão que ainda não venceu é prática e também preserva a programação.
+Uma sessão oferece até **10, 20, 30 ou 50 cartões**, com 20 como padrão. A tela informa a quantidade disponível, a posição na fila e os resultados das avaliações. Encerrar antes do fim mantém as avaliações confirmadas. Abrir um conteúdo relacionado, revelar uma resposta ou sair antes de confirmar preserva a programação anterior do cartão. Avaliar um cartão que ainda não venceu é prática e também preserva a programação.
 
 ## Painel inicial
 
 O painel tem uma ação principal: **Começar revisão**. Quando a fila tem só cartões em prática, a ação passa a ser **Começar prática**, porque a sessão não altera a agenda.
 
-- **Contagem:** acima do botão, o painel mostra a contagem da próxima sessão e separa revisões (cartões vencidos), novos e cartões em prática. A contagem vem da mesma seleção usada para iniciar a sessão (`selectFlashcards`), e o total vem de `flashSessionPlan` aplicado a essa fila. Por isso o número é o da fila inicial efetiva. O painel não promete 20 cartões quando só cinco estão disponíveis.
+- **Catálogo e agenda:** o painel mostra o total do catálogo, quantos cartões nunca foram avaliados, quantos têm revisão disponível e quantos têm uma revisão futura. Com sincronização, a contagem de cartões sem avaliação usa os dados confirmados. Quando a agenda ainda não é conhecida, só aparece o total do catálogo.
+- **Próxima sessão:** acima do botão, o painel separa revisões disponíveis, novos e cartões em prática na fila inicial. A previsão e o botão usam a mesma seleção (`selectFlashcards`). A fila pode ter menos cartões que o tamanho escolhido.
 - **Oferta atualizada:** se a disponibilidade mudar entre a exibição e o clique (por exemplo, um cartão vence), o painel mostra a nova composição e não inicia uma fila diferente da que o aluno viu.
 - **Reaprendizagem:** um cartão esquecido volta até duas vezes na mesma sessão. Essas reapresentações não entram na contagem prévia, não contam como novos e não entram na meta diária.
 - **Meta diária:** a meta de **Minha jornada** aparece em uma linha, só para leitura. Enquanto as metas sincronizadas carregam, o painel diz que está carregando. A linha se atualiza quando a meta chega do servidor ou muda em outra aba. Ela conta os cartões distintos avaliados hoje; prática e reapresentações não somam. Sem meta definida, o painel oferece o caminho para Minha jornada.
-- **Blocos recolhidos:** o tamanho da sessão (10, 20 ou 30; padrão 20), as outras formas de estudar e o progresso no baralho ficam recolhidos. Uma atualização automática do painel mantém abertos os blocos que o aluno abriu e o foco de teclado no controle em uso.
+- **Controles:** selecione o ritmo no painel. O controle de tamanho mostra o limite escolhido e abre as opções de 10, 20, 30 e 50. As outras formas de estudar e o progresso por domínio ficam recolhidos. O painel conserva as opções abertas e o foco do teclado quando é atualizado.
+- **Continuidade:** depois de concluir, use **Continuar estudando** para conferir a próxima oferta. A sessão só começa quando você escolher a ação de início. A previsão de 14 dias considera apenas cartões com revisão programada. Cartões novos ficam disponíveis no catálogo e entram na fila conforme o ritmo.
 - **Próximas revisões:** aparecem em uma linha. O aviso de conexão aparece e some na transição de rede, sem precisar navegar. Os estados da agenda são distintos: sem conexão, avaliação em conflito, avaliação pendente, avaliação salva só neste navegador e carregando.
 - **Limitação conhecida:** a 320 px com texto a 200%, o título "Flashcards AWS" do cabeçalho compartilhado da Biblioteca não cabe em uma linha sem reduzir a fonte. Ele já se partia antes da #115.
-- **Evidências:** [docs/evidence/flashcards-home-115](evidence/flashcards-home-115/README.md).
+- **Evidências:** [Flashcards Experience V3](evidence/flashcards-experience-v3/README.md) e [painel da #115](evidence/flashcards-home-115/README.md).
 
-## Modos de estudo
+## Ritmos e modos de estudo
+
+| Ritmo | Cartões novos por sessão |
+| --- | --- |
+| Leve | Até 5, nas vagas que restarem depois das revisões disponíveis. |
+| Regular (padrão) | Até 10, nas vagas que restarem depois das revisões disponíveis. |
+| Intensivo | Até 30, nas vagas que restarem depois das revisões disponíveis. |
+| Livre | Usa os cartões elegíveis da busca e dos filtros. O único limite de seleção é o tamanho da sessão. |
+
+Os limites de novidades valem a cada sessão. Com uma revisão vencida, tamanho 20 e ritmo Intensivo, a fila pode ter uma revisão e 19 cartões novos. No ritmo Livre, cartões com revisão futura podem entrar como prática.
 
 | Modo | Como a fila é montada |
 | --- | --- |
-| Revisão diária | Seleciona primeiro as revisões disponíveis, com prioridade para as mais antigas. Usa as vagas restantes para apresentar até cinco cartões novos por sessão. |
+| Revisão diária | Seleciona primeiro as revisões disponíveis, com prioridade para as mais antigas. Usa as vagas restantes para apresentar cartões novos até o limite do ritmo escolhido. |
 | Estudar por categoria | Usa a categoria escolhida na Biblioteca. |
 | Estudar por domínio | Usa o domínio da tarefa editorial do cartão no guia CLF-C02. |
 | Revisar minhas dificuldades | Prioriza cartões associados a mais questões respondidas incorretamente nas tentativas concluídas do usuário. |
-| Explorar todos os cartões | Permite escolher a fila por busca, categoria e domínio. |
+| Explorar todos os cartões | Abre o ritmo Livre, com busca, categoria e domínio. |
 
 Em filas com variedade suficiente, a seleção pode alternar domínio ou categoria com uma opção entre os próximos cinco cartões. A separação entre vencidos e novos na revisão diária é preservada. Nas dificuldades, a alternância ocorre dentro de uma mesma prioridade. Cada sessão começa com uma fila finita.
 
@@ -87,7 +98,7 @@ Com a sincronização ativa, a agenda confirmada usa as avaliações que o servi
 
 Com a sincronização desligada, o progresso fica neste navegador. Limpar os dados do site pode apagar as avaliações. Em ambientes com armazenamento compatível, cada registro é separado por identificador da conta, certificação, cartão e versão editorial. O conteúdo publicado define a versão. Correções textuais mantêm a versão quando preservam o sentido pedagógico. Uma mudança de sentido recebe uma nova versão e começa com progresso novo para aquele cartão.
 
-O progresso local de revisão usa `localStorage`. A sessão em andamento usa `sessionStorage` para retomar a fila após recarregar a mesma aba. Para salvar uma avaliação local, a aplicação serializa a operação por cartão com Web Locks e confere se o registro segue na revisão que a aba viu. Isso evita gravar a mesma confirmação duas vezes ou sobrescrever uma avaliação mais recente em outra aba do mesmo navegador.
+O progresso local de revisão usa `localStorage`. A sessão em andamento usa `sessionStorage` para retomar a fila original após recarregar a mesma aba, inclusive com 50 cartões. Ritmo e tamanho são escolhas em memória, por conta e certificação, para a próxima sessão. Ao recarregar ou trocar de conta, voltam a Regular e 20. Uma versão anterior do portal com limite 30 não consegue retomar uma fila de 31 a 50 cartões. As avaliações já gravadas continuam no histórico. Para salvar uma avaliação local, a aplicação serializa a operação por cartão com Web Locks e confere se o registro segue na revisão que a aba viu. Isso evita gravar a mesma confirmação duas vezes ou sobrescrever uma avaliação mais recente em outra aba do mesmo navegador.
 
 Quando faltam o identificador da conta, o armazenamento ou Web Locks, a aplicação permite continuar com progresso temporário em memória e sinaliza essa condição. Dados inválidos são descartados na leitura. Navegadores e dispositivos diferentes mantêm progressos próprios.
 

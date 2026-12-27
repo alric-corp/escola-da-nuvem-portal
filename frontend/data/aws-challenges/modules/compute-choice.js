@@ -150,7 +150,7 @@ export const computeChoice = {
     ["Custos", "O exercício não compara preços. Ele compara quem administra o quê."],
   ],
   layout: {
-    kind: "diagram", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma posição.", title: "Escolha a computação da loja", diagramLabel: "Cargas da loja e tráfego da campanha", paletteTitle: "Serviços e famílias de instância",
+    kind: "diagram", pieceUse: "single", choiceLabel: "Escolher serviço", title: "Escolha a computação da loja", diagramLabel: "Cargas da loja e tráfego da campanha", paletteTitle: "Serviços e famílias de instância",
     paletteOrder: ["fargate", "elb", "ec2", "familia-memoria", "ecs", "auto-scaling", "lambda", "familia-geral", "eks", "familia-computacao", "familia-armazenamento"],
     steps: [
       { title: "Cargas da loja", description: "Duas cargas com necessidades diferentes", branches: [{ slot: "legado" }, { slot: "evento" }] },

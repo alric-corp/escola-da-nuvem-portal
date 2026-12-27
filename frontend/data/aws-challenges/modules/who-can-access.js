@@ -187,7 +187,7 @@ export const whoCanAccess = {
     note: "Regra prática sem JSON: todo pedido começa negado; só passa se houver Allow no IAM, estiver dentro do limite da SCP (em conta-membro) e não sofrer nenhum Deny explícito.",
   },
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     choiceLabel: "Escolher peça",
     reuseNote: "Uma peça pode ser escolhida mais de uma vez se fizer sentido na sua análise, mas observe se a posição pede uma peça estrutural ou um resultado de acesso.",
     title: "Estruture o acesso e avalie os quatro pedidos da Clínica VidaPlena",

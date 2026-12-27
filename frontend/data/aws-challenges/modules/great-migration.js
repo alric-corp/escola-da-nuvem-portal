@@ -142,7 +142,7 @@ export const greatMigration = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5", "R6"],
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     choiceLabel: "Escolher ferramenta",
     title: "Selecione a ferramenta certa para cada frente de migração",
     diagramLabel: "Plano de migração da Indústria Têxtil Horizonte em três frentes",

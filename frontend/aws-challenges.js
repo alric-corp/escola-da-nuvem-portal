@@ -37,17 +37,15 @@ export function validateChallenge(definition, placements) {
   };
 }
 
-// Uso das peças (#257). Uma peça pode ocupar mais de uma posição quando o desafio diz isso ao aluno: `layout.reuseNote` ou,
-// sem `scenarioRequirements`, a nota padrão que o cenário já mostra desde os V1. Sem essa declaração, cada peça ocupa uma
-// posição. A regra lê só o que o desafio declara, nunca as opções aceitas em cada posição.
-export const challengeDefaultReuseNote = "Uma classe pode ser usada em mais de um conjunto.";
-export const challengeReuseNote = ({ layout, scenarioRequirements }) =>
-  layout.reuseNote ?? (scenarioRequirements ? null : challengeDefaultReuseNote);
+// A paleta e a lista descrevem a mesma política da montagem (#348).
+export const challengePaletteRule = ({ layout }) => layout.pieceUse === "reusable" ?
+  "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada." :
+  "Cada peça ocupa uma posição. Ela sai da paleta ao ser posicionada e volta quando deixa a posição.";
 
 /** IDs das opções que a paleta oferece na montagem atual: todas, se a peça é reutilizável; senão, as que não estão posicionadas. */
 export function availableChallengeOptions(definition, placements) {
   const placed = new Set(placements.values());
-  const reusable = challengeReuseNote(definition) !== null;
+  const reusable = definition.layout.pieceUse === "reusable";
   return new Set(definition.options.map(({ id }) => id).filter((id) => reusable || !placed.has(id)));
 }
 

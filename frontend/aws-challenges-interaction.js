@@ -100,8 +100,14 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   }
 
   function place(id, next) {
-    const updated = placeChallengeOption(placements, id, next);
+    drag.discard();
     const { title } = slots.get(id);
+    if (next?.from && placements.get(next.from) !== next.option) {
+      select(null);
+      say("Movimento cancelado.");
+      return;
+    }
+    const updated = placeChallengeOption(placements, id, next);
     if (updated === placements) {
       select(null);
       say(`${title} permanece com a mesma escolha.`);
@@ -124,6 +130,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
   }
 
   function validate() {
+    drag.discard();
     select(null);
     const current = validateChallenge(definition, placements);
     result = current;
@@ -190,6 +197,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     } else if (challengeAction === "validate") validate();
     else if (challengeAction === "review") slots.values().next().value.target.focus();
     else if (challengeAction === "reset") {
+      drag.discard();
       const before = available;
       placements = new Map();
       clearFeedback();
@@ -311,12 +319,13 @@ function attachDrag(root, { buttonSelection, optionVisual, start, drop, cancel }
     frame = requestAnimationFrame(scrollNearEdge);
   }
 
-  function finish(event) {
+  function finish(event, announceCancel = true) {
     if (!drag || (event && event.pointerId !== drag.pointerId)) return false;
     const { source, selection, ghost, target, pointerId } = drag;
     const destination = ghost && event?.type === "pointerup" ? targetAt(event.clientX, event.clientY) : null;
     drag = null;
     if (source.hasPointerCapture(pointerId)) source.releasePointerCapture(pointerId);
+    if (!announceCancel) ignoreClick = true;
     if (!ghost) return false;
     cancelAnimationFrame(frame);
     ghost.remove();
@@ -324,7 +333,7 @@ function attachDrag(root, { buttonSelection, optionVisual, start, drop, cancel }
     source.removeAttribute("data-drag-source");
     root.removeAttribute("data-dragging");
     if (destination) drop(destination.dataset.challengeDrop, selection);
-    else if (root.isConnected) cancel(selection);
+    else if (announceCancel && root.isConnected) cancel(selection);
     return true;
   }
 
@@ -370,5 +379,6 @@ function attachDrag(root, { buttonSelection, optionVisual, start, drop, cancel }
     if (event.target === drag?.source) finish(event);
   });
   root.addEventListener("dragstart", (event) => event.preventDefault());
-  return { cancel: () => finish(), ignoreClick: (event) => ignoreClick && event.detail > 0 };
+  // Outra interação pode alterar a montagem durante a pressão. Descarte o gesto sem tirar o foco da nova ação.
+  return { cancel: () => finish(), discard: () => finish(undefined, false), ignoreClick: (event) => ignoreClick && event.detail > 0 };
 }

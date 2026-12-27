@@ -118,7 +118,7 @@ export const databaseChoice = {
     ["Premissas dos serviços", "Considere o ElastiCache como cache em memória, sem papel de armazenamento principal. Considere Aurora e RDS com instâncias de banco escolhidas pela equipe. Na migração, a cópia dos dados e a conversão do esquema são necessidades distintas."],
     ["Mais de uma resposta", "Quando mais de um serviço atende às premissas, o exercício aceita qualquer um deles. O resultado mostra as opções que atendem."],
   ],
-  layout: { kind: "cards", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma necessidade.", title: "Atribua um serviço a cada necessidade", paletteTitle: "Serviços e ferramentas" },
+  layout: { kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma necessidade.", title: "Atribua um serviço a cada necessidade", paletteTitle: "Serviços e ferramentas" },
   options, slots, requirements,
   hints: [
     "Separe o modelo de dados (relacional ou NoSQL), o papel (banco principal, cache ou migração) e quem administra o servidor.",

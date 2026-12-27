@@ -282,7 +282,7 @@ export const cloudEconomics = {
     note: `Custo fictício do ano: ${fixedAnnual} UD com capacidade fixa de 60 UC e ${elasticAnnual} UD com capacidade ajustável. Na carga estável de 10 UC, ${steadyOwned} UD nos servidores já pagos e ${steadyCloud} UD na nuvem sob demanda. Capacidade ajustável não é sinônimo de economia: o ganho aparece quando a demanda varia.`,
   },
   layout: {
-    kind: "diagram", title: "Monte a decisão da Loja Nascente", diagramLabel: "Da demanda do ano às decisões de capacidade, benefícios, custos e carga estável", paletteTitle: "Cartas de decisão, benefício, prática e custo",
+    kind: "diagram", pieceUse: "single", title: "Monte a decisão da Loja Nascente", diagramLabel: "Da demanda do ano às decisões de capacidade, benefícios, custos e carga estável", paletteTitle: "Cartas de decisão, benefício, prática e custo",
     paletteOrder: [
       "opex", "ec2-fixo", "agilidade", "byol", "migrar-sem-comparar", "escalabilidade", "auto-agendado", "comprometido", "alcance-global", "dimensionamento",
       "fixa-pico", "alta-disponibilidade", "licenca-incluida", "manter-e-estimar", "elasticidade", "capex", "economias-de-escala", "automacao", "auto-dinamico", "migrar-pelo-beneficio",

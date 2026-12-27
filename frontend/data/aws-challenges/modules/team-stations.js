@@ -174,7 +174,7 @@ export const teamStations = {
   ],
   scenarioRequirements: Object.keys(requirements),
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     title: "Monte as soluções das quatro equipes",
     diagramLabel: "Quatro estações: entrega, atendimento, acesso remoto e sensores com painel",
     paletteTitle: "Serviços AWS",
