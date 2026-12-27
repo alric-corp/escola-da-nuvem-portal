@@ -22,6 +22,7 @@ test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, o
     "clf-pilares-well-architected", "clf-adocao-migracao", "clf-criptografia-chaves-segredos", "clf-implantacao-operacao",
     "clf-dados-analytics-ia", "clf-ferramentas-da-equipe", "clf-encontre-o-risco",
     "clf-arquiteto-por-um-dia", "clf-quem-pode-acessar", "clf-dia-da-auditoria", "clf-resposta-a-incidentes",
+    "clf-grande-migracao-aws", "clf-responsavel-pelo-orcamento", "clf-protegendo-organizacao-aws", "clf-investigando-fatura-inesperada",
   ];
   assert.deepEqual(challengeCatalog.map(({ id }) => id), expected);
   for (const ref of expected) {

@@ -143,7 +143,8 @@ test("adoção e migração · validação parcial, troca e nova avaliação usa
 });
 
 test("adoção e migração · filtro 1.3 e destinos existentes mantêm o catálogo publicado", () => {
-  const baseline = challengeCatalog.filter((entry) => entry.id !== id);
+  // Medida sobre a terceira onda (21 desafios), quando este desafio entrou na main.
+  const baseline = challengeCatalog.slice(0, 21).filter((entry) => entry.id !== id);
   const before = createChallengeLookup(orderChallenges(baseline));
   const after = createChallengeLookup(orderChallenges([...baseline, summary]));
   const path = challengePath(id);

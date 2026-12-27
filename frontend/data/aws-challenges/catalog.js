@@ -357,9 +357,70 @@ export const challengeCatalog = [
       "c:guardduty-inspector-macie-security-hub", "c:shield-waf",
     ],
   },
+  {
+    id: "clf-grande-migracao-aws",
+    version: 1,
+    title: "A grande migração para a AWS",
+    task: "1.3",
+    secondaryTasks: [],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Escolha a ferramenta de migração ou transferência de dados para servidores, bancos de dados e arquivos da Indústria Têxtil Horizonte.",
+    icon: ["services", "transform-mgn"],
+    related: [
+      "c:ferramentas-de-transferencia", "s:dms", "s:schema-conversion-tool",
+      "s:transform-mgn", "s:storage-gateway", "f:estrategias-de-migracao",
+    ],
+  },
+  {
+    id: "clf-responsavel-pelo-orcamento",
+    version: 1,
+    title: "Você é o responsável pelo orçamento",
+    task: "1.4",
+    secondaryTasks: [],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Compare a renovação do data center próprio da Rede BioSul com a adoção da AWS, avaliando custos, licenças, práticas de eficiência e quando a nuvem não é mais barata.",
+    icon: ["services", "migration-evaluator"],
+    related: [
+      "f:economia-da-nuvem", "c:capacidade-propria-sob-demanda",
+      "s:migration-evaluator", "s:compute-optimizer", "s:license-manager", "f:cobranca-e-custos",
+    ],
+  },
+  {
+    id: "clf-protegendo-organizacao-aws",
+    version: 1,
+    title: "Protegendo uma organização AWS",
+    task: "2.3",
+    secondaryTasks: [],
+    domainId: "seguranca-conformidade",
+    domain: "Segurança e conformidade",
+    description: "Escolha como autenticar e proteger funcionários, prestadores, aplicações e múltiplas contas no ciclo de vida de identidades do Grupo Atlântico.",
+    icon: ["services", "iam-identity-center"],
+    related: [
+      "f:credenciais-e-federacao", "c:iam-cognito-identity-center",
+      "s:iam-identity-center", "s:iam", "s:organizations", "s:directory-service",
+    ],
+  },
+  {
+    id: "clf-investigando-fatura-inesperada",
+    version: 1,
+    title: "Investigando uma fatura inesperada",
+    task: "4.1",
+    secondaryTasks: ["4.2"],
+    domainId: "cobranca-suporte",
+    domain: "Cobrança, preços e suporte",
+    description: "Investigue por que a fatura fictícia do Estúdio Maré veio 330 UF acima do esperado e escolha a explicação ou ação correta para oito itens.",
+    icon: ["services", "budgets"],
+    related: [
+      "f:cobranca-e-custos", "f:modelos-de-compra", "f:ferramentas-de-custos",
+      "c:modelos-de-compra", "c:ferramentas-de-custos",
+      "s:cost-explorer", "s:organizations", "s:ec2",
+    ],
+  },
 ];
 
-// Desafios mais novos que os V1 e a primeira onda, na ordem de publicação (segunda onda, terceira onda, O6, V3 Onda A). Nas consultas no singular,
+// Desafios mais novos que os V1 e a primeira onda, na ordem de publicação (segunda onda, terceira onda, O6, V3 Ondas A e B). Nas consultas no singular,
 // o aluno não perde o primeiro destino que já tinha: um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha
 // nenhum, e entre os mais novos vale a ordem desta lista, não o ID.
 export const challengeNewerIds = [
@@ -375,6 +436,10 @@ export const challengeNewerIds = [
   "clf-quem-pode-acessar",
   "clf-dia-da-auditoria",
   "clf-resposta-a-incidentes",
+  "clf-grande-migracao-aws",
+  "clf-responsavel-pelo-orcamento",
+  "clf-protegendo-organizacao-aws",
+  "clf-investigando-fatura-inesperada",
 ];
 export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => !challengeNewerIds.includes(id)));
 
