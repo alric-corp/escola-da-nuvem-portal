@@ -94,6 +94,7 @@ const mode = (page, label) => ({
   click: async () => { await disclose(page, ".flashcards-modes"); await button(page, new RegExp("^" + label)).click(); },
 });
 const chooseSize = async (page, value) => { await disclose(page, ".flashcards-size"); await page.getByLabel("Tamanho da sessão").selectOption(value); };
+const choosePace = (page, value) => page.getByRole("combobox", { name: "Ritmo de estudo" }).selectOption(value);
 const reviewRecords = (page, owner = learner) => page.evaluate((scope) => Object.entries(localStorage)
   .filter(([key]) => key.startsWith(scope + ".") && !key.endsWith(".session"))
   .map(([key, value]) => [key, JSON.parse(value)]), flashStoragePrefix(owner.userId, certification));
@@ -217,8 +218,8 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   await startButton.waitFor();
   // #115: uma única ação principal, contagem da próxima fila e o restante recolhido abaixo dela.
   assert.equal(await page.locator("main .button.primary:visible").count(), 1);
-  assert.equal(await page.locator("#flashcard-available").innerText(), "5 cartões nesta sessão.");
-  assert.equal(await page.locator("#flashcard-kinds").innerText(), "5 novos.");
+  assert.equal(await page.locator("#flashcard-available").innerText(), "10 cartões nesta sessão.");
+  assert.equal(await page.locator("#flashcard-kinds").innerText(), "10 novos.");
   const modes = page.locator(".flashcards-modes");
   assert.equal(await modes.evaluate((node) => node.open), false);
   assert.equal(await page.locator(".flashcards-size").evaluate((node) => node.open), false);
@@ -231,6 +232,7 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   assert.match(await page.locator("main").innerText(), /navegador/i);
   await capture("01-painel", page);
   assert.equal(await page.getByLabel("Tamanho da sessão").inputValue(), "20");
+  await choosePace(page, "light");
   await start(page);
   const firstQuestion = await prompt(page).innerText();
   assert.equal((await session(page)).queue.length, 5);
@@ -303,6 +305,9 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   }, { reviewKey, review, elapsed: 11 * minute });
   await summarySchedule.filter({ hasText: "1 cartão disponível agora." }).waitFor();
   assert.equal(await summarySchedule.locator("time").count(), 0);
+  await button(page, "Continuar estudando").click();
+  await choosePace(page, "light");
+  assert.deepEqual(await kinds(page), { due: 1, new: 5, practice: 0 }, "o limite de cinco novos recomeça a cada sessão");
 });
 
 test("Categoria, domínio e estudo livre usam o catálogo e permitem encerrar uma sessão parcial", async (t) => {
@@ -719,9 +724,7 @@ test("a revisão passa a pendente no horário agendado com o painel aberto", asy
     }));
   }, { prefix, key: flashCardKey(deck.cards[0]) });
   await page.goto(libraryUrl("clf-c02/flashcards"));
-  await page.locator(".flashcards-metrics summary").waitFor();
-  await disclose(page, ".flashcards-metrics");
-  const pending = page.locator(".flashcards-metrics dl > div").filter({ hasText: "Revisões pendentes" }).locator("dd");
+  const pending = page.locator(".flashcards-overview dl > div").filter({ hasText: "Revisões disponíveis" }).locator("dd");
   await pending.waitFor();
   assert.equal(await pending.textContent(), "0");
   await page.clock.fastForward(16000);
@@ -801,13 +804,154 @@ test("#115: a contagem prévia de cada tamanho é a fila inicial efetiva, com ve
     assert.deepEqual(practice, []);
     await page.evaluate((key) => sessionStorage.removeItem(key), prefix + ".session");
   }
-  // Com poucos cartões vencidos, a sessão não promete o tamanho escolhido: 3 vencidos e até 5 novos.
+  // Com poucos cartões vencidos, a sessão não promete o tamanho escolhido: 3 vencidos e até 10 novos no Regular.
   const few = await open(t);
   await seedReviews(few.page, { due: 3, future: 40 });
   await few.page.goto(libraryUrl());
   await button(few.page, "Começar revisão").waitFor();
-  assert.deepEqual(await kinds(few.page), { due: 3, new: 5, practice: 0 });
-  assert.equal(await few.page.locator("#flashcard-available").innerText(), "8 cartões nesta sessão.");
+  assert.deepEqual(await kinds(few.page), { due: 3, new: 10, practice: 0 });
+  assert.equal(await few.page.locator("#flashcard-available").innerText(), "13 cartões nesta sessão.");
+});
+
+test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões e uma revisão atrasada", async (t) => {
+  const { page } = await open(t);
+  const catalog = deck.cards.filter((card) => card.certification === certification).slice(0, 274);
+  await page.route((url) => url.pathname === release + "data/aws-flashcards/deck.json",
+    (route) => route.fulfill({ json: { ...deck, cards: catalog } }));
+  const [overdue] = catalog;
+  const overdueKey = flashCardKey(overdue);
+  const catalogKeys = new Set(catalog.map(flashCardKey));
+  assert.equal(catalog.length, 274);
+  await seedStates(page, [[overdue, "late"]]);
+  await page.goto(libraryUrl());
+  await button(page, "Começar revisão").waitFor();
+  const overview = page.locator(".flashcards-overview");
+  assert.equal(await overview.isVisible(), true);
+  assert.deepEqual(await dlValues(overview), {
+    "Cartões no catálogo": "274", "Nunca avaliados": "273", "Revisões disponíveis": "1", "Revisões futuras": "0",
+  });
+  const paceControl = page.getByRole("combobox", { name: "Ritmo de estudo" });
+  const sizeControl = page.getByLabel("Tamanho da sessão", { exact: true });
+  assert.equal(await paceControl.inputValue(), "regular");
+  assert.equal(await sizeControl.inputValue(), "20");
+  assert.deepEqual(await sizeControl.locator("option").evaluateAll((options) => options.map((option) => Number(option.value))), [10, 20, 30, 50]);
+
+  for (const [pace, size, total] of [
+    ["regular", "20", 11], ["light", "20", 6], ["intensive", "20", 20], ["intensive", "50", 31], ["free", "50", 50],
+  ]) {
+    const label = pace + " / " + size;
+    if (pace === "light") {
+      await button(page, "Começar revisão").focus();
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-pace");
+    }
+    await choosePace(page, pace);
+    if (pace === "light") assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-pace");
+    await chooseSize(page, size);
+    assert.equal(await paceControl.inputValue(), pace, label);
+    assert.equal(await sizeControl.inputValue(), size, label);
+    assert.match(await page.locator("#flashcard-size-toggle").innerText(), new RegExp(size + " cartões", "u"));
+    assert.equal(await page.locator("#flashcard-available").innerText(), total + " cartões nesta sessão.", label);
+    const preview = await kinds(page);
+    assert.equal(preview.due + preview.new, total, label);
+    assert.equal(preview.practice, 0, label);
+    await start(page);
+    const { queue, practice } = await session(page);
+    assert.equal(queue.length, total, label);
+    assert.equal(new Set(queue).size, total, label);
+    assert.ok(queue.every((key) => catalogKeys.has(key)), label);
+    assert.equal(preview.due, Number(queue.includes(overdueKey)), label);
+    assert.deepEqual(practice, [], label);
+    if (pace !== "free") {
+      assert.equal(queue[0], overdueKey, label);
+      await button(page, "Encerrar sessão").click();
+      await heading(page, "Sessão encerrada").waitFor();
+      await button(page, "Voltar aos Flashcards").click();
+    }
+  }
+
+  await answerCard(page);
+  const running = await session(page);
+  const nextQuestion = await prompt(page).innerText();
+  assert.deepEqual(running.outcomes, ["recalled"]);
+  await page.reload();
+  await button(page, "Retomar sessão").waitFor();
+  await choosePace(page, "light");
+  await chooseSize(page, "10");
+  assert.equal(await page.locator('[data-flashcard-action="start"]').count(), 0);
+  assert.deepEqual(await session(page), running, "ajustes para a próxima sessão não substituem a fila pausada");
+  await button(page, "Retomar sessão").press("Enter");
+  await prompt(page).waitFor();
+  assert.equal(await prompt(page).innerText(), nextQuestion);
+  assert.deepEqual(await session(page), running, "a fila de 50 e a avaliação anterior sobrevivem à recarga");
+});
+
+test("#350: falha de leitura da agenda deste navegador mantém a sessão em memória sem inventar zeros", async (t) => {
+  const { page } = await open(t);
+  const [overdue] = deck.cards;
+  await seedStates(page, [[overdue, "late"]]);
+  await page.addInitScript((storagePrefix) => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (this === localStorage && key.startsWith(storagePrefix + ".")) throw new Error("Falha de leitura simulada");
+      return getItem.call(this, key);
+    };
+  }, prefix);
+  await page.goto(libraryUrl());
+  const startButton = button(page, "Começar revisão");
+  await startButton.waitFor();
+  const overview = page.locator(".flashcards-overview");
+  assert.deepEqual(await dlValues(overview), { "Cartões no catálogo": String(deck.cards.filter((card) => card.certification === certification).length) });
+  await overview.getByText("A agenda deste navegador está indisponível. A sessão usa o progresso desta aba.", { exact: true }).waitFor();
+  const stored = await reviewRecords(page);
+  assert.equal(stored.length, 1, "o registro vencido está gravado e a falha simula somente a leitura");
+  await startButton.click();
+  await prompt(page).waitFor();
+  assert.equal((await session(page)).queue.length, 10);
+  await button(page, "Encerrar sessão").click();
+  await heading(page, "Sessão encerrada").waitFor();
+  const forecast = page.getByRole("region", { name: "Próximos 14 dias" });
+  assert.match(await forecast.innerText(), /agenda deste navegador.*indisponível/iu);
+  assert.doesNotMatch(await forecast.innerText(), /Ainda não há revisões agendadas/u);
+  assert.equal(await forecast.getByRole("list", { name: "Revisões por dia" }).count(), 0);
+  assert.deepEqual(await reviewRecords(page), stored);
+});
+
+test("#350: previsão com uma revisão preserva o catálogo, e continuar exige novo início", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844, colorScheme: "dark", touch: true });
+  const existing = deck.cards[5];
+  await seedStates(page, [[existing, "later"]]);
+  await page.goto(libraryUrl());
+  await choosePace(page, "free");
+  const query = page.getByRole("searchbox", { name: "Buscar cartões" });
+  await query.fill(existing.question);
+  assert.deepEqual(await kinds(page), { due: 0, new: 0, practice: 1 });
+  await button(page, "Começar prática").tap();
+  await prompt(page).waitFor();
+  await answerCard(page);
+  await heading(page, "Sessão concluída").waitFor();
+  assert.equal(await session(page), null);
+  const forecast = page.getByRole("region", { name: "Próximos 14 dias" });
+  const rows = await forecast.getByRole("list", { name: "Revisões por dia" }).getByRole("listitem").allInnerTexts();
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /: 1 cartão$/u);
+  assert.equal(await forecast.locator("[data-flashcard-forecast-scope]").innerText(), "Cartões novos ficam fora desta previsão.");
+  const continueStudy = button(page, "Continuar estudando");
+  assert.equal(await continueStudy.isVisible(), true);
+  assert.equal(await page.getByRole("button", { name: "Voltar aos Flashcards", exact: true }).count(), 0);
+  await capture("350-resumo-390-escuro", page, forecast);
+  await continueStudy.tap();
+  const homeTitle = heading(page, "Flashcards AWS");
+  await homeTitle.waitFor();
+  assert.ok(await homeTitle.evaluate((node) => node === document.activeElement));
+  assert.equal(await prompt(page).count(), 0, "continuar volta à escolha da sessão sem iniciar outra");
+  assert.equal(await session(page), null);
+  const totals = await dlValues(page.locator(".flashcards-overview"));
+  assert.equal(totals["Nunca avaliados"], String(deck.cards.filter((card) => card.certification === certification).length - 1));
+  assert.equal(totals["Revisões futuras"], "1");
+  await choosePace(page, "regular");
+  assert.deepEqual(await kinds(page), { due: 0, new: 10, practice: 0 });
+  assert.equal((await reviewRecords(page)).length, 1);
 });
 
 test("#115: prática antecipada e reaprendizagem não contam como novos nem inflam a meta diária da Jornada", async (t) => {
@@ -824,7 +968,7 @@ test("#115: prática antecipada e reaprendizagem não contam como novos nem infl
   await answerCard(page, "Lembrei");
   for (let guard = 0; guard < 4 && await prompt(page).count(); guard++) await answerCard(page, "Lembrei");
   await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
-  await button(page, "Voltar aos Flashcards").click();
+  await button(page, "Continuar estudando").click();
   await goal.waitFor();
   assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 2 de 3 cartões.");
   // Estudo livre: cartões ainda não vencidos entram como prática e não mudam a meta nem a contagem de novos.
@@ -836,7 +980,7 @@ test("#115: prática antecipada e reaprendizagem não contam como novos nem infl
   await start(page);
   await answerCard(page, "Lembrei");
   await page.getByRole("heading", { name: "Sessão concluída", exact: true }).waitFor();
-  await button(page, "Voltar aos Flashcards").click();
+  await button(page, "Continuar estudando").click();
   assert.equal(await goal.innerText(), "Meta de hoje em Minha jornada: 2 de 3 cartões.");
 });
 
@@ -844,7 +988,7 @@ test("#115: sem meta, a Jornada é oferecida; em dia, a ação principal fica in
   const { page } = await open(t);
   await seedReviews(page, { future: deck.cards.length });
   await page.goto(libraryUrl());
-  await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas.").waitFor();
+  await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas. Sem cartões novos para esta sessão.").waitFor();
   assert.equal(await button(page, "Começar revisão").isDisabled(), true);
   assert.equal(await page.locator("#flashcard-kinds").count(), 0);
   assert.match(await page.locator(".flashcards-goal").innerText(), /^Sem meta diária de Flashcards\. Definir em Minha jornada$/);
@@ -854,17 +998,22 @@ test("#115: sem meta, a Jornada é oferecida; em dia, a ação principal fica in
 });
 
 test("#115: uma ação principal e blocos sob demanda de 1440 a 320 px com texto a 200%, por teclado e toque", async (t) => {
-  for (const view of [{ width: 1440, height: 1000 }, { width: 1440, height: 1000, colorScheme: "dark" }, { width: 390, height: 844, touch: true },
-    { width: 320, height: 844 }, { width: 320, height: 844, colorScheme: "dark", zoom: 2 }]) {
-    const { page } = await open(t, view);
+  const profiles = [[1440, 1000], [390, 844], [320, 844]].flatMap(([width, height]) =>
+    ["light", "dark"].flatMap((colorScheme) => [1, 2].map((zoom) => ({ width, height, colorScheme, zoom, touch: width === 390 }))));
+  for (const view of profiles) {
+    const { page, context } = await open(t, view);
     await page.goto(libraryUrl());
     const startButton = button(page, "Começar revisão");
     await startButton.waitFor();
-    const label = `${view.width} ${view.colorScheme ?? "light"}${view.zoom ? " 200%" : ""}`;
+    const label = `${view.width} ${view.colorScheme} ${100 * view.zoom}%`;
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), `${16 * view.zoom}px`, label);
+    assert.equal(await page.locator("html").getAttribute("data-theme"), view.colorScheme, label);
+    assert.match(await page.locator("#flashcard-setup").ariaSnapshot(), /combobox "Ritmo de estudo"/u, label);
+    assert.match(await page.locator(".flashcards-overview").ariaSnapshot(), /Revisões futuras/u, label);
     assert.equal(await page.locator("main .button.primary:visible").count(), 1, label);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: rolagem horizontal`);
     // Palavras partidas no painel (a quebra depois de um hífen da palavra é permitida).
-    const split = await page.locator("#flashcard-setup, .flashcards-next").evaluateAll((roots) => roots.flatMap((root) => {
+    const split = await page.locator("#flashcard-setup, .flashcards-next, .flashcards-overview").evaluateAll((roots) => roots.flatMap((root) => {
       const words = [];
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -889,9 +1038,11 @@ test("#115: uma ação principal e blocos sob demanda de 1440 a 320 px com texto
       await page.keyboard.press("Enter");
     }
     assert.equal(await size.evaluate((node) => node.open), true, label);
+    assert.match(await size.ariaSnapshot(), /combobox "Tamanho da sessão"/u, label);
     await page.getByLabel("Tamanho da sessão").focus();
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none", `${label}: foco visível`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: rolagem com o bloco aberto`);
+    await context.close();
   }
 });
 
@@ -907,10 +1058,10 @@ test("#115: uma atualização automática do painel mantém abertos os blocos qu
   }, { prefix, key: flashCardKey(deck.cards[0]) });
   await page.goto(libraryUrl());
   await button(page, "Começar revisão").waitFor();
-  assert.deepEqual(await kinds(page), { due: 0, new: 5, practice: 0 });
+  assert.deepEqual(await kinds(page), { due: 0, new: 10, practice: 0 });
   for (const block of [".flashcards-size", ".flashcards-modes"]) await disclose(page, block);
   await page.clock.fastForward(16000);
-  await page.locator("#flashcard-kinds").getByText("1 revisão e 5 novos.").waitFor();
+  await page.locator("#flashcard-kinds").getByText("1 revisão e 10 novos.").waitFor();
   for (const block of [".flashcards-size", ".flashcards-modes"])
     assert.equal(await page.locator(block).evaluate((node) => node.open), true, block);
 });
@@ -933,18 +1084,18 @@ test("QA-115-01: um vencimento entre a oferta e o clique atualiza a oferta antes
   await seedDueSoon(page);
   await page.goto(libraryUrl());
   await button(page, "Começar revisão").waitFor();
-  assert.deepEqual(await kinds(page), { due: 0, new: 5, practice: 0 });
+  assert.deepEqual(await kinds(page), { due: 0, new: 10, practice: 0 });
   // Sem nova renderização: o cartão vence entre a oferta exibida e o clique.
   await page.clock.fastForward(11000);
   await button(page, "Começar revisão").click();
-  await page.locator("#flashcard-available").getByText("A sessão mudou desde a última atualização. 6 cartões nesta sessão.").waitFor();
+  await page.locator("#flashcard-available").getByText("A sessão mudou desde a última atualização. 11 cartões nesta sessão.").waitFor();
   assert.equal(await session(page), null, "a sessão não começa com uma composição diferente da exibida");
-  assert.deepEqual(await kinds(page), { due: 1, new: 5, practice: 0 });
+  assert.deepEqual(await kinds(page), { due: 1, new: 10, practice: 0 });
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.flashcardAction), "start");
   // Com a nova oferta à vista, o mesmo botão inicia exatamente a fila exibida, com o vencido na frente.
   await start(page);
   const { queue } = await session(page);
-  assert.equal(queue.length, 6);
+  assert.equal(queue.length, 11);
   assert.equal(queue[0], flashCardKey(deck.cards[0]));
 });
 
@@ -952,7 +1103,7 @@ test("QA-115-04: uma fila só de prática oferece Começar prática; a revisão 
   const { page } = await open(t);
   await seedReviews(page, { future: deck.cards.length });
   await page.goto(libraryUrl());
-  await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas.").waitFor();
+  await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas. Sem cartões novos para esta sessão.").waitFor();
   await mode(page, "Explorar todos os cartões").click();
   await page.getByLabel("Buscar cartões", { exact: true }).fill(deck.cards[5].question);
   await page.getByText("1 cartão nesta sessão.", { exact: true }).waitFor();
@@ -976,7 +1127,7 @@ test("QA-115-05: a atualização automática mantém o foco de teclado no contro
     assert.equal(await page.evaluate(() => document.activeElement.id), id);
   }
   await page.clock.fastForward(16000);
-  await page.locator("#flashcard-kinds").getByText("1 revisão e 5 novos.").waitFor();
+  await page.locator("#flashcard-kinds").getByText("1 revisão e 10 novos.").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-size-toggle", "o foco continua no controle, não em BODY");
   assert.equal(await page.locator(".flashcards-size").evaluate((node) => node.open), true);
   await page.keyboard.press("Tab");
@@ -1067,7 +1218,7 @@ for (const [name, viewport] of [["1440 px", { height: 900 }], ["320 px com texto
     assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 12 dias.");
     // Fonte e horário já estão na agenda da sessão, logo acima: a previsão não os repete.
     await page.locator(".flashcards-agenda").getByRole("heading", { name: "Agenda neste navegador", level: 2 }).waitFor();
-    assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(), "É uma previsão: novas avaliações mudam as datas.");
+    assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(), "Cartões novos ficam fora desta previsão. As avaliações podem mudar as datas.");
     assert.equal(await forecast.locator('[role="status"]').count(), 0);
     assert.deepEqual(await forecast.evaluate(brokenWords), []);
     // A grade das avaliações do resumo também não parte «Não lembrei» nem «Lembrei» com texto a 200%.
@@ -1116,7 +1267,7 @@ test("#119: sem a agenda da sessão, a previsão diz a fonte e o horário e conc
   assert.equal(rows[2], "Depois dos 14 dias: 1 cartão");
   assert.equal(await forecast.locator("[data-flashcard-forecast-empty]").innerText(), "Nenhuma revisão nos outros 13 dias.");
   assert.equal(await forecast.locator("[data-flashcard-forecast-note]").innerText(),
-    "É uma previsão: novas avaliações mudam as datas. Fonte: agenda neste navegador, no horário deste dispositivo.");
+    "Cartões novos ficam fora desta previsão. As avaliações podem mudar as datas. Fonte: agenda neste navegador, no horário deste dispositivo.");
   assert.doesNotMatch(await page.locator(".flash-session").innerText(), /\b1 (disponíveis|cartões)\b/);
   assert.deepEqual(await forecast.evaluate(brokenWords), []);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -1295,9 +1446,10 @@ for (const [name, viewport] of [
     assert.equal(await metricsBlock.evaluate((node) => node.open), true);
     assert.equal(await page.evaluate(() => document.activeElement.id), "flashcard-metrics-toggle");
     const total = deck.cards.filter((card) => card.certification === certification).length;
-    assert.deepEqual(await dlValues(metricsBlock), {
-      "Cartões no baralho": String(total), Novos: String(total - 4), "Revisões pendentes": "3", Agendados: "1", "Revisados hoje": "0",
+    assert.deepEqual(await dlValues(page.locator(".flashcards-overview")), {
+      "Cartões no catálogo": String(total), "Nunca avaliados": String(total - 4), "Revisões disponíveis": "3", "Revisões futuras": "1",
     });
+    assert.deepEqual(await dlValues(metricsBlock), { "Revisados hoje": "0" });
     assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
       "Revisões pendentes são os cartões disponíveis para revisar agora. Dos 3 disponíveis, 1 está atrasado: a revisão venceu antes de hoje.");
     assert.match(await metricsBlock.locator("[data-flashcard-states-note]").innerText(),
@@ -1379,7 +1531,9 @@ test("#119: os estados por domínio são da conta atual e não carregam a agenda
   await page.goto(libraryUrl());
   await button(page, "Começar revisão").waitFor();
   await disclose(page, ".flashcards-metrics");
-  assert.equal((await dlValues(page.locator(".flashcards-metrics")))["Revisões pendentes"], "3");
+  assert.equal((await dlValues(page.locator(".flashcards-overview")))["Revisões disponíveis"], "3");
+  await choosePace(page, "intensive");
+  await chooseSize(page, "50");
   await page.evaluate(() => localStorage.setItem("avanca.session", JSON.stringify({
     accessToken: "flashcards-outro", expires: Date.now() + 86400000,
   })));
@@ -1388,9 +1542,12 @@ test("#119: os estados por domínio são da conta atual e não carregam a agenda
   await disclose(page, ".flashcards-metrics");
   const metricsBlock = page.locator(".flashcards-metrics");
   const total = deck.cards.filter((card) => card.certification === certification).length;
-  assert.deepEqual(await dlValues(metricsBlock), {
-    "Cartões no baralho": String(total), Novos: String(total), "Revisões pendentes": "0", Agendados: "0", "Revisados hoje": "0",
+  assert.equal(await page.getByRole("combobox", { name: "Ritmo de estudo" }).inputValue(), "regular");
+  assert.equal(await page.getByLabel("Tamanho da sessão", { exact: true }).inputValue(), "20");
+  assert.deepEqual(await dlValues(page.locator(".flashcards-overview")), {
+    "Cartões no catálogo": String(total), "Nunca avaliados": String(total), "Revisões disponíveis": "0", "Revisões futuras": "0",
   });
+  assert.deepEqual(await dlValues(metricsBlock), { "Revisados hoje": "0" });
   assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(), "Revisões pendentes são os cartões disponíveis para revisar agora.");
   assert.equal(await metricsBlock.getByText(/atrasad/u).count(), 0);
   assert.equal((await reviewRecords(page, secondLearner)).length, 0);

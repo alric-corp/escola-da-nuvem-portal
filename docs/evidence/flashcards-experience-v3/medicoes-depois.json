@@ -1,0 +1,647 @@
+{
+  "revision": "f349eb639ab68d16da8d700d5612f9f2dac5c6aa",
+  "fixture": {
+    "cards": 274,
+    "newCards": 273,
+    "overdue": 1
+  },
+  "variants": [
+    {
+      "variant": "320-100-claro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 756,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-100-escuro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 756,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-200-claro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1908,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-200-escuro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1908,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-100-claro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 731,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      },
+      "forecastAX": "- region \"Próximos 14 dias\":\n  - heading \"Próximos 14 dias\" [level=2]\n  - list \"Revisões por dia\":\n    - listitem:\n      - time: sex., 25 de dez.\n      - text: \": 1 cartão\"\n  - paragraph: Nenhuma revisão nos outros 13 dias.\n  - paragraph: Cartões novos ficam fora desta previsão. As avaliações podem mudar as datas."
+    },
+    {
+      "variant": "390-100-escuro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 731,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-200-claro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1628,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-200-escuro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1628,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-100-claro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 658,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-100-escuro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 658,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-200-claro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1358,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-200-escuro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 10,
+        "practice": 0,
+        "text": "1 revisão e 10 novos."
+      },
+      "primaryActionBottom": 1358,
+      "overview": "- region \"Seu catálogo\":\n  - heading \"Seu catálogo\" [level=2]\n  - term: Cartões no catálogo\n  - definition: \"274\"\n  - term: Nunca avaliados\n  - definition: \"273\"\n  - term: Revisões disponíveis\n  - definition: \"1\"\n  - term: Revisões futuras\n  - definition: \"0\"\n  - paragraph: 1 revisão atrasada entre as disponíveis.",
+      "pace": "regular",
+      "paceFocus": "solid",
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - text: Ritmo de estudo\n  - combobox \"Ritmo de estudo\":\n    - option \"Leve\"\n    - option \"Regular\" [selected]\n    - option \"Intensivo\"\n    - option \"Livre\"\n  - paragraph: Revisões disponíveis primeiro. Até 10 novos por sessão.\n  - status:\n    - paragraph: 11 cartões nesta sessão.\n    - paragraph: 1 revisão e 10 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Tamanho da sessão · 20 cartões Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n      - option \"50 cartões\"\n    - paragraph: Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 20,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
