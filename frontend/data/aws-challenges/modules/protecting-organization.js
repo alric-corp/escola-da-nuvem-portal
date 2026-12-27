@@ -176,7 +176,7 @@ export const protectingOrganization = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     choiceLabel: "Escolher proteção",
     title: "Proteja a autenticação e o ciclo de vida das identidades nas 12 contas",
     diagramLabel: "Ciclo de vida de identidades do Grupo Atlântico em três etapas",

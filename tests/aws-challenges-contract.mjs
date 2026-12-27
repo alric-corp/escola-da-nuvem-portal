@@ -100,6 +100,9 @@ test("o validador aceita o módulo-modelo e rejeita ID, domínio, tarefa, fonte 
     [{ factsCheckedAt: "05/12/2026" }, /AAAA-MM-DD/],
     [{ references: [["Blog", "https://example.com/x"]] }, /URL oficial/],
     [{ layout: { ...modelDefinition.layout, kind: "mapa" } }, /layout\.kind/],
+    [{ layout: { ...modelDefinition.layout, pieceUse: undefined } }, /layout\.pieceUse/],
+    [{ layout: { ...modelDefinition.layout, pieceUse: "duas" } }, /layout\.pieceUse/],
+    [{ layout: { ...modelDefinition.layout, reuseNote: "Uma peça pode repetir." } }, /layout\.reuseNote/],
     [{ hints: [] }, /hints/],
   ];
   for (const [patch, expected] of cases) {
@@ -117,6 +120,16 @@ test("o validador exige critério determinístico e ao menos uma solução por p
   assert.match(validateChallengeDefinition(impossible, context).join("\n"), /nenhuma opção atende/);
   const ghost = { ...modelDefinition, slots: [{ ...modelDefinition.slots[0], requirements: ["R7"] }, modelDefinition.slots[1]] };
   assert.match(validateChallengeDefinition(ghost, context).join("\n"), /R7 não existe/);
+});
+
+test("o contrato rejeita uso único quando uma alternativa válida pode repetir a peça", () => {
+  const definition = {
+    ...modelDefinition,
+    requirements: { ...modelDefinition.requirements, R3: { label: "R3", text: "Sem compromisso.", checks: [["commitmentYears", "eq", 0]] } },
+  };
+  assert.deepEqual(challengeSolutions(definition), { pedidos: ["on-demand"], relatorios: ["on-demand", "spot"] });
+  assert.match(validateChallengeDefinition(definition, context).join("\n"), /layout\.pieceUse single impede uma solução: on-demand/);
+  assert.deepEqual(validateChallengeDefinition({ ...definition, layout: { ...definition.layout, pieceUse: "reusable" } }, context), []);
 });
 
 test("o helper de matriz requisito × escolha descreve o módulo-modelo e os V1", () => {

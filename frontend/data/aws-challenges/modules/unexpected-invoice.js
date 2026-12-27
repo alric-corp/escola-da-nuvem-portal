@@ -217,9 +217,8 @@ export const unexpectedInvoice = {
     note: "Soma dos desvios: 95 + 55 + 70 + 60 + 50 = +330 UF (de 500 UF para 830 UF). Os 140 UF não categorizados já fazem parte do total, mas estão sem centro de custo atribuído.",
   },
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     choiceLabel: "Escolher origem ou ação",
-    reuseNote: "Cada carta atende a um item específico, mas você pode testar e reorganizar livremente antes de validar.",
     title: "Explique cada desvio da fatura e organize a governança de custos",
     diagramLabel: "Investigação da fatura do Estúdio Maré em três trilhas",
     paletteTitle: "Origens de custo, descontos e governança financeira",

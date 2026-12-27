@@ -35,6 +35,8 @@ const integration = challengeDefinitions.get("clf-integracao-aplicacoes");
 const audit = challengeDefinitions.get("clf-auditoria-governanca-conformidade");
 const blocks = challengeDefinitions.get("clf-armazenamento-objetos-blocos-arquivos");
 const team = challengeDefinitions.get("clf-ferramentas-da-equipe");
+const budget = challengeDefinitions.get("clf-responsavel-pelo-orcamento");
+const invoice = challengeDefinitions.get("clf-investigando-fatura-inesperada");
 const singleRule = "Cada peça ocupa uma posição. Ela sai da paleta ao ser posicionada e volta quando deixa a posição.";
 const reuseRule = "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada.";
 const allPlaced = "Todas as peças foram posicionadas.";
@@ -120,7 +122,7 @@ async function tabTo(page, locator, reverse = false) {
   assert.fail("O destino não foi alcançado com Tab");
 }
 
-async function drag(touch, page, cdp, source, destination, { cancel = false } = {}) {
+async function drag(touch, page, cdp, source, destination, { cancel = false, beforeDrop } = {}) {
   const grip = touch ? source.locator(".aws-icon-tile") : source;
   await grip.scrollIntoViewIfNeeded();
   const from = await grip.boundingBox();
@@ -134,15 +136,22 @@ async function drag(touch, page, cdp, source, destination, { cancel = false } = 
     await page.mouse.down();
     await page.mouse.move(start.x + 12, start.y, { steps: 4 });
   }
-  try {
-    await page.locator(".aws-challenge-drag-preview").waitFor({ timeout: 3500 });
+  const moveToDestination = async () => {
     await destination.evaluate((node) => node.scrollIntoView({ block: "center" }));
     const to = await destination.boundingBox();
     const end = { x: Math.round(to.x + to.width / 2), y: Math.round(to.y + to.height / 2) };
     if (touch) await touchEvent("touchMove", end);
     else await page.mouse.move(end.x, end.y, { steps: 8 });
+  };
+  try {
+    await page.locator(".aws-challenge-drag-preview").waitFor({ timeout: 3500 });
+    await moveToDestination();
     await destination.locator("xpath=ancestor::*[@data-challenge-drop]").and(page.locator("[data-over]")).waitFor({ timeout: 3500 });
     if (cancel) await page.keyboard.press("Escape");
+    if (beforeDrop) {
+      await beforeDrop();
+      await moveToDestination();
+    }
   } finally {
     if (touch) await touchEvent("touchEnd");
     else await page.mouse.up();
@@ -314,6 +323,87 @@ test("lista e paleta usam o mesmo estado: sem seleção pendente, sem peça repe
     await page.getByRole("heading", { name: "A solução atende a todos os requisitos", exact: true }).waitFor();
     await page.getByRole("button", { name: "Reiniciar", exact: true }).click();
   }
+});
+
+for (const [definition, settings] of [
+  [budget, { width: 320, height: 844, zoom: true, scheme: "dark" }],
+  [invoice, { width: 390, height: 844, touch: true }],
+]) {
+  test(`#348 · ${definition.title} aplica uso único também pela lista, sem antecipar o resultado`, async (t) => {
+    const { page } = await open(t, settings);
+    await openChallenge(page, definition);
+    await openList(page);
+    const listPanel = page.locator(".aws-challenge-list");
+    const listRule = listPanel.locator(".aws-challenge-palette-rule");
+    assert.equal(await listPanel.locator("summary").getAttribute("aria-describedby"), "aws-challenge-palette-rule");
+    assert.ok(await listRule.isVisible());
+    assert.equal(await listRule.textContent(), singleRule);
+    assert.equal(await page.locator("#aws-challenge-palette-rule").textContent(), singleRule);
+
+    const [[slot, correct], [other, wrong], [third, reserve]] = solution(definition);
+    const control = list(page, slot);
+    await control.focus();
+    await control.selectOption(wrong);
+    assert.deepEqual(await offered(page), without(definition, wrong));
+    assert.deepEqual(await disabled(page, slot), []);
+    assert.deepEqual(await disabled(page, other), [wrong]);
+    assert.ok(await focused(control));
+    assert.equal(await outcomes(page), 0);
+    assert.equal(await page.locator("[data-challenge-result]").isVisible(), false);
+
+    await list(page, third).selectOption(reserve);
+    await control.focus();
+    await control.selectOption(correct);
+    assert.deepEqual(await offered(page), without(definition, correct, reserve));
+    assert.deepEqual(await disabled(page, slot), [reserve]);
+    assert.ok(await focused(control));
+    await control.selectOption("");
+    assert.deepEqual(await offered(page), without(definition, reserve));
+    assert.equal(await target(page, slot).getAttribute("data-filled"), null);
+    assert.ok(await focused(control));
+
+    await control.selectOption(wrong);
+    assert.equal(await outcomes(page), 0);
+    assert.equal(await page.locator("[data-challenge-result]").isVisible(), false);
+    await page.getByRole("button", { name: "Validar solução", exact: true }).click();
+    const feedback = page.getByRole("heading", { name: "Revise os requisitos da solução", exact: true });
+    assert.ok(await focused(feedback));
+    assert.equal(await page.locator(`[data-challenge-drop="${slot}"]`).getAttribute("data-outcome"), "unmet");
+  });
+}
+
+test("#348 · mudar a lista cancela o arrasto de uma peça cuja origem mudou", async (t) => {
+  const { page } = await open(t);
+  await openChallenge(page, integration);
+  await openList(page);
+  await list(page, "distribuicao").selectOption("sns");
+  await drag(false, page, null, target(page, "distribuicao"), target(page, "fila"), {
+    beforeDrop: async () => {
+      await list(page, "distribuicao").selectOption("");
+      await list(page, "processamento").selectOption("sns");
+    },
+  });
+  assert.equal(await list(page, "distribuicao").inputValue(), "");
+  assert.equal(await list(page, "fila").inputValue(), "");
+  assert.equal(await list(page, "processamento").inputValue(), "sns");
+  assert.deepEqual(await offered(page), without(integration, "sns"));
+  assert.deepEqual(await disabled(page, "fila"), ["sns"]);
+  assert.equal(await page.locator(".aws-challenge-drag-preview, [data-over]").count(), 0);
+});
+
+test("#348 · Reiniciar pelo teclado encerra um arrasto antes de soltar o ponteiro", async (t) => {
+  const { page } = await open(t);
+  await openChallenge(page, integration);
+  const restart = page.getByRole("button", { name: "Reiniciar", exact: true });
+  await drag(false, page, null, option(page, "sns"), target(page, "distribuicao"), {
+    beforeDrop: () => restart.press("Enter"),
+  });
+  assert.deepEqual(await offered(page), order(integration));
+  assert.equal(await target(page, "distribuicao").getAttribute("data-filled"), null);
+  assert.equal(await list(page, "distribuicao").inputValue(), "");
+  assert.equal(await page.locator(".aws-challenge-drag-preview, [data-over]").count(), 0);
+  assert.ok(await focused(option(page, order(integration)[0])));
+  assert.match(await live(page), /Montagem reiniciada/);
 });
 
 test("reutilizável (V1 em cartões e diagrama novo): a peça continua na paleta, com a regra visível, e ocupa mais de uma posição", async (t) => {

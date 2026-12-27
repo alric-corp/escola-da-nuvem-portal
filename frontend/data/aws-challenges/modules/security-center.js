@@ -133,7 +133,7 @@ export const securityCenter = {
     ["Plano de suporte", "Em R7, as verificações disponíveis podem depender do plano de suporte da conta."],
     ["Escopo", "O exercício é conceitual. Nenhum serviço substitui os outros, e habilitar um serviço não garante segurança total. Um serviço pode ser usado em mais de uma necessidade."],
   ],
-  layout: { kind: "cards", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma necessidade.", title: "Atribua um serviço a cada necessidade", paletteTitle: "Serviços de segurança" },
+  layout: { kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher serviço", reuseNote: "Um serviço pode ser usado em mais de uma necessidade.", title: "Atribua um serviço a cada necessidade", paletteTitle: "Serviços de segurança" },
   options, slots, requirements,
   hints: [
     "Separe o que impede (proteção), o que sinaliza (detecção), o que examina recursos (avaliação) e o que reúne ou administra.",

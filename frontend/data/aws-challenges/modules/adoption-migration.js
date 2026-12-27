@@ -156,7 +156,7 @@ export const adoptionMigration = {
   ],
   assumptionNote: "As decisões pertencem a um cenário fictício. Na prática, mudanças de prazo, dependências e objetivos podem alterar a escolha.",
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     choiceLabel: "Escolher opção",
     title: "Prepare o plano da Rede Farol",
     paletteTitle: "Estratégias e perspectivas",

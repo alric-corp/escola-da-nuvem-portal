@@ -186,7 +186,7 @@ export const dataAnalyticsAi = {
     ["Entradas disponíveis", "Os arquivos de pedidos, os eventos de checkout, as fotos e os textos existem no cenário. Cada cartão descreve o resultado que a equipe precisa obter."],
   ],
   layout: {
-    kind: "cards",
+    kind: "cards", pieceUse: "reusable",
     title: "Escolha um serviço por cartão",
     paletteTitle: "Serviços da AWS",
     choiceLabel: "Escolher serviço",
