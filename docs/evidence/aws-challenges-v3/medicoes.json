@@ -1,206 +1,1201 @@
 {
-  "totalChallenges": 30,
-  "v3Validated": 8,
-  "profilesChecked": [
-    "1440x1050-light",
-    "390x844-dark-touch",
-    "320-texto200-dark",
-    "zoom400-light"
-  ],
-  "allZeroOverflow": true,
-  "allZeroBrokenWords": true,
-  "measurements": [
+  "profiles": [
     {
-      "id": "clf-arquiteto-por-um-dia",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
+      "profile": "verdana-320-texto200",
+      "measurements": [
+        {
+          "id": "clf-arquiteto-por-um-dia",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-grande-migracao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "27/12/2026",
+            "datetime": "2026-12-27",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-responsavel-pelo-orcamento",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-quem-pode-acessar",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-protegendo-organizacao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-dia-da-auditoria",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-resposta-a-incidentes",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-investigando-fatura-inesperada",
+          "dimensions": {
+            "width": 320,
+            "height": 844,
+            "dpr": 1,
+            "root": "32px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "fonts": [
+            {
+              "familyName": "Verdana",
+              "postScriptName": "Verdana-Bold",
+              "isCustomFont": false,
+              "glyphCount": 10
+            }
+          ],
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 222,
+                  "scroll": 1728
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        }
+      ],
+      "errors": []
     },
     {
-      "id": "clf-grande-migracao-aws",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
+      "profile": "reflow-320-dpr4",
+      "measurements": [
+        {
+          "id": "clf-arquiteto-por-um-dia",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-grande-migracao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "27/12/2026",
+            "datetime": "2026-12-27",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-responsavel-pelo-orcamento",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-quem-pode-acessar",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-protegendo-organizacao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-dia-da-auditoria",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-resposta-a-incidentes",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-investigando-fatura-inesperada",
+          "dimensions": {
+            "width": 320,
+            "height": 256,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        }
+      ],
+      "errors": []
     },
     {
-      "id": "clf-responsavel-pelo-orcamento",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-quem-pode-acessar",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-protegendo-organizacao-aws",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-dia-da-auditoria",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-resposta-a-incidentes",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-investigando-fatura-inesperada",
-      "profile": "1440x1050-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-arquiteto-por-um-dia",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-grande-migracao-aws",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-responsavel-pelo-orcamento",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-quem-pode-acessar",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-protegendo-organizacao-aws",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-dia-da-auditoria",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-resposta-a-incidentes",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-investigando-fatura-inesperada",
-      "profile": "390x844-dark-touch",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-arquiteto-por-um-dia",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-grande-migracao-aws",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-responsavel-pelo-orcamento",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-quem-pode-acessar",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-protegendo-organizacao-aws",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-dia-da-auditoria",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-resposta-a-incidentes",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-investigando-fatura-inesperada",
-      "profile": "320-texto200-dark",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-arquiteto-por-um-dia",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-grande-migracao-aws",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-responsavel-pelo-orcamento",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-quem-pode-acessar",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-protegendo-organizacao-aws",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-dia-da-auditoria",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-resposta-a-incidentes",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
-    },
-    {
-      "id": "clf-investigando-fatura-inesperada",
-      "profile": "zoom400-light",
-      "overflow": false,
-      "brokenWords": 0
+      "profile": "zoom-nativo-400",
+      "zoom": {
+        "factor": 3.9999999999999996,
+        "before": {
+          "width": 1280,
+          "height": 937,
+          "dpr": 1,
+          "root": "16px"
+        },
+        "after": {
+          "width": 320,
+          "height": 234,
+          "dpr": 4,
+          "root": "16px"
+        }
+      },
+      "measurements": [
+        {
+          "id": "clf-arquiteto-por-um-dia",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-grande-migracao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "27/12/2026",
+            "datetime": "2026-12-27",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-responsavel-pelo-orcamento",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-quem-pode-acessar",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-protegendo-organizacao-aws",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-dia-da-auditoria",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-resposta-a-incidentes",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [],
+              "fragments": []
+            }
+          ]
+        },
+        {
+          "id": "clf-investigando-fatura-inesperada",
+          "dimensions": {
+            "width": 320,
+            "height": 234,
+            "dpr": 4,
+            "root": "16px"
+          },
+          "date": {
+            "text": "26/12/2026",
+            "datetime": "2026-12-26",
+            "rects": 1,
+            "fits": true
+          },
+          "zoomFactor": 3.9999999999999996,
+          "phases": [
+            {
+              "phase": "enunciado",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "lista-e-quadros",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            },
+            {
+              "phase": "retorno",
+              "viewport": 320,
+              "page": 320,
+              "local": [
+                {
+                  "client": 238,
+                  "scroll": 864
+                }
+              ],
+              "fragments": []
+            }
+          ]
+        }
+      ],
+      "errors": []
     }
   ]
 }

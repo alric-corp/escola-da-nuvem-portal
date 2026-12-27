@@ -43,7 +43,7 @@ Com a entrega do `CH-V3-03` (`clf-responsavel-pelo-orcamento`, tarefa principal 
 | Código / Issue | ID do desafio | Onda | Tarefa(s) | Habilidades e conceitos avaliados |
 | --- | --- | --- | --- | --- |
 | `CH-V3-01` (#339) | `clf-arquiteto-por-um-dia` | Onda A | 1.2 | Seis pilares do Well-Architected (Excelência operacional, Segurança, Confiabilidade, Eficiência de desempenho, Otimização de custos e Sustentabilidade), comparações antes/depois e desambiguação pelo objetivo de negócio |
-| `CH-V3-02` (#340) | `clf-grande-migracao-aws` | Onda B | 1.3 | AWS Transform MGN (Application Migration Service), AWS DMS, conversão de esquemas (AWS SCT / DMS Schema Conversion), AWS DataSync, AWS Storage Gateway e transferência física/alternativa sem banda (Snowball Edge elegível e fim de suporte comercial em 31/12/2026 / AWS Data Transfer Terminal) |
+| `CH-V3-02` (#340) | `clf-grande-migracao-aws` | Onda B | 1.3 | AWS Transform MGN (Application Migration Service), AWS DMS, conversão de esquemas (AWS SCT / DMS Schema Conversion), AWS DataSync, AWS Storage Gateway e transferência de arquivos por rede ou em um local físico autorizado, com Snowball Edge e AWS Data Transfer Terminal como contexto |
 | `CH-V3-03` (#341) | `clf-responsavel-pelo-orcamento` | Onda B | 1.4 | CAPEX × OPEX, custos fixos e variáveis, pagamento conforme o uso, dimensionamento adequado (right-sizing), automação, economias de escala, licença incluída × BYOL e cenários em que a nuvem não é mais barata |
 | `CH-V3-04` (#342) | `clf-quem-pode-acessar` | Onda A | 2.3 | IAM User, IAM Group, IAM Role, IAM Policy (gerenciada pela AWS × personalizada), menor privilégio, negação implícita, Allow, Deny explícito e SCP como limite máximo em contas-membro (sem JSON) |
 | `CH-V3-05` (#343) | `clf-protegendo-organizacao-aws` | Onda B | 2.3 | Proteção do usuário-raiz, MFA, AWS IAM Identity Center, federação de identidade com IdP corporativo, credenciais temporárias, roles para aplicações e roles de acesso entre contas |
@@ -56,8 +56,17 @@ Com a entrega do `CH-V3-03` (`clf-responsavel-pelo-orcamento`, tarefa principal 
 1. **Interpretação de necessidade de negócio em vez de implementação:** todas as posições apresentam problemas organizacionais em linguagem clara para estudantes iniciantes (incluindo pessoas em transição de carreira sem experiência prévia em TI), exigindo reconhecer a finalidade de cada serviço ou princípio e diferenciar alternativas próximas.
 2. **Ausência de complexidade de nível Associate/Professional:** nenhum desafio exige escrita de código, comandos da AWS CLI, leitura ou autoria de políticas IAM em JSON, modelos Terraform/CloudFormation, cálculo de sub-redes/preços reais ou procedimentos técnicos/ofensivos de resposta a incidentes.
 3. **Valores didáticos e premissas explícitas:** nos desafios econômicos e financeiros (`CH-V3-03` e `CH-V3-08`), os números usam unidades fictícias (`UM` e `UF`) com quadros comparativos expansíveis (`factTable`), demonstrando inclusive cenários em que a nuvem sob demanda **não** é mais barata que servidores próprios já amortizados.
-4. **Precisão factual e ciclo de vida vigente AWS:** as opções e explicações respeitam a nomenclatura da Biblioteca do portal (com expansão automática via `serviceTitle` para `AWS DMS` e `AWS SCT`) e documentam avisos atuais da AWS (como `AWS Transform MGN`, `DMS Schema Conversion`, manutenção do `AWS Audit Manager` restrita a configurações elegíveis existentes e o fim de suporte comercial do `AWS Snowball` anunciado para 31/12/2026 ao lado do `AWS Data Transfer Terminal`).
+4. **Precisão factual e ciclo de vida vigente AWS:** as opções e explicações respeitam a nomenclatura da Biblioteca do portal (com expansão automática via `serviceTitle` para `AWS DMS` e `AWS SCT`) e documentam avisos atuais da AWS (como `AWS Transform MGN`, `DMS Schema Conversion`, manutenção do `AWS Audit Manager` restrita a configurações elegíveis existentes e as condições de disponibilidade de Snowball Edge e AWS Data Transfer Terminal descritas abaixo).
 5. **Neutralidade e acessibilidade equivalentes:** nenhuma cor, posição ou texto anterior à validação antecipa o gabarito; todas as montagens funcionam por arraste (mouse e toque), seleção por teclado (`Tab`, `Enter`, `Esc` com `aria-live="polite"`) e alternativa equivalente em **Responder por lista**.
+
+### Fontes da AWS para CH-V3-02
+
+Conferidas em 27/12/2026.
+
+- AWS Transform MGN é o nome atual de AWS Application Migration Service e atende à migração de servidores por *rehost*. AWS DMS replica dados de bancos também entre mecanismos diferentes. O próprio AWS DMS oferece DMS Schema Conversion. O enunciado separa os cartões pela função representada em cada um. [AWS Transform MGN](https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html) · [AWS DMS](https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html) · [DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html) · [AWS SCT](https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/agents.html)
+- AWS DataSync permite mover arquivos pela rede e com agendamento. Amazon S3 File Gateway oferece acesso SMB ou NFS a arquivos armazenados no S3, com cache local. [AWS DataSync](https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html) · [Agendamento](https://docs.aws.amazon.com/datasync/latest/userguide/task-scheduling.html) · [Amazon S3 File Gateway](https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html)
+- Snowball Edge Storage Optimized e Compute Optimized têm fim de suporte nas Regiões comerciais em 31/12/2026. A AWS descreve condições próprias para clientes com trabalhos ativos no AWS GovCloud e em ADC. A disponibilidade já estava restrita a clientes elegíveis existentes. AWS Data Transfer Terminal depende de elegibilidade, local disponível e reserva aprovada. No cenário, a equipe leva seus próprios dispositivos e usa a conexão do local. [Aviso do Snowball Edge](https://aws.amazon.com/snowball/) · [Mudança de disponibilidade](https://docs.aws.amazon.com/snowball/latest/developer-guide/snowball-edge-availability-change.html) · [AWS Data Transfer Terminal](https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html)
+- A tarefa 1.3 avalia benefícios e estratégias de migração. A lista de serviços do exame inclui Application Migration Service, AWS DMS, AWS SCT e AWS Storage Gateway. Snowball Edge e AWS Data Transfer Terminal entram como contexto de transferência física. O desafio pede reconhecimento da finalidade dos serviços. [Tarefa 1.3](https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain1.html) · [Serviços em escopo](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html)
 
 ## 5. Inventário completo dos 30 desafios
 
@@ -94,20 +103,49 @@ Com a entrega do `CH-V3-03` (`clf-responsavel-pelo-orcamento`, tarefa principal 
 | 29 | `clf-protegendo-organizacao-aws` | Protegendo uma organização AWS | v1 | Domínio 2 | 2.3 | — | 7 (diagram) | V3 · Onda B (CH-V3-05, #343) |
 | 30 | `clf-investigando-fatura-inesperada` | Investigando uma fatura inesperada | v1 | Domínio 4 | 4.1 | 4.2 | 8 (diagram) | V3 · Onda B (CH-V3-08, #346) |
 
-## 6. Evidências visuais (desktop, mobile, 320 px a 200% e zoom 400%)
+## 6. Evidências visuais
 
-- **Catálogo com 30 desafios:** [Desktop 1440 Claro](catalogo-30-desktop-light.jpg) · [Mobile 390 Escuro](catalogo-30-mobile-dark.jpg) · [Medições automatizadas](medicoes.json)
+### Galeria histórica do head `67139c8`
 
-| Desafio V3 | Desktop 1440 × 1050 (Claro) | Mobile 390 × 844 (Escuro, toque) | 320 × 844 · Texto a 200% (32 px) | Reflow Zoom 400% (320 × 256, DPR 4) |
+- **Catálogo com 30 desafios** · [Desktop 1440 Claro](catalogo-30-desktop-light.jpg) · [Mobile 390 Escuro](catalogo-30-mobile-dark.jpg)
+
+| Desafio V3 | Desktop 1440 × 1050 (Claro) | Mobile 390 × 844 (Escuro, toque) | 320 × 844 · Texto a 200% (32 px) | Reflow emulado (320 × 256, DPR 4) |
 | --- | --- | --- | --- | --- |
-| `CH-V3-01` · `clf-arquiteto-por-um-dia` | [1440 Claro](clf-arquiteto-por-um-dia-1440-light.jpg) | [390 Escuro](clf-arquiteto-por-um-dia-390-dark.jpg) | [320 · 200%](clf-arquiteto-por-um-dia-320-texto200-dark.jpg) | [Zoom 400%](clf-arquiteto-por-um-dia-zoom400-light.jpg) |
-| `CH-V3-02` · `clf-grande-migracao-aws` | [1440 Claro](clf-grande-migracao-aws-1440-light.jpg) | [390 Escuro](clf-grande-migracao-aws-390-dark.jpg) | [320 · 200%](clf-grande-migracao-aws-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-03` · `clf-responsavel-pelo-orcamento` | [1440 Claro](clf-responsavel-pelo-orcamento-1440-light.jpg) | [390 Escuro](clf-responsavel-pelo-orcamento-390-dark.jpg) | [320 · 200%](clf-responsavel-pelo-orcamento-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-04` · `clf-quem-pode-acessar` | [1440 Claro](clf-quem-pode-acessar-1440-light.jpg) | [390 Escuro](clf-quem-pode-acessar-390-dark.jpg) | [320 · 200%](clf-quem-pode-acessar-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-05` · `clf-protegendo-organizacao-aws` | [1440 Claro](clf-protegendo-organizacao-aws-1440-light.jpg) | [390 Escuro](clf-protegendo-organizacao-aws-390-dark.jpg) | [320 · 200%](clf-protegendo-organizacao-aws-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-06` · `clf-dia-da-auditoria` | [1440 Claro](clf-dia-da-auditoria-1440-light.jpg) | [390 Escuro](clf-dia-da-auditoria-390-dark.jpg) | [320 · 200%](clf-dia-da-auditoria-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-07` · `clf-resposta-a-incidentes` | [1440 Claro](clf-resposta-a-incidentes-1440-light.jpg) | [390 Escuro](clf-resposta-a-incidentes-390-dark.jpg) | [320 · 200%](clf-resposta-a-incidentes-320-texto200-dark.jpg) | Medido em `medicoes.json` (0 overflow) |
-| `CH-V3-08` · `clf-investigando-fatura-inesperada` | [1440 Claro](clf-investigando-fatura-inesperada-1440-light.jpg) | [390 Escuro](clf-investigando-fatura-inesperada-390-dark.jpg) | [320 · 200%](clf-investigando-fatura-inesperada-320-texto200-dark.jpg) | [Zoom 400%](clf-investigando-fatura-inesperada-zoom400-light.jpg) |
+| `CH-V3-01` · `clf-arquiteto-por-um-dia` | [1440 Claro](clf-arquiteto-por-um-dia-1440-light.jpg) | [390 Escuro](clf-arquiteto-por-um-dia-390-dark.jpg) | [320 · 200%](clf-arquiteto-por-um-dia-320-texto200-dark.jpg) | [Reflow emulado](clf-arquiteto-por-um-dia-zoom400-light.jpg) |
+| `CH-V3-02` · `clf-grande-migracao-aws` | [1440 Claro](clf-grande-migracao-aws-1440-light.jpg) | [390 Escuro](clf-grande-migracao-aws-390-dark.jpg) | [320 · 200%](clf-grande-migracao-aws-320-texto200-dark.jpg) | — |
+| `CH-V3-03` · `clf-responsavel-pelo-orcamento` | [1440 Claro](clf-responsavel-pelo-orcamento-1440-light.jpg) | [390 Escuro](clf-responsavel-pelo-orcamento-390-dark.jpg) | [320 · 200%](clf-responsavel-pelo-orcamento-320-texto200-dark.jpg) | — |
+| `CH-V3-04` · `clf-quem-pode-acessar` | [1440 Claro](clf-quem-pode-acessar-1440-light.jpg) | [390 Escuro](clf-quem-pode-acessar-390-dark.jpg) | [320 · 200%](clf-quem-pode-acessar-320-texto200-dark.jpg) | — |
+| `CH-V3-05` · `clf-protegendo-organizacao-aws` | [1440 Claro](clf-protegendo-organizacao-aws-1440-light.jpg) | [390 Escuro](clf-protegendo-organizacao-aws-390-dark.jpg) | [320 · 200%](clf-protegendo-organizacao-aws-320-texto200-dark.jpg) | — |
+| `CH-V3-06` · `clf-dia-da-auditoria` | [1440 Claro](clf-dia-da-auditoria-1440-light.jpg) | [390 Escuro](clf-dia-da-auditoria-390-dark.jpg) | [320 · 200%](clf-dia-da-auditoria-320-texto200-dark.jpg) | — |
+| `CH-V3-07` · `clf-resposta-a-incidentes` | [1440 Claro](clf-resposta-a-incidentes-1440-light.jpg) | [390 Escuro](clf-resposta-a-incidentes-390-dark.jpg) | [320 · 200%](clf-resposta-a-incidentes-320-texto200-dark.jpg) | — |
+| `CH-V3-08` · `clf-investigando-fatura-inesperada` | [1440 Claro](clf-investigando-fatura-inesperada-1440-light.jpg) | [390 Escuro](clf-investigando-fatura-inesperada-390-dark.jpg) | [320 · 200%](clf-investigando-fatura-inesperada-320-texto200-dark.jpg) | [Reflow emulado](clf-investigando-fatura-inesperada-zoom400-light.jpg) |
+
+### Saneamento do #347
+
+A contraprova no head `67139c8` encontrou duas caixas de texto na data de cada um dos oito desafios com Verdana, 320 CSS px e texto a 200%. O saneamento mantém cada data em uma linha no elemento `time`, permitindo que o rótulo reflua. O teste novo exige uma única caixa para a data, totalmente contida na linha disponível, e confere a presença de `datetime`.
+
+| Perfil | Largura × altura CSS | Texto e escala | Datas inteiras | Estados medidos |
+| --- | --- | --- | ---: | ---: |
+| Verdana | 320 × 844 | 32 px na raiz, DPR 1 e Verdana confirmada nos glifos da data | 8/8 | 24 |
+| Reflow emulado | 320 × 256 | 16 px na raiz e DPR 4, viewport definido por Playwright | 8/8 | 24 |
+| Zoom nativo do Chromium | 1280 × 937 → 320 × 234 | 16 px na raiz e DPR 1 → 4, zoom da aba de 100% → 400% | 8/8 | 24 |
+
+O perfil nativo usa `chrome.tabs.setZoom(4)` e mede a escala com `chrome.tabs.getZoom()` em Chromium *headless*. A captura usa o viewport do navegador. O teste mede o enunciado, a resposta por lista com os quadros abertos e o retorno da validação. Os 72 estados ficaram sem rolagem horizontal da página nem fragmentos de palavra detectados. Quatro desafios apresentaram rolagem dentro dos quadros de dados nos três perfis. O relatório registra ambas as larguras e a lista completa de fragmentos por estado, com as células dos quadros incluídas. Quebras linguísticas em hífen ou barra seguem a regra do detector, que verifica a data por inteiro. [Medições completas](medicoes.json) · [Captura do zoom nativo](saneamento/zoom-nativo-400-clf-grande-migracao-aws.jpg)
+
+Capturas do retorno em Verdana a 320 CSS px e texto a 200%
+
+| Desafio | Data no retorno |
+| --- | --- |
+| CH-V3-01 | [Arquiteto por um dia](saneamento/verdana-320-texto200-clf-arquiteto-por-um-dia.jpg) |
+| CH-V3-02 | [A grande migração](saneamento/verdana-320-texto200-clf-grande-migracao-aws.jpg) |
+| CH-V3-03 | [Orçamento](saneamento/verdana-320-texto200-clf-responsavel-pelo-orcamento.jpg) |
+| CH-V3-04 | [Quem pode acessar](saneamento/verdana-320-texto200-clf-quem-pode-acessar.jpg) |
+| CH-V3-05 | [Organização AWS](saneamento/verdana-320-texto200-clf-protegendo-organizacao-aws.jpg) |
+| CH-V3-06 | [Auditoria](saneamento/verdana-320-texto200-clf-dia-da-auditoria.jpg) |
+| CH-V3-07 | [Resposta a incidentes](saneamento/verdana-320-texto200-clf-resposta-a-incidentes.jpg) |
+| CH-V3-08 | [Fatura inesperada](saneamento/verdana-320-texto200-clf-investigando-fatura-inesperada.jpg) |
+
+Os 117 resultados Playwright históricos pertencem à execução anterior. O CI do head `67139c8` registrou 117 aprovações e 2 casos opcionais pulados nas mesmas cinco suítes, no checkout `6482618`. O teste de data acrescenta um caso a esse recorte. O registro no PR associa a nova execução ao SHA e à árvore efetivamente testados. [CI histórico](https://github.com/alric-corp/escola-da-nuvem-portal/actions/runs/52121784064) · [PR #347](https://github.com/alric-corp/escola-da-nuvem-portal/pull/347)
 
 ## 7. Como reproduzir localmente
 
@@ -116,6 +154,14 @@ npm run build
 npm test
 npm run test:browser:check
 node --test tests/aws-challenges-palette-browser.mjs tests/aws-challenges-names-browser.mjs tests/aws-challenges-browser.mjs tests/integrated-learning-flow-browser.mjs tests/recovery-journey-browser.mjs
+```
+
+Para repetir as medições sob a trava `browser-heavy`, use o Chromium do Playwright e um ambiente com Verdana instalada.
+
+```sh
+for perfil in verdana-320-texto200 reflow-320-dpr4 zoom-nativo-400; do
+  node docs/evidence/aws-challenges-v3/verificar-reflow.mjs "$perfil" /tmp/aws-challenges-v3-reflow
+done
 ```
 
 > Os testes são executados sobre a distribuição estática construída (`frontend/dist`) em servidor local de loopback, com contas e dados puramente sintéticos e bloqueio de requisições externas. A avaliação com leitores de tela reais e estudantes permanece escopo da validação dedicada com usuários.

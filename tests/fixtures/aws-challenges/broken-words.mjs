@@ -53,7 +53,7 @@ export const brokenWords = (root) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     const host = text.parentElement;
-    if (!host || host.closest("[hidden], .sr-only, option, select, script, style, .aws-challenge-facts")) continue;
+    if (!host || host.closest("[hidden], .sr-only, option, select, script, style")) continue;
     if (host.closest("details:not([open]) > :not(summary)")) continue;
     const style = getComputedStyle(host);
     for (const match of text.data.matchAll(/\S{2,}/g)) {
@@ -62,8 +62,9 @@ export const brokenWords = (root) => {
       if (/^[■□]+$/.test(word)) continue;
       const breaks = lines(text, match.index, word.length);
       if (!breaks.length) continue;
-      const points = allowed(word, style);
-      const bad = breaks.filter((index) => word[index - 1] !== "-" && word[index - 1] !== "/" && !points.has(index));
+      const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(word);
+      const points = isDate ? null : allowed(word, style);
+      const bad = isDate ? breaks : breaks.filter((index) => word[index - 1] !== "-" && word[index - 1] !== "/" && !points.has(index));
       if (bad.length) broken.push(`${word} (${word.slice(0, bad[0])}|${word.slice(bad[0])}) em ${host.tagName.toLowerCase()}`);
     }
   }

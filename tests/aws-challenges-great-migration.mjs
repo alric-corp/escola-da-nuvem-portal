@@ -16,7 +16,7 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 const id = "clf-grande-migracao-aws";
 const context = {
   iconCatalog: awsIconCatalog,
-  today: "2026-12-26",
+  today: "2026-12-27",
   resolveRelated(ref) {
     const [kind, slug] = ref.split(":");
     return kind === "c" ? Boolean(getComparison(slug)) : Boolean(comparisonReference([kind === "s" ? "service" : "fundamental", slug]));
@@ -58,6 +58,8 @@ test("CH-V3-02 · contrato, expansão oficial de nomes (DMS e SCT) e escopo vige
   assert.equal(challengeOptionName(sct), "AWS SCT (Schema Conversion Tool)");
   assert.ok(definition.references.some(([, url]) => url.endsWith("snowball-edge-availability-change.html")));
   assert.ok(definition.references.some(([, url]) => url.endsWith("what-is-dtt.html")));
+  assert.ok(definition.references.some(([, url]) => url === "https://aws.amazon.com/snowball/"));
+  assert.ok(definition.references.some(([, url]) => url.endsWith("what-is-mgn.html")));
 });
 
 test("CH-V3-02 · matriz 6 × 6 com 36 justificativas distintas e esvaziamento determinístico da paleta", () => {
