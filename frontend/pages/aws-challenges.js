@@ -1,7 +1,7 @@
 import { awsIconTile } from "../aws-library-icons.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
 import { challengeCatalogPath, challengeFilterPath, challengePath, filterChallenges } from "../aws-challenges-navigation.js";
-import { challengeOptionName, challengeOptionService, challengeReuseNote } from "../aws-challenges.js";
+import { challengeOptionName, challengeOptionService, challengePaletteRule } from "../aws-challenges.js";
 import { mountChallenge } from "../aws-challenges-interaction.js";
 import { createChallengeProgress } from "../aws-challenges-storage.js";
 import { flashcardRoute } from "../aws-flashcards-navigation.js";
@@ -108,7 +108,7 @@ function briefing(definition) {
       <h2 id="aws-challenge-scenario">Cenário</h2>
       <p>${e(definition.scenario)}</p>
       ${scenarioRequirements ? assumptions.map(([title, description]) => `<p><strong>${e(title)}</strong> ${e(description)}</p>`).join("") : ""}
-      ${!scenarioRequirements ? `<p>${e(challengeReuseNote(definition))}</p>` : ""}
+      ${!scenarioRequirements && definition.layout.reuseNote ? `<p>${e(definition.layout.reuseNote)}</p>` : ""}
     </section>
     ${scenarioRequirements ? `<section class="aws-challenge-requirements" aria-labelledby="aws-challenge-requirements">
       <h2 id="aws-challenge-requirements">Requisitos</h2>
@@ -217,6 +217,7 @@ function riskPractice(definition, me, hintsVisible) {
 
 function workspace(definition, hintsVisible) {
   const { layout, options, slots, hints } = definition;
+  const paletteRule = challengePaletteRule(definition);
   const palette = (layout.paletteOrder ?? options.map(({ id }) => id)).map((id) => options.find((option) => option.id === id));
   return `<section class="aws-challenge-workspace" aria-labelledby="aws-challenge-workspace-title">
     <header class="aws-challenge-workspace-header">
@@ -228,9 +229,7 @@ function workspace(definition, hintsVisible) {
     <p class="aws-challenge-workspace-guide">Arraste uma peça até a posição ou selecione primeiro a peça, depois a posição. Para mover ou trocar, selecione a peça já posicionada e o destino. Use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
-      <p class="aws-challenge-palette-rule" id="aws-challenge-palette-rule">${challengeReuseNote(definition) === null ?
-        "Cada peça ocupa uma posição. Ela sai da paleta ao ser posicionada e volta quando deixa a posição." :
-        "Uma peça pode ocupar mais de uma posição. Ela continua na paleta depois de posicionada."}</p>
+      <p class="aws-challenge-palette-rule" id="aws-challenge-palette-rule">${e(paletteRule)}</p>
       <div class="aws-challenge-palette" role="group" aria-labelledby="aws-challenge-palette" aria-describedby="aws-challenge-palette-rule">
         ${palette.map((item) => `<button type="button" class="aws-challenge-option" id="aws-challenge-option-${e(item.id)}"
           data-challenge-option="${e(item.id)}" aria-pressed="false">${optionVisual(item)}</button>`).join("")}
@@ -243,7 +242,8 @@ function workspace(definition, hintsVisible) {
         `<div class="aws-challenge-datasets">${slots.map((slot) => slotCard(definition, slot)).join("")}</div>`}
     </div>
     <details class="aws-challenge-disclosure aws-challenge-list">
-      <summary>Responder por lista</summary>
+      <summary aria-describedby="aws-challenge-palette-rule">Responder por lista</summary>
+      <p class="aws-challenge-palette-rule">${e(paletteRule)}</p>
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
         <span>${e(title)}</span><select id="aws-challenge-list-${e(id)}" data-challenge-list="${e(id)}">
           <option value="">Sem escolha</option>${palette.map((option) => `<option value="${e(option.id)}">${e(challengeOptionName(option))}</option>`).join("")}

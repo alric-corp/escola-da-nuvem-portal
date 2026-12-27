@@ -61,6 +61,10 @@ export function validateChallengeDefinition(definition, context = {}) {
   if (!Array.isArray(definition?.references) || !definition.references.length ||
       !definition.references.every((ref) => pairs([ref]) && officialUrl(ref[1]))) fail("references deve listar [rótulo, URL oficial https://*.aws.amazon.com/]");
   if (!challengeLayoutKinds.includes(definition?.layout?.kind)) fail(`layout.kind deve ser ${challengeLayoutKinds.join(" ou ")}`);
+  const pieceUse = definition?.layout?.pieceUse;
+  if (pieceUse !== "single" && pieceUse !== "reusable") fail("layout.pieceUse deve ser single ou reusable");
+  const reuseNote = definition?.layout?.reuseNote;
+  if (reuseNote !== undefined && (pieceUse !== "reusable" || !text(reuseNote))) fail("layout.reuseNote exige texto e layout.pieceUse reusable");
   for (const key of ["title", "paletteTitle"]) if (!text(definition?.layout?.[key])) fail(`layout.${key} obrigatório`);
 
   const requirements = definition?.requirements ?? {};
@@ -99,8 +103,15 @@ export function validateChallengeDefinition(definition, context = {}) {
   }
   for (const id of Object.keys(requirements)) if (!used.has(id)) fail(`requisito ${id} não é usado por nenhuma posição`);
   if (!errors.length) {
-    // Cada posição precisa de ao menos uma opção válida; senão o desafio não tem solução.
-    for (const slot of slots) if (!options.some((option) => evaluateChallengeChoice(definition, slot, option).ok)) fail(`posição ${slot.id}: nenhuma opção atende aos requisitos`);
+    // Uma peça aceita em duas posições pode ser repetida em uma solução completa, ainda que haja alternativa sem repetir.
+    const seen = new Set();
+    for (const [id, choices] of Object.entries(challengeSolutions(definition))) {
+      if (!choices.length) fail(`posição ${id}: nenhuma opção atende aos requisitos`);
+      for (const option of choices) {
+        if (pieceUse === "single" && seen.has(option)) fail(`layout.pieceUse single impede uma solução: ${option} também atende outra posição`);
+        seen.add(option);
+      }
+    }
     if (definition.layout.kind === "diagram") {
       const placed = [];
       const walk = (steps) => steps?.forEach((step) => { if (step.slot) placed.push(step.slot); walk(step.branches); });

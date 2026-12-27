@@ -225,9 +225,8 @@ export const budgetOwner = {
     note: "As barras representam uso efetivo (█) e capacidade parada (░). Leve em conta a unidade de tempo de cada linha e eventuais gastos de início.",
   },
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     choiceLabel: "Escolher conceito",
-    reuseNote: "Escolha um conceito ou prática nas posições 1 a 7 e uma decisão orçamentária na posição 8.",
     title: "Monte o parecer econômico e de licenciamento da Rede BioSul",
     diagramLabel: "Análise orçamentária da BioSul em três estações",
     paletteTitle: "Conceitos econômicos, práticas, licenças e decisões",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
-import { availableChallengeOptions, challengeReuseNote, evaluateChallengeChoice, placeChallengeOption, validateChallenge } from "../frontend/aws-challenges.js";
+import { availableChallengeOptions, evaluateChallengeChoice, placeChallengeOption, validateChallenge } from "../frontend/aws-challenges.js";
 import { challengePath, createChallengeLookup } from "../frontend/aws-challenges-navigation.js";
 import { createChallengeProgress } from "../frontend/aws-challenges-storage.js";
 import { comparisonReference, getComparison } from "../frontend/aws-comparisons/index.js";
@@ -58,7 +58,7 @@ test("CH-V3-07 · contrato, sequência em três fases, uso único da paleta e po
   assert.deepEqual(validateChallengeRegistry([summary], new Map([[id, definition]]), context), []);
   assert.equal(definition.layout.kind, "diagram");
   assert.equal(definition.layout.steps.length, 3);
-  assert.equal(challengeReuseNote(definition), null, "paleta dinâmica de uso único");
+  assert.equal(definition.layout.pieceUse, "single", "paleta dinâmica de uso único");
 
   const strings = [];
   const collect = (value) => {

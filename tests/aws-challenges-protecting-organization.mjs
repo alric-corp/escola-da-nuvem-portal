@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
-import { availableChallengeOptions, challengeReuseNote, evaluateChallengeChoice, placeChallengeOption, validateChallenge } from "../frontend/aws-challenges.js";
+import { availableChallengeOptions, evaluateChallengeChoice, placeChallengeOption, validateChallenge } from "../frontend/aws-challenges.js";
 import { challengePath, createChallengeLookup } from "../frontend/aws-challenges-navigation.js";
 import { createChallengeProgress } from "../frontend/aws-challenges-storage.js";
 import { comparisonReference, getComparison } from "../frontend/aws-comparisons/index.js";
@@ -55,7 +55,7 @@ test("CH-V3-05 · contrato, ciclo de vida de autenticação distinto de CH-V3-04
   assert.equal(definition.domainId, "seguranca-conformidade");
   assert.deepEqual(validateChallengeDefinition(definition, context), []);
   assert.deepEqual(validateChallengeRegistry([summary], new Map([[id, definition]]), context), []);
-  assert.equal(challengeReuseNote(definition), null);
+  assert.equal(definition.layout.pieceUse, "single");
 });
 
 test("CH-V3-05 · matriz 7 × 9, sobra exata das duas armadilhas na paleta e explicações para todos os pares", () => {
