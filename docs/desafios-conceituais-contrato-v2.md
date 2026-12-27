@@ -45,13 +45,12 @@ Regras verificadas por `validateChallengeDefinition`:
 
 ## Disponibilidade das peças
 
-A paleta e a lista seguem a regra de uso que o desafio declara ao aluno (#257). `challengeReuseNote` e `availableChallengeOptions`, em `frontend/aws-challenges.js`, calculam a regra e as peças oferecidas a partir da definição e da montagem atual. A regra nunca usa as opções aceitas em cada posição.
+Todo módulo declara `layout.pieceUse`. A regra se aplica à montagem inteira e aparece na paleta e em **Responder por lista**. `availableChallengeOptions`, em `frontend/aws-challenges.js`, usa esse campo e as colocações atuais. O texto do cenário, `scenarioRequirements` e as escolhas aceitas por posição são independentes da disponibilidade em tempo de execução. [Auditoria dos 30 desafios](evidence/aws-challenges-348/README.md)
 
-- **Reutilizável:** o desafio declara `layout.reuseNote` ou não tem `scenarioRequirements`. Sem `scenarioRequirements`, o cenário mostra a nota (ou a nota padrão dos V1, "Uma classe pode ser usada em mais de um conjunto."). A peça continua na paleta depois de posicionada, e a regra aparece acima da paleta.
-- **Uso único:** o desafio não declara reutilização. A peça posicionada sai da paleta e fica desabilitada nas listas das outras posições, mesmo quando a posição está errada. Ela volta, na ordem original da paleta, quando é removida ou substituída e ao reiniciar. Mover ou trocar peças entre posições não muda a paleta. Com todas as peças posicionadas, a paleta mostra "Todas as peças foram posicionadas.", sem indicar acerto. O anúncio da posição diz quando a peça sai da paleta ou volta a ela.
-- Com `scenarioRequirements`, o cenário não mostra `layout.reuseNote`. Um desafio desse tipo que permite repetir peça declara a nota com o mesmo texto da premissa que o aluno já lê (por exemplo, a premissa "Montagem").
-- `tests/aws-challenges-palette.mjs` falha quando uma solução válida de um desafio de uso único repete peça, para todo desafio registrado. `tests/aws-challenges-palette-browser.mjs` cobre paleta, lista, mouse, toque, teclado, foco e anúncio nos dois tipos de layout e nos dois V1.
-- Não há quantidade finita maior que um: nenhum cenário publicado a prevê.
+- **`"single"`** representa uma montagem de peças com uso exclusivo. Só a colocação efetiva consome a peça, mesmo quando a escolha está errada. A peça colocada sai da paleta e fica desabilitada nas outras listas. A lista da própria posição mantém a escolha. Remoção e substituição devolvem a peça que saiu à ordem original. Mover, trocar ou cancelar conserva as peças efetivamente alocadas, e reiniciar devolve todas. O estado vazio da paleta apenas informa que todas as peças foram posicionadas.
+- **`"reusable"`** permite usar a mesma peça em várias posições. Escolha essa política quando uma solução válida exige repetição ou quando comparar casos de forma independente faz parte do cenário. A peça continua disponível depois da colocação. `layout.reuseNote` pode acrescentar contexto pedagógico ao cenário e só se aplica a módulos reutilizáveis.
+- O autor compara todas as alternativas aceitas de cada posição. Se a mesma peça puder compor uma solução válida em mais de uma posição, `"single"` impediria essa montagem mesmo que outra solução ainda funcionasse. O teste `tests/aws-challenges-palette.mjs` verifica as opções válidas separadamente da regra de disponibilidade. O teste `tests/aws-challenges-palette-browser.mjs` verifica paleta, lista, mouse, toque, teclado, foco e anúncios nos dois layouts.
+- Os cenários publicados usam uma política para a montagem inteira. Um futuro cenário com quantidades diferentes por peça exige uma premissa explícita e uma revisão do contrato.
 
 ## Nomes das peças
 

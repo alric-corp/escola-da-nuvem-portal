@@ -209,7 +209,7 @@ export const architectForADay = {
     note: "Compare os pareceres sobre um mesmo desenho e leia o objetivo declarado em cada posição.",
   },
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     choiceLabel: "Escolher pilar",
     reuseNote: "Um mesmo pilar pode ser escolhido em mais de uma melhoria da cooperativa.",
     title: "Escolha um pilar para o objetivo de cada parecer",

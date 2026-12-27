@@ -139,7 +139,7 @@ export const supportResources = {
     ["Condições de consulta", "Há conteúdo de consulta aberto a todos e conteúdo que depende de plano ou de caso. Leia, em cada pedido, quando a equipe precisa de uma resposta já publicada ou de um atendimento."],
     ["Condições e disponibilidade", "Condições e disponibilidade de planos mudam: confira sempre as páginas oficiais antes de decidir."],
   ],
-  layout: { kind: "cards", title: "Atribua um recurso a cada pedido de ajuda", paletteTitle: "Recursos de ajuda e opções de suporte",
+  layout: { kind: "cards", pieceUse: "reusable", title: "Atribua um recurso a cada pedido de ajuda", paletteTitle: "Recursos de ajuda e opções de suporte",
     paletteOrder: ["trusted-advisor", "support-center", "marketplace", "enterprise-support", "documentation", "health-dashboard", "partner-network",
       "basic-support", "knowledge-center", "unified-operations", "repost", "business-support-plus"] },
   options,

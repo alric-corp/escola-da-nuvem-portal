@@ -97,7 +97,7 @@ export const auditGovernance = {
     ["Documentação", "A equipe tem permissão para baixar o relatório da AWS aplicável aos serviços auditados."],
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4"],
-  layout: { kind: "cards", title: "Associe uma fonte a cada pedido", paletteTitle: "Fontes de evidência" },
+  layout: { kind: "cards", pieceUse: "single", title: "Associe uma fonte a cada pedido", paletteTitle: "Fontes de evidência" },
   options,
   slots,
   requirements,

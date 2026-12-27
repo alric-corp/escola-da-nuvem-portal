@@ -207,7 +207,7 @@ export const pricingModels = {
     ["Fatura fictícia", "Premissas iguais para os três cenários: 730 horas no mês, 1 instância, um volume do EBS de 50 UD e transferência de saída de 40 UD. Computação por hora: On-Demand 1,00 UD, compromisso de 1 ano 0,65 UD e Spot 0,35 UD, com interrupção possível."],
     ["Compromisso e capacidade", "Economia potencial, compromisso e garantia de capacidade são coisas diferentes. Savings Plans e Reserved Instances regionais dão desconto, não reservam capacidade. Capacity Reservations reservam capacidade sem desconto próprio."],
   ],
-  layout: { kind: "cards", choiceLabel: "Escolher opção", reuseNote: "Uma opção pode ser usada em mais de uma posição.", title: "Associe cada carga ao modelo de compra e cada item ao tipo de cobrança", paletteTitle: "Modelos de compra e tipos de cobrança" },
+  layout: { kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher opção", reuseNote: "Uma opção pode ser usada em mais de uma posição.", title: "Associe cada carga ao modelo de compra e cada item ao tipo de cobrança", paletteTitle: "Modelos de compra e tipos de cobrança" },
   options,
   slots: [...purchaseSlots, ...billingSlots],
   requirements,

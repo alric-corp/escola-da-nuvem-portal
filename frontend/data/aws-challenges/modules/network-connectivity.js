@@ -136,7 +136,7 @@ export const networkConnectivity = {
     ["Tráfego IPv4", "Considere tráfego IPv4 e uma única VPC. O acesso de saída por IPv6 usa outro componente, fora deste exercício."],
     ["Conexão do escritório", "A posição pede uma conexão privada entre a rede do escritório e a VPC. A escolha real depende de prazo, banda, custo e exigências de conformidade, que o exercício não fixa."],
   ],
-  layout: { kind: "cards", choiceLabel: "Escolher componente", reuseNote: "Um componente pode ser usado em mais de uma função.", title: "Associe cada função a um componente de rede", paletteTitle: "Componentes de rede" },
+  layout: { kind: "cards", pieceUse: "single", choiceLabel: "Escolher componente", title: "Associe cada função a um componente de rede", paletteTitle: "Componentes de rede" },
   options, slots, requirements,
   hints: [
     "Separe três perguntas: onde o recurso fica, por onde o tráfego passa e quem decide o que pode entrar ou sair.",

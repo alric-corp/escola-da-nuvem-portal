@@ -156,7 +156,7 @@ export const auditDay = {
   ],
   assumptionNote: "Uma mesma fonte pode atender a mais de uma solicitação da auditoria.",
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     choiceLabel: "Escolher fonte",
     reuseNote: "Uma mesma fonte pode atender a mais de uma solicitação da auditoria.",
     title: "Direcione cada pedido da sala de auditoria para a fonte correta",

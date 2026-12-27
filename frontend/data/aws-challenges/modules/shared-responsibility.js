@@ -173,7 +173,7 @@ export const sharedResponsibility = {
     ["Escopo", "É uma simulação conceitual do CLF-C02. Não é auditoria, teste de segurança nem implementação real."],
   ],
   layout: {
-    kind: "cards", choiceLabel: "Escolher quem responde", reuseNote: "Uma resposta pode ser usada em mais de uma tarefa.", title: "Atribua quem responde a cada tarefa", paletteTitle: "Quem responde?",
+    kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher quem responde", reuseNote: "Uma resposta pode ser usada em mais de uma tarefa.", title: "Atribua quem responde a cada tarefa", paletteTitle: "Quem responde?",
     paletteOrder: ["cliente", "compartilhada", "aws"],
   },
   slots, options, requirements,

@@ -154,7 +154,8 @@ export const storageCosts = {
   ],
   assumptionNote: "Para a auditoria, o exercício considera apenas o tempo típico documentado pela AWS para restaurações padrão (Standard) de pedidos pequenos. O limite comparativo é de até 12 horas. O prazo real pode variar.",
   calculator: { label: "Estimar custo total na AWS Pricing Calculator", url: "https://calculator.aws/" },
-  layout: { kind: "cards", title: "Atribua uma classe a cada conjunto", paletteTitle: "Classes do Amazon S3",
+  layout: { kind: "cards", pieceUse: "reusable", title: "Atribua uma classe a cada conjunto", paletteTitle: "Classes do Amazon S3",
+    reuseNote: "Uma classe pode ser usada em mais de um conjunto.",
     paletteOrder: ["standard-ia", "glacier-flexible-retrieval", "standard", "glacier-instant-retrieval", "one-zone-ia", "intelligent-tiering", "glacier-deep-archive"] },
   slots, options, requirements,
   factTable: {

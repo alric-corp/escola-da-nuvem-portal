@@ -34,7 +34,7 @@ export const modelDefinition = {
   taskDescription: "Comparar modelos de preço da AWS",
   scenario: "Uma loja virtual fictícia roda duas cargas. Escolha o modelo de compra de cada uma.",
   assumptions: [["Escopo", "Considere só os modelos de compra listados. Valores de preço não fazem parte do exercício."]],
-  layout: { kind: "cards", title: "Atribua um modelo de compra a cada carga", paletteTitle: "Modelos de compra" },
+  layout: { kind: "cards", pieceUse: "single", title: "Atribua um modelo de compra a cada carga", paletteTitle: "Modelos de compra" },
   options,
   slots: [
     { id: "pedidos", title: "Processamento de pedidos", description: "Roda o dia todo, sem previsão de uso.", requirements: ["R1", "R2"] },

@@ -58,7 +58,7 @@ export const applicationIntegration = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5"],
   layout: {
-    kind: "diagram", title: "Monte o caminho do pedido", diagramLabel: "Fluxo do pedido", paletteTitle: "Serviços AWS",
+    kind: "diagram", pieceUse: "single", title: "Monte o caminho do pedido", diagramLabel: "Fluxo do pedido", paletteTitle: "Serviços AWS",
     paletteOrder: ["step-functions", "sqs", "api-gateway", "eventbridge", "ec2", "sns", "lambda"],
     steps: [
       { title: "Serviço de pedidos", description: "Publica cada pedido" },

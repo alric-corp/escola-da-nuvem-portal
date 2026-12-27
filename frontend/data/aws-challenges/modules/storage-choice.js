@@ -134,7 +134,7 @@ export const storageChoice = {
   ],
   scenarioRequirements: Object.keys(requirements),
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     title: "Monte a loja",
     diagramLabel: "Áreas da loja e suas necessidades de dados",
     paletteTitle: "Serviços e recursos",
