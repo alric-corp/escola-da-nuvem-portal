@@ -35,7 +35,7 @@ test("nomes · as 20 peças que são o próprio serviço mostram o título da fi
     }
   }
   assert.deepEqual(seen, expanded);
-  assert.equal(definitions.reduce((total, { options }) => total + options.length, 0), 210);
+  assert.equal(definitions.reduce((total, { options }) => total + options.length, 0), 240);
 });
 
 test("nomes · a expansão vem da ficha: nome curto e nome oficial por extenso da Biblioteca, sem texto inventado", () => {

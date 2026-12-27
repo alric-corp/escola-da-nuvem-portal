@@ -301,9 +301,65 @@ export const challengeCatalog = [
     icon: ["categories", "security"],
     related: ["f:well-architected", "f:multi-az-e-recuperacao", "f:identidades-e-permissoes", "f:ferramentas-de-custos", "s:cloudwatch", "s:backup"],
   },
+  {
+    id: "clf-arquiteto-por-um-dia",
+    version: 1,
+    title: "Arquiteto por um dia",
+    task: "1.2",
+    secondaryTasks: [],
+    domainId: "conceitos-da-nuvem",
+    domain: "Conceitos da nuvem",
+    description: "Compare o antes e o depois de sete melhorias na Cooperativa Raiz e escolha o pilar do AWS Well-Architected mais ligado ao objetivo de negócio.",
+    icon: ["services", "well-architected-tool"],
+    related: ["f:well-architected", "s:well-architected-tool"],
+  },
+  {
+    id: "clf-quem-pode-acessar",
+    version: 1,
+    title: "Quem pode acessar o quê?",
+    task: "2.3",
+    secondaryTasks: [],
+    domainId: "seguranca-conformidade",
+    domain: "Segurança e conformidade",
+    description: "Organize usuários, grupos, roles e políticas na Clínica VidaPlena e determine o resultado efetivo de quatro pedidos de acesso sem ler JSON.",
+    icon: ["services", "iam"],
+    related: ["f:identidades-e-permissoes", "f:governanca-e-conformidade", "s:iam", "s:organizations"],
+  },
+  {
+    id: "clf-dia-da-auditoria",
+    version: 1,
+    title: "O dia da auditoria",
+    task: "2.2",
+    secondaryTasks: [],
+    domainId: "seguranca-conformidade",
+    domain: "Segurança e conformidade",
+    description: "Ajude a Cooperativa Vereda no dia da auditoria, separando documentos da AWS, evidências técnicas da própria conta, acompanhamento de controles e escopo regulatório.",
+    icon: ["services", "artifact"],
+    related: [
+      "s:cloudtrail", "s:config", "s:cloudwatch", "s:artifact",
+      "f:auditoria-e-observabilidade", "f:governanca-e-conformidade", "c:cloudwatch-cloudtrail-config-x-ray",
+    ],
+  },
+  {
+    id: "clf-resposta-a-incidentes",
+    version: 1,
+    title: "Central de resposta a incidentes",
+    task: "2.4",
+    secondaryTasks: ["2.2"],
+    domainId: "seguranca-conformidade",
+    domain: "Segurança e conformidade",
+    description: "Percorra nove situações sequenciais na semana de matrículas da EducaMais, identifique cada problema e escolha a ação defensiva adequada.",
+    icon: ["services", "guardduty"],
+    related: [
+      "s:guardduty", "s:inspector", "s:waf", "s:shield", "s:firewall-manager",
+      "s:security-hub", "s:trusted-advisor", "s:marketplace",
+      "f:protecao-e-deteccao", "f:orientacao-e-parceiros",
+      "c:guardduty-inspector-macie-security-hub", "c:shield-waf",
+    ],
+  },
 ];
 
-// Desafios mais novos que os V1 e a primeira onda, na ordem de publicação (segunda onda, terceira onda, O6). Nas consultas no singular,
+// Desafios mais novos que os V1 e a primeira onda, na ordem de publicação (segunda onda, terceira onda, O6, V3 Onda A). Nas consultas no singular,
 // o aluno não perde o primeiro destino que já tinha: um desafio mais novo só é o primeiro onde a referência ou a tarefa não tinha
 // nenhum, e entre os mais novos vale a ordem desta lista, não o ID.
 export const challengeNewerIds = [
@@ -315,6 +371,10 @@ export const challengeNewerIds = [
   "clf-dados-analytics-ia",
   "clf-ferramentas-da-equipe",
   "clf-encontre-o-risco",
+  "clf-arquiteto-por-um-dia",
+  "clf-quem-pode-acessar",
+  "clf-dia-da-auditoria",
+  "clf-resposta-a-incidentes",
 ];
 export const challengePublishedIds = new Set(challengeCatalog.map(({ id }) => id).filter((id) => !challengeNewerIds.includes(id)));
 

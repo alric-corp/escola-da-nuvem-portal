@@ -1,0 +1,276 @@
+import { challengeSummary } from "../catalog.js";
+
+// Desafio CH-V3-01 (#339): Arquiteto por um dia, tarefa 1.2 (Domínio 1 — Conceitos da nuvem).
+// Compara arquiteturas simples antes e depois em uma cooperativa fictícia e usa o objetivo de negócio
+// para identificar o pilar predominante do AWS Well-Architected Framework, sem duplicar #336, #140 ou #236.
+export const architectForADaySummary = {
+  id: "clf-arquiteto-por-um-dia",
+  version: 1,
+  title: "Arquiteto por um dia",
+  task: "1.2",
+  secondaryTasks: [],
+  domainId: "conceitos-da-nuvem",
+  domain: "Conceitos da nuvem",
+  description: "Compare o antes e o depois de sete melhorias na Cooperativa Raiz e escolha o pilar do AWS Well-Architected mais ligado ao objetivo de negócio.",
+  icon: ["services", "well-architected-tool"],
+  related: ["f:well-architected", "s:well-architected-tool"],
+};
+
+const pillar = (id, name) => ({ id, name, icon: ["services", "well-architected-tool"], facts: {} });
+
+export const architectPillarOptions = [
+  pillar("excelencia-operacional", "Excelência operacional"),
+  pillar("seguranca", "Segurança"),
+  pillar("confiabilidade", "Confiabilidade"),
+  pillar("eficiencia-desempenho", "Eficiência de desempenho"),
+  pillar("otimizacao-custos", "Otimização de custos"),
+  pillar("sustentabilidade", "Sustentabilidade"),
+];
+
+const proposals = [
+  {
+    id: "lotes-coletores",
+    code: "R1",
+    title: "1. Atualização em lotes dos coletores",
+    before: "Operador abre sessão manual em cada instância EC2",
+    after: "Roteiro em lotes pequenos no AWS Systems Manager com parada automática se houver erro",
+    sideEffect: "Reduz o alcance de uma mudança defeituosa na frota",
+    description: "Antes: um técnico entrava servidor por servidor para atualizar o agente de coleta; um erro manual afetava dezenas de máquinas. Depois: um roteiro padronizado aplica a mudança em lotes pequenos, confere o resultado e interrompe novos lotes ao segundo erro.",
+    objective: "Objetivo prioritário: padronizar mudanças pequenas, frequentes e reversíveis na rotina da equipe, aprendendo com cada execução.",
+    accepted: ["excelencia-operacional"],
+    near: "confiabilidade",
+    why: {
+      "excelencia-operacional": "Atende: executar operações por procedimentos automatizados, em lotes pequenos e reversíveis, com verificação a cada etapa, é foco direto de Excelência operacional. A Confiabilidade também ganha porque menos máquinas falham juntas, mas o objetivo declarado é disciplinar como a equipe executa mudanças.",
+      seguranca: "Não atende: dispensar sessões manuais pode ajudar a governança, mas o objetivo não é restringir identidades ou proteger dados, e sim tornar o processo de mudança repetível e reversível. O pilar predominante é Excelência operacional.",
+      confiabilidade: "Não atende: limitar o impacto de falhas apoia a Confiabilidade, por isso os dois pilares se aproximam. Porém, apenas repor máquinas não corrige como a equipe publica atualizações: o objetivo de mudanças pequenas e reversíveis aponta para Excelência operacional.",
+      "eficiencia-desempenho": "Não atende: o roteiro em lotes não busca reduzir latência nem testar novos tipos de computação. O objetivo é melhorar o procedimento de mudança da equipe, que pertence a Excelência operacional.",
+      "otimizacao-custos": "Não atende: poupar horas manuais é um ganho indireto, mas a mudança não foi motivada pela fatura mensal. O objetivo aponta para Excelência operacional.",
+      sustentabilidade: "Não atende: a proposta não busca reduzir energia ou recursos por tarefa processada. O foco é o procedimento seguro de mudança, ligado a Excelência operacional.",
+    },
+  },
+  {
+    id: "borda-portal",
+    code: "R2",
+    title: "2. Entrada protegida no portal do cooperado",
+    before: "Acesso HTTP direto ao balanceador e chave fixa compartilhada com parceiro",
+    after: "HTTPS no Amazon CloudFront com AWS WAF, origem restrita e role IAM temporária só para envio",
+    sideEffect: "Evita tráfego indevido chegando direto à camada web",
+    description: "Antes: requisições chegavam sem filtro web direto ao balanceador e uma transportadora usava chave permanente com leitura ampla. Depois: o tráfego passa por HTTPS com inspeção no AWS WAF, o balanceador só aceita a distribuição e a transportadora assume uma role temporária restrita à pasta de entrega.",
+    objective: "Objetivo prioritário: proteger dados em trânsito e aplicar defesa em camadas com permissão mínima para cada identidade.",
+    accepted: ["seguranca"],
+    near: "confiabilidade",
+    why: {
+      "excelencia-operacional": "Não atende: revisar políticas faz parte da rotina, mas o objetivo declarado é barrar tráfego malicioso, cifrar a comunicação e restringir acessos. O pilar predominante é Segurança.",
+      seguranca: "Atende: aplicar defesa em todas as camadas (borda, origem e banco), proteger dados em trânsito com HTTPS e usar credenciais temporárias com privilégio mínimo são princípios centrais de Segurança.",
+      confiabilidade: "Não atende: barrar requisições abusivas ajuda a preservar a disponibilidade, mas um servidor saudável ainda estaria exposto a leitura indevida sem controle de acesso. O objetivo de proteção em camadas e menor privilégio é de Segurança.",
+      "eficiencia-desempenho": "Não atende: o Amazon CloudFront também pode acelerar entregas, mas aqui a mudança foi adotada para inspecionar tráfego no AWS WAF, fechar a origem e limitar permissões. O objetivo predominante é Segurança.",
+      "otimizacao-custos": "Não atende: adicionar inspeção web e controles de acesso não tem como meta reduzir a fatura, e sim proteger ativos e dados. O pilar predominante é Segurança.",
+      sustentabilidade: "Não atende: filtrar tráfego e trocar chaves permanentes por roles temporárias não visa meta ambiental. O pilar predominante é Segurança.",
+    },
+  },
+  {
+    id: "entregas-duas-zonas",
+    code: "R3",
+    title: "3. Recebimento de safras em duas zonas",
+    before: "Aplicação e banco Amazon RDS concentrados em uma única Zona de Disponibilidade",
+    after: "Instâncias distribuídas em duas zonas com folga para a carga inteira e Amazon RDS Multi-AZ",
+    sideEffect: "Exige manter capacidade pronta nas duas zonas",
+    description: "Antes: servidores e banco rodavam em uma única Zona de Disponibilidade (AZ); se ela parasse, os caminhões ficavam sem comprovante. Depois: duas AZs mantêm capacidade pronta para toda a carga, o banco usa réplica síncrona Multi-AZ e a equipe ensaia a retomada.",
+    objective: "Objetivo prioritário: recuperar gravações automaticamente em poucos minutos e continuar operando se uma zona falhar.",
+    accepted: ["confiabilidade"],
+    near: "eficiencia-desempenho",
+    why: {
+      "excelencia-operacional": "Não atende: conduzir ensaios apoia a operação, mas a mudança arquitetural — redundância entre zonas e banco Multi-AZ — existe para sobreviver à perda de uma zona. O pilar predominante é Confiabilidade.",
+      seguranca: "Não atende: manter uma réplica em outra zona protege a continuidade do serviço, não o controle de quem pode acessar os dados. O objetivo é de Confiabilidade.",
+      confiabilidade: "Atende: isolar falhas em múltiplas Zonas de Disponibilidade, manter capacidade suficiente após a perda de uma zona, recuperar-se automaticamente com RDS Multi-AZ e testar a recuperação são princípios de Confiabilidade.",
+      "eficiencia-desempenho": "Não atende: a réplica em espera do RDS Multi-AZ padrão não acelera leituras; ela existe para assumir quando a instância principal falha. Como o objetivo é continuidade após falha, o pilar é Confiabilidade.",
+      "otimizacao-custos": "Não atende: manter capacidade pronta em duas zonas e banco Multi-AZ custa mais caro, em troca de não parar o recebimento de safras. O pilar predominante é Confiabilidade.",
+      sustentabilidade: "Não atende: recursos redundantes em espera consomem mais infraestrutura para garantir continuidade. O objetivo declarado é Confiabilidade.",
+    },
+  },
+  {
+    id: "painel-cotacoes",
+    code: "R4",
+    title: "4. Consulta rápida ao painel de cotações",
+    before: "Produtores distantes buscam imagens e cotações repetidas no banco central",
+    after: "Conteúdo estático em borda no Amazon CloudFront e leituras frequentes em Amazon ElastiCache",
+    sideEffect: "Diminui consultas repetidas sobre o banco principal",
+    description: "Antes: cooperados de outros estados esperavam vários segundos porque cada abertura do painel lia arquivos e cotações repetidas no servidor central. O sistema nunca caiu, mas era lento. Depois: arquivos saem de pontos de presença próximos e consultas repetidas vêm de cache em memória.",
+    objective: "Objetivo prioritário: entregar respostas em milissegundos perto dos usuários usando serviços gerenciados adequados à carga.",
+    accepted: ["eficiencia-desempenho"],
+    near: "confiabilidade",
+    why: {
+      "excelencia-operacional": "Não atende: adotar serviços gerenciados reduz tarefas manuais, mas a mudança nasceu da espera percebida pelos produtores distantes. O objetivo de baixa latência aponta para Eficiência de desempenho.",
+      seguranca: "Não atende: nenhuma ameaça ou permissão indevida motivou o cache em memória e a entrega na borda. O objetivo declarado é tempo de resposta, foco de Eficiência de desempenho.",
+      confiabilidade: "Não atende: o enunciado destaca que o painel continuava no ar, apenas respondia devagar. Resolver lentidão com cache e borda próxima ao cliente é Eficiência de desempenho, não recuperação de falhas.",
+      "eficiencia-desempenho": "Atende: aproximar a entrega dos usuários com pontos de presença e escolher serviços gerenciados especializados (como cache em memória para leituras repetidas) atendem diretamente a Eficiência de desempenho (também chamada de Eficiência de performance na documentação do framework).",
+      "otimizacao-custos": "Não atende: aliviar o banco pode adiar um upgrade, mas adicionar cache e distribuição de borda foi decidido para cortar segundos de espera do cooperado. O pilar predominante é Eficiência de desempenho.",
+      sustentabilidade: "Não atende: evitar leituras repetidas poupa trabalho no banco, mas a meta de negócio declarada é responder em milissegundos aos produtores distantes: Eficiência de desempenho.",
+    },
+  },
+  {
+    id: "fechamento-contabil",
+    code: "R5",
+    title: "5. Servidores do fechamento mensal sob demanda",
+    before: "Oito instâncias grandes ligadas 30 dias para um cálculo que roda só em dois dias",
+    after: "Capacidade acionada apenas na janela do fechamento, com tags por setor e alerta no AWS Budgets",
+    sideEffect: "Menos horas de servidor ligado sem trabalho útil",
+    description: "Antes: oito servidores dedicados ao balanço mensal ficavam ligados o mês todo, com 93% do tempo sem processar nada. Depois: a cooperativa cria as instâncias apenas nos dois dias de fechamento, etiqueta os gastos por departamento e acompanha desvios no AWS Budgets.",
+    objective: "Objetivo prioritário: pagar somente pelo tempo efetivo de uso e saber exatamente quanto cada departamento gasta na fatura.",
+    accepted: ["otimizacao-custos"],
+    near: "sustentabilidade",
+    why: {
+      "excelencia-operacional": "Não atende: automatizar o acionamento apoia a rotina, mas o objetivo explícito é cortar pagamento por horas paradas e atribuir gastos por setor. O pilar predominante é Otimização de custos.",
+      seguranca: "Não atende: etiquetas de centro de custo e alertas de orçamento organizam despesas financeiras, não permissões de acesso. O pilar predominante é Otimização de custos.",
+      confiabilidade: "Não atende: os servidores não sofriam quedas; eles ficavam ociosos durante 28 dias por mês. Ajustar o gasto ao consumo e rastrear despesas é Otimização de custos.",
+      "eficiencia-desempenho": "Não atende: o cálculo já terminava no prazo nos dois dias de uso. A mudança elimina cobrança nos 28 dias ociosos e organiza a fatura por setor: Otimização de custos.",
+      "otimizacao-custos": "Atende: adotar modelo de consumo (pagando só quando o fechamento roda), implementar gerenciamento financeiro com alertas e alocar despesas por tags de departamento são princípios diretos de Otimização de custos. A Sustentabilidade também se beneficia com menos servidores ociosos, mas o objetivo financeiro e de alocação de fatura define o pilar predominante.",
+      sustentabilidade: "Não atende: desligar instâncias ociosas também economiza energia, por isso os dois pilares caminham juntos. Aqui, porém, as tags financeiras, o AWS Budgets e a meta de reduzir a fatura por setor deixam claro que o objetivo predominante é Otimização de custos.",
+    },
+  },
+  {
+    id: "pegada-relatorios",
+    code: "R6",
+    title: "6. Menos recursos por relatório socioambiental",
+    before: "Reprocessamento diário integral de históricos antigos e múltiplas cópias descomprimidas",
+    after: "Processamento apenas de dados novos em processadores mais eficientes e ciclo de vida com compactação",
+    sideEffect: "Também tende a reduzir o consumo faturado de armazenamento e CPU",
+    description: "Antes: toda madrugada um lote reprocessava cinco anos de histórico sem mudança e salvava cópias abertas repetidas. Depois: o lote processa apenas o movimento do dia em instâncias mais eficientes em energia, compacta arquivos antigos e remove cópias descartáveis.",
+    objective: "Objetivo prioritário: cumprir a meta anual da cooperativa de reduzir a energia e a pegada de hardware e dados por relatório gerado.",
+    accepted: ["sustentabilidade"],
+    near: "otimizacao-custos",
+    why: {
+      "excelencia-operacional": "Não atende: simplificar a rotina noturna é positivo, mas a mudança foi guiada pela meta de consumir menos energia e infraestrutura por relatório. O pilar predominante é Sustentabilidade.",
+      seguranca: "Não atende: compactar dados e evitar reprocessamento redundante não altera controles de acesso nem criptografia. O objetivo declarado é de Sustentabilidade.",
+      confiabilidade: "Não atende: remover cópias temporárias desnecessárias não busca tolerância a falhas, e sim diminuir a pegada de armazenamento e processamento. O pilar predominante é Sustentabilidade.",
+      "eficiencia-desempenho": "Não atende: processadores modernos também entregam boa velocidade, mas a decisão foi tomada para gastar menos energia e recursos por unidade de trabalho: Sustentabilidade.",
+      "otimizacao-custos": "Não atende: processar e guardar menos dados costuma reduzir a fatura, por isso Otimização de custos é um efeito secundário frequente. Contudo, o objetivo declarado pelo negócio é atingir a meta socioambiental de energia e recursos por relatório: Sustentabilidade.",
+      sustentabilidade: "Atende: minimizar a pegada de dados e processamento, maximizar a utilização útil e adotar hardware mais eficiente para fazer o mesmo trabalho com menos energia são princípios diretos de Sustentabilidade.",
+    },
+  },
+  {
+    id: "ambientes-homologacao",
+    code: "R7",
+    title: "7. Desligamento automático da homologação à noite",
+    before: "Ambientes internos de teste ligados 24 horas, inclusive à noite e nos fins de semana",
+    after: "Agendamento liga os ambientes às 8h nos dias úteis e desliga às 19h, mantendo a velocidade normal do dia",
+    sideEffect: "Corta horas paradas sem alterar o desempenho em horário comercial",
+    description: "Antes: ambientes usados apenas de segunda a sexta em horário comercial ficavam ligados à noite e no fim de semana com 0% de uso, enquanto no expediente já atendiam com folga à meta de resposta. Depois: um agendamento desliga tudo fora do expediente.",
+    objective: "Objetivo prioritário: eliminar desperdício de servidores parados fora do expediente, valorizando em igual medida a economia financeira e a redução de recursos ociosos, sem priorizar uma meta sobre a outra.",
+    accepted: ["otimizacao-custos", "sustentabilidade"],
+    near: "sustentabilidade",
+    why: {
+      "excelencia-operacional": "Não atende: usar agendamento evita esquecimentos manuais, mas o problema central é manter servidores acesos sem nenhum uso fora do expediente. Sem prioridade única entre finanças e impacto ambiental, os pilares corretos são Otimização de custos ou Sustentabilidade.",
+      seguranca: "Não atende: desligar ambientes de teste à noite não substitui controles de identidade ou rede. O objetivo é eliminar capacidade ociosa: Otimização de custos ou Sustentabilidade.",
+      confiabilidade: "Não atende: a homologação não apresentava falhas nem precisava de redundância adicional. O foco é eliminar sobra fora do expediente: Otimização de custos ou Sustentabilidade.",
+      "eficiencia-desempenho": "Não atende: durante o expediente a meta de tempo de resposta já era cumprida. Desligar recursos quando ninguém os usa elimina desperdício, apontando para Otimização de custos ou Sustentabilidade.",
+      "otimizacao-custos": "Atende (uma das duas respostas aceitas): desligar ambientes fora de uso adota o modelo de consumo e evita pagar por horas ociosas. Como o objetivo valoriza em igual medida economia financeira e redução de recursos consumidos, Sustentabilidade também é aceita.",
+      sustentabilidade: "Atende (uma das duas respostas aceitas): desligar recursos sem uso aumenta a utilização média do parque compartilhado e reduz energia desperdiçada. Como o objetivo coloca em pé de igualdade a redução de recursos e a economia na conta, Otimização de custos também é aceita.",
+    },
+  },
+];
+
+const requirements = Object.fromEntries(
+  proposals.map(({ code, objective }) => [code, { label: code, text: objective }]),
+);
+
+const slots = proposals.map(({ id, code, title, description, accepted, why }) => ({
+  id,
+  title,
+  description,
+  requirements: [code],
+  assessments: Object.fromEntries(
+    architectPillarOptions.map(({ id: optionId }) => [
+      optionId,
+      {
+        fails: accepted.includes(optionId) ? [] : [code],
+        explanation: why[optionId],
+      },
+    ]),
+  ),
+}));
+
+export const architectNearPillars = Object.fromEntries(proposals.map(({ id, near }) => [id, near]));
+
+export const architectForADay = {
+  ...(challengeSummary(architectForADaySummary.id) ?? architectForADaySummary),
+  factsCheckedAt: "2026-12-26",
+  taskDescription: "Tarefa 1.2 · Identificar os princípios e pilares do AWS Well-Architected Framework a partir de objetivos de negócio.",
+  scenario: "Você assumiu o papel de arquiteto por um dia na Cooperativa Raiz, uma plataforma fictícia que conecta produtores rurais, armazéns e compradores. A equipe técnica trouxe sete comparações de arquitetura antes e depois. Uma mesma melhoria pode gerar efeitos positivos em mais de um pilar, mas o objetivo prioritário de negócio indica qual pilar lidera cada decisão.",
+  assumptions: [
+    ["Olhe para o objetivo", "Uma mudança técnica costuma ajudar vários pilares ao mesmo tempo. Escolha o pilar mais diretamente ligado ao objetivo prioritário declarado em cada item."],
+    ["Objetivos empatados", "Quando a cooperativa declara dois objetivos com o mesmo peso — financeiro e ambiental — para eliminar ociosidade, os dois pilares correspondentes são aceitos."],
+    ["Nomenclatura no exame", "O guia oficial do CLF-C02 em português usa «Eficiência de desempenho»; páginas traduzidas do framework também usam «Eficiência de performance» para o mesmo pilar."],
+    ["Escopo Foundational", "Exercício conceitual de interpretação arquitetural do CLF-C02, sem configuração técnica, código ou cobrança real."],
+  ],
+  assumptionNote: "Um mesmo pilar pode ser escolhido em mais de uma melhoria da cooperativa.",
+  factTable: {
+    title: "Comparar o desenho antes e depois das sete melhorias",
+    caption: "Resumo visual antes e depois das sete propostas arquiteturais da Cooperativa Raiz",
+    columns: ["Melhoria", "Como era antes", "Como fica depois", "Efeito secundário"],
+    rows: proposals.map(({ title, before, after, sideEffect }) => [title, before, after, sideEffect]),
+    note: "A tabela resume o desenho técnico sem antecipar o gabarito. Para escolher o pilar predominante, compare a mudança com o objetivo prioritário de cada posição.",
+  },
+  layout: {
+    kind: "diagram",
+    choiceLabel: "Escolher pilar",
+    reuseNote: "Um mesmo pilar pode ser escolhido em mais de uma melhoria da cooperativa.",
+    title: "Associe cada mudança antes/depois ao pilar predominante",
+    diagramLabel: "Revisão arquitetural da Cooperativa Raiz em três frentes",
+    paletteTitle: "Seis pilares do AWS Well-Architected",
+    paletteOrder: architectPillarOptions.map(({ id }) => id),
+    steps: [
+      {
+        title: "Revisão da Cooperativa Raiz",
+        description: "Analise o antes/depois e o objetivo de negócio em cada frente.",
+        branches: [
+          { title: "Frente 1 · Rotina de mudanças e entrada do portal", description: "Como a equipe atualiza servidores e protege quem acessa." },
+          { slot: "lotes-coletores" },
+          { slot: "borda-portal" },
+          { title: "Frente 2 · Continuidade e tempo de resposta", description: "O que acontece se uma zona parar e quão rápido o produtor consulta dados." },
+          { slot: "entregas-duas-zonas" },
+          { slot: "painel-cotacoes" },
+          { title: "Frente 3 · Consumo financeiro e impacto ambiental", description: "Como eliminar capacidade parada e reduzir recursos por trabalho." },
+          { slot: "fechamento-contabil" },
+          { slot: "pegada-relatorios" },
+          { slot: "ambientes-homologacao" },
+        ],
+      },
+    ],
+  },
+  options: architectPillarOptions,
+  slots,
+  requirements,
+  hints: [
+    "Compare sempre o par «Como fica depois» + «Objetivo prioritário»: a técnica mostra o meio, mas o objetivo de negócio revela o pilar principal.",
+    "Se a meta é publicar mudanças pequenas e reversíveis sem erro manual, pense na rotina da equipe; se é sobreviver à queda de uma zona inteira, pense em recuperação de falhas.",
+    "Reduzir sobra ajuda tanto a fatura quanto o meio ambiente: verifique se o objetivo fala em dinheiro/orçamento, em energia/pegada por relatório ou nos dois com igual peso.",
+  ],
+  explanations: [
+    ["Mesma solução, objetivos diferentes", "Na prática, automatizar lotes, colocar cache na borda ou desligar servidores ociosos gera benefícios em cadeia. Na prova CLF-C02, o enunciado destaca a dor ou a meta prioritária do negócio para indicar o pilar predominante."],
+    ["Mudança operacional × recuperação de falhas", "Excelência operacional organiza como a equipe altera, observa e melhora o sistema com mudanças pequenas e reversíveis. Confiabilidade garante que a carga continue funcionando com capacidade suficiente e failover automático quando uma falha ocorre."],
+    ["Baixa latência × continuidade", "Um sistema pode ser confiável (não sai do ar) e ainda assim lento para quem está longe. Pontos de presença e cache em memória voltados a tempo de resposta e escolha do recurso certo caracterizam Eficiência de desempenho."],
+    ["Fatura controlada × menor pegada", "Otimização de custos mede retorno financeiro, modelo de pagamento por uso, orçamentos e alocação por tags. Sustentabilidade mede energia, hardware e volume de dados consumidos para realizar o mesmo trabalho."],
+  ],
+  advanced: {
+    title: "Resumo rápido dos seis pilares para o exame",
+    items: [
+      ["Excelência operacional", "Executar e monitorar sistemas, automatizar alterações pequenas e reversíveis e aprimorar processos continuamente."],
+      ["Segurança", "Proteger informações e sistemas com identidade forte, menor privilégio, rastreabilidade, segurança em camadas e criptografia."],
+      ["Confiabilidade", "Recuperar-se automaticamente de falhas, distribuir cargas entre Zonas de Disponibilidade, não adivinhar capacidade e ensaiar a recuperação."],
+      ["Eficiência de desempenho", "Usar recursos computacionais e serviços gerenciados de modo eficiente para manter baixa latência enquanto a demanda e a tecnologia evoluem."],
+      ["Otimização de custos", "Evitar gastos desnecessários, pagar conforme o consumo, dimensionar corretamente e atribuir despesas às equipes."],
+      ["Sustentabilidade", "Minimizar impactos ambientais da carga na nuvem maximizando utilização e reduzindo energia e dados por unidade de entrega."],
+    ],
+  },
+  references: [
+    ["Guia do exame CLF-C02 · Domínio 1 (Tarefa 1.2)", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain1.html"],
+    ["Os seis pilares do AWS Well-Architected Framework", "https://docs.aws.amazon.com/wellarchitected/latest/framework/the-pillars-of-the-framework.html"],
+    ["Princípios de design · Excelência operacional", "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html"],
+    ["Princípios de design · Segurança", "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html"],
+    ["Princípios de design · Confiabilidade", "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html"],
+    ["Princípios de design · Eficiência de performance", "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-design-principles.html"],
+    ["Princípios de design · Otimização de custos", "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html"],
+    ["Princípios de design · Sustentabilidade", "https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html"],
+  ],
+};
