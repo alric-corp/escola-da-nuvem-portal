@@ -24,11 +24,15 @@ export const budgetOwnerSummary = {
 export const budgetFigures = {
   seasonal: { localCapexAnnualized: 480, cloudPayAsYouGo: 195, avgUtilizationLocalPct: 25 },
   oversized: { beforeMonthly: 120, afterRightSizingMonthly: 55 },
-  steadyArchive: { localRemainingAnnual: 90, cloudOnDemandAnnual: 190, utilizationPct: 85 },
+  steadyArchive: { years: 2, localRemainingAnnual: 90, cloudOnDemandAnnual: 190, cloudTransition: 40, utilizationPct: 85 },
 };
 
+const archive = budgetFigures.steadyArchive;
+const localArchiveTotal = archive.years * archive.localRemainingAnnual;
+const cloudArchiveTotal = archive.cloudTransition + archive.years * archive.cloudOnDemandAnnual;
+
 const conceptCards = [
-  { id: "capex-fixo", name: "CAPEX e custo fixo antecipado em infraestrutura própria", icon: ["resources", "data-center"] },
+  { id: "capex-fixo", name: "CAPEX na compra de ativos para capacidade fixa", icon: ["resources", "data-center"] },
   { id: "opex-variavel", name: "OPEX variável com pagamento conforme o uso", icon: ["services", "auto-scaling"] },
   { id: "economias-escala", name: "Economias de escala agregadas do provedor", icon: ["categories", "financial"] },
   { id: "dimensionamento", name: "Dimensionamento adequado (right-sizing)", icon: ["services", "compute-optimizer"] },
@@ -38,9 +42,9 @@ const conceptCards = [
 ];
 
 const verdictCards = [
-  { id: "manter-apos-tco", name: "Manter no hardware já pago após comparar o custo total", icon: ["services", "migration-evaluator"] },
-  { id: "migrar-por-valor-declarado", name: "Migrar só se outro benefício compensar o gasto maior estimado", icon: ["categories", "migration"] },
-  { id: "migrar-presumindo-desconto", name: "Migrar imediatamente porque a nuvem é sempre mais barata", icon: ["services", "ec2"] },
+  { id: "manter-apos-tco", name: "Manter o arquivo local após comparar os custos do período", icon: ["services", "migration-evaluator"] },
+  { id: "migrar-por-valor-declarado", name: "Migrar após comparar os custos e justificar a decisão por um benefício concreto", icon: ["categories", "migration"] },
+  { id: "migrar-presumindo-desconto", name: "Migrar usando apenas a cotação mensal da AWS para decidir", icon: ["services", "ec2"] },
 ];
 
 const options = [...conceptCards, ...verdictCards];
@@ -51,13 +55,13 @@ const requirements = {
   R3: { label: "R3", text: "Identificar por que o preço unitário da nuvem se beneficia do poder de compra somado de centenas de milhares de clientes." },
   R4: { label: "R4", text: "Escolher a prática que ajusta tamanho e tipo de instâncias com sobra ao consumo real medido." },
   R5: { label: "R5", text: "Escolher a prática que substitui tarefas manuais repetitivas por rotinas programadas, reduzindo erros e esforço humano." },
-  R6: { label: "R6", text: "Escolher o modelo de licenciamento para quem não possui licenças prévias e quer pagar o software junto com o uso do serviço." },
+  R6: { label: "R6", text: "Identificar o modelo adequado à oferta escolhida e à situação de quem ainda não possui uma licença de software." },
   R7: { label: "R7", text: "Escolher o modelo que reaproveita contratos de software já adquiridos cujos termos autorizam uso na nuvem." },
-  R8: { label: "R8", text: "Decidir com base em estimativa real de custo total, reconhecendo que carga plana em hardware já amortizado pode custar mais sob demanda na nuvem." },
+  R8: { label: "R8", text: "Comparar as despesas de transição e de operação no mesmo período e considerar os objetivos do negócio ao recomendar um caminho." },
 };
 
 const wrongConceptRole = "Esta posição pede um conceito econômico, prática de eficiência ou modelo de licença, e não a decisão final sobre a carga estável.";
-const wrongVerdictRole = "Esta posição pede a recomendação orçamentária para a carga estável já amortizada, comparando custo total e benefícios.";
+const wrongVerdictRole = "Esta posição pede a recomendação orçamentária para o arquivo já instalado, comparando custo total e benefícios.";
 
 const assessConcept = (req, answer, notes) =>
   Object.fromEntries(conceptCards.map(({ id }) => [id, { fails: id === answer ? [] : [req], explanation: notes[id] }]));
@@ -70,9 +74,9 @@ const slots = [
     requirements: ["R1"],
     wrongRole: wrongConceptRole,
     assessments: assessConcept("R1", "capex-fixo", {
-      "capex-fixo": "Atende: comprar servidores e infraestrutura física antes do uso é despesa de capital (CAPEX) e cria capacidade fixa — o investimento já foi comprometido mesmo nos meses em que 75% da sala fica ociosa.",
+      "capex-fixo": "Atende: a compra dos servidores e da infraestrutura física é um investimento em ativos (CAPEX). A capacidade adquirida é fixa e o investimento já foi feito mesmo nos meses de pouco uso.",
       "opex-variavel": "Não atende: no pagamento variável a cobrança acompanha o consumo; comprar 40 servidores próprios antes de usar é investimento antecipado em ativos (CAPEX).",
-      "economias-escala": "Não atende: comprar um parque pequeno próprio para uma única empresa é justamente o oposto das economias de escala do provedor.",
+      "economias-escala": "Não atende: economias de escala explicam o efeito do volume sobre o preço unitário, enquanto aqui a compra é classificada como um investimento em ativos.",
       dimensionamento: "Não atende: dimensionamento adequado ajusta recursos ao uso medido; aqui o item pede classificar a natureza do investimento antecipado em hardware próprio.",
       automacao: "Não atende: automação reduz tarefas manuais, mas não define o investimento antecipado em servidores físicos.",
       "licenca-incluida": "Não atende: este item trata da compra antecipada de hardware físico do data center, não de licenciamento de software.",
@@ -87,7 +91,7 @@ const slots = [
     wrongRole: wrongConceptRole,
     assessments: assessConcept("R2", "opex-variavel", {
       "capex-fixo": "Não atende: a BioSul não comprou ativos físicos antecipados; a despesa varia mês a mês conforme as horas consumidas.",
-      "opex-variavel": "Atende: trocar o investimento antecipado por despesa operacional variável (OPEX variável) com pagamento conforme o uso elimina os 75% de capacidade paga e parada nos meses normais (195 UM contra 480 UM no exemplo didático).",
+      "opex-variavel": "Atende: trocar o investimento antecipado por despesa operacional variável (OPEX variável) com pagamento conforme o uso faz a despesa de computação acompanhar a demanda. No exemplo, ela soma 195 UM no ano, contra 480 UM da comparação local.",
       "economias-escala": "Não atende: economias de escala explicam o custo unitário do provedor, mas o mecanismo que faz a conta subir na campanha e cair depois é o pagamento variável conforme o uso.",
       dimensionamento: "Não atende: escolher o tamanho de cada servidor ajuda, mas aqui o ponto central é trocar o investimento fixo antecipado pela cobrança variável por hora ativa.",
       automacao: "Não atende: o escalonamento é automático, porém a classificação financeira pedida é OPEX variável com pagamento conforme o uso.",
@@ -104,7 +108,7 @@ const slots = [
     assessments: assessConcept("R3", "economias-escala", {
       "capex-fixo": "Não atende: CAPEX descreve investimento em ativos próprios, não a redução de preço unitário obtida pelo volume global do provedor.",
       "opex-variavel": "Não atende: pagar conforme o uso evita pagar por sobra, mas o motivo de o preço unitário básico ser menor que o de uma compra isolada são as economias de escala.",
-      "economias-escala": "Atende: graças às economias de escala, a AWS agrega o consumo de centenas de milhares de clientes e repassa custos unitários que uma empresa isolada raramente alcançaria sozinha.",
+      "economias-escala": "Atende: graças às economias de escala, a AWS agrega o consumo de muitos clientes. O volume pode reduzir o custo unitário do provedor e permitir preços por uso menores que numa negociação isolada.",
       dimensionamento: "Não atende: dimensionar bem evita sobra na conta do cliente, mas não explica o poder de compra agregado do provedor.",
       automacao: "Não atende: automação reduz esforço operacional da equipe, não o preço unitário obtido pelo volume global de compras da AWS.",
       "licenca-incluida": "Não atende: licenças incluídas tratam de software comercial embutido no serviço, não da economia de escala em infraestrutura.",
@@ -146,7 +150,7 @@ const slots = [
   {
     id: "novo-banco-comercial",
     title: "6. Projeto novo de banco comercial sem nenhum contrato prévio de licença",
-    description: "Um laboratório recém-adquirido precisa subir um banco comercial por seis meses, não possui licenças compradas e não quer negociar nem auditar contratos separados com o fabricante.",
+    description: "Um laboratório precisa de um banco comercial por seis meses e avalia o Amazon RDS para Oracle Standard Edition 2. Ele não tem licença prévia e prefere que o uso do software e do serviço seja cobrado em conjunto.",
     requirements: ["R6"],
     wrongRole: wrongConceptRole,
     assessments: assessConcept("R6", "licenca-incluida", {
@@ -155,14 +159,14 @@ const slots = [
       "economias-escala": "Não atende: a decisão pedida é entre licença embutida no serviço e trazer licença própria.",
       dimensionamento: "Não atende: dimensionar CPU é importante, mas primeiro é preciso definir como licenciar o software comercial.",
       automacao: "Não atende: automação não substitui a escolha contratual da licença do banco.",
-      "licenca-incluida": "Atende: no modelo de licença incluída (License Included), a licença já vem embutida no preço de uso do serviço e a AWS cuida da conformidade dessa licença, ideal quando não há contrato prévio.",
+      "licenca-incluida": "Atende: no modelo de licença incluída (License Included), a cobrança do serviço inclui a licença do software. A oferta precisa ser compatível com o modelo. No Amazon RDS para Oracle, a AWS oferece essa opção para a edição Standard Edition 2.",
       byol: "Não atende: BYOL exige possuir licenças elegíveis já adquiridas e gerenciá-las; aqui a empresa não tem nenhuma licença prévia.",
     }),
   },
   {
     id: "reuso-licencas-atuais",
     title: "7. Contratos corporativos já pagos com direito de mobilidade para nuvem",
-    description: "A matriz da BioSul já possui licenças perpétuas ativas cujos termos do fabricante permitem uso em nuvem dedicada, e quer evitar pagar novamente pelo mesmo software, controlando o uso no AWS License Manager.",
+    description: "A matriz da BioSul já possui licenças ativas cujos termos permitem o uso na oferta e na edição escolhidas. A equipe quer reaproveitar essas licenças e acompanhar o consumo.",
     requirements: ["R7"],
     wrongRole: wrongConceptRole,
     assessments: assessConcept("R7", "byol", {
@@ -171,28 +175,28 @@ const slots = [
       "economias-escala": "Não atende: economias de escala não substituem a escolha entre BYOL e licença incluída.",
       dimensionamento: "Não atende: dimensionamento trata de capacidade computacional, enquanto aqui a escolha é reaproveitar licenças existentes.",
       automacao: "Não atende: acompanhar regras ajuda, mas o modelo de licenciamento pedido é BYOL.",
-      "licenca-incluida": "Não atende: escolher licença incluída faria a BioSul pagar duas vezes por um software cujo contrato elegível ela já possui.",
-      byol: "Atende: com BYOL (Bring Your Own License), a empresa reaproveita licenças elegíveis já compradas conforme as regras do fornecedor e pode acompanhar os limites com o AWS License Manager.",
+      "licenca-incluida": "Não atende: escolher licença incluída adicionaria à cobrança do serviço uma nova licença para um software que a BioSul já pode usar com seu contrato.",
+      byol: "Atende: com BYOL (Bring Your Own License), a empresa usa as licenças elegíveis que já possui, conforme as regras do fornecedor. Onde houver integração, o AWS License Manager pode ajudar a acompanhar o uso.",
     }),
   },
   {
     id: "carga-plana-amortizada",
-    title: "8. Arquivo interno estável (90 UM/ano locais contra 190 UM/ano sob demanda)",
-    description: "Um sistema interno de laudos históricos roda 24×7 sem picos, com 85% de uso constante, em servidores comprados há um ano e com garantia paga. Manter custa 90 UM/ano de energia e operação; migrar sob demanda sem mudanças custaria 190 UM/ano.",
+    title: "8. Parecer de dois anos para o arquivo interno",
+    description: `Os laudos históricos ficam disponíveis o dia todo, com ${archive.utilizationPct}% de uso constante. Os servidores locais já estão pagos e podem operar por mais ${archive.years} anos. Manter a operação custa ${archive.localRemainingAnnual} UM por ano. A outra opção tem ${archive.cloudTransition} UM de transição para copiar e conferir os laudos, mais ${archive.cloudOnDemandAnnual} UM por ano sob demanda.`,
     requirements: ["R8"],
     wrongRole: wrongVerdictRole,
     assessments: {
       "manter-apos-tco": {
         fails: [],
-        explanation: "Atende (uma das duas decisões responsáveis): a nuvem não é automaticamente mais barata em todos os cenários. Com demanda plana, alta utilização (85%) e hardware recém-pago, manter localmente até o fim do ciclo enquanto se avalia o custo total (por exemplo, com Migration Evaluator e AWS Pricing Calculator) é financeiramente sólido.",
+        explanation: `Atende: em ${archive.years} anos, manter o arquivo custa ${localArchiveTotal} UM. Migrar soma ${cloudArchiveTotal} UM, incluindo a transição. Se a prioridade for o menor gasto nesse período, manter a operação local é coerente. O preço da compra já realizada não entra de novo na conta.`,
       },
       "migrar-por-valor-declarado": {
         fails: [],
-        explanation: "Atende (uma das duas decisões responsáveis): uma empresa também pode optar por migrar mesmo pagando mais (ou estudando compromissos de prazo), desde que calcule o custo total real antes e justifique a diferença por benefícios explícitos como resiliência Multi-AZ ou saída definitiva do prédio.",
+        explanation: `Atende: a migração custa ${cloudArchiveTotal} UM no período, contra ${localArchiveTotal} UM para manter. A diretoria pode justificar a diferença com um benefício concreto, como liberar a sala para um novo laboratório. Esse benefício precisa justificar o custo total, incluindo a transição.`,
       },
       "migrar-presumindo-desconto": {
         fails: ["R8"],
-        explanation: "Não atende: presumir que «ir para a nuvem sempre reduz a conta» é um erro clássico. Em cargas estáveis, bem utilizadas e rodando em servidores já amortizados, migrar sob demanda sem redesenho ou compromisso pode custar mais (190 UM contra 90 UM neste cenário).",
+        explanation: `Não atende: olhar só a operação mensal na AWS omite ${archive.cloudTransition} UM da transição e não compara as duas opções no mesmo prazo. Neste exemplo, pagar sob demanda não torna a nuvem mais barata. A soma de ${archive.years} anos é ${cloudArchiveTotal} UM na AWS e ${localArchiveTotal} UM na alternativa local.`,
       },
     },
   },
@@ -200,25 +204,25 @@ const slots = [
 
 export const budgetOwner = {
   ...(challengeSummary(budgetOwnerSummary.id) ?? budgetOwnerSummary),
-  factsCheckedAt: "2026-12-26",
+  factsCheckedAt: "2026-12-27",
   taskDescription: "Tarefa 1.4 · Avaliar aspectos econômicos da nuvem, modelos de custo, licenciamento e decisões baseadas em custo total.",
-  scenario: "Você assumiu o orçamento de tecnologia da Rede de Laboratórios BioSul. A diretoria quer comparar a renovação do data center próprio com a migração para a AWS usando números didáticos simples em unidades monetárias fictícias (UM). Classifique cada situação econômica e dê o parecer final sobre uma carga estável em que a nuvem sob demanda custa mais caro.",
+  scenario: "Você assumiu o orçamento de tecnologia da Rede de Laboratórios BioSul. A diretoria quer comparar a renovação do data center próprio com a migração para a AWS usando números didáticos simples em unidades monetárias fictícias (UM). Classifique cada situação econômica e dê o parecer sobre o arquivo interno para os próximos dois anos.",
   assumptions: [
     ["Valores didáticos (UM)", "Todos os valores estão em unidades monetárias fictícias (UM) apenas para raciocínio conceitual. Nenhum número representa tabela real de preços da AWS."],
     ["Três perfis na BioSul", "1) Portal sazonal (média de 25% da capacidade de pico); 2) Servidores migrados com 90% de ociosidade; 3) Arquivo interno estável a 85% de uso em hardware já pago."],
-    ["Mais de uma decisão responsável", "Na posição 8, tanto manter o hardware amortizado quanto migrar por um benefício não financeiro declarado são aceitos — o erro é migrar no escuro achando que a nuvem é sempre mais barata."],
+    ["Prazo do parecer", "Compare as propostas em dois anos. Considere os custos previstos de início e de operação. Mais de uma recomendação pode ser defensável."],
   ],
   assumptionNote: "Escolha um conceito ou prática nas posições 1 a 7 e uma decisão orçamentária na posição 8.",
   factTable: {
-    title: "Gráfico e quadro comparativo do orçamento anual (valores fictícios em UM)",
+    title: "Gráfico e quadro comparativo de despesas (valores fictícios em UM)",
     caption: "Comparação educacional entre data center próprio e AWS nas três cargas da BioSul",
     columns: ["Carga avaliada", "Uso médio × pico", "Data center próprio", "AWS no cenário comparado"],
     rows: [
       ["Portal sazonal de exames", "██░░░░░░ 25% do pico", "480 UM/ano (fixo para o pico)", "195 UM/ano (ajustado ao uso)"],
       ["Servidores de laudos sem ajuste", "█░░░░░░░ 10% de CPU", "Capacidade travada", "120 UM/mês antes → 55 UM/mês após ajuste"],
-      ["Arquivo interno 24×7 já pago", "███████░ 85% constante", "90 UM/ano (energia e manutenção restante)", "190 UM/ano (sob demanda sem compromisso)"],
+      ["Arquivo interno (dois anos)", "███████░ 85% constante", `${archive.localRemainingAnnual} UM por ano de operação`, `${archive.cloudTransition} UM no início + ${archive.cloudOnDemandAnnual} UM por ano de operação`],
     ],
-    note: "Observe as barras (█ = uso efetivo, ░ = capacidade parada): a economia elástica brilha onde há ociosidade e variação, mas não garante desconto automático em carga estável com servidor já amortizado.",
+    note: "As barras representam uso efetivo (█) e capacidade parada (░). Leve em conta a unidade de tempo de cada linha e eventuais gastos de início.",
   },
   layout: {
     kind: "diagram",
@@ -252,8 +256,8 @@ export const budgetOwner = {
         ],
       },
       {
-        title: "Estação 3 · Veredito: a nuvem é sempre mais barata?",
-        description: "Carga constante (███████░ 85% de uso) em servidores já pagos: 90 UM/ano locais × 190 UM/ano sob demanda.",
+        title: "Estação 3 · Parecer para o arquivo interno",
+        description: "Compare a transição e a operação de cada proposta no prazo definido.",
         branches: [
           { slot: "carga-plana-amortizada" },
         ],
@@ -264,15 +268,15 @@ export const budgetOwner = {
   slots,
   requirements,
   hints: [
-    "Na estação 1, separe quem exige empatar capital antes de saber a demanda (CAPEX), quem acompanha as horas usadas (OPEX variável) e quem reduz tarifa unitária somando milhões de cargas (economias de escala).",
-    "Na estação 2, trocar uma máquina com 90% de folga por uma menor é dimensionamento; eliminar tarefas manuais de sexta e segunda é automação; sem licença prévia usa-se licença incluída, e com contrato elegível já pago usa-se BYOL.",
-    "Na estação 3, olhe os números (90 UM × 190 UM): uma decisão responsável nunca assume economia automática sem comparar o custo total.",
+    "Na primeira estação, pergunte quando o gasto é assumido, como reage à demanda e de onde vem a diferença no preço unitário.",
+    "Para os servidores e testes, observe o que muda na capacidade ou no trabalho da equipe. Para os bancos, compare o que a empresa já tem contratado.",
+    "No parecer final, compare as duas propostas no mesmo período. Separe as despesas de início daquelas que se repetem.",
   ],
   explanations: [
-    ["CAPEX × OPEX e custos fixos × variáveis", "No data center próprio predomina o CAPEX (investimento antecipado em servidores e instalações dimensionados para o pico). Na nuvem sob demanda predomina o OPEX variável (pagamento conforme o consumo). Lembre que na nuvem também existem compromissos de valor fixo por prazo, por isso sempre avalie como o gasto se comporta."],
+    ["CAPEX × OPEX e custos fixos × variáveis", "CAPEX e OPEX distinguem o investimento em ativos das despesas de operação. Fixo e variável descrevem como o gasto se comporta com o uso. Uma mensalidade fixa de manutenção do data center é OPEX, assim como uma cobrança variável por horas de computação. A compra dos servidores é CAPEX."],
     ["Dimensionamento adequado e automação", "Mudar para a nuvem mantendo servidores enormes e ociosos preserva o desperdício. O dimensionamento adequado (apoiado pelo AWS Compute Optimizer) ajusta recursos ao uso medido, enquanto a automação reduz esforço operacional manual e evita recursos esquecidos ligados."],
-    ["Licença incluída × BYOL", "Com licença incluída, o software é pago junto com o serviço sem gerir contratos separados. Com BYOL (Bring Your Own License), empresas que já possuem licenças elegíveis reaproveitam o investimento e acompanham regras de uso com ferramentas como o AWS License Manager."],
-    ["Quando a nuvem não é mais barata", "A economia da elasticidade aparece sobretudo quando a demanda varia. Em cargas muito estáveis, de alta utilização e rodando em hardware próprio já pago, a nuvem sob demanda pode sair mais cara. Ferramentas como o Migration Evaluator e o AWS Pricing Calculator ajudam a comparar cenários reais antes de decidir."],
+    ["Licença incluída × BYOL", "Onde o serviço e a edição oferecem licença incluída, a cobrança do serviço inclui a licença. Com BYOL (Bring Your Own License), a empresa reaproveita licenças elegíveis conforme o contrato. O AWS License Manager pode ajudar a monitorar o uso quando houver integração."],
+    ["Quando a nuvem não é mais barata", "Para decidir, compare os gastos de transição e operação no mesmo período. O arquivo tem demanda estável e roda em servidores já pagos. Neste cenário, sob demanda custa mais. O Migration Evaluator ajuda a montar o comparativo de migração e o AWS Pricing Calculator estima os custos de serviços da AWS."],
   ],
   references: [
     ["Guia do exame CLF-C02 · Domínio 1 (Tarefa 1.4)", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain1.html"],
@@ -280,6 +284,7 @@ export const budgetOwner = {
     ["Centro de Economia da Nuvem AWS", "https://aws.amazon.com/economics/"],
     ["AWS Migration Evaluator · estudo de viabilidade e custos", "https://aws.amazon.com/migration-evaluator/"],
     ["AWS Compute Optimizer · dimensionamento adequado", "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html"],
+    ["Opções de licenciamento do Amazon RDS para Oracle", "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Oracle.Concepts.Licensing.html"],
     ["O que é o AWS License Manager (BYOL e controle de licenças)", "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html"],
     ["AWS Pricing Calculator · estimativa de custos", "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html"],
   ],

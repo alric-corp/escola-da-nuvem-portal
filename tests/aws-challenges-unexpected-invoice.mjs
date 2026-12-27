@@ -18,7 +18,7 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 const id = "clf-investigando-fatura-inesperada";
 const context = {
   iconCatalog: awsIconCatalog,
-  today: "2026-12-26",
+  today: "2026-12-27",
   resolveRelated(ref) {
     const [kind, slug] = ref.split(":");
     return kind === "c" ? Boolean(getComparison(slug)) : Boolean(comparisonReference([kind === "s" ? "service" : "fundamental", slug]));
@@ -76,6 +76,22 @@ test("CH-V3-08 · matriz 8 × 8 com 64 justificativas distintas cobrindo computa
     }
   }
   assert.equal(explanations.size, 64);
+});
+
+test("CH-V3-08 · parcela sem classificação dentro do total e explicações vinculadas ao uso faturado", () => {
+  const { actualTotal, untaggedAmount } = invoiceBreakdown;
+  assert.ok(definition.scenario.includes(`${actualTotal} UF. Desse total, ${untaggedAmount} UF`));
+  assert.ok(definition.factTable.rows.some(([, value]) => value === `${untaggedAmount} UF dentro do total`));
+  assert.match(definition.requirements.R8.text, /nas próximas faturas/);
+
+  const feedback = (slotId) => {
+    const slot = definition.slots.find(({ id }) => id === slotId);
+    return slot.assessments[solution.get(slotId)].explanation;
+  };
+  assert.match(feedback("instancias-festival"), /tempo medido.*em execução.*CPU ociosa/);
+  assert.match(feedback("replicacao-entre-zonas-regioes"), /podem ter tarifa.*depende do serviço e do trajeto/);
+  assert.match(feedback("compromisso-ocioso-outra-conta"), /primeiro o uso compatível da conta compradora.*ambas as contas estão habilitadas/);
+  assert.match(feedback("linha-sem-projeto"), /retroativa só recupera etiquetas que já existiam na época do uso.*140 UF.*continuam sem projeto/);
 });
 
 test("CH-V3-08 · resolução completa, vínculos nos comparadores de custos e isolamento de participação", async () => {

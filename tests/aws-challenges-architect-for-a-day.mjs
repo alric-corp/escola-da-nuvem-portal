@@ -18,7 +18,7 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 const id = "clf-arquiteto-por-um-dia";
 const context = {
   iconCatalog: awsIconCatalog,
-  today: "2026-12-26",
+  today: "2026-12-27",
   resolveRelated(ref) {
     const [kind, slug] = ref.split(":");
     return kind === "c" ? Boolean(getComparison(slug)) : Boolean(comparisonReference([kind === "s" ? "service" : "fundamental", slug]));
@@ -71,6 +71,9 @@ test("CH-V3-01 · contrato, diagrama em um nível, tabela antes/depois e seis pi
   assert.equal(definition.factTable.rows.length, 7);
   assert.deepEqual(definition.options.map((item) => item.id), columns);
   assert.deepEqual(definition.options.map((item) => item.name), Object.values(pillars));
+  const urls = definition.references.map(([, url]) => url);
+  assert.ok(urls.includes("https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"));
+  assert.ok(urls.includes("https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"));
 });
 
 test("CH-V3-01 · matriz 7 × 6, sobreposição de pilares e mais de uma resposta válida quando objetivos empatam", () => {
@@ -93,8 +96,35 @@ test("CH-V3-01 · matriz 7 × 6, sobreposição de pilares e mais de uma respost
   assert.equal(explanations.size, 42);
 });
 
+test("CH-V3-01 · três desenhos se repetem sob objetivos distintos de negócio", () => {
+  const designs = [
+    ["lotes-coletores", "borda-portal"],
+    ["entregas-duas-zonas", "painel-cotacoes"],
+    ["fechamento-contabil", "pegada-relatorios", "ambientes-homologacao"],
+  ];
+  const seen = new Set();
+  const solutions = challengeSolutions(definition);
+  for (const ids of designs) {
+    const positions = ids.map((slotId) => definition.slots.findIndex((slot) => slot.id === slotId));
+    const original = positions[0];
+    const sharedDesign = definition.slots[original].description;
+    assert.ok(!seen.has(sharedDesign));
+    seen.add(sharedDesign);
+    for (const position of positions) {
+      assert.equal(definition.slots[position].description, sharedDesign);
+      assert.deepEqual(definition.factTable.rows[position].slice(1), definition.factTable.rows[original].slice(1));
+    }
+    const goals = positions.map((position) => definition.requirements[definition.slots[position].requirements[0]].text);
+    assert.equal(new Set(goals).size, ids.length);
+    assert.equal(new Set(ids.map((slotId) => solutions[slotId].join("/"))).size, ids.length);
+  }
+});
+
 test("CH-V3-01 · textos anteriores à validação não entregam os nomes dos pilares nas sete posições", () => {
   const preValidation = [
+    definition.scenario,
+    ...definition.assumptions.flat(),
+    ...definition.hints,
     ...definition.slots.flatMap(({ title, description }) => [title, description]),
     ...Object.values(definition.requirements).map(({ text }) => text),
     ...definition.factTable.rows.flat(),

@@ -81,6 +81,18 @@ test("CH-V3-04 · matriz 8 × 9, separação entre peças estruturais e veredito
   }
 });
 
+test("CH-V3-04 · R5 e R8 distinguem a falta de concessão no IAM, na SCP e o Deny explícito", () => {
+  const missingGrant = definition.slots.find(({ id }) => id === "pedido-sem-politica");
+  const request = definition.slots.find(({ id }) => id === "pedido-fora-do-teto");
+  assert.match(missingGrant.description, /ação está dentro do limite das SCPs/);
+  assert.match(definition.options.find(({ id }) => id === "negado-implicito").name, /falta concessão no IAM/);
+  assert.match(request.description, /lista de permissões das SCPs só inclui São Paulo/);
+  assert.match(request.description, /Nenhuma política aplicável tem Deny explícito/);
+  assert.match(request.assessments["negado-teto-scp"].explanation, /Falta Allow nesse nível do caminho/);
+  assert.match(request.assessments["negado-deny-explicito"].explanation, /uma SCP também pode conter Deny explícito/);
+  assert.ok(definition.references.some(([, url]) => url.endsWith("/orgs_manage_policies_scps_evaluation.html")));
+});
+
 test("CH-V3-04 · solução completa, reinício/remoção, isolamento de conta e novo vínculo de governança", async () => {
   const validated = validateChallenge(definition, solution);
   assert.equal(validated.complete, true);

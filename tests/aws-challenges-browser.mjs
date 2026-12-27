@@ -783,6 +783,28 @@ test("as datas de revisão dos oito desafios V3 permanecem inteiras a 320 px com
   );
 });
 
+test("o parecer da BioSul recebe premissas sem gabarito e explica a escolha só após validar", async (t) => {
+  const definition = challengeDefinitions.get("clf-responsavel-pelo-orcamento");
+  const slot = "carga-plana-amortizada";
+  const choice = "migrar-presumindo-desconto";
+  const feedback = definition.slots.find(({ id }) => id === slot).assessments[choice].explanation;
+  const { page, prefix } = await open(t);
+  await openChallenge(page, prefix, definition);
+  const premises = page.getByRole("region", { name: "Hipóteses do exercício" });
+  const premisesText = await premises.innerText();
+  assert.match(premisesText, /mais de uma (decisão|recomendação)/i);
+  assert.doesNotMatch(premisesText, /são aceitos|o erro é migrar no escuro/i);
+
+  await setWithList(page, { ...firstSolutions(definition), [slot]: choice });
+  assert.equal(await board(page).locator("[data-outcome]").count(), 0);
+  assert.equal(await page.getByText(feedback, { exact: true }).count(), 0);
+
+  await validate(page).click();
+  await heading(page, wrongTitle).waitFor();
+  assert.equal(await dropArea(page, slot).getAttribute("data-outcome"), "unmet");
+  assert.ok(await result(page).getByText(feedback, { exact: true }).isVisible());
+});
+
 // Desafios novos (não V1): teclado, foco, aria-live e dicas durante exame ativo.
 const newDefinitions = [...challengeDefinitions.values()].filter(({ legacy }) => !legacy);
 

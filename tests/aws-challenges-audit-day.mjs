@@ -71,6 +71,15 @@ test("CH-V3-06 · matriz 7 × 6 com 42 justificativas distintas cobrindo Artifac
   assert.equal(explanations.size, 42);
 });
 
+test("CH-V3-06 · R5 exige criptografia padrão com AWS KMS e explica a avaliação ao mudar a configuração", () => {
+  const encryption = definition.slots.find(({ id }) => id === "linha-do-tempo-recursos");
+  assert.match(encryption.description, /AWS KMS na criptografia padrão/);
+  assert.match(encryption.description, /já era avaliada a cada alteração dessa configuração/);
+  assert.match(encryption.assessments.config.explanation, /avalia esta regra quando a configuração do recurso muda/);
+  assert.match(encryption.assessments.config.explanation, /criptografia automática com chaves do S3 fica abaixo da exigência interna/);
+  assert.ok(definition.references.some(([, url]) => url.endsWith("/s3-default-encryption-kms.html")));
+});
+
 test("CH-V3-06 · resolução completa, preservação de clf-auditoria-governanca-conformidade e isolamento de progresso", async () => {
   const result = validateChallenge(definition, solution);
   assert.equal(result.complete, true);

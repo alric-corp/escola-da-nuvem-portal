@@ -309,7 +309,7 @@ export const challengeCatalog = [
     secondaryTasks: [],
     domainId: "conceitos-da-nuvem",
     domain: "Conceitos da nuvem",
-    description: "Compare o antes e o depois de sete melhorias na Cooperativa Raiz e escolha o pilar do AWS Well-Architected mais ligado ao objetivo de negócio.",
+    description: "Compare três mudanças de desenho na Cooperativa Raiz e escolha o pilar do AWS Well-Architected ligado ao objetivo de cada parecer.",
     icon: ["services", "well-architected-tool"],
     related: ["f:well-architected", "s:well-architected-tool"],
   },

@@ -24,7 +24,7 @@ const options = [
   { id: "protecao-raiz", name: "Usuário-raiz sem chaves de acesso e guardado só para tarefas exclusivas", icon: ["services", "iam"] },
   { id: "mfa", name: "Autenticação multifator (MFA) obrigatória no login", icon: ["categories", "security"] },
   { id: "iam-identity-center", name: "AWS IAM Identity Center", icon: ["services", "iam-identity-center"] },
-  { id: "federacao-diretorio", name: "Federação de identidade ligada ao diretório corporativo (IdP)", icon: ["services", "directory-service"] },
+  { id: "federacao-diretorio", name: "Federação com sincronização de usuários e grupos do diretório corporativo", icon: ["services", "directory-service"] },
   { id: "credenciais-temporarias", name: "Sessão com credenciais temporárias e prazo curto de expiração", icon: ["resources", "iam-role"] },
   { id: "role-aplicacao", name: "Role IAM assumida pela própria aplicação na AWS", icon: ["resources", "instance"] },
   { id: "role-entre-contas", name: "Role IAM de acesso entre contas (cross-account role)", icon: ["services", "organizations"] },
@@ -33,10 +33,10 @@ const options = [
 ];
 
 const requirements = {
-  R1: { label: "R1", text: "Resguardar a identidade de poder total criada com a conta, retirando-a da rotina diária e evitando chaves permanentes." },
+  R1: { label: "R1", text: "Resguardar a identidade criada com a conta e reservá-la para tarefas exclusivas, sem chaves de acesso." },
   R2: { label: "R2", text: "Exigir um segundo fator de verificação além da senha para impedir invasão caso uma senha vaze." },
   R3: { label: "R3", text: "Oferecer um portal único de entrada para que funcionários acessem várias contas da organização com sessões temporárias." },
-  R4: { label: "R4", text: "Vincular entrada, mudança de área e desligamento de colaboradores à fonte única de identidades da empresa." },
+  R4: { label: "R4", text: "Usar o login corporativo e refletir no acesso à AWS as mudanças de usuários e grupos do diretório da empresa." },
   R5: { label: "R5", text: "Entregar acesso que expira sozinho ao fim de uma janela curta para um prestador externo, sem credencial eterna." },
   R6: { label: "R6", text: "Permitir que um serviço de backend autentique chamadas a outros recursos da AWS sem chaves salvas no código." },
   R7: { label: "R7", text: "Permitir que analistas autenticados em uma conta AWS assumam acesso controlado em outra conta da organização sem duplicar cadastros." },
@@ -53,12 +53,12 @@ const antiPatterns = {
 const slots = [
   {
     id: "guarda-usuario-raiz",
-    title: "1. Conta recém-aberta e identidade com poder irrestrito",
+    title: "1. Identidade de maior privilégio de uma conta recém-aberta",
     description: "Ao criar novas contas para filiais, um coordenador perguntou se podia usar o e-mail de abertura da conta e gerar uma chave de acesso nele para operar os sistemas no dia a dia.",
     requirements: ["R1"],
     assessments: assess("R1", "protecao-raiz", {
       ...antiPatterns,
-      "protecao-raiz": "Atende: o usuário-raiz nasce com acesso completo à conta e nunca deve ser usado nas tarefas cotidianas nem possuir chaves de acesso; ele fica restrito às poucas ações administrativas que exigem essa identidade (e em organizações pode contar com gerenciamento centralizado).",
+      "protecao-raiz": "Atende: reserve o usuário-raiz para tarefas exclusivas e mantenha essa identidade sem chaves de acesso. Em uma conta-membro, as SCPs também limitam o usuário-raiz nas ações que abrangem.",
       mfa: "Não atende: ativar MFA no usuário-raiz é indispensável, mas não basta se a equipe continuar usando o usuário-raiz e chaves dele na rotina diária.",
       "iam-identity-center": "Não atende: o IAM Identity Center organiza o acesso diário das equipes, mas não substitui a regra específica de afastar o usuário-raiz do uso cotidiano e remover chaves dele.",
       "federacao-diretorio": "Não atende: federação atende colaboradores humanos no dia a dia, enquanto esta decisão define a guarda específica do usuário-raiz da conta.",
@@ -93,7 +93,7 @@ const slots = [
       "protecao-raiz": "Não atende: proteger o usuário-raiz é obrigatório, mas não oferece portal único de acesso às 12 contas para os 80 funcionários.",
       mfa: "Não atende: MFA reforça o login, mas não centraliza o acesso multi-conta da força de trabalho.",
       "iam-identity-center": "Atende: o AWS IAM Identity Center é o serviço recomendado para gerenciar de forma centralizada o acesso único (SSO) da força de trabalho a múltiplas contas do AWS Organizations, entregando credenciais temporárias.",
-      "federacao-diretorio": "Não atende: conectar o provedor externo (IdP) trata do sincronismo com o RH (próxima posição), enquanto o serviço da AWS que provê o portal central multi-conta para a organização é o AWS IAM Identity Center.",
+      "federacao-diretorio": "Não atende: a integração com o diretório fornece login corporativo e sincronização de cadastros. Esta posição pede o serviço que oferece o portal central para acessar várias contas.",
       "credenciais-temporarias": "Não atende: o IAM Identity Center entrega credenciais temporárias nos bastidores, mas aqui o requisito pede o serviço central de portal único para as 12 contas.",
       "role-aplicacao": "Não atende: roles de aplicação servem a cargas de software, não ao login humano pelo navegador nas 12 contas.",
       "role-entre-contas": "Não atende: obrigar 80 funcionários a manter um usuário base e trocar manualmente de role conta a conta é menos simples do que o portal central do AWS IAM Identity Center.",
@@ -102,15 +102,15 @@ const slots = [
   {
     id: "ciclo-vida-rh",
     title: "4. Contratação e desligamento sincronizados com o diretório da empresa",
-    description: "O RH já mantém todos os colaboradores em um provedor de identidade corporativo externo. Quando alguém muda de setor ou deixa o Grupo Atlântico, o acesso à AWS deve refletir essa mudança sem manter senhas paralelas na nuvem.",
+    description: "O RH mantém os colaboradores em um provedor de identidade corporativo externo. A equipe quer usar o mesmo login na AWS e atualizar quem tem acesso e de quais grupos faz parte quando alguém entra, muda de setor ou sai da empresa.",
     requirements: ["R4"],
     assessments: assess("R4", "federacao-diretorio", {
       ...antiPatterns,
       "protecao-raiz": "Não atende: o usuário-raiz não tem relação com o ciclo de admissão e desligamento de colaboradores.",
       mfa: "Não atende: MFA protege a autenticação, mas não desativa sozinha o acesso quando um funcionário deixa a empresa no sistema de RH.",
-      "iam-identity-center": "Não atende: o IAM Identity Center é o ponto de integração na AWS, mas o mecanismo conceitual que permite autenticar usando a identidade já existente no provedor corporativo externo sem duplicar senhas é a federação de identidade.",
-      "federacao-diretorio": "Atende: a federação de identidade conecta o provedor de identidade (IdP) corporativo à AWS (tipicamente integrado ao IAM Identity Center), garantindo que admissões, trocas de equipe e desligamentos no diretório reflitam no acesso à nuvem sem criar credenciais separadas.",
-      "credenciais-temporarias": "Não atende: sessões curtas reduzem o tempo de exposição, mas é a federação com o IdP corporativo que unifica o ciclo de vida cadastral com o RH.",
+      "iam-identity-center": "Não atende: o IAM Identity Center recebe a integração. Ativar o serviço por si só deixa em aberto o login pelo provedor externo e a atualização dos usuários e grupos.",
+      "federacao-diretorio": "Atende: a federação usa o provedor corporativo para autenticar. A sincronização atualiza usuários e grupos no IAM Identity Center quando o cadastro muda. Sessões já emitidas nas contas AWS podem continuar válidas até expirar e devem ser tratadas à parte no desligamento.",
+      "credenciais-temporarias": "Não atende: sessões curtas limitam por quanto tempo um acesso concedido vale. A atualização de usuários e grupos depende da integração com o diretório.",
       "role-aplicacao": "Não atende: esta necessidade trata do ciclo de vida de pessoas no diretório corporativo, não de aplicações.",
       "role-entre-contas": "Não atende: uma role entre contas delega acesso de uma conta AWS a outra, sem vincular o cadastro ao provedor de identidade do RH.",
     }),
@@ -160,7 +160,7 @@ const slots = [
       "federacao-diretorio": "Não atende: federação liga um IdP externo à AWS; delegar acesso direto de uma conta AWS confiável para outra conta AWS usa role entre contas.",
       "credenciais-temporarias": "Não atende: a sessão será temporária, mas o mecanismo arquitetural específico que estabelece confiança da conta Frota para identidades da conta Conformidade é a Role IAM entre contas.",
       "role-aplicacao": "Não atende: esta posição trata de delegação controlada entre duas contas AWS distintas, não apenas de uma instância local.",
-      "role-entre-contas": "Atende: uma Role IAM entre contas (cross-account role) na conta de Frota confia na conta de Conformidade e concede apenas a leitura necessária por sessão temporária, sem duplicar usuários na conta de destino.",
+      "role-entre-contas": "Atende: na conta de origem, Conformidade autoriza seus analistas a assumir a role. Na conta de destino, Frota define em quem a role confia e limita as permissões da sessão temporária à leitura necessária.",
     }),
   },
 ];
@@ -172,7 +172,6 @@ export const protectingOrganization = {
   scenario: "O Grupo Logístico Atlântico cresceu para 12 contas no AWS Organizations, reunindo funcionários próprios, consultores externos temporários e aplicações de rastreamento. Diferente do desafio sobre regras de permissão, aqui seu foco é a autenticação e o ciclo de vida das identidades: como entrar com segurança, evitar chaves permanentes e revogar acessos sem brechas.",
   assumptions: [
     ["Foco no ciclo de vida", "Aqui você decide como pessoas, prestadores e aplicações provam quem são e recebem sessões seguras ao longo do tempo, sem políticas JSON."],
-    ["Armadilhas na paleta", "Duas peças da paleta representam práticas desaconselhadas (espalhar usuários fixos pelas 12 contas ou compartilhar chaves permanentes). Nenhuma delas deve entrar na solução final."],
     ["Uso único", "Cada necessidade recebe o mecanismo mais direto para aquela etapa do ciclo de vida."],
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
@@ -181,7 +180,7 @@ export const protectingOrganization = {
     choiceLabel: "Escolher proteção",
     title: "Proteja a autenticação e o ciclo de vida das identidades nas 12 contas",
     diagramLabel: "Ciclo de vida de identidades do Grupo Atlântico em três etapas",
-    paletteTitle: "Mecanismos de autenticação, delegação e armadilhas",
+    paletteTitle: "Mecanismos de autenticação e delegação",
     paletteOrder: [
       "usuarios-em-cada-conta", "role-aplicacao", "mfa", "federacao-diretorio", "chave-longa-planilha",
       "role-entre-contas", "protecao-raiz", "iam-identity-center", "credenciais-temporarias",
@@ -218,13 +217,14 @@ export const protectingOrganization = {
   slots,
   requirements,
   hints: [
-    "Descarte logo as duas práticas arriscadas: espalhar usuários IAM fixos em 12 contas ou enviar chaves permanentes de longa duração.",
-    "Para pessoas da empresa, combine portal central multi-conta (IAM Identity Center), vínculo com o provedor corporativo do RH (federação) e segundo fator (MFA).",
-    "Para consultores pontuais, destaque credenciais temporárias que expiram sozinhas; para softwares na AWS, role da aplicação; para outra conta AWS, role entre contas.",
+    "Compare o risco de tratar uma tarefa administrativa rara e uma atividade diária com a mesma identidade.",
+    "Separe três perguntas: como a pessoa prova quem é, de onde vêm os seus grupos e por quanto tempo a sessão vale?",
+    "Observe quem precisa acessar cada recurso e em qual conta ele está. Compare o acesso de uma pessoa ao de um programa em execução.",
   ],
   explanations: [
     ["Permissões (CH-V3-04) × autenticação e ciclo de vida (CH-V3-05)", "Enquanto as políticas IAM e SCPs definem o que uma identidade pode fazer (autorização), mecanismos como MFA, federação, IAM Identity Center e credenciais temporárias governam quem entra, por quanto tempo a sessão vale e como encerrar o acesso quando alguém sai da empresa."],
-    ["Usuário-raiz e MFA", "O usuário-raiz não deve ter chaves de acesso nem participar do dia a dia. A MFA adiciona uma camada indispensável de autenticação no usuário-raiz e nas identidades humanas."],
+    ["Usuário-raiz e MFA", "Reserve o usuário-raiz para tarefas exclusivas, sem chaves de acesso. Nas contas-membro, as SCPs também limitam as ações que o usuário-raiz pode executar. A MFA acrescenta uma camada de proteção ao login."],
+    ["Login corporativo, cadastro e sessões", "A federação delega o login ao provedor corporativo. A sincronização atualiza os usuários e grupos que recebem acesso. Uma sessão de role já emitida na conta AWS tem sua própria validade. O processo de desligamento precisa considerar as sessões existentes."],
     ["Credenciais temporárias em vez de chaves fixas", "Funcionários entram por acesso federado no AWS IAM Identity Center, prestadores recebem sessões com expiração curta, aplicações assumem roles de serviço ou instância e contas parceiras assumem roles entre contas — tudo movido por credenciais temporárias."],
   ],
   references: [
@@ -233,6 +233,9 @@ export const protectingOrganization = {
     ["Proteção e tarefas exclusivas do usuário-raiz", "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"],
     ["O que é o AWS IAM Identity Center", "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"],
     ["Provedores de identidade e federação no IAM", "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html"],
+    ["Provedores externos e sincronização no IAM Identity Center", "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html"],
+    ["Autenticação e sessões existentes no IAM Identity Center", "https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html"],
+    ["Limites das SCPs nas contas-membro", "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"],
     ["Credenciais de segurança temporárias no IAM (AWS STS)", "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"],
     ["Delegação de acesso entre contas AWS com roles", "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html"],
   ],

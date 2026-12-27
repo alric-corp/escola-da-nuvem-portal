@@ -53,8 +53,8 @@ const requirements = {
   R4: { label: "R4", text: "Identificar a cobrança gerada por tráfego intenso cruzando fronteiras de Zonas de Disponibilidade e de Regiões." },
   R5: { label: "R5", text: "Escolher o mecanismo de compra que reduz o preço da capacidade previsível 24×7 mediante compromisso de 1 ou 3 anos." },
   R6: { label: "R6", text: "Reconhecer o recurso que unifica o pagamento das contas da empresa e soma consumo para faixas de volume." },
-  R7: { label: "R7", text: "Explicar como aproveitar na conta de Produção as horas ociosas de compromisso compradas em outra conta da mesma organização." },
-  R8: { label: "R8", text: "Explicar como eliminar a linha de gastos «sem projeto» para dividir a fatura por programa e equipe." },
+  R7: { label: "R7", text: "Explicar como aproveitar em Produção a parte não usada de um compromisso de outra conta da organização." },
+  R8: { label: "R8", text: "Escolher como identificar, nas próximas faturas, qual programa e equipe geraram cada despesa." },
 };
 
 const assess = (req, answer, notes) =>
@@ -64,13 +64,13 @@ const slots = [
   {
     id: "instancias-festival",
     title: "1. +95 UF · Servidores de transcrição esquecidos em execução",
-    description: "Dez instâncias Amazon EC2 sob demanda abertas para um festival de três dias continuaram em execução (running) durante os 25 dias seguintes, mesmo sem novas tarefas.",
+    description: "Dez instâncias Amazon EC2 sob demanda ficaram em execução por 25 dias após o festival, mesmo sem novas tarefas. O extrato associa os 95 UF extras ao tempo de uso dessas instâncias.",
     requirements: ["R1"],
     assessments: assess("R1", "computacao-ativa", {
-      "computacao-ativa": "Atende: no Amazon EC2 sob demanda, a computação é cobrada pelo tempo em que a instância permanece em execução (running), independentemente de a CPU estar ocupada ou ociosa.",
+      "computacao-ativa": "Atende: os 95 UF são pelo tempo medido em que as instâncias Amazon EC2 sob demanda ficaram em execução. Esse tempo é cobrado mesmo com a CPU ociosa.",
       "armazenamento-provisionado": "Não atende: os discos também custam, mas o salto de +95 UF veio especificamente de manter as dez instâncias em execução (running) por 25 dias extras.",
-      "saida-internet": "Não atende: os servidores ficaram ociosos após o festival, portanto o gasto não veio de downloads enviados à internet.",
-      "trafego-az-regiao": "Não atende: instâncias paradas de trabalho não geraram tráfego entre zonas; a cobrança foi pelo tempo de computação ligada.",
+      "saida-internet": "Não atende: o item da fatura mede tempo de uso das instâncias. Saída para a internet aparece como volume de dados transferidos.",
+      "trafego-az-regiao": "Não atende: o extrato atribui esta diferença ao tempo de execução do EC2. Transferência entre zonas ou Regiões teria um item próprio de uso de rede.",
       "savings-plans-ri": "Não atende: assumir compromisso de 1 ou 3 anos para máquinas temporárias de um festival de três dias seria inadequado; bastava encerrá-las ao fim do evento.",
       "cobranca-consolidada": "Não atende: consolidar a fatura reúne as contas, mas não causou o esquecimento das instâncias ligadas.",
       "compartilhamento-descontos": "Não atende: a origem dessa linha de +95 UF é a cobrança de computação por instâncias mantidas em execução.",
@@ -86,7 +86,7 @@ const slots = [
       "computacao-ativa": "Não atende: quando uma instância Amazon EC2 está parada (stopped), a cobrança das horas de computação da instância cessa; o que continuou sendo cobrado foi o armazenamento.",
       "armazenamento-provisionado": "Atende: parar uma instância EC2 interrompe a cobrança de computação dela, mas os volumes do Amazon EBS continuam provisionados (cobrados por GB-mês) e os snapshots no armazenamento persistem até serem ajustados ou excluídos.",
       "saida-internet": "Não atende: máquinas paradas não enviam dados para ouvintes na internet.",
-      "trafego-az-regiao": "Não atende: volumes parados na mesma zona não geram tráfego contínuo entre zonas; o custo é de capacidade armazenada.",
+      "trafego-az-regiao": "Não atende: este item da fatura mede o armazenamento mantido em volumes e cópias, em vez de dados movidos entre zonas ou Regiões.",
       "savings-plans-ri": "Não atende: descontos de computação não isentam a cobrança mensal de volumes EBS e snapshots mantidos sem uso.",
       "cobranca-consolidada": "Não atende: a cobrança consolidada apenas agrupa as faturas das contas.",
       "compartilhamento-descontos": "Não atende: compartilhamento de descontos de computação não explica a cobrança de volumes EBS de instâncias paradas.",
@@ -112,13 +112,13 @@ const slots = [
   {
     id: "replicacao-entre-zonas-regioes",
     title: "4. +60 UF · Tráfego interno cruzando zonas e cópia para outra Região",
-    description: "Um desenvolvedor achou que «todo tráfego privado dentro da AWS é grátis», mas configurou serviços conversando intensamente entre duas Zonas de Disponibilidade e copiando acervos inteiros de São Paulo para a Virgínia do Norte.",
+    description: "O extrato registrou cobrança de rede na comunicação entre duas Zonas de Disponibilidade da mesma Região e na cópia de acervos de São Paulo para a Virgínia do Norte.",
     requirements: ["R4"],
     assessments: assess("R4", "trafego-az-regiao", {
-      "computacao-ativa": "Não atende: a variação de +60 UF apareceu nas linhas de transferência de rede, não nas horas de CPU.",
+      "computacao-ativa": "Não atende: os 60 UF extras medem dados transferidos. O tempo de execução de instâncias aparece em outra linha.",
       "armazenamento-provisionado": "Não atende: embora a cópia remota também ocupe espaço, a surpresa investigada aqui é a tarifa de movimentação na rede entre zonas e Regiões.",
       "saida-internet": "Não atende: esse tráfego permaneceu na rede da AWS, mas cruzou limites de Zona de Disponibilidade e de Região.",
-      "trafego-az-regiao": "Atende: nem todo tráfego interno é gratuito. A transferência de dados entre Zonas de Disponibilidade distintas da mesma Região e a transferência entre Regiões diferentes da AWS são cobradas por GB conforme a tabela de cada serviço.",
+      "trafego-az-regiao": "Atende: os trajetos entre Zonas de Disponibilidade e entre Regiões podem ter tarifa por volume. A cobrança depende do serviço e do trajeto dos dados. Neste extrato, os dois trajetos geraram cobrança.",
       "savings-plans-ri": "Não atende: compromissos de computação não eliminam cobranças de transferência entre AZs ou entre Regiões.",
       "cobranca-consolidada": "Não atende: estar na mesma organização não torna gratuito o tráfego entre Zonas de Disponibilidade ou entre Regiões.",
       "compartilhamento-descontos": "Não atende: descontos compartilhados de RIs e Savings Plans não se aplicam a tráfego inter-AZ e inter-Região.",
@@ -159,7 +159,7 @@ const slots = [
   },
   {
     id: "compromisso-ocioso-outra-conta",
-    title: "7. +50 UF perdidas · Compromisso sobrando no Estúdio enquanto Produção pagou On-Demand",
+    title: "7. +50 UF · Compromisso sobrando no Estúdio enquanto Produção pagou On-Demand",
     description: "A conta Estúdio tinha um Savings Plan subutilizado nas madrugadas, ao mesmo tempo em que a conta Produção pagava On-Demand pelo mesmo tipo de uso elegível — porque uma opção nas preferências da organização estava desativada.",
     requirements: ["R7"],
     assessments: assess("R7", "compartilhamento-descontos", {
@@ -169,14 +169,14 @@ const slots = [
       "trafego-az-regiao": "Não atende: tráfego entre zonas não controla como compromissos são aplicados entre contas.",
       "savings-plans-ri": "Não atende: o compromisso já estava comprado na conta Estúdio; faltou permitir que o benefício ocioso fosse aproveitado pelas demais contas elegíveis da organização.",
       "cobranca-consolidada": "Não atende: a fatura já era consolidada, mas o administrador havia desativado especificamente o compartilhamento de descontos nas preferências de cobrança.",
-      "compartilhamento-descontos": "Atende: na cobrança consolidada do AWS Organizations, quando o compartilhamento de descontos de Reserved Instances e Savings Plans está habilitado (e o uso é elegível), o benefício não consumido pela conta compradora aplica-se automaticamente a outras contas da organização.",
+      "compartilhamento-descontos": "Atende: o desconto cobre primeiro o uso compatível da conta compradora, o Estúdio. A parte que sobra pode abater o uso compatível de Produção quando ambas as contas estão habilitadas e incluídas nas preferências de compartilhamento.",
       "tags-alocacao": "Não atende: tags não transferem descontos de Savings Plans ou Reserved Instances entre contas.",
     }),
   },
   {
     id: "linha-sem-projeto",
-    title: "8. 140 UF sem dono · Impossível saber qual podcast consumiu os recursos",
-    description: "No fechamento, 140 UF apareceram sem categoria no AWS Cost Explorer porque novos recursos nasceram sem metadados padronizados de programa e a chave nova ainda não havia sido habilitada no faturamento.",
+    title: "8. 140 UF sem projeto · Como identificar os próximos gastos",
+    description: "No fechamento, o AWS Cost Explorer mostrou 140 UF de uso sem identificação. Os recursos responsáveis estavam sem a etiqueta de programa quando foram usados. A equipe quer identificar gastos futuros.",
     requirements: ["R8"],
     assessments: assess("R8", "tags-alocacao", {
       "computacao-ativa": "Não atende: esses 140 UF reúnem vários serviços; a lacuna é a falta de identificação por programa e equipe.",
@@ -186,16 +186,16 @@ const slots = [
       "savings-plans-ri": "Não atende: compromissos reduzem tarifas, mas não dizem qual equipe ou podcast gerou cada despesa.",
       "cobranca-consolidada": "Não atende: quando várias equipes dividem a mesma conta, consolidar as contas não separa sozinho os 140 UF por programa.",
       "compartilhamento-descontos": "Não atende: compartilhar descontos reduz desperdício financeiro, mas não rotula gastos sem dono.",
-      "tags-alocacao": "Atende: aplicar tags padronizadas (chave e valor, como Programa e Historia) aos recursos e ativá-las como tags de alocação de custos no console de cobrança permite agrupar e auditar despesas por equipe ou projeto no AWS Cost Explorer (valendo da ativação em diante).",
+      "tags-alocacao": "Atende: aplique etiquetas padronizadas aos recursos e ative as chaves para agrupar despesas futuras no AWS Cost Explorer. A ativação retroativa só recupera etiquetas que já existiam na época do uso. Os 140 UF deste extrato continuam sem projeto atribuído.",
     }),
   },
 ];
 
 export const unexpectedInvoice = {
   ...(challengeSummary(unexpectedInvoiceSummary.id) ?? unexpectedInvoiceSummary),
-  factsCheckedAt: "2026-12-26",
+  factsCheckedAt: "2026-12-27",
   taskDescription: "Tarefas 4.1 e 4.2 · Identificar origens de custos na fatura AWS e recursos de organização, descontos e alocação financeira.",
-  scenario: "O Estúdio Cultural Maré esperava uma fatura mensal de 500 UF (unidades fictícias), mas o fechamento consolidado das suas três contas fechou em 830 UF — além de 140 UF sem identificação de qual programa gastou. Examine o extrato didático e associe cada um dos oito achados à origem do custo ou ao mecanismo financeiro correto.",
+  scenario: "O Estúdio Cultural Maré esperava uma fatura mensal de 500 UF (unidades fictícias). A fatura consolidada das três contas fechou em 830 UF. Desse total, 140 UF ficaram sem identificação de programa. Examine o extrato didático e associe cada um dos oito achados à origem do custo ou ao mecanismo financeiro correspondente.",
   assumptions: [
     ["Unidades fictícias (UF)", "Todos os números estão em UF apenas para leitura didática do extrato. O exercício não exige decorar preços reais nem chama APIs de cobrança."],
     ["Três contas na organização", "As contas Produção, Estúdio e Homologação pertencem à mesma organização no AWS Organizations."],
@@ -207,12 +207,12 @@ export const unexpectedInvoice = {
     caption: "Resumo educacional das variações observadas na fatura fictícia do Estúdio Maré",
     columns: ["Linha analisada", "Desvio / valor", "Pista encontrada pela engenharia"],
     rows: [
-      ["Servidores do festival", "+95 UF", "10 instâncias EC2 continuaram em «running» por 25 dias após o evento"],
+      ["Servidores do festival", "+95 UF", "O extrato cobra 25 dias de execução de 10 instâncias EC2 após o evento"],
       ["Edição antiga parada", "+55 UF", "Instâncias em «stopped», mas volumes EBS e snapshots permaneceram alocados"],
       ["Podcast viral", "+70 UF", "Dezenas de TB enviados da AWS para ouvintes na internet"],
       ["Sincronização interna", "+60 UF", "Tráfego constante entre duas AZs e cópia contínua para outra Região"],
       ["Desconto perdido entre contas", "+50 UF", "Compromisso ocioso na conta Estúdio não abateu uso On-Demand na conta Produção"],
-      ["Recursos não categorizados", "140 UF", "Recursos criados sem etiqueta ativa de programa no console financeiro"],
+      ["Recursos sem projeto atribuído", "140 UF dentro do total", "Os recursos estavam sem etiqueta de programa na época do uso"],
     ],
     note: "Soma dos desvios: 95 + 55 + 70 + 60 + 50 = +330 UF (de 500 UF para 830 UF). Os 140 UF não categorizados já fazem parte do total, mas estão sem centro de custo atribuído.",
   },
@@ -261,21 +261,25 @@ export const unexpectedInvoice = {
   requirements,
   hints: [
     "Lembre os três pilares básicos de cobrança na AWS: computação (instância em running cobra tempo; em stopped para a computação), armazenamento (volumes EBS e snapshots continuam cobrando mesmo com a instância parada) e saída e transferência de dados.",
-    "Em rede, entrada vinda da internet normalmente não tem tarifa de transferência, mas saída para a internet e tráfego entre Zonas de Disponibilidade distintas ou entre Regiões geram cobrança.",
-    "Na organização, cobrança consolidada junta faturas e faixas de volume; o compartilhamento de descontos permite que outra conta aproveite horas ociosas de RIs e Savings Plans elegíveis; tags de alocação precisam ser aplicadas e ativadas.",
+    "Em rede, compare de onde saíram os dados, para onde foram e qual serviço fez a transferência. A tarifa depende do trajeto e do serviço.",
+    "Na organização, cobrança consolidada reúne faturas e soma o consumo elegível. Um desconto pode ser compartilhado se a outra conta estiver habilitada e tiver uso compatível. A alocação de despesas depende das etiquetas nos recursos.",
   ],
   explanations: [
     ["Computação × armazenamento ao parar uma instância", "Encerrar (terminate) remove a instância, enquanto parar (stop) apenas desliga a computação do EC2. Enquanto volumes do Amazon EBS e snapshots continuarem provisionados, o armazenamento segue sendo cobrado normalmente."],
-    ["Transferência de dados: internet, entre AZs e entre Regiões", "Dados que entram vindos da internet em geral não pagam transferência, mas dados enviados da AWS para a internet são tarifados por GB. Dentro da AWS, tráfego que cruza Zonas de Disponibilidade diferentes ou Regiões diferentes também possui cobrança."],
-    ["Savings Plans, Reserved Instances e compartilhamento na organização", "Cargas previsíveis economizam com compromissos de 1 ou 3 anos (Savings Plans ou Reserved Instances). Com cobrança consolidada no AWS Organizations e compartilhamento de descontos habilitado, compromissos elegíveis não usados em uma conta abatem automaticamente o uso compatível de outras contas da organização."],
-    ["Tags de alocação de custos", "Para saber quanto cada equipe, ambiente ou produto gasta, aplicam-se tags aos recursos e ativam-se essas chaves como tags de alocação de custos no console de faturamento, permitindo filtrar e agrupar despesas no AWS Cost Explorer."],
+    ["Transferência de dados: internet, entre AZs e entre Regiões", "A entrada pela internet em geral não tem tarifa de transferência. A saída para a internet pode gerar cobrança por volume acima da faixa gratuita aplicável. Entre zonas ou Regiões, confira a tarifa do serviço para a origem e o destino em questão."],
+    ["Savings Plans, Reserved Instances e compartilhamento na organização", "Cargas previsíveis podem economizar com compromissos de 1 ou 3 anos. O desconto é aplicado primeiro ao uso compatível da conta que comprou o compromisso. O benefício restante pode atender a uso compatível de outras contas habilitadas, conforme as preferências de compartilhamento."],
+    ["Tags de alocação de custos", "A equipe pode etiquetar os recursos e ativar as chaves de alocação para agrupar gastos futuros no AWS Cost Explorer. O preenchimento retroativo só inclui os valores das etiquetas que os recursos já tinham naquela época. Os gastos do extrato que foram gerados por recursos sem a etiqueta permanecem sem essa classificação."],
   ],
   references: [
     ["Guia do exame CLF-C02 · Domínio 4 (Tarefas 4.1 e 4.2)", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain4.html"],
     ["Como funciona a definição de preço da AWS (computação, armazenamento e saída de dados)", "https://docs.aws.amazon.com/whitepapers/latest/how-aws-pricing-works/key-principles.html"],
+    ["Cobrança de computação por estado da instância EC2", "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html#billing-by-instance-state"],
     ["Cobrança de instâncias EC2 paradas e volumes Amazon EBS", "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Stop_Start.html"],
+    ["Encargos de transferência por trajeto e serviço", "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html"],
     ["O que são Savings Plans", "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html"],
-    ["Cobrança consolidada e compartilhamento de descontos no AWS Organizations", "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html"],
+    ["Cobrança consolidada no AWS Organizations", "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html"],
+    ["Compartilhamento de descontos de Reserved Instances e Savings Plans", "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-turn-off.html"],
     ["Tags de alocação de custos na AWS", "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html"],
+    ["Preenchimento retroativo de tags de alocação", "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html"],
   ],
 };

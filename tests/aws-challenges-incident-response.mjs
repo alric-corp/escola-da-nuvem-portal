@@ -14,7 +14,7 @@ import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 const id = "clf-resposta-a-incidentes";
 const context = {
   iconCatalog: awsIconCatalog,
-  today: "2026-12-26",
+  today: "2026-12-27",
   resolveRelated(ref) {
     const [kind, slug] = ref.split(":");
     return kind === "c" ? Boolean(getComparison(slug)) : Boolean(comparisonReference([kind === "s" ? "service" : "fundamental", slug]));
@@ -94,6 +94,25 @@ test("CH-V3-07 · matriz 9 × 9 com 81 explicações distintas e montagem peça 
   }
   assert.equal(availableChallengeOptions(definition, placements).size, 0);
   assert.equal(validateChallenge(definition, placements).complete, true);
+});
+
+test("CH-V3-07 · premissas de suporte e de serviços nativos, com distinção entre gestão de política e de postura", () => {
+  const assumptions = definition.assumptions.map(([, description]) => description).join(" ");
+  assert.match(assumptions, /etapas de 1 a 7, a equipe usa apenas serviços nativos da AWS/);
+  assert.match(assumptions, /plano AWS Enterprise Support.*conjunto completo de verificações/);
+  for (const { name } of definition.options) assert.ok(!assumptions.includes(name), name);
+
+  const feedback = (slotId) => {
+    const slot = definition.slots.find(({ id }) => id === slotId);
+    return slot.assessments[solution.get(slotId)].explanation;
+  };
+  assert.match(feedback("segunda-triagem"), /plano de suporte.*conjunto completo/);
+  assert.match(feedback("quinta-multiconta"), /aplicação automática habilitada.*escopo definido/);
+  assert.match(feedback("sexta-consolidacao"), /AWS Security Hub reúne.*Security Hub CSPM avalia.*controles de postura/);
+  const explanations = definition.explanations.map(([, explanation]) => explanation).join(" ");
+  assert.match(explanations, /plano básico.*limites.*segurança e tolerância a falhas/);
+  assert.match(explanations, /AWS Business Support\+ e AWS Enterprise Support.*conjunto completo/);
+  assert.match(explanations, /excelência operacional/);
 });
 
 test("CH-V3-07 · vínculo novo em f:orientacao-e-parceiros e preservação dos primeiros destinos existentes", async () => {

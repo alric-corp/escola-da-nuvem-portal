@@ -80,6 +80,21 @@ test("CH-V3-05 · matriz 7 × 9, sobra exata das duas armadilhas na paleta e exp
   assert.equal(validateChallenge(definition, placements).complete, true);
 });
 
+test("CH-V3-05 · separa autenticação, sincronização, validade da sessão e autorização entre contas", () => {
+  const onboarding = definition.slots.find(({ id }) => id === "ciclo-vida-rh");
+  const root = definition.slots.find(({ id }) => id === "guarda-usuario-raiz");
+  const delegation = definition.slots.find(({ id }) => id === "auditoria-outra-conta");
+  const federation = definition.options.find(({ id }) => id === "federacao-diretorio");
+
+  assert.match(federation.name, /Federação com sincronização de usuários e grupos/);
+  assert.match(onboarding.assessments[federation.id].explanation, /federação usa o provedor corporativo para autenticar/);
+  assert.match(onboarding.assessments[federation.id].explanation, /sincronização atualiza usuários e grupos/);
+  assert.match(onboarding.assessments[federation.id].explanation, /Sessões já emitidas nas contas AWS podem continuar válidas até expirar/);
+  assert.match(root.assessments["protecao-raiz"].explanation, /conta-membro, as SCPs também limitam o usuário-raiz/);
+  assert.match(delegation.assessments["role-entre-contas"].explanation, /origem, Conformidade autoriza.*destino, Frota define em quem a role confia/);
+  assert.doesNotMatch(definition.assumptions.flat().join(" "), /espalhar usuários fixos|compartilhar chaves permanentes/);
+});
+
 test("CH-V3-05 · vínculo novo em s:directory-service sem alterar primeiros destinos existentes", async () => {
   const lookup = createChallengeLookup(orderChallenges(challengeCatalog));
   assert.equal(lookup.challengeForTask("2.3").id, "clf-identidades-menor-privilegio");

@@ -26,7 +26,7 @@ const structurePool = [
 
 const decisionPool = [
   { id: "permitido", name: "Permitido: ação concedida e dentro do limite", icon: ["categories", "security"] },
-  { id: "negado-implicito", name: "Negado por padrão: permissão não concedida", icon: ["categories", "management"] },
+  { id: "negado-implicito", name: "Negado por padrão: falta concessão no IAM", icon: ["categories", "management"] },
   { id: "negado-deny-explicito", name: "Negado: Deny explícito prevalece", icon: ["categories", "security"] },
   { id: "negado-teto-scp", name: "Negado: fora do limite organizacional (SCP)", icon: ["services", "organizations"] },
 ];
@@ -38,10 +38,10 @@ const requirements = {
   R2: { label: "R2", text: "Entregar credenciais temporárias a uma aplicação em execução na AWS sem guardar chaves fixas no servidor." },
   R3: { label: "R3", text: "Reaproveitar uma política pronta e mantida pela própria AWS para uma função padrão de visualização geral." },
   R4: { label: "R4", text: "Aplicar menor privilégio restringindo ações somente ao bucket específico da unidade, com regras sob medida da empresa." },
-  R5: { label: "R5", text: "Determinar o resultado quando nenhuma política aplicável concede a ação solicitada." },
+  R5: { label: "R5", text: "Determinar o resultado quando o pedido está dentro do limite das SCPs e falta uma concessão no IAM." },
   R6: { label: "R6", text: "Determinar o resultado quando a política IAM concede a ação, a SCP da conta-membro permite o serviço e não há negação." },
   R7: { label: "R7", text: "Determinar o resultado quando uma política concede a ação, mas outra política aplicável traz um Deny explícito para ela." },
-  R8: { label: "R8", text: "Determinar o resultado em conta-membro quando a política IAM concede a ação, mas a SCP da unidade organizacional não permite." },
+  R8: { label: "R8", text: "Determinar o resultado quando o IAM concede a criação da instância, mas a lista de permissões da unidade organizacional inclui apenas outra Região." },
 };
 
 const assessPool = (pool, req, valid, notes) =>
@@ -110,7 +110,7 @@ const slots = [
   {
     id: "pedido-sem-politica",
     title: "5. Pedido de um usuário novo ainda sem grupo nem política",
-    description: "Rafael acabou de ter seu Usuário IAM criado na conta-membro. Ele ainda não pertence a nenhum Grupo IAM e não possui política associada. Ele tenta listar buckets do Amazon S3.",
+    description: "Rafael acaba de ganhar um Usuário IAM na conta-membro e tenta listar buckets do Amazon S3. A ação está dentro do limite das SCPs. Rafael ainda está sem grupo e sem política IAM associada.",
     requirements: ["R5"],
     wrongRole: wrongDecisionRole,
     assessments: assessPool(decisionPool, "R5", ["negado-implicito"], {
@@ -148,15 +148,15 @@ const slots = [
   },
   {
     id: "pedido-fora-do-teto",
-    title: "8. Administrador da conta-membro fora do limite da organização",
-    description: "Helena possui política IAM de acesso administrativo na conta-membro de Testes. Porém, a unidade organizacional (OU) tem uma SCP que só permite recursos na Região de São Paulo. Ela tenta criar uma instância na Virgínia do Norte.",
+    title: "8. Pedido de criação de instância em outra Região",
+    description: "A política IAM de Helena concede acesso administrativo na conta-membro de Testes. Na unidade organizacional (OU), a lista de permissões das SCPs só inclui São Paulo para criar instâncias. Helena pede uma instância na Virgínia do Norte. Nenhuma política aplicável tem Deny explícito para o pedido.",
     requirements: ["R8"],
     wrongRole: wrongDecisionRole,
     assessments: assessPool(decisionPool, "R8", ["negado-teto-scp"], {
       permitido: "Não atende: em uma conta-membro do AWS Organizations, uma política IAM — mesmo administrativa — não consegue ultrapassar o limite máximo definido pela SCP da OU.",
       "negado-implicito": "Não atende: dentro do IAM da conta, a política administrativa de Helena concedia a ação; quem barrou o pedido foi o teto organizacional da SCP.",
-      "negado-deny-explicito": "Não atende: o bloqueio não partiu de uma política IAM da conta, e sim da política de controle de serviço (SCP) aplicada à unidade organizacional.",
-      "negado-teto-scp": "Atende: a SCP (Service Control Policy) define o teto máximo de permissões disponíveis para usuários e roles das contas-membro. Mesmo com Allow no IAM, qualquer ação fora do teto da SCP é negada.",
+      "negado-deny-explicito": "Não atende: uma SCP também pode conter Deny explícito. Neste pedido, a lista de permissões da OU omite a Virgínia do Norte e nenhuma política aplicável contém uma proibição expressa para a ação.",
+      "negado-teto-scp": "Atende: a Virgínia do Norte ficou fora da lista de permissões da SCP na OU. Falta Allow nesse nível do caminho da conta. A permissão administrativa de Helena no IAM fica sujeita a esse limite.",
     }),
   },
 ];
@@ -232,7 +232,7 @@ export const whoCanAccess = {
     ["Identidade × grupo × política", "Usuários IAM e Roles IAM são identidades; aplicações em EC2 devem usar Roles IAM com credenciais temporárias. O Grupo IAM apenas organiza usuários IAM e não faz login. As Políticas IAM são os documentos que definem as permissões."],
     ["Política gerenciada pela AWS × personalizada", "Políticas gerenciadas pela AWS aceleram perfis comuns e são atualizadas pela AWS, mas costumam abranger recursos de forma ampla. Quando o menor privilégio exige apontar apenas um bucket ou tabela específica da empresa, cria-se uma política personalizada (gerenciada pelo cliente)."],
     ["Negação implícita × Deny explícito", "Por padrão, tudo o que não foi permitido está negado (negação implícita): um Allow resolve. Já um Deny explícito bloqueia a ação mesmo que outra política dê acesso total."],
-    ["SCP como teto organizacional", "No AWS Organizations, uma Service Control Policy (SCP) define as permissões máximas das contas-membro (e não afeta a conta de gerenciamento). Estar dentro da SCP não basta sem um Allow no IAM, e ter Allow no IAM não ultrapassa o bloqueio da SCP."],
+    ["SCP como teto organizacional", "Uma SCP do AWS Organizations limita as permissões de contas-membro. No caminho da conta, a ação precisa de Allow nas SCPs de cada nível. Um Deny explícito em qualquer nível também bloqueia a ação. No exercício, a concessão para agir vem da política IAM."],
   ],
   references: [
     ["Guia do exame CLF-C02 · Domínio 2 (Tarefa 2.3)", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain2.html"],
@@ -240,5 +240,6 @@ export const whoCanAccess = {
     ["Políticas gerenciadas pela AWS e políticas gerenciadas pelo cliente", "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-vs-inline.html"],
     ["Lógica de avaliação de políticas no IAM (Allow e Deny explícito)", "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"],
     ["Políticas de controle de serviço (SCPs) no AWS Organizations", "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"],
+    ["Como o AWS Organizations avalia Allow e Deny em SCPs", "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"],
   ],
 };

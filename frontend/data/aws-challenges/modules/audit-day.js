@@ -34,7 +34,7 @@ const requirements = {
   R2: { label: "R2", text: "Consultar e gerenciar termos e acordos de conformidade celebrados entre a AWS e as contas da organização." },
   R3: { label: "R3", text: "Validar quais serviços entram no escopo regulatório do setor, em qual Região os dados devem residir e quais controles continuam sob responsabilidade do cliente." },
   R4: { label: "R4", text: "Identificar nos registros de atividade da conta quem executou uma chamada de API, quando e a partir de qual origem." },
-  R5: { label: "R5", text: "Comprovar o histórico de configuração dos recursos da empresa ao longo do tempo e se eles seguiram as regras internas." },
+  R5: { label: "R5", text: "Verificar, no histórico de configuração dos buckets, se a criptografia padrão usou chaves do AWS KMS conforme a regra interna." },
   R6: { label: "R6", text: "Apresentar métricas operacionais de desempenho, logs emitidos pela aplicação e histórico de disparo de alarmes." },
   R7: { label: "R7", text: "Reunir evidências de forma contínua e organizá-las por controles de um framework de auditoria para apoiar a revisão do auditor." },
 };
@@ -101,13 +101,13 @@ const slots = [
   },
   {
     id: "linha-do-tempo-recursos",
-    title: "5. Todos os buckets mantiveram criptografia ativa no trimestre?",
-    description: "A auditoria pede a linha do tempo de configuração dos buckets e bancos da conta nos últimos 90 dias, junto com o painel de conformidade das regras técnicas internas.",
+    title: "5. Criptografia padrão dos buckets ao longo do trimestre",
+    description: "A regra exige chaves do AWS KMS na criptografia padrão dos buckets do Amazon S3. Ela já era avaliada a cada alteração dessa configuração. A auditoria pede o histórico e os resultados dos últimos 90 dias.",
     requirements: ["R5"],
     assessments: assess("R5", "config", {
       artifact: "Não atende: o AWS Artifact não inspeciona como a cooperativa configurou seus próprios buckets.",
       cloudtrail: "Não atende: o AWS CloudTrail lista eventos de chamadas de API, mas não monta sozinho o inventário contínuo de estado do recurso nem avalia regras de configuração.",
-      config: "Atende: o AWS Config grava o histórico de configuração dos recursos suportados ao longo do tempo e avalia continuamente se cada estado atende às regras definidas pela equipe.",
+      config: "Atende: o AWS Config guarda o histórico dos buckets monitorados e avalia esta regra quando a configuração do recurso muda. A regra verifica se a criptografia padrão usa chaves do AWS KMS. A criptografia automática com chaves do S3 fica abaixo da exigência interna.",
       cloudwatch: "Não atende: o Amazon CloudWatch acompanha desempenho e logs em tempo de execução, não a linha do tempo de configuração e conformidade dos recursos.",
       "audit-manager": "Não atende: o AWS Audit Manager usa o AWS Config como uma de suas fontes para montar dossiês de auditoria, mas o serviço que mantém o histórico de estado e avalia regras de configuração dos recursos é o AWS Config.",
       "escopo-conformidade": "Não atende: esta solicitação exige a evidência técnica do estado dos recursos da conta, fornecida pelo AWS Config.",
@@ -203,7 +203,7 @@ export const auditDay = {
   ],
   explanations: [
     ["AWS Artifact × AWS Audit Manager", "O AWS Artifact entrega relatórios de auditoria da própria AWS (como ISO e SOC) e permite gerenciar acordos de conformidade com o provedor. Já o AWS Audit Manager (em contas elegíveis configuradas) reúne evidências do uso que o cliente faz da AWS e as organiza segundo controles de auditoria."],
-    ["CloudTrail × Config × CloudWatch", "Os três respondem a perguntas distintas sobre o ambiente do cliente: o AWS CloudTrail registra quem fez qual chamada de API e quando; o AWS Config grava o histórico de configuração dos recursos e avalia regras; o Amazon CloudWatch acompanha métricas, logs operacionais e alarmes."],
+    ["CloudTrail × Config × CloudWatch", "O AWS CloudTrail registra quem fez cada chamada de API e quando. O AWS Config mantém o histórico de configuração e avalia os recursos conforme o gatilho de cada regra, como uma mudança de configuração ou um intervalo programado. O Amazon CloudWatch acompanha métricas, logs operacionais e alarmes."],
     ["Conformidade por serviço, setor e Região", "A AWS mantém programas de conformidade específicos por setor e certificação, mas nem todo serviço está no escopo de todos os programas e leis de residência exigem escolher a Região adequada. Além disso, a conformidade é compartilhada: usar um serviço elegível não torna a carga do cliente automaticamente compatível."],
   ],
   references: [
@@ -212,6 +212,9 @@ export const auditDay = {
     ["Programas de conformidade da AWS e serviços em escopo", "https://aws.amazon.com/compliance/services-in-scope/"],
     ["Histórico de eventos e governança no AWS CloudTrail", "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html"],
     ["Como funciona o AWS Config", "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html"],
+    ["Gatilhos de avaliação das regras do AWS Config", "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config_components.html"],
+    ["Regra do AWS Config para criptografia padrão do S3 com AWS KMS", "https://docs.aws.amazon.com/config/latest/developerguide/s3-default-encryption-kms.html"],
+    ["Criptografia padrão dos buckets do Amazon S3", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-bucket-encryption.html"],
     ["Monitoramento com o Amazon CloudWatch", "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html"],
     ["Visão geral do AWS Audit Manager", "https://docs.aws.amazon.com/audit-manager/latest/userguide/what-is.html"],
     ["Disponibilidade vigente do AWS Audit Manager", "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html"],
