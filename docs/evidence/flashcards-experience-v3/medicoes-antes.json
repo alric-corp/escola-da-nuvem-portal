@@ -1,0 +1,610 @@
+{
+  "revision": "6e3a4615200e4621b320dc9d34d44f5ce49beacd",
+  "fixture": {
+    "cards": 274,
+    "newCards": 273,
+    "overdue": 1
+  },
+  "variants": [
+    {
+      "variant": "320-100-claro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 613,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-100-escuro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 613,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-200-claro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1552,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "320-200-escuro",
+      "width": 320,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1552,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-100-claro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 589,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-100-escuro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 589,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-200-claro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1321,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "390-200-escuro",
+      "width": 390,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1321,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-100-claro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 541,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-100-escuro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 16,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 541,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-200-claro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": false,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1104,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "1440-200-escuro",
+      "width": 1440,
+      "horizontal": 0,
+      "rootFont": 32,
+      "dark": true,
+      "composition": {
+        "due": 1,
+        "newCards": 5,
+        "practice": 0,
+        "text": "1 revisão e 5 novos."
+      },
+      "primaryActionBottom": 1104,
+      "size": {
+        "value": "20",
+        "outline": "solid"
+      },
+      "openOverflow": 0,
+      "panelAX": "- region \"Revisão diária\":\n  - heading \"Revisão diária\" [level=2]\n  - status: 6 cartões nesta sessão.\n  - paragraph: 1 revisão e 5 novos.\n  - button \"Começar revisão\"\n  - paragraph:\n    - text: Sem meta diária de Flashcards.\n    - button \"Definir em Minha jornada\"\n  - group:\n    - text: Ajustar o tamanho da sessão Tamanho da sessão\n    - combobox \"Tamanho da sessão\":\n      - option \"10 cartões\"\n      - option \"20 cartões\" [selected]\n      - option \"30 cartões\"\n    - paragraph: Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.",
+      "axe": {
+        "version": "4.14.1",
+        "passes": 18,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "targets": [
+              {
+                "target": [
+                  ".aws-library-exam-code"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  "h1"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              },
+              {
+                "target": [
+                  ".aws-library-hero-copy > p"
+                ],
+                "detail": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
