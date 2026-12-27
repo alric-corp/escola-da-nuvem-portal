@@ -1,7 +1,7 @@
 import { comparisonPath, getComparison, selectedParticipants } from "../aws-comparisons/index.js";
 import { awsIconTile } from "../aws-library-icons.js";
 import {
-  cardsForMistakes, classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStateBreakdown, flashStats, flashcardModes, flashcardTypes,
+  cardsForMistakes, classifyFlashPresentation, day, defaultFlashcardPace, defaultSessionSize, flashCardKey, flashReviewDelay, flashReviewStage, flashForecast, flashStateBreakdown, flashStats, flashcardModes, flashcardPaces, flashcardTypes,
   flashcardsForTopics, flashReentryLimit, flashSessionPlan, flashSessionSchema, flashSessionSummary, matchingFlashcards, minute, recallLabels,
   recordFlashcardOutcome, selectFlashcards, sessionSizes,
 } from "../aws-flashcards.js";
@@ -38,6 +38,7 @@ const flashcardSummary = "#flashcard-session-summary";
 const ratingReplayWindowMs = 400;
 const ratingReplayDistancePx = 16;
 const ratingPointers = new WeakMap();
+const paceOptions = Object.entries(flashcardPaces).map(([id, { name }]) => ({ id, name }));
 
 // O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
 // da ativação real, antes que a avaliação possa substituir o cartão.
@@ -49,6 +50,7 @@ document.addEventListener("click", (event) => {
 }, { capture: true });
 const practiceRatingMessage = "Prática registrada nesta sessão. A agenda permanece igual.";
 const invalidRatingMessage = "A avaliação não foi registrada. Confira a data e a hora deste navegador.";
+const localAgendaUnread = "A agenda deste navegador está indisponível.";
 let current;
 let announcer;
 
@@ -87,6 +89,7 @@ function viewFor(me, certificationId, segments) {
       locks: navigator.locks, memoryOnly: demo || !me.userId, sync,
     });
     current = { owner, certificationId, store, sync, tutorialPersist: !demo && Boolean(me.userId), screen: "home", size: defaultSessionSize,
+      pace: defaultFlashcardPace,
       session: store.loadSession(byKey), message: "", busy: false, revealed: false, clock: flashClock(sync) };
   }
   const route = routeKey(segments);
@@ -117,14 +120,14 @@ function modeSettings(ui, getMissedQuestions) {
   const misses = ui.missed || new Map();
   const pool = (ui.mode === "category" && !ui.category) || (ui.mode === "domain" && !ui.domain)
     ? [] : matchingFlashcards(available, ui, misses);
-  const selected = selectFlashcards(pool, ui.mode, progress, ui.clock, ui.size, misses);
+  const selected = selectFlashcards(pool, ui.mode, progress, ui.clock, ui.size, misses, ui.pace);
   const stats = flashStats(available, progress, ui.clock);
   const agenda = ui.store.confirmedAgenda(available);
   const schedule = agenda ? flashStats(available, agenda.progress, ui.clock) : stats;
   const midnight = new Date(ui.clock);
   midnight.setHours(24, 0, 0, 0);
   ui.refreshAt = Math.min(stats.upcoming[0] ?? Infinity, schedule.upcoming[0] ?? Infinity, midnight.getTime());
-  return { available, pool, selected, stats, agenda, schedule };
+  return { available, pool, selected, progress, stats, agenda, schedule };
 }
 
 function storageNotice(ui) {
@@ -153,18 +156,14 @@ function agendaStates(ui, agenda) {
   ].filter(Boolean);
 }
 
-// Próximas revisões em uma linha: quantos cartões já estão disponíveis e os próximos horários.
+// A disponibilidade total aparece no catálogo. Aqui ficam os próximos horários e os avisos de sincronização.
 function upcoming(ui, agenda, schedule) {
   const dueTimes = [...new Set(schedule.upcoming)].slice(0, 3);
   const states = agendaStates(ui, agenda);
-  const line = [
-    schedule.due ? e(plural(schedule.due, "cartão disponível agora", "cartões disponíveis agora")) : "",
-    dueTimes.length ? `próxima a partir de ${time(dueTimes[0])} ${localTimeNote}` : "",
-  ].filter(Boolean).join(" · ");
+  if (!dueTimes.length && !states.length) return "";
   return `<section class="flashcards-next" aria-labelledby="flashcards-next-heading">
     <h2 id="flashcards-next-heading">${agenda ? "Agenda confirmada" : "Próximas revisões"}</h2>
-    ${line ? `<p>${line[0].toUpperCase() + line.slice(1)}.</p>` : agenda?.loading ? "" :
-      `<p>${agenda ? "Nenhuma revisão futura confirmada." : "Os horários aparecem depois das avaliações."}</p>`}
+    ${dueTimes.length ? `<p>Próxima a partir de ${time(dueTimes[0])} ${localTimeNote}.</p>` : ""}
     ${dueTimes.length > 1 ? `<ul aria-label="Horários seguintes">${dueTimes.slice(1).map((value) => `<li>${time(value)}</li>`).join("")}</ul>` : ""}
     ${states.length ? `<div class="flashcards-states" role="status">${states.map((message) => `<p>${e(message)}</p>`).join("")}</div>` : ""}
   </section>`;
@@ -203,20 +202,27 @@ const stateLine = ({ newCards, due, overdue, scheduled }) => [
 // agendados somam os cartões do baralho; práticas e reapresentações não mudam a agenda e não aparecem aqui.
 // "Revisados hoje" segue a mesma fonte: com sincronização, `schedule` vem da agenda confirmada (sem número antes da
 // leitura, e a avaliação pendente só conta depois de confirmada); sem ela, da agenda deste navegador.
-function metrics(ui, available, schedule, agenda) {
-  const unread = agenda?.loading;
+function metrics(ui, available, progress, schedule, agenda) {
+  const unread = agenda ? agenda.loading : !ui.store.hasLocalProgress(available);
   const { total, domains: byDomain } = unread ? {} :
-    flashStateBreakdown(available, agenda ? agenda.progress : ui.store.progress(available), ui.clock, domains);
-  const items = [["Cartões no baralho", available.length],
-    ...(unread ? [] : [["Novos", total.newCards], ["Revisões pendentes", total.due], ["Agendados", total.scheduled],
-      ["Revisados hoje", schedule.today]])];
+    flashStateBreakdown(available, agenda?.progress ?? progress, ui.clock, domains);
+  const items = [["Cartões no catálogo", available.length],
+    ...(unread ? [] : [[agenda ? "Sem avaliação confirmada" : "Nunca avaliados", total.newCards], ["Revisões disponíveis", total.due],
+      ["Revisões futuras", total.scheduled]])];
   const late = unread ? "" : overdueText(total.due, total.overdue);
-  return `<details class="flashcards-metrics" ${disclosure("metrics")}>
+  return `<section class="flashcards-overview" aria-labelledby="flashcards-overview-title">
+    <h2 id="flashcards-overview-title">Seu catálogo</h2>
+    <dl>${items.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    ${unread ? `<p role="status" data-flashcard-states-unread>${agenda ? e(agendaUnread(ui)) :
+      `${localAgendaUnread} A sessão usa o progresso desta aba.`}</p>` :
+      total.overdue ? `<p>${e(plural(total.overdue, "revisão atrasada", "revisões atrasadas"))} entre as disponíveis.</p>` : ""}
+    ${agenda && !unread && (agenda.pending || agenda.conflicts) ? "<p>Os totais usam a agenda confirmada.</p>" : ""}
+  </section>
+  <details class="flashcards-metrics" ${disclosure("metrics")}>
     <summary id="flashcard-metrics-toggle">Progresso no baralho</summary>
     <p data-flashcard-states-note>Estados da agenda de revisão de cada cartão: não medem o quanto você sabe do conteúdo. ${
       agenda ? "Fonte: agenda confirmada." : "Fonte: agenda neste navegador."}</p>
-    ${unread ? `<p role="status" data-flashcard-states-unread>${e(agendaUnread(ui))}</p>` : ""}
-    <dl>${items.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    ${unread ? "" : `<dl><div><dt>Revisados hoje</dt><dd>${schedule.today}</dd></div></dl>`}
     ${unread ? "" : `<p data-flashcard-states-due>Revisões pendentes são os cartões disponíveis para revisar agora.${late ? ` ${e(late)}` : ""}</p>
     ${agenda && (agenda.pending || agenda.conflicts) ? "<p data-flashcard-states-pending>Avaliações pendentes ou em conflito entram nestes números depois de confirmadas.</p>" : ""}
     <h3 id="flashcard-domains-title">Por domínio</h3>
@@ -225,10 +231,10 @@ function metrics(ui, available, schedule, agenda) {
   </details>`;
 }
 
-function selectField(id, label, values, selected, option) {
+function selectField(id, label, values, selected, option, description) {
   return `<div class="aws-library-field">
     <label for="flashcard-${e(id)}">${e(label)}</label>
-    <select id="flashcard-${e(id)}" data-flashcard-setting="${e(id)}">${option ? `<option value="">${e(option)}</option>` : ""}
+    <select id="flashcard-${e(id)}" data-flashcard-setting="${e(id)}"${description ? ` aria-describedby="${e(description)}"` : ""}>${option ? `<option value="">${e(option)}</option>` : ""}
       ${values.map(({ id, name }) => `<option value="${e(id)}"${String(id) === String(selected) ? " selected" : ""}>${e(name)}</option>`).join("")}
     </select></div>`;
 }
@@ -264,7 +270,7 @@ function setup(ui, pool, selected) {
   const startLabel = preview.total && preview.practice === preview.total ? "Começar prática" : "Começar revisão";
   let status = plural(preview.total, "cartão nesta sessão", "cartões nesta sessão") + ".";
   if (!selected.length) status = {
-    daily: "Você está em dia com as revisões programadas.",
+    daily: "Você está em dia com as revisões programadas. Sem cartões novos para esta sessão.",
     category: ui.category ? "Nenhum cartão nesta categoria." : "Escolha uma categoria para ver seus cartões.",
     domain: ui.domain ? "Nenhum cartão neste domínio." : "Escolha um domínio para ver seus cartões.",
     mistakes: "Nenhuma dificuldade com cartões relacionados nas suas tentativas concluídas.",
@@ -292,16 +298,18 @@ function setup(ui, pool, selected) {
       }
     }
   }
-  return `
-    <p id="flashcard-available" class="flashcards-count" role="status">${changed ? "A sessão mudou desde a última atualização. " : ""}${e(status)}</p>
+  const offer = `
+    <p id="flashcard-available" class="flashcards-count">${changed ? "A sessão mudou desde a última atualização. " : ""}${e(status)}</p>
     ${selected.length ? `<p id="flashcard-kinds" data-flashcard-scheduled="${preview.due + preview.newCards}" data-flashcard-practice="${preview.practice}"
-      data-flashcard-new="${preview.newCards}" data-flashcard-due="${preview.due}">${e(kinds)}${preview.practice ? ". Cartões em prática não alteram a agenda" : ""}.</p>` : ""}
+      data-flashcard-new="${preview.newCards}" data-flashcard-due="${preview.due}">${e(kinds)}${preview.practice ? ". Cartões em prática não alteram a agenda" : ""}.</p>` : ""}`;
+  const actions = `
     ${ui.mode === "mistakes" ? `<p>${e(plural(pool.length, "cartão associado", "cartões associados"))} aos erros de tentativas concluídas.</p>` : ""}
-    ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore"><summary>Ver perguntas (${pool.length})</summary>
+    ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore" ${disclosure("questions")}><summary>Ver perguntas (${pool.length})</summary>
       <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
     ${reference ? `<a class="text-link" ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>` : ""}
     ${paused ? '<p>Retome ou encerre a sessão pausada para começar outra.</p>' :
       button("start", startLabel, "primary", selected.length ? "" : "disabled")}`;
+  return { offer, actions };
 }
 
 // Meta diária de Minha jornada, só leitura: avaliações de hoje (cartões distintos), sem contar prática nem reapresentações.
@@ -321,9 +329,31 @@ function dailyGoal(ui, stats) {
     stats.today >= goal ? " · concluída" : ""}.</p>`;
 }
 
+const hasPacePicker = (mode) => mode === "daily" || mode === "free";
+const paceNote = (ui) => ui.mode === "free"
+  ? "Estude qualquer cartão dos filtros, até o tamanho escolhido."
+  : `Revisões disponíveis primeiro. Até ${flashcardPaces[ui.pace].newLimit} novos por sessão.`;
+const sizeLabel = (size) => `Tamanho da sessão · ${size} cartões`;
+
+function studyModeFields(ui) {
+  if (ui.mode === "daily") return "";
+  const fields = `
+    ${ui.mode === "free" ? `<div class="aws-library-field"><label for="flashcard-query">Buscar cartões</label>
+      <input id="flashcard-query" type="search" data-flashcard-setting="query" value="${e(ui.query)}" placeholder="Serviço, sigla ou conceito"></div>` : ""}
+    ${["category", "free"].includes(ui.mode) ? selectField("category", "Categoria", categories, ui.category, ui.mode === "free" ? "Todas as categorias" : "Selecione uma categoria") : ""}
+    ${["domain", "free"].includes(ui.mode) ? selectField("domain", "Domínio", domains, ui.domain, ui.mode === "free" ? "Todos os domínios" : "Selecione um domínio") : ""}`;
+  return `<p>Cartões novos ou vencidos seguem a revisão programada. Cartões ainda não vencidos entram como prática e preservam o agendamento.</p>
+    ${fields.trim() ? `<div class="flashcards-fields">${fields}</div>` : ""}`;
+}
+
+function otherStudyModes(ui) {
+  return Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length))
+    .map(([mode, [name]]) => `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("");
+}
+
 function home(certification, ui, getMissedQuestions) {
-  const { available, pool, selected, stats, agenda, schedule } = modeSettings(ui, getMissedQuestions);
-  const daily = ui.mode === "daily";
+  const { available, pool, selected, progress, stats, agenda, schedule } = modeSettings(ui, getMissedQuestions);
+  const { offer, actions } = setup(ui, pool, selected);
   return `${flashBreadcrumbs(certification)}
     <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
       <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
@@ -338,29 +368,29 @@ function home(certification, ui, getMissedQuestions) {
       <div class="flashcards-actions">${button("resume", "Retomar sessão", "primary")}${button("end", "Encerrar sessão")}</div></section>` : ""}
     <section class="flashcards-panel flashcards-study" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
       <h2 id="flashcard-setup-heading" tabindex="-1">${e(flashcardModes[ui.mode][0])}</h2>
-      ${daily ? "" : `<p>Você pode rever cartões antes da data programada. Cartões novos ou vencidos seguem a revisão programada. Cartões ainda não vencidos entram como prática e não alteram o agendamento.</p>`}
-      ${daily ? "" : `<div class="flashcards-fields">
-        ${ui.mode === "free" ? `<div class="aws-library-field"><label for="flashcard-query">Buscar cartões</label>
-          <input id="flashcard-query" type="search" data-flashcard-setting="query" value="${e(ui.query)}" placeholder="Serviço, sigla ou conceito"></div>` : ""}
-        ${["category", "free"].includes(ui.mode) ? selectField("category", "Categoria", categories, ui.category, ui.mode === "free" ? "Todas as categorias" : "Selecione uma categoria") : ""}
-        ${["domain", "free"].includes(ui.mode) ? selectField("domain", "Domínio", domains, ui.domain, ui.mode === "free" ? "Todos os domínios" : "Selecione um domínio") : ""}
-      </div>`}
-      <div id="flashcard-selection" class="flashcards-selection">${setup(ui, pool, selected)}</div>
+      ${hasPacePicker(ui.mode) ? `<div class="flashcards-pace">
+        <div class="flashcards-fields">${selectField("pace", "Ritmo de estudo", paceOptions, ui.mode === "free" ? "free" : ui.pace, "", "flashcard-pace-note")}</div>
+        <p id="flashcard-pace-note" class="flashcards-note">${e(paceNote(ui))}</p>
+      </div>` : ""}
+      <div id="flashcard-mode-fields" class="flashcards-mode-fields">${studyModeFields(ui)}</div>
+      <div id="flashcard-selection" class="flashcards-selection">
+        <div id="flashcard-offer" role="status">${offer}</div>
+        <div id="flashcard-next-actions">${actions}</div>
+      </div>
       ${dailyGoal(ui, stats)}
       <details class="flashcards-size" ${disclosure("size")}>
-        <summary id="flashcard-size-toggle">Ajustar o tamanho da sessão</summary>
+        <summary id="flashcard-size-toggle">${e(sizeLabel(ui.size))}</summary>
         <div class="flashcards-fields">${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}</div>
-        <p class="flashcards-note">${daily ? "Na revisão diária, os cartões vencidos vêm primeiro e a sessão inclui até cinco cartões novos. " : ""}Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
+        <p class="flashcards-note">Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
       </details>
     </section>
+    ${metrics(ui, available, progress, schedule, agenda)}
     ${tutorialInvite(ui)}
     ${upcoming(ui, agenda, schedule)}
     <details class="flashcards-modes" ${disclosure("modes")}>
       <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
-      <ul role="list">${Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length)).map(([mode, [name]]) =>
-        `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("")}</ul>
+      <ul id="flashcard-study-modes" role="list">${otherStudyModes(ui)}</ul>
     </details>
-    ${metrics(ui, available, schedule, agenda)}
     ${storageNotice(ui)}`;
 }
 
@@ -518,14 +548,17 @@ function forecast(ui, agendaShown) {
   const available = cards.filter((card) => card.certification === ui.certificationId);
   const agenda = ui.store.confirmedAgenda(available);
   const heading = '<h2 id="flashcard-forecast-title">Próximos 14 dias</h2>';
+  const scope = '<span data-flashcard-forecast-scope>Cartões novos ficam fora desta previsão.</span>';
   const wrap = (body) => `<section class="flashcards-forecast" aria-labelledby="flashcard-forecast-title">${heading}${body}</section>`;
   // `loading` aqui é "a agenda confirmada ainda não foi lida". Sem ela nada é contado (nem zero), e uma primeira leitura
   // que falhou ou ficou sem conexão não continua parecendo carregamento. A troca só de estado redesenha este resumo
   // pelo app.js (#119); com a agenda já lida, uma falha posterior mantém a agenda confirmada.
   if (agenda?.loading) return wrap(`<p role="status">${["offline", "unavailable"].includes(ui.sync?.status())
     ? "A agenda confirmada está indisponível agora. A previsão aparece quando ela for carregada."
-    : "Carregando a agenda confirmada…"}</p>`);
+    : "Carregando a agenda confirmada…"}</p><p>${scope}</p>`);
   const progress = agenda ? agenda.progress : ui.store.progress(available);
+  if (!agenda && !ui.store.hasLocalProgress(available))
+    return wrap(`<p role="status">${localAgendaUnread} A previsão aparece quando ela for carregada.</p><p>${scope}</p>`);
   const plan = flashForecast(available, progress, ui.clock);
   // #119 · Os atrasados ficam dentro de "Disponíveis agora", numa frase à parte: a linha do dia não muda e nada soma duas vezes.
   const late = overdueText(plan.due, flashStateBreakdown(available, progress, ui.clock, []).total.overdue);
@@ -548,8 +581,8 @@ function forecast(ui, agendaShown) {
     <ul class="flashcards-forecast-days" aria-label="Revisões por dia">${rows}</ul>
     ${late ? `<p data-flashcard-forecast-overdue>${e(late)}</p>` : ""}
     ${empty ? `<p class="flashcards-forecast-empty" data-flashcard-forecast-empty>${rest}</p>` : ""}
-    <p data-flashcard-forecast-note>É uma previsão: novas avaliações mudam as datas.${source}</p>`
-    : "<p>Ainda não há revisões agendadas.</p>"}
+    <p data-flashcard-forecast-note>${scope} As avaliações podem mudar as datas.${source}</p>`
+    : `<p>Ainda não há revisões agendadas. ${scope}</p>`}
     ${note ? `<div class="flashcards-states" role="status"><p>${e(note)}</p></div>` : ""}`);
 }
 
@@ -605,9 +638,11 @@ function summary(certification, ui, recommendations, journeyReturnLabel) {
       ${schedule}
       ${recommendations && reviewed + practiced ? `<div data-flashcard-summary-recommendations>${recommendations(
         (analytics, now) => summaryRecommendations(ui, result, analytics, now))}</div>` : ""}
+      <div class="flashcards-actions">
+        ${button("home", remaining ? "Voltar aos Flashcards" : "Continuar estudando", "primary", 'id="flashcard-summary-home"')}
+        ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
+      </div>
       ${forecast(ui, Boolean(schedule))}
-      ${button("home", "Voltar aos Flashcards", "primary", 'id="flashcard-summary-home"')}
-      ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
     </section>`;
 }
 
@@ -714,12 +749,28 @@ export function renderFlashcards(certification, segments, me, getMissedQuestions
 export function flashcardSettings(target, getMissedQuestions) {
   const setting = target.dataset.flashcardSetting;
   if (current?.screen !== "home") return;
-  if (setting === "size" && sessionSizes.includes(Number(target.value))) current.size = Number(target.value);
+  if (setting === "pace" && hasPacePicker(current.mode) && Object.hasOwn(flashcardPaces, target.value)) {
+    const previousMode = current.mode;
+    current.mode = target.value === "free" ? "free" : "daily";
+    if (current.mode === "daily") current.pace = target.value;
+    if (current.mode !== previousMode) {
+      document.getElementById("flashcard-setup-heading").textContent = flashcardModes[current.mode][0];
+      document.getElementById("flashcard-mode-fields").innerHTML = studyModeFields(current);
+      document.getElementById("flashcard-study-modes").innerHTML = otherStudyModes(current);
+    }
+    document.getElementById("flashcard-pace-note").textContent = paceNote(current);
+  }
+  if (setting === "size" && sessionSizes.includes(Number(target.value))) {
+    current.size = Number(target.value);
+    document.getElementById("flashcard-size-toggle").textContent = sizeLabel(current.size);
+  }
   if (setting === "category" && (!target.value || categories.some(({ id }) => id === target.value))) current.category = target.value;
   if (setting === "domain" && (!target.value || domains.some(({ id }) => id === target.value))) current.domain = target.value;
   if (setting === "query") current.query = target.value;
   const { pool, selected } = modeSettings(current, getMissedQuestions);
-  document.getElementById("flashcard-selection").innerHTML = setup(current, pool, selected);
+  const { offer, actions } = setup(current, pool, selected);
+  document.getElementById("flashcard-offer").innerHTML = offer;
+  document.getElementById("flashcard-next-actions").innerHTML = actions;
 }
 
 function finishSession(ui) {

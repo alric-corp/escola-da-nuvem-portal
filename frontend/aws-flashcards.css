@@ -15,12 +15,12 @@
   background: var(--color-surface);
   min-inline-size: 0;
 }
-.flashcards-metrics dl, .flashcards-summary {
+:is(.flashcards-overview, .flashcards-metrics) dl, .flashcards-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: var(--space-3);
 }
-.flashcards-metrics dl > div, .flashcards-summary > div {
+:is(.flashcards-overview, .flashcards-metrics) dl > div, .flashcards-summary > div {
   display: grid;
   gap: var(--space-1);
 }
@@ -29,15 +29,24 @@
   border-radius: var(--radius-md);
   background: var(--color-bg);
 }
-.flashcards-metrics dt, .flashcards-summary dt {
+:is(.flashcards-overview, .flashcards-metrics) dt, .flashcards-summary dt {
   font-size: var(--type-body-small);
   color: var(--color-text-muted);
 }
-.flashcards-metrics dd, .flashcards-summary dd {
+:is(.flashcards-overview, .flashcards-metrics) dd, .flashcards-summary dd {
   margin-inline-start: 0;
   font-size: var(--type-h2);
   font-weight: 700;
 }
+.flashcards-overview {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--color-line);
+}
+.flashcards-overview h2 { font-size: var(--type-h3); }
+.flashcards-overview :is(h2, dl, p) { margin: 0; }
+.flashcards-overview p { color: var(--color-text-muted); }
 .flashcards-next {
   display: grid;
   gap: var(--space-1);
@@ -88,7 +97,14 @@
 }
 .flashcards-mode:hover { text-decoration-thickness: .14em; }
 .flashcards-fields :is(input, select) { inline-size: 100%; min-inline-size: 0; }
-.flashcards-selection { display: grid; justify-items: start; gap: var(--space-2); }
+.flashcards-selection, #flashcard-offer, #flashcard-next-actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.flashcards-pace, .flashcards-mode-fields { display: grid; gap: var(--space-2); }
+.flashcards-pace > p, .flashcards-mode-fields > p { margin: 0; }
+.flashcards-mode-fields:empty { display: none; }
 .flashcards-explore summary, .flashcard-references summary {
   min-block-size: 44px;
   padding-block: var(--space-2);
@@ -179,7 +195,8 @@
   border-radius: var(--radius-sm);
   font: inherit;
 }
-.flash-session > .button {
+.flash-session > .button, .flash-session > .flashcards-actions > .button {
+  min-inline-size: 0;
   justify-self: start;
   max-inline-size: 100%;
   white-space: normal;
@@ -264,6 +281,7 @@
 .flashcards-forecast h2 { font-size: var(--type-h3); }
 .flashcards-forecast-days { margin: 0; padding-inline-start: var(--space-3); }
 .flashcards-forecast-empty { color: var(--color-text-muted); }
+[data-flashcard-forecast-note] { font-size: var(--type-body-small); }
 /* #119 (P2-271-1): a 320 px com texto a 200%, a agenda e a previsão cedem o preenchimento lateral ao texto, como a
    superfície do cartão; cada dia cabe em duas linhas em vez de três, e o marcador da lista não encosta na borda.
    Fica depois da regra base para prevalecer. */
@@ -320,10 +338,21 @@
   min-block-size: 44px;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   cursor: pointer;
   font-weight: 650;
   color: var(--color-action);
 }
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) > summary::before {
+  content: "";
+  flex: none;
+  inline-size: .4em;
+  block-size: .4em;
+  border: solid currentColor;
+  border-width: 0 .1em .1em 0;
+  transform: rotate(-45deg);
+}
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics)[open] > summary::before { transform: rotate(45deg); }
 .flashcards-size[open], .flashcards-modes[open], .flashcards-metrics[open] { display: grid; gap: var(--space-2); }
 .flashcards-metrics dl { margin: 0; }
 /* #119: estados por domínio. Nome e números em linhas próprias: a 320 px com texto a 200%, a contagem quebra entre os
@@ -340,12 +369,14 @@
 /* Em tela estreita ou com texto ampliado, cada total vira uma linha "rótulo  número": a grade de uma coluna com o
    número em corpo de título ocupava quase uma tela a 320 px com texto a 200%. */
 @media (max-width: 40rem) {
-  .flashcards-metrics dl { gap: var(--space-1); }
+  :is(.flashcards-overview, .flashcards-metrics) dl { gap: var(--space-1); }
+  .flashcards-overview dl { grid-template-columns: minmax(0, 1fr); }
+  .flashcards-overview dl > div { grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: var(--space-2); }
   .flashcards-metrics dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--space-2); }
-  .flashcards-metrics dd { font-size: var(--type-h3); }
+  :is(.flashcards-overview, .flashcards-metrics) dd { font-size: var(--type-h3); }
 }
 
-/* #115 · Aviso aberto de "Ajustar o tamanho da sessão" a 320 px com texto a 200%: com a raiz em 32 px, o painel deixava
+/* #115 · Aviso aberto no controle de tamanho da sessão a 320 px com texto a 200%: com a raiz em 32 px, o painel deixava
    222 px úteis e palavras como "reaprendizagem" quebravam no meio. Em largura mínima, o painel cede preenchimento lateral
    ao texto; o limite acompanha a ampliação (como no #160), sem reduzir a fonte nem mudar a fila. */
 @media (max-width: max(320px, 20rem)) {
