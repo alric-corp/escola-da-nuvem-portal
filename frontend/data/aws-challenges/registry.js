@@ -23,6 +23,14 @@ import { deployOperate } from "./modules/deploy-operate.js";
 import { dataAnalyticsAi } from "./modules/data-analytics-ai.js";
 import { teamStations } from "./modules/team-stations.js";
 import { riskReview } from "./modules/risk-review.js";
+import { architectForADay } from "./modules/architect-for-a-day.js";
+import { whoCanAccess } from "./modules/who-can-access.js";
+import { auditDay } from "./modules/audit-day.js";
+import { incidentResponse } from "./modules/incident-response.js";
+import { greatMigration } from "./modules/great-migration.js";
+import { budgetOwner } from "./modules/budget-owner.js";
+import { protectingOrganization } from "./modules/protecting-organization.js";
+import { unexpectedInvoice } from "./modules/unexpected-invoice.js";
 
 export const challengeModules = [
   storageCosts, applicationIntegration, sharedResponsibility, iamAccess, securityCenter, globalInfrastructure, computeChoice,
@@ -30,6 +38,8 @@ export const challengeModules = [
   cloudEconomics, auditGovernance, storageChoice, supportResources,
   wellArchitected, adoptionMigration, dataProtection, deployOperate, dataAnalyticsAi, teamStations,
   riskReview,
+  architectForADay, whoCanAccess, auditDay, incidentResponse,
+  greatMigration, budgetOwner, protectingOrganization, unexpectedInvoice,
 ];
 export const challengeDefinitions = new Map(challengeModules.map((definition) => [definition.id, definition]));
 export const challengeDefinition = (id) => challengeDefinitions.get(id);

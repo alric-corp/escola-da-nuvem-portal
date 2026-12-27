@@ -11,6 +11,7 @@ import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
+import { reviewDateLayout, v3ChallengeIds } from "./fixtures/aws-challenges/review-date.mjs";
 import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
@@ -739,7 +740,7 @@ for (const scheme of ["light", "dark"]) {
 const unbrokenWords = (page) => page.locator("[data-challenge-root]").evaluate(brokenWords);
 
 for (const scheme of ["light", "dark"]) {
-  test(`a 320 px com texto a 200%, nenhuma palavra dos onze desafios é partida no meio (${scheme})`, async (t) => {
+  test(`a 320 px com texto a 200%, nenhuma palavra dos ${total} desafios é partida no meio (${scheme})`, async (t) => {
     const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, scheme });
     for (const definition of challengeDefinitions.values()) {
       await openChallenge(page, prefix, definition);
@@ -759,6 +760,50 @@ for (const scheme of ["light", "dark"]) {
     }
   });
 }
+
+test("as datas de revisão dos oito desafios V3 permanecem inteiras a 320 px com texto a 200%", async (t) => {
+  const { page, prefix } = await open(t, { width: 320, height: 844, zoom: true, scheme: "dark" });
+  const dates = [];
+  for (const id of v3ChallengeIds) {
+    const definition = challengeDefinitions.get(id);
+    await openChallenge(page, prefix, definition);
+    await page.addStyleTag({ content: `:root { --font-ui: Verdana, "DejaVu Sans", sans-serif; }` });
+    await page.evaluate(() => document.fonts.ready);
+    await setWithList(page, firstSolutions(definition));
+    await validate(page).click();
+    await heading(page, doneTitle).waitFor();
+    const summary = result(page).locator("summary").filter({ hasText: /^Referências oficiais/ });
+    dates.push({ id, expectedDate: definition.factsCheckedAt, ...await summary.evaluate(reviewDateLayout) });
+  }
+  assert.deepEqual(
+    dates.map(({ rects, fits, fitsSummary, fitsPanel, text, datetime, expectedDate }) =>
+      [rects, fits, fitsSummary, fitsPanel, Boolean(text) && datetime === expectedDate]),
+    v3ChallengeIds.map(() => [1, true, true, true, true]),
+    JSON.stringify(dates),
+  );
+});
+
+test("o parecer da BioSul recebe premissas sem gabarito e explica a escolha só após validar", async (t) => {
+  const definition = challengeDefinitions.get("clf-responsavel-pelo-orcamento");
+  const slot = "carga-plana-amortizada";
+  const choice = "migrar-presumindo-desconto";
+  const feedback = definition.slots.find(({ id }) => id === slot).assessments[choice].explanation;
+  const { page, prefix } = await open(t);
+  await openChallenge(page, prefix, definition);
+  const premises = page.getByRole("region", { name: "Hipóteses do exercício" });
+  const premisesText = await premises.innerText();
+  assert.match(premisesText, /mais de uma (decisão|recomendação)/i);
+  assert.doesNotMatch(premisesText, /são aceitos|o erro é migrar no escuro/i);
+
+  await setWithList(page, { ...firstSolutions(definition), [slot]: choice });
+  assert.equal(await board(page).locator("[data-outcome]").count(), 0);
+  assert.equal(await page.getByText(feedback, { exact: true }).count(), 0);
+
+  await validate(page).click();
+  await heading(page, wrongTitle).waitFor();
+  assert.equal(await dropArea(page, slot).getAttribute("data-outcome"), "unmet");
+  assert.ok(await result(page).getByText(feedback, { exact: true }).isVisible());
+});
 
 // Desafios novos (não V1): teclado, foco, aria-live e dicas durante exame ativo.
 const newDefinitions = [...challengeDefinitions.values()].filter(({ legacy }) => !legacy);

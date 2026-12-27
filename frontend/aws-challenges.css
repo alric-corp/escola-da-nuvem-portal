@@ -186,6 +186,11 @@
   font-weight: 650;
 }
 
+.aws-challenge-review-date {
+  display: inline-block;
+  white-space: nowrap;
+}
+
 .aws-challenge-disclosure[open] > :not(summary) {
   margin-block: var(--space-1) var(--space-3);
 }
@@ -197,7 +202,7 @@
 
 .aws-challenge-facts table { min-inline-size: 54rem; }
 .aws-challenge-facts caption { padding: var(--space-2); text-align: start; font-weight: 650; }
-.aws-challenge-facts :is(th, td) { white-space: normal; vertical-align: top; }
+.aws-challenge-facts :is(th, td) { white-space: normal; overflow-wrap: normal; vertical-align: top; }
 
 .aws-challenge-workspace-header {
   display: flex;
@@ -717,6 +722,7 @@
   .aws-challenge-result,
   .aws-challenge-catalog-card { padding: var(--space-1); }
   .aws-challenge-risk { padding-inline: var(--space-1); }
+  .aws-challenge-review-references { padding-inline: var(--space-2); }
   .aws-challenges-page .aws-challenge-hero { border-inline-start-width: 2px; }
   .aws-challenge-canvas { padding: 0; border: 0; background: none; }
   .aws-challenge-slot-card,
