@@ -198,7 +198,7 @@ export const auditDay = {
   requirements,
   hints: [
     "Pergunte primeiro de quem é o controle auditado: se o documento atesta data centers da própria AWS ou acordos com ela, a fonte não é um log da conta do cliente.",
-    "Nas evidências técnicas da conta, separe «quem chamou a API e quando» (atividade), «como o recurso estava configurado ao longo do tempo» (estado/regra) e «como a aplicação se comportou em métricas e alarmes» (operação).",
+    "Nas evidências técnicas da conta, separe «quem chamou a API e quando» (atividade), «como o recurso estava configurado ao longo do tempo» (estado e regra) e «como a aplicação se comportou em métricas e alarmes» (operação).",
     "Desconfie de qualquer promessa de conformidade automática: programas regulatórios variam por serviço, setor e Região, e a empresa continua responsável por configurar seus controles.",
   ],
   explanations: [

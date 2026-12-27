@@ -215,14 +215,14 @@ export const architectForADay = {
     kind: "diagram",
     choiceLabel: "Escolher pilar",
     reuseNote: "Um mesmo pilar pode ser escolhido em mais de uma melhoria da cooperativa.",
-    title: "Associe cada mudança antes/depois ao pilar predominante",
+    title: "Associe cada mudança antes e depois ao pilar predominante",
     diagramLabel: "Revisão arquitetural da Cooperativa Raiz em três frentes",
     paletteTitle: "Seis pilares do AWS Well-Architected",
     paletteOrder: architectPillarOptions.map(({ id }) => id),
     steps: [
       {
         title: "Revisão da Cooperativa Raiz",
-        description: "Analise o antes/depois e o objetivo de negócio em cada frente.",
+        description: "Analise o antes e depois e o objetivo de negócio em cada frente.",
         branches: [
           { title: "Frente 1 · Rotina de mudanças e entrada do portal", description: "Como a equipe atualiza servidores e protege quem acessa." },
           { slot: "lotes-coletores" },
@@ -244,7 +244,7 @@ export const architectForADay = {
   hints: [
     "Compare sempre o par «Como fica depois» + «Objetivo prioritário»: a técnica mostra o meio, mas o objetivo de negócio revela o pilar principal.",
     "Se a meta é publicar mudanças pequenas e reversíveis sem erro manual, pense na rotina da equipe; se é sobreviver à queda de uma zona inteira, pense em recuperação de falhas.",
-    "Reduzir sobra ajuda tanto a fatura quanto o meio ambiente: verifique se o objetivo fala em dinheiro/orçamento, em energia/pegada por relatório ou nos dois com igual peso.",
+    "Reduzir sobra ajuda tanto a fatura quanto o meio ambiente: verifique se o objetivo fala em dinheiro ou orçamento, em energia e pegada por relatório ou nos dois com igual peso.",
   ],
   explanations: [
     ["Mesma solução, objetivos diferentes", "Na prática, automatizar lotes, colocar cache na borda ou desligar servidores ociosos gera benefícios em cadeia. Na prova CLF-C02, o enunciado destaca a dor ou a meta prioritária do negócio para indicar o pilar predominante."],

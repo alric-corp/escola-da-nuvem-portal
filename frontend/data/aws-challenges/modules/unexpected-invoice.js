@@ -63,12 +63,12 @@ const assess = (req, answer, notes) =>
 const slots = [
   {
     id: "instancias-festival",
-    title: "1. +95 UF · Servidores de transcrição esquecidos em «running»",
-    description: "Dez instâncias Amazon EC2 sob demanda abertas para um festival de três dias continuaram em estado «running» durante os 25 dias seguintes, mesmo sem novas tarefas.",
+    title: "1. +95 UF · Servidores de transcrição esquecidos em execução",
+    description: "Dez instâncias Amazon EC2 sob demanda abertas para um festival de três dias continuaram em execução (running) durante os 25 dias seguintes, mesmo sem novas tarefas.",
     requirements: ["R1"],
     assessments: assess("R1", "computacao-ativa", {
-      "computacao-ativa": "Atende: no Amazon EC2 sob demanda, a computação é cobrada pelo tempo em que a instância permanece em execução («running»), independentemente de a CPU estar ocupada ou ociosa.",
-      "armazenamento-provisionado": "Não atende: os discos também custam, mas o salto de +95 UF veio especificamente de manter as dez instâncias em estado «running» por 25 dias extras.",
+      "computacao-ativa": "Atende: no Amazon EC2 sob demanda, a computação é cobrada pelo tempo em que a instância permanece em execução (running), independentemente de a CPU estar ocupada ou ociosa.",
+      "armazenamento-provisionado": "Não atende: os discos também custam, mas o salto de +95 UF veio especificamente de manter as dez instâncias em execução (running) por 25 dias extras.",
       "saida-internet": "Não atende: os servidores ficaram ociosos após o festival, portanto o gasto não veio de downloads enviados à internet.",
       "trafego-az-regiao": "Não atende: instâncias paradas de trabalho não geraram tráfego entre zonas; a cobrança foi pelo tempo de computação ligada.",
       "savings-plans-ri": "Não atende: assumir compromisso de 1 ou 3 anos para máquinas temporárias de um festival de três dias seria inadequado; bastava encerrá-las ao fim do evento.",
@@ -79,11 +79,11 @@ const slots = [
   },
   {
     id: "discos-instancia-parada",
-    title: "2. +55 UF · Instâncias paradas («stopped»), mas a cobrança não zerou",
+    title: "2. +55 UF · Instâncias paradas (stopped), mas a cobrança não zerou",
     description: "A equipe parou servidores antigos de edição achando que não pagaria mais nada, porém grandes volumes anexados do Amazon EBS e snapshots antigos continuaram aparecendo na fatura.",
     requirements: ["R2"],
     assessments: assess("R2", "armazenamento-provisionado", {
-      "computacao-ativa": "Não atende: quando uma instância Amazon EC2 está parada («stopped»), a cobrança das horas de computação da instância cessa; o que continuou sendo cobrado foi o armazenamento.",
+      "computacao-ativa": "Não atende: quando uma instância Amazon EC2 está parada (stopped), a cobrança das horas de computação da instância cessa; o que continuou sendo cobrado foi o armazenamento.",
       "armazenamento-provisionado": "Atende: parar uma instância EC2 interrompe a cobrança de computação dela, mas os volumes do Amazon EBS continuam provisionados (cobrados por GB-mês) e os snapshots no armazenamento persistem até serem ajustados ou excluídos.",
       "saida-internet": "Não atende: máquinas paradas não enviam dados para ouvintes na internet.",
       "trafego-az-regiao": "Não atende: volumes parados na mesma zona não geram tráfego contínuo entre zonas; o custo é de capacidade armazenada.",
@@ -99,7 +99,7 @@ const slots = [
     description: "O envio dos áudios brutos da produtora para dentro do Amazon S3 não teve tarifa por GB recebido, mas um podcast viralizou e gerou dezenas de terabytes baixados diretamente para a internet.",
     requirements: ["R3"],
     assessments: assess("R3", "saida-internet", {
-      "computacao-ativa": "Não atende: os downloads saíram do armazenamento/borda em GB transferidos, não de horas extras de servidores EC2.",
+      "computacao-ativa": "Não atende: os downloads saíram do armazenamento ou da borda em GB transferidos, não de horas extras de servidores EC2.",
       "armazenamento-provisionado": "Não atende: o tamanho guardado no bucket quase não mudou; o que disparou foi o volume de dados baixados pelos ouvintes.",
       "saida-internet": "Atende: em regra geral na AWS, a entrada de dados vinda da internet não tem tarifa de transferência, enquanto a saída de dados da AWS para a internet (Data Transfer Out) é tarifada por GB acima da faixa gratuita aplicável.",
       "trafego-az-regiao": "Não atende: aqui os dados saíram da AWS rumo aos aparelhos dos ouvintes na internet pública, não entre duas AZs ou duas Regiões da própria empresa.",
@@ -121,7 +121,7 @@ const slots = [
       "trafego-az-regiao": "Atende: nem todo tráfego interno é gratuito. A transferência de dados entre Zonas de Disponibilidade distintas da mesma Região e a transferência entre Regiões diferentes da AWS são cobradas por GB conforme a tabela de cada serviço.",
       "savings-plans-ri": "Não atende: compromissos de computação não eliminam cobranças de transferência entre AZs ou entre Regiões.",
       "cobranca-consolidada": "Não atende: estar na mesma organização não torna gratuito o tráfego entre Zonas de Disponibilidade ou entre Regiões.",
-      "compartilhamento-descontos": "Não atende: descontos compartilhados de RI/Savings Plans não se aplicam a tráfego inter-AZ e inter-Região.",
+      "compartilhamento-descontos": "Não atende: descontos compartilhados de RIs e Savings Plans não se aplicam a tráfego inter-AZ e inter-Região.",
       "tags-alocacao": "Não atende: tags ajudam a localizar qual serviço gerou o tráfego, mas o fator gerador do custo é a transferência entre AZs e Regiões.",
     }),
   },
@@ -186,7 +186,7 @@ const slots = [
       "savings-plans-ri": "Não atende: compromissos reduzem tarifas, mas não dizem qual equipe ou podcast gerou cada despesa.",
       "cobranca-consolidada": "Não atende: quando várias equipes dividem a mesma conta, consolidar as contas não separa sozinho os 140 UF por programa.",
       "compartilhamento-descontos": "Não atende: compartilhar descontos reduz desperdício financeiro, mas não rotula gastos sem dono.",
-      "tags-alocacao": "Atende: aplicar tags padronizadas (chave e valor, como `Programa=Historia`) aos recursos e ativá-las como tags de alocação de custos no console de cobrança permite agrupar e auditar despesas por equipe ou projeto no AWS Cost Explorer (valendo da ativação em diante).",
+      "tags-alocacao": "Atende: aplicar tags padronizadas (chave e valor, como Programa e Historia) aos recursos e ativá-las como tags de alocação de custos no console de cobrança permite agrupar e auditar despesas por equipe ou projeto no AWS Cost Explorer (valendo da ativação em diante).",
     }),
   },
 ];
@@ -260,12 +260,12 @@ export const unexpectedInvoice = {
   slots,
   requirements,
   hints: [
-    "Lembre os três pilares básicos de cobrança na AWS: computação (instância «running» cobra tempo; «stopped» para a computação), armazenamento (volumes EBS e snapshots continuam cobrando mesmo com a instância parada) e saída/transferência de dados.",
+    "Lembre os três pilares básicos de cobrança na AWS: computação (instância em running cobra tempo; em stopped para a computação), armazenamento (volumes EBS e snapshots continuam cobrando mesmo com a instância parada) e saída e transferência de dados.",
     "Em rede, entrada vinda da internet normalmente não tem tarifa de transferência, mas saída para a internet e tráfego entre Zonas de Disponibilidade distintas ou entre Regiões geram cobrança.",
-    "Na organização, cobrança consolidada junta faturas e faixas de volume; o compartilhamento de descontos permite que outra conta aproveite horas ociosas de RI/Savings Plans elegíveis; tags de alocação precisam ser aplicadas e ativadas.",
+    "Na organização, cobrança consolidada junta faturas e faixas de volume; o compartilhamento de descontos permite que outra conta aproveite horas ociosas de RIs e Savings Plans elegíveis; tags de alocação precisam ser aplicadas e ativadas.",
   ],
   explanations: [
-    ["Computação × armazenamento ao parar uma instância", "Encerrar («terminate») remove a instância, enquanto parar («stop») apenas desliga a computação do EC2. Enquanto volumes do Amazon EBS e snapshots continuarem provisionados, o armazenamento segue sendo cobrado normalmente."],
+    ["Computação × armazenamento ao parar uma instância", "Encerrar (terminate) remove a instância, enquanto parar (stop) apenas desliga a computação do EC2. Enquanto volumes do Amazon EBS e snapshots continuarem provisionados, o armazenamento segue sendo cobrado normalmente."],
     ["Transferência de dados: internet, entre AZs e entre Regiões", "Dados que entram vindos da internet em geral não pagam transferência, mas dados enviados da AWS para a internet são tarifados por GB. Dentro da AWS, tráfego que cruza Zonas de Disponibilidade diferentes ou Regiões diferentes também possui cobrança."],
     ["Savings Plans, Reserved Instances e compartilhamento na organização", "Cargas previsíveis economizam com compromissos de 1 ou 3 anos (Savings Plans ou Reserved Instances). Com cobrança consolidada no AWS Organizations e compartilhamento de descontos habilitado, compromissos elegíveis não usados em uma conta abatem automaticamente o uso compatível de outras contas da organização."],
     ["Tags de alocação de custos", "Para saber quanto cada equipe, ambiente ou produto gasta, aplicam-se tags aos recursos e ativam-se essas chaves como tags de alocação de custos no console de faturamento, permitindo filtrar e agrupar despesas no AWS Cost Explorer."],

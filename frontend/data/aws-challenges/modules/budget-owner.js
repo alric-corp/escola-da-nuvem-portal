@@ -49,7 +49,7 @@ const requirements = {
   R1: { label: "R1", text: "Classificar a compra antecipada de servidores físicos dimensionados para o pico antes de conhecer a demanda real." },
   R2: { label: "R2", text: "Classificar o modelo em que a despesa operacional varia conforme as horas efetivamente consumidas na campanha." },
   R3: { label: "R3", text: "Identificar por que o preço unitário da nuvem se beneficia do poder de compra somado de centenas de milhares de clientes." },
-  R4: { label: "R4", text: "Escolher a prática que ajusta tamanho e tipo de instâncias superdimensionadas ao consumo real medido." },
+  R4: { label: "R4", text: "Escolher a prática que ajusta tamanho e tipo de instâncias com sobra ao consumo real medido." },
   R5: { label: "R5", text: "Escolher a prática que substitui tarefas manuais repetitivas por rotinas programadas, reduzindo erros e esforço humano." },
   R6: { label: "R6", text: "Escolher o modelo de licenciamento para quem não possui licenças prévias e quer pagar o software junto com o uso do serviço." },
   R7: { label: "R7", text: "Escolher o modelo que reaproveita contratos de software já adquiridos cujos termos autorizam uso na nuvem." },
@@ -124,7 +124,7 @@ const slots = [
       dimensionamento: "Atende: o dimensionamento adequado (right-sizing), apoiado por ferramentas como o AWS Compute Optimizer, ajusta tipo e tamanho das instâncias ao consumo medido sem comprometer o desempenho.",
       automacao: "Não atende: automatizar tarefas operacionais não corrige uma máquina que precisa ficar ligada, mas foi escolhida num tamanho quatro vezes maior que o necessário.",
       "licenca-incluida": "Não atende: o desperdício descrito vem de CPU e memória ociosas, não do modelo de licença.",
-      byol: "Não atende: trazer licença própria não corrige servidores superdimensionados.",
+      byol: "Não atende: trazer licença própria não corrige servidores maiores que o necessário.",
     }),
   },
   {

@@ -124,7 +124,7 @@ const slots = [
       sct: "Não atende: o AWS SCT analisa esquemas de banco e não transporta volumes de dados.",
       datasync: "Não atende: o AWS DataSync acelera transferências online, mas continua limitado à largura de banda física da filial, que levaria meses.",
       "storage-gateway": "Não atende: o AWS Storage Gateway também transmite dados pela conexão do local e não contorna a falta de largura de banda para desativar a filial em poucas semanas.",
-      "transferencia-fisica": "Atende: quando a rede na origem não comporta o volume no prazo, evita-se depender do link local. No guia CLF-C02 e em trabalhos elegíveis de clientes existentes, o AWS Snowball Edge faz o transporte físico offline; já diante do fim de suporte do Snowball nas Regiões comerciais em 31/12/2026, projetos novos podem levar seus próprios discos a um AWS Data Transfer Terminal disponível ou contratar link dedicado/parceiros.",
+      "transferencia-fisica": "Atende: quando a rede na origem não comporta o volume no prazo, evita-se depender do link local. No guia CLF-C02 e em trabalhos elegíveis de clientes existentes, o AWS Snowball Edge faz o transporte físico offline; já diante do fim de suporte do Snowball nas Regiões comerciais em 31/12/2026, projetos novos podem levar seus próprios discos a um AWS Data Transfer Terminal disponível ou contratar link dedicado ou parceiros.",
     }),
   },
 ];

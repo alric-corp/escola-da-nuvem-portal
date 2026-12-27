@@ -225,7 +225,7 @@ export const protectingOrganization = {
   explanations: [
     ["Permissões (CH-V3-04) × autenticação e ciclo de vida (CH-V3-05)", "Enquanto as políticas IAM e SCPs definem o que uma identidade pode fazer (autorização), mecanismos como MFA, federação, IAM Identity Center e credenciais temporárias governam quem entra, por quanto tempo a sessão vale e como encerrar o acesso quando alguém sai da empresa."],
     ["Usuário-raiz e MFA", "O usuário-raiz não deve ter chaves de acesso nem participar do dia a dia. A MFA adiciona uma camada indispensável de autenticação no usuário-raiz e nas identidades humanas."],
-    ["Credenciais temporárias em vez de chaves fixas", "Funcionários entram por acesso federado no AWS IAM Identity Center, prestadores recebem sessões com expiração curta, aplicações assumem roles de serviço/instância e contas parceiras assumem roles entre contas — tudo movido por credenciais temporárias."],
+    ["Credenciais temporárias em vez de chaves fixas", "Funcionários entram por acesso federado no AWS IAM Identity Center, prestadores recebem sessões com expiração curta, aplicações assumem roles de serviço ou instância e contas parceiras assumem roles entre contas — tudo movido por credenciais temporárias."],
   ],
   references: [
     ["Guia do exame CLF-C02 · Domínio 2 (Tarefa 2.3)", "https://docs.aws.amazon.com/pt_br/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain2.html"],
