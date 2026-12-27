@@ -47,13 +47,13 @@ Os IDs abaixo têm o prefixo `recall-d1-`. A coluna de fonte registra a página 
 | `agilidade-tempo-ideia-teste` | 1.1 | Tempo até o primeiro teste como evidência de agilidade, além da definição dos três benefícios. | [Vantagens da nuvem](https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html) |
 | `alcance-global-recurso-regional` | 1.1 | A disponibilidade do recurso pode determinar a Região, mesmo com infraestrutura mais próxima. | [Regiões da AWS](https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html) |
 | `disponibilidade-repor-capacidade-fixa` | 1.1 | Repor capacidade perdida por falha é uma decisão de disponibilidade. O ajuste elástico responde à demanda. | [Métodos de ajuste de capacidade](https://docs.aws.amazon.com/autoscaling/ec2/userguide/scaling-overview.html) |
-| `wa-entrega-metrica` | Excelência operacional | Medir inscrições concluídas para orientar a ação do plantão, além de observar se o portal responde. | [OPS02-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops02-bp01.html) |
+| `wa-entrega-metrica` | Excelência operacional | Revisar as medidas que orientam a rotina da equipe quando muda a prioridade da escola. | [OPS02-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops02-bp01.html) |
 | `wa-alerta-plantao` | Excelência operacional | Definir quem age diante de um sinal conhecido e quando acionar apoio. | [OPS06-BP03](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops06-bp03.html) |
 | `wa-automacao-com-limite` | Excelência operacional | Parar a propagação de uma mudança com erro antes de atingir as demais filiais. | [Princípios de excelência operacional](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html) |
 | `wa-nivel-de-protecao` | Segurança | Escolher controles pelo grau de sigilo quando a equipe já conhece os dados. | [SEC07-BP02](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec07-bp02.html) |
 | `wa-controle-em-camadas` | Segurança | Autorizar cada registro no portal mesmo quando a rede já restringe a entrada. | [Princípios de segurança](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html) |
 | `wa-suporte-sem-dado-direto` | Segurança | Limitar o que a interface de suporte expõe à informação exigida no atendimento. | [Princípios de segurança](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html) |
-| `wa-zona-copia-correta` | Confiabilidade | Testar a restauração após corrupção que chegou às duas zonas, mesmo com redundância contra falha de zona. | [Opções de recuperação](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) |
+| `wa-zona-copia-correta` | Confiabilidade | Restaurar dados válidos anteriores à importação porque a cópia entre zonas pode repetir o erro. | [Opções de recuperação](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) |
 | `wa-funcao-opcional-falha` | Confiabilidade | Preservar a função essencial quando um recurso opcional para de funcionar. | [REL05-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp01.html) |
 | `wa-dependencia-unica` | Confiabilidade | Identificar o ponto de falha compartilhado por servidores redundantes. | [Princípios de confiabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html) |
 | `wa-reducao-sem-perder-pedidos` | Eficiência de desempenho | Testar se o ajuste pode liberar capacidade e preservar pedidos em curso. O teste de crescimento já demonstrou escalabilidade. | [PERF02-BP04](https://docs.aws.amazon.com/wellarchitected/latest/framework/perf02-bp04.html) |
@@ -76,6 +76,8 @@ Os IDs abaixo têm o prefixo `recall-d1-`. A coluna de fonte registra a página 
 
 Uma leitura interna separada da redação cotejou os 29 cartões com o catálogo anterior e com as fontes da AWS. Essa leitura levou à revisão da evidência de redução elástica sem perda de trabalho, à separação entre prontidão e resultado de piloto e à explicitação do objetivo de custos na conferência de etiquetas.
 
+A revisão pedagógica do Draft identificou dois ajustes em 1.2. A mudança deliberada da meta da escola, com o portal operando normalmente, torna o cartão de indicadores uma decisão sobre a rotina da equipe. A detecção de falhas por um indicador de entrega também cabe em Confiabilidade. No cartão das duas zonas, a resposta agora exige recuperar uma versão dos dados anterior ao erro de importação, dando um critério específico além de testar o prazo de recuperação. [OPS02-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops02-bp01.html) · [REL11-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp01.html)
+
 ## Validação
 
 - Compilação estática da base e do candidato. Comparação exata de cada um dos 274 objetos de `deck.json` e das 274 entradas correspondentes de `schedule.json`, incluindo IDs, versões, fontes, ordem e datas de revisão. As 175 referências retêm chaves e destinos. O teste editorial também fixa a impressão SHA-256 do JSON compilado dos cartões anteriores.
@@ -87,7 +89,7 @@ Uma leitura interna separada da redação cotejou os 29 cartões com o catálogo
 
 Prova local em Chromium com Playwright 1.63, usando o build estático servido em loopback e o modo de demonstração. A janela tem 320 × 844 CSS px e o ajuste de fonte do navegador mantém a raiz em 32 px. Na exploração por domínio, a busca selecionou cada cartão novo pelo enunciado. A resposta apareceu após Tab e Espaço, com foco no título da resposta. O teste abriu os links relacionados pelo teclado, verificou destinos e fontes, percorreu os controles de avaliação e confirmou o foco no resumo da sessão.
 
-Os 58 estados de cartão cobrem os 29 cartões em tema claro e escuro. A auditoria mediu pergunta, resposta e explicação por intervalos de texto do navegador. A largura do documento ficou em 320 px e houve zero palavras partidas ou recortadas. [Medições dos 58 estados](medicoes-320-200.tsv)
+Os 58 estados de cartão cobrem os 29 cartões em tema claro e escuro. A auditoria mediu pergunta, resposta e explicação por intervalos de texto do navegador. A largura do documento ficou em 320 px e houve zero palavras partidas ou recortadas. A segunda passagem repetiu os quatro estados dos dois cartões ajustados na revisão pedagógica. O teste de navegador da Biblioteca conferiu a contagem exibida com o total do baralho compilado. [Medições dos 58 estados](medicoes-320-200.tsv)
 
 | Cartão | Tema | Captura do estado revelado |
 | --- | --- | --- |

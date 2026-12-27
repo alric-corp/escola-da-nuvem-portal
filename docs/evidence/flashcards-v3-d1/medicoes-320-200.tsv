@@ -15,7 +15,7 @@ recall-d1-wa-automacao-com-limite	1.2	dark	320	32	320	32.64	31.68	30	65	0	0
 recall-d1-wa-controle-em-camadas	1.2	dark	320	32	320	32.64	31.68	30	66	0	0
 recall-d1-wa-custo-por-entrega	1.2	dark	320	32	320	32.64	31.68	30	63	0	0
 recall-d1-wa-dependencia-unica	1.2	dark	320	32	320	32.64	31.68	30	55	0	0
-recall-d1-wa-entrega-metrica	1.2	dark	320	32	320	32.64	31.68	30	58	0	0
+recall-d1-wa-entrega-metrica	1.2	dark	320	32	320	32.64	31.68	30	70	0	0
 recall-d1-wa-estimar-fluxo-de-dados	1.2	dark	320	32	320	32.64	31.68	30	65	0	0
 recall-d1-wa-funcao-opcional-falha	1.2	dark	320	32	320	32.64	31.68	30	58	0	0
 recall-d1-wa-impacto-total-por-envio	1.2	dark	320	32	320	32.64	31.68	30	65	0	0
@@ -27,7 +27,7 @@ recall-d1-wa-regiao-energia	1.2	dark	320	32	320	32.64	31.68	30	58	0	0
 recall-d1-wa-suporte-sem-dado-direto	1.2	dark	320	32	320	32.64	31.68	30	61	0	0
 recall-d1-wa-teste-padrao-de-uso	1.2	dark	320	32	320	32.64	31.68	30	71	0	0
 recall-d1-wa-vida-util-dos-aparelhos	1.2	dark	320	32	320	32.64	31.68	30	60	0	0
-recall-d1-wa-zona-copia-correta	1.2	dark	320	32	320	32.64	31.68	30	83	0	0
+recall-d1-wa-zona-copia-correta	1.2	dark	320	32	320	32.64	31.68	30	74	0	0
 recall-d1-agilidade-tempo-ideia-teste	1.1	light	320	32	320	32.64	31.68	30	49	0	0
 recall-d1-alcance-global-recurso-regional	1.1	light	320	32	320	32.64	31.68	30	64	0	0
 recall-d1-automacao-conferencia-por-conta	1.4	light	320	32	320	32.64	31.68	30	65	0	0
@@ -44,7 +44,7 @@ recall-d1-wa-automacao-com-limite	1.2	light	320	32	320	32.64	31.68	30	65	0	0
 recall-d1-wa-controle-em-camadas	1.2	light	320	32	320	32.64	31.68	30	66	0	0
 recall-d1-wa-custo-por-entrega	1.2	light	320	32	320	32.64	31.68	30	63	0	0
 recall-d1-wa-dependencia-unica	1.2	light	320	32	320	32.64	31.68	30	55	0	0
-recall-d1-wa-entrega-metrica	1.2	light	320	32	320	32.64	31.68	30	58	0	0
+recall-d1-wa-entrega-metrica	1.2	light	320	32	320	32.64	31.68	30	70	0	0
 recall-d1-wa-estimar-fluxo-de-dados	1.2	light	320	32	320	32.64	31.68	30	65	0	0
 recall-d1-wa-funcao-opcional-falha	1.2	light	320	32	320	32.64	31.68	30	58	0	0
 recall-d1-wa-impacto-total-por-envio	1.2	light	320	32	320	32.64	31.68	30	65	0	0
@@ -56,4 +56,4 @@ recall-d1-wa-regiao-energia	1.2	light	320	32	320	32.64	31.68	30	58	0	0
 recall-d1-wa-suporte-sem-dado-direto	1.2	light	320	32	320	32.64	31.68	30	61	0	0
 recall-d1-wa-teste-padrao-de-uso	1.2	light	320	32	320	32.64	31.68	30	71	0	0
 recall-d1-wa-vida-util-dos-aparelhos	1.2	light	320	32	320	32.64	31.68	30	60	0	0
-recall-d1-wa-zona-copia-correta	1.2	light	320	32	320	32.64	31.68	30	83	0	0
+recall-d1-wa-zona-copia-correta	1.2	light	320	32	320	32.64	31.68	30	74	0	0
