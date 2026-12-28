@@ -10,6 +10,7 @@ import services from "../frontend/data/aws-flashcards/services.js";
 import concepts from "../frontend/data/aws-flashcards/concepts.js";
 import depth from "../frontend/data/aws-flashcards/depth.js";
 import coverage from "../frontend/data/aws-flashcards/coverage.js";
+import waveD1 from "../frontend/data/aws-flashcards/wave-d1.js";
 
 export const reviewDate = "2026-12-04";
 const certification = awsLibraryCertifications.find(({ code }) => code === "CLF-C02");
@@ -27,12 +28,17 @@ const official = (value) => {
   } catch { return false; }
 };
 const normalize = (value) => value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+const validReviewDate = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 const certRoot = certification.id;
 const taskIds = new Set(fundamentalDomains.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
 const practicePrompts = new Set(practiceExams.flatMap(({ questions }) => questions.map(({ prompt }) => normalize(prompt))));
 const domainIds = (coverage) => [...new Set(coverage.flatMap(({ tasks }) => tasks.map((task) => task.split(".")[0])))].sort();
 
-export function buildFlashcards(rows = [...services, ...concepts, ...depth, ...coverage], { requireCoverage = true } = {}) {
+export function buildFlashcards(rows = [...services, ...concepts, ...depth, ...coverage, ...waveD1], { requireCoverage = true } = {}) {
   const content = new Map([
     ...certification.services.map(({ slug, name, category, aliases, officialLinks, studyVersion, coverage }) => [
       `s:${slug}`, { name, path: `${certRoot}/${slug}`, category, aliases, sources: officialLinks, studyVersion, domains: domainIds(coverage) },
@@ -48,11 +54,12 @@ export function buildFlashcards(rows = [...services, ...concepts, ...depth, ...c
     ]),
   ]);
   const ids = new Set(), prompts = new Set(), counts = new Map();
-  const cards = rows.map(([id, task, type, question, answer, explanation, refs, url, version = 1]) => {
+  const cards = rows.map(([id, task, type, question, answer, explanation, refs, url, version = 1, reviewedAt = reviewDate]) => {
     if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ids.has(id) ||
         !taskIds.has(task) || !Object.hasOwn(flashcardTypes, type) || !Number.isSafeInteger(version) || version < 1 ||
         ![question, answer, explanation].every((value) => typeof value === "string" && value.trim()))
       throw new Error(`Cartão incompleto, com metadados inválidos ou ID duplicado: ${id}`);
+    if (!validReviewDate(reviewedAt)) throw new Error(`Data de revisão inválida: ${id}`);
     const prompt = normalize(question);
     if (prompts.has(prompt) || practicePrompts.has(prompt)) throw new Error(`Pergunta repetida: ${id}`);
     if (!Array.isArray(refs) || !refs.length || new Set(refs).size !== refs.length || !refs.every((ref) => content.has(ref)))
@@ -71,7 +78,7 @@ export function buildFlashcards(rows = [...services, ...concepts, ...depth, ...c
     if (!sources.size) throw new Error(`Cartão sem referência oficial: ${id}`);
     return {
       id, version, certification: certRoot, task, domain: task[0], category: focal.category, type,
-      question, answer, explanation, refs, sources: [...sources.values()].slice(0, 3), reviewedAt: reviewDate,
+      question, answer, explanation, refs, sources: [...sources.values()].slice(0, 3), reviewedAt,
       search: [question, ...refs.flatMap((ref) => [content.get(ref).name, ...content.get(ref).aliases])].join(" "),
     };
   });

@@ -3,18 +3,55 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
+import waveD1 from "../frontend/data/aws-flashcards/wave-d1.js";
 
 // Revisão editorial FC-7 (#118): respostas de cenário trazem serviço e critério decisivo.
 const deck = buildFlashcards();
+const waveIds = new Set(waveD1.map(([id]) => id));
+const baseline = deck.cards.filter(({ id }) => !waveIds.has(id));
 const words = (text) => text.trim().split(/\s+/).length;
 const scenarios = deck.cards.filter(({ type }) => type === "cenario");
 
-test("o catálogo preserva IDs e versões editoriais da baseline", () => {
+test("o catálogo preserva os 274 cartões da baseline, incluindo conteúdo, IDs, versões e datas", () => {
   // SHA-256 de "id:versão" ordenado, calculado sobre a main d657132a mais o cartão obrigatório da comparação do O5 (#203), os cartões do O5 (#188) e os 19 cartões da #118 (v3). Os cartões anteriores não mudam: tests/flashcards-coverage-o5.mjs compara cada um.
-  // Nenhum outro cartão novo, removido ou com versão alterada.
-  const fingerprint = createHash("sha256").update(deck.cards.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex");
+  const fingerprint = createHash("sha256").update(baseline.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex");
   assert.equal(fingerprint, "7250f7b16f713cf97740e3f8c2fab3a2f322a8577d33a30b4aa94512c3834374");
-  assert.equal(deck.cards.length, 274);
+  assert.equal(baseline.length, 274);
+  // JSON compilado dos 274 cartões da main 6e3a4615 em ordem de publicação.
+  assert.equal(createHash("sha256").update(JSON.stringify(baseline)).digest("hex"),
+    "c8a429992e2559e21f4c70ead19b48e3c76cb7f055842cc2185fdf0939c7ef47");
+});
+
+test("a Onda D1 acrescenta IDs inéditos, tarefas do domínio 1 e fontes conferidas", () => {
+  const byId = new Map(deck.cards.map((card) => [card.id, card]));
+  assert.equal(waveIds.size, waveD1.length);
+  assert.equal(byId.size, deck.cards.length);
+  assert.equal(deck.cards.length, 274 + waveD1.length);
+  const tasks = ["1.1", "1.2", "1.3", "1.4"];
+  assert.deepEqual(tasks.map((task) => baseline.filter((card) => card.task === task).length), [7, 6, 15, 14]);
+  assert.deepEqual(tasks.map((task) => waveD1.filter(([, cardTask]) => cardTask === task).length), [3, 18, 4, 4]);
+  for (const [id, task, type, , , , refs, url] of waveD1) {
+    const card = byId.get(id);
+    assert.match(id, /^recall-d1-/u, id);
+    assert.equal(card.task, task, id);
+    assert.equal(card.domain, "1", id);
+    assert.equal(card.type, type, id);
+    assert.equal(card.version, 1, id);
+    assert.equal(card.reviewedAt, "2026-12-27", id);
+    assert.deepEqual(card.refs, refs, id);
+    assert.ok(refs.every((ref) => deck.references[ref]), id);
+    assert.equal(card.sources[0].url, url, id);
+  }
+});
+
+test("o build valida a data de revisão opcional de cada cartão", () => {
+  const row = waveD1[0].slice(0, 9);
+  const build = (...fields) => buildFlashcards([[...row, ...fields]], { requireCoverage: false }).cards[0];
+  assert.equal(build().reviewedAt, "2026-12-04");
+  assert.equal(build("2028-02-29").reviewedAt, "2028-02-29");
+  for (const invalid of ["2026-02-29", "27/12/2026", "", null]) {
+    assert.throws(() => build(invalid), /Data de revisão inválida/u);
+  }
 });
 
 // Os 19 cartões da #118 (v3). Sem eles, o baralho volta à impressão da main 4d037974: nenhum ID anterior some ou muda de versão.
@@ -29,8 +66,8 @@ const cardsV3 = new Set([
 ]);
 
 test("os 19 cartões da #118 (v3) entram sem mudar os 255 cartões da main 4d037974", () => {
-  const kept = deck.cards.filter(({ id }) => !cardsV3.has(id));
-  assert.equal(deck.cards.length - kept.length, 19);
+  const kept = baseline.filter(({ id }) => !cardsV3.has(id));
+  assert.equal(baseline.length - kept.length, 19);
   assert.equal(kept.length, 255);
   assert.equal(createHash("sha256").update(kept.map(({ id, version }) => `${id}:${version}`).sort().join("\n")).digest("hex"),
     "d5b13c1040154f3e7c012219cbe6678afdf95ec83f3795abf383a2579f9c349b");
@@ -67,7 +104,7 @@ test("o detector reconhece o nome canônico e quatro variantes equivalentes, inc
 });
 
 test("nenhum cenário responde apenas com o nome do serviço ou conceito", () => {
-  assert.equal(scenarios.length, 127);
+  assert.equal(baseline.filter(({ type }) => type === "cenario").length, 127);
   for (const card of scenarios) assert.equal(isNameOnly(card, deck.references), false, `${card.id}: só o nome (${card.answer})`);
   for (const { id, answer } of scenarios) assert.ok(words(answer) >= 5, `${id}: resposta curta demais (${answer})`);
 });
@@ -195,7 +232,7 @@ test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", ()
 test("a cobertura por domínio documentada coincide com o baralho", () => {
   const doc = readFileSync(new URL("../docs/flashcards-clf-c02.md", import.meta.url), "utf8");
   const counts = Object.fromEntries(["1", "2", "3", "4"].map((domain) => [domain, deck.cards.filter((card) => card.domain === domain).length]));
-  assert.deepEqual(counts, { 1: 42, 2: 55, 3: 135, 4: 42 });
+  assert.deepEqual(counts, { 1: 71, 2: 55, 3: 135, 4: 42 });
   assert.match(doc, new RegExp(`\\*\\*${deck.cards.length} cartões\\*\\*`, "u"));
   for (const [name, domain] of [["Conceitos da nuvem", "1"], ["Segurança e conformidade", "2"], ["Tecnologia e serviços da nuvem", "3"], ["Cobrança, preços e suporte", "4"]])
     assert.match(doc, new RegExp(`\\| ${name} \\| ${counts[domain]} \\|`, "u"));

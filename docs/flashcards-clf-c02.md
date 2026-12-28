@@ -104,7 +104,7 @@ Quando faltam o identificador da conta, o armazenamento ou Web Locks, a aplicaç
 
 ## Manutenção do catálogo e validação
 
-As tuplas editoriais em `frontend/data/aws-flashcards/` têm ID, tarefa do CLF-C02, tipo, pergunta, resposta, explicação e referências canônicas. Um link oficial adicional e a versão editorial são opcionais. A versão padrão é 1. O build herda os links oficiais das fichas associadas, verifica IDs e enunciados, e gera o baralho separado do índice de referências. O portal carrega o baralho ao entrar em Flashcards.
+As tuplas editoriais em `frontend/data/aws-flashcards/` têm ID, tarefa do CLF-C02, tipo, pergunta, resposta, explicação e referências canônicas. Depois das referências, a tupla aceita link oficial adicional, versão editorial e data de revisão do cartão (`AAAA-MM-DD`). A versão padrão é 1. Os cartões sem data própria usam 04/12/2026. O build herda os links oficiais das fichas associadas, verifica IDs, enunciados e datas, e gera o baralho separado do índice de referências. O portal carrega o baralho ao entrar em Flashcards.
 
 A [matriz editorial](matriz-flashcards-clf-c02.tsv) lista os cartões que cobrem cada serviço, fundamento e comparação. Execute os comandos na raiz do repositório para atualizar a matriz e verificar a lógica de revisão.
 
@@ -115,30 +115,30 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **274 cartões** e **643 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 30 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros.
+O baralho tem **303 cartões** e **701 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 30 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros. O [inventário da Onda D1](evidence/flashcards-v3-d1/) detalha suas lacunas e decisões editoriais.
 
 | Domínio | Cartões |
 | --- | ---: |
-| Conceitos da nuvem | 42 |
+| Conceitos da nuvem | 71 |
 | Segurança e conformidade | 55 |
 | Tecnologia e serviços da nuvem | 135 |
 | Cobrança, preços e suporte | 42 |
 
 | Categoria | Cartões |
 | --- | ---: |
-| Computação | 29 |
+| Computação | 31 |
 | Armazenamento | 26 |
 | Bancos de dados | 13 |
 | Redes e entrega de conteúdo | 31 |
 | Segurança, identidade e conformidade | 35 |
 | Serverless | 4 |
 | Containers | 6 |
-| Gerenciamento e governança | 46 |
+| Gerenciamento e governança | 72 |
 | Gestão financeira e custos | 18 |
 | Integração de aplicações | 10 |
 | Analytics | 8 |
 | Machine Learning e IA | 11 |
-| Migração e transferência | 13 |
+| Migração e transferência | 14 |
 | Ferramentas do desenvolvedor | 5 |
 | Frontend web e mobile | 1 |
 | Internet das Coisas (IoT) | 1 |
