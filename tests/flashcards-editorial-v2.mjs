@@ -4,11 +4,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
 import waveD1 from "../frontend/data/aws-flashcards/wave-d1.js";
+import waveD2 from "../frontend/data/aws-flashcards/wave-d2.js";
 
 // Revisão editorial FC-7 (#118): respostas de cenário trazem serviço e critério decisivo.
 const deck = buildFlashcards();
-const waveIds = new Set(waveD1.map(([id]) => id));
-const baseline = deck.cards.filter(({ id }) => !waveIds.has(id));
+const waveD1Ids = new Set(waveD1.map(([id]) => id));
+const waveD2Ids = new Set(waveD2.map(([id]) => id));
+const beforeD2 = deck.cards.filter(({ id }) => !waveD2Ids.has(id));
+const baseline = beforeD2.filter(({ id }) => !waveD1Ids.has(id));
 const words = (text) => text.trim().split(/\s+/).length;
 const scenarios = deck.cards.filter(({ type }) => type === "cenario");
 
@@ -24,9 +27,9 @@ test("o catálogo preserva os 274 cartões da baseline, incluindo conteúdo, IDs
 
 test("a Onda D1 acrescenta IDs inéditos, tarefas do domínio 1 e fontes conferidas", () => {
   const byId = new Map(deck.cards.map((card) => [card.id, card]));
-  assert.equal(waveIds.size, waveD1.length);
+  assert.equal(waveD1Ids.size, waveD1.length);
   assert.equal(byId.size, deck.cards.length);
-  assert.equal(deck.cards.length, 274 + waveD1.length);
+  assert.equal(beforeD2.length, 274 + waveD1.length);
   const tasks = ["1.1", "1.2", "1.3", "1.4"];
   assert.deepEqual(tasks.map((task) => baseline.filter((card) => card.task === task).length), [7, 6, 15, 14]);
   assert.deepEqual(tasks.map((task) => waveD1.filter(([, cardTask]) => cardTask === task).length), [3, 18, 4, 4]);
@@ -41,6 +44,29 @@ test("a Onda D1 acrescenta IDs inéditos, tarefas do domínio 1 e fontes conferi
     assert.deepEqual(card.refs, refs, id);
     assert.ok(refs.every((ref) => deck.references[ref]), id);
     assert.equal(card.sources[0].url, url, id);
+  }
+});
+
+test("a Onda D2 preserva os 303 cartões com D1 e acrescenta 36 cartões apenas às tarefas 2.1–2.4", () => {
+  assert.equal(beforeD2.length, 303);
+  // JSON dos 303 cartões compilados da main 10d72cfe, após a integração da D1.
+  assert.equal(createHash("sha256").update(JSON.stringify(beforeD2)).digest("hex"),
+    "fe64cd6d8eee48590049e399a61b2e0d8d421b535f1c95927a9d4e0887cb25aa");
+  assert.equal(waveD2Ids.size, 36);
+  const added = deck.cards.slice(beforeD2.length);
+  assert.deepEqual(added.map(({ id }) => id), waveD2.map(([id]) => id));
+  const tasks = ["2.1", "2.2", "2.3", "2.4"];
+  assert.deepEqual(tasks.map((task) => added.filter((card) => card.task === task).length), [10, 8, 12, 6]);
+  assert.deepEqual(tasks.map((task) => deck.cards.filter((card) => card.task === task).length), [19, 22, 24, 26]);
+  for (const [index, card] of added.entries()) {
+    const [id, task, type, question, answer, explanation, refs, url] = waveD2[index];
+    assert.match(id, /^d2-/u, id);
+    assert.deepEqual([card.id, card.task, card.type, card.question, card.answer, card.explanation, card.refs, card.sources[0].url],
+      [id, task, type, question, answer, explanation, refs, url], id);
+    assert.equal(card.domain, "2", id);
+    assert.equal(card.version, 1, id);
+    assert.equal(card.reviewedAt, "2026-12-27", id);
+    assert.ok(refs.every((ref) => deck.references[ref]), id);
   }
 });
 
@@ -232,7 +258,7 @@ test("cenários dos domínios 1 e 2 contrastam o serviço com um erro comum", ()
 test("a cobertura por domínio documentada coincide com o baralho", () => {
   const doc = readFileSync(new URL("../docs/flashcards-clf-c02.md", import.meta.url), "utf8");
   const counts = Object.fromEntries(["1", "2", "3", "4"].map((domain) => [domain, deck.cards.filter((card) => card.domain === domain).length]));
-  assert.deepEqual(counts, { 1: 71, 2: 55, 3: 135, 4: 42 });
+  assert.deepEqual(counts, { 1: 71, 2: 91, 3: 135, 4: 42 });
   assert.match(doc, new RegExp(`\\*\\*${deck.cards.length} cartões\\*\\*`, "u"));
   for (const [name, domain] of [["Conceitos da nuvem", "1"], ["Segurança e conformidade", "2"], ["Tecnologia e serviços da nuvem", "3"], ["Cobrança, preços e suporte", "4"]])
     assert.match(doc, new RegExp(`\\| ${name} \\| ${counts[domain]} \\|`, "u"));

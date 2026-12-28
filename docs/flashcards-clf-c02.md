@@ -115,25 +115,25 @@ node --test tests/aws-flashcards.mjs
 
 ## Cobertura editorial
 
-O baralho tem **303 cartões** e **701 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 30 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros. O [inventário da Onda D1](evidence/flashcards-v3-d1/) detalha suas lacunas e decisões editoriais.
+O baralho tem **339 cartões** e **796 associações**. A matriz cobre 111 fichas de serviços e recursos, 34 fundamentos e 30 comparações. Cada cartão tem um domínio e uma categoria de referência para os filtros. Os inventários das ondas detalham as lacunas e as decisões editoriais. [Onda D1](evidence/flashcards-v3-d1/) · [Onda D2](evidence/flashcards-v3-d2/)
 
 | Domínio | Cartões |
 | --- | ---: |
 | Conceitos da nuvem | 71 |
-| Segurança e conformidade | 55 |
+| Segurança e conformidade | 91 |
 | Tecnologia e serviços da nuvem | 135 |
 | Cobrança, preços e suporte | 42 |
 
 | Categoria | Cartões |
 | --- | ---: |
-| Computação | 31 |
-| Armazenamento | 26 |
+| Computação | 41 |
+| Armazenamento | 27 |
 | Bancos de dados | 13 |
 | Redes e entrega de conteúdo | 31 |
-| Segurança, identidade e conformidade | 35 |
+| Segurança, identidade e conformidade | 55 |
 | Serverless | 4 |
 | Containers | 6 |
-| Gerenciamento e governança | 72 |
+| Gerenciamento e governança | 77 |
 | Gestão financeira e custos | 18 |
 | Integração de aplicações | 10 |
 | Analytics | 8 |
