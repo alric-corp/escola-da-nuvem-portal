@@ -208,9 +208,9 @@ export default [
     "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html", 1, reviewedAt],
 
   ["d2-escopo-programa-conformidade", "2.2", "cenario",
-    "Uma empresa considera trocar um serviço de armazenamento. O auditor quer saber se o novo serviço está no escopo do programa de conformidade exigido. Onde conferir?",
+    "O auditor já tem o relatório SOC da AWS. Em que material público ele pode conferir se outro serviço de armazenamento está coberto pelo programa exigido?",
     "Na lista oficial da AWS, no escopo do programa exigido.",
-    "O escopo é publicado por programa e pode excluir recursos ou funcionalidades. Um serviço listado ajuda na avaliação, mas a empresa ainda precisa comprovar os controles que aplica à própria carga.",
+    "A lista pública informa os serviços no escopo de cada programa e pode trazer ressalvas sobre recursos ou funcionalidades. O AWS Artifact disponibiliza relatórios de auditoria. A empresa ainda precisa comprovar os controles da própria carga.",
     ["f:governanca-e-conformidade", "s:artifact"],
     "https://aws.amazon.com/compliance/services-in-scope/", 1, reviewedAt],
 
@@ -222,9 +222,9 @@ export default [
     "https://docs.aws.amazon.com/inspector/latest/user/scanning-machine-images.html", 1, reviewedAt],
 
   ["d2-security-hub-cspm-controle", "2.4", "comparacao",
-    "Dentro da família AWS Security Hub, a equipe quer gerar achados quando a configuração de um recurso fica fora dos controles de um padrão. Qual capacidade gera esses achados para a triagem?",
+    "Uma equipe usa o AWS Security Hub para priorizar alertas. Qual capacidade dessa família avalia as configurações dos recursos contra os controles de um padrão?",
     "AWS Security Hub CSPM: avalia os recursos contra controles definidos.",
-    "O AWS Security Hub reúne achados para priorizar e coordenar a resposta. O Security Hub CSPM gera achados da avaliação de configurações contra controles e pode enviá-los ao painel.",
+    "O AWS Security Hub reúne achados para priorizar a resposta. O Security Hub CSPM verifica os recursos e registra ou atualiza achados. Conforme o controle, a verificação é periódica ou ocorre após uma mudança.",
     ["s:security-hub", "f:protecao-e-deteccao", "c:guardduty-inspector-macie-security-hub"],
     "https://docs.aws.amazon.com/securityhub/latest/userguide/what-are-securityhub-services.html", 1, reviewedAt],
 

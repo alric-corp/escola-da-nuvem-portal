@@ -119,7 +119,7 @@ export const deployOperate = {
     ["Operação", "As quatro últimas posições perguntam como a equipe age. Considere quem executa a ação, com que frequência e em que forma ela é escrita."],
   ],
   layout: {
-    kind: "diagram", choiceLabel: "Escolher peça", reuseNote: "Uma peça pode ser usada em mais de uma posição.", title: "Monte o plano da transportadora",
+    kind: "diagram", pieceUse: "reusable", choiceLabel: "Escolher peça", reuseNote: "Uma peça pode ser usada em mais de uma posição.", title: "Monte o plano da transportadora",
     diagramLabel: "Onde cada sistema roda e como a equipe opera a AWS", paletteTitle: "Modelos de implantação e meios de operação",
     paletteOrder: ["cloudformation", "hibrido", "cli", "on-premises", "api", "console", "nuvem", "sdk"],
     steps: [

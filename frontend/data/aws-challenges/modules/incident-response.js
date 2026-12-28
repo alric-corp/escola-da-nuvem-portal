@@ -219,7 +219,7 @@ export const incidentResponse = {
   ],
   scenarioRequirements: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"],
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "single",
     choiceLabel: "Escolher defesa",
     title: "Monte a linha do tempo defensiva da semana de matrículas",
     diagramLabel: "Sequência de nove situações defensivas na Plataforma EducaMais",

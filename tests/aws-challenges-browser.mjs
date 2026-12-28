@@ -746,12 +746,13 @@ for (const scheme of ["light", "dark"]) {
       await openChallenge(page, prefix, definition);
       const empty = await page.locator(".aws-challenge-empty-label").first().textContent();
       assert.equal(empty, definition.layout.choiceLabel ?? (definition.layout.kind === "cards" ? "Escolher classe" : "Escolher serviço"), definition.id);
-      if (!definition.scenarioRequirements) {
-        const note = definition.layout.reuseNote ?? "Uma classe pode ser usada em mais de um conjunto.";
-        assert.equal(await page.locator(".aws-challenge-scenario").getByText(note, { exact: true }).count(), 1, definition.id);
+      if (definition.layout.reuseNote && !definition.scenarioRequirements) {
+        assert.equal(await page.locator(".aws-challenge-scenario").getByText(definition.layout.reuseNote, { exact: true }).count(), 1, definition.id);
       }
       assert.deepEqual(await unbrokenWords(page), [], `${definition.id}: enunciado`);
       await page.getByText("Responder por lista", { exact: true }).click();
+      const rule = await page.locator("#aws-challenge-palette-rule").textContent();
+      assert.equal(await page.locator(".aws-challenge-list .aws-challenge-palette-rule").textContent(), rule, definition.id);
       assert.deepEqual(await unbrokenWords(page), [], `${definition.id}: lista aberta`);
       await setWithList(page, firstSolutions(definition));
       await validate(page).click();

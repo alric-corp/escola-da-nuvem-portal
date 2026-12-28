@@ -178,7 +178,7 @@ export const wellArchitected = {
   ],
   assumptionNote: "Um pilar pode receber mais de uma recomendação.",
   layout: {
-    kind: "cards", choiceLabel: "Escolher pilar", reuseNote: "Um pilar pode receber mais de uma recomendação.",
+    kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher pilar", reuseNote: "Um pilar pode receber mais de uma recomendação.",
     title: "Associe cada recomendação a um pilar", paletteTitle: "Pilares do AWS Well-Architected",
     paletteOrder: options.map(({ id }) => id),
   },

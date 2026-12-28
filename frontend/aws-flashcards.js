@@ -3,13 +3,20 @@ export const flashcardTypes = {
   cenario: "Cenário", responsabilidade: "Responsabilidade", analogia: "Analogia", limitacao: "Limitação",
 };
 export const recallLabels = { missed: "Não lembrei", hard: "Lembrei com esforço", recalled: "Lembrei" };
-export const sessionSizes = [10, 20, 30];
+export const sessionSizes = [10, 20, 30, 50];
 export const defaultSessionSize = 20;
+export const flashcardPaces = {
+  light: { name: "Leve", newLimit: 5 },
+  regular: { name: "Regular", newLimit: 10 },
+  intensive: { name: "Intensivo", newLimit: 30 },
+  free: { name: "Livre", newLimit: null },
+};
+export const defaultFlashcardPace = "regular";
 export const flashSessionSchema = 2;
 export const flashReentryLimit = 2;
 const flashReentrySpacing = 3;
 export const flashcardModes = {
-  daily: ["Revisão diária", "Revise cartões já disponíveis e introduza até cinco novos."],
+  daily: ["Revisão diária", "Revise cartões disponíveis e aprenda cartões novos no ritmo escolhido."],
   category: ["Estudar por categoria", "Escolha uma categoria da Biblioteca."],
   domain: ["Estudar por domínio", "Escolha um dos quatro domínios do CLF-C02."],
   mistakes: ["Revisar minhas dificuldades", "Pratique conteúdos relacionados aos erros em tentativas concluídas."],
@@ -23,7 +30,6 @@ export const reviewSchedule = Object.freeze({
   stages: Object.freeze([1, 3, 7, 14, 30, 60, 90]),
   relearn: 10 * minute,
   firstHard: day / 2,
-  newPerSession: 5,
   interleaveWindow: 5,
 });
 
@@ -255,14 +261,15 @@ export function flashSessionSummary(session) {
     ratings, remaining, exhausted, reviewedKeys, practicedKeys, otherTab: session.outcomes.includes(null) };
 }
 
-export function selectFlashcards(pool, mode, progress, now, limit, misses = new Map()) {
+export function selectFlashcards(pool, mode, progress, now, limit, misses = new Map(), pace = defaultFlashcardPace) {
   if (!sessionSizes.includes(limit)) return [];
   if (mode === "daily") {
     const overdue = pool.filter((card) => progress.has(card.id) && progress.get(card.id).dueAt <= now)
       .sort((a, b) => progress.get(a.id).dueAt - progress.get(b.id).dueAt || stableCompare(a.id, b.id));
     const due = interleave(overdue, limit);
     const fresh = pool.filter((card) => !progress.has(card.id));
-    return [...due, ...interleave(fresh, Math.min(reviewSchedule.newPerSession, limit - due.length))];
+    const newLimit = flashcardPaces[pace]?.newLimit ?? flashcardPaces[defaultFlashcardPace].newLimit;
+    return [...due, ...interleave(fresh, Math.min(newLimit, limit - due.length))];
   }
   if (mode === "mistakes") {
     const ranked = [...pool].sort((a, b) => misses.get(b.id) - misses.get(a.id) || stableCompare(a.id, b.id));

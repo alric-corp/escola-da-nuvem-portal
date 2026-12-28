@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  classifyFlashPresentation, day, defaultSessionSize, flashCardKey, flashSessionPlan, flashReentryLimit,
+  classifyFlashPresentation, day, defaultFlashcardPace, defaultSessionSize, flashCardKey, flashcardPaces,
+  flashSessionPlan, flashReentryLimit,
   minute, nextFlashReview, recordFlashcardOutcome, reviewSchedule, selectFlashcards, sessionSizes,
 } from "../frontend/aws-flashcards.js";
 
@@ -23,14 +24,15 @@ const split = (queue, progress) => {
   return { due: due.length, fresh: queue.length - due.length };
 };
 
-test("tamanhos de sessão e padrão preservados", () => {
-  assert.deepEqual(sessionSizes, [10, 20, 30]);
+test("quatro tamanhos de sessão, com 20 e ritmo regular como padrões", () => {
+  assert.deepEqual(sessionSizes, [10, 20, 30, 50]);
   assert.equal(defaultSessionSize, 20);
-  assert.equal(reviewSchedule.newPerSession, 5);
+  assert.equal(defaultFlashcardPace, "regular");
+  assert.deepEqual(Object.values(flashcardPaces).map(({ newLimit }) => newLimit), [5, 10, 30, null]);
 });
 
 test("tamanho inválido resulta em fila vazia", () => {
-  for (const size of [0, 5, 15, 25, 40, NaN, undefined, "20"])
+  for (const size of [0, 5, 15, 25, 40, 51, NaN, undefined, "20"])
     assert.deepEqual(selectFlashcards(cards(30), "daily", new Map(), now, size), []);
 });
 
@@ -40,21 +42,59 @@ test("não promete 20 quando só 5 estão disponíveis", () => {
   assert.equal(selectFlashcards([], "daily", new Map(), now, 20).length, 0);
 });
 
-test("novos por sessão limitados a cinco, mesmo com muitos novos", () => {
-  const queue = selectFlashcards(cards(100), "daily", new Map(), now, 30);
-  assert.equal(queue.length, reviewSchedule.newPerSession);
+test("sem vencidos, o ritmo limita os novos de cada sessão, inclusive no mesmo dia", () => {
+  const pool = cards(100);
+  const progress = new Map();
+  const light = selectFlashcards(pool, "daily", progress, now, 30, undefined, "light");
+  assert.equal(light.length, 5);
+  const first = selectFlashcards(pool, "daily", progress, now, 50);
+  assert.equal(first.length, 10);
+  for (const card of first) progress.set(card.id, nextFlashReview(null, "recalled", now));
+  const second = selectFlashcards(pool, "daily", progress, now, 50);
+  assert.equal(second.length, 10);
+  assert.ok(second.every(({ id }) => !progress.has(id)));
+  assert.equal(selectFlashcards(pool, "daily", progress, now, 50, undefined, "intensive").length, 30);
+  assert.deepEqual(selectFlashcards(pool, "daily", progress, now, 50, undefined, "invalid"), second);
 });
 
 test("novos versus vencidos separados corretamente para cada tamanho", () => {
   const pool = cards(60);
   const progress = progressOf(pool.slice(0, 12).map((c, i) => [c.id, record(now - (i + 1) * minute)]));
-  const expected = { 10: { due: 10, fresh: 0 }, 20: { due: 12, fresh: 5 }, 30: { due: 12, fresh: 5 } };
+  const expected = { 10: { due: 10, fresh: 0 }, 20: { due: 12, fresh: 8 }, 30: { due: 12, fresh: 10 }, 50: { due: 12, fresh: 10 } };
   for (const size of sessionSizes) {
     const queue = selectFlashcards(pool, "daily", progress, now, size);
     assert.deepEqual(split(queue, progress), expected[size], `tamanho ${size}`);
     assert.ok(queue.length <= size);
     assert.equal(new Set(queue.map((c) => c.id)).size, queue.length, "sem duplicatas");
   }
+});
+
+test("#350: 274 cartões com um atrasado, por ritmo e tamanho", () => {
+  const pool = cards(274);
+  const progress = new Map([[pool[0].id, record(now - day)]]);
+  const expected = { light: [6, 6, 6, 6], regular: [10, 11, 11, 11], intensive: [10, 20, 30, 31], free: [10, 20, 30, 50] };
+  for (const [pace, sizes] of Object.entries(expected)) {
+    for (const [index, size] of sessionSizes.entries()) {
+      const mode = pace === "free" ? "free" : "daily";
+      const queue = selectFlashcards(pool, mode, progress, now, size, undefined, pace);
+      assert.equal(queue.length, sizes[index], `${pace} / ${size}`);
+      assert.equal(new Set(queue).size, queue.length);
+      if (mode === "daily") {
+        assert.equal(queue[0], pool[0]);
+        assert.deepEqual(split(queue, progress), { due: 1, fresh: sizes[index] - 1 });
+      }
+    }
+  }
+});
+
+test("#350: sem novos, só vencidos entram; vencidos preenchem a sessão antes dos novos", () => {
+  const pool = cards(60);
+  const progress = new Map(pool.map((card, index) => [card.id, record(index < 2 ? now - day : now + day)]));
+  assert.deepEqual(selectFlashcards(pool, "daily", progress, now, 50, undefined, "intensive"), pool.slice(0, 2));
+  for (const card of pool.slice(2, 55)) progress.set(card.id, record(now - day));
+  for (const card of pool.slice(55)) progress.delete(card.id);
+  const queue = selectFlashcards(pool, "daily", progress, now, 50, undefined, "intensive");
+  assert.deepEqual(split(queue, progress), { due: 50, fresh: 0 });
 });
 
 test("novos preenchem só o espaço restante do tamanho", () => {
@@ -126,7 +166,7 @@ test("reaprendizagem (reentrada) não infla a contagem de novos nem a fila inici
   assert.equal(before.remaining, queue.length);
   // O errado volta uma vez à fila: restantes = não vistos + 1 pendente; o tamanho original da fila não muda.
   assert.equal(afterMiss.remaining, queue.length - 1 + 1);
-  assert.equal(queue.length, reviewSchedule.newPerSession);
+  assert.equal(queue.length, 10);
   assert.equal(new Set(queue).size, queue.length);
 });
 
@@ -177,14 +217,13 @@ test("prática: modo livre inclui cartões não vencidos, mas a classificação 
   // A fila diária equivalente não contém prática alguma.
   const daily = selectFlashcards(pool, "daily", progress, now, 20);
   assert.ok(daily.every((c) => classifyFlashPresentation({ record: progress.get(c.id), now }) === "review"));
-  assert.equal(daily.length, 5, "só os 6 novos, limitados a 5");
+  assert.equal(daily.length, 6, "os 6 novos cabem no ritmo regular");
 });
 
-test("modos de prática respeitam o tamanho e não excedem a meta de novos", () => {
-  const pool = cards(40);
+test("modo livre usa o tamanho escolhido como único teto do conjunto elegível", () => {
+  const pool = cards(70);
   for (const size of sessionSizes) assert.equal(selectFlashcards(pool, "free", new Map(), now, size).length, size);
-  const daily = selectFlashcards(pool, "daily", new Map(), now, 30);
-  assert.equal(daily.length, reviewSchedule.newPerSession);
+  assert.equal(selectFlashcards(pool.slice(0, 40), "free", new Map(), now, 50).length, 40);
 });
 
 test("modo mistakes ordena por erros e respeita o limite", () => {
@@ -280,7 +319,7 @@ test("contrato #115: contagem prévia usa selectFlashcards (a mesma fila efetiva
   assert.doesNotMatch(homeSource, /stats\.due\s*\+\s*stats\.newCards/u, "contagem não pode ser soma de estatísticas brutas");
 });
 
-test("contrato #115: tamanho 10/20/30 recolhido em <details>", () => {
+test("contrato #115: tamanho 10/20/30/50 recolhido em <details>", () => {
   const sizeIndex = homeSource.indexOf('selectField("size"');
   assert.ok(sizeIndex > 0);
   const before = homeSource.slice(0, sizeIndex);

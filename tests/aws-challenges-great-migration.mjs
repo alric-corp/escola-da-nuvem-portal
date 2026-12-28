@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
 import {
-  availableChallengeOptions, challengeOptionName, challengeReuseNote, evaluateChallengeChoice, placeChallengeOption, validateChallenge,
+  availableChallengeOptions, challengeOptionName, evaluateChallengeChoice, placeChallengeOption, validateChallenge,
 } from "../frontend/aws-challenges.js";
 import { challengePath, createChallengeLookup } from "../frontend/aws-challenges-navigation.js";
 import { createChallengeProgress } from "../frontend/aws-challenges-storage.js";
@@ -50,7 +50,7 @@ test("CH-V3-02 · contrato, expansão oficial de nomes (DMS e SCT) e escopo vige
   assert.equal(definition.domainId, "conceitos-da-nuvem");
   assert.deepEqual(validateChallengeDefinition(definition, context), []);
   assert.deepEqual(validateChallengeRegistry([summary], new Map([[id, definition]]), context), []);
-  assert.equal(challengeReuseNote(definition), null, "paleta dinâmica de uso único");
+  assert.equal(definition.layout.pieceUse, "single", "paleta dinâmica de uso único");
 
   const dms = definition.options.find((o) => o.id === "dms");
   const sct = definition.options.find((o) => o.id === "sct");

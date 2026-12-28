@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFlashcards } from "../scripts/build-flashcards.mjs";
+import { matchingFlashcards } from "../frontend/aws-flashcards.js";
 import { challengeCatalog } from "../frontend/data/aws-challenges/catalog.js";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 import { resolveFlashcardFilter } from "../frontend/aws-flashcards-navigation.js";
@@ -214,8 +215,21 @@ test("C2: WAF liga só a prática ao filtro de WAF; leitura e comparação de re
   const topic = topicOf(plan, "sg-nacl-waf");
   assert.equal(stepOfKind(topic, "compare").ref, "c:security-groups-network-acls");
   assert.equal(stepOfKind(topic, "read").ref, "f:seguranca-de-redes"); // fundamento de Security Group e Network ACL fica no estudo
-  assert.equal(stepOfKind(topic, "flashcards").ref, "s:waf");
-  assert.equal(deck.references["s:waf"].count, 4);
+  const flashcards = stepOfKind(topic, "flashcards");
+  assert.equal(flashcards.ref, "s:waf");
+  const { path } = resolveStep(flashcards);
+  assert.equal(path, "clf-c02/flashcards/relacionados/s:waf");
+  const filter = resolveFlashcardFilter(path.split("/").slice(2));
+  assert.deepEqual(filter, { mode: "related", refs: ["s:waf"] });
+  assert.deepEqual(matchingFlashcards(deck.cards, filter).map(({ id }) => id), [
+    "svc-waf-regras-da-aplicacao",
+    "concept-protection-central-web-acls",
+    "concept-compare-ddos-vs-http-rules",
+    "recall-waf-padrao-http",
+    "d2-shield-resposta-especializada",
+    "d2-firewall-manager-revisar-politica",
+  ]);
+  assert.equal(deck.references["s:waf"].count, 6);
   assert.match(topic.reason, /HTTP/);
   assert.equal(topic.steps.filter(({ kind, ref }) => kind === "flashcards" && ref === "c:security-groups-network-acls").length, 0);
 });

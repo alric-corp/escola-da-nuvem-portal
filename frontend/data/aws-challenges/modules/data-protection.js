@@ -224,7 +224,7 @@ export const dataProtection = {
   ],
   assumptionNote: "Leia o requisito de cada posição: ele diz por onde o dado passa, quem cifra e quem controla a chave.",
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     title: "Proteja o percurso do dado",
     diagramLabel: "Percurso do dado na loja e controles fora dele",
     paletteTitle: "Proteções e serviços",

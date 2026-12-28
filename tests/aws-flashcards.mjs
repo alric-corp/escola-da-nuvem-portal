@@ -154,7 +154,7 @@ test("a fila diária serve o vencido, limita cartões novos e alterna quando há
   const progress = new Map(many.slice(0, 5).map(({ id }, i) => [id, { dueAt: when - 5 + i }]));
   progress.set(many[5].id, { dueAt: when + minute });
   const daily = selectFlashcards(many, "daily", progress, when, 20);
-  assert.equal(daily.length, 10);
+  assert.equal(daily.length, 15);
   assert.equal(daily[0], many[0]);
   assert.equal(daily[1], many[2]);
   assert.deepEqual(new Set(daily.slice(0, 5)), new Set(many.slice(0, 5)));
@@ -246,6 +246,27 @@ test("sessões são recuperadas na aba, validadas e rejeitam cartões de versõe
   assert.equal(createFlashStorage(options).loadSession(known), null);
 });
 
+test("#350: sessão de 50 cartões retoma a fila e aceita a sessão legada de 30", () => {
+  const options = browserStore();
+  const active = createFlashStorage(options);
+  const keys = Array.from({ length: 51 }, (_, i) => `cartao-${i + 1}.v1`);
+  const known = new Map(keys.map((key) => [key, {}]));
+  const outcomes = Array(30).fill("recalled");
+  const session = { schema: flashSessionSchema, id: "sessao-intensiva", queue: keys.slice(0, 50), outcomes,
+    practice: [keys[30]], focus: false, finished: false, reentries: [] };
+  active.saveSession(session);
+  const restored = createFlashStorage(options).loadSession(known);
+  assert.deepEqual(restored, session);
+  assert.deepEqual(flashSessionPlan(restored).next, { key: keys[30], attempt: 0 });
+  assert.equal(flashSessionPlan(restored).remaining, 20);
+  assert.equal(restoreFlashSession(JSON.stringify({ ...session, queue: keys }), known), null);
+
+  const legacy = { schema: 1, id: "sessao-legada", queue: keys.slice(0, 30), outcomes: outcomes.slice(0, 5),
+    focus: true, finished: false };
+  active.saveSession(legacy);
+  assert.deepEqual(createFlashStorage(options).loadSession(known), { ...legacy, schema: flashSessionSchema, reentries: [] });
+});
+
 function replaySession(ratings, count) {
   const queue = Array.from({ length: count }, (_, i) => `cartao-${i + 1}.v1`);
   const session = { schema: flashSessionSchema, id: "reaprender", queue, outcomes: [], practice: [],
@@ -318,6 +339,7 @@ test("storage corrompido ou indisponível mantém a sessão de estudo utilizáve
   options.local.setItem(key, "{corrompido");
   const broken = createFlashStorage(options);
   assert.equal(broken.review(fixtureCard), null);
+  assert.equal(broken.hasLocalProgress([fixtureCard]), true, "chave lida, mesmo sem um registro válido");
   const result = await broken.rate(fixtureCard, null, "missed", "reparo", () => when);
   assert.equal(result.status, "saved");
   assert.equal(restoreFlashReview(options.local.getItem(key), 2), null);
@@ -329,10 +351,14 @@ test("storage corrompido ou indisponível mantém a sessão de estudo utilizáve
   assert.equal(temporary.review(fixtureCard), null);
   assert.equal(temporary.loadSession(new Map()), null);
   assert.deepEqual(temporary.warning(), { progress: true, session: true });
+  assert.equal(temporary.hasLocalProgress([fixtureCard]), false, "falha de leitura não equivale a ausência de avaliação");
   assert.equal((await temporary.rate(fixtureCard, null, "recalled", "temporaria", () => when)).status, "saved");
   assert.equal(temporary.review(fixtureCard).count, 1);
+  const demo = createFlashStorage({ ...options, memoryOnly: true });
+  assert.equal(demo.hasLocalProgress([fixtureCard]), true, "progresso deliberadamente iniciado em memória");
   const noLocks = createFlashStorage({ ...options, locks: null });
   assert.equal(noLocks.warning().progress, true);
+  assert.equal(noLocks.hasLocalProgress([fixtureCard]), false);
   await noLocks.rate(fixtureCard, null, "hard", "sem-lock", () => when);
   assert.equal(noLocks.review(fixtureCard).rating, "hard");
   assert.equal(broken.review(fixtureCard).rating, "missed");

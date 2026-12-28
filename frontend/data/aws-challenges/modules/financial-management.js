@@ -103,7 +103,7 @@ export const financialManagement = {
     ["Tags e contas", "Tags de alocação precisam ser aplicadas aos recursos e ativadas no console de cobrança. Cobrança consolidada une contas e não distribui custos por equipe."],
     ["Mais de uma solução", "Quando mais de uma ferramenta atende ao requisito, o resultado aceita todas. Nenhuma ferramenta garante economia."],
   ],
-  layout: { kind: "cards", choiceLabel: "Escolher ferramenta", reuseNote: "Uma ferramenta pode ser usada em mais de uma solicitação.", title: "Atribua uma ferramenta a cada solicitação", paletteTitle: "Ferramentas e recursos de custos",
+  layout: { kind: "cards", pieceUse: "reusable", choiceLabel: "Escolher ferramenta", reuseNote: "Uma ferramenta pode ser usada em mais de uma solicitação.", title: "Atribua uma ferramenta a cada solicitação", paletteTitle: "Ferramentas e recursos de custos",
     paletteOrder: ["budgets", "organizations", "pricing-calculator", "cost-allocation-tags", "data-exports", "cost-explorer"] },
   options,
   slots: [

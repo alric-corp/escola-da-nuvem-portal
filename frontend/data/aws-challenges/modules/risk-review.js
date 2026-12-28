@@ -130,7 +130,7 @@ export const riskReview = {
   ],
   scenarioRequirements: ["R1", "R2", "R3"],
   layout: {
-    kind: "diagram",
+    kind: "diagram", pieceUse: "reusable",
     title: "Revise os oito elementos da conta",
     diagramLabel: "Conta da Livraria Ipê: caminho das compras, dados, acesso, operação e custos",
     paletteTitle: "Riscos e «Adequado»",
