@@ -166,7 +166,7 @@ export function restoreReturnPoint({ source, open, views }) {
 
 /**
  * Sem origem para onde voltar, a leitura fica no lugar, e o foco do título escondido passa ao primeiro item à vista.
- * Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado. Só o título cede o foco.
+ * A página nunca rola por isso. Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado. Só o título cede o foco.
  */
 export function keepFocusInView(loading) {
   if (atGuideSection() || guideReturns()) return;
@@ -174,9 +174,16 @@ export function keepFocusInView(loading) {
     const title = document.activeElement?.closest("main h1");
     if (loading() || !title || inView(title)) return;
     const target = [...document.querySelectorAll("main :is(h2, h3, a[href], button)")].find(inView);
-    if (!target) return title.scrollIntoView({ block: "nearest", behavior: "instant" });
-    if (target.matches("h2, h3")) target.setAttribute("tabindex", "-1");
-    hold(target, target.getBoundingClientRect().top);
+    // Um diagrama, um texto longo ou um cartão podem não caber na tela: o foco vai ao bloco do meio ou, num vão, ao
+    // primeiro texto que aparece em parte. A página não rola.
+    const block = target ?? document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("main :is(figure, section, article)") ??
+      [...document.querySelectorAll("main :is(h2, h3, a[href], button, p, li)")].find((node) => {
+        const { top, bottom } = node.getBoundingClientRect();
+        return node.checkVisibility() && bottom > 0 && top < innerHeight;
+      });
+    if (block && block.tabIndex < 0) block.setAttribute("tabindex", "-1");
+    if (target) hold(target, target.getBoundingClientRect().top);
+    else block?.focus({ preventScroll: true });
   };
   afterBrowserRestore(settle, settle);
 }

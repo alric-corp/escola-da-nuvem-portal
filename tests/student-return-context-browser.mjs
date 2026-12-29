@@ -267,6 +267,38 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     assert.ok(now.visible, JSON.stringify(now));
   });
 
+  // Um diagrama pode tomar a tela do celular; com texto a 200%, o meio da tela pode cair num vão entre cartões.
+  for (const [name, route, tops, only, screen] of [
+    ["ficha de um serviço", library("clf-c02/s3"), [700, 1100, 1500, 2100], "figure", {}],
+    ["ficha de um fundamento", library("clf-c02/fundamentos/vpc-e-rotas"), [700, 1058, 1411, 2100], "", {}],
+    ["níveis do simulado, texto a 200%", "?simulados=clf-c02", [620, 1240, 1860], "p, li", { width: 320, height: 800, text: 2 }]])
+    test(`sair pelo menu do celular e voltar mantém a leitura no lugar, com o foco à vista: ${name}`, async (t) => {
+      const page = await open(t, route, { width: 390, height: 844, touch: true, ...screen }), title = await heading(page);
+      let reached = 0;
+      for (const top of tops) {
+        await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), top);
+        const menu = page.locator("#library-menu-toggle");
+        if (await menu.isVisible()) {
+          await menu.tap();
+          await page.locator("#library-navigation").getByText("Flashcards", { exact: true }).first().tap();
+        } else await page.locator(".sidebar nav").getByText(/^Biblioteca/).first().tap();
+        await page.waitForFunction((text) => document.querySelector("main h1")?.innerText !== text, title);
+        await page.goBack();
+        await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
+        await page.waitForTimeout(300);
+        const now = await page.evaluate((only) => {
+          const node = document.activeElement, box = node.getBoundingClientRect();
+          return { scroll: scrollY, focus: Boolean(node.closest("main")) && !node.matches("main") && box.bottom > 0 && box.top < innerHeight,
+            reached: Boolean(only) && node.matches(only) };
+        }, only);
+        assert.ok(Math.abs(now.scroll - top) <= 2, `a leitura saiu do lugar: ${top} → ${now.scroll}`);
+        assert.ok(now.focus, `foco fora da tela em ${top}`);
+        reached += Number(now.reached);
+      }
+      // O texto a 200% só vale no Chromium; nos outros, a página tem outra altura.
+      if (only && (!screen.text || engine === "chromium")) assert.ok(reached, `uma das posições leva o foco a ${only}`);
+    });
+
   // Com fragmento no endereço, o navegador ainda rola a página depois do portal: vale a leitura ao fim da rolagem.
   for (const [name, fragment, width] of [["«Pular para o conteúdo»", "#main-content", 1440], ["«Pular para o conteúdo», a 390px", "#main-content", 390],
     ["uma seção da ficha", "#aws-library-architecture", 1440]])
