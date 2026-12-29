@@ -136,10 +136,10 @@ test("#105 corretivo: a evolução observada fala só dos temas e conta os erros
   const improved = topic("f:melhora", 5, 2, { status: "improvement-observed", rank: null });
   const message = (values) => text(render({ status: "improvement-observed", topics: [improved], totals: totals(values) })
     .match(/<p class="study-journey-empty"[^>]*>([\s\S]*?)<\/p>/)[1]);
-  const themed = "Nenhum tema tem erro em aberto neste período. Nos temas de “Evolução observada”, as questões erradas foram acertadas depois, na mesma questão.";
+  const themed = "Nos temas de “Evolução observada”, você voltou às questões que errou e acertou cada uma delas depois.";
   assert.equal(message({ answered: 5, errors: 2, unmappedErrors: 0 }), themed);
-  assert.equal(message({ answered: 6, errors: 3, unmapped: 1, unmappedErrors: 1 }), `${themed} 1 erro em questão sem tema associado continua fora desta leitura.`);
-  assert.equal(message({ answered: 8, errors: 4, unmapped: 3, unmappedErrors: 2 }), `${themed} 2 erros em questões sem tema associado continuam fora desta leitura.`);
+  assert.equal(message({ answered: 6, errors: 3, unmapped: 1, unmappedErrors: 1 }), `${themed} 1 erro em questão sem tema associado ficou fora dessa análise.`);
+  assert.equal(message({ answered: 8, errors: 4, unmapped: 3, unmappedErrors: 2 }), `${themed} 2 erros em questões sem tema associado ficaram fora dessa análise.`);
   assert.doesNotMatch(message({ answered: 6, errors: 3, unmappedErrors: 1 }), /^As questões erradas neste período/);
 });
 

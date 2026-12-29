@@ -150,14 +150,15 @@ test("Jornada inicial funciona sem turma e carrega índices leves sob demanda", 
   assert.equal(await plan(page).getByRole("link", { name: "Ler conteúdo" }).getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[0]));
   assert.match(page.url(), /\?jornada=clf-c02/);
   assert.equal(await menu.getByRole("button", { name: "Minha jornada de estudos", exact: true }).getAttribute("aria-current"), "page");
-  assert.ok(await dashboard(page).getByText("0 de 111", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 34", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("0 de 30", { exact: true }).isVisible());
-  assert.ok(await dashboard(page).getByText("A revisar", { exact: true }).isVisible());
+  assert.equal(await dashboard(page).locator(".study-journey-inline-stats:visible, .study-journey-stats:visible").count(), 0);
+  assert.match(await plan(page).innerText(), /Comece por aqui · Leitura 1 de 8/);
+  assert.match(await plan(page).innerText(), /Estude na Biblioteca, pratique .* simule a prova no modo exame/);
   assert.equal(await dashboard(page).getByText("O que é computação em nuvem", { exact: true }).count(), 1);
   await dashboard(page).getByRole("heading", { name: "Resultados por domínio", exact: true }).waitFor();
   assert.equal(await dashboard(page).locator("#study-journey-evidence").getAttribute("open"), null);
-  const flashCounters = await dashboard(page).locator(".study-journey-flash-stats > div").evaluateAll((cells) =>
+  const agenda = page.getByRole("region", { name: "Revisões de Flashcards" });
+  await agenda.locator("summary").press("Enter");
+  const flashCounters = await agenda.locator(".study-journey-flash-stats > div:visible").evaluateAll((cells) =>
     cells.map((cell) => [cell.querySelector("dd").textContent, getComputedStyle(cell).backgroundColor]));
   assert.deepEqual(flashCounters, Array.from({ length: 3 }, () => ["0", "rgba(0, 0, 0, 0)"]));
   assert.ok(requested.some((url) => url.endsWith("schedule.json")));
@@ -281,7 +282,8 @@ test("Resultados separados, erros reais e Flashcards vencidos orientam a Jornada
   const example = fixtures(Date.now());
   const { page } = await open(t, { records: example.records });
   await page.goto(journey());
-  await plan(page).getByText("Por que esta ação: Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
+  await plan(page).getByText("Continue de onde parou", { exact: true }).waitFor();
+  await plan(page).getByText("Prática · questão 3 de 65 · Fácil.", { exact: true }).waitFor();
   await page.getByRole("region", { name: "Revisões de Flashcards" }).getByText("A agenda usa o horário local deste dispositivo.").waitFor();
   assert.equal(await plan(page).locator(".button.primary").count(), 1);
   // Espera o índice de temas: a contagem inclui o tema com erro, os cartões e a leitura do percurso.
@@ -857,7 +859,8 @@ test("#105: Temas que precisam de atenção mostra cinco temas, expande o restan
   await openEvidence(page);
   assert.equal(await page.getByLabel("Período", { exact: true }).inputValue(), "7");
   await page.getByLabel("Modo", { exact: true }).selectOption("exam");
-  await region.getByText("Filtros do histórico: Modo exame. Erros sobre respostas completas, pelo tema principal de cada questão.", { exact: true }).waitFor();
+  await region.getByText("Filtros do histórico: Modo exame.", { exact: true }).waitFor();
+  assert.doesNotMatch(await region.innerText(), /Erros sobre respostas completas/);
   await region.getByText(/^Nenhuma tentativa concluída neste período e nestes filtros/).waitFor();
   assert.equal(await region.getAttribute("data-study-attention"), "no-history");
   await page.getByLabel("Modo", { exact: true }).selectOption("all");
@@ -982,8 +985,8 @@ test("#105 corretivo: a evolução fala só dos temas e diz quantos erros sem te
   await page.goto(journey());
   const region = attentionRegion(page);
   await page.waitForFunction(() => document.querySelector("[data-study-attention]")?.dataset.studyAttention === "improvement-observed");
-  await region.getByText("Nenhum tema tem erro em aberto neste período. Nos temas de “Evolução observada”, as questões erradas foram " +
-    "acertadas depois, na mesma questão. 1 erro em questão sem tema associado continua fora desta leitura.", { exact: true }).waitFor();
+  await region.getByText("Nos temas de “Evolução observada”, você voltou às questões que errou e acertou cada uma delas depois. " +
+    "1 erro em questão sem tema associado ficou fora dessa análise.", { exact: true }).waitFor();
   assert.equal(await region.getByText(/^As questões erradas neste período foram acertadas depois/).count(), 0);
   await region.getByText(/1 resposta completa sem tema associado\./).waitFor();
   await region.getByText("Evolução observada (1 tema)", { exact: true }).waitFor();
