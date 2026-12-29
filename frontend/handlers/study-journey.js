@@ -481,6 +481,12 @@ export function content(returnOrigin) {
     pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
     practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
   }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  // Na aba aberta, reavalie a oferta no próximo ciclo após o prazo calculado pelo motor.
+  if (attemptHistoryReady && !current.examActive) {
+    for (const { eligibleAt } of studyConfirmation.topics) {
+      if (eligibleAt > now) current.refreshAt = Math.min(current.refreshAt, eligibleAt);
+    }
+  }
   if (model.filters.days && !current.examActive) {
     if (!domainTrends.error) void load(domainTrends);
     model.domainTrends = domainTrends.module?.buildStudyDomainTrends({

@@ -60,9 +60,13 @@ function seed({ errorAgo = 30, studiedAgo = 28, activeExam = false, now = Date.n
   };
 }
 
-async function open(t, { records, width = 1440, height = 1000, zoom = 1 } = {}) {
+async function open(t, { records, width = 1440, height = 1000, zoom = 1, now } = {}) {
   const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height } });
   const page = await context.newPage();
+  if (now !== undefined) {
+    await page.clock.install({ time: now - 60_000 });
+    await page.clock.pauseAt(now);
+  }
   const errors = [], outside = [], writes = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.after(async () => {
@@ -172,6 +176,26 @@ test("O4: dentro do intervalo, a Jornada mostra quando a confirmação fica disp
   assert.doesNotMatch(await line.innerText(), /Compreensão confirmada/);
   assert.equal(await plan(page).locator("[data-practice-plan]").count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "sem rolagem horizontal a 320 px e 200%");
+});
+
+test("#356: a aba aberta oferece a confirmação no primeiro ciclo de atualização após 24 h, sem confirmar só pela leitura", async (t) => {
+  // Alinhe o segundo ciclo de 15 s da Jornada ao instante em que termina a espera.
+  const eligibleAt = Date.UTC(2026, 11, 29, 15, 30);
+  const page = await open(t, { now: eligibleAt - 30_000, records: seed({ now: eligibleAt, studiedAgo: 24 }) });
+  const interval = plan(page).locator('[data-study-confirmation-state="intervalo"]');
+  const toggle = plan(page).locator("#study-journey-pending-toggle");
+  await interval.waitFor();
+  await toggle.focus();
+  await page.clock.runFor(29_999);
+  assert.equal(await interval.count(), 1);
+  assert.equal(await plan(page).locator("[data-practice-plan]").count(), 0);
+  await page.clock.runFor(1);
+  assert.equal(await interval.count(), 0, "a espera termina na própria aba, sem recarregar");
+  assert.match(await toggle.innerText(), /Confirmação disponível/);
+  assert.ok(await toggle.evaluate((node) => node === document.activeElement));
+  await page.clock.runFor(1);
+  assert.equal(await plan(page).locator("[data-practice-plan]").count(), 1);
+  assert.equal(await plan(page).locator('[data-study-confirmation-state="confirmado"]').count(), 0);
 });
 
 test("O4: erro sem estudo orienta o estudo; exame ativo suprime a confirmação", async (t) => {
