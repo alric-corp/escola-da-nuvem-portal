@@ -37,7 +37,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 await mkdir(out, { recursive: true });
 
-async function open({ width = 1440, height = 900, text = 1, scheme = "light" } = {}) {
+async function open({ width = 1440, height = 900, text = 1, scheme = "light", role = "student" } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, locale: "pt-BR", reducedMotion: "reduce" });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
@@ -53,7 +53,7 @@ async function open({ width = 1440, height = 900, text = 1, scheme = "light" } =
     if (url.origin !== origin) return route.abort();
     if (url.pathname === `${release}config.json`) return route.fulfill({ json: { apiUrl: `${origin}/api` } });
     if (!url.pathname.startsWith("/api/")) return route.continue();
-    if (url.pathname === "/api/me") return route.fulfill({ json: { userId: "medicao", email: "estudante@example.test", roles: ["student"] } });
+    if (url.pathname === "/api/me") return route.fulfill({ json: { userId: "medicao", email: "estudante@example.test", roles: [role] } });
     if (url.pathname === "/api/cohorts") return route.fulfill({ json: { cohorts: [] } });
     return route.fulfill({ status: 404, json: {} });
   });
@@ -77,6 +77,10 @@ for (const profile of [
   { name: "320-claro-200", width: 320, height: 700, text: 2 },
   { name: "320-escuro-200", width: 320, height: 700, text: 2, scheme: "dark" },
   { name: "1440-claro-200", width: 1440, height: 900, text: 2 },
+  { name: "768-claro", width: 768, height: 1024 },
+  { name: "768-escuro-200", width: 768, height: 1024, text: 2, scheme: "dark" },
+  { name: "1440-claro-instrutor", width: 1440, height: 900, role: "instructor" },
+  { name: "390-claro-instrutor", width: 390, height: 844, role: "instructor" },
 ]) {
   const { page, context, errors } = await open(profile);
   const initial = await page.evaluate(({ doubts, label }) => {
@@ -90,6 +94,8 @@ for (const profile of [
       return count;
     };
     return {
+      stages: document.querySelectorAll(".cert-guide-stage").length,
+      shortcuts: document.querySelectorAll("[data-guide-answer]").length,
       guideHeight: Math.round(guide.getBoundingClientRect().height),
       doubts: doubts.map(([doubt, before, after]) => {
         const id = `guia-${label === "antes" ? before : after}`;
@@ -200,7 +206,7 @@ await browser.close();
 await new Promise((resolve) => server.close(resolve));
 await writeFile(path.join(out, `medicoes-${label}.json`), `${JSON.stringify(results, null, 2)}\n`);
 for (const profile of results.profiles) {
-  console.log(label, profile.name, "fonte", profile.fontSize, "altura", profile.guideHeight, "→", profile.guideHeightAllOpen, "overflow", profile.overflow, "ind", `${profile.sectionSummariesWithIndicator}/${profile.sectionSummaries}`, "alvo", profile.smallestTarget, "prim", profile.maxPrimaryPerSection, "contraste", profile.primaryContrast, "erros", profile.pageErrors.length, profile.storageKeys.join(","));
+  console.log(label, profile.name, "fonte", profile.fontSize, "altura", profile.guideHeight, "→", profile.guideHeightAllOpen, "overflow", profile.overflow, "ind", `${profile.sectionSummariesWithIndicator}/${profile.sectionSummaries}`, "alvo", profile.smallestTarget, "prim", profile.maxPrimaryPerSection, "contraste", profile.primaryContrast, "erros", profile.pageErrors.length, "etapas", profile.stages, "atalhos", profile.shortcuts, profile.storageKeys.join(","));
 }
 for (const entry of results.keyboard) console.log(label, "teclado", JSON.stringify({ ...entry, withoutOutline: entry.withoutOutline.slice(0, 5), covered: entry.covered.slice(0, 5) }));
 console.log(label, "390 dúvidas:", results.profiles.find(({ name }) => name === "390-claro").doubts.map((d) => `${d.doubt}=${d.closedDisclosures}/${d.shortcutTop ?? "-"}`).join(" | "));

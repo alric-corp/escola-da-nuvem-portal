@@ -5,6 +5,8 @@
       "name": "1440-claro",
       "width": 1440,
       "height": 900,
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 2036,
       "doubts": [
         {
@@ -88,6 +90,8 @@
       "width": 1440,
       "height": 900,
       "scheme": "dark",
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 2036,
       "doubts": [
         {
@@ -170,6 +174,8 @@
       "name": "390-claro",
       "width": 390,
       "height": 844,
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 3068,
       "doubts": [
         {
@@ -253,6 +259,8 @@
       "width": 390,
       "height": 844,
       "scheme": "dark",
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 3068,
       "doubts": [
         {
@@ -335,6 +343,8 @@
       "name": "320-claro",
       "width": 320,
       "height": 700,
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 3704,
       "doubts": [
         {
@@ -418,6 +428,8 @@
       "width": 320,
       "height": 700,
       "text": 2,
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 10461,
       "doubts": [
         {
@@ -502,6 +514,8 @@
       "height": 700,
       "text": 2,
       "scheme": "dark",
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 10461,
       "doubts": [
         {
@@ -585,6 +599,8 @@
       "width": 1440,
       "height": 900,
       "text": 2,
+      "stages": 5,
+      "shortcuts": 10,
       "guideHeight": 5440,
       "doubts": [
         {
@@ -652,6 +668,346 @@
       "primaryContrast": 5.97,
       "fontSize": "32px",
       "guideHeightAllOpen": 43534,
+      "overflow": 0,
+      "sectionSummaries": 17,
+      "sectionSummariesWithIndicator": 17,
+      "smallestTarget": 44,
+      "maxPrimaryPerSection": 1,
+      "storageKeys": [
+        "avanca.context",
+        "avanca.session"
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "768-claro",
+      "width": 768,
+      "height": 1024,
+      "stages": 5,
+      "shortcuts": 10,
+      "guideHeight": 2578,
+      "doubts": [
+        {
+          "doubt": "Voucher",
+          "section": "guia-scheduling-voucher",
+          "closedDisclosures": 2,
+          "shortcutTop": 280
+        },
+        {
+          "doubt": "Como agendar",
+          "section": "guia-scheduling-agendamento",
+          "closedDisclosures": 1,
+          "shortcutTop": 280
+        },
+        {
+          "doubt": "Data e horário",
+          "section": "guia-scheduling-data-e-horario",
+          "closedDisclosures": 2,
+          "shortcutTop": 280
+        },
+        {
+          "doubt": "Documentos",
+          "section": "guia-scheduling-documentos",
+          "closedDisclosures": 2,
+          "shortcutTop": 332
+        },
+        {
+          "doubt": "Requisitos da prova online",
+          "section": "guia-scheduling-preparo-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 332
+        },
+        {
+          "doubt": "Check-in",
+          "section": "guia-scheduling-check-in-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 332
+        },
+        {
+          "doubt": "Remarcar ou cancelar",
+          "section": "guia-policies-cancelamento-e-reagendamento",
+          "closedDisclosures": 2,
+          "shortcutTop": 394
+        },
+        {
+          "doubt": "Resultado",
+          "section": "guia-policies-resultado",
+          "closedDisclosures": 1,
+          "shortcutTop": 394
+        },
+        {
+          "doubt": "Passei: e agora?",
+          "section": "guia-policies-resultado-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 394
+        },
+        {
+          "doubt": "Não passei: e agora?",
+          "section": "guia-policies-resultado-nao-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 456
+        }
+      ],
+      "primaryActions": 20,
+      "primaryContrast": 5.97,
+      "fontSize": "16px",
+      "guideHeightAllOpen": 19184,
+      "overflow": 0,
+      "sectionSummaries": 17,
+      "sectionSummariesWithIndicator": 17,
+      "smallestTarget": 44,
+      "maxPrimaryPerSection": 1,
+      "storageKeys": [
+        "avanca.context",
+        "avanca.session"
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "768-escuro-200",
+      "width": 768,
+      "height": 1024,
+      "text": 2,
+      "scheme": "dark",
+      "stages": 5,
+      "shortcuts": 10,
+      "guideHeight": 8291,
+      "doubts": [
+        {
+          "doubt": "Voucher",
+          "section": "guia-scheduling-voucher",
+          "closedDisclosures": 2,
+          "shortcutTop": 878
+        },
+        {
+          "doubt": "Como agendar",
+          "section": "guia-scheduling-agendamento",
+          "closedDisclosures": 1,
+          "shortcutTop": 964
+        },
+        {
+          "doubt": "Data e horário",
+          "section": "guia-scheduling-data-e-horario",
+          "closedDisclosures": 2,
+          "shortcutTop": 1050
+        },
+        {
+          "doubt": "Documentos",
+          "section": "guia-scheduling-documentos",
+          "closedDisclosures": 2,
+          "shortcutTop": 1136
+        },
+        {
+          "doubt": "Requisitos da prova online",
+          "section": "guia-scheduling-preparo-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 1222
+        },
+        {
+          "doubt": "Check-in",
+          "section": "guia-scheduling-check-in-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 1344
+        },
+        {
+          "doubt": "Remarcar ou cancelar",
+          "section": "guia-policies-cancelamento-e-reagendamento",
+          "closedDisclosures": 2,
+          "shortcutTop": 1430
+        },
+        {
+          "doubt": "Resultado",
+          "section": "guia-policies-resultado",
+          "closedDisclosures": 1,
+          "shortcutTop": 1516
+        },
+        {
+          "doubt": "Passei: e agora?",
+          "section": "guia-policies-resultado-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 1602
+        },
+        {
+          "doubt": "Não passei: e agora?",
+          "section": "guia-policies-resultado-nao-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 1688
+        }
+      ],
+      "primaryActions": 20,
+      "primaryContrast": 6.61,
+      "fontSize": "32px",
+      "guideHeightAllOpen": 66074,
+      "overflow": 0,
+      "sectionSummaries": 17,
+      "sectionSummariesWithIndicator": 17,
+      "smallestTarget": 53,
+      "maxPrimaryPerSection": 1,
+      "storageKeys": [
+        "avanca.context",
+        "avanca.session"
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "1440-claro-instrutor",
+      "width": 1440,
+      "height": 900,
+      "role": "instructor",
+      "stages": 5,
+      "shortcuts": 10,
+      "guideHeight": 2036,
+      "doubts": [
+        {
+          "doubt": "Voucher",
+          "section": "guia-scheduling-voucher",
+          "closedDisclosures": 2,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Como agendar",
+          "section": "guia-scheduling-agendamento",
+          "closedDisclosures": 1,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Data e horário",
+          "section": "guia-scheduling-data-e-horario",
+          "closedDisclosures": 2,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Documentos",
+          "section": "guia-scheduling-documentos",
+          "closedDisclosures": 2,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Requisitos da prova online",
+          "section": "guia-scheduling-preparo-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Check-in",
+          "section": "guia-scheduling-check-in-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 232
+        },
+        {
+          "doubt": "Remarcar ou cancelar",
+          "section": "guia-policies-cancelamento-e-reagendamento",
+          "closedDisclosures": 2,
+          "shortcutTop": 294
+        },
+        {
+          "doubt": "Resultado",
+          "section": "guia-policies-resultado",
+          "closedDisclosures": 1,
+          "shortcutTop": 294
+        },
+        {
+          "doubt": "Passei: e agora?",
+          "section": "guia-policies-resultado-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 294
+        },
+        {
+          "doubt": "Não passei: e agora?",
+          "section": "guia-policies-resultado-nao-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 294
+        }
+      ],
+      "primaryActions": 20,
+      "primaryContrast": 5.97,
+      "fontSize": "16px",
+      "guideHeightAllOpen": 14673,
+      "overflow": 0,
+      "sectionSummaries": 17,
+      "sectionSummariesWithIndicator": 17,
+      "smallestTarget": 44,
+      "maxPrimaryPerSection": 1,
+      "storageKeys": [
+        "avanca.context",
+        "avanca.session"
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "390-claro-instrutor",
+      "width": 390,
+      "height": 844,
+      "role": "instructor",
+      "stages": 5,
+      "shortcuts": 10,
+      "guideHeight": 3068,
+      "doubts": [
+        {
+          "doubt": "Voucher",
+          "section": "guia-scheduling-voucher",
+          "closedDisclosures": 2,
+          "shortcutTop": 333
+        },
+        {
+          "doubt": "Como agendar",
+          "section": "guia-scheduling-agendamento",
+          "closedDisclosures": 1,
+          "shortcutTop": 333
+        },
+        {
+          "doubt": "Data e horário",
+          "section": "guia-scheduling-data-e-horario",
+          "closedDisclosures": 2,
+          "shortcutTop": 385
+        },
+        {
+          "doubt": "Documentos",
+          "section": "guia-scheduling-documentos",
+          "closedDisclosures": 2,
+          "shortcutTop": 385
+        },
+        {
+          "doubt": "Requisitos da prova online",
+          "section": "guia-scheduling-preparo-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 437
+        },
+        {
+          "doubt": "Check-in",
+          "section": "guia-scheduling-check-in-onvue",
+          "closedDisclosures": 1,
+          "shortcutTop": 437
+        },
+        {
+          "doubt": "Remarcar ou cancelar",
+          "section": "guia-policies-cancelamento-e-reagendamento",
+          "closedDisclosures": 2,
+          "shortcutTop": 499
+        },
+        {
+          "doubt": "Resultado",
+          "section": "guia-policies-resultado",
+          "closedDisclosures": 1,
+          "shortcutTop": 499
+        },
+        {
+          "doubt": "Passei: e agora?",
+          "section": "guia-policies-resultado-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 561
+        },
+        {
+          "doubt": "Não passei: e agora?",
+          "section": "guia-policies-resultado-nao-aprovado",
+          "closedDisclosures": 2,
+          "shortcutTop": 561
+        }
+      ],
+      "primaryActions": 20,
+      "primaryContrast": 5.97,
+      "fontSize": "16px",
+      "guideHeightAllOpen": 23855,
       "overflow": 0,
       "sectionSummaries": 17,
       "sectionSummariesWithIndicator": 17,

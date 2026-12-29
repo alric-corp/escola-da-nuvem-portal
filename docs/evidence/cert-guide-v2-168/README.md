@@ -24,9 +24,11 @@ No shell real do portal, com o build local e uma API fictícia. Nenhum dado real
 | Altura com tudo aberto, 390 px | 16.782 px | 23.855 px |
 | Dúvidas frequentes com atalho direto | 0 de 10 | 10 de 10 |
 | Seções recolhidas com indicador de abre/fecha | 0 de 7 | 17 de 17 |
-| Rolagem horizontal (320, 390 e 1440 px; texto 100% e 200%; Claro e Escuro) | 0 | 0 |
+| Rolagem horizontal (320, 390, 768 e 1440 px; texto 100% e 200%; Claro e Escuro) | 0 | 0 |
 | Menor alvo de toque | 44 px | 44 px |
 | Contraste mínimo do texto da ação principal (Claro / Escuro) | não havia ação destacada | 5,97 / 6,61 |
+
+Nos perfis de instrutor (1440 e 390 px), o guia abre com as mesmas cinco etapas e dez atalhos.
 
 Teclado (1440, 390 e 320 px a 200%): 86 dos 89 controles recebem foco por Tab, todos com contorno e nenhum atrás da barra fixa. Os três restantes são opções do mesmo grupo de rádio, alcançadas pelas setas. Enter abre seções e Espaço marca o checklist.
 
