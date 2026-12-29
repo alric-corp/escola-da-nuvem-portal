@@ -2175,8 +2175,15 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
       return top >= 0 && bottom <= innerHeight - padding;
     };
-    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio]") &&
-      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
+    // #237: o aviso de sincronização pode crescer antes de o caso voltar e deixar o elemento só em parte na tela
+    // (ou o Tab o encosta na margem, com fração de pixel). Para acompanhá-lo, basta que ainda apareça.
+    const onScreen = () => {
+      const { top, bottom } = active.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    };
+    // #237: o resumo de um cenário do S3 também acompanha o caso e as pistas que voltam acima dele.
+    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio], .s3-case > details > summary") &&
+      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && onScreen();
     for (const block of blocks) block.hidden = hidden;
     if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
     if (node) {
@@ -2194,7 +2201,13 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
       const scenario = node.matches("[data-challenge-hints]")
         && (node.closest(".aws-decision, [data-wa-case]") || node.nextElementSibling?.closest(".aws-decisions"));
-      const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
+      // #237: no S3 os cenários recolhem, e uma opção em cenário fechado não recebe foco. Vale a marcada à vista; se a
+      // escolha (ou a primeira opção) está num cenário fechado, o destino é o resumo dele, sem abri-lo.
+      const radios = scenario ? [...scenario.querySelectorAll("input[type=radio]")] : [];
+      const shown = (radio) => !radio.closest("details:not([open])");
+      const option = radios.find((radio) => radio.checked && shown(radio)) || radios.find((radio) => radio.checked)
+        || radios.find(shown) || radios[0];
+      const choice = option?.closest("details:not([open])")?.querySelector(":scope > summary") || option;
       const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });
       if (validate || choice) target.scrollIntoView({ block: "center", inline: "nearest" });
