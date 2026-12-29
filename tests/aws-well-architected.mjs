@@ -4,7 +4,7 @@ import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js"
 import { fundamentals } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
 import {
   wellArchitectedScenarios as cases, wellArchitectedPillars, wellArchitectedPrinciples,
-  wellArchitectedWaveAScenarios, wellArchitectedWaveBScenarios,
+  wellArchitectedWaveAScenarios, wellArchitectedWaveBScenarios, wellArchitectedWaveCScenarios,
   validateWellArchitectedScenarios as validate,
 } from "../frontend/data/aws-library/visual/well-architected-v2.js";
 import { wellArchitectedFlows as diagrams } from "../frontend/data/aws-library/visual/well-architected-flows.js";
@@ -31,16 +31,29 @@ const decisions = {
   B04: ["Otimização de custos", "A", "CUS1 CUS3 CUS5"],
   B05: ["Sustentabilidade", "C", "SUS1 SUS3 SUS5"],
   B06: ["Sustentabilidade", "A", "SUS2 SUS6"],
+  C01: ["Excelência operacional", "C", "OP3 OP4 REL5"],
+  C02: ["Excelência operacional", "B", "OP1 OP4 OP5 OP6 OP7"],
+  C03: ["Segurança", "C", "SEG2 SEG6 SEG7"],
+  C04: ["Segurança", "A", "SEG1 SEG3 SEG4 REL2"],
+  C05: ["Confiabilidade", "B", "REL1 REL2 REL3"],
+  C06: ["Confiabilidade", "C", "REL2 REL5 OP5"],
+  C07: ["Eficiência de desempenho", "A", "PERF3 PERF6 REL4"],
+  C08: ["Eficiência de desempenho", "B", "PERF4 PERF5 CUS3"],
+  C09: ["Otimização de custos", "C", "CUS1 CUS3 SUS1"],
+  C10: ["Otimização de custos", "B", "CUS3 CUS4 SEG3"],
+  C11: ["Sustentabilidade", "A", "SUS1 SUS2 SUS3 SUS4"],
+  C12: ["Sustentabilidade e Otimização de custos", "AB", "SUS2 SUS4 SUS5 CUS3"],
 };
 
 test("#327 · a matriz aprovada sustenta as decisões, consequências e princípios bilíngues", () => {
   const editorialCodes = new Set(["OP4", "REL5", "PERF1", "PERF2", "PERF3", "PERF6", "CUS3", "CUS4", "CUS5", "SUS5", "SUS6"]);
-  assert.deepEqual(cases, [...wellArchitectedWaveAScenarios, ...wellArchitectedWaveBScenarios]);
+  assert.deepEqual(cases, [...wellArchitectedWaveAScenarios, ...wellArchitectedWaveBScenarios, ...wellArchitectedWaveCScenarios]);
   assert.deepEqual(cases.map(({ id }) => id), Object.keys(decisions));
   assert.deepEqual(Object.keys(diagrams).sort(), wellArchitectedWaveAScenarios.map(({ id }) => id));
   assert.deepEqual(new Set(cases.flatMap(({ primaryPillars }) => primaryPillars)), new Set(Object.keys(wellArchitectedPillars)));
   assert.equal(validate(cases), cases);
   assert.equal(Object.keys(wellArchitectedPrinciples).length, 36);
+  assert.deepEqual(new Set(cases.flatMap(({ principles }) => principles)), new Set(Object.keys(wellArchitectedPrinciples)));
   for (const item of cases) {
     const { id, title, requirement, options, principles, secondaryEffects: contrast, tradeoff, sources } = item;
     const pillars = item.primaryPillars.map((key) => wellArchitectedPillars[key].portuguese);
@@ -61,7 +74,7 @@ test("#327 · a matriz aprovada sustenta as decisões, consequências e princíp
       assert.equal(editorial, editorialCodes.has(code), code);
     }
     assert.ok(contrast && tradeoff && item.relatedRefs.length, id);
-    assert.ok(contrast.includes(expected), id);
+    for (const pillar of pillars) assert.ok(contrast.includes(pillar), id);
     assert.ok(sources.length && sources.every(({ url }) => new URL(url).origin === "https://docs.aws.amazon.com"), id);
   }
 });
@@ -139,6 +152,38 @@ test("#327 · B03 mantém o EBS na conta e B05/B06 delimitam o indicador ambient
   for (const item of cases.filter(({ id }) => ["B05", "B06"].includes(id))) {
     assert.match(item.secondaryEffects, /emiss[õã]/iu, item.id);
     assert.match(item.tradeoff, item.id === "B05" ? /403/ : /versões/iu, item.id);
+  }
+});
+
+test("#327 · C05, C07, C09 e C11 mudam a prioridade mantendo a arquitetura do acervo", () => {
+  const archive = cases.filter(({ id }) => ["C05", "C07", "C09", "C11"].includes(id));
+  assert.equal(new Set(archive.map(({ requirement }) => requirement)).size, 4);
+  assert.equal(new Set(archive.flatMap(({ primaryPillars }) => primaryPillars)).size, 4);
+  for (const item of archive) assert.deepEqual(item.beforeArchitecture, archive[0].beforeArchitecture, item.id);
+});
+
+test("#327 · o piloto rejeita tabelas vazias ou com métricas incompletas", () => {
+  const item = cases.find(({ id }) => id === "C08");
+  const { columns, rows } = item.pilot;
+  for (const pilot of [
+    null, {}, { columns: ["Tempo"], rows: [["600 ms"]] }, { columns, rows: [] },
+    { columns, rows: [rows[0].slice(1)] }, { columns, rows: [rows[0].map(() => "")] },
+    { columns: columns.map(() => ""), rows },
+  ]) assert.throws(() => validate([{ ...item, pilot }]), /inválido/);
+});
+
+test("#327 · C08 e C12 aceitam toda opção que satisfaz os dois limites do piloto", () => {
+  const number = (measure) => Number.parseFloat(measure.replaceAll(".", "").replace(",", "."));
+  for (const [id, limit, costLimit] of [["C08", 600, 100], ["C12", 0.30, 80]]) {
+    const { options, accepted, pilot } = cases.find((item) => item.id === id);
+    // Em C12 a primeira linha é a situação atual, antes de aplicar A, B ou C.
+    const rows = id === "C12" ? pilot.rows.slice(1) : pilot.rows;
+    assert.equal(rows.length, options.length, id);
+    const passing = options.filter((_, i) => {
+      const [, measure, cost] = rows[i];
+      return number(measure) <= limit && number(cost) <= costLimit;
+    });
+    assert.deepEqual(passing.map((option) => option.id), accepted, id);
   }
 });
 

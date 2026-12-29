@@ -1,6 +1,6 @@
 import { e } from "./ui.js";
 import { architectureFlow } from "./aws-visual-flows.js";
-import { libraryRouteLink, officialLink } from "./pages/aws-library.js";
+import { comparisonTable, libraryRouteLink, officialLink } from "./pages/aws-library.js";
 import { flashcardRoute } from "./aws-flashcards-navigation.js";
 import { challengeForReference, challengePath } from "./aws-challenges-navigation.js";
 import { comparisonPath, comparisonReference, getComparison } from "./aws-comparisons/index.js";
@@ -47,15 +47,18 @@ export function architectureLab(guard) {
     <nav class="wa-jumps" aria-label="Grupos do laboratório">
       ${caseLink("A01", "A · Operação e proteção")}
       ${caseLink("B01", "B · Uso de recursos")}
+      ${caseLink("C01", "C · Decisões entre pilares")}
     </nav>
-    <div class="wa-lab">${cases.map(({ id, title, requirement, premises, beforeArchitecture, options }, index) =>
+    <div class="wa-lab">${cases.map(({ id, title, requirement, premises, beforeArchitecture, options, pilot }, index) =>
       `<details data-wa-case="${e(id)}" name="wa-laboratorio"${index === 0 ? " open" : ""}>
         <summary id="wa-${e(id)}"><span>${e(id)}</span>${e(title)}</summary>
         <div class="wa-content">
           <p>${e(requirement)}</p>${premises.map((text) => `<p>${e(text)}</p>`).join("")}
           <div data-wa-before><h3>Arquitetura inicial</h3>${diagrams(beforeArchitecture)}</div>
+          ${pilot ? comparisonTable({ caption: "Resultados do piloto", headers: pilot.columns, rows: pilot.rows }) : ""}
           <fieldset>
-            <legend>Qual mudança atende ao requisito?</legend>
+            <legend>${id === "C12" ? "Escolha uma alternativa que atenda aos dois limites. Pode haver mais de uma."
+              : "Qual mudança atende ao requisito?"}</legend>
             <div class="aws-decision-options">${options.map(({ label }, i) =>
               `<label><input type="radio" name="wa-${e(id)}" value="${i}"><span>${e(label)}</span></label>`).join("")}</div>
           </fieldset>
@@ -72,6 +75,7 @@ function review(item, selected) {
   const { primaryPillars, secondaryEffects, principles, options, tradeoff, sources, afterArchitecture } = item;
   const pillars = primaryPillars.map((id) => wellArchitectedPillars[id]);
   const next = cases[cases.indexOf(item) + 1];
+  const sameArchitecture = cases.filter((other) => other !== item && other.beforeArchitecture === item.beforeArchitecture);
   return `<div data-wa-after>
     <div class="wa-outcome">
       <h3>${e(pillars.map((p) => p.portuguese).join(" e "))}</h3>
@@ -99,6 +103,9 @@ function review(item, selected) {
     </li>`;
     }).join("")}</ul>
     ${tradeoff ? `<h4>Limites e compromissos</h4><p>${e(tradeoff)}</p>` : ""}
+    ${sameArchitecture.length ? `<h4>Mesma arquitetura, outro requisito</h4>
+      <p>Compare o que precisa ser medido nos outros casos do acervo. A mesma mudança ainda faria sentido?</p>
+      <div class="wa-jumps">${sameArchitecture.map(({ id, title }) => caseLink(id, `${id} · ${title}`)).join("")}</div>` : ""}
     <h4>Continue o estudo</h4>${furtherStudy(item.relatedRefs)}
     <ul class="aws-library-source-links">${sources.map((ref) => `<li>${officialLink(ref)}</li>`).join("")}</ul>
     ${next ? `<div class="wa-jumps">${caseLink(next.id, `Próximo caso · ${next.id} · ${next.title}`)}</div>` : ""}
