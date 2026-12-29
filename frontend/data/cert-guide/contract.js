@@ -17,7 +17,7 @@ import { pictogramNames } from "../../aws-visual-pictograms.js";
 import { guideDomains, guideFactById } from "./facts.js";
 import { guideSourceById, guideSources } from "./sources.js";
 
-export const guideContractVersion = "0.2.3";
+export const guideContractVersion = "0.3.0";
 export const guideCertification = "clf-c02";
 
 // Ícones de ui.js (o teste confere esta lista com o arquivo, que não pode ser importado fora do navegador).
@@ -38,12 +38,45 @@ export const guideDestinations = Object.freeze({
   "course-guide": Object.freeze({ label: "Guia do curso", view: "course-guide", anchors: Object.freeze(["cg-voucher"]) }),
 });
 
-// Ordem dos módulos na página e a issue de cada um. Os links "módulo/seção" só podem apontar para estes módulos.
+// Módulos de conteúdo e a issue de cada um. Os links "módulo/seção" só podem apontar para estes módulos. stage é a etapa
+// que recebe uma seção que o roteiro (guideStages) ainda não lista, para nenhum conteúdo sumir da página.
 export const guideModuleRegistry = Object.freeze([
-  Object.freeze({ id: "exam", issue: 169, step: "antes" }),
-  Object.freeze({ id: "scheduling", issue: 170, step: "antes" }),
-  Object.freeze({ id: "policies", issue: 171, step: "depois" }),
+  Object.freeze({ id: "exam", issue: 169, stage: "entender" }),
+  Object.freeze({ id: "scheduling", issue: 170, stage: "agendar" }),
+  Object.freeze({ id: "policies", issue: 171, stage: "depois" }),
 ]);
+
+// Roteiro de preparação: a página é lida por etapa do estudante, não por módulo. Cada etapa lista, na ordem de leitura,
+// as seções ("módulo/seção") que continuam pertencendo aos módulos. when: antes, durante ou depois da prova.
+const stage = (id, when, short, title, summary, sections) => Object.freeze({ id, when, short, title, summary, sections: Object.freeze(sections) });
+export const guideStages = Object.freeze([
+  stage("entender", "antes", "Entender", "Entender o exame", "Formato, domínios, tipos de questão, nota e diferença para os simulados.",
+    ["exam/visao-geral", "exam/dominios", "exam/formatos", "exam/pontuacao"]),
+  stage("agendar", "antes", "Agendar", "Agendar a prova", "Conta, modalidade, voucher, idioma, data e horário e remarcação.",
+    ["scheduling/agendamento", "scheduling/modalidades", "scheduling/voucher", "scheduling/idioma-e-acomodacoes",
+      "scheduling/data-e-horario", "policies/cancelamento-e-reagendamento"]),
+  stage("preparar", "antes", "Preparar", "Preparar-se", "Checklist, teste do sistema, documentos e organização do dia.",
+    ["scheduling/preparo-onvue", "scheduling/documentacao-e-idiomas", "scheduling/dia-da-prova"]),
+  stage("realizar", "durante", "Fazer a prova", "Fazer a prova", "Check-in, regras, tempo e o que fazer se algo der errado.",
+    ["scheduling/check-in-onvue", "scheduling/durante-a-prova", "exam/estrategia", "scheduling/dificuldades"]),
+  stage("depois", "depois", "Depois", "Depois da prova", "Resultado, certificado, badge, nova tentativa e renovação.",
+    ["policies/resultado", "policies/resultado-aprovado", "policies/resultado-nao-aprovado", "policies/recertificacao",
+      "policies/perguntas-frequentes"]),
+]);
+
+// Dúvidas frequentes: atalhos do topo da página para a seção que responde cada uma.
+export const guideQuickAnswers = Object.freeze([
+  ["Voucher", "scheduling/voucher"],
+  ["Como agendar", "scheduling/agendamento"],
+  ["Data e horário", "scheduling/data-e-horario"],
+  ["Documentos", "scheduling/documentacao-e-idiomas"],
+  ["Requisitos da prova online", "scheduling/preparo-onvue"],
+  ["Check-in", "scheduling/check-in-onvue"],
+  ["Remarcar ou cancelar", "policies/cancelamento-e-reagendamento"],
+  ["Resultado", "policies/resultado"],
+  ["Passei: e agora?", "policies/resultado-aprovado"],
+  ["Não passei: e agora?", "policies/resultado-nao-aprovado"],
+].map(([label, section]) => Object.freeze({ label, section })));
 
 export const blockTypes = Object.freeze(["text", "list", "steps", "comparison", "callout", "link", "interaction"]);
 export const interactionTypes = Object.freeze(["checklist", "quiz"]);
