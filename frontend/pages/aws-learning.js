@@ -116,7 +116,8 @@ export function renderQuestionRecovery(attempt, id, moreOpen = false) {
     <h3 id="learning-question-${id}">Reforce seu conhecimento</h3>
     ${contrast ? `<p data-learning-contrast>Nesta questão, você escolheu ${e(contrast.chosen.title)}. O requisito pedia ${e(contrast.correct.title)}.</p>` : ""}
     ${action ? `<p>${studyLink(action, `practice-recovery-action-${id}`)}</p>` : "<p>As recomendações desta versão da questão estão indisponíveis.</p>"}
-    ${training ? `<a class="text-link learning-title" href="${e(practiceHref(training.path, studyAddress()))}" target="_blank" rel="noopener noreferrer">
+    ${training ? `<a class="text-link learning-title" id="practice-recovery-training-${id}"
+      href="${e(practiceHref(training.path, studyAddress()))}" target="_blank" rel="noopener noreferrer">
       Treinar ${e(training.title)} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
     </a>` : ""}
     ${hasSupport ? `<details data-learning-recovery-supports${moreOpen ? " open" : ""}>

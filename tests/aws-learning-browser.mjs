@@ -670,3 +670,34 @@ test("#370: o treino aguarda confirmação e sai da revisão com exame em outra 
   assert.equal(await page.locator('[data-practice-action="open-result"], .practice-review').count(), 0);
   assert.equal(await trainingLinks(page).count(), 0);
 });
+
+test("#370: iniciar o treino no mesmo banco preserva o foco no atalho ao sincronizar a revisão", async (t) => {
+  const f = await learningFixture(t);
+  const account = "treino-retorno";
+  const attempt = recoveryFixture(exam, [35], { 35: ["A", "B"] }).history[0];
+  const saved = await f.api(account, null, { kind: "attempt", id: attempt.id, action: "import",
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(attempt) });
+  assert.equal(saved.status, 200);
+  const { page, context } = await f.open(account, practiceRoute(exam));
+  await openRecoveryResult(page);
+  const row = reviewRow(page, 35);
+  await row.locator(":scope > summary").press("Enter");
+  const link = trainingLinks(row);
+  const [tab] = await Promise.all([context.waitForEvent("page"), link.press("Enter")]);
+  await tab.getByText("Escolher banco", { exact: true }).click();
+  await tab.locator("#practice-shortcut-bank").selectOption(exam.id);
+  await tab.getByRole("button", { name: "Iniciar treino" }).press("Enter");
+  await tab.locator("#practice-question-title").waitFor();
+  // O botão desabilitado indica que a aba original já redesenhou o resultado com a nova tentativa.
+  await page.locator('[data-practice-action="retry-wrong"]:disabled').waitFor();
+  await tab.close();
+  await page.bringToFront();
+  assert.ok(await link.evaluate((node) => document.activeElement === node));
+  await page.keyboard.press("Tab");
+  assert.ok(await row.locator("[data-learning-recovery-supports] > summary:focus").count());
+  const records = (await f.api(account, { kind: "attempt" })).body.items;
+  assert.equal(records.length, 2);
+  const { data } = records.find(({ data }) => data.status === "active");
+  assert.equal(data.examId, exam.id);
+  assert.ok(data.questionIds.length && data.questionIds.every((id) => questionById(id, data.examId).domain === "2"));
+});
