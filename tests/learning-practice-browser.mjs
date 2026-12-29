@@ -314,14 +314,22 @@ test("#358: com histórico indisponível, a revisão acompanha um exame de outro
     await item.locator("[data-learning-question] a").first().waitFor();
     await checkPending();
   };
+  const counts = reader.locator(".practice-result-details > summary");
+  const checkCounts = async () => {
+    assert.ok(await counts.evaluate((node) => document.activeElement === node && node.parentElement.open &&
+      node.getBoundingClientRect().top >= 0 && node.getBoundingClientRect().bottom <= innerHeight));
+  };
   const checkSuspended = async () => {
     await review.waitFor({ state: "detached" });
     await reader.locator("[data-learning-recovery-notice]").filter({ hasText: /exame/ }).waitFor();
     for (const page of [reader, exam])
       assert.equal(await page.locator(".practice-review, .practice-answer-summary, .practice-option-feedback, [data-learning-plan], [data-learning-domain], [data-learning-question]").count(), 0);
     await checkPending();
+    await checkCounts();
   };
   await checkSupport();
+  await counts.press("Enter");
+  await checkCounts();
 
   await action(exam, "setup").click();
   await exam.locator("#practice-mode-exam").check();
@@ -344,6 +352,8 @@ test("#358: com histórico indisponível, a revisão acompanha um exame de outro
   await action(exam, "request-finish").click();
   await action(exam, "finish").click();
   await cachedResult(exam).waitFor();
+  await review.waitFor();
+  await checkCounts();
   await checkSupport();
 
   await reader.unroute(attemptList);

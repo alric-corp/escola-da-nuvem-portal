@@ -656,19 +656,26 @@ function focusReviewTarget(target) {
 }
 
 function refreshPracticeView(ui) {
+  const resultId = ui.renderedReviewId;
+  if (!resultId || resultId !== reviewedAttempt(ui)?.id)
+    return render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
+
   const focused = document.activeElement;
   const item = focused?.closest("[data-practice-item]");
   const inReview = focused?.closest('[aria-labelledby="practice-review-title"], [data-learning-plan], [data-learning-domain], ' +
     'a[href="#practice-review-title"], [data-practice-action="return-to-study-journey"]');
-  const wasBlocked = ui.reviewGuidance === "exam";
-  const keepPosition = focused?.closest(".practice-result-next") && focused.matches('[data-practice-action="home"]');
-  const top = keepPosition && focused.getBoundingClientRect().top;
-  render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
+  const counts = document.querySelector(".practice-result-details");
+  const onCounts = counts?.contains(focused);
+  const rect = focused?.getBoundingClientRect();
+  render();
+  if (ui.renderedReviewId !== resultId) return;
+
+  const nextCounts = document.querySelector(".practice-result-details");
+  if (counts?.open && nextCounts) nextCounts.open = true;
+  if (!focused || focused.isConnected) return;
+
   // Só acompanhe o bloqueio se o exame retirou o controle em uso. Não reabra o gabarito ao voltar.
-  if (keepPosition && wasBlocked !== (ui.reviewGuidance === "exam") && document.activeElement?.matches('[data-practice-action="home"]')) {
-    // A retirada do botão vizinho pode mudar a linha de “Voltar ao simulado”.
-    window.scrollBy({ top: document.activeElement.getBoundingClientRect().top - top, behavior: "instant" });
-  } else if (inReview && ui.reviewGuidance === "exam") {
+  if (inReview && ui.reviewGuidance === "exam") {
     ui.reviewFocus = { attempt: ui.renderedReviewId, question: item?.dataset.practiceItem };
     focusReviewTarget(document.getElementById("practice-exam-notice"));
   } else if (focused?.id === "practice-exam-notice" && ui.reviewGuidance !== "exam") {
@@ -679,6 +686,15 @@ function refreshPracticeView(ui) {
     focusReviewTarget(summary || document.querySelector('a[href="#practice-review-title"]'));
   } else if (item && focused.closest("[data-learning-recovery-panel]") && ui.reviewGuidance === "history") {
     document.getElementById(`practice-review-item-${item.dataset.practiceItem}`)?.focus({ preventScroll: true });
+  } else {
+    // A contagem e o rodapé continuam disponíveis. Preserve a posição de quem já os lia,
+    // inclusive se a pessoa saiu do aviso com Tab. Não desfaça uma rolagem para longe do foco.
+    if (onCounts) nextCounts?.querySelector("summary")?.focus({ preventScroll: true });
+    const current = document.activeElement;
+    const sameControl = onCounts || (focused.id && focused.id === current?.id) ||
+      (focused.dataset.practiceAction && focused.dataset.practiceAction === current?.dataset.practiceAction);
+    if (sameControl && current && current !== document.body && rect.top >= 0 && rect.bottom <= innerHeight)
+      window.scrollBy({ top: current.getBoundingClientRect().top - rect.top, behavior: "instant" });
   }
 }
 

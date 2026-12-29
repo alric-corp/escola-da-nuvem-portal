@@ -626,8 +626,11 @@ test("#358: o exame em outra aba só desloca o foco da revisão removida e permi
           node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
       }), `Foco visível em ${target}`);
     };
-    for (const from of [summary, support, outside]) {
-      if (from !== outside) await summary.press("Enter");
+    const counts = page.locator(".practice-result-details > summary");
+    for (const from of [summary, support, outside, counts]) {
+      const removed = from === summary || from === support;
+      if (removed) await summary.press("Enter");
+      if (from === counts) await counts.press("Enter");
       await from.focus();
       await from.evaluate((node) => node.scrollIntoView({ block: "center" }));
       const top = (await from.boundingBox()).y;
@@ -635,16 +638,31 @@ test("#358: o exame em outra aba só desloca o foco da revisão removida e permi
       await update();
       await notice.filter({ hasText: /término do exame/ }).waitFor();
       assert.equal(await page.locator(".practice-review, .practice-option-feedback, [data-learning-plan], [data-learning-domain]").count(), 0);
-      await checkFocus(from === outside ? outside : notice);
-      if (from === outside) assert.ok(Math.abs((await outside.boundingBox()).y - top) < 2);
+      await checkFocus(removed ? notice : from);
+      if (!removed) assert.ok(Math.abs((await from.boundingBox()).y - top) < 2);
+      if (from === counts) assert.equal(await page.locator(".practice-result-details[open]").count(), 1);
       assert.ok(finishPractice(other));
       await update();
       await summary.waitFor();
-      await checkFocus(from === outside ? outside : summary);
+      await checkFocus(removed ? summary : from);
+      if (!removed) assert.ok(Math.abs((await from.boundingBox()).y - top) < 2);
       assert.equal(await page.locator(".practice-review details[open]").count(), 0);
     }
+    // Ao sair do aviso com Tab, o estudante deixa de pedir retorno à questão.
     await summary.press("Enter");
     await support.waitFor();
+    assert.ok(startPractice(other, { mode: "exam" }));
+    await update();
+    await notice.waitFor();
+    await page.keyboard.press("Tab");
+    const appearance = page.locator("#appearance");
+    await checkFocus(appearance);
+    const position = (await appearance.boundingBox()).y;
+    assert.ok(finishPractice(other));
+    await update();
+    await summary.waitFor();
+    await checkFocus(appearance);
+    assert.ok(Math.abs((await appearance.boundingBox()).y - position) < 2);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
