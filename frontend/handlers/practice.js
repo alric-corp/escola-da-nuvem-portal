@@ -556,10 +556,14 @@ function reviewedAttempt(ui) {
   return null;
 }
 
+function pendingExam(sync) {
+  return sync?.pending("attempt").some(({ command, status }) =>
+    command.action === "create" && command.data.mode === "exam" && status !== "conflict");
+}
+
 export function practiceGuidance(certification, sync = accountSync(), snapshot) {
   if (sync) {
-    if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
-      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
+    if (!sync.hasLoaded("attempt") || pendingExam(sync)) return "history";
   } else if (!demo) {
     try { localStorage.getItem(bindingKey(state.me)); }
     catch { return "history"; }
@@ -575,7 +579,15 @@ export function canVerifyStudyDecision(certification) {
   return practiceGuidance(certification) === "ready";
 }
 
-const reviewGuidance = (ui) => practiceGuidance(ui.route.certification.id, ui.sync);
+function reviewGuidance(ui) {
+  const certification = ui.route.certification.id;
+  const guidance = practiceGuidance(certification, ui.sync);
+  if (guidance !== "history" || !reviewedAttempt(ui)?.completedAt) return guidance;
+  // Mesmo sem a lista remota, um exame conhecido em outra aba suspende toda a revisão.
+  const now = Date.now();
+  return pendingExam(ui.sync) || hasActiveChallengeExam(studyPracticeModels(certification), now, ui.sync?.now() ?? now)
+    ? "exam" : "history";
+}
 
 function reviewGuidanceChanged(ui) {
   return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidance !== reviewGuidance(ui);

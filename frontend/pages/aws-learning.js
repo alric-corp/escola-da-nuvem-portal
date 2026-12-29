@@ -20,10 +20,10 @@ function studyHref(path, fragment = "") {
   return awsLibraryHref(path, address.href) + (fragment ? `#${fragment}` : "");
 }
 
-function studyLink(item, actionId) {
+function studyLink(item, actionId, action) {
   const attributes = actionId ? `class="button primary" id="${e(actionId)}" data-learning-recovery-action` : 'class="text-link learning-title"';
   return `<a ${attributes} href="${e(studyHref(item.path, item.fragment))}" target="_blank" rel="noopener noreferrer">
-    ${e(item.title)} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
+    ${e(action || item.title)}${action ? `<span class="sr-only"> sobre ${e(item.title)}</span>` : ""} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
   </a>`;
 }
 
@@ -127,18 +127,7 @@ function planRows(items) {
   </li>`).join("")}</ul>`;
 }
 
-// O reviewPlan usa as escolhas locais. Contagens iguais podem ocultar erros em questões diferentes.
-function matchesSavedResult(attempt) {
-  if (!attempt.remoteResult) return true;
-  const saved = practiceResult(attempt);
-  const local = practiceResult({ ...attempt, remoteResult: null });
-  return saved.unanswered === local.unanswered && saved.incorrect === local.incorrect &&
-    saved.wrongIds.every((id) => local.wrongIds.includes(id));
-}
-
 function planGuidance(attempt) {
-  if (!matchesSavedResult(attempt))
-    return "<p>As respostas disponíveis não coincidem com o resultado. Consulte a revisão comentada.</p>";
   const { items, incorrect, incomplete, unmatched } = learning.reviewPlan(attempt);
   if (!incorrect && !incomplete)
     return "<p>Você acertou todas as questões. Na revisão, selecione “Todas” para conferir seu raciocínio.</p>";
@@ -155,7 +144,7 @@ function planGuidance(attempt) {
     ${first ? `<ul class="learning-list learning-plan-list practice-plan-lead"><li>
       <p>Comece por <strong>${e(first.title)}</strong>.</p>
       <p>${e(plural(first.count, "erro relacionado", "erros relacionados"))} a esse tema.</p>
-      ${studyLink({ ...first, title: action })}
+      ${studyLink(first, null, action)}
     </li></ul>
     ${others.length ? `<details><summary>Outros temas para revisar (${others.length})</summary>${planRows(others)}</details>` : ""}
     ${renderPracticeFlashcards(practiceCertificationForExam(attempt.examId)?.id || "clf-c02",
@@ -184,7 +173,7 @@ function domainRows([first, second], flashcards) {
 
 // Recomendações de estudo de um domínio: reaproveita reviewPlan sobre as questões do domínio, sem alterá-lo.
 export function renderDomainRecommendations(attempt, domainId) {
-  if (!attempt?.completedAt || !matchesSavedResult(attempt)) return "";
+  if (!attempt?.completedAt) return "";
   const examId = attempt.examId;
   const ids = attempt.questionIds.filter((id) => questionById(id, examId)?.domain === domainId);
   const { incorrect, items } = learning.reviewPlan({ ...attempt, questionIds: ids });

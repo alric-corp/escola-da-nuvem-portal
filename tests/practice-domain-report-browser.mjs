@@ -61,7 +61,7 @@ function boundaryModel(groups) {
   return model;
 }
 
-const reportTitles = certification.domains.map(({ id, title }) => id === "1" ? "Conceitos da nuvem" : title);
+const reportTitles = certification.domains.map(({ title }) => title);
 const domainStates = (root) => root.locator("[data-domain-state]").evaluateAll((nodes) => nodes.map((node) => node.dataset.domainState));
 
 async function open(model, { width = 1440, height = 900, text = 1, colorScheme = "light" } = {}) {
@@ -218,6 +218,62 @@ test("6/8, 5/8, 5/7 e zero têm estados distintos na revisão e após recarregar
   } finally { await c.close(); }
 });
 
+async function checkDivergence(page) {
+  assert.match(await page.locator("[data-learning-recovery-notice]").innerText(), /respostas disponíveis não coincidem com o resultado/i);
+  assert.equal(await page.locator("[data-learning-plan], [data-learning-domain], [data-learning-question], .learning-plan, .flashcard-learning-link").count(), 0);
+}
+
+test("apoios de 24 questões com gravação pausada, API indisponível, offline e reconexão", async (t) => {
+  const fixture = await learningFixture(t);
+  const route = "/?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+  const attempt = completedModel(["1", "2", "3"].flatMap((domain) => idsOf(domain, 8))).history[0];
+  const { total, correct, answered, unanswered } = practiceResult(attempt);
+  assert.deepEqual([total, correct, answered, unanswered], [24, 16, 20, 4]);
+  await fixture.control({ writesEnabled: false });
+
+  for (const unavailable of [false, true]) {
+    const subject = unavailable ? "study-unavailable" : "study-paused";
+    const key = ownedPracticePrefix(subject, exam.id) + attempt.id;
+    const context = await fixture.context(subject, { [key]: attempt }, { hasTouch: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const api = (url) => url.pathname === "/learning/clf-c02/progress";
+    if (unavailable) await page.route(api, (request) => request.fulfill({ status: 503, json: { error: "history_unavailable" } }));
+    await page.goto(fixture.origin + route);
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).tap();
+    await page.getByRole("button", { name: "Todas (24)", exact: true }).press("Enter");
+    const checkStudy = async (historyReady) => {
+      await page.locator(".practice-plan-lead a").waitFor();
+      assert.equal(await page.locator(".practice-review > details").count(), 24);
+      assert.equal(await page.locator(".practice-review .learning-question").count(), historyReady ? 24 : 20);
+      assert.equal(await page.locator("[data-learning-recovery-panel]").count(), historyReady ? 4 : 0);
+      assert.equal(await page.locator(".practice-domain-report-study").count(), 3);
+      assert.equal(await page.locator(".practice-page a.flashcard-learning-link").count(), historyReady ? 28 : 24);
+    };
+    await checkStudy(!unavailable);
+    assert.equal((await fixture.api(subject, { kind: "attempt", id: attempt.id })).status, 404);
+    assert.deepEqual(await domainStates(page), Array(4).fill("measured"));
+    assert.match(await page.locator(".practice-domain-report").innerText(), /classificação aguarda a confirmação/i);
+    if (!unavailable) continue;
+
+    await context.setOffline(true);
+    await page.unroute(api);
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await page.getByRole("button", { name: /Erros e incompletas/ }).tap();
+    await page.getByRole("button", { name: "Todas (24)", exact: true }).press("Enter");
+    await checkStudy(false);
+    assert.deepEqual(await domainStates(page), Array(4).fill("measured"));
+
+    await fixture.control({ writesEnabled: true });
+    await context.setOffline(false);
+    await page.locator('[data-action="refresh-learning-sync"]').click();
+    await page.locator('[data-domain-state="meets"]').first().waitFor();
+    await checkStudy(true);
+    assert.deepEqual(await domainStates(page), ["meets", "meets", "needs_improvement", "not_evaluated"]);
+    const record = (await fixture.api(subject, { kind: "attempt", id: attempt.id })).body.record;
+    assert.deepEqual(record.data.result.wrongIds, practiceResult(attempt).wrongIds);
+  }
+});
+
 test("o resultado sincronizado classifica só depois da confirmação e um vínculo inconsistente preserva os totais", async (t) => {
   const fixture = await learningFixture(t);
   const subject = "practice-domain-fixture", route = "?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
@@ -235,11 +291,14 @@ test("o resultado sincronizado classifica só depois da confirmação e um vínc
   assert.equal((await read()).status, 404);
   assert.deepEqual(await domainStates(pending), Array(4).fill("measured"));
   assert.match(await pending.innerText(), /classificação aguarda a confirmação/i);
-  assert.equal(await pending.locator("[data-learning-domain], .practice-domain-report-study").count(), 0);
+  await page.locator(".practice-plan-lead a").waitFor();
+  assert.equal(await pending.locator(".practice-domain-report-study").count(), 2);
+  assert.equal(await page.locator("[data-learning-recovery-panel]").count(), 5);
 
   await fixture.control({ writesEnabled: true });
-  await fixture.api(subject, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(),
-    action: "import", data: importPracticeData(attempt) });
+  const saved = await fixture.api(subject, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(),
+    action: "import", expectedVersion: 0, data: importPracticeData(attempt) });
+  assert.equal(saved.status, 200);
   const stored = await waitFor(async () => (await read()).body.record);
   await page.reload();
   await page.locator("#learning-sync-status").getByRole("status").filter({ hasText: /^Sincronizado$/ }).waitFor();
@@ -263,6 +322,7 @@ test("o resultado sincronizado classifica só depois da confirmação e um vínc
   assert.match(await inconsistent.innerText(), /Classificação indisponível.*associação das questões/);
   assert.equal(await inconsistent.locator("[data-learning-domain], .practice-domain-report-study").count(), 0);
   assert.match(await inconsistent.locator(".practice-domain-report-overall").innerText(), /69%.*11 acertos/);
+  await checkDivergence(moved);
   assert.equal((await read("different-practice-domain-fixture")).status, 404);
   assert.deepEqual((await read()).body.record.data.result, stored.data.result);
 });
@@ -360,10 +420,7 @@ test("resultado confirmado pelo servidor com respostas locais divergentes nunca 
     assert.doesNotMatch(text, /[-−]\s?\d/);
     assert.match(text, new RegExp(`Aproveitamento geral: 100%`));
     await checkSummary(page, attempt.remoteResult, "resultado remoto com respostas locais divergentes");
-    const plan = page.locator(".learning-plan");
-    await plan.waitFor();
-    assert.equal(await plan.locator("a").count(), 0);
-    assert.match(await plan.innerText(), /respostas disponíveis não coincidem com o resultado/i);
+    await checkDivergence(page);
     for (let index = 0; index < 4; index++) {
       const itemText = await items.nth(index).innerText();
       assert.match(itemText, /Erros e sem resposta completa\s+0\b/);
@@ -382,11 +439,10 @@ test("erros diferentes no mesmo domínio preservam os totais do servidor sem rec
   const c = await open(model), { page } = c;
   try {
     await checkSummary(page, attempt.remoteResult, "mesmas contagens e outro erro");
-    const plan = page.locator(".learning-plan");
-    await plan.waitFor();
-    assert.match(await plan.innerText(), /respostas disponíveis não coincidem com o resultado/i);
-    assert.equal(await page.locator(".learning-plan a, .practice-domain-report-study").count(), 0);
+    await checkDivergence(page);
     assert.equal(await page.locator(".practice-review > details").getAttribute("data-practice-item"), String(first));
+    await page.getByRole("button", { name: "Todas (8)" }).click();
+    await checkDivergence(page);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });

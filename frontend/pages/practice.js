@@ -401,7 +401,8 @@ function reviewQuestion(attempt, result, id, neighboring, learning, review) {
     attempt.answers[other]?.length === questionById(other, attempt.examId).correct.length);
   const mismatch = attempt.remoteResult && correct !== sameAnswers(question, attempt.answers[id]);
   const extraOpen = review?.openSupports?.has(id);
-  const study = review?.guidance !== "ready" ? "" : correct || !complete ? questionLearning(attempt, id, learning)
+  const study = !review.showStudy ? "" : correct || !complete ? questionLearning(attempt, id, learning)
+    : review.guidance !== "ready" ? ""
     : `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`;
   const nextLink = (target, label) => target === undefined ? "" : resultLink(`practice-review-item-${target}`, label, "button secondary");
   const [previous, next] = neighboring;
@@ -439,11 +440,10 @@ export function domainReportSection(report, attempt, learning, showStudy = true)
   // Sem fechar, o domínio mostra só o total de erros e sem resposta completa, nunca um número negativo.
   const known = report.domains.reduce((sum, { unanswered }) => sum + (unanswered ?? 0), 0);
   const closes = report.domains.some(({ unanswered }) => unanswered === null) ? known <= overall.unanswered : known === overall.unanswered;
-  const titleOf = ({ title }) => title === "Conceitos de nuvem" ? "Conceitos da nuvem" : title;
   const highlights = (state, label) => {
     const domains = report.domains.filter((domain) => domain.state === state);
     return domains.length ? `<div><strong>${label}</strong>
-      ${domains.map((domain) => resultLink(`practice-domain-${e(domain.id)}`, e(titleOf(domain)))).join("")}</div>` : "";
+      ${domains.map((domain) => resultLink(`practice-domain-${e(domain.id)}`, e(domain.title))).join("")}</div>` : "";
   };
   const rows = report.domains.map((domain) => {
     const evaluated = domain.total > 0;
@@ -457,11 +457,11 @@ export function domainReportSection(report, attempt, learning, showStudy = true)
     ];
     const status = domainStates[domain.state];
     return `<li class="practice-domain-report-item" data-domain-id="${e(domain.id)}" data-domain-state="${e(domain.state)}">
-      <h3 id="practice-domain-${e(domain.id)}">${e(titleOf(domain))}</h3>
+      <h3 id="practice-domain-${e(domain.id)}">${e(domain.title)}</h3>
       ${status ? `<p class="practice-domain-report-state">${status}</p>` : ""}
-      ${evaluated ? `<progress class="practice-progress" max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(titleOf(domain))}" aria-valuetext="${domain.correct} de ${domain.total}"></progress>` : ""}
+      ${evaluated ? `<progress class="practice-progress" max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}" aria-valuetext="${domain.correct} de ${domain.total}"></progress>` : ""}
       <dl class="practice-domain-report-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      ${showStudy && report.classification === "ready" && wrong > 0 && split ?
+      ${showStudy && report.classification !== "unavailable" && wrong > 0 && split ?
         `<div class="practice-domain-report-study-mount" data-learning-domain="${e(domain.id)}">${learning?.renderDomainRecommendations(attempt, domain.id) || ""}</div>` : ""}
     </li>`;
   }).join("");
@@ -476,6 +476,23 @@ export function domainReportSection(report, attempt, learning, showStudy = true)
   </section>`;
 }
 
+// Os vínculos editoriais partem das escolhas locais. O motor pode usar o resultado
+// remoto ou recorrer ao local se ele for inválido, por isso conferimos o registro bruto.
+function matchesSavedResult(attempt, exam) {
+  if (attempt.bankVersion != null && attempt.bankVersion !== exam.bankId) return false;
+  const saved = attempt.remoteResult;
+  if (saved == null) return true;
+  const local = practiceResult({ ...attempt, remoteResult: null });
+  return ["total", "answered", "unanswered", "correct", "incorrect", "percent"].every((key) => saved[key] === local[key]) &&
+    Array.isArray(saved.wrongIds) && saved.wrongIds.length === local.wrongIds.length &&
+    local.wrongIds.every((id) => saved.wrongIds.includes(id)) &&
+    Array.isArray(saved.domains) && saved.domains.length === local.domains.length &&
+    local.domains.every(({ id, total, correct, percent }) => {
+      const domain = saved.domains.find((row) => row?.id === id);
+      return domain?.total === total && domain.correct === correct && domain.percent === percent;
+    });
+}
+
 function resultPage(ui, supplied, learning, review, returnToJourney = false) {
   const attempt = supplied || ui.model.history.find(({ id }) => id === ui.reviewId) || ui.model.current;
   if (!attempt?.completedAt) return examPage(ui);
@@ -487,9 +504,11 @@ function resultPage(ui, supplied, learning, review, returnToJourney = false) {
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
   const activeExam = review?.guidance === "exam";
-  const showStudy = review?.guidance === "ready" && confirmed;
+  const showStudy = !activeExam && matchesSavedResult(attempt, exam);
   const notice = activeExam ? "A revisão e os apoios ficam disponíveis após o término do exame em andamento." :
-    "Os apoios desta revisão ficam disponíveis quando o histórico de simulados for confirmado.";
+    !showStudy ? "As respostas disponíveis não coincidem com o resultado. Consulte a revisão comentada." :
+    review?.guidance === "history" && result.answered > result.correct ?
+      "Os apoios individuais para respostas incorretas aparecem quando o histórico de simulados for confirmado." : "";
   const report = domainReport(result, certification, attempt, { confirmed: confirmed && review?.guidance !== "history" });
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
     <div class="practice-result-header">
@@ -500,13 +519,13 @@ function resultPage(ui, supplied, learning, review, returnToJourney = false) {
           ${activeExam ? "" : resultLink("practice-review-title", "Abrir revisão comentada", "button primary")}
           ${returnToJourney ? button("return-to-study-journey", "Voltar à Jornada") : backToExam()}
         </div>
-        ${showStudy ? `<div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>` :
-          `<p class="practice-content-note" role="status" data-learning-recovery-notice>${notice}</p>`}
+        ${showStudy ? `<div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>` : ""}
+        ${notice ? `<p class="practice-content-note" role="status" data-learning-recovery-notice>${notice}</p>` : ""}
         ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
       </section>
     </div>
     ${domainReportSection(report, attempt, learning, showStudy)}
-    ${activeExam ? "" : reviewSection(ui, attempt, result, ids, learning, showStudy ? review : { ...review, guidance: "history" })}`;
+    ${activeExam ? "" : reviewSection(ui, attempt, result, ids, learning, { ...review, showStudy })}`;
 }
 
 function reviewSection(ui, attempt, result, ids, learning, review) {

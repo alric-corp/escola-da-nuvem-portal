@@ -320,7 +320,10 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   assert.equal(await plan(page).locator(".learning-list a").count(), 2);
   const lead = plan(page).locator(".practice-plan-lead");
   assert.match(await lead.innerText(), /Comece por .+\./);
-  assert.equal(await lead.getByRole("link", { name: /Revisar conceito|Comparar serviços/ }).count(), 1);
+  const topic = await lead.locator("strong").innerText();
+  const action = lead.getByRole("link", { name: /^(Revisar conceito|Comparar serviços) sobre / });
+  assert.equal(await action.count(), 1);
+  assert.equal(await lead.getByRole("link", { name: `${topic} (abre em nova aba)` }).count(), 1);
   const extras = plan(page).locator("details");
   assert.equal(await extras.locator("a").isVisible(), false);
   await extras.locator("summary").press("Enter");
@@ -416,9 +419,10 @@ test("N3 mantém a direção do mapa e omite contraste sem concordância da resp
   await openRecoveryResult(second.page);
   const disagreementRow = reviewRow(second.page, 45);
   await disagreementRow.locator(":scope > summary").click();
-  await recovery(disagreementRow).waitFor();
+  assert.equal(await recovery(disagreementRow).count(), 0);
+  assert.equal(await second.page.locator("[data-learning-question], [data-learning-plan], [data-learning-domain]").count(), 0);
   assert.match(await disagreementRow.locator(":scope > summary").innerText(), /Incorreta/);
-  assert.equal(await recovery(disagreementRow).locator("[data-learning-contrast]").count(), 0);
+  assert.equal(await disagreementRow.locator("[data-learning-contrast]").count(), 0);
   assert.match(await disagreementRow.innerText(), /resultado salvo desta questão difere/);
 });
 
@@ -426,8 +430,9 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
   const f = await learningFixture(t);
   const bank = practiceExamById("clf-c02-02-v1"), account = "fixture-n3-owner";
   const completed = recoveryFixture(bank, [5], { 5: ["D"] }).history[0];
-  await f.api(account, null, { kind: "attempt", id: completed.id, operationId: randomUUID(), action: "import",
-    data: importPracticeData(completed) });
+  const saved = await f.api(account, null, { kind: "attempt", id: completed.id, operationId: randomUUID(), action: "import",
+    expectedVersion: 0, data: importPracticeData(completed) });
+  assert.equal(saved.status, 200);
   const context = await f.context(account, { [ownedPracticePrefix(account, bank.id) + completed.id]: completed });
   let allowHistory = false;
   await context.route((url) => url.pathname === "/learning/clf-c02/progress" && url.searchParams.get("kind") === "attempt" &&
@@ -441,7 +446,10 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
   assert.equal(await recovery(row).count(), 0);
   const notice = page.locator("[data-learning-recovery-notice]");
   assert.match(await notice.innerText(), /quando o histórico de simulados for confirmado/);
-  assert.equal(await page.locator("[data-learning-plan], [data-learning-domain], [data-learning-question]").count(), 0);
+  await page.locator("[data-learning-plan] .practice-plan-lead a").waitFor();
+  assert.equal(await page.locator("[data-learning-domain] .practice-domain-report-study").count(), 1);
+  assert.equal(await page.locator("[data-learning-question]").count(), 0);
+  assert.equal(await page.locator('[data-domain-state="measured"]').count(), 4);
   assert.ok(await row.locator(".practice-option-feedback").count());
   allowHistory = true;
   await page.locator('[data-action="refresh-learning-sync"]').click();

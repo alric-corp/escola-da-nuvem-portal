@@ -262,6 +262,57 @@ test("B9: histórico indisponível permite treino e não afirma que faltam erros
   await page.getByText(/Nenhum erro pendente/).waitFor();
 });
 
+test("#358: com histórico indisponível, a revisão acompanha um exame de outro banco em outra aba", { timeout: 40_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-result-pending-history";
+  const reviewed = practiceExamById("clf-c02-02-v1");
+  const model = freshPractice(reviewed.id);
+  const start = Date.now() - 60_000;
+  assert.ok(startPractice(model, { mode: "study", shuffle: false, questionIds: [5, 1] }, start));
+  model.current.answers[5] = ["D"];
+  assert.ok(finishPractice(model, start + 1000));
+  const saved = await f.api(sub, null, { kind: "attempt", action: "import", id: model.current.id,
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(model.current) });
+  assert.equal(saved.status, 200);
+
+  // As duas abas compartilham o resultado em cache. Só a aba da revisão não consegue consultar a lista.
+  const { page: exam, context } = await f.open(sub, route);
+  await synced(exam);
+  const reader = await context.newPage();
+  await reader.route(attemptList, (request) => request.fulfill({ status: 503, json: { error: "history_unavailable" } }));
+  await reader.goto(f.origin + "/?" + new URLSearchParams({ simulados: practiceExamPath(reviewed) }));
+  await syncStatus(reader).filter({ hasText: "Sincronização indisponível" }).waitFor();
+  await action(reader, "open-result", model.current.id).click();
+  const openedAt = await reader.evaluate(() => performance.timeOrigin);
+  const review = reader.locator(".practice-review");
+  const checkSupport = async () => {
+    await review.waitFor();
+    await reader.locator("[data-learning-plan] a").first().waitFor();
+    await reader.locator("[data-learning-domain] a").first().waitFor();
+    const item = review.locator('[data-practice-item="1"]');
+    if (!await item.evaluate((details) => details.open)) await item.locator(":scope > summary").click();
+    await item.locator(".practice-answer-summary").waitFor();
+    await item.locator("[data-learning-question] a").first().waitFor();
+    assert.equal(await reader.locator('[data-domain-state="measured"]').count(), 4);
+  };
+  await checkSupport();
+
+  await action(exam, "setup").click();
+  await exam.locator("#practice-mode-exam").check();
+  await action(exam, "start").click();
+  await exam.locator("#practice-question-title").waitFor();
+  await review.waitFor({ state: "detached" });
+  await reader.locator("[data-learning-recovery-notice]").filter({ hasText: /exame/ }).waitFor();
+  for (const page of [reader, exam])
+    assert.equal(await page.locator(".practice-review, .practice-answer-summary, .practice-option-feedback, [data-learning-plan], [data-learning-domain], [data-learning-question]").count(), 0);
+
+  await action(exam, "request-finish").click();
+  await action(exam, "finish").click();
+  await cachedResult(exam).waitFor();
+  await checkSupport();
+  assert.equal(await reader.evaluate(() => performance.timeOrigin), openedAt);
+});
+
 test("dois contextos retomam respostas, idioma, ordem e prazo de servidor, inclusive após perda da resposta de criação", async (t) => {
   const f = await learningFixture(t);
   const sub = "practice-resume";
