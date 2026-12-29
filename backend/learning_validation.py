@@ -1,5 +1,6 @@
 """Validation primitives for the CLF-C02 learning progress API."""
 
+import json
 import re
 
 
@@ -13,6 +14,21 @@ class LearningError(Exception):
         super().__init__(code)
         self.status = status
         self.payload = {"error": code, **details}
+
+
+def unique_fields(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("duplicate JSON fields")
+    return value
+
+
+def reject_constant(_):
+    raise ValueError("invalid JSON constant")
+
+
+def strict_json(text, *, object_pairs_hook=unique_fields):
+    return json.loads(text, object_pairs_hook=object_pairs_hook, parse_constant=reject_constant)
 
 
 def require(condition, code="invalid_data"):

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from learning_attempts import CATALOG, transition, validate
+from learning_attempts import load_catalog, transition, validate
 from learning_validation import LearningError
 
 
@@ -49,12 +49,27 @@ class LearningAttemptTests(unittest.TestCase):
 
     def test_retired_bank_replays_can_validate_and_history_can_be_graded(self):
         current = apply("create", creation())
-        with patch.dict(CATALOG["exams"][EXAM], {"available": False}):
+        with patch.dict(load_catalog()["exams"][EXAM], {"available": False}):
             # Request validation runs before the persisted idempotency receipt lookup.
             self.assertEqual(validate("create", creation())["bankVersion"], EXAM)
             self.assert_error(400, "invalid_attempt", "create", creation())
             self.assertEqual(apply("finalize", {}, current)["status"], "completed")
             self.assertEqual(apply("import", legacy(completedAt=START))["result"]["correct"], 1)
+
+    def test_missing_references_are_invalid_but_broken_profiles_are_retryable(self):
+        current = apply("create", creation())
+        profile = {"bankVersion": EXAM, "available": True, "minutes": 90, "questions": {
+            "1": ["1", "ABCD", "A"], "2": ["2", "ABCD", "B"], "4": ["4", "ABCD", "X"],
+        }}
+        with patch("learning_attempts.load_catalog", return_value={"exams": {EXAM: profile}}):
+            self.assert_error(503, "storage_unavailable", "create", creation())
+            self.assert_error(503, "storage_unavailable", "finalize", {}, current)
+            del profile["questions"]["4"]
+            self.assert_error(400, "invalid_attempt", "create", creation())
+            self.assert_error(400, "invalid_attempt", "finalize", {}, current)
+            profile["questions"]["4"] = ["4", "ABCD", "D"]
+            profile["questions"]["5"] = None
+            self.assertEqual(apply("finalize", {}, current)["status"], "completed")
 
     def test_invalid_creation_inputs(self):
         for update in (
