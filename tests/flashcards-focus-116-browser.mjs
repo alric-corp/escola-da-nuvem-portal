@@ -775,3 +775,32 @@ test("#369: fora do modo foco, Revelar fica acima do menu em 390 × 600", async 
   await answer(page).waitFor();
   assert.deepEqual((await sessionState(page)).outcomes, ["recalled"]);
 });
+
+for (const end of ["touchEnd", "touchCancel"]) {
+  test(`#369: segunda pressão em Revelar começa antes de 400 ms e termina depois (${end})`, async (t) => {
+    const page = await open(t, { ...profiles["390-escuro"], height: 600 });
+    const cdp = await page.context().newCDPSession(page);
+    const card = deck.cards.find(({ id }) => id === "svc-management-console-interface-web");
+    await startWith(page, card);
+    await page.evaluate(() => document.fonts.ready);
+    const box = await reveal(page).boundingBox();
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.touchscreen.tap(point.x, point.y);
+    await page.waitForTimeout(180);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.waitForTimeout(285);
+    await cdp.send("Input.dispatchTouchEvent", { type: end, touchPoints: [] });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    assert.deepEqual(await records(page), {});
+    assert.deepEqual((await sessionState(page)).outcomes, []);
+    assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-response");
+    // Um novo gesto intencional no mesmo lugar deve ser aceito normalmente.
+    const rating = await page.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest("button")?.dataset.flashcardRating, point);
+    assert.ok(rating);
+    await page.touchscreen.tap(point.x, point.y);
+    await answer(page).waitFor({ state: "detached", timeout: 3000 });
+    const record = (await records(page))[flashCardKey(card)];
+    assert.deepEqual([record.rating, record.count], [rating, 1]);
+  });
+}

@@ -937,20 +937,32 @@ function guardRepeatedPointer(ui, pointer, selector) {
   // precisa sobreviver às renderizações da confirmação da sincronização.
   const { session, revealed } = ui;
   const initialScroll = window.scrollY;
-  const options = { capture: true, signal: AbortSignal.timeout(replayWindowMs) };
-  let repeatedMouseDown = false;
+  const guard = new AbortController();
+  const options = { capture: true, signal: guard.signal };
+  const stop = () => guard.abort();
+  const deadline = setTimeout(stop, replayWindowMs);
+  let pressed = false;
   const ignoreRepeatedPointer = (event) => {
     if (!event.isTrusted || (event.type === "click" && event.detail === 0)) return;
-    const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
-    if (!touch && event.detail < 2 && !(event.type === "click" && repeatedMouseDown)) return;
-    if (current !== ui || ui.session !== session || ui.revealed !== revealed || !document.querySelector(selector)) return;
-    // Com texto ampliado, o aluno pode rolar até a avaliação e tocar no mesmo
-    // ponto físico de Revelar. Esse toque pertence ao conteúdo que ele procurou.
-    if (Math.abs(window.scrollY - initialScroll) > replayDistancePx) return;
-    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > replayDistancePx) return;
-    repeatedMouseDown = !touch && event.type === "mousedown";
+    if (current !== ui || ui.session !== session || ui.revealed !== revealed || !document.querySelector(selector)) return stop();
+    if (pressed && event.type === "pointerdown") return stop();
+    if (!pressed) {
+      const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
+      if (!touch && event.detail < 2) return;
+      // Após rolar até a avaliação, o mesmo ponto físico já é uma escolha intencional.
+      if (Math.abs(window.scrollY - initialScroll) > replayDistancePx) return;
+      if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > replayDistancePx) return;
+      // Os 400 ms delimitam o início da segunda pressão. Se ela atravessar o
+      // prazo, descarte também seu clique. Um cancelamento libera a próxima ação.
+      pressed = true;
+      clearTimeout(deadline);
+      document.addEventListener("pointercancel", stop, options);
+      // A soltura nem sempre produz um clique (por exemplo, fora do botão).
+      document.addEventListener("pointerup", () => setTimeout(stop, replayWindowMs), { ...options, once: true });
+    }
     event.preventDefault();
     event.stopPropagation();
+    if (event.type === "click") stop();
   };
   document.addEventListener("pointerdown", ignoreRepeatedPointer, options);
   document.addEventListener("mousedown", ignoreRepeatedPointer, options);
