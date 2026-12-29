@@ -1189,6 +1189,91 @@ for (const topicId of guidedTopics) {
   }
 }
 
+// #237: no S3 os cenários recolhem. O exame não pode perder o teclado num cenário fechado, e o resumo
+// focado continua à vista quando o caso e as pistas voltam acima dele.
+for (const view of [{ width: 1440 }, { width: 390, height: 844, touch: true }, { width: 320, height: 844, zoom: true, scheme: "dark" }]) {
+  test(`#237: exame em outra aba com cenário do S3 recolhido mantém o foco num destino à vista, a ${view.width}px`, async (t) => {
+    const { decisionScenarios } = await import("../frontend/data/aws-library/visual/decisions.js");
+    const { key, model } = guidedExam();
+    const { page, prefix } = await open(t, { me: learner, ...view });
+    const other = await page.context().newPage();
+    await other.goto(prefix + "biblioteca=clf-c02/sns");
+    const exam = (record) => other.evaluate(({ key, record }) => {
+      if (record) localStorage.setItem(key, JSON.stringify(record));
+      else localStorage.removeItem(key);
+    }, { key, record });
+    const [first, second] = decisionScenarios["classes-do-s3"].items;
+    const example = page.getByText("Ver um caso resolvido", { exact: true });
+    const summaryOf = (item) => page.locator(".s3-case > details > summary").filter({ hasText: item.title });
+    const radioOf = (item) => page.locator(`[data-decision="${item.id}"] input[type=radio]`).first();
+    const pressOn = async (locator, key) => {
+      await locator.focus();
+      await page.keyboard.press(key);
+    };
+    const snapshot = () => page.evaluate(() => ({
+      open: [...document.querySelectorAll(".s3-case > details")].map((node) => node.open),
+      checked: [...document.querySelectorAll(".aws-decisions input:checked")].map((node) => `${node.name}=${node.value}`),
+    }));
+    const assertFocusInView = async (locator, where) => assert.ok(await locator.evaluate((node) => {
+      const box = (node.closest("label") || node).getBoundingClientRect();
+      const nav = document.querySelector(".sidebar nav");
+      const visibleBottom = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+      return node === document.activeElement && node.matches(":focus-visible") && box.top >= 0 && box.bottom <= visibleBottom;
+    }), `${where}: o foco deve estar no destino esperado, visível`);
+    const states = [
+      { name: "primeiro cenário recolhido", expected: summaryOf(first),
+        prepare: () => pressOn(summaryOf(first), "Enter") },
+      { name: "cenário com a escolha recolhido", expected: summaryOf(second),
+        prepare: async () => {
+          await pressOn(summaryOf(second), "Enter");
+          await pressOn(radioOf(second), "Space");
+          await pressOn(summaryOf(second), "Enter");
+        } },
+      { name: "escolha à vista no segundo cenário", expected: radioOf(second),
+        prepare: async () => {
+          await pressOn(summaryOf(second), "Enter");
+          await pressOn(radioOf(second), "Space");
+        } },
+      { name: "escolha à vista e outra recolhida antes dela", expected: radioOf(second),
+        prepare: async () => {
+          await pressOn(radioOf(first), "Space");
+          await pressOn(summaryOf(first), "Enter");
+          await pressOn(summaryOf(second), "Enter");
+          await pressOn(radioOf(second), "Space");
+        } },
+    ];
+    for (const state of states) {
+      const where = `${state.name}, ${view.width}px`;
+      await page.goto(prefix + "biblioteca=clf-c02/fundamentos/classes-do-s3");
+      await example.waitFor();
+      await state.prepare();
+      await tabTo(page, example, true);
+      await page.keyboard.press("Enter");
+      const before = await snapshot();
+      await exam(model);
+      await example.waitFor({ state: "hidden" });
+      await assertFocusInView(state.expected, `${where}, ao iniciar o exame`);
+      assert.deepEqual(await snapshot(), before, where);
+      await exam(null);
+      await example.waitFor({ state: "visible" });
+      await assertFocusInView(state.expected, `${where}, ao encerrar o exame`);
+      assert.deepEqual(await snapshot(), before, where);
+    }
+    // Com o exame ativo o aluno segue para outro resumo; ao encerrar, o caso volta acima dele.
+    await page.goto(prefix + "biblioteca=clf-c02/fundamentos/classes-do-s3");
+    await example.waitFor();
+    await tabTo(page, example);
+    await page.keyboard.press("Enter");
+    await exam(model);
+    await example.waitFor({ state: "hidden" });
+    await tabTo(page, summaryOf(second));
+    await exam(null);
+    await example.waitFor({ state: "visible" });
+    await assertFocusInView(summaryOf(second), `outro resumo, ${view.width}px, ao encerrar o exame`);
+    await other.close();
+  });
+}
+
 test("#309: a guarda preserva o foco externo e a posição de leitura ao atualizar sem exame", async (t) => {
   const { key, model } = guidedExam();
   const { page, prefix } = await open(t, { me: learner, width: 320, height: 844, zoom: true, scheme: "dark" });

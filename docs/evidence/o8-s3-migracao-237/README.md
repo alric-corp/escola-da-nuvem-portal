@@ -37,6 +37,16 @@ As capturas `depois-*-caso-aberto-*` e `depois-*-pistas-e-retorno-*` mostram os 
 - **Cenários:** situações, opções, ordem, respostas e retornos iguais aos da main.
 - **Exame ativo ou histórico ainda não confirmado:** nas duas práticas, caso, pistas, botão de verificação e retorno ficam ocultos, como em mensagens e criptografia (#309, opção B). Antes, o botão respondia durante o exame.
 
+## Correção de foco após a revisão (29/12)
+
+Os pareceres do primeiro head apontaram um P2: no S3, cujos cenários recolhem, o teclado caía no `body` quando o exame começava em outra aba, e o resumo focado podia ficar fora da tela quando o caso voltava. A correção fica no trecho de foco de `refreshChallengeLinks()`, em `frontend/app.js`:
+
+- o destino é a opção marcada à vista; se a escolha, ou a primeira opção, está num cenário fechado, é o resumo desse cenário, sem abri-lo;
+- o resumo de um cenário passa a ser acompanhado quando o caso e as pistas voltam, como já acontecia com a opção;
+- para acompanhar, basta o elemento ainda aparecer na tela, porque o aviso de sincronização pode crescer antes e deixá-lo só em parte visível.
+
+O teste `#237: exame em outra aba com cenário do S3 recolhido…`, em `tests/aws-challenges-browser.mjs`, falha sem a correção nas três larguras.
+
 ## Fontes AWS, consultadas em 29/12/2026
 
 - [Classes de armazenamento do Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html)
@@ -51,7 +61,7 @@ As capturas `depois-*-caso-aberto-*` e `depois-*-pistas-e-retorno-*` mostram os 
 
 ## Limites
 
-- **Foco no S3:** com o foco no caso resolvido, se um exame começa em outra aba e a opção que receberia o foco está num cenário fechado, o foco vai para o `body`. Isso acontece quando o primeiro cenário foi fechado ou quando há uma opção marcada num cenário fechado. O `Tab` seguinte leva ao primeiro cenário. A escolha do destino fica em `frontend/app.js`, fora desta fatia. Correção sugerida: escolher o primeiro rádio visível (`checkVisibility()`).
+- **Foco no S3:** se o aviso de sincronização empurrar o elemento focado inteiro para fora da janela antes de o caso voltar, a rotina não o busca, como quando a pessoa rola para longe.
 - Durante o exame, a introdução continua citando o caso e as pistas, como nas práticas já publicadas.
 - Na migração, trocar a opção depois de verificar não apaga o retorno anterior. No S3, apaga. Os dois comportamentos já existiam.
 - Testes só em Chromium. Fala de leitor de tela fora da prova.
