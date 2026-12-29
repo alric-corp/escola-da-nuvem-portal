@@ -687,7 +687,7 @@ if (process.env.WA_EVIDENCE_DIR) {
     const pdf = cardFor(mobile.lab, "C08");
     await summary(pdf).tap();
     await capture(pdf, "c08-celular");
-    const enlarged = await open(t, { viewport: { width: 320, height: 2400 }, textScale: 2, reducedMotion: "reduce" });
+    const enlarged = await open(t, { viewport: { width: 320, height: 3200 }, textScale: 2, reducedMotion: "reduce" });
     await enlarged.page.evaluate(() => document.fonts.ready);
     const repeated = cardFor(enlarged.lab, "C11");
     await summary(repeated).click();

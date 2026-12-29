@@ -1,0 +1,59 @@
+# Laboratório de arquitetura · Ondas B e C
+
+Abra Biblioteca AWS → CLF-C02 → Fundamentos → Well-Architected → Laboratório de arquitetura. Os atalhos A, B e C abrem o primeiro caso do grupo. A ficha mostra um caso por vez. Trocar de caso preserva a escolha durante a leitura. Mudar a resposta recolhe a revisão até a próxima verificação.
+
+**O que observar** — Os 24 casos têm 72 alternativas com consequências próprias e 60 percursos visuais, contando cada caminho complementar. A e B apresentam dois casos por pilar. C retoma os seis pilares com outras prioridades. Os 36 princípios da [matriz editorial](../../well-architected-v2-matriz-editorial.md) aparecem em português e inglês nos retornos.
+
+## Percurso para revisão
+
+1. Abra [B01](b01-decisao.jpg). Verifique sem escolher, marque uma opção e depois verifique. Compare os caminhos dos manuais e da agenda na [revisão](b01-revisao.jpg). Confira também [B03 em tema escuro](b03-celular.jpg) e [B06 no tablet](b06-tablet.jpg).
+2. Compare [C05](c05-decisao.jpg) com [C07](c07-decisao.jpg). O mesmo fluxo de documentos atende a dois requisitos distintos. No primeiro caso uma tarefa falha. No segundo os documentos chegam, mas demoram. Use os links da revisão para comparar C09 e [C11 com texto a 200%](c11-texto-200.jpg).
+3. Em [C08 no celular](c08-celular.jpg), compare o prazo de geração com o limite de custo. Em [C12](c12-decisao.jpg), marque uma opção por vez. A compressão na borda e na origem satisfazem os dois limites. O desconto isolado satisfaz apenas o orçamento. A [revisão com a segunda solução selecionada](c12-revisao.jpg) reconhece as duas e explica a terceira.
+4. Com um exame ativo em outra aba ou com o histórico por confirmar, as escolhas continuam disponíveis e a verificação fica oculta. Confira a volta do foco à opção quando uma prova começa durante a revisão.
+
+Os resultados dos pilotos são premissas didáticas. Os testes verificam a atividade no portal local. Não foram provisionadas cargas AWS. Bytes, GB-dia e segundos de vCPU são indicadores de uso. Uma redução de preço ou desses indicadores, isoladamente, não quantifica emissões.
+
+## Fontes verificadas em 29/12/2026
+
+A [tarefa 1.2 do CLF-C02](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain1.html) orienta a distinção entre pilares. As [definições do Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html) também distinguem disponibilidade e escalabilidade. Para os nomes dos princípios, foi conferida a edição em inglês de Cloud Workloads. Traduções editoriais estão identificadas na interface.
+
+[Excelência operacional](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html) · [Segurança](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html) · [Confiabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html) · [Eficiência de desempenho](https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-design-principles.html) · [Otimização de custos](https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html) · [Sustentabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html)
+
+| Caso | Pilar predominante e princípios | Requisito e verificação | Documentação AWS |
+| --- | --- | --- | --- |
+| B01 | Eficiência de desempenho · PERF2, PERF5 | Separar manuais públicos da agenda privada. Conferir p95 em cada área e acesso à agenda. | [Entrega pelo CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html) · [Políticas de cache](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-cache-policies.html) |
+| B02 | Eficiência de desempenho · PERF1, PERF3, PERF6, OP7 | Distinguir o prazo das miniaturas da execução contínua de vídeos. Medir também a espera. | [Duração no Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html) · [Lambda e SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html) · [ECS em Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html) |
+| B03 | Otimização de custos · CUS2, CUS4 | Preservar os exercícios. Contar as partidas e a cobrança do EBS mesmo com a EC2 parada. | [Parada de recursos ociosos](https://docs.aws.amazon.com/cost-management/latest/userguide/coh-stop-idle-resources.html) · [Encerramento da EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ec2-instance-termination-works.html) |
+| B04 | Otimização de custos · CUS1, CUS3, CUS5 | Reconciliar despesas diretas, compartilhadas e sem atribuição. Contar documentos válidos uma vez. | [Tags de alocação](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html) · [Tags no ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-using-tags.html) · [Custos compartilhados](https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html) |
+| B05 | Sustentabilidade · SUS1, SUS3, SUS5 | Conferir um PDF recente sem baixar o corpo. Comparar bytes por verificação. | [HeadObject no S3](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) · [Inventário do S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html) |
+| B06 | Sustentabilidade · SUS2, SUS6 | Limitar cópias e GB-dia de intermediários. Conferir versões, entregas finais e retenção. | [Ciclo de vida no S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html) · [Expiração e versões](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) · [Replicação no S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html) |
+| C01 | Excelência operacional · OP3, OP4, REL5 | Comprovar o ensaio da versão e a responsabilidade pela reversão. | [Princípios de Excelência operacional](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html) |
+| C02 | Excelência operacional · OP1, OP4, OP5, OP6, OP7 | Verificar quem recebe o aviso de atraso e qual ação tomar. Aprender com as retomadas. | [Princípios de Excelência operacional](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html) |
+| C03 | Segurança · SEG2, SEG6, SEG7 | Atribuir leituras a sessões e preservar evidências de acesso. | [Eventos de dados no CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html) · [Identificação de sessões no IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html) |
+| C04 | Segurança · SEG1, SEG3, SEG4, REL2 | Testar a recusa de exclusão e a restauração por pessoa autorizada. | [Modos de bloqueio no AWS Backup](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html) |
+| C05 | Confiabilidade · REL1, REL2, REL3 | Interromper uma tarefa e conferir manifestos únicos após uma nova tentativa. | [Entrega de mensagens no SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html) · [Prazo de invisibilidade](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html) · [Gravação condicional no S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) |
+| C06 | Confiabilidade · REL2, REL5, OP5 | Recuperar pedidos após exclusão lógica. Medir a perda e o tempo até retomar gravações. | [Restauração do RDS para um ponto no tempo](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html) · [Instância Multi-AZ do RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) |
+| C07 | Eficiência de desempenho · PERF3, PERF6, REL4 | Atender ao p95 na rajada mantendo os limites da etapa seguinte. | [Escalabilidade automática do ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html) · [Proteção de tarefas durante a redução](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-scale-in-protection.html) |
+| C08 | Eficiência de desempenho · PERF4, PERF5, CUS3 | Comparar p95 e custo por mil PDFs no mesmo piloto. | [Memória e CPU no Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html) |
+| C09 | Otimização de custos · CUS1, CUS3, SUS1 | Estimar o gasto por mil documentos com capacidade fixa, incluindo o compromisso anual. | [AWS Savings Plans](https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html) |
+| C10 | Otimização de custos · CUS3, CUS4, SEG3 | Retirar o tráfego do S3 do NAT sem perder o acesso externo. Verificar custos restantes. | [Gateway endpoint do S3](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html) · [Cobrança do NAT Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html) · [Endpoint de interface](https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html) |
+| C11 | Sustentabilidade · SUS1, SUS2, SUS3, SUS4 | Medir segundos de vCPU por manifesto válido. Isolar o efeito do reúso e o da troca de processador. | [Medição e acompanhamento de sustentabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/sus01.html) · [Processadores Graviton no ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-arm64.html) · [Entrega de mensagens no SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html) |
+| C12 | Sustentabilidade e Otimização de custos · SUS2, SUS4, SUS5, CUS3 | Verificar o mesmo mapa nas duas variantes de compressão. Comparar bytes por abertura e custo por mil. | [Conteúdo comprimido via CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/ServingCompressedFiles.html) · [Indicadores de sustentabilidade](https://docs.aws.amazon.com/wellarchitected/latest/framework/sus01.html) |
+
+## Reprodução local
+
+Use as dependências do projeto, Chromium do Playwright e Python com Moto. Reserve a trava compartilhada `browser-heavy` para a execução em navegador. As capturas usam somente a distribuição local, dados sintéticos e rede restrita a loopback.
+
+```sh
+npm run build --silent
+npm test
+npm run test:browser:check
+WA_EVIDENCE_DIR=test-results/well-architected-327 node --test --test-concurrency=1 \
+  --test-name-pattern='(#96|#327|Revisão de arquitetura da loja|todo desafio do registro abre|dicas dos desafios novos|catálogo, tarefas, fichas)' \
+  tests/aws-well-architected-browser.mjs tests/aws-visual-browser.mjs tests/aws-challenges-browser.mjs
+```
+
+- O gabarito de teste é independente dos dados do catálogo. Os testes também calculam as alternativas válidas de C08 e C12 a partir das duas colunas de medidas.
+- Em Chromium, o laboratório verifica as 72 escolhas em 1440 px e percorre os 24 casos antes e depois em 768, 390 e 320 px. O teste de toque usa 390 × 844 e movimento reduzido. O de texto ampliado confirma raiz de 32 px em 320 px. O de reflow usa 320 × 256, DPR 4 e fonte alternativa. As capturas de cartões usam altura maior para incluir o conteúdo inteiro.
+- A validação cobre teclado, foco visível, anúncio na árvore de acessibilidade, Claro, Escuro, Sistema, histórico pendente, falhas de armazenamento, início e conclusão de prova entre abas, V1 e Desafio #140. A tabela da V1 é verificada pelos seis nomes em ordem na seção original. As duas tabelas dos pilotos têm testes próprios.
+- Pendentes de avaliação independente ficam a leitura com tecnologia assistiva real, o julgamento pedagógico dos distratores e a revisão técnica sobre a árvore do PR. As capturas não comprovam publicação em produção.
