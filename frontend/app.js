@@ -6,7 +6,7 @@ import {
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
-import { currentReturnPoint, dropReturnPoints, keepReturnPoint, restoreReturnPoint } from "./aws-library-return.js";
+import { currentReturnPoint, dropReturnPoints, keepFocusInView, keepReturnPoint, restoreReturnPoint } from "./aws-library-return.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -1910,6 +1910,7 @@ function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigi
   const point = !push && currentReturnPoint(returnIdentity());
   if (point && restoreReturnPoint(point)) return;
   focusPractice(destination || "heading");
+  if (!push && !point?.source) keepFocusInView();
 }
 
 // #192 (O4): treino de confirmação aberto pela Jornada com as questões escolhidas pela máquina.
@@ -2339,10 +2340,10 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
   pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
-  const point = !push && !returning && currentReturnPoint(returnIdentity());
+  const point = !push && currentReturnPoint(returnIdentity());
   render(returning ? { flashReturn: returning } : point ? { challenge: returnedChallenge(point) } : undefined);
-  if (returning && focusFlashcardSource(returning)) return;
   if (point && restoreReturnPoint(point)) return;
+  if (returning && focusFlashcardSource(returning)) return;
   const library = $(".aws-library-page");
   const title = library?.querySelector("h1");
   const fragment = location.hash;
@@ -2354,6 +2355,7 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     pendingLibraryFragment = fragment;
     revealLibraryFragment();
   }
+  if (!push && !point?.source) keepFocusInView();
 }
 
 function updateLibraryFilters(change) {
@@ -2396,6 +2398,9 @@ function visitStudyJourney(push = false, returnOrigin) {
     if (studyJourney.focusReturnOrigin(returnOrigin)) return;
     if (journeyReturnOrigin === returnOrigin) journeyReturnOrigin = null;
   }
+  // Sem a origem da Jornada (o Guia abre entradas próprias para cada seção), vale a da entrada do histórico.
+  const point = !push && !returnOrigin && currentReturnPoint(returnIdentity());
+  if (point && restoreReturnPoint(point)) return;
   $("main h1")?.scrollIntoView({ block: "start" });
 }
 

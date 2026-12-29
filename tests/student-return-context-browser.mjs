@@ -33,6 +33,12 @@ before(async () => {
 after(async () => { await browser?.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); });
 
 const tokenFor = (sub) => `x.${Buffer.from(JSON.stringify({ sub, token_use: "access", scope: "portal/access" })).toString("base64url")}.x`;
+// Os módulos de conteúdo redesenham a página depois do título: espera a estrutura parar de mudar.
+const settled = (page) => page.waitForFunction(() => {
+  const size = document.querySelectorAll("main *").length, now = performance.now();
+  if (window.pageSize !== size) Object.assign(window, { pageSize: size, pageSince: now });
+  return now - window.pageSince > 400;
+}, null, { polling: 50 });
 const library = (value) => "?" + new URLSearchParams({ biblioteca: value });
 async function open(t, route, { width = 1440, height = 900, text = 1, touch = false } = {}) {
   const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height }, hasTouch: touch, ...(engine === "firefox" ? {} : { isMobile: touch }) });
@@ -58,6 +64,7 @@ async function open(t, route, { width = 1440, height = 900, text = 1, touch = fa
   });
   await page.goto(origin + prefix + route, { waitUntil: "networkidle" }); // os módulos de conteúdo carregam depois do título
   await page.locator("main h1").first().waitFor();
+  await settled(page);
   await page.evaluate(() => document.fonts.ready);
   if (text !== 1 && engine === "chromium") assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), 16 * text + "px");
   return page;
@@ -66,7 +73,8 @@ const place = (page) => page.evaluate(() => {
   const node = document.activeElement, box = node.getBoundingClientRect();
   return { target: node.dataset.awsLibraryPath ?? node.dataset.practiceRoute ?? (node.id || node.tagName), top: Math.round(box.top),
     visible: box.bottom > 0 && box.top < innerHeight,
-    open: [...document.querySelectorAll("main details")].map((details) => Number(details.open)).join("") };
+    open: [...document.querySelectorAll("main details")].map((details) => Number(details.open)).join(""),
+    views: [...document.querySelectorAll("main :is([data-dimension-choice], [data-diagram-step], .s3-options input):checked")].map((node) => `${node.name}=${node.value}`).join() };
 });
 const heading = (page) => page.locator("main h1").first().innerText();
 async function leave(page, link, touch) {
@@ -145,6 +153,48 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     await back(page, before);
   });
 
+  for (const [name, path, view, prepare, link] of [
+    ["dimensão do Comparador, a 390px", "clf-c02/comparador/classes-do-s3", { width: 390, height: 844, touch: true },
+      (page) => page.getByRole("radio", { name: "Todas as dimensões" }).check(), (page) => page.locator('main a[data-aws-library-path^="clf-c02/comparador/"]').last()],
+    ["dimensão do Comparador, a 390px com texto a 200%", "clf-c02/comparador/classes-do-s3", { width: 390, height: 844, text: 2, touch: true },
+      (page) => page.getByRole("radio", { name: "Todas as dimensões" }).check(), (page) => page.locator('main a[data-aws-library-path^="clf-c02/comparador/"]').last()],
+    ...[["S3", "clf-c02/s3"], ["VPC", "clf-c02/fundamentos/vpc-e-rotas"]].map(([title, path]) =>
+      [`índice da ficha ${title} na volta dos Flashcards, a 320px com texto a 200%`, path, { width: 320, height: 800, text: 2, touch: true },
+        (page) => page.locator("main details > summary").filter({ hasText: /^Nest[ae] (ficha|fundamento)/ }).click(),
+        (page) => page.getByRole("link", { name: "Ver cartões relacionados" })]),
+  ]) test(`${name} continua como estava`, async (t) => {
+    const page = await open(t, library(path), view);
+    await prepare(page);
+    const before = await leave(page, link(page), true);
+    await back(page, before);
+  });
+
+  test("a página encurta porque o retorno do exercício some: a origem volta à mesma altura", async (t) => {
+    const page = await open(t, library("clf-c02/fundamentos/criptografia"), { width: 390, height: 844, touch: true });
+    const decisions = page.locator(".aws-decision");
+    const size = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (const decision of await decisions.all()) {
+      await decision.locator('input[type="radio"]').first().check();
+      await decision.locator("[data-aws-decision-check]").click();
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight) > size + 100, "o retorno precisa aumentar a página");
+    await back(page, await leave(page, page.locator('main a[data-aws-library-path^="clf-c02/"]').locator("visible=true").last(), true));
+  });
+
+  test("sair pelo menu e voltar mantém a leitura no lugar, com o foco à vista", async (t) => {
+    const page = await open(t, library("clf-c02/fundamentos"));
+    await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+    const title = await heading(page);
+    await page.locator(".sidebar nav").getByText("Flashcards", { exact: true }).first().click();
+    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText !== text, title);
+    await page.goBack();
+    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs(await page.evaluate(() => scrollY) - 1500) <= 2);
+    const now = await place(page);
+    assert.ok(now.visible, JSON.stringify(now));
+  });
+
   test("no Guia, um link interno usado antes não tira o foco da origem", async (t) => {
     const page = await open(t, "?simulados=clf-c02/guia-da-certificacao", { width: 390, height: 844, touch: true });
     await page.evaluate(() => document.querySelectorAll(".cert-guide details").forEach((details) => { details.open = true; }));
@@ -153,13 +203,28 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     await back(page, await leave(page, page.locator('.cert-guide a[data-guide-destination="library"]').first(), true));
   });
 
-  test("sem a origem na memória, após recarregar, o foco vai ao título", async (t) => {
+  test("Jornada → Guia → link interno → voltar duas vezes devolve o foco ao link da Jornada", async (t) => {
+    const page = await open(t, "?jornada=clf-c02", { width: 390, height: 844, touch: true });
+    const link = page.locator('main a[data-practice-route="clf-c02/guia-da-certificacao"]').locator("visible=true").last();
+    const before = await leave(page, link, true), guide = page.url();
+    await page.locator('.cert-guide a[href^="#guia-"]').locator("visible=true").first().click();
+    await page.waitForFunction(() => location.hash);
+    await page.goBack();
+    await page.waitForFunction((url) => location.href === url, guide);
+    await back(page, before);
+  });
+
+  test("sem a origem na memória, após recarregar, o foco continua à vista", async (t) => {
     const page = await open(t, library("clf-c02/fundamentos"));
     const { title } = await leave(page, page.locator('main a[data-aws-library-path*="fundamentos/"]').locator("visible=true").last());
+    await settled(page);
     await page.reload({ waitUntil: "commit" });
     await page.waitForFunction((text) => ![undefined, text].includes(document.querySelector("main h1")?.innerText), title);
     await page.goBack();
-    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text && document.activeElement.tagName === "H1", title);
+    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
+    await settled(page);
+    const now = await place(page);
+    assert.ok(now.visible, JSON.stringify(now));
   });
 });
 
@@ -201,7 +266,30 @@ describe("montagem do desafio", { concurrency: 3 }, () => {
     assert.deepEqual(await board(page), choices);
   });
 
-  for (const [name, change, titleInView = true] of [
+  test("repetir a saída da mesma página não gasta o limite: a montagem volta depois de 25 idas e vindas", async (t) => {
+    const page = await open(t, library("clf-c02/desafios/clf-armazenamento-custos"));
+    await page.locator("details.aws-challenge-list > summary").click();
+    const slots = await page.locator("[data-challenge-list]").all();
+    for (const slot of slots) await slot.selectOption("standard");
+    await page.locator("#aws-challenge-validate").click();
+    await result(page).waitFor();
+    const filled = await board(page), text = await result(page).innerText();
+    const before = await leave(page, page.locator("[data-challenge-result]").locator('a[data-aws-library-path="clf-c02/s3"]').first());
+    await settled(page);
+    const next = page.locator('main a[data-aws-library-path="clf-c02/s3-glacier"]').last();
+    const service = await heading(page);
+    for (let turn = 0; turn < 25; turn += 1) {
+      await next.click();
+      await page.waitForFunction((title) => document.querySelector("main h1")?.innerText !== title, service);
+      await page.goBack();
+      await page.waitForFunction((title) => document.querySelector("main h1")?.innerText === title, service);
+    }
+    await back(page, before);
+    assert.deepEqual(await board(page), filled);
+    assert.equal(await result(page).innerText(), text);
+  });
+
+  for (const [name, change, title = true] of [
     ["exame iniciado", () => activeExam()],
     ["histórico ilegível", () => [activeExam()[0], "{"]],
     ["outra conta na sessão", () => ["avanca.session", JSON.stringify({ accessToken: tokenFor("outra-aluna"), expires: Date.now() + 86_400_000 })], false],
@@ -217,7 +305,7 @@ describe("montagem do desafio", { concurrency: 3 }, () => {
     assert.deepEqual(await board(page), {});
     assert.equal(await result(page).count(), 0);
     const { target, visible } = await place(page);
-    assert.equal(target, "H1");
-    if (titleInView) assert.ok(visible, "sem a origem na página, o título com foco precisa aparecer");
+    if (title) assert.equal(target, "H1");
+    assert.ok(visible, "sem a origem na página, o foco precisa continuar à vista");
   });
 });
