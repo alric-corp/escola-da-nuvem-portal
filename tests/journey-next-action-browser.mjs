@@ -11,7 +11,7 @@ import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
-import { learningFixture } from "./fixtures/learning-browser.mjs";
+import { learningFixture, token } from "./fixtures/learning-browser.mjs";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
@@ -77,12 +77,12 @@ async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
   }
-  await page.addInitScript((records) => {
+  await page.addInitScript(({ records, accessToken }) => {
     if (sessionStorage.getItem("n5.seeded")) return;
     sessionStorage.setItem("n5.seeded", "1");
-    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "n5", expires: Date.now() + 86_400_000 }));
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86_400_000 }));
     for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
-  }, records);
+  }, { records, accessToken: token(learner.userId) });
   await context.route("**/*", async (intercept) => {
     const request = intercept.request();
     const target = new URL(request.url());
@@ -180,6 +180,24 @@ test("#356: no primeiro acesso, Tab leva à leitura e a conclusão por toque ava
   assert.match(await plan(page).innerText(), /1 de 8 leituras/);
   assert.equal(await fits(page), true);
 });
+
+for (const width of [320, 390]) for (const difficulty of [false, true]) {
+  test(`#356: voltar após concluir a leitura mantém foco na nova ação a ${width} px e 200% (${difficulty ? "erro" : "início"})`, async (t) => {
+    const page = await open(t, { width, height: width === 320 ? 640 : 844, zoom: 2, records: difficulty ? seed() : {} });
+    const action = plan(page).locator("#study-journey-next-action");
+    await plan(page).locator(".study-journey-action-kind", { hasText: difficulty ? "erros recentes" : "Comece por aqui" }).first().waitFor();
+    const path = await action.getAttribute("data-aws-library-path");
+    await action.press("Enter");
+    await page.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).press("Enter");
+    await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+    await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).press("Enter");
+    await action.waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.notEqual(await action.getAttribute("data-aws-library-path"), path);
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  });
+}
 
 test("N5: com um simulado em modo exame, a Jornada mostra só a retomada", async (t) => {
   const page = await open(t, { records: seed({ activeExam: true }) });

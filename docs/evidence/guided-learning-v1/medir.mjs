@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { practiceExamById } from "../../../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../../../frontend/practice.js";
+import { token } from "../../../tests/fixtures/learning-browser.mjs";
 
 const [dist, phase] = process.argv.slice(2);
 assert.ok(dist && ["antes", "depois"].includes(phase), "Informe a pasta do build e a fase (antes ou depois).");
@@ -58,10 +59,15 @@ async function followAction(page, plan, profile, touch, name) {
   if (profile === "iniciante" || profile === "dificuldade") {
     const title = profile === "iniciante" ? /computação em nuvem/i : /Responsabilidade compartilhada/;
     await page.getByRole("heading", { level: 1, name: title }).waitFor();
-    const back = page.locator("button[data-study-journey-return]");
+    const back = page.getByRole("button", { name: "Voltar à Jornada", exact: true });
     if (touch) await back.tap();
     else await back.press("Enter");
     await action.waitFor();
+    await page.waitForFunction(() => {
+      const target = document.activeElement;
+      const { top, bottom } = target.getBoundingClientRect();
+      return target.id === "study-journey-next-action" && top >= 0 && bottom <= innerHeight;
+    });
   } else {
     await page.getByRole("heading", { level: 1, name: "Questão 7 de 65", exact: true }).waitFor();
     if (profile === "exame") assert.equal(await page.locator("#practice-check-answer").count(), 0, name);
@@ -80,10 +86,10 @@ async function measure(profile, width, height, size, colorScheme) {
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
   }
-  await page.addInitScript((records) => {
-    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "local", expires: Date.now() + 86_400_000 }));
+  await page.addInitScript(({ records, accessToken }) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86_400_000 }));
     for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
-  }, seed(profile));
+  }, { records: seed(profile), accessToken: token(learner.userId) });
   await page.route("**/*", serve);
   await page.goto(origin + prefix + "?jornada=clf-c02", { waitUntil: "networkidle" });
   const plan = page.getByRole("region", { name: "O que estudar hoje" });

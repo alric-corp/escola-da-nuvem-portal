@@ -168,6 +168,10 @@ test("apresentação: a confirmação elegível entra no plano e leva as questõ
 });
 
 test("apresentação: ciclo compacto com intervalo, resultado, reestudo e erro; no máximo três linhas", () => {
+  const beforeStudy = present([only(derive({ contents: {} }))]).cycle;
+  assert.match(beforeStudy, /<h3>Do erro à confirmação<\/h3>/);
+  assert.match(beforeStudy, /data-study-confirmation-state="erro"/);
+  assert.doesNotMatch(text(beforeStudy), /você estudou|Leitura concluída|Compreensão confirmada/);
   const spacing = only(derive());
   const html = present([spacing]).cycle;
   assert.match(text(html), /Responsabilidade compartilhada Erro em \d{2}\/\d{2} · Estudo registrado em \d{2}\/\d{2} A confirmação exige pelo menos 24 horas após o estudo/);

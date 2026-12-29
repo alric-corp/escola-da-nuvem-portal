@@ -330,6 +330,11 @@ const openAttemptHistory = "#study-journey-evidence[open] #study-journey-attempt
 function returnLink(origin) {
   const link = document.getElementById(origin.anchor);
   if (origin.kind === "result") return link?.closest(openAttemptHistory) ? link : null;
+  // Ao concluir uma leitura, a próxima ação pode ter outra rota. Só a fila pronta da mesma
+  // conta e com os mesmos filtros pode devolver o foco a esse botão, sem acionar o destino.
+  if (origin.kind === "study" && origin.anchor === "study-journey-next-action" &&
+      link?.matches('.study-journey [data-study-journey-queue="ready"] a.button.primary') &&
+      sameStudyOrigin(origin) && !origin.account.examActive) return link;
   return link?.matches(".study-journey [data-study-journey-origin]") && link.dataset.awsLibraryPath === origin.path ? link : null;
 }
 let returnPositionFrame = 0;

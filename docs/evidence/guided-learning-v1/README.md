@@ -50,6 +50,12 @@ A rolagem mínima considera a borda inferior do botão e desconta a barra fixa d
 - Com as alternativas recolhidas, o bloco manteve uma ação primária nas 64 combinações de cada versão. Só o perfil com dificuldade tem um segundo link visível no bloco, o desafio opcional. A contagem exclui a navegação geral do portal e os controles de expansão.
 - Nenhum cenário apresentou excesso de largura. Em telas estreitas, o botão precede visualmente o texto de apoio. O texto ampliado foi mantido.
 
+## Foco depois da conclusão
+
+Quatro regressões em `tests/journey-next-action-browser.mjs` cobrem o primeiro acesso e a dificuldade recente em 320 e 390 px com texto a 200%. Ao concluir a leitura e acionar “Voltar à Jornada”, a recomendação passa a ter outra rota. Os quatro casos reproduziram o foco no título fora da janela antes do ajuste e passaram a encontrar a nova ação em foco visível pelo teclado.
+
+Na conferência por toque em tema claro, a borda superior do elemento focado ficou em −333 px antes e 282 px depois em 320 × 640. Em 390 × 844, passou de −210 px para 302 px. Essas posições são relativas à janela já rolada. O ajuste só vale para a ação principal da fila pronta, na mesma conta, com os mesmos filtros e sem exame ativo. Os demais destinos mantêm a validação da origem.
+
 ## Como reproduzir
 
 Use os builds locais da base e do candidato, com as dependências de teste do repositório, Chromium do Playwright e o ambiente Python dos testes de sincronização. Gere cada build com `npm run build` na respectiva árvore antes das verificações. Execute os comandos a seguir na raiz do candidato com `BASE_DIST` apontando para o diretório de saída da base.

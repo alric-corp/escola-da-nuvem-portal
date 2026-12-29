@@ -303,7 +303,7 @@ export function studyConfirmationPlan(recommendations, { studyConfirmation, exam
     ? [historyUnavailableLine(pending.slice(0, 3), contentEntry)].filter(Boolean)
     : pending.map((topic) => confirmationLine(topic, contentEntry(topic.topicRef), recoveryContents, planned, quickListed)).filter(Boolean).slice(0, 3);
   const cycle = lines.length ? `<div class="study-journey-confirmation" data-study-confirmation>
-      <h3>Confirmação do que você estudou</h3>
+      <h3>Do erro à confirmação</h3>
       <ul class="study-journey-list">${lines.join("")}</ul>
     </div>` : "";
   return { recommendations: plan, cycle };
