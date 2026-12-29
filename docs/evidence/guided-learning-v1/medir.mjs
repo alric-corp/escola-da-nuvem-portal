@@ -47,6 +47,27 @@ async function serve(route) {
 const shots = new Set(["iniciante-390-100-claro", "dificuldade-390-100-escuro", "retomada-390-100-claro",
   "exame-390-100-escuro", "dificuldade-1440-100-claro", "iniciante-320-200-escuro"]);
 const browser = await chromium.launch();
+async function followAction(page, plan, profile, touch, name) {
+  const action = plan.locator("#study-journey-next-action");
+  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await action.evaluate((a) => document.activeElement === a && a.matches(":focus-visible") &&
+    getComputedStyle(a).outlineStyle !== "none"), name);
+  if (touch) await action.tap();
+  else await page.keyboard.press("Enter");
+  if (profile === "iniciante" || profile === "dificuldade") {
+    const title = profile === "iniciante" ? /computação em nuvem/i : /Responsabilidade compartilhada/;
+    await page.getByRole("heading", { level: 1, name: title }).waitFor();
+    const back = page.locator("button[data-study-journey-return]");
+    if (touch) await back.tap();
+    else await back.press("Enter");
+    await action.waitFor();
+  } else {
+    await page.getByRole("heading", { level: 1, name: "Questão 7 de 65", exact: true }).waitFor();
+    if (profile === "exame") assert.equal(await page.locator("#practice-check-answer").count(), 0, name);
+  }
+}
+
 async function measure(profile, width, height, size, colorScheme) {
   const context = await browser.newContext({ locale: "pt-BR", timezoneId: "America/Sao_Paulo", colorScheme,
     viewport: { width, height }, hasTouch: width <= 768, reducedMotion: "reduce" });
@@ -96,7 +117,9 @@ async function measure(profile, width, height, size, colorScheme) {
     // Somente após medir, aumente a altura para capturar a região sem a barra inferior sobreposta.
     await page.setViewportSize({ width, height: 4000 });
     await plan.screenshot({ path: path.join(import.meta.dirname, phase + "-" + name + ".png") });
+    await page.setViewportSize({ width, height });
   }
+  if (phase === "depois") await followAction(page, plan, profile, width <= 768, name);
   await context.close();
   assert.deepEqual(errors, [], name);
   return [profile, width, height, size, theme, result.y, result.scroll, result.primary, result.other, result.overflow, result.preceding];

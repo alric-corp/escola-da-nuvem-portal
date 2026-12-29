@@ -191,7 +191,7 @@ function nextActions(certification, { state, actions, deferred = null }, { nextR
     ${confirmationCycle}
     ${!readingLoaded && open ? `<p role="status">${e(studyStartProgressMessage(readingStatus))}</p>` : ""}
     ${challenge && open ? `<p class="study-journey-challenge">Desafio opcional · ${actionLink({ area: "library", path: challengePath(challenge.id) },
-      challenge.title, "text-link", "", "study-journey-next-challenge")}</p>` : ""}
+      challenge.title.toLocaleLowerCase("pt-BR"), "text-link", "", "study-journey-next-challenge")}</p>` : ""}
   </section>`;
 }
 
