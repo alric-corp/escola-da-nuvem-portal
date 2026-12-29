@@ -30,8 +30,11 @@ const choiceKey = ({ name, value }) => `${name}=${value}`;
 function inView(node) {
   const { top, bottom } = node.getBoundingClientRect();
   const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement);
-  return node.checkVisibility() && top >= (parseFloat(scrollPaddingTop) || 0) &&
-    bottom <= innerHeight - (parseFloat(scrollPaddingBottom) || 0);
+  if (!node.checkVisibility() || top < (parseFloat(scrollPaddingTop) || 0) ||
+    bottom > innerHeight - (parseFloat(scrollPaddingBottom) || 0)) return false;
+  // Uma barra fixa pode cobrir o alvo. Em links de várias linhas, teste a primeira linha de texto.
+  const line = node.getClientRects()[0];
+  return Boolean(line && node.contains(document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2)));
 }
 
 // Depois do popstate, o navegador ainda repõe a rolagem antiga: o ajuste vale no quadro seguinte, se a página ainda for a

@@ -483,6 +483,27 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
 });
 
 describe("montagem do desafio", { concurrency: 3 }, () => {
+  for (const [width, height] of [[320, 800], [390, 844]])
+    test(`sair pelo menu e voltar mantém o foco acima da barra do desafio ou nela, ${width}px a 200%`, async (t) => {
+      const page = await open(t, challenge, { width, height, text: 2, touch: true });
+      const title = await heading(page);
+      // A posição cabe na janela, mas fica sob as ações fixas ao voltar.
+      await page.locator('[data-challenge-slot="saida"]').evaluate((slot) => {
+        const bar = document.querySelector(".aws-challenge-controls");
+        slot.scrollIntoView({ block: "center", behavior: "instant" });
+        scrollBy({ top: slot.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom + 10, behavior: "instant" });
+      });
+      await page.locator("#library-menu-toggle").tap();
+      await page.locator("#library-navigation").getByText("Flashcards", { exact: true }).first().tap();
+      await page.getByRole("heading", { level: 1, name: "Flashcards AWS" }).waitFor();
+      await settled(page);
+      await page.goBack();
+      await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
+      await settled(page);
+      const now = await place(page);
+      assert.ok(now.visible, JSON.stringify(now));
+    });
+
   for (const [exit, title, link] of [["um conceito", "VPC, sub-redes e rotas", concept],
     ["Flashcards", "Flashcards AWS", (page) => page.locator("[data-challenge-result]").getByRole("link", { name: "Estudar com Flashcards" })]])
     test(`consultar ${exit} e voltar mantém montagem e resultado, que seguem editáveis`, async (t) => {
