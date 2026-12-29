@@ -172,8 +172,6 @@ export default {
     limit: "A analogia representa a forma de trabalho. Disponibilidade, destinos e protocolos dependem do serviço e da configuração.",
   },
   sources: [
-    ["Conversão de esquema com o AWS SCT", "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html"],
-    ["Migração de dados com o AWS DMS", "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"],
     ["AWS Storage Gateway e tipos de gateway", "https://docs.aws.amazon.com/storagegateway/"],
     ["AWS DataSync e pares de armazenamento", "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"],
     ["AWS Transfer Family e protocolos", "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html"],
@@ -181,6 +179,8 @@ export default {
     ["Fim de suporte do AWS Snowball nas Regiões comerciais", "https://aws.amazon.com/snowball/"],
     ["AWS Data Transfer Terminal e acesso", "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html"],
     ["Instalações e disponibilidade do terminal", "https://aws.amazon.com/data-transfer-terminal/faqs/"],
+    ["Conversão de esquema com o AWS SCT", "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html"],
+    ["Migração de dados com o AWS DMS", "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"],
     ["Serviços em escopo do CLF-C02", "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html"],
     ["Serviços fora do escopo do CLF-C02", "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-out-of-scope-services.html"],
   ],
