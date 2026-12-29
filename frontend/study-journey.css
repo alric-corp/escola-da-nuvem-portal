@@ -12,17 +12,65 @@
 }
 .onboarding { overflow-wrap: anywhere; }
 
-/* #230: primeiro acesso com tela estreita para o tamanho do texto (320 e 390 px a 150% ou 200%). O título desce ao
-   degrau das capas, sem nunca ficar maior que o normal, e a ação principal vem antes da frase de apoio: sem isso, o nome
-   da conta empurra «Começar minha preparação» para trás da barra inferior já na abertura. A ordem do foco não muda,
-   porque a frase não recebe foco. O nome vem do e-mail e pode ser longo: a saudação para em duas linhas, e o e-mail inteiro
-   continua à vista logo acima. */
+/* #230: um ponto de partida para a Jornada, com a Biblioteca como alternativa. */
+@media (max-width: 30rem) {
+  .page-heading:has(.study-onboarding-actions) {
+    gap: var(--space-3);
+    margin-block: var(--space-4);
+  }
+  .page-heading:has(.study-onboarding-actions) :is(.eyebrow, h1) { margin-block-end: var(--space-1); }
+  .page-heading:has(.study-onboarding-actions) .eyebrow { font-size: min(var(--type-caption), 6vw); }
+  .study-onboarding-actions { inline-size: 100%; }
+  .study-onboarding-actions .button {
+    inline-size: 100%;
+    line-height: var(--leading-snug);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .study-onboarding-actions .secondary {
+    padding-block: var(--space-1);
+    color: var(--color-action);
+    background: transparent;
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+}
+
+/* Com texto ampliado a saudação cresce com o nome, sem reticências. A frase de apoio
+   pode seguir as ações sem mudar a ordem dos controles no teclado. */
 @media (max-width: 17rem) {
-  .page-heading:has(.study-onboarding-actions) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+  .page-heading:has(.study-onboarding-actions) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    margin-block-start: 12px;
+  }
   .page-heading:has(.study-onboarding-actions) > div:first-child { display: contents; }
-  .page-heading:has(.study-onboarding-actions) h1 { font-size: min(var(--type-h1), max(var(--type-h2), 12.5vw)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .page-heading:has(.study-onboarding-actions) h1 {
+    font-size: min(var(--type-h1), max(var(--type-body), 10vw));
+    text-wrap: balance;
+  }
   .page-heading .study-onboarding-actions { order: 1; }
   .page-heading:has(.study-onboarding-actions) p { order: 2; margin-block-start: var(--space-3); }
+
+  /* Dar espaço à palavra inteira sem bloquear a quebra de e-mails longos. */
+  .panel.onboarding-academic { padding-inline: 12px; }
+  .panel.onboarding-academic h2 { font-size: clamp(var(--type-body-small), 9vw, var(--type-h3)); }
+  .onboarding-academic .form-footer .button { margin: 0; padding-inline: 8px; }
+}
+
+/* Só mostrar “Sem turma” após uma consulta bem-sucedida.
+   Turmas reais têm option[value]. Um erro do relatório mantém a turma selecionada. */
+.layout:has(.student-primary-nav):has(#cohort > option:only-child:not([value])):has(main > [role="alert"] [data-action="retry-boot"]) {
+  & :is(.cohort-label, #cohort) { display: none; }
+  & main > [role="alert"] { overflow-wrap: anywhere; }
+  & main > [role="alert"] .button {
+    max-inline-size: 100%;
+    white-space: normal;
+    line-height: var(--leading-snug);
+  }
 }
 
 .study-journey {
