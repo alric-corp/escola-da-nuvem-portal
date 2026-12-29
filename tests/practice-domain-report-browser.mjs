@@ -243,6 +243,8 @@ test("apoios de 24 questões com gravação pausada, API indisponível, offline 
     await page.getByRole("button", { name: "Todas (24)", exact: true }).press("Enter");
     const checkStudy = async (historyReady) => {
       await page.locator(".practice-plan-lead a").waitFor();
+      // O plano pode chegar antes da lista de tentativas, inclusive com as gravações pausadas.
+      if (historyReady) await page.locator("[data-learning-recovery-panel]").first().waitFor({ state: "attached" });
       assert.equal(await page.locator(".practice-review > details").count(), 24);
       assert.equal(await page.locator(".practice-review .learning-question").count(), historyReady ? 24 : 20);
       assert.equal(await page.locator("[data-learning-recovery-panel]").count(), historyReady ? 4 : 0);
@@ -292,6 +294,7 @@ test("o resultado sincronizado classifica só depois da confirmação e um vínc
   assert.deepEqual(await domainStates(pending), Array(4).fill("measured"));
   assert.match(await pending.innerText(), /classificação aguarda a confirmação/i);
   await page.locator(".practice-plan-lead a").waitFor();
+  await page.locator("[data-learning-recovery-panel]").first().waitFor({ state: "attached" });
   assert.equal(await pending.locator(".practice-domain-report-study").count(), 2);
   assert.equal(await page.locator("[data-learning-recovery-panel]").count(), 5);
 
@@ -595,6 +598,56 @@ async function finishFromInterface(page) {
   await page.getByRole("heading", { name: "Resultado do treino", exact: true }).waitFor();
   return page.locator(".practice-domain-report");
 }
+
+test("#358: o exame em outra aba só desloca o foco da revisão removida e permite voltar pelo teclado", async () => {
+  const student = "review-focus@example.test", reviewed = practiceExams.find(({ id }) => id === "clf-c02-02-v1");
+  const model = freshPractice(reviewed.id);
+  assert.ok(startPractice(model, { mode: "study", shuffle: false, questionIds: [5] }));
+  model.current.answers[5] = ["D"];
+  assert.ok(finishPractice(model));
+  const c = await openAccount(student, [[practiceKey(student, reviewed.id), model]], { width: 390, height: 844 });
+  const { page } = c;
+  try {
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceExamPath(reviewed) }));
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).click();
+    const peer = await page.context().newPage();
+    await peer.goto(origin + "/config.json");
+    const examKey = practiceKey(student, exam.id);
+    const other = freshPractice(exam.id);
+    const update = () => peer.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [examKey, other]);
+    const summary = page.locator("#practice-review-item-5");
+    const support = page.locator("#practice-recovery-action-5");
+    const outside = page.getByRole("button", { name: "Voltar ao simulado" });
+    const notice = page.locator("[data-learning-recovery-notice]");
+    const checkFocus = async (target) => {
+      assert.ok(await target.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return document.activeElement === node && rect.top >= 0 && rect.bottom <= innerHeight &&
+          node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+      }), `Foco visível em ${target}`);
+    };
+    for (const from of [summary, support, outside]) {
+      if (from !== outside) await summary.press("Enter");
+      await from.focus();
+      await from.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const top = (await from.boundingBox()).y;
+      assert.ok(startPractice(other, { mode: "exam" }));
+      await update();
+      await notice.filter({ hasText: /término do exame/ }).waitFor();
+      assert.equal(await page.locator(".practice-review, .practice-option-feedback, [data-learning-plan], [data-learning-domain]").count(), 0);
+      await checkFocus(from === outside ? outside : notice);
+      if (from === outside) assert.ok(Math.abs((await outside.boundingBox()).y - top) < 2);
+      assert.ok(finishPractice(other));
+      await update();
+      await summary.waitFor();
+      await checkFocus(from === outside ? outside : summary);
+      assert.equal(await page.locator(".practice-review details[open]").count(), 0);
+    }
+    await summary.press("Enter");
+    await support.waitFor();
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
 
 test("isolamento local A → B → A: no mesmo navegador, a tentativa de uma conta não entra no relatório da outra", async () => {
   const first = "aluno-a@example.test", second = "aluno-b@example.test";

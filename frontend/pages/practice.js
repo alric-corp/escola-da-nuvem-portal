@@ -499,7 +499,9 @@ function resultPage(ui, supplied, learning, review, returnToJourney = false) {
   const exam = practiceExamById(attempt.examId), certification = practiceCertificationForExam(attempt.examId);
   const result = practiceResult(attempt), ids = ui.filter === "all" ? attempt.questionIds : result.wrongIds;
   const confirmedRecord = ui.sync?.record("attempt", attempt.id);
-  const confirmed = !ui.sync || Boolean(confirmedRecord?.data?.result && confirmedRecord.version === attempt.syncVersion &&
+  // A proteção da revisão durante um exame não confirma a lista do histórico.
+  const confirmed = !ui.sync || Boolean(ui.sync.hasLoaded("attempt") && confirmedRecord?.data?.result &&
+    confirmedRecord.version === attempt.syncVersion &&
     confirmedRecord.data.completedAt === attempt.completedAt && ["completed", "expired"].includes(confirmedRecord.data.status));
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
@@ -520,7 +522,7 @@ function resultPage(ui, supplied, learning, review, returnToJourney = false) {
           ${returnToJourney ? button("return-to-study-journey", "Voltar à Jornada") : backToExam()}
         </div>
         ${showStudy ? `<div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>` : ""}
-        ${notice ? `<p class="practice-content-note" role="status" data-learning-recovery-notice>${notice}</p>` : ""}
+        ${notice ? `<p class="practice-content-note" role="status" data-learning-recovery-notice${activeExam ? ' id="practice-exam-notice" tabindex="-1"' : ""}>${notice}</p>` : ""}
         ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
       </section>
     </div>
