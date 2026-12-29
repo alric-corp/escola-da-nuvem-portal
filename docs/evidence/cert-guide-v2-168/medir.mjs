@@ -68,7 +68,8 @@ const shot = (page, name, options = {}) => page.screenshot({ path: path.join(out
 const openAll = (page) => page.locator(".cert-guide details").evaluateAll((items) => items.forEach((item) => { item.open = true; }));
 const results = { label, profiles: [] };
 
-for (const profile of [
+// A base tem oito perfis. Os de 768 px e os de instrutor foram acrescentados na medição do candidato.
+const profiles = [
   { name: "1440-claro", width: 1440, height: 900 },
   { name: "1440-escuro", width: 1440, height: 900, scheme: "dark" },
   { name: "390-claro", width: 390, height: 844 },
@@ -77,11 +78,14 @@ for (const profile of [
   { name: "320-claro-200", width: 320, height: 700, text: 2 },
   { name: "320-escuro-200", width: 320, height: 700, text: 2, scheme: "dark" },
   { name: "1440-claro-200", width: 1440, height: 900, text: 2 },
+];
+if (label !== "antes") profiles.push(
   { name: "768-claro", width: 768, height: 1024 },
   { name: "768-escuro-200", width: 768, height: 1024, text: 2, scheme: "dark" },
   { name: "1440-claro-instrutor", width: 1440, height: 900, role: "instructor" },
   { name: "390-claro-instrutor", width: 390, height: 844, role: "instructor" },
-]) {
+);
+for (const profile of profiles) {
   const { page, context, errors } = await open(profile);
   const initial = await page.evaluate(({ doubts, label }) => {
     const guide = document.querySelector(".cert-guide");
@@ -94,8 +98,10 @@ for (const profile of [
       return count;
     };
     return {
-      stages: document.querySelectorAll(".cert-guide-stage").length,
-      shortcuts: document.querySelectorAll("[data-guide-answer]").length,
+      ...(label === "antes" ? {} : {
+        stages: document.querySelectorAll(".cert-guide-stage").length,
+        shortcuts: document.querySelectorAll("[data-guide-answer]").length,
+      }),
       guideHeight: Math.round(guide.getBoundingClientRect().height),
       doubts: doubts.map(([doubt, before, after]) => {
         const id = `guia-${label === "antes" ? before : after}`;
@@ -106,7 +112,7 @@ for (const profile of [
     };
   }, { doubts, label });
   await openAll(page);
-  const opened = await page.evaluate(() => {
+  const opened = await page.evaluate((label) => {
     const visible = (el) => el.checkVisibility() && el.getBoundingClientRect().height > 0;
     const summaries = [...document.querySelectorAll(".cert-guide-section > details > summary")];
     const targets = [...document.querySelectorAll(".cert-guide summary, .cert-guide-link a, .cert-guide-link button, .cert-guide-answers a, .cert-guide-trail a, .cert-guide-checklist label")].filter(visible);
@@ -119,8 +125,10 @@ for (const profile of [
       return (light + 0.05) / (dark + 0.05);
     });
     return {
-      primaryActions: contrasts.length,
-      primaryContrast: contrasts.length ? Math.round(Math.min(...contrasts) * 100) / 100 : null,
+      ...(label === "antes" ? {} : {
+        primaryActions: contrasts.length,
+        primaryContrast: contrasts.length ? Math.round(Math.min(...contrasts) * 100) / 100 : null,
+      }),
       fontSize: getComputedStyle(document.documentElement).fontSize,
       guideHeightAllOpen: Math.round(document.querySelector(".cert-guide").getBoundingClientRect().height),
       overflow: document.documentElement.scrollWidth - innerWidth,
@@ -130,15 +138,17 @@ for (const profile of [
       maxPrimaryPerSection: Math.max(...[...document.querySelectorAll(".cert-guide-section")].map((el) => el.querySelectorAll("[data-primary]").length)),
       storageKeys: Object.keys(localStorage).concat(Object.keys(sessionStorage)).sort(),
     };
-  });
+  }, label);
   results.profiles.push({ ...profile, ...initial, ...opened, pageErrors: errors });
   await context.close();
 }
 
 // Percurso por Tab: todo controle do guia recebe foco com contorno visível e sem ficar atrás da barra fixa. Enter abre uma
 // seção recolhida e Espaço marca um item do checklist.
-results.keyboard = [];
-for (const [name, options] of [["1440-claro", { width: 1440, height: 900 }], ["390-claro", { width: 390, height: 844 }], ["320-escuro-200", { width: 320, height: 700, text: 2, scheme: "dark" }]]) {
+// Só o candidato tem a seção de voucher e medições de teclado.
+const keyboard = [];
+const keyboardProfiles = label === "antes" ? [] : profiles.filter(({ name }) => ["1440-claro", "390-claro", "320-escuro-200"].includes(name));
+for (const { name, ...options } of keyboardProfiles) {
   const { page, context } = await open(options);
   await openAll(page);
   const total = await page.evaluate(() => [...document.querySelectorAll(".cert-guide :is(summary, a[href], button, input)")]
@@ -169,10 +179,11 @@ for (const [name, options] of [["1440-claro", { width: 1440, height: 900 }], ["3
   const box = page.locator(".cert-guide-checklist input").first();
   await box.focus();
   await page.keyboard.press("Space");
-  results.keyboard.push({ name, controls: total, ...seen, enterOpens, spaceChecks: await box.isChecked(),
+  keyboard.push({ name, controls: total, ...seen, enterOpens, spaceChecks: await box.isChecked(),
     checklistCount: await page.locator(".cert-guide-checklist-count").innerText() });
   await context.close();
 }
+if (keyboard.length) results.keyboard = keyboard;
 
 // Capturas do estado inicial em páginas próprias: a de página inteira zera o tamanho de fonte emulado pelo navegador.
 for (const [name, options, fullPage] of [
@@ -206,7 +217,7 @@ await browser.close();
 await new Promise((resolve) => server.close(resolve));
 await writeFile(path.join(out, `medicoes-${label}.json`), `${JSON.stringify(results, null, 2)}\n`);
 for (const profile of results.profiles) {
-  console.log(label, profile.name, "fonte", profile.fontSize, "altura", profile.guideHeight, "→", profile.guideHeightAllOpen, "overflow", profile.overflow, "ind", `${profile.sectionSummariesWithIndicator}/${profile.sectionSummaries}`, "alvo", profile.smallestTarget, "prim", profile.maxPrimaryPerSection, "contraste", profile.primaryContrast, "erros", profile.pageErrors.length, "etapas", profile.stages, "atalhos", profile.shortcuts, profile.storageKeys.join(","));
+  console.log(label, profile.name, "fonte", profile.fontSize, "altura", profile.guideHeight, "→", profile.guideHeightAllOpen, "overflow", profile.overflow, "ind", `${profile.sectionSummariesWithIndicator}/${profile.sectionSummaries}`, "alvo", profile.smallestTarget, "prim", profile.maxPrimaryPerSection, "contraste", profile.primaryContrast ?? "-", "erros", profile.pageErrors.length, "etapas", profile.stages ?? "-", "atalhos", profile.shortcuts ?? "-", profile.storageKeys.join(","));
 }
-for (const entry of results.keyboard) console.log(label, "teclado", JSON.stringify({ ...entry, withoutOutline: entry.withoutOutline.slice(0, 5), covered: entry.covered.slice(0, 5) }));
+for (const entry of keyboard) console.log(label, "teclado", JSON.stringify({ ...entry, withoutOutline: entry.withoutOutline.slice(0, 5), covered: entry.covered.slice(0, 5) }));
 console.log(label, "390 dúvidas:", results.profiles.find(({ name }) => name === "390-claro").doubts.map((d) => `${d.doubt}=${d.closedDisclosures}/${d.shortcutTop ?? "-"}`).join(" | "));

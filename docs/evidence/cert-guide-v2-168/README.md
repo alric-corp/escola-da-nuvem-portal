@@ -22,33 +22,39 @@ No shell real do portal, com o build local e uma API fictícia. Nenhum dado real
 | Altura inicial do guia, 390 px | 5.786 px | 3.068 px |
 | Altura inicial do guia, 1440 px | 3.858 px | 2.036 px |
 | Altura inicial, 320 px com texto a 200% | 21.216 px | 10.461 px |
-| Altura com tudo aberto, 390 px | 16.782 px | 24.069 px |
+| Altura com tudo aberto, 390 px | 16.782 px | 24.908 px |
 | Dúvidas frequentes com atalho direto | 0 de 10 | 10 de 10 |
 | Seções recolhidas com indicador de abre/fecha | 0 de 7 | 17 de 17 |
-| Rolagem horizontal (320, 390, 768 e 1440 px; texto 100% e 200%; Claro e Escuro) | 0 | 0 |
+| Rolagem horizontal nos oito perfis comuns (320, 390 e 1440 px) | 0 | 0 |
 | Menor alvo de toque | 44 px | 44 px |
 | Contraste mínimo do texto da ação principal (Claro / Escuro) | não havia ação destacada | 5,97 / 6,61 |
 
-Nos perfis de instrutor (1440 e 390 px), o guia abre com as mesmas cinco etapas e dez atalhos.
+As duas versões medem oito perfis de estudante. Em 1440 e 390 px, ambas usam os temas Claro e Escuro a 100%. Em 1440 px há também o Claro a 200%. Em 320 px medem o Claro a 100% e ambos os temas a 200%.
 
-Teclado (1440, 390 e 320 px a 200%): 87 dos 90 controles recebem foco por Tab, todos com contorno e nenhum atrás da barra fixa. Os três restantes são opções do mesmo grupo de rádio, alcançadas pelas setas. Enter abre seções e Espaço marca o checklist.
+O “depois” acrescenta quatro perfis sem rolagem horizontal. São dois de estudante em 768 px (Claro a 100% e Escuro a 200%) e dois de instrutor (1440 e 390 px, Claro a 100%). Todos mostram as cinco etapas e os dez atalhos.
 
-Para repetir, na raiz do repositório, depois de `npm run build`:
+O percurso de teclado foi medido só no “depois”, em 1440 e 390 px no Claro a 100% e em 320 px no Escuro a 200%. Dos 91 controles, 88 recebem foco por Tab, todos com contorno e nenhum atrás da barra fixa. Os três restantes são opções do mesmo grupo de rádio, alcançadas pelas setas. Enter abre a seção de voucher e Espaço marca o checklist.
+
+Execute `npm run build` na base `2c4e1b61` e no candidato, em diretórios separados. Na raiz do candidato, com Playwright e Chromium disponíveis, ajuste o caminho do build da base e rode o mesmo script nas duas versões.
 
 ```sh
-DIST=frontend/dist OUT=<pasta> LABEL=depois node docs/evidence/cert-guide-v2-168/medir.mjs
+BASE_DIST=../guia-base/frontend/dist
+OUT=$(mktemp -d)
+DIST="$BASE_DIST" OUT="$OUT" LABEL=antes node docs/evidence/cert-guide-v2-168/medir.mjs
+DIST=frontend/dist OUT="$OUT" LABEL=depois node docs/evidence/cert-guide-v2-168/medir.mjs
 ```
 
-O "antes" usa o mesmo script com `DIST` apontando para o build da base e `LABEL=antes`. Os números completos estão em `medicoes-antes.json` e `medicoes-depois.json`. Aqui ficam só algumas das capturas geradas.
+Os arquivos `medicoes-antes.json` e `medicoes-depois.json` e as capturas ficam em `$OUT`. O “antes” mede voucher e horário na seção de agendamento. Só o “depois” registra as contagens de etapas, atalhos e ações principais, o contraste dessas ações e o percurso de teclado.
 
 ## Fontes oficiais
 
-Consultadas em 29/12/2026. As 18 URLs citadas pelos módulos responderam HTTP 200 nessa data.
+Fontes consultadas em 29/12/2026. O Guia diferencia o cadastro de adultos do processo para adolescentes de 13 a 17 anos. Nessa faixa etária, a AWS orienta deixar a data de nascimento fora da conta de certificação.
 
 | Assunto | Fonte |
 |---|---|
 | Elegibilidade, preço, acomodações, ESL +30, idiomas de supervisão, agendamento, cancelamento, ausência, pagamento | https://aws.amazon.com/certification/policies/before-testing/ |
 | Check-in, identificação, menores, correção de nome e data, pausas, tempo, incidentes | https://aws.amazon.com/certification/policies/during-testing/ |
+| Criação da conta pelo responsável, consentimento e identificação de adolescentes no centro de testes | https://aws.amazon.com/pt/certification/policies/general-policies/ |
 | Resultado, certificado, badge, retentativa | https://aws.amazon.com/certification/policies/after-testing/ |
 | Voucher de uso único, reembolso, benefícios | https://aws.amazon.com/certification/faqs/ |
 | Idiomas do CLF-C02 | https://aws.amazon.com/pt/certification/certified-cloud-practitioner/ |
@@ -67,4 +73,4 @@ A página OnVUE do programa AWS lista o Brasil entre as exceções para document
 
 - Com todas as seções abertas a página ficou mais longa, porque há conteúdo novo. O estado inicial ficou mais curto.
 - Os testes usam Chromium. Não houve teste em aparelho físico nem com leitor de tela.
-- Ainda não houve revisão independente, técnica ou pedagógica, desta versão.
+- Os pareceres independentes e os retestes por versão ficam registrados na [#168](https://github.com/alric-corp/escola-da-nuvem-portal/issues/168).

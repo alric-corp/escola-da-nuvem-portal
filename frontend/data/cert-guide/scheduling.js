@@ -2,7 +2,7 @@ const lastReviewed = "2026-12-29";
 
 export const scheduling = {
   id: "scheduling",
-  version: "1.1.0",
+  version: "1.1.1",
   certification: "clf-c02",
   title: "Agende e prepare sua prova",
   summary: "Compare as modalidades, organize sua inscrição e confira o que precisa estar pronto no dia do CLF-C02.",
@@ -10,6 +10,7 @@ export const scheduling = {
   sources: [
     "before-testing", "faqs",
     { id: "aws-identificacao", label: "AWS Certification — Durante o teste", url: "https://aws.amazon.com/certification/policies/during-testing/", reviewedAt: lastReviewed },
+    { id: "aws-adolescentes", label: "AWS Certification — Política de teste de adolescentes", url: "https://aws.amazon.com/pt/certification/policies/general-policies/", reviewedAt: lastReviewed },
     { id: "aws-clf-c02", label: "AWS Certified Cloud Practitioner — Idiomas", url: "https://aws.amazon.com/pt/certification/certified-cloud-practitioner/", reviewedAt: lastReviewed },
     { id: "aws-beneficios", label: "Benefícios de AWS Certification", url: "https://aws.amazon.com/certification/benefits/", reviewedAt: lastReviewed },
     { id: "aws-conta", label: "AWS Certification Account", url: "https://www.aws.training/Certification", reviewedAt: lastReviewed },
@@ -41,8 +42,8 @@ export const scheduling = {
               onvue: "Um fiscal acompanha a distância. A AWS não lista português entre os idiomas de supervisão.",
             } },
             { label: "Identificação", values: {
-              presencial: "Separe dois documentos principais ou um principal e um secundário.",
-              onvue: "Separe um documento principal e confira a regra do formato para o Brasil.",
+              presencial: "A partir dos 18 anos, leve dois documentos principais ou um principal e um secundário. Dos 13 aos 17, leve um documento com foto e vá com o responsável indicado no consentimento.",
+              onvue: "A partir dos 18 anos, separe um documento principal. Dos 13 aos 17, você e seu responsável devem apresentar documentos no check-in.",
             } },
             { label: "Chegada", values: {
               presencial: "Chegue de 15 a 30 minutos antes do horário marcado.",
@@ -68,13 +69,13 @@ export const scheduling = {
         {
           type: "steps",
           items: [
-            { title: "Abra a conta de certificação", icon: "pictogram:account", text: "Use seu AWS Builder ID para acessar o AWS Certification Account, que é separado da conta AWS. Nome e data de nascimento precisam ser iguais aos do seu documento." },
+            { title: "Abra a conta de certificação", icon: "pictogram:account", text: "Use o AWS Builder ID para acessar o AWS Certification Account, separado da conta AWS. Confira nome e sobrenome. Com 18 anos ou mais, a data de nascimento deve coincidir com a do documento principal. Se você tem de 13 a 17 anos, seu responsável legal cria a conta em seu nome. Não informe a data de nascimento. Aguarde a aprovação do consentimento pela AWS antes de agendar." },
             { title: "Selecione o exame", icon: "ui:book", text: "Em Schedule New Exam, encontre AWS Certified Cloud Practitioner (CLF-C02) e escolha Schedule with Pearson para abrir a Pearson VUE." },
             { title: "Configure seu horário", icon: "ui:clock", text: "Na Pearson VUE, selecione idioma da prova e modalidade. Confira data e horário, o fuso indicado e o endereço do centro ou o idioma do fiscal online." },
             { title: "Confira o pagamento", icon: "pictogram:tag", text: "Pague com cartão ou aplique um voucher autorizado somente no checkout da Pearson VUE. Confira o valor final exibido antes de confirmar." },
             { title: "Leia a confirmação", icon: "ui:check", text: "Confira o e-mail da Pearson VUE com data, modalidade, instruções de identificação e orientações para o dia." },
           ],
-          sourceIds: ["before-testing", "pearson-aws"],
+          sourceIds: ["before-testing", "pearson-aws", "aws-identificacao", "aws-adolescentes"],
         },
         { type: "link", label: "Acessar a conta de certificação AWS", source: "aws-conta" },
         { type: "link", label: "Consultar cancelamento e reagendamento", section: "policies/cancelamento-e-reagendamento" },
@@ -171,13 +172,14 @@ export const scheduling = {
         {
           type: "list",
           items: [
-            "Nome, sobrenome e data de nascimento precisam ser iguais aos da conta de certificação. Acentos e nomes do meio podem ficar de fora.",
-            "Documento principal: original, vigente, emitido por órgão oficial, com foto recente, data de nascimento e assinatura, como um passaporte. Documento digital, copiado ou vencido não é aceito.",
-            "Presencial: leve dois documentos principais aceitos ou um principal e um secundário aceito. Online: separe um documento principal aceito.",
-            "De 13 a 17 anos, a prova exige o consentimento de um responsável, que participa do check-in com o próprio documento.",
+            "Nome e sobrenome na conta de certificação devem coincidir com os do documento. Acentos e nomes do meio podem ficar de fora.",
+            "Com 18 anos ou mais, confira se a data de nascimento na conta coincide com a do documento principal. No centro de testes, leve dois documentos principais ou um principal e um secundário. No OnVUE, separe um principal.",
+            "O documento principal deve ser original, vigente, emitido por órgão oficial, com foto recente, data de nascimento e assinatura, como um passaporte. Documento digital, copiado ou vencido não é aceito.",
+            "Se você tem de 13 a 17 anos, não informe a data de nascimento na conta. No centro de testes, apresente um documento com foto, inclusive a carteira escolar com foto. O responsável indicado no consentimento acompanha você e leva o próprio documento principal e uma cópia do formulário aprovado.",
+            "No OnVUE, quem tem de 13 a 17 anos apresenta um documento válido próprio. O responsável mostra o dele e dá consentimento no check-in.",
             "O idioma da prova e as acomodações são definidos antes de agendar. Confira se o que você pediu consta na confirmação.",
           ],
-          sourceIds: ["aws-identificacao", "onvue-aws", "before-testing"],
+          sourceIds: ["aws-identificacao", "aws-adolescentes", "onvue-aws", "before-testing"],
         },
         {
           type: "callout", tone: "warning", title: "Documento em papel no Brasil",
@@ -186,10 +188,11 @@ export const scheduling = {
         },
         {
           type: "callout", tone: "info", title: "Nome ou data diferentes",
-          text: "Quem nunca fez prova pode corrigir na própria conta até 48 horas antes do primeiro exame. Se o sistema não permitir, cancele o agendamento dentro do prazo, abra um chamado no suporte da AWS Training and Certification e remarque depois da correção, que pode levar até dois dias úteis.",
+          text: "Para menores de 18 anos, a ausência da data de nascimento na conta é esperada. Quem nunca fez prova pode corrigir o nome na conta até dois dias úteis antes do primeiro exame. Se houver um erro de nome ou de data cadastrada e a conta não permitir corrigir, cancele o agendamento dentro do prazo, abra um chamado no suporte da AWS Training and Certification e remarque após a correção.",
           sourceIds: ["aws-identificacao"],
         },
         { type: "link", label: "Conferir as regras de identificação", source: "aws-identificacao" },
+        { type: "link", label: "Consultar o processo para adolescentes na AWS", source: "aws-adolescentes" },
         { type: "link", label: "Rever idioma e acomodações", section: "scheduling/idioma-e-acomodacoes" },
       ],
     },
@@ -280,7 +283,7 @@ export const scheduling = {
         { id: "audio-e-video", text: "Teste câmera, microfone e alto-falante. Não use fones nem headset, salvo exceção confirmada com a Pearson VUE.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
         { id: "conexao", text: "Confira a estabilidade e a velocidade da rede. As exigências mínimas publicadas são 6 Mbps de download e 2 Mbps de upload. O OnVUE veta VPNs e redes corporativas, públicas ou compartilhadas.", level: "required", sourceIds: ["onvue-aws", "onvue-requisitos"] },
         { id: "ambiente", text: "Prepare um espaço privado, silencioso e com mesa livre. Fique sozinho durante a prova. Retire papéis, anotações e dispositivos conforme as regras do OnVUE.", level: "required", sourceIds: ["onvue-aws"] },
-        { id: "documento", text: "Separe um documento principal vigente, com foto, assinatura e nome e data de nascimento iguais ao cadastro. Confirme o formato para o Brasil com a Pearson VUE.", level: "confirm", sourceIds: ["aws-identificacao", "onvue-aws"] },
+        { id: "documento", text: "Com 18 anos ou mais, confira nome e data de nascimento no documento principal e na conta. Se você tem de 13 a 17 anos, separe seu documento válido e peça ao responsável que apresente o dele no check-in. Confirme o formato para o Brasil com a Pearson VUE.", level: "confirm", sourceIds: ["aws-identificacao", "onvue-aws"] },
         { id: "excecoes", text: "A Pearson VUE oferece um quadro digital no programa AWS online. Confirme as permissões para acessórios e itens de conforto, conforme sua situação.", level: "confirm", sourceIds: ["before-testing", "onvue-aws"] },
         { id: "energia", text: "Prefira conectar o computador à tomada e fazer o teste com antecedência para ter tempo de ajustar problemas.", level: "recommended", sourceIds: ["onvue-aws"] },
       ],

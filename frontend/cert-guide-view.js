@@ -320,15 +320,18 @@ function followGuideLink(event, link) {
   return true;
 }
 
-// O portal redesenha a página no popstate (mesma rota) e põe o foco no título; o guia reaplica o destino ou a origem logo depois.
-function onPopState() {
-  const { guideTarget, guideReturn } = history.state ?? {};
-  if (!guideTarget && !guideReturn) return;
-  requestAnimationFrame(() => {
-    if (!document.querySelector(".cert-guide")) return;
-    const target = guideTarget && document.getElementById(guideTarget);
-    if (target) revealGuideTarget(target);
-    else if (guideReturn) revealGuideOrigin(guideReturn);
+// A mesma montagem atende a URL direta, recarga e popstate, após as guardas de histórico e prova.
+// O portal ainda vai inserir o HTML e focar o título. Só então o destino pode receber o foco.
+function restoreGuidePosition(doc) {
+  const view = doc.defaultView;
+  const hash = view.location.hash;
+  const { guideReturn } = view.history.state ?? {};
+  if (!guideReturn && !hash.startsWith("#guia-")) return;
+  view.requestAnimationFrame(() => {
+    if (view.location.hash !== hash || !doc.querySelector(".cert-guide")) return;
+    if (guideReturn && revealGuideOrigin(guideReturn)) return;
+    const target = doc.getElementById(hash.slice(1));
+    if (target?.matches(".cert-guide .cert-guide-section, .cert-guide .cert-guide-stage")) revealGuideTarget(target);
   });
 }
 
@@ -355,9 +358,10 @@ function onChange(event) {
 /** Liga as interações uma vez por documento (delegação): o portal redesenha a página sem precisar remontar o guia. */
 export function mountCertGuide(root = globalThis.document) {
   const doc = root?.ownerDocument ?? root;
-  if (!doc?.addEventListener || doc.certGuideMounted) return;
+  if (!doc?.addEventListener) return;
+  if (doc.defaultView) restoreGuidePosition(doc);
+  if (doc.certGuideMounted) return;
   doc.certGuideMounted = true;
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
-  doc.defaultView?.addEventListener("popstate", onPopState);
 }

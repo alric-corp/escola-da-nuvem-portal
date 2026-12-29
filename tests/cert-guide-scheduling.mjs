@@ -68,13 +68,31 @@ test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do ben
   assert.match(voucher.find(({ type }) => type === "list").items.join(" "), /único uso.*não é prorrogada/);
 });
 
+test("agendamento, documentos e OnVUE distinguem a identificação de adultos e adolescentes", () => {
+  const account = section("agendamento").blocks.find(({ type }) => type === "steps");
+  assert.ok(account.sourceIds.includes("aws-identificacao"));
+  assert.match(account.items[0].text, /13 a 17 anos.*responsável.*não informe a data de nascimento/i);
+  assert.match(account.items[0].text, /18 anos ou mais.*data de nascimento.*documento/i);
+  const documents = section("documentacao-e-idiomas").blocks;
+  const rules = documents.find(({ type }) => type === "list").items.join(" ");
+  assert.match(rules, /18 anos ou mais.*data de nascimento.*documento principal/i);
+  assert.match(rules, /13 a 17 anos.*não informe a data de nascimento.*escolar com foto/i);
+  assert.match(rules, /OnVUE.*documento válido próprio.*responsável.*check-in/i);
+  const correction = documents.find(({ title }) => title === "Nome ou data diferentes");
+  assert.match(correction.text, /menores de 18 anos.*ausência.*esperada/i);
+  assert.match(correction.text, /corrigir o nome.*dois dias úteis antes do primeiro exame/);
+  assert.doesNotMatch(correction.text, /48 horas/);
+  assert.match(checkItem("documento").text, /13 a 17 anos.*responsável.*check-in/i);
+  assert.doesNotMatch(checkItem("documento").text, /data de nascimento iguais ao cadastro/);
+});
+
 test("documentação brasileira remete à confirmação e ESL +30 tem as duas condições explícitas", () => {
   const blocks = section("idioma-e-acomodacoes").blocks;
   const languages = blocks.find(({ type }) => type === "list").items.join(" ");
   assert.match(languages, /idioma da prova.*supervisão online tem idiomas e disponibilidade próprios.*Português não aparecia/i);
   const documents = section("documentacao-e-idiomas").blocks;
   const rules = documents.find(({ type }) => type === "list").items.join(" ");
-  assert.match(rules, /data de nascimento precisam ser iguais.*digital, copiado ou vencido não é aceito/);
+  assert.match(rules, /digital, copiado ou vencido não é aceito/);
   const paperId = documents.find(({ title }) => title === "Documento em papel no Brasil");
   assert.deepEqual(paperId.sourceIds, ["onvue-aws", "aws-identificacao", "pearson-aws"]);
   assert.match(paperId.text, /Brasil entre as exceções.*formatos recusados.*confirme o formato com a Pearson VUE/);

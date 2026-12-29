@@ -120,6 +120,33 @@ test("G1: a página da certificação leva ao guia; rota direta, recarga, voltar
   assert.equal(await page.locator(".cert-guide").count(), 0);
 });
 
+test("G6: o link direto e a recarga revelam a seção do Guia sem acrescentar entradas ao histórico", async (t) => {
+  const { page, prefix } = await open(t, { width: 390, height: 844, touch: true });
+  const guide = prefix + new URLSearchParams({ simulados: guideRoute });
+  const expectSection = async (tab, id) => {
+    await tab.locator(`#${id} > details > summary:focus`).waitFor();
+    assert.ok(await tab.locator(`#${id} .cert-guide-section-body`).isVisible());
+    assert.equal(new URL(tab.url()).hash, "#" + id);
+  };
+  await page.goto(guide);
+  const voucher = page.locator('[data-guide-answer="scheduling/voucher"]');
+  await voucher.tap();
+  await expectSection(page, "guia-scheduling-voucher");
+  const entries = await page.evaluate(() => history.length);
+  await page.reload();
+  await expectSection(page, "guia-scheduling-voucher");
+  assert.equal(await page.evaluate(() => history.length), entries);
+  await page.goBack();
+  await page.locator('[data-guide-answer="scheduling/voucher"]:focus').waitFor();
+
+  const tab = await page.context().newPage();
+  await tab.goto(guide + "#guia-exam-formatos");
+  await expectSection(tab, "guia-exam-formatos");
+  await tab.goto(guide + "#guia-inexistente");
+  await tab.locator("main h1:focus").waitFor();
+  assert.equal(await tab.locator(".cert-guide-stage[open]").count(), 1);
+});
+
 test("G2: destinos abrem as áreas do portal sem recarregar, e a âncora do voucher recebe foco visível", async (t) => {
   for (const [width, height, text] of [[1440, 900, 1], [390, 844, 1], [320, 700, 2]]) {
     const id = `${width}×${height} texto ${text * 100}%`;
