@@ -16,7 +16,15 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     card: find(`[data-challenge-drop="${id}"]`),
   }]));
   const progress = find("progress");
-  const count = find("[data-challenge-count]");
+  const count = find("[data-challenge-filled]");
+  const remaining = find("[data-challenge-remaining]");
+  const controls = find(".aws-challenge-controls");
+  // Com texto ampliado, até a mudança de 9 para 10 pode aumentar a altura da barra.
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      root.style.setProperty("--challenge-controls-height", `${controls.offsetHeight}px`);
+    }).observe(controls);
+  }
   const live = find("[data-challenge-live]");
   const selected = find("[data-challenge-selection]");
   const feedback = find("[data-challenge-result]");
@@ -73,7 +81,9 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
       listChoice.hidden = !option;
     }
     progress.value = placements.size;
-    count.textContent = `${placements.size} de ${slots.size} posições preenchidas`;
+    const pending = slots.size - placements.size;
+    count.textContent = `${placements.size}/${slots.size}`;
+    remaining.textContent = pending === 1 ? "Falta 1" : `Faltam ${pending}`;
     select(null);
   }
 
@@ -145,7 +155,8 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
       target.setAttribute("aria-describedby", status.id);
     }
     const title = find("#aws-challenge-result-title");
-    title.focus();
+    title.focus({ preventScroll: true });
+    title.scrollIntoView({ block: "start" });
     say(title.textContent);
     record(current.metRequirements).then((saved) => {
       if (!saved && temporaryNotice && result === current) {
@@ -194,6 +205,12 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     } else if (challengeRemove) {
       place(challengeRemove, null);
       slots.get(challengeRemove).target.focus();
+    } else if (challengeAction === "list") {
+      const list = find(".aws-challenge-list");
+      list.open = true;
+      const summary = list.querySelector("summary");
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: "start" });
     } else if (challengeAction === "validate") validate();
     else if (challengeAction === "review") slots.values().next().value.target.focus();
     else if (challengeAction === "reset") {

@@ -96,6 +96,7 @@ async function open(t, account, { width = 1440, height = 1000, zoom = 1, scheme 
     }
     if (target.pathname === "/api/me") return intercept.fulfill({ json: account.me });
     if (target.pathname === "/api/cohorts") {
+      if (account.onCohorts) return account.onCohorts(intercept);
       if (cohortsDelay) await new Promise((resolve) => setTimeout(resolve, cohortsDelay));
       return intercept.fulfill({ json: { cohorts: account.cohorts } });
     }
@@ -332,9 +333,8 @@ test("a 320 e 390 px com texto a 200%, Começar minha preparação abre inteiro 
         `${label}: o botão vai de ${Math.round(seen.button.top)} a ${Math.round(seen.button.bottom)} px e a barra começa em ${Math.round(seen.barTop)} px`);
       assert.equal(seen.scrollY, 0, `${label}: a tela abre no topo`);
       assert.ok(!seen.wide, `${label}: rolagem horizontal`);
-      // Só o nome longo é abreviado; o e-mail inteiro segue na tela.
-      if (local === "ana" || local === "ana-sem-turma") assert.ok(!seen.cut, `${label}: saudação abreviada`);
-      else assert.ok(await page.getByText(`${local}@example.test`).first().isVisible(), `${label}: e-mail inteiro`);
+      assert.ok(!seen.cut, `${label}: saudação abreviada`);
+      assert.ok(await page.getByText(`${local}@example.test`).first().isVisible(), `${label}: e-mail inteiro`);
       if (profile.hasTouch) {
         await academicBlock(page).waitFor();
         await page.getByRole("button", { name: startName, exact: true }).tap();
@@ -499,6 +499,9 @@ test("com um simulado em modo exame, depois de Verificar novamente a preparaçã
     assert.equal(await studyPlan(page).locator(".button.primary").count(), 1, `${profile.width} px`);
     assert.match(await studyPlan(page).innerText(), /Durante um simulado em modo exame, a Jornada mostra só a retomada\./, `${profile.width} px`);
     assert.doesNotMatch(await studyPlan(page).innerText(), /Ler conteúdo|Revisar cartões|Configurar treino/, `${profile.width} px`);
+    const resume = studyPlan(page).getByRole("link", { name: "Retomar simulado", exact: true });
+    if (profile.hasTouch) await resume.tap(); else await resume.press("Enter");
+    await page.locator("#practice-question-title").waitFor();
   }
 });
 
@@ -727,7 +730,7 @@ for (const resource of ["me", "cohorts"]) {
 }
 
 test("D5: turma encontrada e relatório com erro deixam o foco na nova tentativa do relatório", async (t) => {
-  for (const profile of focusProfiles.slice(0, 2)) {
+  for (const profile of [...focusProfiles.slice(0, 2), { width: 320, height: 720, zoom: 2, hasTouch: true }]) {
     const account = { me: student("aluna-com-turma"), cohorts: [] };
     const page = await open(t, account, profile);
     await ready(page);
@@ -739,8 +742,11 @@ test("D5: turma encontrada e relatório com erro deixam o foco na nova tentativa
     const error = main(page).getByRole("alert").filter({ hasText: "Falha sintética no relatório." });
     await error.waitFor();
     assert.equal(await main(page).getByRole("heading", { level: 1 }).count(), 0);
+    assert.ok(await page.locator("#cohort").isVisible());
+    assert.equal(await page.locator("#cohort").inputValue(), linked[0].code);
     await assertFocus(page, "refresh-report", profile);
-    await page.keyboard.press(profile.key);
+    if (profile.hasTouch) await error.getByRole("button", { name: "Tentar novamente" }).tap();
+    else await page.keyboard.press(profile.key);
     await main(page).getByRole("heading", { level: 1 }).waitFor();
   }
 });
@@ -831,4 +837,102 @@ test("D5: quem navega enquanto o pedido de instrutor espera resposta mantém o f
     assert.equal((await focusState(page)).on, "switch-account", `resposta ${status}: o foco saiu de onde a pessoa estava`);
     assert.equal(await page.evaluate(() => scrollY), 0, `resposta ${status}: a página foi rolada de volta`);
   }
+});
+
+// #230 · N29. A faixa útil termina onde começa o menu fixo, não no fim do viewport.
+for (const zoom of [1, 2]) {
+  test(`primeiro acesso a ${zoom * 100}%: nome integral, ação acessível e título acadêmico sem partir palavras`, async (t) => {
+    for (const profile of [{ width: 320, height: 720 }, { width: 390, height: 844, scheme: "dark" }, { width: 1440 }]) {
+      const page = await open(t, { me: student("a".repeat(64)), cohorts: [] }, { ...profile, zoom, motion: "reduce" });
+      await ready(page);
+      await page.evaluate(() => document.fonts.ready);
+      const label = `${profile.width}px`;
+      const initial = await headingBoxes(page);
+      // O foco inicial pode rolar até o título inteiro quando o texto está ampliado.
+      assert.ok(initial.title.top >= 0 && initial.title.bottom <= initial.barTop + 1, `${label}: título fora da área útil`);
+      assert.ok(!initial.wide && !initial.cut, `${label}: saudação cortada ou rolagem lateral`);
+      if (zoom === 1) {
+        assert.equal(initial.scrollY, 0, label);
+        assert.ok(initial.button.top >= 0 && initial.button.bottom <= initial.barTop, `${label}: botão fora da primeira tela`);
+      } else {
+        await page.keyboard.press("Tab");
+        assert.ok(await page.getByRole("button", { name: startName }).evaluate((button) => button === document.activeElement), label);
+        const scrolled = await headingBoxes(page);
+        assert.ok(scrolled.button.top >= 0 && scrolled.button.bottom <= scrolled.barTop, `${label}: botão não alcançável`);
+      }
+      const lines = await page.locator("#onboarding-academic-title").evaluate((title) => {
+        const range = document.createRange();
+        range.setStart(title.firstChild, 0);
+        range.setEnd(title.firstChild, "Acompanhamento".length);
+        return range.getClientRects().length;
+      });
+      assert.equal(lines, 1, `${label}: Acompanhamento quebrado`);
+      assertFits(await buttonsFit(page), label);
+    }
+  });
+}
+
+test("consulta inicial de turma em curso não antecipa ausência de matrícula", { timeout: 30000 }, async (t) => {
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  const account = { me: student("ana"), cohorts: linked, onCohorts: async (route) => {
+    started.resolve();
+    await resume.promise;
+    await route.fulfill({ json: { cohorts: linked } });
+  } };
+  const page = await open(t, account, { width: 320, height: 720, zoom: 2 });
+  try {
+    await started.promise;
+    assert.equal(await page.locator(".onboarding, [role=alert], #cohort").count(), 0);
+  } finally {
+    resume.resolve();
+  }
+  await page.locator(".student-home .student-summary:not(.summary-sketch)").waitFor();
+  assert.equal(await page.locator("#cohort").inputValue(), linked[0].code);
+});
+
+for (const hasTouch of [false, true]) {
+  test(`falha de rede na matrícula e nova tentativa por ${hasTouch ? "toque" : "teclado"} preservam a turma`, async (t) => {
+    const profile = { width: 320, height: 720, zoom: 2, motion: "reduce", hasTouch, key: "Enter" };
+    const account = { me: student("ana"), cohorts: linked, onCohorts: (route) => route.abort("failed") };
+    const page = await open(t, account, profile);
+    const retry = main(page).getByRole("alert").getByRole("button", { name: "Tentar novamente" });
+    await retry.waitFor();
+    assert.equal(await academicBlock(page).count(), 0);
+    assert.equal(await page.locator("#cohort").isVisible(), false, "uma falha não confirma Sem turma");
+    assert.ok(await fits(page));
+    assert.ok(await retry.evaluate((button) => {
+      const box = button.getBoundingClientRect(), panel = button.closest("[role=alert]").getBoundingClientRect();
+      const nav = document.querySelector(".sidebar nav");
+      const limit = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+      return box.top >= 0 && box.bottom <= limit && box.left >= panel.left && box.right <= panel.right &&
+        button.scrollWidth <= button.clientWidth;
+    }));
+    // Contraprova isolada do seletor CSS no mesmo alerta, agora com opção real.
+    const option = page.locator("#cohort option");
+    await option.evaluate((node, code) => node.value = code, linked[0].code);
+    assert.ok(await page.locator("#cohort").isVisible());
+    await option.evaluate((node) => node.removeAttribute("value"));
+    delete account.onCohorts;
+    await activate(page, retry, profile);
+    await page.locator(".student-summary [data-view=activities]").waitFor();
+    assert.equal(await page.locator("#cohort").inputValue(), linked[0].code);
+    assert.ok(await page.locator("#cohort").isVisible());
+    assert.equal(await main(page).getByRole("alert").count(), 0);
+    assert.equal(await academicBlock(page).count(), 0);
+    await activate(page, page.locator(".student-preparation-nav [data-view=study-journey]"), profile);
+    await studyPlan(page).waitFor();
+  });
+}
+
+test("apenas o erro de matrícula com seletor vazio do aluno retira o seletor", async (t) => {
+  for (const role of ["instructor", "admin"]) {
+    const me = { ...student(role), roles: [role] };
+    const page = await open(t, { me, onCohorts: (route) => route.abort("failed") });
+    await main(page).getByRole("alert").waitFor();
+    assert.ok(await page.locator("#cohort").isVisible(), role);
+  }
+  const page = await open(t, { me: student("ana"), cohorts: [] });
+  await ready(page);
+  assert.ok(await page.locator("#cohort").isVisible());
+  assert.equal(await page.locator("#cohort option:checked").innerText(), "Sem turma");
 });

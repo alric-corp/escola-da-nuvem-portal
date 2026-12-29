@@ -181,10 +181,12 @@ async function captureJourneyOrigin(page, { navigationAvailable = true } = {}) {
   await page.evaluate(() => document.fonts.ready);
   const id = await link.getAttribute("id");
   assert.ok(id, "o ponto de retorno identifica o link real da Jornada");
-  const top = await link.evaluate((element) => {
+  // A chegada da análise pode redesenhar a Jornada. Localize e meça o link na mesma tarefa.
+  const top = await page.evaluate((id) => {
+    const element = document.getElementById(id);
     window.scrollBy({ top: element.getBoundingClientRect().top - Math.round(innerHeight * 0.44), behavior: "instant" });
     return element.getBoundingClientRect().top;
-  });
+  }, id);
   const entryKey = await page.evaluate(() => window.navigation?.currentEntry?.key);
   assert.equal(Boolean(entryKey), navigationAvailable, "a volta contextual de várias etapas usa a entrada nativa");
   return { link, id, top, url: page.url(), entryKey };
@@ -195,6 +197,8 @@ async function assertJourneyRestored(page, { id, top, url, entryKey }) {
   assert.equal(page.url(), url);
   assert.equal(await page.evaluate(() => window.navigation.currentEntry.key), entryKey);
   assert.equal(await page.getByLabel("Período da análise", { exact: true }).inputValue(), "7");
+  // A Jornada ajusta a rolagem no próximo quadro, depois da restauração nativa do navegador.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.waitForFunction(({ id, top }) => {
     const target = document.getElementById(id);
     if (!target || document.activeElement !== target) return false;
@@ -430,13 +434,14 @@ test("#328: a volta dos Flashcards ao Comparador mantém a seleção não padrã
   await back.waitFor();
   assert.equal(await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).count(), 0);
   await page.goBack();
-  const checkReturn = async () => {
+  const checkReturn = async (target = comparison) => {
     await comparison.waitFor();
     assert.equal(page.url(), original);
     assert.deepEqual(await selected(), ["guardduty", "inspector"]);
-    assert.ok(await comparison.evaluate((node) => node === document.activeElement));
+    assert.ok(await target.evaluate((node) => node === document.activeElement));
   };
-  await checkReturn();
+  // #164: o Voltar do navegador devolve o foco ao link usado; o link da página abre o Comparador pelo título.
+  await checkReturn(page.getByRole("link", { name: "Ver cartões relacionados", exact: true }));
   await page.goForward();
   await back.press("Enter");
   await checkReturn();

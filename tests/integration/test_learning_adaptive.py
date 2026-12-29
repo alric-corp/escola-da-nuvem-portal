@@ -3,7 +3,11 @@
 import copy
 import json
 import subprocess
+import sys
+import tempfile
 import unittest
+import zipfile
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -12,6 +16,7 @@ import test_learning_prescriptions as prescriptions
 import learning_adaptive
 from learning_store import encode
 from learning_validation import MAX_INTEGER, MAX_TIME
+from test_lambda_package import LEARNING_TF, allowlist, forbidden_entries
 
 
 KIND = "adaptive-attempt"
@@ -63,6 +68,49 @@ def selector(code, value):
     return json.loads(result.stdout)
 
 
+class LearningCatalogPackageTests(unittest.TestCase):
+    def test_cold_start_from_local_lambda_archive(self):
+        # Use the packaged modules and bank identities, with synthetic grading material only.
+        files = allowlist(LEARNING_TF, "learning_package_files")
+        self.assertFalse(forbidden_entries(files))
+        catalog = "learning_exam_catalog.json"
+        backend = http.ROOT / "backend"
+        banks = json.loads((backend / catalog).read_bytes())["exams"]
+        self.assertEqual(len(banks), 24)
+        traditional = {"domains": list("1234"), "exams": {
+            bank: {"bankVersion": bank, "available": True, "minutes": 90,
+                   "questions": {str(q): ["1", "ABCD", "B"] for q in range(1, 66)}}
+            for bank in banks
+        }}
+        cases = {
+            "missing": None,
+            "truncated": b'{"domains":[',
+            "invalid-json": b'{"exams":!}',
+            "encoding": b'\xff',
+            "root": b'[]',
+            "domains": b'{"domains":["1","1","3","4"],"exams":{}}',
+            "duplicate": b'{"domains":[],"domains":["1","2","3","4"],"exams":{"a":{}}}',
+            "adaptive": json.dumps(dict(traditional, adaptive=[])).encode(),
+            "duplicate-adaptive": json.dumps(traditional).encode()[:-1] + b',"adaptive":{"revisions":{},"revisions":{}}}',
+            "traditional": json.dumps(traditional).encode(),
+        }
+        for case, body in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                archive = Path(tmp) / "learning.zip"
+                with zipfile.ZipFile(archive, "w") as package:
+                    for name in sorted(files - {catalog}):
+                        package.write(backend / name, name)
+                    if body is not None:
+                        package.writestr(catalog, body)
+                with zipfile.ZipFile(archive) as package:
+                    self.assertEqual(set(package.namelist()), files if body is not None else files - {catalog})
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", str(Path(__file__).with_name("learning_catalog_probe.py")), case],
+                    cwd=tmp, text=True, capture_output=True, timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class LearningAdaptiveIntegrationTests(unittest.TestCase):
     # Share the real HTTP, Moto and OpenAPI setup with the legacy suite without inheriting its test cases.
     setUpClass = classmethod(http.LearningIntegrationTests.setUpClass.__func__)
@@ -76,7 +124,8 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
         http.LearningIntegrationTests.setUp(self)
         self.rows = editorial_questions()
         self.editorial_registry = {"revisions": {CATALOG_REVISION: {"available": True, "questions": self.rows}}}
-        self.enterContext(patch.object(learning_adaptive, "REGISTRY", self.editorial_registry))
+        self.enterContext(patch.object(learning_adaptive, "load_catalog",
+                                       return_value={"adaptive": self.editorial_registry}))
         self.control()
 
     def control(self, enabled=True, generation=1, admit=True, start=START_GENERATION):
@@ -139,16 +188,15 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
     def test_start_capability_requires_published_editorial_questions(self):
         start = self.create()
         registries = {
-            "missing": {},
+            "missing": {"revisions": {}},
             "retired": {"revisions": {CATALOG_REVISION: {"available": False, "questions": self.rows}}},
             "empty": {"revisions": {CATALOG_REVISION: {"available": True, "questions": []}}},
-            "invalid": {"revisions": {CATALOG_REVISION: {"available": True, "questions": [{"available": True}]}}},
             "unavailable": {"revisions": {CATALOG_REVISION: {"available": True, "questions": [
                 {**row, "available": False} for row in self.rows
             ]}}},
         }
         for label, registry in registries.items():
-            with self.subTest(registry=label), patch.object(learning_adaptive, "REGISTRY", registry):
+            with self.subTest(registry=label), patch.dict(self.editorial_registry, registry):
                 self.assertEqual(self.page()["capabilities"], {
                     "canStart": False, "startGeneration": START_GENERATION,
                 })
@@ -157,6 +205,37 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
 
         self.assertTrue(self.page()["capabilities"]["canStart"])
         self.assertEqual(self.post(start)["version"], 1)
+
+    def test_corrupt_revision_is_not_a_catalog_conflict_or_a_valid_partial_revision(self):
+        start = self.create()
+        for bad in (None, {}, {"revisions": []}, {"revisions": {CATALOG_REVISION: None}}):
+            with self.subTest(registry=bad), patch.object(learning_adaptive, "load_catalog",
+                                                         return_value={"adaptive": bad}):
+                self.assertFalse(self.page()["capabilities"]["canStart"])
+                self.assertEqual(self.post(start, 503)["error"], "adaptive_grading_unavailable")
+                self.assert_no_receipt_or_record(start)
+        revision = self.editorial_registry["revisions"][CATALOG_REVISION]
+        for error in ({"available": 1}, {"questions": {}}, {"questions": [None]},
+                      {"questions": [*self.rows, self.rows[0]]}, {"questions": [{"available": True}]},
+                      {"questions": [dict(self.rows[0], correct=["Z"]), *self.rows[1:]]}):
+            with self.subTest(error=error), patch.dict(revision, error):
+                self.assertFalse(self.page()["capabilities"]["canStart"])
+                self.assertEqual(self.post(start, 503)["error"], "adaptive_grading_unavailable")
+                self.assert_no_receipt_or_record(start)
+        # An unrelated damaged revision does not poison a valid one.
+        self.editorial_registry["revisions"]["catalog-old"] = {"available": True, "questions": [None]}
+        self.assertTrue(self.page()["capabilities"]["canStart"])
+        self.assertEqual(self.post(start)["version"], 1)
+
+    def test_existing_attempt_requires_only_its_exact_profiles(self):
+        start = self.create(count=10)
+        self.post(start)
+        close = self.change(start, "finalize", {})
+        with patch.dict(self.rows[-1], correct=["Z"]):
+            self.assertFalse(self.page()["capabilities"]["canStart"])
+            with patch.dict(self.rows[0], correct=["Z"]):
+                self.assertEqual(self.post(close, 503)["error"], "adaptive_grading_unavailable")
+            self.assertEqual(self.post(close)["version"], 2)
 
     def test_suspending_adaptive_starts_preserves_traditional_attempts_and_prescriptions(self):
         traditional = []
@@ -488,7 +567,7 @@ class LearningAdaptiveIntegrationTests(unittest.TestCase):
         latest = {"available": True, "questions": [dict(row, bankVersion="v2") for row in self.rows]}
         next_registry = {"revisions": {CATALOG_REVISION: retained, "catalog-n2": latest}}
         finalize = self.change(second, "finalize", {}, 2)
-        with patch.object(learning_adaptive, "REGISTRY", next_registry):
+        with patch.dict(self.editorial_registry, next_registry):
             self.post(self.change(first, "finalize", {}, 2))
             first_result = self.get(KIND, first["id"])["record"]["data"]
             self.assertEqual(first_result["manifestHash"], checked["data"]["manifestHash"])

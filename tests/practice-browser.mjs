@@ -54,8 +54,8 @@ before(async () => {
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
 async function open({ width = 1440, height = 900, text = 1, colorScheme = "light", role = "student", cohorts = true, blockedStorage = false,
   corruptStorage = false, catalog = false, requestedPath = null, libraryPath = null, recommendedIntermediate = false,
-  legacyQuestion = false, clockAt = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
+  legacyQuestion = false, clockAt = null, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, hasTouch });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (clockAt) {
@@ -1339,6 +1339,69 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
   } finally { await c.close(); }
 });
 
+for (const { width, height, hasTouch } of [{ width: 320, height: 800, hasTouch: false }, { width: 390, height: 844, hasTouch: true }]) {
+  test(`início do enunciado a 200% com ${hasTouch ? "toque" : "teclado"} em ${width} px, rotação e retomada`, async () => {
+    const exam = thirdIntermediateExam;
+    const c = await open({ width, height, text: 2, hasTouch, requestedPath: practiceExamPath(exam),
+      clockAt: new Date("2026-12-03T12:00:00Z") }), { page } = c;
+    const navigate = async (name) => {
+      const button = page.getByRole("button", { name, exact: true });
+      if (hasTouch) await button.tap();
+      else { await button.focus(); await page.keyboard.press("Enter"); }
+    };
+    const checkStart = async (index) => {
+      const title = page.locator("#practice-question-title");
+      assert.equal(await title.innerText(), exam.questions[index].prompt);
+      const start = await title.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const first = range.getClientRects()[0];
+        return { focused: document.activeElement === node, top: first.top, height: node.getBoundingClientRect().height,
+          visible: node.contains(document.elementFromPoint(first.left + 1, first.top + first.height / 2)) };
+      });
+      assert.ok(start.focused && start.top >= 0 && start.visible, `Questão ${index + 1}: ${JSON.stringify(start)}`);
+      return start.height;
+    };
+    try {
+      await startStudy(page);
+      const before = (await saved(page, exam.id)).current;
+      let tallest = await checkStart(0);
+      const offset = await page.evaluate(() => { window.scrollBy(0, 150); return window.scrollY; });
+      await page.clock.fastForward(3000);
+      assert.equal(await page.locator("#practice-clock").innerText(), "89:57");
+      assert.equal(await page.evaluate(() => window.scrollY), offset, "o relógio respeita a rolagem do aluno");
+      for (let index = 1; index < 8; index++) {
+        await navigate("Próxima questão");
+        tallest = Math.max(tallest, await checkStart(index));
+        if (index === 2) await evidence(page, `enunciado-${width}-200`, { fullPage: false });
+      }
+      assert.ok(tallest > height, "o percurso inclui enunciado maior que a tela");
+      await page.setViewportSize({ width: height, height: width });
+      await navigate("Questão anterior");
+      await checkStart(6);
+      await page.locator("#practice-option-A").check();
+      await page.setViewportSize({ width, height });
+      await navigate("Próxima questão");
+      await checkStart(7);
+      await navigate("Questão anterior");
+      const promptHeight = await checkStart(6);
+      // O texto cabe por pouco, mas a margem de rolagem ainda pode cortar a primeira linha.
+      await page.setViewportSize({ width, height: Math.ceil(promptHeight) + 1 });
+      await navigate("Próxima questão");
+      await navigate("Questão anterior");
+      await checkStart(6);
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await navigate("Continuar simulado");
+      await checkStart(6);
+      assert.equal(await page.locator("#practice-option-A").isChecked(), true);
+      const restored = (await saved(page, exam.id)).current;
+      for (const key of ["id", "deadline", "startedAt"]) assert.equal(restored[key], before[key]);
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  });
+}
+
 test("a sequência de Tab alcança seleção, confirmação, avanço e explicação sem encobrir o foco no celular", async () => {
   const c = await open({ width: 390, height: 844 }), { page } = c;
   const focused = page.locator(":focus");
@@ -1430,10 +1493,23 @@ test("resultado histórico distingue resposta parcial de erro completo e mantém
     assert.match(await details.nth(0).locator(":scope > summary").innerText(), /Questão 7 · Incorreta/);
     assert.match(await details.nth(2).locator(":scope > summary").innerText(), /Questão 9 · Sem resposta completa/);
     await details.nth(0).locator(":scope > summary").press("Enter");
+    const answer = details.first().locator(".practice-answer-summary");
+    assert.deepEqual(await answer.locator("dt").allInnerTexts(), ["Sua resposta", "Resposta correta"]);
+    assert.deepEqual(await answer.locator("dd").allInnerTexts(), [model.history[1].answers[7].join(" + "), card(7).correct.join(" + ")]);
+    assert.ok(await details.first().getByRole("heading", { name: "Explicação das alternativas" }).isVisible());
     await details.nth(0).getByRole("link", { name: "Revisar próxima questão" }).press("Enter");
     assert.equal(await details.nth(1).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
     await details.nth(1).getByRole("link", { name: "Revisar questão anterior" }).click();
     assert.equal(await details.nth(0).evaluate((item) => item.open && document.activeElement === item.querySelector("summary")), true);
+    await details.first().getByRole("link", { name: "Voltar aos filtros" }).press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-review-title");
+    await page.getByRole("button", { name: "Todas (10)" }).click();
+    await details.first().locator(":scope > summary").press("Enter");
+    await details.first().getByRole("link", { name: "Próxima incorreta" }).press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-review-item-7");
+    assert.equal(await details.nth(7).getByRole("link", { name: "Próxima incorreta" }).count(), 0);
+    await page.getByRole("link", { name: "Voltar ao resultado" }).press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-result-title");
     await page.getByRole("button", { name: "Voltar ao simulado", exact: true }).click();
     await openHistory(0);
     assert.deepEqual(await counts.allTextContents(), ["10", "0", "0", "0", "10"]);

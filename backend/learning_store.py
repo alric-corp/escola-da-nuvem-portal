@@ -7,7 +7,6 @@ from decimal import Decimal
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from learning_adaptive import has_published_questions
 from learning_records import transition
 from learning_validation import LearningError, MAX_INTEGER, integer
 
@@ -80,6 +79,8 @@ class LearningStore:
         return control
 
     def adaptive_capabilities(self):
+        from learning_adaptive import has_published_questions
+
         control = self._control()
         generation = adaptive_generation(control)
         return {
@@ -144,7 +145,12 @@ class LearningStore:
             # active attempt does not turn into a divergent history as time passes.
             try:
                 candidate = transition(kind, action, data, None, current["updatedAt"])
-            except LearningError:
+            except LearningError as error:
+                if error.status == 503:
+                    replay = self._receipt(operation_sk, digest)
+                    if replay is not None:
+                        return replay
+                    raise
                 candidate = None
             if candidate != current["data"]:
                 replay = self._receipt(operation_sk, digest)
