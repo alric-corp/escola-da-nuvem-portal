@@ -32,7 +32,8 @@ test("o mapa resolve exatamente os dois desafios V1, os nove da primeira onda, o
   }
   assert.equal(resolveStep({ kind: "challenge", ref: "clf-inventado" }), null);
   assert.ok(resolveRef("s:cloudwatch"));
-  assert.equal(challengeFor("c:bancos-gerenciados"), null);
+  assert.equal(challengeFor("c:bancos-gerenciados").id, "clf-escolha-bancos-de-dados");
+  assert.equal(challengeFor("c:backup-e-recuperacao"), null);
   // Terceira onda: s:kms deixou de ser lacuna.
   assert.equal(challengeFor("s:kms").id, "clf-criptografia-chaves-segredos");
   assert.equal(challengeFor("s:ec2").id, "clf-escolha-computacao");
@@ -92,6 +93,7 @@ test("lacunas do fixture coincidem com a realidade da base (sem lacuna falsa nem
     ["ferramentas-custos", "clf-gerenciamento-financeiro"],
     ["computacao-conteineres", "clf-escolha-computacao"],
     ["elb-autoscaling", "clf-escolha-computacao"],
+    ["bancos-gerenciados", "clf-escolha-bancos-de-dados"],
     ["classes-s3", "clf-armazenamento-custos"],
     ["mensageria", "clf-integracao-aplicacoes"],
     ["observabilidade", "clf-auditoria-governanca-conformidade"],

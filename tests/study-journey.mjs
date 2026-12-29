@@ -410,16 +410,34 @@ test("#356 · a falta de próxima leitura só significa percurso concluído com 
 
 test("#356 · leitura anterior ao erro orienta a releitura e o tema da trilha individual fica só com a trilha", () => {
   const key = "f:responsabilidade-compartilhada";
-  const model = setup();
+  // Sem leitura inicial pendente, o único desafio possível vem do tema da dificuldade.
+  const model = setup({ practiceModes: true, progress: { contents: { "f:beneficios-da-nuvem": { studiedAt: ago(2) } } } });
   model.recommendations.unshift(item(key, "difficulty"));
   const recoveryContents = { [key]: { studiedAt: ago(1) } };
   const review = planSection(studyJourneyPage(model, { recoveryContents }));
   assert.match(review, /Releia o conceito/);
   assert.doesNotMatch(review, /Marque a leitura/);
   assert.match(review, /study-journey-next-challenge/);
+  assert.match(review, /data-aws-library-path="clf-c02\/desafios\/clf-responsabilidade-compartilhada"/);
   const page = studyJourneyPage(model, { recoveryContents, recoveryPlan: syntheticPlans[0], recoveryState: "ready" });
+  assert.match(planSection(page), /data-study-journey-queue="ready"/);
   assert.doesNotMatch(planSection(page), /responsabilidade-compartilhada|study-journey-next-challenge/);
   assert.match(page, /Responsabilidade compartilhada/);
+  assert.match(page, /data-recovery-ref="clf-responsabilidade-compartilhada"/);
+});
+
+test("#356 · a trilha individual preserva o desafio de outra leitura pendente", () => {
+  const model = setup();
+  const key = "f:responsabilidade-compartilhada";
+  model.recommendations.unshift(item(key, "difficulty"));
+  const recoveryContents = { [key]: { studiedAt: ago(1) } };
+  const page = studyJourneyPage(model, { recoveryContents, recoveryPlan: syntheticPlans[0], recoveryState: "ready" });
+  const plan = planSection(page);
+  assert.doesNotMatch(plan, /responsabilidade-compartilhada|Responsabilidade compartilhada/);
+  assert.match(page, /Responsabilidade compartilhada/);
+  assert.match(page, /data-recovery-ref="clf-responsabilidade-compartilhada"/);
+  assert.equal((plan.match(/study-journey-next-challenge/g) ?? []).length, 1);
+  assert.match(plan, /data-aws-library-path="clf-c02\/desafios\/clf-economia-da-nuvem"/);
 });
 
 test("#356 · Flashcards em andamento ou disponíveis mantêm a prioridade com orientação para continuar", () => {

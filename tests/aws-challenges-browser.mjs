@@ -14,6 +14,7 @@ import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 import { reviewDateLayout, v3ChallengeIds } from "./fixtures/aws-challenges/review-date.mjs";
 import { applicationIntegration as integration } from "../frontend/data/aws-challenges/application-integration.js";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
+import { studyStartPath } from "../frontend/data/aws-library/clf-c02/start-path.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
@@ -731,9 +732,24 @@ test("aluno, instrutor e administrador encontram Desafios na navegação da Bibl
   }
 });
 
-test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm as rotas CLF-C02", async (t) => {
+test("Jornada prioriza o desafio da próxima leitura sobre o do último conteúdo consultado", async (t) => {
   const { page, prefix } = await open(t, { me: learner, records: {
     [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, contents: {}, lastViewed: { key: "f:integracao-e-eventos", at: Date.now() } },
+  } });
+  await page.goto(prefix + "jornada=clf-c02");
+  const suggestion = page.getByRole("region", { name: "O que estudar hoje" })
+    .getByRole("link", { name: "benefícios e economia da nuvem", exact: true });
+  await suggestion.waitFor();
+  assert.equal(await suggestion.getAttribute("data-aws-library-path"), challengePath("clf-economia-da-nuvem"));
+  await suggestion.click();
+  await heading(page, "Benefícios e economia da nuvem").waitFor();
+});
+
+test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm as rotas CLF-C02", async (t) => {
+  // Sem leituras iniciais pendentes, a Jornada sugere o desafio do último tema consultado.
+  const contents = Object.fromEntries(studyStartPath.map((key) => [key, { studiedAt: Date.now() - 1000 }]));
+  const { page, prefix } = await open(t, { me: learner, records: {
+    [studyJourneyStorageKey(learner.userId, "clf-c02")]: { schema: 1, contents, lastViewed: { key: "f:integracao-e-eventos", at: Date.now() } },
   } });
   await page.goto(prefix + "biblioteca=clf-c02");
   await page.getByRole("link", { name: "Por tarefa do guia", exact: true }).click();
@@ -760,7 +776,12 @@ test("catálogo, tarefas, fichas, fundamentos, comparações e Jornada mantêm a
     await link.waitFor();
   }
   await page.goto(prefix + "jornada=clf-c02");
-  await page.getByRole("region", { name: "O que estudar hoje" }).getByRole("link", { name: /integração de aplicações/i }).waitFor();
+  const suggestion = page.getByRole("region", { name: "O que estudar hoje" })
+    .getByRole("link", { name: "integração de aplicações", exact: true });
+  await suggestion.waitFor();
+  assert.equal(await suggestion.getAttribute("data-aws-library-path"), challengePath(integration.id));
+  await suggestion.click();
+  await heading(page, integration.title).waitFor();
   await page.goto(prefix + "biblioteca=saa-c03/desafios");
   assert.equal(await page.locator("[data-challenge-root]").count(), 0);
   await page.goto(prefix + "biblioteca=clf-c02/desafios/ausente");

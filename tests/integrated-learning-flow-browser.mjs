@@ -10,8 +10,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
+import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
-import { practiceExams, practiceExamsFor } from "../frontend/practice-content.js";
+import { practiceCertificationById, practiceExams, practiceExamsFor } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
@@ -213,6 +214,18 @@ async function captureEvidence(page, name, visibleControl) {
   await mkdir(directory, { recursive: true });
   await visibleControl?.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.resolve(directory, name + ".png"), animations: "disabled" });
+}
+
+async function solveChallengeById(page, challengeId, activate) {
+  const definition = challengeDefinitions.get(challengeId);
+  const solutions = challengeSolutions(definition);
+  const listDisclosure = page.locator("details.aws-challenge-list");
+  if (!await listDisclosure.evaluate((details) => details.open)) await activate(listDisclosure.locator(":scope > summary"));
+  for (const [slotId, [optionId]] of Object.entries(solutions)) {
+    await page.locator(`#aws-challenge-list-${slotId}`).selectOption(optionId);
+  }
+  await activate(page.locator("#aws-challenge-validate"));
+  await page.locator("#aws-challenge-result-title").waitFor({ state: "visible" });
 }
 
 async function solveNetworkChallenge(page) {
@@ -895,4 +908,152 @@ test("#328: Claro/Escuro, toque, movimento reduzido e 1440/390/320 px com texto 
     await page.getByRole("heading", { level: 1, name: "Treino rápido" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `treino-rapido overflow ${label}`);
   }
+});
+
+// Cada percurso entra por uma ficha e segue apenas controles do portal até o histórico da conta.
+const learningPaths = [
+  {
+    name: "A · Computação", width: 1440, foundation: "containers-e-serverless", service: "fargate",
+    comparison: "containers-na-aws", challenge: "clf-escolha-computacao", domain: "3",
+  },
+  {
+    name: "B · Bancos de dados", width: 390, foundation: "bancos-e-cache", service: "dynamodb",
+    comparison: "bancos-gerenciados", challenge: "clf-escolha-bancos-de-dados", domain: "3",
+  },
+  {
+    name: "C · Armazenamento", width: 320, foundation: "tipos-de-armazenamento", service: "fsx",
+    comparison: "armazenamento-aws", challenge: "clf-armazenamento-objetos-blocos-arquivos", domain: "3",
+  },
+  {
+    name: "D · Migração", width: 320, foundation: "estrategias-de-migracao", service: "schema-conversion-tool",
+    comparison: "estrategias-de-migracao", challenge: "clf-adocao-migracao", domain: "1",
+  },
+  {
+    name: "E · Custos", width: 390, foundation: "cobranca-e-custos", service: "organizations",
+    comparison: "ferramentas-de-custos", challenge: "clf-investigando-fatura-inesperada", domain: "4",
+  },
+];
+
+for (const { name, width, foundation, service, comparison, challenge, domain } of learningPaths) {
+  test(`#361: ${name} · da Biblioteca ao treino e à agenda na Jornada (${width} px, texto a 200%)`, async (t) => {
+    const touch = width === 390;
+    const { page } = await openContext(t, {
+      sub: `aluna-${service}`, width, height: 844, text: 2, hasTouch: touch,
+      colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce",
+    });
+    const activate = async (control) => {
+      await control.waitFor();
+      if (touch) return control.tap();
+      await control.press("Enter");
+    };
+    const fits = async (step) => assert.ok(await page.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth + 1), `${name} · rolagem horizontal em ${step}`);
+    const button = (label) => page.getByRole("button", { name: label, exact: true });
+    const route = () => new URL(page.url()).searchParams.get("biblioteca");
+    const definition = challengeDefinitions.get(challenge);
+
+    if (foundation === "containers-e-serverless") {
+      await page.goto(`${origin}${prefix}?biblioteca=clf-c02/api-gateway`);
+      const concepts = page.locator("details[data-disclosure='related']");
+      await activate(concepts.locator(":scope > summary"));
+      await activate(concepts.locator(`a[data-aws-library-path="clf-c02/fundamentos/${foundation}"]`));
+      await heading(page, "Contêineres, orquestração e serverless").waitFor();
+    } else {
+      await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/${foundation}`);
+    }
+    const serviceLink = page.locator(`a[data-aws-library-path="clf-c02/${service}"]`).first();
+    await serviceLink.waitFor();
+    await fits("fundamento");
+    await activate(serviceLink);
+    const related = page.locator("details[data-disclosure='related-comparisons']");
+    await activate(related.locator(":scope > summary"));
+    assert.equal(route(), `clf-c02/${service}`);
+    await fits("serviço");
+    await activate(related.locator(`a[data-aws-library-path^="clf-c02/comparador/${comparison}"]`));
+    // A ficha do serviço pode sugerir o mesmo desafio antes da navegação.
+    await page.waitForURL((url) => url.searchParams.get("biblioteca")?.split("/")[2] === comparison);
+    const suggestion = page.locator("[data-aws-challenge-suggestion]")
+      .getByRole("link", { name: definition.title, exact: true });
+    await suggestion.waitFor();
+    await fits("comparação");
+    await activate(suggestion);
+    await heading(page, definition.title).waitFor();
+    assert.equal(route(), `clf-c02/desafios/${challenge}`);
+    await solveChallengeById(page, challenge, activate);
+    const result = page.locator("#aws-challenge-result-title");
+    assert.equal(await result.innerText(), "A solução atende a todos os requisitos");
+    assert.ok(await result.evaluate((node) => node === document.activeElement));
+    await page.getByRole("region", { name: "Conceitos relacionados" })
+      .locator(`a[data-aws-library-path="clf-c02/comparador/${comparison}"]`).waitFor();
+    await fits("desafio");
+
+    const steps = page.getByRole("region", { name: "Próximos passos" });
+    const cards = steps.getByRole("link", { name: "Estudar com Flashcards", exact: true });
+    await activate(cards);
+    await heading(page, "Flashcards AWS").waitFor();
+    assert.equal(route(), flashcardRoute("clf-c02", definition.related));
+    await activate(button(/^Começar (revisão|prática)$/));
+    await activate(button("Revelar resposta"));
+    await activate(button("Lembrei"));
+    // A avaliação é assíncrona. O botão de encerrar já existe no cartão anterior.
+    await button("Revelar resposta").waitFor();
+    await activate(button("Encerrar sessão"));
+    await heading(page, /^Sessão (encerrada|concluída)$/).waitFor();
+    await fits("resumo de Flashcards");
+    await activate(page.getByRole("link", { name: "Voltar ao desafio", exact: true }));
+    await cards.waitFor();
+    assert.equal(await result.innerText(), "A solução atende a todos os requisitos");
+
+    const quick = steps.getByRole("link", { name: `Treino rápido · ${definition.domain}`, exact: true });
+    if (!touch) {
+      await cards.focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await quick.evaluate((link) => link === document.activeElement && link.matches(":focus-visible")));
+    }
+    await activate(quick);
+    await heading(page, "Treino rápido").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("simulados"), `clf-c02/treino-rapido/dominio/${domain}`);
+    assert.equal(await page.locator("#practice-shortcut-domain").inputValue(), domain);
+    await fits("treino");
+    await activate(button("Iniciar treino"));
+    await heading(page, "Questão 1 de 10").waitFor();
+    const practiceDomain = practiceCertificationById("clf-c02").domains.find(({ id }) => id === domain);
+    assert.equal(await page.locator(".practice-question-context").textContent(), practiceDomain.title);
+    await activate(button("Revisar e concluir tentativa"));
+    await activate(button("Concluir e ver resultado"));
+    await heading(page, "Resultado do treino").waitFor();
+
+    const menu = page.getByRole("navigation", { name: "Menu principal" });
+    await activate(menu.locator('[data-view="study-journey"]'));
+    await heading(page, journeyTitle).waitFor();
+    assert.equal(new URL(page.url()).search, "?jornada=clf-c02");
+    await page.locator('[aria-labelledby="study-journey-flashcards-title"] time[datetime]').waitFor();
+    const history = page.locator("#study-journey-evidence");
+    await activate(history.locator(":scope > summary"));
+    assert.match(await history.innerText(), /Treinos concluídos\s+1\b/);
+    await fits("Jornada");
+  });
+}
+
+test("#361: exame em outra aba suspende os novos convites de desafio e treino", async (t) => {
+  const sub = "aluna-exame-economia";
+  const { page, newPage } = await openContext(t, { sub, width: 320, height: 800, text: 2 });
+
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/comparador/analytics-aws`);
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Dados, Analytics e inteligência artificial", exact: true }).waitFor();
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/beneficios-da-nuvem`);
+  const suggestion = page.locator("[data-aws-challenge-suggestion]");
+  await suggestion.getByRole("link", { name: "Benefícios e economia da nuvem", exact: true }).waitFor();
+  const quick = page.locator("[data-study-guidance][data-practice-route]");
+  await quick.waitFor();
+
+  const other = await newPage();
+  await other.goto(`${origin}${prefix}?jornada=clf-c02`);
+  const model = freshPractice(exam.id);
+  assert.ok(startPractice(model, { mode: "exam", timeLimitMinutes: exam.minutes }, Date.now()));
+  const key = practiceKey(`${sub}@example.test`, exam.id);
+  await other.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key, model });
+  await suggestion.waitFor({ state: "hidden" });
+  await quick.waitFor({ state: "hidden" });
 });

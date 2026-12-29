@@ -162,9 +162,10 @@ export default {
     correctId: id,
     options: optionsByParticipant[id].map(([optionId, feedback = scenario.reason]) => ({ id: optionId, feedback })),
   })),
-  context: "Para migrar bancos de dados, avalie o AWS Database Migration Service (AWS DMS). Para replicar e migrar servidores, veja o AWS Application Migration Service, apresentado como AWS Transform MGN na Biblioteca. AWS Direct Connect e AWS Site-to-Site Virtual Private Network (VPN) fornecem conectividade. A cópia ou a replicação continua a cargo da ferramenta escolhida.",
+  context: "Ao trocar o mecanismo do banco, o AWS Schema Conversion Tool (AWS SCT) ajuda a converter o esquema. Para transferir os dados, avalie o AWS Database Migration Service (AWS DMS). Para replicar e migrar servidores, veja o AWS Application Migration Service, apresentado como AWS Transform MGN na Biblioteca. AWS Direct Connect e AWS Site-to-Site Virtual Private Network (VPN) fornecem conectividade. A cópia ou a replicação continua a cargo da ferramenta escolhida.",
   relatedRefs: [
-    ["service", "dms"], ["service", "transform-mgn"], ["service", "direct-connect"], ["service", "site-to-site-vpn"], migration,
+    ["service", "dms"], ["service", "schema-conversion-tool"], ["service", "transform-mgn"],
+    ["service", "direct-connect"], ["service", "site-to-site-vpn"], migration,
   ],
   analogy: {
     comparison: "Um gateway mantém uma porta de acesso ao arquivo. Uma tarefa programada copia caixas entre depósitos. Um balcão recebe entregas de fornecedores. O Snowball Edge é a caixa da AWS enviada de volta para importação. No terminal, você leva o próprio equipamento e faz a transferência no local.",
@@ -178,6 +179,8 @@ export default {
     ["Fim de suporte do AWS Snowball nas Regiões comerciais", "https://aws.amazon.com/snowball/"],
     ["AWS Data Transfer Terminal e acesso", "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html"],
     ["Instalações e disponibilidade do terminal", "https://aws.amazon.com/data-transfer-terminal/faqs/"],
+    ["Conversão de esquema com o AWS SCT", "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html"],
+    ["Migração de dados com o AWS DMS", "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"],
     ["Serviços em escopo do CLF-C02", "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html"],
     ["Serviços fora do escopo do CLF-C02", "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-out-of-scope-services.html"],
   ],
