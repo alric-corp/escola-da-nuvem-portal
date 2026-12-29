@@ -245,8 +245,14 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
       await page.waitForFunction((href) => location.href === href, chosen.href);
     });
 
-  test("sair pelo menu e voltar mantém a leitura no lugar, com o foco à vista", async (t) => {
+  for (const [name, skip] of [["sair pelo menu e voltar mantém a leitura no lugar, com o foco à vista", false],
+    ["«Pular para o conteúdo», sair pelo menu e voltar deixa o foco à vista", true]]) test(name, async (t) => {
     const page = await open(t, library("clf-c02/fundamentos"));
+    if (skip) {
+      await page.locator(".skip-link").focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => location.hash === "#main-content");
+    }
     await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
     const title = await heading(page);
     await page.locator(".sidebar nav").getByText("Flashcards", { exact: true }).first().click();
@@ -254,10 +260,35 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     await page.goBack();
     await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
     await page.waitForTimeout(300);
-    assert.ok(Math.abs(await page.evaluate(() => scrollY) - 1500) <= 2);
-    const now = await place(page);
+    const now = await place(page), scroll = await page.evaluate(() => scrollY);
+    // Com fragmento, o Chromium recomeça do topo e foca o destino dele, como no próprio «Pular para o conteúdo».
+    if (skip && now.target === "main-content") return assert.equal(scroll, 0);
+    assert.ok(Math.abs(scroll - 1500) <= 2, `a leitura saiu do lugar: ${scroll}`);
     assert.ok(now.visible, JSON.stringify(now));
   });
+
+  // Com fragmento no endereço, o navegador ainda rola a página depois do portal: vale a leitura ao fim da rolagem.
+  for (const [name, fragment, width] of [["«Pular para o conteúdo»", "#main-content", 1440], ["«Pular para o conteúdo», a 390px", "#main-content", 390],
+    ["uma seção da ficha", "#aws-library-architecture", 1440]])
+    test(`com ${name} no endereço, Voltar e Avançar mantêm o foco à vista no link usado`, async (t) => {
+      const page = await open(t, library("clf-c02/s3"), { width, height: width === 390 ? 844 : 900 }), start = page.url();
+      if (fragment === "#main-content") {
+        await page.locator(".skip-link").focus();
+        await page.keyboard.press("Enter");
+      } else await page.goto(start + fragment);
+      await page.waitForFunction((hash) => location.hash === hash, fragment);
+      const before = await leave(page, page.locator('main a[data-aws-library-path="clf-c02/s3-glacier"]').last());
+      await back(page, before);
+      await page.goBack();
+      await page.waitForFunction((address) => location.href === address, start);
+      await page.waitForTimeout(300);
+      await page.goForward();
+      await page.waitForFunction((address) => location.href === address, start + fragment);
+      await page.waitForTimeout(600);
+      const now = await place(page);
+      assert.equal(now.target, before.target);
+      assert.ok(now.visible, JSON.stringify(now));
+    });
 
   test("no Guia, um link interno usado antes não tira o foco da origem", async (t) => {
     const page = await open(t, "?simulados=clf-c02/guia-da-certificacao", { width: 390, height: 844, touch: true });

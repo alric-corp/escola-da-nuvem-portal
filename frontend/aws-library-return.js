@@ -141,14 +141,15 @@ export function keepReturnPoint(link, { owner, generation }) {
 
 // O Guia grava a própria volta (guideReturn). A de um link interno, se existe, é a mais recente, e sair por aqui a apaga.
 // A de uma saída (com destination) é a mesma desta entrada: fica no histórico e vale quando esta memória já se perdeu.
+const atGuideSection = () => location.hash.startsWith("#guia-");
 const guideReturns = () => Boolean(history.state?.guideReturn && !history.state.guideReturn.destination);
 
 /** Origem da entrada atual, se for da mesma conta, da mesma sessão e do mesmo endereço. */
 export function currentReturnPoint({ owner, generation }) {
   const point = guideReturns() ? null : points.get(history.state?.returnPoint);
   if (!point || !owner || point.owner !== owner || point.generation !== generation || point.href !== location.href) return null;
-  // Avançar até um endereço com fragmento leva ao destino dele, como em qualquer página.
-  return location.hash && !wentBack ? { ...point, source: null } : point;
+  // No Guia, Avançar até uma seção leva ao resumo dela. Nas outras páginas, ao link usado, que está à vista.
+  return atGuideSection() && !wentBack ? { ...point, source: null } : point;
 }
 
 /** Recompõe a página e devolve o foco à origem. Falso quando ela não está mais ali: quem chama leva o foco ao título. */
@@ -168,7 +169,7 @@ export function restoreReturnPoint({ source, open, views }) {
  * Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado. Só o título cede o foco.
  */
 export function keepFocusInView(loading) {
-  if (location.hash || guideReturns()) return;
+  if (atGuideSection() || guideReturns()) return;
   const settle = () => {
     const title = document.activeElement?.closest("main h1");
     if (loading() || !title || inView(title)) return;
