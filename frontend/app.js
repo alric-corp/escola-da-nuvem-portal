@@ -5,7 +5,7 @@ import {
   acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
-import { resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
+import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -19,7 +19,7 @@ import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } fr
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { challengeCatalogPath, challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
-import { challengeCertification } from "./data/aws-challenges/catalog.js";
+import { challengeCertification, challengeSummary } from "./data/aws-challenges/catalog.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
@@ -604,6 +604,8 @@ function render(options) {
   if (!learningViews.includes(state.view) || (journeyReturnOrigin?.kind === "result" && state.view !== "practice"))
     journeyReturnOrigin = null;
   currentJourneyOrigin();
+  if (flashSource && (state.view !== "aws-library" || flashSource.owner !== flashOwner() ||
+      flashSource.generation !== sessionGeneration)) flashSource = null;
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
@@ -660,8 +662,9 @@ function render(options) {
   ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(withoutClass() && ["overview", "activities", "history"].includes(state.view) ? "Acompanhamento acadêmico" : pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.returnOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  if (state.view === "study-journey") markJourneyFlashcards($("main"));
   studyJourney.syncDom();
-  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me,
+  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), options?.flashReturn?.root || previousChallenge, state.me,
     studyJourneyReturnLabel, studyGuidanceVisible);
   if (state.view === "aws-library") refreshChallengeLinks();
   else refreshStudyJourneyReturnLabels();
@@ -930,7 +933,7 @@ function content(name, returnOrigin) {
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
       studyJourney.flashcardSummaryRecommendations,
-      resolveFlashcardFilter(route.flashcards)?.mode === "related" ? studyJourneyReturnLabel() : undefined,
+      { source: currentFlashSource(), fromJourney: Boolean(studyJourneyReturnOrigin()), journeyLabel: studyJourneyReturnLabel },
     ) : undefined;
     return awsLibraryPage({
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
@@ -2172,8 +2175,15 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
       return top >= 0 && bottom <= innerHeight - padding;
     };
-    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio]") &&
-      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && inView();
+    // #237: o aviso de sincronização pode crescer antes de o caso voltar e deixar o elemento só em parte na tela
+    // (ou o Tab o encosta na margem, com fração de pixel). Para acompanhá-lo, basta que ainda apareça.
+    const onScreen = () => {
+      const { top, bottom } = active.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    };
+    // #237: o resumo de um cenário do S3 também acompanha o caso e as pistas que voltam acima dele.
+    const keepOption = active?.matches(".aws-decisions input[type=radio], [data-wa-case] input[type=radio], .s3-case > details > summary") &&
+      blocks.some((block) => block.hidden !== hidden && block.matches("[data-challenge-hints]")) && onScreen();
     for (const block of blocks) block.hidden = hidden;
     if (keepOption && !inView()) active.scrollIntoView({ block: "center", inline: "nearest" });
     if (node) {
@@ -2191,7 +2201,13 @@ function refreshChallengeLinks(route = resolveAwsLibraryRoute(awsLibraryPath(loc
       // #309: na prática guiada, o foco fica na opção marcada do cenário (ou na primeira); do caso resolvido, nos cenários.
       const scenario = node.matches("[data-challenge-hints]")
         && (node.closest(".aws-decision, [data-wa-case]") || node.nextElementSibling?.closest(".aws-decisions"));
-      const choice = scenario && (scenario.querySelector("input[type=radio]:checked") || scenario.querySelector("input[type=radio]"));
+      // #237: no S3 os cenários recolhem, e uma opção em cenário fechado não recebe foco. Vale a marcada à vista; se a
+      // escolha (ou a primeira opção) está num cenário fechado, o destino é o resumo dele, sem abri-lo.
+      const radios = scenario ? [...scenario.querySelectorAll("input[type=radio]")] : [];
+      const shown = (radio) => !radio.closest("details:not([open])");
+      const option = radios.find((radio) => radio.checked && shown(radio)) || radios.find((radio) => radio.checked)
+        || radios.find(shown) || radios[0];
+      const choice = option?.closest("details:not([open])")?.querySelector(":scope > summary") || option;
       const target = validate || choice || $(".aws-library-page h1");
       target?.focus({ preventScroll: true });
       if (validate || choice) target.scrollIntoView({ block: "center", inline: "nearest" });
@@ -2273,13 +2289,31 @@ function libraryJourneyStep(path) {
   const { home, unknown, certification, challenge, flashcards } = resolveAwsLibraryRoute(path);
   if (home) return "library";
   if (unknown || certification?.id !== studyJourneyCertification) return null;
-  if (flashcards !== undefined) return resolveFlashcardFilter(flashcards)?.mode === "related" ? "flashcards" : null;
+  if (flashcards !== undefined) return resolveFlashcardFilter(flashcards) ? "flashcards" : null;
   return challenge ? "challenge" : "library";
 }
 
-function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false } = {}) {
+let flashSource = null;
+function flashOwner() {
+  const owner = state.me?.userId;
+  return owner && !state.studentView && !state.classReport && (demo || sessionSubject() === owner) ? owner : null;
+}
+
+function currentFlashSource(back = false) {
+  if (!flashSource || flashSource.owner !== flashOwner() || flashSource.generation !== sessionGeneration ||
+      (flashSource.root && !studyGuidanceVisible())) return null;
+  const key = journeyEntryKey();
+  if (back) return key && key === flashSource.sourceEntry && flashSource.path === awsLibraryPath(location.search) ? flashSource : null;
+  return key === flashSource.entry && flashSource.destination === awsLibraryPath(location.search) ? flashSource : null;
+}
+
+function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false, link } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = awsLibraryPath(location.search);
+  const explicitReturn = link?.hasAttribute("data-flashcard-return");
+  const returning = !push ? currentFlashSource(true) : explicitReturn && currentFlashSource();
+  if (explicitReturn && returning?.path !== path) return render();
+  if (link?.hasAttribute("data-flashcard-participants") && history.state?.flashOrigin?.owner !== flashOwner()) return;
   const step = push && libraryJourneyStep(path);
   const startsFromJourney = step && journeyOrigin && journeyEntryKey();
   const follow = startsFromJourney || (step && followJourney && studyJourneyReturnOrigin());
@@ -2289,11 +2323,18 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
     const { certification, flashcards } = resolveAwsLibraryRoute(path);
-    const owner = state.me.userId;
-    const flashOrigin = source.comparison && source.participants && owner && (demo || sessionSubject() === owner) &&
+    const owner = flashOwner();
+    // Uma única origem em memória. A entrada dos cartões permanece identificável
+    // ao abrir uma ficha durante o estudo e voltar pelo histórico.
+    if (step === "flashcards") flashSource = captureFlashcardSource(link, previous, {
+      owner, generation: sessionGeneration, challengeRefs: source.challenge && challengeSummary(source.challenge)?.related,
+    });
+    else if (!journeyEntryKey()) flashSource = null;
+    const flashOrigin = source.comparison && source.participants && owner &&
       certification?.id === source.certification?.id &&
       flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
+    if (step === "flashcards" && flashSource) flashSource.entry = journeyEntryKey();
     if (follow) rememberStudyJourneyStep(step);
   }
   state.view = "aws-library";
@@ -2301,7 +2342,8 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
   pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
-  render();
+  render(returning ? { flashReturn: returning } : undefined);
+  if (returning && focusFlashcardSource(returning)) return;
   const library = $(".aws-library-page");
   const title = library?.querySelector("h1");
   const fragment = location.hash;
@@ -2427,7 +2469,7 @@ document.addEventListener("click", (event) => {
       && state.me && !state.studentView && !state.classReport) {
     event.preventDefault();
     if (libraryLink.closest("[data-study-guidance]") && !studyGuidanceVisible()) return refreshChallengeLinks();
-    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true,
+    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true, link: libraryLink,
       journeyOrigin: studyJourney.captureStudyOrigin(libraryLink), followJourney: !!libraryLink.closest("main .aws-library-page"),
     });
   }
@@ -2457,6 +2499,18 @@ document.addEventListener("click", (event) => {
     return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult,
       journeyOrigin, journeyStep: quick ? "quick" : undefined,
     });
+  }
+  const caseTitle = event.target.closest("details[data-wa-case]:not([open]) > summary");
+  if (caseTitle && !event.defaultPrevented) {
+    // A abertura nativa recolhe o caso anterior, inclusive a resposta. Preserve a posição do título acionado.
+    const top = caseTitle.getBoundingClientRect().top;
+    caseTitle.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      if (document.activeElement !== caseTitle || !caseTitle.parentElement.open) return;
+      window.scrollBy({ top: caseTitle.getBoundingClientRect().top - top, behavior: "instant" });
+      caseTitle.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return;
   }
   const button = event.target.closest("button");
   if (!button) return;

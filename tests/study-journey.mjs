@@ -8,6 +8,8 @@ import { finishPractice, freshPractice, practiceKey, practiceResult, startPracti
 import { buildStudyJourney } from "../frontend/study-journey.js";
 import { createStudyJourneyStorage, studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 import { buildLearningIndex } from "../scripts/build-learning-index.mjs";
+import { syntheticPlans } from "./fixtures/recovery-synthetic-plans.mjs";
+import { studyStartPath } from "../frontend/data/aws-library/clf-c02/start-path.js";
 
 const certification = practiceCertificationById("clf-c02");
 const exams = practiceExamsFor(certification.id);
@@ -375,14 +377,61 @@ test("N5 · deduplicação: um tema e um destino uma vez só; o tema da trilha i
 });
 
 test("N5 · página: uma ação principal com o motivo; o resto e o progresso ficam sob demanda", () => {
-  const model = setup();
+  const model = setup({ practiceModes: true });
   const html = planSection(studyJourneyPage(model, { contentEntry: () => null }));
   assert.equal((html.match(/button primary/g) ?? []).length, 1);
-  assert.match(plainText(html), /Por que esta ação: Leitura 1 de \d+ em “Comece por aqui”\./);
+  assert.match(plainText(html), /Comece por aqui · Leitura 1 de \d+ O que é computação em nuvem/);
+  assert.match(plainText(html), /Marque a leitura como concluída/);
   assert.match(html, /<details id="study-journey-pending" class="study-journey-disclosure study-journey-pending">/);
-  assert.match(plainText(html), /0 de \d+ leituras concluídas no percurso inicial/);
+  assert.doesNotMatch(plainText(html), /0 de \d+ leituras concluídas no percurso inicial/);
   assert.match(studyJourneyPage(model, { contentEntry: () => null, pendingExpanded: true }), /id="study-journey-pending"[^>]* open>/);
   assert.match(html, /data-study-journey-queue="ready"/);
+  const onlyReading = planSection(studyJourneyPage(setup()));
+  assert.doesNotMatch(onlyReading, /study-journey-pending/, "nenhum bloco vazio se só houver a leitura");
+});
+
+test("#356 · percurso com lacunas separa posição, leituras concluídas e última consulta", () => {
+  const path = new Map([...content, ["s:ec2", { title: "Amazon EC2" }], ["s:s3", { title: "Amazon S3" }]]);
+  const progress = { contents: { "s:s3": { studiedAt: ago(1) } }, lastViewed: { key: "f:beneficios-da-nuvem", at: now } };
+  const html = planSection(studyJourneyPage(setup({ content: path, progress })));
+  assert.match(plainText(html), /Leitura 1 de 3 .*Você concluiu 1 de 3 leituras/);
+  assert.match(plainText(html), /já abriu esta leitura/);
+  assert.doesNotMatch(html, /study-journey-start|Compreensão confirmada|Percurso inicial concluído/);
+});
+
+test("#356 · a falta de próxima leitura só significa percurso concluído com todas as marcações", () => {
+  const model = setup({ content: new Map(), practiceModes: true });
+  const recoveryContents = Object.fromEntries(studyStartPath.map((key) => [key, { studiedAt: ago(1) }]));
+  assert.doesNotMatch(planSection(studyJourneyPage(model)), /Percurso inicial concluído/);
+  assert.match(planSection(studyJourneyPage(model, { recoveryContents })), /Percurso inicial concluído/);
+  delete recoveryContents[studyStartPath[0]];
+  assert.doesNotMatch(planSection(studyJourneyPage(model, { recoveryContents })), /Percurso inicial concluído/);
+});
+
+test("#356 · leitura anterior ao erro orienta a releitura e o tema da trilha individual fica só com a trilha", () => {
+  const key = "f:responsabilidade-compartilhada";
+  const model = setup();
+  model.recommendations.unshift(item(key, "difficulty"));
+  const recoveryContents = { [key]: { studiedAt: ago(1) } };
+  const review = planSection(studyJourneyPage(model, { recoveryContents }));
+  assert.match(review, /Releia o conceito/);
+  assert.doesNotMatch(review, /Marque a leitura/);
+  assert.match(review, /study-journey-next-challenge/);
+  const page = studyJourneyPage(model, { recoveryContents, recoveryPlan: syntheticPlans[0], recoveryState: "ready" });
+  assert.doesNotMatch(planSection(page), /responsabilidade-compartilhada|study-journey-next-challenge/);
+  assert.match(page, /Responsabilidade compartilhada/);
+});
+
+test("#356 · Flashcards em andamento ou disponíveis mantêm a prioridade com orientação para continuar", () => {
+  for (const session of [true, false]) {
+    const model = setup({ flashcards: { cards: [{ id: "a" }], session: session ? { finished: false } : null,
+      progress: new Map([["a", { rating: "hard", reviewedAt: ago(2), dueAt: ago(1) }]]) } });
+    const html = planSection(studyJourneyPage(model));
+    assert.match(html, session ? /Retomar Flashcards/ : /Revisar cartões/);
+    assert.match(html, session ? /Ao terminar a sessão/ : /próximas revisões/);
+    assert.equal((html.match(/button primary/g) ?? []).length, 1);
+    assert.equal((html.match(/data-aws-library-path="clf-c02\/flashcards"/g) ?? []).length, 1);
+  }
 });
 
 test("N5 · página: estados de histórico não confirmado, exame e falta de evidência", () => {

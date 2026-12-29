@@ -220,11 +220,13 @@ test("Revisão diária é finita e avaliações explícitas programam os interva
   assert.equal(await page.locator("main .button.primary:visible").count(), 1);
   assert.equal(await page.locator("#flashcard-available").innerText(), "10 cartões nesta sessão.");
   assert.equal(await page.locator("#flashcard-kinds").innerText(), "10 novos.");
+  assert.equal(await page.locator(".flashcards-hero .flashcards-overview dd").first().innerText(), String(deck.cards.length));
   const modes = page.locator(".flashcards-modes");
   assert.equal(await modes.evaluate((node) => node.open), false);
   assert.equal(await page.locator(".flashcards-size").evaluate((node) => node.open), false);
   await modes.locator("summary").click();
-  assert.equal(await modes.getByRole("button").count(), 4);
+  assert.equal(await modes.getByRole("button").count(), 3);
+  assert.ok(await button(page, "Explorar todos os cartões · Livre").isVisible());
   const startBox = await startButton.boundingBox(), modesBox = await modes.boundingBox();
   assert.ok(startBox.y + startBox.height <= 900 && startBox.y < modesBox.y);
   await modes.locator("summary").click();
@@ -425,7 +427,7 @@ test("Dificuldades e plano do simulado filtram erros completos sem agendar avali
   const { page, context } = await open(t, { entry });
   await page.goto(libraryUrl(home + "/dificuldades"));
   await heading(page, "Flashcards AWS").waitFor();
-  await page.locator('#flashcard-selection button:not([disabled])').waitFor();
+  await page.locator('#flashcard-selection button.primary:not([disabled])').waitFor();
   await capture("07-dificuldades", page, page.locator("#flashcard-setup"));
   await start(page);
   const mistakeRefs = new Set(learning.questions[exam.bankId][43].flat());
@@ -843,6 +845,8 @@ test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões
     if (pace === "light") {
       await button(page, "Começar revisão").focus();
       await page.keyboard.press("Shift+Tab");
+      assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-size-toggle");
+      await page.keyboard.press("Shift+Tab");
       assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-pace");
     }
     await choosePace(page, pace);
@@ -852,6 +856,10 @@ test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões
     assert.equal(await sizeControl.inputValue(), size, label);
     assert.match(await page.locator("#flashcard-size-toggle").innerText(), new RegExp(size + " cartões", "u"));
     assert.equal(await page.locator("#flashcard-available").innerText(), total + " cartões nesta sessão.", label);
+    const note = await page.locator("#flashcard-offer #flashcard-pace-note").innerText();
+    if (total < Number(size)) {
+      assert.match(note, new RegExp(`Até ${size} cartões.*ritmo .*revisões disponíveis e até ${total - 1} novos.*Livre`), label);
+    } else assert.doesNotMatch(note, /Para mais/u, label);
     const preview = await kinds(page);
     assert.equal(preview.due + preview.new, total, label);
     assert.equal(preview.practice, 0, label);
@@ -876,6 +884,11 @@ test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões
   assert.deepEqual(running.outcomes, ["recalled"]);
   await page.reload();
   await button(page, "Retomar sessão").waitFor();
+  assert.match(await page.locator(".flashcards-resume").innerText(), /Fila inicial de 50 cartões · 49 cartões restantes/u);
+  assert.equal(await page.locator("#flashcard-setup").isVisible(), false);
+  await page.locator("#flashcard-next-toggle").press("Enter");
+  assert.equal(await paceControl.inputValue(), "regular");
+  assert.equal(await sizeControl.inputValue(), "20");
   await choosePace(page, "light");
   await chooseSize(page, "10");
   assert.equal(await page.locator('[data-flashcard-action="start"]').count(), 0);
@@ -884,6 +897,52 @@ test("#350: a previsão e a fila respeitam os ritmos e tamanhos com 274 cartões
   await prompt(page).waitFor();
   assert.equal(await prompt(page).innerText(), nextQuestion);
   assert.deepEqual(await session(page), running, "a fila de 50 e a avaliação anterior sobrevivem à recarga");
+});
+
+test("#357: a escolha de 50 explica o teto e Livre abre todo o catálogo sem filtros antigos", async (t) => {
+  const { page } = await open(t, { width: 390, height: 844, touch: true });
+  await page.goto(libraryUrl());
+  await chooseSize(page, "50");
+  const note = page.locator("#flashcard-pace-note");
+  const back = button(page, "Voltar à revisão diária");
+  const explore = button(page, "Explorar todos os cartões · Livre");
+  const pace = page.locator("#flashcard-pace");
+  for (const [value, name, limit] of [["light", "Leve", 5], ["intensive", "Intensivo", 30], ["regular", "Regular", 10]]) {
+    await choosePace(page, value);
+    assert.match(await note.innerText(), new RegExp(`Até 50 cartões.*ritmo ${name}.*até ${limit} novos.*Livre`));
+    assert.deepEqual(await kinds(page), { due: 0, new: limit, practice: 0 });
+  }
+  await explore.tap();
+  await page.getByRole("searchbox").fill("SQS");
+  await back.press("Enter");
+  assert.equal(await pace.inputValue(), "regular");
+  for (const modeName of ["Estudar por domínio", "Estudar por categoria", "Revisar minhas dificuldades"]) {
+    await mode(page, modeName).click();
+    assert.equal(await page.locator("#flashcard-setup-heading:focus").innerText(), modeName);
+    assert.ok(await back.isVisible());
+    if (modeName === "Estudar por domínio") await page.locator("#flashcard-domain").selectOption("2");
+    await back.tap();
+    assert.equal(await pace.inputValue(), "regular");
+  }
+  await explore.tap();
+  assert.equal(await pace.inputValue(), "free");
+  assert.equal(await page.getByRole("searchbox").inputValue(), "");
+  assert.equal(await page.locator("#flashcard-domain").inputValue(), "");
+  assert.deepEqual(await kinds(page), { due: 0, new: 50, practice: 0 });
+  assert.equal(await session(page), null);
+  await start(page);
+  assert.equal((await session(page)).queue.length, 50);
+});
+
+test("#357: 50 vagas e apenas dez cartões novos não atribuem a falta de cartões ao ritmo", async (t) => {
+  const { page } = await open(t);
+  await seedReviews(page, { future: deck.cards.length - 10 });
+  await page.goto(libraryUrl());
+  await chooseSize(page, "50");
+  assert.deepEqual(await kinds(page), { due: 0, new: 10, practice: 0 });
+  assert.doesNotMatch(await page.locator("#flashcard-pace-note").innerText(), /Para mais/u);
+  await start(page);
+  assert.equal((await session(page)).queue.length, 10);
 });
 
 test("#350: uma agenda local ilegível permite prática sem inventar revisões nem progresso da meta", async (t) => {
@@ -924,6 +983,7 @@ test("#350: uma agenda local ilegível permite prática sem inventar revisões n
   const preview = await kinds(page);
   assert.deepEqual({ due: preview.due, new: preview.new }, { due: 0, new: 0 });
   assert.ok(preview.practice > 1 && preview.practice <= 20);
+  assert.match(await page.locator("#flashcard-pace-note").innerText(), /depende da leitura da agenda/u);
   assert.equal(await button(page, "Começar revisão").count(), 0);
   const stored = await reviewRecords(page);
   assert.equal(stored.length, 2, "há um cartão vencido e outro avaliado hoje no armazenamento");
@@ -1035,6 +1095,7 @@ test("#115: sem meta, a Jornada é oferecida; em dia, a ação principal fica in
   await page.locator("#flashcard-available").getByText("Você está em dia com as revisões programadas. Sem cartões novos para esta sessão.").waitFor();
   assert.equal(await button(page, "Começar revisão").isDisabled(), true);
   assert.equal(await page.locator("#flashcard-kinds").count(), 0);
+  assert.doesNotMatch(await page.locator("#flashcard-offer").innerText(), /Para mais/u);
   assert.match(await page.locator(".flashcards-goal").innerText(), /^Sem meta diária de Flashcards\. Definir em Minha jornada$/);
   assert.match(await page.locator(".flashcards-next").innerText(), /Próxima a partir de/);
   await page.locator(".flashcards-goal").getByRole("button", { name: "Definir em Minha jornada" }).click();
@@ -1495,7 +1556,7 @@ for (const [name, viewport] of [
     });
     assert.deepEqual(await dlValues(metricsBlock), { "Revisados hoje": "0" });
     assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
-      "Revisões pendentes são os cartões disponíveis para revisar agora. Dos 3 disponíveis, 1 está atrasado: a revisão venceu antes de hoje.");
+      "O prazo das revisões disponíveis já chegou. Dos 3 disponíveis, 1 está atrasado: a revisão venceu antes de hoje.");
     assert.match(await metricsBlock.locator("[data-flashcard-states-note]").innerText(),
       /^Estados da agenda de revisão de cada cartão: não medem o quanto você sabe do conteúdo\. Fonte: agenda neste navegador\.$/u);
     const domainList = metricsBlock.getByRole("list", { name: "Por domínio" });
@@ -1555,7 +1616,7 @@ for (const [name, plan, sentence, lineEnd] of [
     await disclose(page, ".flashcards-metrics");
     const metricsBlock = page.locator(".flashcards-metrics");
     assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(),
-      `Revisões pendentes são os cartões disponíveis para revisar agora. ${sentence}`);
+      `O prazo das revisões disponíveis já chegou. ${sentence}`);
     const [domain, counts] = lineEnd;
     assert.ok((await metricsBlock.locator(`[data-flashcard-domain="${domain}"]`).innerText()).includes(` · ${counts} · `));
     assert.equal(await metricsBlock.getByRole("list", { name: "Por domínio" }).getAttribute("role"), "list");
@@ -1592,8 +1653,224 @@ test("#119: os estados por domínio são da conta atual e não carregam a agenda
     "Cartões no catálogo": String(total), "Nunca avaliados": String(total), "Revisões disponíveis": "0", "Revisões futuras": "0",
   });
   assert.deepEqual(await dlValues(metricsBlock), { "Revisados hoje": "0" });
-  assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(), "Revisões pendentes são os cartões disponíveis para revisar agora.");
+  assert.equal(await metricsBlock.locator("[data-flashcard-states-due]").innerText(), "O prazo das revisões disponíveis já chegou.");
   assert.equal(await metricsBlock.getByText(/atrasad/u).count(), 0);
   assert.equal((await reviewRecords(page, secondLearner)).length, 0);
   assert.equal((await reviewRecords(page)).length, 4, "a agenda da primeira conta fica intacta");
+});
+
+// #357: medir o link real de origem, mesmo que a página seja redesenhada durante a volta.
+async function followFrom(link, touch = false) {
+  const page = link.page();
+  await link.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await link.evaluate((node) => {
+    node.scrollIntoView({ block: "center", behavior: "instant" });
+    // Uma ficha pode receber conteúdo entre a rolagem e o Enter. Compare com a posição no clique.
+    document.addEventListener("click", (event) => {
+      window.flashOriginTop = event.target.closest("a").getBoundingClientRect().top;
+    }, { once: true, capture: true });
+  });
+  if (touch) await link.tap();
+  else await link.press("Enter");
+  await heading(page, "Flashcards AWS").waitFor();
+  return page.evaluate(() => window.flashOriginTop);
+}
+
+async function checkRestoredLink(link, top) {
+  await link.waitFor();
+  await link.page().waitForFunction((top) => {
+    const target = document.activeElement;
+    if (!target?.matches("a[data-aws-library-path]")) return false;
+    const box = target.getBoundingClientRect();
+    return Math.abs(box.top - top) <= 8 && target.contains(document.elementFromPoint(
+      box.left + box.width / 2, box.top + box.height / 2));
+  }, top, { timeout: 5000 });
+  assert.ok(await link.evaluate((node) => document.activeElement === node));
+}
+
+for (const [label, route] of [["Abrir Flashcards", home], ["Revisar minhas dificuldades", home + "/dificuldades"]]) {
+  test(`#357: ${label} volta do painel e do resumo à posição e ao filtro da Jornada`, async (t) => {
+    const { page } = await open(t, { entry: practiceFixture("study", true), accessToken: tokenFor(learner), height: 840 });
+    const journey = origin + release + "?jornada=clf-c02";
+    await page.goto(journey);
+    const period = page.getByLabel("Período da análise", { exact: true });
+    await period.selectOption("7");
+    const link = page.getByRole("region", { name: "Revisões de Flashcards" }).getByRole("link", { name: label, exact: true });
+    const key = await page.evaluate(() => navigation.currentEntry.key);
+    for (const summary of [false, true]) {
+      const top = await followFrom(link);
+      assert.equal(new URL(page.url()).searchParams.get("biblioteca"), route);
+      if (summary) {
+        await start(page);
+        await answerCard(page);
+        await button(page, "Encerrar sessão").click();
+        await heading(page, "Sessão encerrada").waitFor();
+      }
+      await button(page, "Voltar à Jornada").press("Enter");
+      await checkRestoredLink(link, top);
+      assert.equal(page.url(), journey);
+      assert.equal(await page.evaluate(() => navigation.currentEntry.key), key);
+      assert.equal(await period.inputValue(), "7");
+      assert.equal((await reviewRecords(page)).length, summary ? 1 : 0);
+    }
+  });
+}
+
+test("#357: Serviços e Fundamentos restauram o convite. O Comparador mantém os participantes e o foco no título", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner), height: 840 });
+  for (const [path, name] of [
+    ["clf-c02/sqs", "Amazon SQS"],
+    ["clf-c02/fundamentos/integracao-e-eventos", "Mensagens, eventos e desacoplamento"],
+    ["clf-c02/comparador/guardduty-inspector-macie-security-hub/guardduty,inspector", "GuardDuty × Inspector × Macie × Security Hub"],
+  ]) {
+    await page.goto(libraryUrl(path));
+    const source = panel(page).getByRole("link", { name: "Ver cartões relacionados" });
+    const top = await followFrom(source);
+    await page.getByRole("link", { name: "Voltar a " + name, exact: true }).press("Enter");
+    await source.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("biblioteca"), path);
+    if (path.includes("/comparador/")) {
+      assert.deepEqual(await page.locator("[data-aws-compare-participant]:checked")
+        .evaluateAll((nodes) => nodes.map((node) => node.dataset.awsCompareParticipant)), ["guardduty", "inspector"]);
+      assert.ok(await heading(page, name).evaluate((node) => node === document.activeElement));
+    } else await checkRestoredLink(source, top);
+  }
+  assert.deepEqual(await reviewRecords(page), []);
+});
+
+const challengeUrl = () => libraryUrl("clf-c02/desafios/clf-integracao-aplicacoes");
+const challengeBack = (page) => page.getByText(/^Voltar ao desafio/iu);
+
+async function validatedChallenge(page) {
+  await page.goto(challengeUrl());
+  await disclose(page, "details.aws-challenge-list");
+  const link = page.getByRole("link", { name: "Estudar com Flashcards", exact: true });
+  assert.equal(await link.count(), 0);
+  for (const [slot, choice] of [["distribuicao", "sns"], ["fila", "sqs"], ["processamento", "lambda"]]) {
+    await page.locator("#aws-challenge-list-" + slot).selectOption(choice);
+  }
+  await page.locator("#aws-challenge-validate").click();
+  await link.waitFor();
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("avanca.aws-challenges.")));
+  return link;
+}
+
+test("#357: ao voltar por toque, o desafio com várias referências conserva montagem e resultado sem nova validação", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner), width: 390, height: 844, touch: true });
+  const link = await validatedChallenge(page);
+  const progress = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("avanca.aws-challenges.")));
+  const before = await progress();
+  const title = page.locator("#aws-challenge-result-title");
+  const result = await title.innerText();
+  for (const summary of [false, true]) {
+    const top = await followFrom(link, true);
+    assert.match(new URL(page.url()).searchParams.get("biblioteca"), /flashcards\/relacionados\/.*,/);
+    if (summary) {
+      await start(page);
+      await button(page, "Encerrar sessão").tap();
+      await heading(page, "Sessão encerrada").waitFor();
+    }
+    await challengeBack(page).tap();
+    await checkRestoredLink(link, top);
+    assert.equal(page.url(), challengeUrl());
+    assert.equal(await title.innerText(), result);
+    assert.equal(await page.locator("#aws-challenge-list-fila").inputValue(), "sqs");
+    assert.deepEqual(await progress(), before);
+  }
+  assert.deepEqual(await reviewRecords(page), []);
+});
+
+test("#357: a origem do desafio não passa a outra conta, nem nasce de uma URL com várias referências", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner) });
+  await followFrom(await validatedChallenge(page));
+  await challengeBack(page).waitFor();
+  const cardsUrl = page.url();
+  // Outra sessão já está gravada, mas o evento de troca de conta ainda não chegou à página.
+  await challengeBack(page).evaluate((node, accessToken) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86400000 }));
+    node.click();
+  }, tokenFor(secondLearner));
+  assert.equal(page.url(), cardsUrl);
+  assert.equal(await page.locator("[data-challenge-result]").count(), 0);
+  await page.reload();
+  await button(page, "Começar revisão").waitFor();
+  assert.equal(await challengeBack(page).count(), 0);
+  const direct = await open(t, { accessToken: tokenFor(learner) });
+  await direct.page.goto(cardsUrl);
+  await button(direct.page, "Começar revisão").waitFor();
+  assert.equal(await challengeBack(direct.page).count(), 0);
+});
+
+for (const fault of ["exame ativo", "histórico ilegível"]) {
+  test(`#357: a volta ao desafio revalida a guarda ao acionar o controle com ${fault}`, async (t) => {
+    const { page } = await open(t, { accessToken: tokenFor(learner) });
+    await followFrom(await validatedChallenge(page));
+    const back = challengeBack(page);
+    await back.waitFor();
+    const url = page.url();
+    const value = fault === "exame ativo" ? JSON.stringify(practiceFixture("exam")) : "{";
+    // Mesma aba, sem evento storage entre a exibição do convite e seu acionamento.
+    await back.evaluate((node, { key, value }) => {
+      localStorage.setItem(key, value);
+      node.click();
+    }, { key: practiceModelKey, value });
+    await back.waitFor({ state: "hidden", timeout: 5000 });
+    assert.equal(page.url(), url);
+    assert.equal(await page.locator("[data-challenge-result]").count(), 0);
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), practiceModelKey), value);
+  });
+}
+
+test("#357: sem Navigation API o atalho diário oferece a Jornada canônica", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner) });
+  await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined, configurable: true }));
+  const journey = origin + release + "?jornada=clf-c02";
+  await page.goto(journey);
+  await followFrom(page.getByRole("region", { name: "Revisões de Flashcards" }).getByRole("link", { name: "Abrir Flashcards" }));
+  const fallback = button(page, "Abrir minha Jornada de estudos");
+  await fallback.waitFor();
+  assert.equal(await button(page, "Voltar à Jornada").count(), 0);
+  await start(page);
+  await button(page, "Encerrar sessão").click();
+  await fallback.press("Enter");
+  await heading(page, "Minha jornada de estudos").waitFor();
+  assert.equal(page.url(), journey);
+});
+
+test("#357: a volta pelo histórico recupera o desafio original após visitar uma ficha do cartão", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner) });
+  const source = await validatedChallenge(page);
+  const top = await followFrom(source);
+  await start(page);
+  await reveal(page).click();
+  await disclose(page, ".flashcard-references");
+  await page.locator(".flashcard-references a[data-aws-library-path]").first().click();
+  await page.goBack();
+  await answer(page).waitFor();
+  await button(page, "Pausar sessão").click();
+  await challengeBack(page).waitFor();
+  await page.goBack();
+  await checkRestoredLink(source, top);
+  assert.equal(page.url(), challengeUrl());
+  assert.equal(await page.locator("#aws-challenge-list-fila").inputValue(), "sqs");
+  assert.deepEqual(await reviewRecords(page), []);
+});
+
+test("#357: uma troca de conta no clique de retorno não transporta os participantes do Comparador", async (t) => {
+  const { page } = await open(t, { accessToken: tokenFor(learner) });
+  const selection = "clf-c02/comparador/guardduty-inspector-macie-security-hub/guardduty,inspector";
+  await page.goto(libraryUrl(selection));
+  await followFrom(panel(page).getByRole("link", { name: "Ver cartões relacionados" }));
+  const cards = page.url();
+  const back = page.getByRole("link", { name: /^Voltar a GuardDuty/ });
+  assert.equal(await back.getAttribute("data-aws-library-path"), selection);
+  await back.evaluate((node, accessToken) => {
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86400000 }));
+    node.click();
+  }, tokenFor(secondLearner));
+  assert.equal(page.url(), cards);
+  await page.reload();
+  await back.waitFor();
+  assert.equal(await back.getAttribute("data-aws-library-path"), selection.slice(0, selection.lastIndexOf("/")));
 });
