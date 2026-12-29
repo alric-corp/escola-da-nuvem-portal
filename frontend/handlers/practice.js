@@ -556,10 +556,14 @@ function reviewedAttempt(ui) {
   return null;
 }
 
+function pendingExam(sync) {
+  return sync?.pending("attempt").some(({ command, status }) =>
+    command.action === "create" && command.data.mode === "exam" && status !== "conflict");
+}
+
 export function practiceGuidance(certification, sync = accountSync(), snapshot) {
   if (sync) {
-    if (!sync.hasLoaded("attempt") || sync.pending("attempt").some(({ command, status }) =>
-      command.action === "create" && command.data.mode === "exam" && status !== "conflict")) return "history";
+    if (!sync.hasLoaded("attempt") || pendingExam(sync)) return "history";
   } else if (!demo) {
     try { localStorage.getItem(bindingKey(state.me)); }
     catch { return "history"; }
@@ -575,16 +579,26 @@ export function canVerifyStudyDecision(certification) {
   return practiceGuidance(certification) === "ready";
 }
 
-const reviewGuidance = (ui) => practiceGuidance(ui.route.certification.id, ui.sync);
+function reviewGuidance(ui) {
+  const certification = ui.route.certification.id;
+  const guidance = practiceGuidance(certification, ui.sync);
+  if (guidance !== "history" || !reviewedAttempt(ui)?.completedAt) return guidance;
+  // Mesmo sem a lista remota, um exame conhecido em outra aba suspende toda a revisão.
+  const now = Date.now();
+  return pendingExam(ui.sync) || hasActiveChallengeExam(studyPracticeModels(certification), now, ui.sync?.now() ?? now)
+    ? "exam" : "history";
+}
 
 function reviewGuidanceChanged(ui) {
-  return Boolean(reviewedAttempt(ui)?.completedAt) && ui.reviewGuidance !== reviewGuidance(ui);
+  return Boolean(reviewedAttempt(ui)?.completedAt) &&
+    (ui.reviewGuidance !== reviewGuidance(ui) || ui.reviewHistoryLoaded !== ui.sync?.hasLoaded("attempt"));
 }
 
 function reviewModel(ui, attempt) {
   const root = ui.renderedReviewId === attempt.id ? document.querySelector(".practice-review") : null;
   ui.renderedReviewId = attempt.id;
   ui.reviewGuidance = reviewGuidance(ui);
+  ui.reviewHistoryLoaded = ui.sync?.hasLoaded("attempt");
   return {
     guidance: ui.reviewGuidance,
     openQuestions: new Set([...(root?.querySelectorAll(":scope > details[open]") ?? [])].map((node) => Number(node.dataset.practiceItem))),
@@ -635,10 +649,53 @@ export function modeModel() {
   }) };
 }
 
+function focusReviewTarget(target) {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: target.offsetHeight > innerHeight ? "start" : "center", behavior: "instant" });
+}
+
 function refreshPracticeView(ui) {
-  const origin = document.activeElement?.closest("[data-learning-recovery-panel]")?.closest("[data-practice-item]");
-  render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
-  if (origin && ui.reviewGuidance !== "ready") document.getElementById(`practice-review-item-${origin.dataset.practiceItem}`)?.focus({ preventScroll: true });
+  const resultId = ui.renderedReviewId;
+  if (!resultId || resultId !== reviewedAttempt(ui)?.id)
+    return render(ui.screen === "quick" ? { practiceSettings: true } : undefined);
+
+  const focused = document.activeElement;
+  const item = focused?.closest("[data-practice-item]");
+  const inReview = focused?.closest('[aria-labelledby="practice-review-title"], [data-learning-plan], [data-learning-domain], ' +
+    'a[href="#practice-review-title"], [data-practice-action="return-to-study-journey"]');
+  const counts = document.querySelector(".practice-result-details");
+  const onCounts = counts?.contains(focused);
+  const rect = focused?.getBoundingClientRect();
+  render();
+  if (ui.renderedReviewId !== resultId) return;
+
+  const nextCounts = document.querySelector(".practice-result-details");
+  if (counts?.open && nextCounts) nextCounts.open = true;
+  if (!focused || focused.isConnected) return;
+
+  // Só acompanhe o bloqueio se o exame retirou o controle em uso. Não reabra o gabarito ao voltar.
+  if (inReview && ui.reviewGuidance === "exam") {
+    ui.reviewFocus = { attempt: ui.renderedReviewId, question: item?.dataset.practiceItem };
+    focusReviewTarget(document.getElementById("practice-exam-notice"));
+  } else if (focused?.id === "practice-exam-notice" && ui.reviewGuidance !== "exam") {
+    const origin = ui.reviewFocus;
+    ui.reviewFocus = null;
+    const summary = origin?.attempt === ui.renderedReviewId && origin?.question &&
+      document.getElementById(`practice-review-item-${origin.question}`);
+    focusReviewTarget(summary || document.querySelector('a[href="#practice-review-title"]'));
+  } else if (item && focused.closest("[data-learning-recovery-panel]") && ui.reviewGuidance === "history") {
+    document.getElementById(`practice-review-item-${item.dataset.practiceItem}`)?.focus({ preventScroll: true });
+  } else {
+    // A contagem e o rodapé continuam disponíveis. Preserve a posição de quem já os lia,
+    // inclusive se a pessoa saiu do aviso com Tab. Não desfaça uma rolagem para longe do foco.
+    if (onCounts) nextCounts?.querySelector("summary")?.focus({ preventScroll: true });
+    const current = document.activeElement;
+    const sameControl = onCounts || (focused.id && focused.id === current?.id) ||
+      (focused.dataset.practiceAction && focused.dataset.practiceAction === current?.dataset.practiceAction);
+    if (sameControl && current && current !== document.body && rect.top >= 0 && rect.bottom <= innerHeight)
+      window.scrollBy({ top: current.getBoundingClientRect().top - rect.top, behavior: "instant" });
+  }
 }
 
 export function historyStatusChanged() {

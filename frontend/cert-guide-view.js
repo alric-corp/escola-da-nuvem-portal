@@ -1,9 +1,10 @@
 // Guia da certificação CLF-C02 (#168): renderizador dos módulos validados pelo contrato (data/cert-guide/contract.js).
 // Recebe dados puros e devolve HTML; mountCertGuide liga as interações (quiz e checklist) sem gravar nada.
-// Revelação progressiva: identidade, indicadores e domínios ficam abertos; cada módulo é um cartão recolhível com uma
-// ação principal, e as seções "collapsed" do módulo abrem sob demanda. Módulo inválido ou ausente não aparece.
+// A página é um roteiro de etapas (guideStages): cada etapa é um cartão recolhível que reúne seções dos módulos, com as
+// dúvidas frequentes como atalhos no topo. Revelação progressiva: as seções "collapsed" abrem sob demanda e cada seção
+// tem no máximo uma ação principal. Módulo inválido ou ausente não aparece.
 import { pictogram } from "./aws-visual-pictograms.js";
-import { guideDestinations, guideModuleRegistry, resolveFacts, validateGuideModule } from "./data/cert-guide/contract.js";
+import { guideDestinations, guideModuleRegistry, guideQuickAnswers, guideStages, resolveFacts, validateGuideModule } from "./data/cert-guide/contract.js";
 import { guideDomains, guideFactById, guideIndicators } from "./data/cert-guide/facts.js";
 import { guideSourceById } from "./data/cert-guide/sources.js";
 import { e, icon } from "./ui.js";
@@ -17,9 +18,7 @@ const genericBadge = `<svg class="cert-guide-badge cert-guide-badge-generic" vie
   <circle cx="48" cy="40" r="22" fill="none" stroke="var(--color-action)" stroke-width="1.5" stroke-dasharray="3 3"/>
   <path d="M37 41l8 8 15-17" fill="none" stroke="var(--color-action)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-const steps = { antes: "Antes da prova", durante: "No dia", depois: "Depois da prova" };
-// Ícone do cartão de cada módulo, do catálogo do contrato (o da primeira seção é específico demais para o cartão).
-const moduleIcons = { exam: "pictogram:document", scheduling: "ui:clock", policies: "ui:flag" };
+const moments = { antes: "Antes da prova", durante: "No dia", depois: "Depois da prova" };
 const indicatorLabels = { level: "Nível", duration: "Duração", questions: "Questões", price: "Preço de referência", passing: "Aprovação", "validity-years": "Validade" };
 const indicatorValues = {
   level: (fact) => fact.value,
@@ -148,8 +147,18 @@ function block(item, module, present) {
   }
 }
 
+// Uma ação principal por seção: a primeira que leva a uma área do portal ou, sem ela, a primeira fonte oficial. Atalhos
+// entre seções do próprio guia ficam como texto.
+function primaryLink(blocks) {
+  return blocks.find((entry) => entry.type === "link" && entry.destination) ?? blocks.find((entry) => entry.type === "link" && entry.source);
+}
+
 function section(item, module, present) {
-  const body = item.blocks.map((entry) => block(entry, module, present)).join("");
+  const primary = primaryLink(item.blocks);
+  const body = item.blocks.map((entry) => {
+    const html = block(entry, module, present);
+    return entry === primary ? html.replace('class="cert-guide-link"', 'class="cert-guide-link" data-primary') : html;
+  }).join("");
   const title = `${glyph(item.icon)}<span>${e(item.title)}</span>`;
   return `<section class="cert-guide-section" id="${sectionId(module.id, item.id)}" aria-labelledby="${sectionId(module.id, item.id)}-title">
     ${item.disclosure === "collapsed"
@@ -158,13 +167,35 @@ function section(item, module, present) {
   </section>`;
 }
 
-function moduleCard(module, entry, present, open) {
-  return `<details class="cert-guide-module" id="guia-${e(module.id)}" data-step="${e(entry.step)}"${open ? " open" : ""}>
-    <summary><span class="cert-guide-module-icon">${glyph(moduleIcons[module.id] ?? module.sections[0].icon, 24)}</span><span class="cert-guide-module-text">
-      <h3>${e(module.title)}</h3><span>${text(module.summary)}</span></span></summary>
-    <div class="cert-guide-module-body">${module.sections.map((item) => section(item, module, present)).join("")}
-      <p class="cert-guide-reviewed">Revisado em ${dateText(module.lastReviewed)}</p></div>
+// Seções de cada etapa na ordem do roteiro. Uma seção que o roteiro não lista entra no fim da etapa padrão do módulo.
+function stagePlan(valid) {
+  const sections = new Map(valid.flatMap(([, module]) => module.sections.map((item) => [`${module.id}/${item.id}`, { item, module }])));
+  const listed = new Set(guideStages.flatMap((stage) => stage.sections));
+  return guideStages.map((stage) => ({ stage, entries: [
+    ...stage.sections.map((reference) => sections.get(reference)).filter(Boolean),
+    ...valid.filter(([entry]) => entry.stage === stage.id).flatMap(([, module]) =>
+      module.sections.filter((item) => !listed.has(`${module.id}/${item.id}`)).map((item) => ({ item, module }))),
+  ] })).filter(({ entries }) => entries.length);
+}
+
+function stageCard({ stage, entries }, number, present, open) {
+  const reviewed = entries.map(({ module }) => module.lastReviewed).sort()[0];
+  return `<details class="cert-guide-stage" id="guia-${e(stage.id)}" data-when="${e(stage.when)}"${open ? " open" : ""}>
+    <summary><span class="cert-guide-stage-number" aria-hidden="true">${number}</span><span class="cert-guide-stage-text">
+      <span class="cert-guide-stage-when">Etapa ${number} · ${e(moments[stage.when])}</span><h3>${e(stage.title)}</h3><span>${e(stage.summary)}</span></span></summary>
+    <div class="cert-guide-stage-body">${entries.map(({ item, module }) => section(item, module, present)).join("")}
+      <p class="cert-guide-reviewed">Revisado em ${dateText(reviewed)}</p></div>
   </details>`;
+}
+
+// Atalhos só para seções presentes (sem link vazio). Usam o mesmo mecanismo dos links internos: abrem, focam e voltam.
+function quickAnswers(present) {
+  const items = guideQuickAnswers.filter((answer) => present.has(answer.section));
+  if (!items.length) return "";
+  return `<nav class="cert-guide-answers" aria-labelledby="cert-guide-answers-title">
+    <h3 id="cert-guide-answers-title">Vá direto à sua dúvida</h3>
+    <ul>${items.map((answer) => `<li><a href="#${sectionId(...answer.section.split("/"))}" data-guide-answer="${e(answer.section)}">${e(answer.label)}</a></li>`).join("")}</ul>
+  </nav>`;
 }
 
 /**
@@ -177,18 +208,19 @@ export function certGuidePage(modules, { officialBadge: useOfficialBadge = false
   if (!valid.length) return "";
   const present = new Set(valid.flatMap(([, module]) => module.sections.map(({ id }) => `${module.id}/${id}`)));
   const reviewed = valid.map(([, module]) => module.lastReviewed).sort()[0];
-  const trail = [...new Set(valid.map(([entry]) => entry.step))];
+  const plan = stagePlan(valid);
   return `<article class="cert-guide" aria-labelledby="cert-guide-title">
     <header class="cert-guide-hero">
       ${useOfficialBadge ? `<img class="cert-guide-badge" src="${e(officialBadge)}" alt="" width="96" height="96">` : genericBadge}
       <div><p class="cert-guide-eyebrow">Certificação AWS · Foundational</p>
         <h2 id="cert-guide-title">AWS Certified Cloud Practitioner</h2>
-        <p>Como funciona a prova, como agendar, o que levar no dia e o que vem depois. Informações oficiais revisadas em ${dateText(reviewed)}.</p></div>
+        <p>Sua preparação em etapas, do formato da prova ao resultado. Informações oficiais revisadas em ${dateText(reviewed)}. Se algo mudar, vale o que a AWS e a Pearson VUE publicarem.</p></div>
     </header>
+    ${quickAnswers(present)}
     <dl class="cert-guide-indicators">${guideIndicators.map((id) => `<div><dt>${e(indicatorLabels[id])}</dt><dd>${e(indicatorValues[id](guideFactById(id)))}</dd></div>`).join("")}</dl>
-    ${trail.length > 1 ? `<nav class="cert-guide-trail" aria-label="Etapas do guia"><ol>${trail.map((step) =>
-      `<li><a href="#guia-${e(valid.find(([entry]) => entry.step === step)[0].id)}">${e(steps[step])}</a></li>`).join("")}</ol></nav>` : ""}
-    <div class="cert-guide-modules">${valid.map(([entry, module], index) => moduleCard(module, entry, present, index === 0)).join("")}</div>
+    ${plan.length > 1 ? `<nav class="cert-guide-trail" aria-label="Etapas do guia"><ol>${plan.map(({ stage }) =>
+      `<li><a href="#guia-${e(stage.id)}">${e(stage.short)}</a></li>`).join("")}</ol></nav>` : ""}
+    <div class="cert-guide-stages">${plan.map((entry, index) => stageCard(entry, index + 1, present, index === 0)).join("")}</div>
     <footer class="cert-guide-footer"><p>O portal não agenda provas, não recebe pagamentos nem dados de voucher. Os links oficiais abrem fora do portal.</p></footer>
   </article>`;
 }
@@ -248,7 +280,7 @@ function revealAnchor(anchor, attempts = 20) {
   visible.scrollIntoView({ block: "center" });
 }
 
-// Link interno do guia (etapas e "Consultar …"): abre o módulo e o detalhe de destino, dá foco ao sumário visível e registra
+// Link interno do guia (dúvidas, etapas e "Consultar …"): abre a etapa e o detalhe de destino, dá foco ao sumário visível e registra
 // no histórico o ponto de partida, para que Voltar reabra o caminho até o link acionado e devolva o foco a ele. Sem isso,
 // o navegador só abria os <details> ancestrais do alvo: o detalhe interno ficava fechado e o foco, no corpo da página.
 const openAncestors = (element) => {
@@ -265,9 +297,12 @@ function revealGuideTarget(target) {
   target.scrollIntoView({ block: "start" });
 }
 
-function revealGuideOrigin({ container, href }) {
+function revealGuideOrigin({ container, href, destination }) {
   const origin = container ? document.getElementById(container) : document.querySelector(".cert-guide");
-  const trigger = origin && [...origin.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === href);
+  if (!origin?.closest(".cert-guide")) return false;
+  const trigger = destination
+    ? [...origin.querySelectorAll("[data-guide-destination]")].find((control) => control.dataset.guideDestination === destination)
+    : [...origin.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === href);
   if (!trigger) return false;
   openAncestors(trigger);
   trigger.focus({ preventScroll: true });
@@ -275,28 +310,50 @@ function revealGuideOrigin({ container, href }) {
   return true;
 }
 
+// Uma entrada intermediária pode ter um destino no endereço e um atalho de retorno.
+// O portal substitui history.state ao sair para outras áreas. O índice do navegador
+// sobrevive à troca. Sem Navigation API, usamos a posição das entradas criadas pelo Guia.
+const guidePosition = (view) => view?.navigation?.currentEntry?.index ?? view?.history.state?.guideStep;
+let previousPosition;
+
+// O portal muda de área no clique. Antes disso, guarde na entrada atual apenas a
+// seção e o controle de saída. Se o fragmento já aponta para a seção, vale seu resumo.
+function rememberGuideExit(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const control = event.target.closest?.(".cert-guide [data-guide-destination]");
+  const section = control?.closest(".cert-guide-section");
+  if (!section) return;
+  const guideReturn = location.hash === "#" + section.id ? null
+    : { container: section.id, destination: control.dataset.guideDestination };
+  history.replaceState({ ...history.state, guideReturn }, "", location.href);
+}
+
 function followGuideLink(event, link) {
   const target = document.getElementById(link.hash.slice(1));
   if (!target || !target.closest(".cert-guide")) return false;
   event.preventDefault();
-  // Etapas do topo não têm contêiner com id: a origem é procurada no guia inteiro.
-  const container = link.parentElement?.closest(".cert-guide-section[id], .cert-guide-module[id]");
+  // Dúvidas e etapas do topo não têm contêiner com id: a origem é procurada no guia inteiro.
+  const container = link.parentElement?.closest(".cert-guide-section[id], .cert-guide-stage[id]");
   const { guideTarget, guideReturn, ...rest } = history.state ?? {};
+  rest.guideStep ??= history.length;
   history.replaceState({ ...rest, guideReturn: { container: container?.id ?? null, href: link.getAttribute("href") } }, "", location.href);
-  history.pushState({ ...rest, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  history.pushState({ ...rest, guideStep: rest.guideStep + 1, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  previousPosition = guidePosition(window);
   revealGuideTarget(target);
   return true;
 }
 
-// O portal redesenha a página no popstate (mesma rota) e põe o foco no título; o guia reaplica o destino ou a origem logo depois.
-function onPopState() {
-  const { guideTarget, guideReturn } = history.state ?? {};
-  if (!guideTarget && !guideReturn) return;
-  requestAnimationFrame(() => {
-    if (!document.querySelector(".cert-guide")) return;
-    const target = guideTarget && document.getElementById(guideTarget);
-    if (target) revealGuideTarget(target);
-    else if (guideReturn) revealGuideOrigin(guideReturn);
+// A mesma montagem atende a URL direta, recarga e popstate, após as guardas de histórico e prova.
+// O portal ainda vai inserir o HTML e focar o título. Só então o destino pode receber o foco.
+function restoreGuidePosition(doc, guideReturn) {
+  const view = doc.defaultView;
+  const hash = view.location.hash;
+  if (!guideReturn && !hash.startsWith("#guia-")) return;
+  view.requestAnimationFrame(() => {
+    if (view.location.hash !== hash || !doc.querySelector(".cert-guide")) return;
+    if (guideReturn && revealGuideOrigin(guideReturn)) return;
+    const target = doc.getElementById(hash.slice(1));
+    if (target?.matches(".cert-guide .cert-guide-section, .cert-guide .cert-guide-stage")) revealGuideTarget(target);
   });
 }
 
@@ -323,9 +380,20 @@ function onChange(event) {
 /** Liga as interações uma vez por documento (delegação): o portal redesenha a página sem precisar remontar o guia. */
 export function mountCertGuide(root = globalThis.document) {
   const doc = root?.ownerDocument ?? root;
-  if (!doc?.addEventListener || doc.certGuideMounted) return;
+  if (!doc?.addEventListener) return;
+  // O navegador preserva history.state ao recarregar. Só Voltar usa o atalho de origem.
+  if (doc.defaultView && !doc.querySelector(".cert-guide")) restoreGuidePosition(doc);
+  if (doc.certGuideMounted) return;
   doc.certGuideMounted = true;
+  doc.addEventListener("click", rememberGuideExit, true);
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
-  doc.defaultView?.addEventListener("popstate", onPopState);
+  previousPosition = guidePosition(doc.defaultView);
+  doc.defaultView?.addEventListener("popstate", ({ state }) => {
+    const position = guidePosition(doc.defaultView);
+    // Se a saída apagou a posição, preserve o retorno ao atalho de origem.
+    const forward = previousPosition != null && position != null && position > previousPosition;
+    restoreGuidePosition(doc, forward ? null : state?.guideReturn);
+    previousPosition = position;
+  });
 }

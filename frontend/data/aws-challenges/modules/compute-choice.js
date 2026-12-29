@@ -12,7 +12,7 @@ export const computeChoiceSummary = {
   domain: "Tecnologia e serviços da nuvem",
   description: "Escolha onde cada carga da loja roda e como o site acompanha a variação de tráfego.",
   icon: ["services", "ec2"],
-  related: ["s:ec2", "s:lambda", "s:ecs", "s:eks", "s:fargate", "s:auto-scaling", "f:computacao-na-aws", "f:containers-e-serverless", "c:computacao-elastica"],
+  related: ["s:ec2", "s:lambda", "s:ecs", "s:eks", "s:fargate", "s:auto-scaling", "f:computacao-na-aws", "f:containers-e-serverless", "f:elasticidade-e-resiliencia", "c:computacao-elastica", "c:containers-na-aws"],
 };
 
 const requirements = {

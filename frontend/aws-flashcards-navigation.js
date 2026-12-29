@@ -65,7 +65,11 @@ export function captureFlashcardSource(link, path, { owner, generation, challeng
 
 export function focusFlashcardSource(source) {
   const container = source.root || document.querySelector(".aws-library-page [data-flashcard-ref]");
-  const link = container?.querySelector(`a[data-aws-library-path="${CSS.escape(source.destination)}"]`);
+  return focusLinkAt(container?.querySelector(`a[data-aws-library-path="${CSS.escape(source.destination)}"]`), source.top);
+}
+
+/** Dá foco ao link de origem na mesma altura da tela em que ele estava, abrindo os blocos que o contêm. */
+export function focusLinkAt(link, previousTop) {
   if (!link?.isConnected) return false;
   for (let details = link.closest("details"); details; details = details.parentElement.closest("details")) details.open = true;
   if (!link.checkVisibility()) return false;
@@ -74,7 +78,7 @@ export function focusFlashcardSource(source) {
   const viewport = getComputedStyle(document.documentElement);
   const minimum = parseFloat(viewport.scrollPaddingTop) || 0;
   const maximum = innerHeight - (parseFloat(viewport.scrollPaddingBottom) || 0) - rect.height;
-  const top = Math.max(minimum, Math.min(source.top, maximum));
+  const top = Math.max(minimum, Math.min(previousTop, maximum));
   window.scrollBy({ top: rect.top - top, behavior: "instant" });
   return true;
 }

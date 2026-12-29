@@ -9,8 +9,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
-import { learningFixture } from "./fixtures/learning-browser.mjs";
+import { learningFixture, token } from "./fixtures/learning-browser.mjs";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
 
 const require = createRequire(import.meta.url);
@@ -60,8 +61,8 @@ function seed({ activeExam = false, now = Date.now() } = {}) {
   return { [practiceKey(learner.email, exam.id)]: model };
 }
 
-async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1, scheme = "light" } = {}) {
-  const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height }, colorScheme: scheme });
+async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1, scheme = "light", hasTouch = false } = {}) {
+  const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height }, colorScheme: scheme, hasTouch });
   const page = await context.newPage();
   const errors = [], outside = [], writes = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -76,12 +77,12 @@ async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * zoom, fixed: 13 * zoom } });
   }
-  await page.addInitScript((records) => {
+  await page.addInitScript(({ records, accessToken }) => {
     if (sessionStorage.getItem("n5.seeded")) return;
     sessionStorage.setItem("n5.seeded", "1");
-    localStorage.setItem("avanca.session", JSON.stringify({ accessToken: "n5", expires: Date.now() + 86_400_000 }));
+    localStorage.setItem("avanca.session", JSON.stringify({ accessToken, expires: Date.now() + 86_400_000 }));
     for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
-  }, records);
+  }, { records, accessToken: token(learner.userId) });
   await context.route("**/*", async (intercept) => {
     const request = intercept.request();
     const target = new URL(request.url());
@@ -158,15 +159,102 @@ test("N5: a 320 px com texto a 200% no tema escuro, a fila cabe e a ação princ
   await capture(small, "depois-390-claro");
 });
 
+test("#356: no primeiro acesso, Tab leva à leitura e a conclusão por toque avança o percurso", async (t) => {
+  const page = await open(t, { records: {}, width: 390, height: 844, hasTouch: true });
+  const action = plan(page).locator("#study-journey-next-action");
+  await queue(page, "ready").waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.equal(await action.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[0]));
+  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).focus();
+  await page.keyboard.press("Tab");
+  assert.deepEqual(await focusReport(page),
+    { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  await page.keyboard.press("Enter");
+  const mark = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
+  await mark.tap();
+  await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+  await page.locator("button[data-study-journey-return]").tap();
+  await queue(page, "ready").waitFor();
+  assert.equal(await action.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[1]));
+  assert.match(await plan(page).locator(".study-journey-next h3").innerText(), /Regiões, zonas e pontos de presença/);
+  assert.match(await plan(page).innerText(), /1 de 8 leituras/);
+  assert.equal(await fits(page), true);
+});
+
+for (const width of [320, 390]) for (const difficulty of [false, true]) {
+  test(`#356: voltar após concluir a leitura mantém foco na nova ação a ${width} px e 200% (${difficulty ? "erro" : "início"})`, async (t) => {
+    const page = await open(t, { width, height: width === 320 ? 640 : 844, zoom: 2, records: difficulty ? seed() : {} });
+    const action = plan(page).locator("#study-journey-next-action");
+    await plan(page).locator(".study-journey-action-kind", { hasText: difficulty ? "erros recentes" : "Comece por aqui" }).first().waitFor();
+    const path = await action.getAttribute("data-aws-library-path");
+    await action.press("Enter");
+    await page.getByRole("button", { name: "Marcar leitura como concluída", exact: true }).press("Enter");
+    await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+    await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).press("Enter");
+    await action.waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.notEqual(await action.getAttribute("data-aws-library-path"), path);
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  });
+}
+
+for (const difficulty of [false, true]) {
+  test(`#356: Voltar do Guia restaura o atalho visível a 320 px e 200% (${difficulty ? "erro" : "início"})`, async (t) => {
+    const page = await open(t, { width: 320, height: 640, zoom: 2, records: difficulty ? seed() : {} });
+    await queue(page, "ready").waitFor();
+    await page.waitForLoadState("networkidle");
+    const guide = page.getByRole("link", { name: /^Guia da certificação: prova/ });
+    if (difficulty) await pending(page).locator("summary").press("Enter");
+    await guide.press("Enter");
+    await page.getByRole("heading", { level: 1, name: "Guia da certificação" }).waitFor();
+    await page.goBack();
+    await guide.waitFor();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-guide", tag: "A", visible: true, focusVisible: true, inWindow: true });
+    assert.equal(await pending(page).evaluate((node) => node.open), difficulty);
+    await otherSessionWrites(page, seed({ activeExam: true }));
+    await queue(page, "exam").waitFor();
+    assert.equal(await guide.count(), 0);
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  });
+}
+
+test("#356: Voltar do Guia após o início de um exame não restaura o atalho nem as alternativas", async (t) => {
+  const page = await open(t);
+  await queue(page, "ready").waitFor();
+  await pending(page).locator("summary").press("Enter");
+  await page.getByRole("link", { name: /^Guia da certificação: prova/ }).press("Enter");
+  await page.getByRole("heading", { level: 1, name: "Guia da certificação" }).waitFor();
+  await otherSessionWrites(page, seed({ activeExam: true }));
+  await page.goBack();
+  await queue(page, "exam").waitFor();
+  assert.deepEqual(await page.locator(".study-journey a").allInnerTexts(), ["Retomar simulado"]);
+  assert.equal(await pending(page).count(), 0);
+});
+
 test("N5: com um simulado em modo exame, a Jornada mostra só a retomada", async (t) => {
   const page = await open(t, { records: seed({ activeExam: true }) });
   await queue(page, "exam").waitFor();
   await plan(page).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.deepEqual(await page.locator(".study-journey a").evaluateAll((links) => links.map((link) => link.id)),
+    ["study-journey-next-action"], "a Jornada inteira só oferece a retomada, inclusive nos blocos recolhidos");
   assert.equal(await plan(page).locator(".button.primary").count(), 1);
   assert.equal(await plan(page).locator("#study-journey-pending, [data-study-recommendation], [data-study-confirmation]").count(), 0);
   assert.match(await plan(page).innerText(), /Durante um simulado em modo exame, a Jornada mostra só a retomada\./);
   assert.doesNotMatch(await plan(page).innerText(), /Ler conteúdo|Revisar cartões|Configurar treino/);
   await capture(page, "depois-exame-ativo");
+  await page.locator("#study-journey-evidence > summary").click();
+  const history = page.locator("#study-journey-attempt-history");
+  await history.locator("summary").click();
+  assert.equal(await history.locator("li[data-practice-result]:visible").count(), 1);
+  assert.equal(await history.locator("a, button, [data-practice-route]").count(), 0);
+  assert.match(await history.innerText(), /abrir os resultados quando terminar o exame/);
+  await plan(page).getByRole("link", { name: "Retomar simulado" }).click();
+  await page.getByRole("heading", { name: "Questão 1 de 1", exact: true }).waitFor();
+  assert.ok(new URL(page.url()).searchParams.get("simulados")?.endsWith(exam.id));
 });
 
 // G-1, opção A: sem exame local conhecido e com o histórico de tentativas não confirmado, a fila fica suspensa com o motivo.

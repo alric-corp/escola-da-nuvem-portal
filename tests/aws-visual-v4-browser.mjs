@@ -801,3 +801,72 @@ test("#108 corretivo OP 5: os feedbacks dos cenários 3 e 6 e o painel do lado d
   assert.deepEqual(await cryptoSplitWords(panel), []);
   assert.ok(await fits(page));
 });
+
+// #237 (O8, fatia 3): classes do S3 e 7 Rs. Caso resolvido recolhido, duas pistas em níveis e resposta só depois da
+// verificação, por teclado e toque, de 1440 a 320 px com texto a 200%, nos temas Claro e Escuro.
+const thirdSliceViews = ["light", "dark"].flatMap((colorScheme) => migrationViews.map((view) => ({ ...view, colorScheme })));
+const tabUntil = async (page, locator) => {
+  for (let i = 0; i < 200; i++) {
+    if (await locator.evaluate((node) => document.activeElement === node)) return;
+    await page.keyboard.press("Tab");
+  }
+  assert.fail("O destino não foi alcançado com Tab");
+};
+const focusRing = (locator) => locator.evaluate((node) => node.matches(":focus-visible") && getComputedStyle(node).outlineStyle !== "none");
+
+for (const [topicId, total, wrong] of [["classes-do-s3", 8, "S3 Standard-IA"], ["estrategias-de-migracao", 7, "Retain"]]) {
+  test(`#237: ${topicId} tem caso resolvido e pistas em níveis, sem revelar a resposta, por teclado e toque`, async (t) => {
+    for (const options of thirdSliceViews) {
+      const where = `${topicId} ${options.width}px ${options.colorScheme}`;
+      const page = await open(t, options);
+      await page.goto(libraryUrl(`clf-c02/fundamentos/${topicId}`));
+      const practice = page.locator('section[aria-labelledby="aws-library-foundation-practice"]');
+      await practice.locator(".aws-decision").nth(total - 1).waitFor({ state: "attached" });
+      await zoomed(page, options.zoom);
+      const use = (locator) => options.hasTouch ? locator.tap() : locator.click();
+      const exampleSummary = practice.getByText("Ver um caso resolvido", { exact: true });
+      const example = exampleSummary.locator("..");
+      // Chegada: caso e pistas recolhidos, nenhuma resposta na página.
+      assert.equal(await example.evaluate((node) => node.open), false, where);
+      assert.equal(await practice.locator("details.aws-library-deepen[open]").count(), 0, where);
+      assert.equal(await example.locator("ol > li").first().isVisible(), false, where);
+      assert.doesNotMatch(await practice.textContent(), /A resposta é|Correto\.|Ainda não\./, where);
+      // Caso resolvido pelo teclado, com foco visível.
+      await tabUntil(page, exampleSummary);
+      assert.ok(await focusRing(exampleSummary), `${where}: foco visível no caso resolvido`);
+      await page.keyboard.press("Enter");
+      assert.equal(await example.evaluate((node) => node.open), true, where);
+      assert.equal(await example.locator("ol > li").count(), 5, where);
+      assert.ok(await example.locator("ol > li").last().isVisible(), where);
+      assert.ok(await example.getByRole("link").isVisible(), where);
+      assert.deepEqual(await cryptoSplitWords(example), [], `${where}: palavras partidas no caso`);
+      assert.ok(await fits(page), `${where}: rolagem horizontal com o caso aberto`);
+      await page.keyboard.press("Enter");
+      assert.equal(await example.evaluate((node) => node.open), false, where);
+      // Pistas do primeiro cenário: a segunda só existe depois da primeira.
+      const scenario = practice.locator(".aws-decision").first();
+      const first = scenario.getByText("Pista 1 de 2", { exact: true });
+      const second = scenario.getByText("Pista 2 de 2", { exact: true });
+      assert.equal(await second.isVisible(), false, where);
+      if (options.hasTouch) await first.tap(); else { await tabUntil(page, first); assert.ok(await focusRing(first), where); await page.keyboard.press("Enter"); }
+      assert.ok(await second.isVisible(), where);
+      assert.equal(await second.locator("..").evaluate((node) => node.open), false, where);
+      assert.equal(await second.locator("..").locator("p").isVisible(), false, where);
+      if (options.hasTouch) await second.tap(); else { await tabUntil(page, second); await page.keyboard.press("Space"); }
+      assert.ok(await second.locator("..").locator("p").isVisible(), where);
+      // As pistas abertas não entregam a resposta: o retorno continua vazio até a verificação.
+      const feedback = scenario.locator(".aws-decision-feedback");
+      assert.equal(await feedback.textContent(), "", where);
+      const check = scenario.getByRole("button", { name: "Verificar resposta" });
+      if (options.hasTouch) await scenario.locator("label", { hasText: wrong }).first().tap(); else await scenario.getByLabel(wrong, { exact: true }).check();
+      await use(check);
+      assert.equal(await feedback.getAttribute("data-result"), "incorrect", where);
+      assert.match(await feedback.textContent(), /^Ainda não\. A resposta é /, where);
+      // Alvos de toque de todos os resumos à vista, sem rolagem lateral nem pista partida.
+      const heights = await practice.locator("summary:visible").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      assert.ok(heights.length >= 3 && heights.every((height) => height >= 43.5), `${where}: ${JSON.stringify(heights)}`);
+      assert.deepEqual(await cryptoSplitWords(scenario.locator("details.aws-library-deepen").first()), [], `${where}: palavras partidas nas pistas`);
+      assert.ok(await fits(page), `${where}: rolagem horizontal com pistas e retorno`);
+    }
+  });
+}

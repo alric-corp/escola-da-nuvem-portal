@@ -24,7 +24,7 @@ export const domain3Topics = [
     keywords: ["interface web", "automação", "comando", "template", "pilha", "acesso programático"],
     aliases: ["infrastructure as code", "cloud deployment", "AWS SDK", "manual versus automatizado"],
     pitfalls: ["A interface escolhida não amplia as permissões concedidas à identidade.", "CloudFormation trata recursos declarados. Builds e entregas de código usam etapas ou serviços próprios."],
-    services: ["management-console", "cli", "cloudformation", "cloudtrail", "codepipeline", "iam"],
+    services: ["management-console", "cli", "cloudformation", "service-catalog", "service-quotas", "cloudtrail", "codepipeline", "iam"],
     related: ["modelos-de-nuvem", "credenciais-e-federacao", "servicos-por-caso-de-uso"],
     references: [
       { label: "AWS Management Console", url: "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html" },
@@ -155,7 +155,7 @@ export const domain3Topics = [
     keywords: ["imagem", "container", "ECR", "Kubernetes", "ECS", "EKS", "Fargate", "Lambda", "serverless"],
     aliases: ["pod", "function as a service", "FaaS", "orchestration"],
     pitfalls: ["Uma função Lambda distribuída como imagem continua usando o modelo de invocação de funções.", "Serverless transfere a gestão dos servidores ao provedor. Capacidade, concorrência e configurações ainda têm limites próprios."],
-    services: ["ecr", "ecs", "eks", "fargate", "lambda", "ec2", "s3"],
+    services: ["ecr", "ecs", "eks", "fargate", "lambda", "api-gateway", "ec2", "s3"],
     related: ["computacao-na-aws", "responsabilidade-compartilhada", "integracao-e-eventos"],
     references: [
       { label: "Escolha de computação serverless na AWS", url: "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-serverless-service.html" },
@@ -400,7 +400,7 @@ export const domain3Topics = [
     keywords: ["fila", "pub/sub", "fan-out", "buffer", "evento", "workflow", "desacoplamento", "assíncrono"],
     aliases: ["message queue", "event-driven", "síncrono", "publicação e assinatura"],
     pitfalls: ["Ao escolher fila Standard, planeje consumidores que toleram reentrega e mensagens fora da ordem esperada.", "Confirmação de recebimento pelo intermediário indica aceitação da mensagem. O resultado do processo ainda precisa de acompanhamento."],
-    services: ["sqs", "sns", "eventbridge", "step-functions", "lambda", "ses"],
+    services: ["sqs", "sns", "eventbridge", "step-functions", "lambda", "api-gateway", "ses"],
     related: ["containers-e-serverless", "servicos-por-caso-de-uso", "analytics-e-ia"],
     references: [
       { label: "Guia de decisão sobre SNS, SQS e EventBridge", url: "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html" },

@@ -1,0 +1,333 @@
+{
+ "antes": {
+  "s3-1440-claro": {
+   "alturaDaPratica": 704,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Aulas do semestre",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 50,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-390-claro": {
+   "alturaDaPratica": 891,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Aulas do semestre",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 50,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-320-200-escuro": {
+   "alturaDaPratica": 2178,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Aulas do semestre",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 77,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-exame-ativo-1440-claro": {
+   "alturaDaPratica": 704,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Aulas do semestre",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 50,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "7rs-1440-claro": {
+   "alturaDaPratica": 1671,
+   "rolagemHorizontal": false,
+   "resumosAVista": [],
+   "menorAlturaDeResumo": null,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-390-claro": {
+   "alturaDaPratica": 2529,
+   "rolagemHorizontal": false,
+   "resumosAVista": [],
+   "menorAlturaDeResumo": null,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-320-200-escuro": {
+   "alturaDaPratica": 7865,
+   "rolagemHorizontal": false,
+   "resumosAVista": [],
+   "menorAlturaDeResumo": null,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-exame-ativo-1440-claro": {
+   "alturaDaPratica": 1671,
+   "rolagemHorizontal": false,
+   "resumosAVista": [],
+   "menorAlturaDeResumo": null,
+   "blocosDaGuarda": 0,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  }
+ },
+ "depois": {
+  "s3-1440-claro": {
+   "alturaDaPratica": 898,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Aulas do semestre",
+    "Pista 1 de 2",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-390-claro": {
+   "alturaDaPratica": 1108,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Aulas do semestre",
+    "Pista 1 de 2",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-320-200-escuro": {
+   "alturaDaPratica": 2760,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Aulas do semestre",
+    "Pista 1 de 2",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 77,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-exame-ativo-1440-claro": {
+   "alturaDaPratica": 678,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Aulas do semestre",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 50,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 25,
+   "botoesAVista": 0
+  },
+  "s3-caso-aberto-1440-claro": {
+   "alturaDaPratica": 1521,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Aulas do semestre",
+    "Pista 1 de 2",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "s3-pistas-e-retorno-390-escuro": {
+   "alturaDaPratica": 1620,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Aulas do semestre",
+    "Pista 1 de 2",
+    "Pista 2 de 2",
+    "Acervo de notícias",
+    "Prévias de fotos",
+    "Extratos mensais",
+    "Edição de vídeo",
+    "Mapas históricos",
+    "Arquivo da rádio",
+    "Arquivo fiscal"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 25,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 1
+  },
+  "7rs-1440-claro": {
+   "alturaDaPratica": 2364,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-390-claro": {
+   "alturaDaPratica": 3247,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-320-200-escuro": {
+   "alturaDaPratica": 9297,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2"
+   ],
+   "menorAlturaDeResumo": 77,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-exame-ativo-1440-claro": {
+   "alturaDaPratica": 1307,
+   "rolagemHorizontal": false,
+   "resumosAVista": [],
+   "menorAlturaDeResumo": null,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 22,
+   "botoesAVista": 0
+  },
+  "7rs-caso-aberto-1440-claro": {
+   "alturaDaPratica": 2933,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  },
+  "7rs-pistas-e-retorno-390-escuro": {
+   "alturaDaPratica": 3734,
+   "rolagemHorizontal": false,
+   "resumosAVista": [
+    "Ver um caso resolvido",
+    "Pista 1 de 2",
+    "Pista 2 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2",
+    "Pista 1 de 2"
+   ],
+   "menorAlturaDeResumo": 48,
+   "blocosDaGuarda": 22,
+   "blocosDaGuardaOcultos": 0,
+   "botoesAVista": 7
+  }
+ }
+}

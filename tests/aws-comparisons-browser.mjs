@@ -476,14 +476,24 @@ for (const profile of transferProfiles) {
     assert.ok(await fits(page));
 
     const more = page.getByRole("region", { name: "Migração e conectividade" });
-    assert.match(await more.innerText(), /AWS DMS.*AWS Application Migration Service.*AWS Transform MGN/s);
+    assert.match(await more.innerText(), /AWS SCT.*converter o esquema.*transferir os dados.*AWS DMS.*AWS Application Migration Service.*AWS Transform MGN/s);
     const targets = await more.getByRole("link").evaluateAll((items) => items.map((item) => item.dataset.awsLibraryPath));
-    assert.deepEqual(targets, ["clf-c02/dms", "clf-c02/transform-mgn", "clf-c02/direct-connect", "clf-c02/site-to-site-vpn", "clf-c02/fundamentos/estrategias-de-migracao"]);
+    assert.deepEqual(targets, [
+      "clf-c02/dms", "clf-c02/schema-conversion-tool", "clf-c02/transform-mgn",
+      "clf-c02/direct-connect", "clf-c02/site-to-site-vpn", "clf-c02/fundamentos/estrategias-de-migracao",
+    ]);
     if (process.env.TRANSFER_SCREENSHOTS) {
       await mkdir(process.env.TRANSFER_SCREENSHOTS, { recursive: true });
       await snow.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(process.env.TRANSFER_SCREENSHOTS, `migracao-${profile.width}-${profile.colorScheme}.png`) });
     }
+    const sct = more.getByRole("link", { name: "AWS SCT", exact: true });
+    if (profile.hasTouch) await sct.tap();
+    else await sct.press("Enter");
+    await page.getByRole("heading", { level: 1, name: /AWS SCT/ }).waitFor();
+    assert.equal(libraryPath(page), "clf-c02/schema-conversion-tool");
+    await page.goBack();
+    await comparisonHeading(page, group).waitFor();
     await more.getByRole("link", { name: "Estratégias de migração" }).click();
     assert.equal(libraryPath(page), "clf-c02/fundamentos/estrategias-de-migracao");
   });
@@ -559,6 +569,9 @@ test("S3 · o mesmo status está acessível antes de confirmar, após o retorno 
     await first.locator(`input[value="${key}"]`).press("Space");
     assert.equal(await first.locator("[role=status]").textContent(), "");
     assert.equal(await status(), initial);
+    // #237 (O8): a pista 1, ainda recolhida, fica entre as opções e a verificação.
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Pista 1 de 2");
     await page.keyboard.press("Tab");
     assert.ok(await button.evaluate((el) => el === document.activeElement));
     await page.keyboard.press("Enter");
@@ -580,7 +593,7 @@ test("S3 · toque nas oito decisões só dá feedback após verificar e limpa o 
   assert.match(await first.locator("[role=status]").innerText(), /Ainda não.*Sua escolha, S3 Standard-IA/s);
   for (const [i, key] of ["standard", "auto", "one", "ia", "express", "instant", "flexible", "deep"].entries()) {
     const scenario = page.locator(".s3-case").nth(i);
-    if (i) await scenario.locator("summary").tap();
+    if (i) await scenario.locator(":scope > details > summary").tap();
     const feedback = scenario.locator("[role=status]");
     if (key === "express") {
       await scenario.locator('label:has([value="one"])').tap();
@@ -714,15 +727,14 @@ test("#315 · clique e Enter voltam ao Comparador com a seleção, o endereço e
   assert.equal(await historyLength(page), start + 1);
   const related = page.url();
 
-  const checkReturn = async () => {
-    const heading = comparisonHeading(page, transferGroup);
-    await heading.waitFor();
+  const checkReturn = async (target = comparisonHeading(page, transferGroup)) => {
+    await comparisonHeading(page, transferGroup).waitFor();
     assert.equal(page.url(), original);
     assert.deepEqual(await selected(page), transferSelection);
-    assert.ok(await focused(heading));
+    assert.ok(await focused(target));
   };
   await page.goBack();
-  await checkReturn();
+  await checkReturn(linkedFlashcards(page)); // #164: o Voltar do navegador devolve o foco ao link usado
   await page.goForward();
   await returnToTransfer(page).waitFor();
   assert.equal(page.url(), related);

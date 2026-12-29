@@ -203,7 +203,8 @@ export function libraryProgress() {
 let attentionFocus = null;
 // QA-N5-01 (A2): o resumo e a ação principal da fila têm id estável e entram na guarda; assim um segundo render depois do
 // fallback (exame ainda ativo) também devolve o foco à ação, e não ao body.
-const queueFocusIds = new Set(["study-journey-pending-toggle", "study-journey-next-action"]);
+const guideId = "study-journey-guide";
+const queueFocusIds = new Set(["study-journey-pending-toggle", "study-journey-next-action", guideId]);
 
 function keepAttentionFocus() {
   const focused = document.activeElement;
@@ -327,15 +328,23 @@ function scrollIntoWindow(node) {
 }
 
 const openAttemptHistory = "#study-journey-evidence[open] #study-journey-attempt-history[open]";
+const studyOriginPath = (link) => link.id === guideId ? link.dataset.practiceRoute : link.dataset.awsLibraryPath;
 function returnLink(origin) {
   const link = document.getElementById(origin.anchor);
   if (origin.kind === "result") return link?.closest(openAttemptHistory) ? link : null;
-  return link?.matches(".study-journey [data-study-journey-origin]") && link.dataset.awsLibraryPath === origin.path ? link : null;
+  // Ao concluir uma leitura, a próxima ação pode ter outra rota. Só a fila pronta da mesma
+  // conta e com os mesmos filtros pode devolver o foco a esse botão, sem acionar o destino.
+  if (origin.kind === "study" && origin.anchor === "study-journey-next-action" &&
+      link?.matches('.study-journey [data-study-journey-queue="ready"] a.button.primary') &&
+      sameStudyOrigin(origin) && !origin.account.examActive) return link;
+  return link?.matches(".study-journey [data-study-journey-origin]") && studyOriginPath(link) === origin.path ? link : null;
 }
 let returnPositionFrame = 0;
 let restoredOrigin = null;
 
 export function captureResultOrigin(link) {
+  // O atalho do Guia usa a rota de Simulados, mas Voltar deve restaurar a origem de estudo.
+  if (link?.id === guideId && window.navigation?.currentEntry?.key) return captureStudyOrigin(link);
   if (!active() || !link?.id || !link.closest(openAttemptHistory) || link.dataset.practiceEntry !== "open-result") return null;
   const current = context();
   if (!current || current.examActive) return null;
@@ -348,7 +357,7 @@ export function captureStudyOrigin(link) {
   const current = context();
   if (!current || current.examActive) return null;
   const disclosures = [...document.querySelectorAll(".study-journey details[id][open]")].map(({ id }) => id);
-  return { kind: "study", account: current, path: link.dataset.awsLibraryPath, anchor: link.id,
+  return { kind: "study", account: current, path: studyOriginPath(link), anchor: link.id,
     top: link.getBoundingClientRect().top, filters: { ...current.filters }, disclosures };
 }
 
@@ -472,6 +481,12 @@ export function content(returnOrigin) {
     pendingReading: (ref) => Boolean(current.sync?.pending("reading", ref).length),
     practiceAvailable: exams.some(({ id, difficultyId }) => difficultyId === "intermediate" && !busy.has(id)),
   }) ?? { status: confirmation.error ? "unavailable" : "loading", topics: [] };
+  // Na aba aberta, reavalie a oferta no próximo ciclo após o prazo calculado pelo motor.
+  if (attemptHistoryReady && !current.examActive) {
+    for (const { eligibleAt } of studyConfirmation.topics) {
+      if (eligibleAt > now) current.refreshAt = Math.min(current.refreshAt, eligibleAt);
+    }
+  }
   if (model.filters.days && !current.examActive) {
     if (!domainTrends.error) void load(domainTrends);
     model.domainTrends = domainTrends.module?.buildStudyDomainTrends({

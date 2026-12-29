@@ -17,7 +17,7 @@ export const cloudEconomicsSummary = {
   domain: "Conceitos da nuvem",
   description: "Escolha como uma loja virtual atende a demanda normal e os picos, ligue cada necessidade ao benefício da nuvem e descubra quando ela não sai mais barata.",
   icon: ["services", "auto-scaling"],
-  related: ["s:ec2", "s:auto-scaling", "s:compute-optimizer", "s:license-manager", "s:migration-evaluator", "f:infraestrutura-global", "f:cobranca-e-custos", "c:computacao-elastica"],
+  related: ["s:ec2", "s:auto-scaling", "s:compute-optimizer", "s:license-manager", "s:migration-evaluator", "f:beneficios-da-nuvem", "f:elasticidade-e-resiliencia", "f:infraestrutura-global", "f:cobranca-e-custos", "c:computacao-elastica", "c:escala-elasticidade-e-agilidade"],
 };
 
 // Números do exercício (UC = unidade de capacidade, UD = unidade didática de custo). Exportados para o teste conferir as contas.
