@@ -476,14 +476,24 @@ for (const profile of transferProfiles) {
     assert.ok(await fits(page));
 
     const more = page.getByRole("region", { name: "Migração e conectividade" });
-    assert.match(await more.innerText(), /AWS DMS.*AWS Application Migration Service.*AWS Transform MGN/s);
+    assert.match(await more.innerText(), /AWS SCT.*converter o esquema.*transferir os dados.*AWS DMS.*AWS Application Migration Service.*AWS Transform MGN/s);
     const targets = await more.getByRole("link").evaluateAll((items) => items.map((item) => item.dataset.awsLibraryPath));
-    assert.deepEqual(targets, ["clf-c02/dms", "clf-c02/transform-mgn", "clf-c02/direct-connect", "clf-c02/site-to-site-vpn", "clf-c02/fundamentos/estrategias-de-migracao"]);
+    assert.deepEqual(targets, [
+      "clf-c02/dms", "clf-c02/schema-conversion-tool", "clf-c02/transform-mgn",
+      "clf-c02/direct-connect", "clf-c02/site-to-site-vpn", "clf-c02/fundamentos/estrategias-de-migracao",
+    ]);
     if (process.env.TRANSFER_SCREENSHOTS) {
       await mkdir(process.env.TRANSFER_SCREENSHOTS, { recursive: true });
       await snow.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(process.env.TRANSFER_SCREENSHOTS, `migracao-${profile.width}-${profile.colorScheme}.png`) });
     }
+    const sct = more.getByRole("link", { name: "AWS SCT", exact: true });
+    if (profile.hasTouch) await sct.tap();
+    else await sct.press("Enter");
+    await page.getByRole("heading", { level: 1, name: /AWS SCT/ }).waitFor();
+    assert.equal(libraryPath(page), "clf-c02/schema-conversion-tool");
+    await page.goBack();
+    await comparisonHeading(page, group).waitFor();
     await more.getByRole("link", { name: "Estratégias de migração" }).click();
     assert.equal(libraryPath(page), "clf-c02/fundamentos/estrategias-de-migracao");
   });
