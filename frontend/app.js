@@ -5,7 +5,7 @@ import {
   acceptLearningConflict, keepLearningSyncPanel, learningSyncStatusMarkup, paintLearningSyncStatus, restoreLearningSyncFocus,
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
-import { resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
+import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -604,6 +604,8 @@ function render(options) {
   if (!learningViews.includes(state.view) || (journeyReturnOrigin?.kind === "result" && state.view !== "practice"))
     journeyReturnOrigin = null;
   currentJourneyOrigin();
+  if (flashSource && (state.view !== "aws-library" || flashSource.owner !== flashOwner() ||
+      flashSource.generation !== sessionGeneration)) flashSource = null;
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
@@ -660,8 +662,9 @@ function render(options) {
   ${compactStudentNav && !library ? studentClassSheet() : ""}${library ? libraryDrawer() : ""}
   <main class="main" id="main-content" tabindex="-1"><header class="topline">${focusMode ? `<button type="button" class="button secondary" id="practice-menu-toggle" data-practice-menu-open aria-label="Abrir menu de navegação" aria-controls="practice-navigation" aria-expanded="false">${icon("grid", 18)} Menu</button>` : ""}<div class="location-context"><span>${state.view === "access" || state.view === "admin-feedback" ? "Administração do portal" : state.code ? `Turma ${e(state.code)}` : "Minha conta"}${demo ? " · Demonstração" : ""}</span><strong>${e(withoutClass() && ["overview", "activities", "history"].includes(state.view) ? "Acompanhamento acadêmico" : pageLabel())}</strong></div>${sessionContext()}</header>
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.returnOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
+  if (state.view === "study-journey") markJourneyFlashcards($("main"));
   studyJourney.syncDom();
-  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), previousChallenge, state.me,
+  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), options?.flashReturn?.root || previousChallenge, state.me,
     studyJourneyReturnLabel, studyGuidanceVisible);
   if (state.view === "aws-library") refreshChallengeLinks();
   else refreshStudyJourneyReturnLabels();
@@ -930,7 +933,7 @@ function content(name, returnOrigin) {
     const flashcardPage = route.flashcards !== undefined ? flashcardModule.module?.renderFlashcards(
       route.certification, route.flashcards, state.me, () => flashcardMistakes(route.certification.id),
       studyJourney.flashcardSummaryRecommendations,
-      resolveFlashcardFilter(route.flashcards)?.mode === "related" ? studyJourneyReturnLabel() : undefined,
+      { source: currentFlashSource(), fromJourney: Boolean(studyJourneyReturnOrigin()), journeyLabel: studyJourneyReturnLabel },
     ) : undefined;
     return awsLibraryPage({
       ...route, ...libraryFilters, flashcardPage, flashcardError: flashcardModule.error, flashcardLinks: flashcardLinks.module,
@@ -2273,13 +2276,31 @@ function libraryJourneyStep(path) {
   const { home, unknown, certification, challenge, flashcards } = resolveAwsLibraryRoute(path);
   if (home) return "library";
   if (unknown || certification?.id !== studyJourneyCertification) return null;
-  if (flashcards !== undefined) return resolveFlashcardFilter(flashcards)?.mode === "related" ? "flashcards" : null;
+  if (flashcards !== undefined) return resolveFlashcardFilter(flashcards) ? "flashcards" : null;
   return challenge ? "challenge" : "library";
 }
 
-function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false } = {}) {
+let flashSource = null;
+function flashOwner() {
+  const owner = state.me?.userId;
+  return owner && !state.studentView && !state.classReport && (demo || sessionSubject() === owner) ? owner : null;
+}
+
+function currentFlashSource(back = false) {
+  if (!flashSource || flashSource.owner !== flashOwner() || flashSource.generation !== sessionGeneration ||
+      (flashSource.root && !studyGuidanceVisible())) return null;
+  const key = journeyEntryKey();
+  if (back) return key && key === flashSource.sourceEntry && flashSource.path === awsLibraryPath(location.search) ? flashSource : null;
+  return key === flashSource.entry && flashSource.destination === awsLibraryPath(location.search) ? flashSource : null;
+}
+
+function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false, link } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = awsLibraryPath(location.search);
+  const explicitReturn = link?.hasAttribute("data-flashcard-return");
+  const returning = !push ? currentFlashSource(true) : explicitReturn && currentFlashSource();
+  if (explicitReturn && returning?.path !== path) return render();
+  if (link?.hasAttribute("data-flashcard-participants") && history.state?.flashOrigin?.owner !== flashOwner()) return;
   const step = push && libraryJourneyStep(path);
   const startsFromJourney = step && journeyOrigin && journeyEntryKey();
   const follow = startsFromJourney || (step && followJourney && studyJourneyReturnOrigin());
@@ -2289,11 +2310,16 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
     const { certification, flashcards } = resolveAwsLibraryRoute(path);
-    const owner = state.me.userId;
-    const flashOrigin = source.comparison && source.participants && owner && (demo || sessionSubject() === owner) &&
+    const owner = flashOwner();
+    // Uma única origem em memória. A entrada dos cartões permanece identificável
+    // ao abrir uma ficha durante o estudo e voltar pelo histórico.
+    if (step === "flashcards") flashSource = captureFlashcardSource(link, previous, owner, sessionGeneration);
+    else if (!journeyEntryKey()) flashSource = null;
+    const flashOrigin = source.comparison && source.participants && owner &&
       certification?.id === source.certification?.id &&
       flashcards && resolveFlashcardFilter(flashcards)?.mode === "related" ? { owner, path: previous } : null;
     history.pushState(flashOrigin ? { flashOrigin } : {}, "", awsLibraryHref(path));
+    if (step === "flashcards" && flashSource) flashSource.entry = journeyEntryKey();
     if (follow) rememberStudyJourneyStep(step);
   }
   state.view = "aws-library";
@@ -2301,7 +2327,8 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
   pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
-  render();
+  render(returning ? { flashReturn: returning } : undefined);
+  if (returning && focusFlashcardSource(returning)) return;
   const library = $(".aws-library-page");
   const title = library?.querySelector("h1");
   const fragment = location.hash;
@@ -2427,7 +2454,7 @@ document.addEventListener("click", (event) => {
       && state.me && !state.studentView && !state.classReport) {
     event.preventDefault();
     if (libraryLink.closest("[data-study-guidance]") && !studyGuidanceVisible()) return refreshChallengeLinks();
-    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true,
+    return visitAwsLibrary(libraryLink.dataset.awsLibraryPath, { push: true, link: libraryLink,
       journeyOrigin: studyJourney.captureStudyOrigin(libraryLink), followJourney: !!libraryLink.closest("main .aws-library-page"),
     });
   }
