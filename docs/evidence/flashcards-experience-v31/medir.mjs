@@ -55,7 +55,7 @@ function position(locator) {
   return locator.evaluate(node => {
     const { top, bottom, left, width } = node.getBoundingClientRect();
     const visible = [top + 1, bottom - 1].every(y => node.contains(document.elementFromPoint(left + width / 2, y)));
-    return { bottom: Math.ceil(bottom), visible };
+    return { top: Math.round(top), bottom: Math.ceil(bottom), visible };
   });
 }
 
@@ -171,10 +171,17 @@ async function measure(width, zoom, name, theme) {
 try {
   await mkdir(out, { recursive: true });
   const profiles = [];
+  const baseline = label === "depois"
+    ? JSON.parse(await readFile(path.join(out, "medicoes-antes.json"), "utf8")).profiles
+    : null;
   for (const width of [320, 390, 768, 1440]) {
     for (const zoom of [100, 200]) {
       for (const [name, theme] of Object.entries({ claro: "light", escuro: "dark", sistema: "system" })) {
         const record = await measure(width, zoom, name, theme);
+        if (baseline && width <= 390 && zoom === 200) {
+          const original = baseline.find(item => item.profile === record.profile);
+          assert.ok(record.start.top <= original.start.top, record.profile + " aumentou a rolagem até o início");
+        }
         console.log(record.profile, record.catalog, record.start);
         profiles.push(record);
       }

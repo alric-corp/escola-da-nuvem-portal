@@ -34,9 +34,13 @@ Os relatórios [da base](medicoes-antes.json) e [da V3.1](medicoes-depois.json) 
 | Borda inferior do total em 390 × 844, Claro, 100% | 971 px | 269 px |
 | Convites ao tutorial por primeiro acesso | 2 | 1 |
 | Ação de início visível sem rolar a 100% | 12 de 12 | 12 de 12 |
+| Topo da ação de início em 320 px, texto a 200% | 1.788 px | 1.755 px |
+| Topo da ação de início em 390 px, texto a 200% | 1.558 px | 1.463 px |
 | Ação de início visível sem rolar a 200% | 0 de 12 | 0 de 12 |
 | Estados com rolagem horizontal na página | 0 de 168 | 0 de 168 |
 | Estados com uma única ação principal no conteúdo | 168 de 168 | 168 de 168 |
+
+**Rolagem com texto ampliado.** A [medição da OP 3](https://github.com/alric-corp/escola-da-nuvem-portal/issues/357#issuecomment-8175593181) apontou o início em 1.981 px no candidato `c93b0a7` a 320 px. Manter os números ao lado dos rótulos e reduzir os espaços do painel recuperou 226 px. O teste compara o topo da ação com a base em 320 e 390 px a 200%, nos três temas, com o mesmo cabeçalho e a mesma conta sintética. Em 768 px, fora desse ajuste, a ação ficou 15 px abaixo da base a 100% e 13 px abaixo a 200%.
 
 **Integridade editorial.** A comparação byte a byte dos arquivos gerados `deck.json` e `references.json` foi idêntica. Ambos os builds têm 339 cartões CLF-C02 com IDs distintos, distribuídos em 71, 91, 135 e 42 nos domínios 1 a 4. O teste com 274 cartões usa uma amostra temporária para conferir a leitura do catálogo carregado.
 
@@ -44,7 +48,7 @@ Os relatórios [da base](medicoes-antes.json) e [da V3.1](medicoes-depois.json) 
 
 ## Reprodução local
 
-Com as dependências do projeto e o Chromium do Playwright instalados, gere `frontend/dist` com `npm run build` em cada revisão. Execute o script da V3.1 com `BASE_DIST` apontando para o diretório gerado na base e `OUT` para um diretório de evidências fora do repositório.
+Com as dependências do projeto e o Chromium do Playwright instalados, gere `frontend/dist` com `npm run build` em cada revisão. Execute o script da V3.1 com `BASE_DIST` apontando para o diretório gerado na base e `OUT` para um diretório de evidências fora do repositório. Execute `antes` primeiro para gerar as posições de referência usadas em `depois`.
 
 ```sh
 npm run build

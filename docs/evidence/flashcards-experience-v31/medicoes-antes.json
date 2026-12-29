@@ -13,10 +13,12 @@
       "profile": "320-100-claro",
       "height": 844,
       "catalog": {
+        "top": 968,
         "bottom": 996,
         "visible": false
       },
       "start": {
+        "top": 707,
         "bottom": 756,
         "visible": true
       },
@@ -35,10 +37,12 @@
       "profile": "320-100-escuro",
       "height": 844,
       "catalog": {
+        "top": 968,
         "bottom": 996,
         "visible": false
       },
       "start": {
+        "top": 707,
         "bottom": 756,
         "visible": true
       },
@@ -57,10 +61,12 @@
       "profile": "320-100-sistema",
       "height": 844,
       "catalog": {
+        "top": 968,
         "bottom": 996,
         "visible": false
       },
       "start": {
+        "top": 707,
         "bottom": 756,
         "visible": true
       },
@@ -79,10 +85,12 @@
       "profile": "320-200-claro",
       "height": 844,
       "catalog": {
+        "top": 2413,
         "bottom": 2468,
         "visible": false
       },
       "start": {
+        "top": 1788,
         "bottom": 1859,
         "visible": false
       },
@@ -101,10 +109,12 @@
       "profile": "320-200-escuro",
       "height": 844,
       "catalog": {
+        "top": 2413,
         "bottom": 2468,
         "visible": false
       },
       "start": {
+        "top": 1788,
         "bottom": 1859,
         "visible": false
       },
@@ -123,10 +133,12 @@
       "profile": "320-200-sistema",
       "height": 844,
       "catalog": {
+        "top": 2413,
         "bottom": 2468,
         "visible": false
       },
       "start": {
+        "top": 1788,
         "bottom": 1859,
         "visible": false
       },
@@ -145,10 +157,12 @@
       "profile": "390-100-claro",
       "height": 844,
       "catalog": {
+        "top": 944,
         "bottom": 971,
         "visible": false
       },
       "start": {
+        "top": 682,
         "bottom": 732,
         "visible": true
       },
@@ -167,10 +181,12 @@
       "profile": "390-100-escuro",
       "height": 844,
       "catalog": {
+        "top": 944,
         "bottom": 971,
         "visible": false
       },
       "start": {
+        "top": 682,
         "bottom": 732,
         "visible": true
       },
@@ -189,10 +205,12 @@
       "profile": "390-100-sistema",
       "height": 844,
       "catalog": {
+        "top": 944,
         "bottom": 971,
         "visible": false
       },
       "start": {
+        "top": 682,
         "bottom": 732,
         "visible": true
       },
@@ -211,10 +229,12 @@
       "profile": "390-200-claro",
       "height": 844,
       "catalog": {
+        "top": 2135,
         "bottom": 2190,
         "visible": false
       },
       "start": {
+        "top": 1558,
         "bottom": 1628,
         "visible": false
       },
@@ -233,10 +253,12 @@
       "profile": "390-200-escuro",
       "height": 844,
       "catalog": {
+        "top": 2135,
         "bottom": 2190,
         "visible": false
       },
       "start": {
+        "top": 1558,
         "bottom": 1628,
         "visible": false
       },
@@ -255,10 +277,12 @@
       "profile": "390-200-sistema",
       "height": 844,
       "catalog": {
+        "top": 2135,
         "bottom": 2190,
         "visible": false
       },
       "start": {
+        "top": 1558,
         "bottom": 1628,
         "visible": false
       },
@@ -277,10 +301,12 @@
       "profile": "768-100-claro",
       "height": 844,
       "catalog": {
+        "top": 884,
         "bottom": 916,
         "visible": false
       },
       "start": {
+        "top": 621,
         "bottom": 670,
         "visible": true
       },
@@ -299,10 +325,12 @@
       "profile": "768-100-escuro",
       "height": 844,
       "catalog": {
+        "top": 884,
         "bottom": 916,
         "visible": false
       },
       "start": {
+        "top": 621,
         "bottom": 670,
         "visible": true
       },
@@ -321,10 +349,12 @@
       "profile": "768-100-sistema",
       "height": 844,
       "catalog": {
+        "top": 884,
         "bottom": 916,
         "visible": false
       },
       "start": {
+        "top": 621,
         "bottom": 670,
         "visible": true
       },
@@ -343,10 +373,12 @@
       "profile": "768-200-claro",
       "height": 844,
       "catalog": {
+        "top": 2047,
         "bottom": 2102,
         "visible": false
       },
       "start": {
+        "top": 1519,
         "bottom": 1590,
         "visible": false
       },
@@ -365,10 +397,12 @@
       "profile": "768-200-escuro",
       "height": 844,
       "catalog": {
+        "top": 2047,
         "bottom": 2102,
         "visible": false
       },
       "start": {
+        "top": 1519,
         "bottom": 1590,
         "visible": false
       },
@@ -387,10 +421,12 @@
       "profile": "768-200-sistema",
       "height": 844,
       "catalog": {
+        "top": 2047,
         "bottom": 2102,
         "visible": false
       },
       "start": {
+        "top": 1519,
         "bottom": 1590,
         "visible": false
       },
@@ -409,10 +445,12 @@
       "profile": "1440-100-claro",
       "height": 900,
       "catalog": {
+        "top": 872,
         "bottom": 904,
         "visible": false
       },
       "start": {
+        "top": 614,
         "bottom": 658,
         "visible": true
       },
@@ -431,10 +469,12 @@
       "profile": "1440-100-escuro",
       "height": 900,
       "catalog": {
+        "top": 872,
         "bottom": 904,
         "visible": false
       },
       "start": {
+        "top": 614,
         "bottom": 658,
         "visible": true
       },
@@ -453,10 +493,12 @@
       "profile": "1440-100-sistema",
       "height": 900,
       "catalog": {
+        "top": 872,
         "bottom": 904,
         "visible": false
       },
       "start": {
+        "top": 614,
         "bottom": 658,
         "visible": true
       },
@@ -475,10 +517,12 @@
       "profile": "1440-200-claro",
       "height": 900,
       "catalog": {
+        "top": 1816,
         "bottom": 1879,
         "visible": false
       },
       "start": {
+        "top": 1277,
         "bottom": 1358,
         "visible": false
       },
@@ -497,10 +541,12 @@
       "profile": "1440-200-escuro",
       "height": 900,
       "catalog": {
+        "top": 1816,
         "bottom": 1879,
         "visible": false
       },
       "start": {
+        "top": 1277,
         "bottom": 1358,
         "visible": false
       },
@@ -519,10 +565,12 @@
       "profile": "1440-200-sistema",
       "height": 900,
       "catalog": {
+        "top": 1816,
         "bottom": 1879,
         "visible": false
       },
       "start": {
+        "top": 1277,
         "bottom": 1358,
         "visible": false
       },
