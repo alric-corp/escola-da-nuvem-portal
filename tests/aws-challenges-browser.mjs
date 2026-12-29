@@ -330,6 +330,85 @@ test("tela de 390 px com toque permite montar, arrastar pelo ícone, trocar, rem
   }
 });
 
+// Um clique do Playwright pode rolar a página até o botão e mascarar a regressão da #368.
+// Confira a área útil e acione pelas coordenadas atuais, sem procurar o botão por rolagem.
+async function visibleCenter(control) {
+  const box = await control.evaluate((node) => {
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    const x = (left + right) / 2, y = (top + bottom) / 2;
+    const limit = innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom);
+    return { x, y, top, bottom, limit, visible: left >= 0 && right <= innerWidth && top >= 0 && bottom <= limit + 1 &&
+      [top + 2, y, bottom - 2].every((point) => node.contains(document.elementFromPoint(x, point))) };
+  });
+  assert.ok(box.visible, `${control} fora da área útil ou coberto: ${JSON.stringify(box)}`);
+  return box;
+}
+
+for (const [width, id, wrong] of [
+  [390, "clf-redes-conectividade", "direct-connect"],
+  [320, "clf-economia-da-nuvem", "fixa-pico"],
+  [1440, integration.id, "ec2"],
+]) {
+  test(`#368: consultar, validar e corrigir sem procurar a ação em ${id}, ${width}px`, async (t) => {
+    const touch = width < 768;
+    const { page, prefix } = await open(t, { width, height: 844, touch, zoom: width === 320, scheme: width === 320 ? "dark" : "light" });
+    const definition = challengeDefinitions.get(id);
+    const choices = firstSolutions(definition);
+    const first = definition.slots[0].id;
+    const total = definition.slots.length;
+    const activate = async (control) => {
+      const { x, y } = await visibleCenter(control);
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    };
+    const progress = async (n) => {
+      assert.equal(await board(page).locator("progress").evaluate((node) => node.value), n);
+      assert.equal(await page.locator("[data-challenge-count]").textContent(), `${n}/${total} preenchidas`);
+      assert.equal(await page.locator("[data-challenge-remaining]").textContent(), total - n === 1 ? "Falta 1" : `Faltam ${total - n}`);
+    };
+    await openChallenge(page, prefix, definition);
+    await page.evaluate(() => document.fonts.ready);
+    await board(page).evaluate((node) => node.scrollIntoView({ block: "start" }));
+    assert.equal(await validate(page).count(), 1);
+    await visibleCenter(validate(page));
+    await progress(0);
+    await activate(page.getByRole("button", { name: "Ver montagem" }));
+    const summary = page.getByText("Responder por lista", { exact: true });
+    assert.ok(await summary.evaluate((node) => node.parentElement.open && document.activeElement === node));
+    await page.keyboard.press("Tab");
+    await visibleCenter(list(page, first));
+    assert.ok(await list(page, first).evaluate((node) => node.matches(":focus-visible")));
+    for (const [slot, choice] of Object.entries(choices)) {
+      if (slot !== first) await list(page, slot).selectOption(choice);
+    }
+    await progress(total - 1);
+    await list(page, first).selectOption(wrong);
+    await progress(total);
+    assert.equal(await board(page).locator("[data-outcome]").count(), 0);
+    assert.equal(await result(page).isVisible(), false);
+    await target(page, first).evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await visibleCenter(target(page, first));
+    await activate(validate(page));
+    await heading(page, wrongTitle).waitFor();
+    const review = page.getByRole("button", { name: "Revisar escolhas" });
+    await visibleCenter(review);
+    await page.keyboard.press("Tab");
+    assert.ok(await review.evaluate((node) => node.matches(":focus-visible")));
+    await visibleCenter(review);
+    await page.keyboard.press("Enter");
+    assert.ok(await target(page, first).evaluate((node) => node.matches(":focus-visible")));
+    await visibleCenter(target(page, first));
+    await activate(page.getByRole("button", { name: "Ver montagem" }));
+    await list(page, first).selectOption(choices[first]);
+    assert.equal(await result(page).isVisible(), false);
+    await activate(validate(page));
+    await heading(page, doneTitle).waitFor();
+    await reset(page).click();
+    await progress(0);
+    await visibleCenter(validate(page));
+  });
+}
+
 test("arrastar por toque rola o diagrama ao manter o ícone perto da borda", async (t) => {
   const { page, prefix, cdp } = await open(t, { width: 390, height: 844, touch: true });
   await openChallenge(page, prefix, integration);

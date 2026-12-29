@@ -220,12 +220,7 @@ function workspace(definition, hintsVisible) {
   const paletteRule = challengePaletteRule(definition);
   const palette = (layout.paletteOrder ?? options.map(({ id }) => id)).map((id) => options.find((option) => option.id === id));
   return `<section class="aws-challenge-workspace" aria-labelledby="aws-challenge-workspace-title">
-    <header class="aws-challenge-workspace-header">
-      <h2 id="aws-challenge-workspace-title">${e(layout.title)}</h2>
-      <div class="aws-challenge-progress">
-        <p data-challenge-count></p><progress aria-label="Posições preenchidas" max="${slots.length}" value="0"></progress>
-      </div>
-    </header>
+    <h2 id="aws-challenge-workspace-title">${e(layout.title)}</h2>
     <p class="aws-challenge-workspace-guide">Arraste uma peça até a posição ou selecione primeiro a peça, depois a posição. Para mover ou trocar, selecione a peça já posicionada e o destino. Use Tab e Shift+Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
     <div class="aws-challenge-toolbox">
       <h3 id="aws-challenge-palette">${e(layout.paletteTitle)}</h3>
@@ -241,7 +236,7 @@ function workspace(definition, hintsVisible) {
       ${layout.kind === "diagram" ? diagram(definition) :
         `<div class="aws-challenge-datasets">${slots.map((slot) => slotCard(definition, slot)).join("")}</div>`}
     </div>
-    <details class="aws-challenge-disclosure aws-challenge-list">
+    <details class="aws-challenge-disclosure aws-challenge-list" id="aws-challenge-list">
       <summary aria-describedby="aws-challenge-palette-rule">Responder por lista</summary>
       <p class="aws-challenge-palette-rule">${e(paletteRule)}</p>
       <div class="aws-challenge-fields">${slots.map(({ id, title }) => `<label for="aws-challenge-list-${e(id)}">
@@ -253,11 +248,21 @@ function workspace(definition, hintsVisible) {
       <summary>Ver dicas</summary>
       <ol class="aws-challenge-criteria">${hints.map((hint) => `<li>${e(hint)}</li>`).join("")}</ol>
     </details>
-    <div class="aws-challenge-actions">
-      <button type="button" class="button primary" data-challenge-action="validate" id="aws-challenge-validate">Validar solução</button>
-      <button type="button" class="button secondary" data-challenge-action="reset" id="aws-challenge-reset">Reiniciar</button>
+    <div class="aws-challenge-controls">
+      <div class="aws-challenge-progress">
+        <div id="aws-challenge-count" class="aws-challenge-count">
+          <span data-challenge-count></span>
+          <span data-challenge-remaining></span>
+        </div>
+        <progress aria-label="Posições preenchidas" max="${slots.length}" value="0"></progress>
+      </div>
+      <button type="button" class="button secondary" data-challenge-action="list" aria-controls="aws-challenge-list">Ver montagem</button>
+      <button type="button" class="button primary" data-challenge-action="validate" id="aws-challenge-validate" aria-describedby="aws-challenge-count">Validar solução</button>
     </div>
-    <p class="aws-challenge-local">${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
+    <div class="aws-challenge-actions">
+      <button type="button" class="button secondary" data-challenge-action="reset" id="aws-challenge-reset">Reiniciar</button>
+      <p class="aws-challenge-local">${e(demo ? "Na demonstração, o histórico fica na memória desta aba." : participation)}</p>
+    </div>
   </section>`;
 }
 
@@ -293,6 +298,9 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
   const flashcardsPath = definition.related?.length ? flashcardRoute(challengeCertification, definition.related) : "";
   return `<h2 id="aws-challenge-result-title" tabindex="-1">${complete ? "A solução atende a todos os requisitos" : "Revise os requisitos da solução"}</h2>
     <p>${metRequirements.length} de ${count} requisitos atendidos nesta validação.</p>
+    <div class="aws-challenge-actions">
+      <button type="button" class="button secondary" data-challenge-action="review" id="aws-challenge-review">Revisar escolhas</button>
+    </div>
     <p>${complete ? "Para verificar o que aprendeu, explique qual requisito motivou cada escolha e tente aplicar o mesmo critério em outro cenário." : "Use a justificativa de cada posição para ajustar a montagem e valide novamente."}</p>${complete && definition.diagramPractice ? `
     <div data-challenge-hints${hintsVisible ? "" : " hidden"}>
       <button type="button" class="button secondary" data-risk-practice-open>Localizar no diagrama</button>
@@ -321,7 +329,6 @@ function resultContent(definition, { complete, metRequirements, slots }, hintsVi
       <ul>${definition.references.map(([label, url]) => `<li>${officialLink({ label, url })}</li>`).join("")}</ul>
     </details>
     <div class="aws-challenge-actions">
-      <button type="button" class="button secondary" data-challenge-action="review" id="aws-challenge-review">Revisar escolhas</button>
       ${libraryRouteLink(challengeCatalogPath, "Voltar aos desafios")}
       <button type="button" class="button secondary" id="aws-challenge-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>
     </div>`;
