@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { day, flashCardKey, flashReviewDelay, flashReviewStage, minute, recallLabels } from "../frontend/aws-flashcards.js";
+import { day, flashCardKey, flashReviewDelay, flashReviewStage, flashSessionSchema, minute, recallLabels } from "../frontend/aws-flashcards.js";
 import { flashStoragePrefix } from "../frontend/aws-flashcards-storage.js";
 import { learningFixture } from "./fixtures/learning-browser.mjs";
 
@@ -642,5 +642,165 @@ for (const touch of [true, false]) {
       await page.keyboard.press("Space");
       await answer(page).waitFor();
     }
+  });
+}
+
+async function resumeMobile(page, ids, focus = true) {
+  const cards = ids.map(id => deck.cards.find(card => card.id === id));
+  const session = { schema: flashSessionSchema, id: "mobile-369", focus, finished: false,
+    queue: cards.map(flashCardKey), outcomes: [], practice: [], reentries: [] };
+  await page.addInitScript(({ key, session }) => sessionStorage.setItem(key, JSON.stringify(session)), { key: prefix + ".session", session });
+  await page.goto(libraryUrl());
+  await button(page, "Retomar sessão").tap();
+  await page.evaluate(() => document.fonts.ready);
+  return cards;
+}
+
+test("#369: dez avaliações em 390 px, sem rolar atrás dos controles nas respostas curtas", async (t) => {
+  const page = await open(t, profiles["390-claro"]);
+  // A mesma fila antes/depois, com respostas e explicações reais do catálogo.
+  const cards = await resumeMobile(page, [
+    "svc-management-console-interface-web", "recall-d1-agilidade-tempo-ideia-teste", "recall-subredes-mesma-az",
+    "svc-documentdb-documentos", "svc-lex-intencao-e-slots", "recall-health-api-chamados",
+    "svc-translate-idioma-do-texto", "recall-cost-calculadora-antes", "recall-residencia-de-dados", "svc-ebs-persistencia-ao-parar",
+  ]);
+  const measurements = [];
+  for (const [index, card] of cards.entries()) {
+    await prompt(page).waitFor();
+    assert.equal(await prompt(page).innerText(), card.question);
+    assert.equal(await ratings(page).count(), 0);
+    assert.equal(await page.locator(".flash-session-progress strong").innerText(), `Cartão ${index + 1} de 10`);
+    const box = await reveal(page).boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, card.id);
+    if (!index) await capture("pergunta", page);
+    // Coordenadas reais evitam que o Playwright role automaticamente ao clicar.
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await answer(page).waitFor();
+    assert.equal(await page.locator("#flashcard-response").textContent(), card.answer);
+    assert.equal(await answer(page).locator("p").last().textContent(), card.explanation);
+    if (index < 3) await capture(`resposta-${index + 1}`, page);
+    const sample = await page.evaluate(() => {
+      const answer = document.querySelector("[data-flashcard-answer]");
+      const explanation = answer.querySelector("p:last-of-type");
+      const controls = [...document.querySelectorAll("[data-flashcard-rating]")];
+      const bottom = node => Math.ceil(node.getBoundingClientRect().bottom);
+      const top = answer.getBoundingClientRect().top;
+      const fits = bottom(controls.at(-1)) - top <= innerHeight - 24; // 12 px de recuo em cada borda
+      const reading = Math.max(0, bottom(explanation) - innerHeight);
+      // Uma página com 25% de contexto para continuar a leitura, só se faltar texto.
+      if (reading) window.scrollBy({ top: Math.max(reading, Math.floor(innerHeight * .75)), behavior: "instant" });
+      const extra = Math.max(0, bottom(controls.at(-1)) - innerHeight);
+      if (extra) window.scrollBy({ top: extra, behavior: "instant" });
+      const visible = controls.every(node => {
+        const rect = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return rect.top >= 0 && rect.bottom <= innerHeight && node.contains(hit);
+      });
+      return { reading, extra, fits, visible, startVisible: top >= 0 && top < innerHeight };
+    });
+    assert.ok(sample.startVisible && sample.visible, card.id);
+    measurements.push({ n: index + 1, length: card.answer.length + card.explanation.length, ...sample });
+    const target = await button(page, "Lembrei").boundingBox();
+    await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
+    await answer(page).waitFor({ state: "detached" });
+  }
+  await page.locator("#flashcard-session-summary").waitFor();
+  assert.equal(Object.keys(await records(page)).length, 10);
+  if (evidence) t.diagnostic(JSON.stringify(measurements));
+  assert.deepEqual(measurements.filter(({ length, fits, extra }) => (length <= 160 || fits) && extra), []);
+});
+
+test("#369: dois toques em Revelar não avaliam, Enter repetido no último cartão registra uma vez", async (t) => {
+  const page = await open(t, { ...profiles["390-escuro"], height: 600 });
+  const card = deck.cards.find(({ id }) => id === "svc-management-console-interface-web");
+  await startWith(page, card);
+  const box = await reveal(page).boundingBox();
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.touchscreen.tap(point.x, point.y);
+  const action = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.dataset.flashcardAction, point);
+  assert.equal(action, "rate", "o segundo toque atingiria uma avaliação");
+  await page.touchscreen.tap(point.x, point.y);
+  assert.deepEqual((await sessionState(page)).outcomes, []);
+  assert.deepEqual(await records(page), {});
+  assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-response");
+  await button(page, "Lembrei com esforço").focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await page.locator("#flashcard-session-summary").waitFor();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-session-summary");
+  assert.equal(await sessionState(page), null);
+  const record = (await records(page))[flashCardKey(card)];
+  assert.deepEqual([record.rating, record.count], ["hard", 1]);
+});
+
+test("#369: texto longo a 200% começa pelo título e permite ler até a última linha antes das avaliações", async (t) => {
+  const page = await open(t, profiles["320-escuro-200"]);
+  const card = deck.cards.find(({ id }) => id === "recall-subredes-mesma-az");
+  await startWith(page, card);
+  await reveal(page).tap();
+  await answer(page).waitFor();
+  const explanation = answer(page).locator("p").last();
+  assert.equal(await explanation.textContent(), card.explanation);
+  assert.ok((await answer(page).boundingBox()).y >= 0);
+  assert.ok((await page.locator("#flashcard-response").boundingBox()).y < page.viewportSize().height);
+  const text = await explanation.boundingBox();
+  assert.ok(text.y + text.height > page.viewportSize().height);
+  await explanation.evaluate(node => node.scrollIntoView({ block: "end", behavior: "instant" }));
+  const lastLine = await explanation.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const { left, right, top, bottom } = [...range.getClientRects()].at(-1);
+    return bottom <= innerHeight && node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+  });
+  assert.ok(lastLine);
+  assert.ok((await ratings(page).first().boundingBox()).y >= (await explanation.boundingBox()).y + text.height);
+  await capture("leitura-320-200", page);
+  await button(page, "Lembrei").tap();
+  await page.locator("#flashcard-session-summary").waitFor();
+});
+
+test("#369: fora do modo foco, Revelar fica acima do menu em 390 × 600", async (t) => {
+  const page = await open(t, { ...profiles["390-escuro"], height: 600 });
+  const cards = await resumeMobile(page, ["svc-management-console-interface-web", "recall-health-api-chamados"], false);
+  await rate(page, "Lembrei");
+  assert.equal(await prompt(page).innerText(), cards[1].question);
+  assert.ok((await prompt(page).boundingBox()).y >= 0);
+  const box = await reveal(page).boundingBox();
+  const limit = await page.evaluate(() => innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
+  assert.ok(box.y + box.height <= limit + 1);
+  await capture("sem-foco-390-600", page);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await answer(page).waitFor();
+  assert.deepEqual((await sessionState(page)).outcomes, ["recalled"]);
+});
+
+for (const end of ["touchEnd", "touchCancel"]) {
+  test(`#369: segunda pressão em Revelar começa antes de 400 ms e termina depois (${end})`, async (t) => {
+    const page = await open(t, { ...profiles["390-escuro"], height: 600 });
+    const cdp = await page.context().newCDPSession(page);
+    const card = deck.cards.find(({ id }) => id === "svc-management-console-interface-web");
+    await startWith(page, card);
+    await page.evaluate(() => document.fonts.ready);
+    const box = await reveal(page).boundingBox();
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.touchscreen.tap(point.x, point.y);
+    await page.waitForTimeout(180);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.waitForTimeout(285);
+    await cdp.send("Input.dispatchTouchEvent", { type: end, touchPoints: [] });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    assert.deepEqual(await records(page), {});
+    assert.deepEqual((await sessionState(page)).outcomes, []);
+    assert.equal(await page.locator(":focus").getAttribute("id"), "flashcard-response");
+    // Um novo gesto intencional no mesmo lugar deve ser aceito normalmente.
+    const rating = await page.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest("button")?.dataset.flashcardRating, point);
+    assert.ok(rating);
+    await page.touchscreen.tap(point.x, point.y);
+    await answer(page).waitFor({ state: "detached", timeout: 3000 });
+    const record = (await records(page))[flashCardKey(card)];
+    assert.deepEqual([record.rating, record.count], [rating, 1]);
   });
 }
