@@ -1,4 +1,8 @@
-# Laboratório Well-Architected · Onda A
+# Laboratório Well-Architected · #327
+
+**[Ondas B e C · capturas, fontes AWS e roteiro de revisão dos 24 casos](ondas-b-c.md)**
+
+## Onda A
 
 Na Biblioteca AWS, abra CLF-C02 → Fundamentos → Well-Architected → Laboratório de arquitetura. O primeiro caso fica aberto. Cada caso permite escolher uma mudança, verificar e comparar o resultado com as outras duas decisões. Mudar a seleção recolhe o retorno anterior.
 
@@ -19,7 +23,7 @@ A [matriz editorial do #329](https://github.com/alric-corp/escola-da-nuvem-porta
 
 Os diagramas representam arquiteturas de estudo. Os prazos são metas dos casos. Os testes operam no portal local, sem provisionar recursos AWS.
 
-## Contrato para as ondas seguintes
+## Contrato das três ondas
 
 A especificação de dados segue a [proposta de Carbon OP 1](https://github.com/alric-corp/escola-da-nuvem-portal/issues/327#issuecomment-8096024600). O registro de exploração usa a ficha e o componente `architectureFlow` existentes. Rádios nativos mantêm a seleção única e as setas de navegação. A ação usa o controlador da ficha e a guarda de exame, inclusive durante a carga inicial do histórico e em mudanças de outra aba.
 
@@ -27,9 +31,10 @@ A especificação de dados segue a [proposta de Carbon OP 1](https://github.com/
 - `well-architected.js` fornece `wellArchitectedWaveAScenarios`. Cada `ScenarioSpec` traz `id`, `wave`, `reviewedAt`, `title`, `requirement`, `premises` e `options`. O aluno escolhe uma opção. `accepted` enumera todos os IDs que atendem ao requisito. As justificativas pertencem às próprias opções.
 - `primaryPillars` e `principles` usam IDs. `applications` relaciona cada princípio ao caso. `secondaryEffects` explica a diferença entre objetivos. `tradeoff`, `sources` e `relatedRefs` completam o retorno. O DOM inicial omite esses dados, o resultado e a revisão.
 - `well-architected-flows.js` fornece `beforeArchitecture` e `afterArchitecture`. Cada percurso traz `caption`, `summary`, `nodes` com rótulo e referência visual, e `steps` textuais. `continuations` separa caminhos como consulta DNS e tráfego HTTPS. `verification` explica o ensaio da revisão.
-- A onda B poderá fornecer `wellArchitectedWaveBScenarios` no módulo `well-architected-wave-b.js`. Em C, `wellArchitectedWaveCScenarios` em `well-architected-wave-c.js` admite vários pilares e escolhas aceitas, inclusive C12. Se o desenho permanece igual em C, `afterArchitecture` pode ser omitida. Estes módulos futuros ficam fora do registro desta onda.
+- `wellArchitectedScenarios` reúne A, B e C por ID. Os módulos `well-architected-wave-b.js` e `well-architected-wave-c.js` têm percursos próprios em arquivos com o sufixo `-flows.js`. C05, C07, C09 e C11 compartilham o mesmo objeto de partida, que também identifica as decisões relacionadas na revisão.
+- Em C08 e C12, `pilot.columns` e `pilot.rows` alimentam a tabela responsiva da Biblioteca. Em C12, `accepted` reconhece duas escolhas e `primaryPillars` preserva os dois objetivos de mesmo peso. O aluno seleciona uma alternativa por tentativa.
 
-## Reprodução
+## Reprodução da Onda A
 
 Com as dependências do projeto instaladas, rode os comandos a partir da raiz. Reserve a trava compartilhada `browser-heavy` durante o teste com Chromium.
 
