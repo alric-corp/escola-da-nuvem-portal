@@ -204,21 +204,56 @@
 .aws-challenge-facts caption { padding: var(--space-2); text-align: start; font-weight: 650; }
 .aws-challenge-facts :is(th, td) { white-space: normal; overflow-wrap: normal; vertical-align: top; }
 
-.aws-challenge-workspace-header {
-  display: flex;
-  flex-wrap: wrap;
+.aws-challenge-controls {
+  position: sticky;
+  inset-block-end: calc(var(--bottom-nav-height, 0px) + 6px);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--overlay-shadow);
+}
+
+.aws-challenge-controls .button {
+  padding: 8px;
+  font-size: var(--type-compact);
+  line-height: var(--leading-snug);
+  white-space: normal;
+}
+
+/* Libere a borda para a rolagem e os destinos durante o arrasto. */
+.aws-challenge-detail[data-dragging] .aws-challenge-controls {
+  position: static;
+}
+
+/* Reserve a altura das ações ao trazer uma peça, posição ou campo para o foco. */
+.aws-challenge-workspace :is(.aws-challenge-toolbox, .aws-challenge-canvas, details) :is(button, select, summary) {
+  scroll-margin-block-end: var(--challenge-controls-height, 8rem);
 }
 
 .aws-challenge-progress {
   display: grid;
   gap: var(--space-1);
-  max-inline-size: 100%;
+  max-inline-size: 24rem;
   font-size: var(--type-compact);
   font-weight: 650;
+  line-height: var(--leading-snug);
+  font-variant-numeric: tabular-nums;
 }
+
+.aws-challenge-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+}
+
+[data-challenge-remaining] { color: var(--color-action); }
 
 .aws-challenge-progress progress {
   inline-size: 100%;
@@ -682,6 +717,16 @@
 }
 
 @container (max-width: 36rem) {
+  .aws-challenge-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    padding: 8px;
+    gap: 8px;
+  }
+  .aws-challenge-progress {
+    grid-column: 1 / -1;
+    max-inline-size: none;
+  }
   .aws-challenge-datasets,
   .aws-challenge-result-grid,
   .aws-challenge-fields { grid-template-columns: minmax(0, 1fr); }
@@ -689,6 +734,30 @@
 
 @container (max-width: 19rem) {
   .aws-challenge-requirements .aws-challenge-criteria li { display: block; }
+}
+
+@container (max-width: 14rem) {
+  /* Ações lado a lado para liberar o diagrama com texto ampliado. */
+  .aws-challenge-controls {
+    grid-template-columns: 1.25fr 1fr;
+    margin-inline: calc(-1 * var(--space-1));
+    padding: 2px 4px 5px;
+    gap: 3px 4px;
+  }
+  .aws-challenge-controls .button { padding: 2px; }
+  .aws-challenge-progress,
+  .aws-challenge-controls .button {
+    font-size: var(--type-small);
+    line-height: 1.15;
+  }
+  .aws-challenge-progress { gap: 1px; }
+  .aws-challenge-progress progress { block-size: .2rem; }
+  /* A descrição completa continua disponível para o leitor de tela. */
+  .aws-challenge-unit {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 60rem) {

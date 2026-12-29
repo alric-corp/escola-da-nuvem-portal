@@ -13,6 +13,7 @@ export const dataAnalyticsAiSummary = {
   related: [
     "s:athena", "s:kinesis", "s:glue", "s:redshift", "s:quick",
     "s:sagemaker-ai", "s:rekognition", "s:comprehend", "s:lex", "s:polly",
+    "f:analytics-e-ia", "f:machine-learning-e-ia", "c:analytics-aws",
   ],
 };
 

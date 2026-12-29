@@ -134,7 +134,7 @@ export const domain2Topics = [
       "Criar chaves de acesso para o usuário raiz da conta amplia a exposição. As tarefas de rotina podem ser delegadas a identidades com acesso restrito.",
       "Federação resolve a origem e a entrada da identidade. As políticas continuam determinando o que fica permitido."
     ],
-    services: ["iam", "iam-identity-center", "cognito", "organizations", "secrets-manager", "systems-manager", "cli"],
+    services: ["iam", "iam-identity-center", "cognito", "directory-service", "organizations", "secrets-manager", "systems-manager", "cli"],
     related: ["identidades-e-permissoes", "criptografia", "auditoria-e-observabilidade"],
     references: [
       { label: "Usuário root e acesso centralizado", url: "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html" },
@@ -237,7 +237,7 @@ export const domain2Topics = [
       "Use o relatório da AWS como uma evidência sobre o serviço e reúna evidências dos controles que você implementou na aplicação.",
       "Inclua replicação, backups e serviços globais na avaliação de residência dos dados, além da Região primária."
     ],
-    services: ["artifact", "organizations", "control-tower", "config", "cloudtrail", "security-hub"],
+    services: ["artifact", "organizations", "control-tower", "ram", "service-catalog", "config", "cloudtrail", "security-hub"],
     related: ["responsabilidade-compartilhada", "auditoria-e-observabilidade", "criptografia"],
     references: [
       { label: "Programas de conformidade da AWS", url: "https://aws.amazon.com/compliance/programs/" },

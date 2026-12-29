@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildLearningIndex, coverageMatrix } from "../scripts/build-learning-index.mjs";
-import { createLearningIndex } from "../frontend/aws-learning.js";
-import { practiceExamsFor, practiceContentCount } from "../frontend/practice-content.js";
-import { practiceResult, questionById } from "../frontend/practice.js";
+import { createLearningIndex, questionTraining } from "../frontend/aws-learning.js";
+import { practiceExamsFor, practiceContentCount, practiceMetadata } from "../frontend/practice-content.js";
+import { finishPractice, freshPractice, practiceResult, questionById, startPractice } from "../frontend/practice.js";
+import { resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
 
 const index = buildLearningIndex();
@@ -80,4 +81,60 @@ test("o plano agrupa erros por tema, contabiliza incompletas à parte e preserva
   const wrongMulti = { ...attempt, questionIds: [1], answers: { 1: wrong(1) } };
   assert.equal(learning.reviewPlan(wrongMulti).incorrect, 1);
   assert.equal(learning.reviewPlan(wrongMulti).items[0].count, 1);
+});
+
+function reviewedAnswers(answers) {
+  const model = freshPractice(examId);
+  assert.ok(startPractice(model, { questionIds: Object.keys(answers).map(Number), shuffle: false }));
+  model.current.answers = answers;
+  assert.ok(finishPractice(model));
+  return model.history[0];
+}
+
+test("treino por questão exige erro completo de tentativa encerrada e banco compatível", () => {
+  const attempt = reviewedAnswers({ 35: ["A", "B"] });
+  const target = questionTraining(attempt, 35);
+  assert.equal(target.title, "Segurança e conformidade");
+  assert.equal(resolvePracticeRoute(target.path).quickDomainId, "2");
+  assert.equal(questionTraining(attempt, 999), null);
+  assert.equal(questionTraining(attempt, 8), null);
+  for (const answers of [[], ["A"], ["A", "C"], ["A", "A"], ["A", "Z"]])
+    assert.equal(questionTraining(reviewedAnswers({ 35: answers }), 35), null);
+  for (const patch of [
+    { completedAt: null }, { status: "active" }, { status: "discarded" }, { transitionPending: "import" },
+    { localOnly: true }, { legacy: true }, { syncVersion: 1 }, { remoteResult: false }, { examId: "inexistente" },
+    { bankVersion: "clf-c02-65-v0" }, { questionIds: [35, 999] },
+  ]) assert.equal(questionTraining({ ...attempt, ...patch }, 35), null, JSON.stringify(patch));
+});
+
+test("treino por questão rejeita domínio ausente, ambíguo ou convertido em treino genérico", () => {
+  const attempt = reviewedAnswers({ 35: ["A", "B"] });
+  const question = questionById(35, examId);
+  const { domain } = question, { domains } = practiceMetadata;
+  try {
+    question.domain = "inexistente";
+    assert.equal(questionTraining(attempt, 35), null);
+    question.domain = domain;
+    practiceMetadata.domains = [...domains, { id: domain, title: "Outra interpretação" }];
+    assert.equal(questionTraining(attempt, 35), null);
+    question.domain = "all";
+    practiceMetadata.domains = [...domains, { id: "all", title: "Todos" }];
+    assert.equal(questionTraining(attempt, 35), null);
+  } finally {
+    question.domain = domain;
+    practiceMetadata.domains = domains;
+  }
+});
+
+test("uma divergência no histórico impede o treino mesmo com totais iguais e erro comum", () => {
+  const attempt = reviewedAnswers({ 4: wrong(4), 5: questionById(5, examId).correct, 35: ["A", "B"] });
+  const saved = practiceResult(attempt);
+  const synced = { ...attempt, status: "completed", syncVersion: 2, bankVersion: examId, remoteResult: saved };
+  assert.ok(questionTraining(synced, 35));
+  const snapshot = structuredClone(synced);
+  for (const patch of [
+    { wrongIds: [5, 35] }, { wrongIds: [35, 35] }, { answered: 0 }, { percent: 100 },
+    { domains: saved.domains.map((row) => row.id === "2" ? { ...row, percent: 100 } : row) },
+  ]) assert.equal(questionTraining({ ...synced, remoteResult: { ...saved, ...patch } }, 35), null);
+  assert.deepEqual(synced, snapshot);
 });

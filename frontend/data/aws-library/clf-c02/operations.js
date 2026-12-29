@@ -222,7 +222,7 @@ export const operationsServices = {
         result: "As contas continuam separadas e passam a seguir limites comuns.",
       },
       commonPitfalls: ["SCP define o teto de permissões. As permissões das identidades são concedidas por políticas IAM apropriadas.", "Unidade organizacional agrupa contas. O IAM Identity Center gerencia como a força de trabalho acessa essas contas."],
-      relatedServices: ["control-tower", "iam", "iam-identity-center", "budgets"],
+      relatedServices: ["control-tower", "iam", "iam-identity-center", "budgets", "cost-explorer", "ram"],
       officialLinks: [{ label: "Guia do AWS Organizations", url: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_introduction.html" }],
     },
     {
@@ -370,7 +370,7 @@ export const operationsServices = {
         result: "O servidor passa a executar no EC2 com o menor retrabalho possível no aplicativo.",
       },
       commonPitfalls: ["MGN faz rehost de servidores. DMS migra dados entre bancos e Elastic Disaster Recovery prepara a recuperação de servidores após falhas.", "O MGN é o motor de replicação do AWS Transform. Seu console permite controlar replicação e virada diretamente. O fluxo mais amplo do AWS Transform também abrange etapas como descoberta e planejamento por ondas."],
-      relatedServices: ["ec2", "dms", "application-discovery-service", "migration-hub", "elastic-disaster-recovery"],
+      relatedServices: ["ec2", "dms", "schema-conversion-tool", "application-discovery-service", "migration-hub", "elastic-disaster-recovery"],
       officialLinks: [
         { label: "Guia do AWS Transform MGN", url: "https://docs.aws.amazon.com/mgn/latest/ug/" },
         { label: "Evolução do AWS Application Migration Service", url: "https://docs.aws.amazon.com/transform/latest/userguide/change-log.html" }
@@ -456,7 +456,7 @@ export const operationsServices = {
         result: "Dados e estruturas são tratados separadamente, com ajustes visíveis antes da troca.",
       },
       commonPitfalls: ["Esquema é o desenho lógico do banco. Copiar registros e replicar suas alterações são tarefas distintas.", "Para esquemas compatíveis, a AWS recomenda DMS Schema Conversion, recurso gerenciado que se baseia no motor de conversão do SCT."],
-      relatedServices: ["dms", "aurora", "rds"],
+      relatedServices: ["dms", "transform-mgn", "aurora", "rds"],
       officialLinks: [
         { label: "Guia do AWS Schema Conversion Tool", url: "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/" },
         { label: "Conversão de esquema no AWS DMS", url: "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html" },

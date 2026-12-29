@@ -1,18 +1,52 @@
 """Validate and transition version-pinned CLF-C02 practice attempts."""
 
-import json
+from functools import lru_cache
 from pathlib import Path
 
-from learning_validation import MAX_INTEGER, MAX_TIME, LearningError, integer, require, token
+from learning_validation import MAX_INTEGER, MAX_TIME, LearningError, integer, require, strict_json, token
 
 
-CATALOG = json.loads(Path(__file__).with_name("learning_exam_catalog.json").read_text(encoding="utf-8"))
+CATALOG_PATH = Path(__file__).with_name("learning_exam_catalog.json")
+DOMAINS = ("1", "2", "3", "4")
+EXAM_MINUTES = (90, 135, 180)
 MAX_QUESTIONS = 65
 QUESTION_KEY = r"[1-9][0-9]{0,15}"
 START_FIELDS = {"examId", "bankVersion", "mode", "questionIds", "timeLimitMinutes"}
 DISPLAY_FIELDS = {"timerVisible", "contentLanguage"}
 PROGRESS_FIELDS = {"index", "answers", "checked", "flagged"}
 TIME_FIELDS = {"startedAt", "deadline", "completedAt", "timedOut"}
+
+
+class CatalogUnavailable(LearningError):
+    def __init__(self, code="storage_unavailable"):
+        super().__init__(503, code)
+
+
+def _catalog_object(pairs):
+    # An ambiguous field is unusable. Never pick a winner or discard its independent siblings.
+    fields = {}
+    for key, value in pairs:
+        fields[key] = None if key in fields else value
+    return fields
+
+
+@lru_cache(maxsize=1)
+def _read_catalog(path, stamp):
+    # Cache only successful parses. Each consumer validates its own section.
+    catalog = strict_json(path.read_text(encoding="utf-8"), object_pairs_hook=_catalog_object)
+    if not isinstance(catalog, dict) or catalog.get("domains") != list(DOMAINS):
+        raise ValueError("invalid CLF-C02 catalog")
+    return catalog
+
+
+def load_catalog(error="storage_unavailable"):
+    """Read the packaged snapshot on demand, invalidating it on replacement or repair."""
+    try:
+        stat = CATALOG_PATH.stat()
+        stamp = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        return _read_catalog(CATALOG_PATH, stamp)
+    except (OSError, ValueError, RecursionError):
+        raise CatalogUnavailable(error) from None
 
 
 def _require(condition):
@@ -52,23 +86,56 @@ def _validate_progress(data):
         _require(data["contentLanguage"] in ("pt-BR", "en"))
 
 
+def _valid_question(row):
+    if not isinstance(row, list) or len(row) != 3:
+        return False
+    domain, order, correct = row
+    return (
+        domain in DOMAINS and token(order, r"[A-F]{1,6}") and len(set(order)) == len(order)
+        and token(correct, r"[A-F]{1,6}") and correct == "".join(sorted(set(correct)))
+        and set(correct) <= set(order)
+    )
+
+
 def _catalog(data):
-    _require(isinstance(data["examId"], str))
-    profile = CATALOG["exams"].get(data["examId"])
-    _require(profile is not None and data["bankVersion"] == profile["bankVersion"])
+    exams = load_catalog().get("exams")
+    if not isinstance(exams, dict) or not exams:
+        raise CatalogUnavailable()
+    # Unknown references are permanent conflicts even after a rollback. Only broken
+    # material is retryable, otherwise an old attempt can stall the shared sync queue.
+    _require(data["examId"] in exams)
+    profile = exams[data["examId"]]
+    if not (
+        isinstance(profile, dict) and token(profile.get("bankVersion"))
+        and type(profile.get("available")) is bool and type(profile.get("minutes")) is int
+        and profile["minutes"] == EXAM_MINUTES[0]
+        and isinstance(profile.get("questions"), dict) and profile["questions"]
+    ):
+        raise CatalogUnavailable()
+    questions = profile["questions"]
+    _require(data["bankVersion"] == profile["bankVersion"])
+    for item in data["questionIds"]:
+        key = str(item)
+        _require(key in questions)
+        if not _valid_question(questions[key]):
+            raise CatalogUnavailable()
     return profile
 
 
-def _validate_start(data, profile):
+def _validate_start(data):
+    _require(token(data["examId"]) and token(data["bankVersion"]))
     _require(data["mode"] in ("study", "exam"))
     minutes = data["timeLimitMinutes"]
-    standard = profile["minutes"]
-    _require(minutes is None or type(minutes) is int and minutes in (standard, standard * 3 // 2, standard * 2))
+    _require(minutes is None or type(minutes) is int and minutes in EXAM_MINUTES)
     _question_list(data["questionIds"])
-    _require(data["questionIds"] and all(str(item) in profile["questions"] for item in data["questionIds"]))
-
+    _require(data["questionIds"])
     orders = data.get("optionOrder", {})
     _option_map(orders)
+    # Preserve the existing receipt digest. Only explicit orders require normalization
+    # against the published permutation before the receipt lookup.
+    if not orders:
+        return dict(data, optionOrder={})
+    profile = _catalog(data)
     question_keys = {str(item) for item in data["questionIds"]}
     overrides = {}
     for key, order in orders.items():
@@ -106,8 +173,8 @@ def validate(action, data):
     if action in ("create", "import"):
         required = START_FIELDS | PROGRESS_FIELDS | TIME_FIELDS if action == "import" else START_FIELDS
         _require(required <= fields <= required | DISPLAY_FIELDS | {"optionOrder"})
-        validated = _validate_start(data, _catalog(data))
-        _validate_progress(validated)
+        _validate_progress(data)
+        validated = _validate_start(data)
         if action == "import":
             _validate_time(validated)
         return validated
@@ -150,7 +217,7 @@ def _percent(correct, total):
 
 
 def _result(attempt, questions):
-    domains = {item: {"id": item, "total": 0, "correct": 0} for item in CATALOG["domains"]}
+    domains = {item: {"id": item, "total": 0, "correct": 0} for item in DOMAINS}
     answered = 0
     wrong_ids = []
     for item in attempt["questionIds"]:
@@ -214,14 +281,14 @@ def transition(action, data, current, now):
     if current["status"] != "active":
         raise LearningError(409, "attempt_closed")
 
-    questions = _catalog(current)["questions"]
     due = current["deadline"] is not None and now >= current["deadline"]
     if action == "patch":
         if due:
             raise LearningError(409, "attempt_expired")
-        return _set_progress(current, data, questions)
+        return _set_progress(current, data, _catalog(current)["questions"])
     if action == "expire" and not due:
         raise LearningError(409, "attempt_not_expired")
     if action == "discard" and not due:
         return dict(current, status="discarded", answers={}, checked=[], flagged=[], index=0)
+    questions = _catalog(current)["questions"]
     return _close(current, max(now, current["startedAt"]), questions)

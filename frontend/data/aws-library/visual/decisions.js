@@ -2,20 +2,39 @@
 // uma opção e pede a verificação. Cada cenário tem uma única resposta defensável no nível CLF-C02, e as outras opções
 // são as estratégias mais confundíveis com ela.
 export const decisionScenarios = {
+  // #237 (O8), terceira fatia: caso resolvido e pistas em níveis. O caso resolvido decide pelo tempo de vida de um objeto
+  // pequeno e termina numa regra de expiração; nenhum cenário pede essa combinação, então ele não antecipa a classe de
+  // nenhum. Em cada cenário, a pista 1 aponta a condição e a pista 2 o critério de comparação, sem nomear classe.
   "classes-do-s3": {
     title: "Qual classe você usaria?",
-    intro: "Abra um caso, escolha a classe e verifique o que pesa na decisão.",
+    intro: "Se quiser, abra antes o caso resolvido. Depois abra um cenário, escolha a classe e verifique o que pesa na decisão. As pistas abrem uma de cada vez.",
     empty: "Escolha uma classe antes de verificar.",
     labels: {
       standard: "S3 Standard", ia: "S3 Standard-IA", one: "S3 One Zone-IA", express: "S3 Express One Zone",
       auto: "S3 Intelligent-Tiering", instant: "S3 Glacier Instant Retrieval",
       flexible: "S3 Glacier Flexible Retrieval", deep: "S3 Glacier Deep Archive",
     },
+    example: {
+      summary: "Ver um caso resolvido",
+      situation: "A Rota Clara, uma transportadora fictícia, guarda no S3 uma etiqueta em PDF, de cerca de 40 KB, para cada encomenda. O depósito reimprime etiquetas nos primeiros dias e precisa delas na hora. Depois de 20 dias, a etiqueta não serve mais e pode ser apagada. A empresa quer pagar menos sem atrasar o depósito.",
+      steps: [
+        ["Leia a necessidade e as restrições", "Cada etiqueta é pequena, só é lida no começo, precisa abrir na hora e vive 20 dias. O tempo de vida do objeto pesa tanto quanto a frequência de acesso."],
+        ["Elimine a opção plausível", "Trocar para uma classe de acesso infrequente parece economizar, porque guardar o GB custa menos. Mas a S3 Standard-IA e a S3 One Zone-IA cobram no mínimo 128 KB por objeto e 30 dias de armazenamento, além da recuperação. Nelas, uma etiqueta de 40 KB apagada no dia 20 seria cobrada como 128 KB por 30 dias."],
+        ["Compare o que sobra", "As classes de arquivo guardam por ainda menos, mas cobram no mínimo 90 ou 180 dias, e duas delas exigem restaurar antes de abrir. O S3 Intelligent-Tiering não tem duração mínima, mas objetos com menos de 128 KB não são monitorados e ficam sempre na camada de acesso frequente, sem economia a ganhar."],
+        ["Decida", "S3 Standard, com uma regra de S3 Lifecycle que expira cada etiqueta 20 dias depois da criação. A economia vem de apagar o que não serve mais, e não de trocar de classe."],
+        ["Pese limites e consequências", "Num bucket sem versionamento, a expiração apaga o objeto de vez. Com versionamento, ela só o marca como excluído, e as versões antigas pedem uma regra própria. Se a empresa passar a guardar as etiquetas por anos, para consultas raras, a comparação entre classes precisa ser refeita."],
+      ],
+      reference: { label: "Comparação das classes de armazenamento do Amazon S3", url: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html#sc-compare" },
+    },
     items: [
       {
         id: "aulas", title: "Aulas do semestre",
         situation: "Milhares de alunos abrem os mesmos vídeos todos os dias. A escola precisa de várias zonas e quer evitar cobrança por GB recuperado.",
         options: ["ia", "standard", "instant"], answer: "standard",
+        hints: [
+          "Com que frequência esses vídeos são lidos, e que cobrança a escola quer evitar?",
+          "Algumas classes guardam por menos e cobram pelo volume lido. Quanto mais um arquivo é lido, menos essa troca compensa.",
+        ],
         explanation: "As leituras frequentes combinam com a classe de uso geral, sem tarifa de recuperação por volume.",
         others: {
           ia: "Cada leitura pode gerar custo de recuperação, que pesa com uso diário.",
@@ -26,6 +45,10 @@ export const decisionScenarios = {
         id: "acervo", title: "Acervo de notícias",
         situation: "Uma notícia antiga pode voltar à capa a qualquer hora. Os vídeos têm mais de 1 MB. Qual classe adapta a camada ao uso de cada vídeo e mantém leitura imediata por padrão?",
         options: ["auto", "standard", "flexible"], answer: "auto",
+        hints: [
+          "Dá para prever quando cada vídeo antigo voltará a ser visto? E ele pode esperar para abrir?",
+          "Uma regra por idade supõe que você conhece o padrão de acesso. Sem conhecê-lo, o critério útil é o acesso observado em cada objeto, sem exigir restauração.",
+        ],
         explanation: "Os vídeos têm tamanho elegível. As três camadas automáticas têm acesso direto. Deixe os níveis opcionais de arquivo desligados neste caso.",
         others: {
           standard: "O vídeo abre na hora, mas a classe não ajusta a camada conforme o uso.",
@@ -36,6 +59,10 @@ export const decisionScenarios = {
         id: "previas", title: "Prévias de fotos",
         situation: "As prévias de um catálogo antigo são pouco vistas e precisam abrir na hora. A equipe mantém os originais em outra região. Qual opção de uso infrequente aceita uma só zona para as cópias?",
         options: ["ia", "express", "one"], answer: "one",
+        hints: [
+          "Se a zona que guarda as prévias for perdida, o que a equipe perde de fato?",
+          "Uma cópia que pode ser gerada de novo dispensa a proteção entre zonas. Entre as classes de uma só zona, compare o padrão de acesso para o qual cada uma foi feita.",
+        ],
         explanation: "Se perder a zona, a equipe gera novas prévias a partir dos originais.",
         others: {
           ia: "Distribui os dados entre zonas, uma proteção extra que as cópias não exigem.",
@@ -46,6 +73,10 @@ export const decisionScenarios = {
         id: "extratos", title: "Extratos mensais",
         situation: "A cada dois meses há uma consulta aos extratos. A equipe quer uma classe de acesso infrequente com leitura em milissegundos, várias zonas e mínimo faturável de 30 dias.",
         options: ["one", "ia", "instant"], answer: "ia",
+        hints: [
+          "Quais exigências do enunciado separam as opções: o tempo de leitura, o número de zonas ou o mínimo de cobrança?",
+          "Quando as opções leem com a mesma rapidez, o tempo de leitura não decide. Confira uma exigência de cada vez: quantas zonas guardam o dado e por quantos dias, no mínimo, a classe cobra.",
+        ],
         explanation: "A classe combina redundância entre zonas e leitura direta com esse mínimo de cobrança.",
         others: {
           one: "O mínimo é de 30 dias, mas a perda da única zona pode levar os dados junto.",
@@ -56,6 +87,10 @@ export const decisionScenarios = {
         id: "quadros", title: "Edição de vídeo",
         situation: "Um estúdio processa quadros milhares de vezes na mesma zona das instâncias EC2. Pode usar um bucket de diretório. Qual classe prioriza latência baixa e estável para esse trabalho?",
         options: ["express", "one", "standard"], answer: "express",
+        hints: [
+          "O que esse trabalho sente mais: o preço de guardar os quadros ou o tempo de cada leitura?",
+          "Uma única zona pode ser escolhida para pagar menos ou para ficar perto do processamento. São objetivos diferentes.",
+        ],
         explanation: "A equipe escolhe a zona do bucket perto das instâncias e obtém acesso em poucos milissegundos.",
         others: {
           one: "No bucket de uso geral, você escolhe a Região. O S3 guarda os dados em uma única zona, sem garantir que seja a mesma das instâncias EC2.",
@@ -66,6 +101,10 @@ export const decisionScenarios = {
         id: "mapas", title: "Mapas históricos",
         situation: "Um museu guarda mapas por anos. Cada mapa é lido uma vez por ano, mas o visitante deve abri-lo na hora. Qual classe da família S3 Glacier atende?",
         options: ["deep", "flexible", "instant"], answer: "instant",
+        hints: [
+          "Quando o visitante pede um mapa, quanto tempo ele pode esperar?",
+          "Ler raramente não é o mesmo que poder esperar. Entre as classes de arquivo, separe as que entregam o objeto direto das que precisam restaurá-lo antes.",
+        ],
         explanation: "O mapa continua acessível em milissegundos, sem pedido prévio de restauração.",
         others: {
           deep: "A espera típica para restaurar o mapa é de horas.",
@@ -76,6 +115,10 @@ export const decisionScenarios = {
         id: "radio", title: "Arquivo da rádio",
         situation: "A rádio aceita restaurar uma gravação de 20 MB antes da leitura. Entre as classes de arquivo, qual oferece a opção Expedited para pedidos urgentes em poucos minutos?",
         options: ["instant", "deep", "flexible"], answer: "flexible",
+        hints: [
+          "A rádio aceita restaurar antes de ler. O que ainda precisa ser rápido nos pedidos urgentes?",
+          "Restauração não tem um prazo único: cada classe de arquivo oferece as próprias velocidades. Compare essas opções, e não só o preço de guardar.",
+        ],
         explanation: "Com capacidade disponível, a recuperação acelerada costuma levar de 1 a 5 minutos para esse tamanho. O prazo pode variar.",
         others: {
           instant: "A gravação já teria acesso direto. Não há pedido de restauração nessa classe.",
@@ -86,6 +129,10 @@ export const decisionScenarios = {
         id: "auditoria", title: "Arquivo fiscal",
         situation: "Uma empresa guarda recibos por sete anos. As auditorias são raras e aceitam esperar até dois dias em condições típicas. Qual classe de arquivo tem mínimo de cobrança de 180 dias?",
         options: ["deep", "flexible", "ia"], answer: "deep",
+        hints: [
+          "Quanto a auditoria pode esperar, e que mínimo de cobrança o enunciado cita?",
+          "Entre as classes de arquivo, o preço de guardar, o prazo para recuperar e a duração mínima mudam juntos. Compare os três e confira se a retenção passa do mínimo.",
+        ],
         explanation: "A classe atende à guarda longa. A opção Bulk costuma levar até 48 horas. A política de retenção dos recibos é uma decisão separada.",
         others: {
           flexible: "A restauração pode ser mais rápida e o mínimo de cobrança é de 90 dias.",
@@ -94,16 +141,35 @@ export const decisionScenarios = {
       },
     ],
   },
+  // #237 (O8), terceira fatia: caso resolvido e pistas em níveis. Cada um dos sete Rs é a resposta de um cenário, e as
+  // ferramentas são gabarito nos Desafios e no Comparador. Por isso o caso resolvido decide o passo anterior à escolha
+  // (inventariar antes), que não é opção de nenhum exercício. Nos cenários, as pistas não nomeiam estratégia nem serviço.
   "estrategias-de-migracao": {
     title: "Pratique a decisão",
-    intro: "Escolha uma estratégia em cada cenário e depois verifique. A explicação só aparece depois da sua tentativa.",
+    intro: "Se quiser, abra antes o caso resolvido. Depois escolha uma estratégia em cada cenário e verifique. As pistas abrem uma de cada vez, e a explicação só aparece depois da sua tentativa.",
     labels: { retire: "Retire", retain: "Retain", rehost: "Rehost", relocate: "Relocate", repurchase: "Repurchase", replatform: "Replatform", refactor: "Refactor" },
+    example: {
+      summary: "Ver um caso resolvido",
+      situation: "A Cooperativa Serra Verde, fictícia, quer deixar o próprio data center em um ano. São 40 aplicações, e ninguém sabe ao certo quais ainda são usadas nem quais dividem o mesmo banco de dados. A diretoria propõe copiar tudo para a AWS de uma vez, para começar logo.",
+      steps: [
+        ["Leia a necessidade e as restrições", "Há um prazo de um ano. Faltam as informações que separam uma estratégia da outra: o uso, as dependências e o valor de cada aplicação para o negócio."],
+        ["Elimine a opção plausível", "Copiar tudo de uma vez parece o caminho mais rápido. Mas levaria para a AWS o que talvez ninguém use e poderia separar uma aplicação do banco ou de outro sistema de que ela depende."],
+        ["Compare o que sobra", "Desligar já o que parece parado economiza, mas um relatório que só roda no fechamento do ano também parece parado. Levantar os dados primeiro custa algumas semanas, que o prazo comporta."],
+        ["Decida", "Fazer primeiro o inventário e o mapa de dependências: medir o uso, registrar quem se conecta a quem, onde ficam os dados e quanto há a transferir, e confirmar com os responsáveis o que só roda em datas específicas. Só então cada aplicação recebe a sua estratégia, e as que dependem umas das outras seguem na mesma onda."],
+        ["Pese limites e consequências", "O inventário retrata o período medido e precisa ser atualizado até a virada. Ferramentas de descoberta automatizam a coleta. O AWS Application Discovery Service não aceita novos clientes, e a AWS indica o AWS Transform como alternativa."],
+      ],
+      reference: { label: "Dados para avaliar o portfólio antes de migrar (AWS Prescriptive Guidance)", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/application-portfolio-assessment-guide/understanding-initial-assessment-data-requirements.html" },
+    },
     items: [
       {
         id: "ferramenta-sem-uso",
         situation: "Uma ferramenta interna de agendamento foi substituída há um ano e ninguém mais a acessa. Os registros precisam ser guardados por cinco anos.",
         options: ["retain", "repurchase", "retire"],
         answer: "retire",
+        hints: [
+          "Alguém ainda precisa da ferramenta, ou só dos registros que ela guardou?",
+          "Obrigação de guardar dados não obriga a manter a aplicação rodando. Decida o destino dos registros separado do destino do sistema.",
+        ],
         explanation: "A ferramenta não tem mais uso. A equipe arquiva os registros exigidos e desativa a aplicação.",
         others: {
           retain: "Retain manteria a ferramenta funcionando, com custo, sem que ninguém precise dela.",
@@ -115,6 +181,10 @@ export const decisionScenarios = {
         situation: "Um sistema de controle de produção precisa responder de imediato às máquinas da fábrica e foi atualizado no ano passado. A empresa decide reavaliá-lo daqui a dois anos.",
         options: ["retain", "rehost", "retire"],
         answer: "retain",
+        hints: [
+          "O sistema ainda é necessário, e o que a empresa decidiu fazer com ele agora?",
+          "Cada carga é avaliada no seu momento. A dependência de equipamentos locais e um investimento recente pesam antes de qualquer mudança.",
+        ],
         explanation: "O sistema continua necessário, e há motivos para mantê-lo no local por enquanto. A decisão será revista mais tarde.",
         others: {
           rehost: "Rehost moveria o sistema agora, contra a decisão de esperar e a necessidade de ficar perto das máquinas.",
@@ -126,6 +196,10 @@ export const decisionScenarios = {
         situation: "Um data center será fechado em quatro meses. O portal da empresa roda em servidores físicos, e a equipe não tem tempo para alterar a aplicação.",
         options: ["replatform", "rehost", "refactor"],
         answer: "rehost",
+        hints: [
+          "Qual restrição limita mais a escolha: o custo, o prazo ou o desenho da aplicação?",
+          "Toda mudança dentro da aplicação pede desenvolvimento e teste. Com prazo curto, compare quanto cada opção altera antes de entrar no ar.",
+        ],
         explanation: "A equipe replica os servidores para instâncias Amazon EC2 sem mudar o desenho da aplicação e cumpre o prazo. A modernização pode vir depois.",
         others: {
           replatform: "Replatform troca parte da plataforma e exige testar se a aplicação continua compatível. A equipe não tem tempo para isso.",
@@ -137,6 +211,10 @@ export const decisionScenarios = {
         situation: "Uma empresa tem centenas de máquinas virtuais em uma plataforma de virtualização. Ela quer levá-las para a versão dessa mesma plataforma hospedada na AWS, mantendo as ferramentas e os processos da equipe de operação.",
         options: ["rehost", "replatform", "relocate"],
         answer: "relocate",
+        hints: [
+          "O que a empresa quer que continue igual depois da mudança?",
+          "As estratégias diferem no nível em que a mudança acontece. Veja em que nível este cenário permite mexer sem trocar as ferramentas da equipe.",
+        ],
         explanation: "A plataforma de virtualização continua a mesma. Muda só a infraestrutura por baixo dela, sem converter as máquinas virtuais.",
         others: {
           rehost: "Neste cenário, Rehost levaria as máquinas para instâncias Amazon EC2, e a equipe deixaria de operar a mesma plataforma de virtualização, que ela quer manter.",
@@ -148,6 +226,10 @@ export const decisionScenarios = {
         situation: "O sistema de folha de pagamento foi desenvolvido pela própria empresa e exige manutenção constante. A empresa decide contratar um serviço de folha de pagamento pronto, acessado pelo navegador.",
         options: ["refactor", "repurchase", "rehost"],
         answer: "repurchase",
+        hints: [
+          "Depois da mudança, quem a empresa quer que desenvolva e mantenha o software da folha?",
+          "O cenário já traz uma decisão sobre qual software usar. Ela pesa mais do que o lugar onde ele vai rodar.",
+        ],
         explanation: "A empresa troca a aplicação por um produto oferecido como SaaS e leva para ele os dados necessários.",
         others: {
           refactor: "Refactor manteria um sistema próprio e redesenharia a sua arquitetura, com a equipe ainda responsável pela manutenção.",
@@ -159,6 +241,10 @@ export const decisionScenarios = {
         situation: "Uma loja quer parar de cuidar de backups e atualizações do seu banco MySQL, instalado em um servidor próprio, mas não quer alterar o código da aplicação.",
         options: ["rehost", "refactor", "replatform"],
         answer: "replatform",
+        hints: [
+          "Que tarefas a loja quer deixar de fazer, e o que ela não quer alterar?",
+          "Compare o que cada opção faz com a rotina de operação do banco e com o código. A escolha precisa atender aos dois pedidos ao mesmo tempo.",
+        ],
         explanation: "O banco passa para um serviço gerenciado, como o Amazon RDS for MySQL, e a aplicação continua com o mesmo código.",
         others: {
           rehost: "Rehost levaria o servidor do banco como está, e a equipe continuaria cuidando de backups e atualizações.",
@@ -170,6 +256,10 @@ export const decisionScenarios = {
         situation: "Uma plataforma de vídeos tem picos de acesso e um sistema monolítico em que qualquer falha derruba tudo. A empresa quer que cada função escale e falhe de forma independente.",
         options: ["refactor", "replatform", "repurchase"],
         answer: "refactor",
+        hints: [
+          "O objetivo pode ser alcançado sem mudar a forma como as partes do sistema se ligam?",
+          "Escalar e falhar separadamente depende do desenho da aplicação, e não só do lugar onde ela roda. Pese o quanto cada opção mexe nesse desenho.",
+        ],
         explanation: "O objetivo exige mudar a arquitetura: separar as funções em componentes independentes, que escalam e falham isoladamente.",
         others: {
           replatform: "Replatform troca só uma parte da plataforma. O monólito continuaria com as funções acopladas.",

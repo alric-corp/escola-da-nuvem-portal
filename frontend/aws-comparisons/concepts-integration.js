@@ -619,7 +619,11 @@ export default [
     description: "Compare as sete estratégias: desativar, manter, mover com poucas mudanças, trocar de produto, adaptar a plataforma ou redesenhar a arquitetura.",
     objective: "Inferir a estratégia pelo que muda e pelo que se preserva na carga, avaliando prazo, dependências e benefício esperado.",
     initial: ["rehost", "replatform", "refactor"],
-    relatedRefs: [["service", "transform-mgn"], ["service", "rds"]],
+    relatedRefs: [
+      ["fundamental", "aws-caf"], ["service", "transform-mgn"], ["service", "dms"],
+      ["service", "schema-conversion-tool"], ["service", "application-discovery-service"],
+      ["service", "migration-hub"], ["service", "migration-evaluator"], ["service", "rds"],
+    ],
     dimensions: ["O que muda", "O que se preserva", "Esforço típico", "Risco ou verificação central", "Caminho na AWS"],
     participants: [
       {
