@@ -13,7 +13,7 @@ test("o guia de agendamento é um módulo de dados do CLF-C02 com fontes oficiai
   assert.match(scheduling.lastReviewed, /^\d{4}-\d{2}-\d{2}$/);
   const sources = new Set(scheduling.sources.map((source) => typeof source === "string" ? source : source.id));
   assert.equal(sources.size, scheduling.sources.length);
-  assert.deepEqual(scheduling.sources.filter((source) => typeof source === "string"), ["before-testing"]);
+  assert.deepEqual(scheduling.sources.filter((source) => typeof source === "string"), ["before-testing", "faqs"]);
   for (const source of scheduling.sources) {
     if (typeof source === "string") continue;
     const url = new URL(source.url);
@@ -39,7 +39,7 @@ test("a comparação diferencia estrutura, horários, supervisão e identificaç
   assert.equal(comparison.type, "comparison");
   assert.deepEqual(comparison.columns.map(({ title }) => title), ["Presencial", "Online com OnVUE"]);
   assert.deepEqual(comparison.columns.map(({ icon }) => icon), ["pictogram:building", "pictogram:browser"]);
-  assert.deepEqual(comparison.rows.map(({ label }) => label), ["Local e equipamento", "Horário", "Supervisão", "Identificação"]);
+  assert.deepEqual(comparison.rows.map(({ label }) => label), ["Local e equipamento", "Horário", "Supervisão", "Identificação", "Chegada", "Pausas"]);
   assert.ok(comparison.rows.every(({ values }) => values.presencial && values.onvue && values.presencial !== values.onvue));
   const identification = comparison.rows.find(({ label }) => label === "Identificação");
   assert.match(identification.values.presencial, /dois documentos principais.*um principal e um secundário/);
@@ -57,20 +57,25 @@ test("o roteiro leva ao fornecedor e mantém o voucher da Escola separado do ben
   assert.match(flow[4], /e-mail da Pearson VUE/);
   const links = blocks.filter(({ type }) => type === "link");
   assert.ok(links.some(({ source }) => sourceById(source)?.url === "https://www.aws.training/Certification"));
-  assert.deepEqual(links.filter(({ destination }) => destination), [
-    { type: "link", label: "Consultar o Guia do curso", destination: "course-guide", anchor: "cg-voucher" },
-  ]);
   assert.deepEqual(links.filter(({ section }) => section).map(({ section }) => section),
     ["policies/cancelamento-e-reagendamento"]);
-  const vouchers = blocks.find(({ title }) => title === "Vouchers").text;
-  assert.match(vouchers, /Escola.*Guia do curso.*benefícios da conta de certificação/);
+  const voucher = section("voucher").blocks;
+  assert.deepEqual(voucher.filter(({ destination }) => destination), [
+    { type: "link", label: "Consultar as regras do voucher no Guia do curso", destination: "course-guide", anchor: "cg-voucher" },
+  ]);
+  const school = voucher.find(({ title }) => title === "Voucher da Escola da Nuvem").text;
+  assert.match(school, /Guia do curso.*não emite nem garante voucher.*área Benefits da conta de certificação/);
+  assert.match(voucher.find(({ type }) => type === "list").items.join(" "), /único uso.*não é prorrogada/);
 });
 
 test("documentação brasileira remete à confirmação e ESL +30 tem as duas condições explícitas", () => {
-  const blocks = section("documentacao-e-idiomas").blocks;
-  const languages = blocks.find(({ type }) => type === "list").items.find((item) => item.includes("Português (Brasil)"));
-  assert.match(languages, /idioma da prova.*supervisão online tem idiomas e disponibilidade próprios/);
-  const paperId = blocks.find(({ title }) => title === "Documento em papel no Brasil");
+  const blocks = section("idioma-e-acomodacoes").blocks;
+  const languages = blocks.find(({ type }) => type === "list").items.join(" ");
+  assert.match(languages, /idioma da prova.*supervisão online tem idiomas e disponibilidade próprios.*Português não aparecia/i);
+  const documents = section("documentos").blocks;
+  const rules = documents.find(({ type }) => type === "list").items.join(" ");
+  assert.match(rules, /data de nascimento precisam ser iguais.*digital, copiado ou vencido não é aceito/);
+  const paperId = documents.find(({ title }) => title === "Documento em papel no Brasil");
   assert.deepEqual(paperId.sourceIds, ["onvue-aws", "aws-identificacao", "pearson-aws"]);
   assert.match(paperId.text, /Brasil entre as exceções.*formatos recusados.*confirme o formato com a Pearson VUE/);
   const accommodation = blocks.find(({ title }) => title?.startsWith("ESL +30"));
@@ -103,12 +108,24 @@ test("o checklist OnVUE diferencia requisitos, confirmação e recomendações s
     sourceById(source)?.url === "https://www.pearsonvue.com/us/en/aws/onvue.html"));
 });
 
-test("o check-in orienta verificações no OnVUE e aponta suporte da Pearson VUE", () => {
+test("o check-in orienta verificações no OnVUE, o limite de atraso e os dois locais de prova", () => {
   assert.equal(section("check-in-onvue").icon, "pictogram:account");
   const blocks = section("check-in-onvue").blocks;
   const { items } = blocks.find(({ type }) => type === "steps");
   assert.match(items[0].title, /30 minutos antes/);
   assert.match(items[1].text, /câmera, áudio e conexão no OnVUE/);
   assert.match(items[2].text, /rosto e o documento.*360°/);
-  assert.match(blocks.find(({ type }) => type === "callout").text, /Pearson VUE.*chat do OnVUE/);
+  assert.match(items[3].text, /5 minutos.*sem reembolso/);
+  assert.match(blocks.find(({ type }) => type === "callout").text, /mais de 15 minutos de atraso.*taxa é perdida/);
+  assert.match(blocks.find(({ type }) => type === "text").text, /centro de testes/);
+});
+
+test("o exemplo de horário é coerente e as dificuldades apontam para a Pearson VUE", () => {
+  const schedule = section("data-e-horario").blocks;
+  assert.match(schedule.find(({ type }) => type === "callout").title, /fictício/);
+  assert.deepEqual(schedule.find(({ type }) => type === "steps").items.map(({ title }) => title),
+    ["A partir das 9h30", "Às 10h00", "Depois das 10h15"]);
+  const problems = section("dificuldades").blocks;
+  assert.match(problems.find(({ type }) => type === "list").items.join(" "), /chat do OnVUE.*não pode pausar nem prolongar.*pasta de downloads/);
+  assert.equal(sourceById(problems.find(({ type }) => type === "link").source).url, "https://www.pearsonvue.com/us/en/aws.html");
 });

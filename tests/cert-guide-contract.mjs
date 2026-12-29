@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  checklistLevels, guideDestinations, guideIcons, guideModuleRegistry, guideUiIcons, instructionCount, officialHosts, quizInstruction,
+  checklistLevels, guideDestinations, guideIcons, guideModuleRegistry, guideQuickAnswers, guideStages, guideUiIcons, instructionCount, officialHosts, quizInstruction,
   resolveFacts, validateGuideModule, validateGuideRegistry,
 } from "../frontend/data/cert-guide/contract.js";
 import { guideDomains, guideFactById, guideFacts, guideIndicators } from "../frontend/data/cert-guide/facts.js";
@@ -16,7 +16,7 @@ const sample = () => ({
   certification: "clf-c02",
   title: "Como funciona o exame",
   summary: "Formato, pontuação e estratégia de prova.",
-  lastReviewed: "2026-12-12",
+  lastReviewed: "2026-12-29",
   sources: ["exam-guide", { id: "beneficios", label: "Benefícios da AWS Certification", url: "https://aws.amazon.com/certification/benefits/", reviewedAt: "2026-12-12" }],
   sections: [
     {
@@ -265,4 +265,17 @@ test("tokens malformados e instruções ambíguas são recusados", () => {
   has(broken((m) => { m.interactions[1].instruction = "Escolha 2 de 5 respostas."; }), /não corresponde a 2/);
   assert.equal(instructionCount("Escolha 2 ou 10 respostas."), null);
   assert.equal(instructionCount(null), null);
+});
+
+test("roteiro: cinco etapas cobrem cada seção dos módulos uma única vez, e toda dúvida frequente tem resposta", async () => {
+  const { guideModules } = await import("../frontend/data/cert-guide/index.js");
+  const sections = guideModules.flatMap((module) => module.sections.map(({ id }) => `${module.id}/${id}`));
+  assert.deepEqual(guideStages.map(({ id, when }) => [id, when]),
+    [["entender", "antes"], ["agendar", "antes"], ["preparar", "antes"], ["realizar", "durante"], ["depois", "depois"]]);
+  const listed = guideStages.flatMap((stage) => stage.sections);
+  assert.equal(new Set(listed).size, listed.length, "nenhuma seção em duas etapas");
+  assert.deepEqual([...listed].sort(), [...sections].sort(), "nenhuma seção fora do roteiro nem referência quebrada");
+  assert.ok(guideModuleRegistry.every(({ stage }) => guideStages.some(({ id }) => id === stage)));
+  assert.equal(new Set(guideQuickAnswers.map(({ label }) => label)).size, guideQuickAnswers.length);
+  for (const { section } of guideQuickAnswers) assert.ok(sections.includes(section), section);
 });
