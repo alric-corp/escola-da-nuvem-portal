@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { practiceExamById } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
+import { studyStartPath, studyStartRoute } from "../frontend/data/aws-library/clf-c02/start-path.js";
 import { studyJourneyStorageKey } from "../frontend/study-journey-storage.js";
 import { learningFixture } from "./fixtures/learning-browser.mjs";
 import { brokenWords } from "./fixtures/aws-challenges/broken-words.mjs";
@@ -60,8 +61,8 @@ function seed({ activeExam = false, now = Date.now() } = {}) {
   return { [practiceKey(learner.email, exam.id)]: model };
 }
 
-async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1, scheme = "light" } = {}) {
-  const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height }, colorScheme: scheme });
+async function open(t, { records = seed(), width = 1440, height = 1000, zoom = 1, scheme = "light", hasTouch = false } = {}) {
+  const context = await browser.newContext({ locale: "pt-BR", viewport: { width, height }, colorScheme: scheme, hasTouch });
   const page = await context.newPage();
   const errors = [], outside = [], writes = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -158,15 +159,42 @@ test("N5: a 320 px com texto a 200% no tema escuro, a fila cabe e a ação princ
   await capture(small, "depois-390-claro");
 });
 
+test("#356: no primeiro acesso, Tab leva à leitura e a conclusão por toque avança o percurso", async (t) => {
+  const page = await open(t, { records: {}, width: 390, height: 844, hasTouch: true });
+  const action = plan(page).locator("#study-journey-next-action");
+  await queue(page, "ready").waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.equal(await action.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[0]));
+  await page.getByRole("heading", { level: 1, name: "Minha jornada de estudos" }).focus();
+  await page.keyboard.press("Tab");
+  assert.deepEqual(await focusReport(page),
+    { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  await page.keyboard.press("Enter");
+  const mark = page.getByRole("button", { name: "Marcar leitura como concluída", exact: true });
+  await mark.tap();
+  await page.locator('[data-study-reading="studied"][aria-pressed="true"]').waitFor();
+  await page.locator("button[data-study-journey-return]").tap();
+  await queue(page, "ready").waitFor();
+  assert.equal(await action.getAttribute("data-aws-library-path"), studyStartRoute(studyStartPath[1]));
+  assert.match(await plan(page).locator(".study-journey-next h3").innerText(), /Regiões, zonas e pontos de presença/);
+  assert.match(await plan(page).innerText(), /1 de 8 leituras/);
+  assert.equal(await fits(page), true);
+});
+
 test("N5: com um simulado em modo exame, a Jornada mostra só a retomada", async (t) => {
   const page = await open(t, { records: seed({ activeExam: true }) });
   await queue(page, "exam").waitFor();
   await plan(page).getByRole("link", { name: "Retomar simulado", exact: true }).waitFor();
+  assert.deepEqual(await page.locator(".study-journey a").evaluateAll((links) => links.map((link) => link.id)),
+    ["study-journey-next-action"], "a Jornada inteira só oferece a retomada, inclusive nos blocos recolhidos");
   assert.equal(await plan(page).locator(".button.primary").count(), 1);
   assert.equal(await plan(page).locator("#study-journey-pending, [data-study-recommendation], [data-study-confirmation]").count(), 0);
   assert.match(await plan(page).innerText(), /Durante um simulado em modo exame, a Jornada mostra só a retomada\./);
   assert.doesNotMatch(await plan(page).innerText(), /Ler conteúdo|Revisar cartões|Configurar treino/);
   await capture(page, "depois-exame-ativo");
+  await plan(page).getByRole("link", { name: "Retomar simulado" }).click();
+  await page.getByRole("heading", { name: "Questão 1 de 1", exact: true }).waitFor();
+  assert.ok(new URL(page.url()).searchParams.get("simulados")?.endsWith(exam.id));
 });
 
 // G-1, opção A: sem exame local conhecido e com o histórico de tentativas não confirmado, a fila fica suspensa com o motivo.
