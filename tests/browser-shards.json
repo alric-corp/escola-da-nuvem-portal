@@ -4,7 +4,7 @@
     "tests/browser.mjs": 14.3,
     "tests/journey-browser.mjs": 5.3,
     "tests/student-journey-browser.mjs": 6.8,
-    "tests/student-return-context-browser.mjs": 22.4,
+    "tests/student-return-context-browser.mjs": 33.0,
     "tests/canvas-links-browser.mjs": 3.6,
     "tests/rate-limit-browser.mjs": 3.5,
     "tests/reminders-batch-browser.mjs": 25.1,

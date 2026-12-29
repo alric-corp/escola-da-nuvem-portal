@@ -35,8 +35,8 @@ function inView(node) {
 }
 
 // Depois do popstate, o navegador ainda repõe a rolagem antiga: o ajuste vale no quadro seguinte, se a página ainda for a
-// mesma. Com fragmento no endereço, o navegador e o Guia levam o foco ao alvo nesse mesmo quadro, e o ajuste se repete
-// no próximo. Conteúdo que chega mais tarde pode refazê-lo.
+// mesma. Com fragmento no endereço ou saída gravada pelo Guia, o navegador e o Guia movem o foco e a rolagem nesse mesmo
+// quadro, e o ajuste se repete no próximo. Conteúdo que chega mais tarde pode refazê-lo.
 let onContent = () => {};
 function afterBrowserRestore(action, whenContentArrives = () => {}) {
   const { href } = location;
@@ -44,7 +44,7 @@ function afterBrowserRestore(action, whenContentArrives = () => {}) {
   onContent = here(whenContentArrives);
   requestAnimationFrame(() => {
     here(action)();
-    if (location.hash) requestAnimationFrame(here(action));
+    if (location.hash || history.state?.guideReturn) requestAnimationFrame(here(action));
   });
 }
 
@@ -55,7 +55,6 @@ function hold(node, top) {
   held = done ? { node, top, y: scrollY } : null;
   return done;
 }
-const stillHeld = () => held?.node === document.activeElement && Math.abs(held.y - scrollY) < 1;
 
 const label = (node) => node.textContent.replace(/\s+/g, " ").trim();
 // Um controle é o mesmo se leva ao mesmo destino ou tem o mesmo id; sem eles, se tem o mesmo texto.
@@ -68,30 +67,30 @@ export function focusedControl() {
   const node = document.activeElement;
   if (!node?.closest("main") || node.matches("main, main h1")) return null;
   const { top, bottom } = node.getBoundingClientRect();
-  const control = { node, tag: node.localName, key: controlKey(node), text: label(node),
-    visible: bottom > 0 && top < innerHeight, top: stillHeld() ? held.top : top };
+  const control = { node, tag: node.localName, key: controlKey(node), text: label(node), visible: bottom > 0 && top < innerHeight, top };
   return { ...control, index: sameControls(control).filter((twin) => label(twin) === control.text).indexOf(node) };
 }
 
 /**
- * Um módulo de conteúdo terminou de carregar e pode ter redesenhado a página. O controle que tinha o foco continua com
- * ele, na mesma altura: é a escolha mais recente do estudante, e Enter não pode abrir outra página.
+ * Um módulo de conteúdo terminou de carregar. Se ele redesenhou a página, o controle que tinha o foco o recebe de volta,
+ * na mesma altura: é a escolha mais recente do estudante, e Enter não pode abrir outra página.
  */
 export function returnContentArrived(control) {
   onContent();
   if (!control) return;
-  const now = document.activeElement, kept = control.node.isConnected;
+  if (control.node.isConnected) return holdFocusedControl();
+  const now = document.activeElement;
   // Quem já levou o foco a outro lugar da página (o fragmento do endereço) tem prioridade.
-  if (kept ? now !== control.node || location.hash : location.hash && !now?.matches("body, main")) return;
-  const all = kept ? [control.node] : sameControls(control), same = all.filter((node) => label(node) === control.text);
+  if (location.hash && !now?.matches("body, main")) return;
+  const all = sameControls(control), same = all.filter((node) => label(node) === control.text);
   const node = same[Math.min(control.index, same.length - 1)] ?? all[0];
   if (control.visible) hold(node, control.top);
   else if (node !== now) node?.focus({ preventScroll: true });
 }
 
-/** Um bloco entrou na página sem redesenhá-la, como o de leitura concluída: o controle não sai do lugar. */
+/** Um bloco entrou na página sem redesenhá-la, como o de leitura concluída: o controle posto aqui não sai do lugar. */
 export function holdFocusedControl() {
-  if (stillHeld() && !location.hash) hold(held.node, held.top);
+  if (held?.node === document.activeElement && Math.abs(held.y - scrollY) < 1 && !location.hash) hold(held.node, held.top);
 }
 
 // Sair da página atual descarta as entradas que estavam à frente e refaz o registro desta: só valem os das anteriores.
@@ -115,7 +114,8 @@ export function keepReturnPoint(link, { owner, generation }) {
   const selector = source && sourceSelector(source);
   // A mesma entrada reaproveita o número, para as idas e vindas não gastarem o limite. O Guia copia o estado para a
   // entrada de cada seção; o fragmento separa as duas.
-  const { returnPoint, guideReturn, ...state } = history.state ?? {};
+  const { returnPoint, ...state } = history.state ?? {};
+  if (guideReturns()) delete state.guideReturn;
   const same = points.has(returnPoint) && new URL(points.get(returnPoint).href).hash === location.hash;
   const id = same ? returnPoint : `${performance.timeOrigin}-${++last}`;
   points.delete(id);
@@ -131,8 +131,9 @@ export function keepReturnPoint(link, { owner, generation }) {
   history.replaceState({ ...state, returnPoint: id }, "", location.href);
 }
 
-// Um link interno do Guia grava a própria volta (guideReturn). Sair por aqui a apaga; se ela existe, é a mais recente.
-const guideReturns = () => Boolean(history.state?.guideReturn);
+// O Guia grava a própria volta (guideReturn). A de um link interno, se existe, é a mais recente, e sair por aqui a apaga.
+// A de uma saída (com destination) é a mesma desta entrada: fica no histórico e vale quando esta memória já se perdeu.
+const guideReturns = () => Boolean(history.state?.guideReturn && !history.state.guideReturn.destination);
 
 /** Origem da entrada atual, se for da mesma conta, da mesma sessão e do mesmo endereço. */
 export function currentReturnPoint({ owner, generation }) {

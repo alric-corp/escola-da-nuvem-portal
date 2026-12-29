@@ -290,7 +290,45 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
       // E o inverso: a volta do link interno, já usada, não disputa com a saída seguinte.
       await page.evaluate(() => document.querySelectorAll(".cert-guide details").forEach((details) => { details.open = true; }));
       await back(page, await leave(page, page.locator(".cert-guide a[data-practice-route]").locator("visible=true").first(), true));
+      // Também por um link que não é do Guia, como o da trilha.
+      await used.click();
+      await page.waitForFunction((hash) => location.hash === hash, href);
+      await page.goBack();
+      await page.waitForFunction((address) => location.href === address, url);
+      await page.waitForTimeout(300);
+      await page.evaluate(() => document.querySelectorAll(".cert-guide details").forEach((details) => { details.open = true; }));
+      await back(page, await leave(page, page.locator("main a[data-practice-route]:not(.cert-guide *)").locator("visible=true").first(), true));
     }
+  });
+
+  test("no Guia, a saída volta à altura exata e, sem a origem na memória, vale a que o Guia gravou", async (t) => {
+    const page = await open(t, "?simulados=clf-c02/guia-da-certificacao", { width: 390, height: 844 });
+    await page.evaluate(() => document.querySelectorAll(".cert-guide details").forEach((details) => { details.open = true; }));
+    const outside = page.locator('.cert-guide a[data-guide-destination="library"]').first(), title = await heading(page);
+    await outside.evaluate((node) => {
+      node.scrollIntoView({ block: "center", behavior: "instant" });
+      scrollBy({ top: 200, behavior: "instant" }); // fora do centro, para onde o Guia o levaria
+      node.focus({ preventScroll: true });
+    });
+    const before = await place(page);
+    await page.keyboard.press("Enter");
+    const at = (text, same) => page.waitForFunction(([text, same]) => (document.querySelector("main h1")?.innerText === text) === same, [text, same]);
+    await at(title, false);
+    await back(page, { ...before, title });
+    await page.goForward();
+    await at(title, false);
+    await settled(page);
+    await page.reload({ waitUntil: "networkidle" });
+    await settled(page);
+    // Na primeira volta o Guia ainda vai carregar; na segunda, ele já atende.
+    for (const step of ["goBack", "goForward", "goBack"]) {
+      await page[step]();
+      await at(title, step === "goBack");
+      await settled(page);
+    }
+    const now = await place(page);
+    assert.equal(now.target, before.target);
+    assert.ok(now.visible, JSON.stringify(now));
   });
 
   test("Jornada → Guia → link interno → voltar duas vezes devolve o foco ao link da Jornada", async (t) => {

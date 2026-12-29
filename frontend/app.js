@@ -100,8 +100,7 @@ const libraryLoading = () => [libraryVisuals, libraryStudy, libraryComparator, l
   flashcardModule, flashcardLinks].some(({ loading }) => loading);
 const adaptiveLearningEnabled = () => config.adaptiveLearning === true && config.learningSync === true;
 studyJourney.configure({
-  render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney,
-  refreshLibrary: () => { refreshLibraryProgress(); holdFocusedControl(); },
+  render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress,
   adaptiveEnabled: adaptiveLearningEnabled,
 });
 
@@ -2239,8 +2238,10 @@ function refreshLibraryProgress() {
   if (state.view !== "aws-library") return;
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   refreshChallengeLinks(route);
-  if (!libraryDiscovery.module || !libraryDiscoveryRoute(route)) return;
-  libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, libraryCatalogOptions(route));
+  if (libraryDiscovery.module && libraryDiscoveryRoute(route))
+    libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, libraryCatalogOptions(route));
+  // O bloco de leitura concluída acabou de entrar na ficha.
+  holdFocusedControl();
 }
 
 function loadAwsLibraryStudy() {
