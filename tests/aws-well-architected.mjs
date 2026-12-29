@@ -3,56 +3,86 @@ import { test } from "node:test";
 import { awsLibraryCertifications } from "../frontend/data/aws-library/index.js";
 import { fundamentals } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
 import {
-  wellArchitectedWaveAScenarios as cases, wellArchitectedPillars, wellArchitectedPrinciples,
+  wellArchitectedScenarios as cases, wellArchitectedPillars, wellArchitectedPrinciples,
+  wellArchitectedWaveAScenarios, wellArchitectedWaveBScenarios, wellArchitectedWaveCScenarios,
   validateWellArchitectedScenarios as validate,
 } from "../frontend/data/aws-library/visual/well-architected-v2.js";
 import { wellArchitectedFlows as diagrams } from "../frontend/data/aws-library/visual/well-architected-flows.js";
 
 globalThis.location ??= { hostname: "portal.test", search: "", href: "https://portal.test/" };
+const { e } = await import("../frontend/ui.js");
 const { parseVisual } = await import("../frontend/aws-visual-flows.js");
 const { fundamentalsPage } = await import("../frontend/pages/aws-fundamentals.js");
 
 const [certification] = awsLibraryCertifications;
 const topic = "well-architected";
 const render = (id, visible) => fundamentalsPage(certification, id, {}, undefined, undefined, visible);
+// Gabarito independente dos dados do laboratório, na ordem da matriz #329.
 const decisions = {
-  A01: ["Excelência operacional", 1, "OP2 REL5"],
-  A02: ["Excelência operacional", 0, "OP1 OP3 REL5"],
-  A03: ["Segurança", 2, "SEG1 SEG4 SEG6"],
-  A04: ["Segurança", 0, "SEG3 SEG5"],
-  A05: ["Confiabilidade", 1, "REL1 REL2 REL3"],
-  A06: ["Confiabilidade", 2, "REL3"],
+  A01: ["Excelência operacional", "B", "OP2 REL5"],
+  A02: ["Excelência operacional", "A", "OP1 OP3 REL5"],
+  A03: ["Segurança", "C", "SEG1 SEG4 SEG6"],
+  A04: ["Segurança", "A", "SEG3 SEG5"],
+  A05: ["Confiabilidade", "B", "REL1 REL2 REL3"],
+  A06: ["Confiabilidade", "C", "REL3"],
+  B01: ["Eficiência de desempenho", "B", "PERF2 PERF5"],
+  B02: ["Eficiência de desempenho", "A", "PERF1 PERF3 PERF6 OP7"],
+  B03: ["Otimização de custos", "B", "CUS2 CUS4"],
+  B04: ["Otimização de custos", "A", "CUS1 CUS3 CUS5"],
+  B05: ["Sustentabilidade", "C", "SUS1 SUS3 SUS5"],
+  B06: ["Sustentabilidade", "A", "SUS2 SUS6"],
+  C01: ["Excelência operacional", "C", "OP3 OP4 REL5"],
+  C02: ["Excelência operacional", "B", "OP1 OP4 OP5 OP6 OP7"],
+  C03: ["Segurança", "C", "SEG2 SEG6 SEG7"],
+  C04: ["Segurança", "A", "SEG1 SEG3 SEG4 REL2"],
+  C05: ["Confiabilidade", "B", "REL1 REL2 REL3"],
+  C06: ["Confiabilidade", "C", "REL2 REL5 OP5"],
+  C07: ["Eficiência de desempenho", "A", "PERF3 PERF6 REL4"],
+  C08: ["Eficiência de desempenho", "B", "PERF4 PERF5 CUS3"],
+  C09: ["Otimização de custos", "C", "CUS1 CUS3 SUS1"],
+  C10: ["Otimização de custos", "B", "CUS3 CUS4 SEG3"],
+  C11: ["Sustentabilidade", "A", "SUS1 SUS2 SUS3 SUS4"],
+  C12: ["Sustentabilidade e Otimização de custos", "AB", "SUS2 SUS4 SUS5 CUS3"],
 };
 
-test("#327 · a matriz aprovada sustenta as seis decisões, consequências e princípios bilíngues", () => {
+test("#327 · a matriz aprovada sustenta as decisões, consequências e princípios bilíngues", () => {
+  const editorialCodes = new Set(["OP4", "REL5", "PERF1", "PERF2", "PERF3", "PERF6", "CUS3", "CUS4", "CUS5", "SUS5", "SUS6"]);
+  assert.deepEqual(cases, [...wellArchitectedWaveAScenarios, ...wellArchitectedWaveBScenarios, ...wellArchitectedWaveCScenarios]);
   assert.deepEqual(cases.map(({ id }) => id), Object.keys(decisions));
-  assert.deepEqual(Object.keys(diagrams).sort(), Object.keys(decisions));
+  assert.deepEqual(Object.keys(diagrams).sort(), wellArchitectedWaveAScenarios.map(({ id }) => id));
+  assert.deepEqual(new Set(cases.flatMap(({ primaryPillars }) => primaryPillars)), new Set(Object.keys(wellArchitectedPillars)));
   assert.equal(validate(cases), cases);
   assert.equal(Object.keys(wellArchitectedPrinciples).length, 36);
+  assert.deepEqual(new Set(cases.flatMap(({ principles }) => principles)), new Set(Object.keys(wellArchitectedPrinciples)));
   for (const item of cases) {
     const { id, title, requirement, options, principles, secondaryEffects: contrast, tradeoff, sources } = item;
-    const pillar = wellArchitectedPillars[item.primaryPillars[0]].portuguese;
+    const pillars = item.primaryPillars.map((key) => wellArchitectedPillars[key].portuguese);
     const [expected, answer, codes] = decisions[id];
-    assert.equal(pillar, expected, id);
+    assert.equal(pillars.join(" e "), expected, id);
+    assert.deepEqual(options.map((o) => o.id), ["A", "B", "C"], id);
     assert.equal(new Set(options.map(({ label }) => label)).size, 3, id);
-    assert.deepEqual(item.accepted, [options[answer].id], id);
+    assert.deepEqual(item.accepted, [...answer], id);
+    assert.equal(new Set(options.map(({ feedback }) => feedback)).size, 3, id);
     assert.ok(options.every(({ feedback }) => feedback && !feedback.startsWith("Aceita")), id);
-    assert.ok(![title, requirement, ...options.map((o) => o.label)].some((text) => text.includes(pillar)), id);
+    for (const pillar of pillars) {
+      assert.ok(![title, requirement, ...options.map((o) => o.label)].some((text) => text.includes(pillar)), id);
+    }
     assert.deepEqual(principles, codes.split(" "), id);
     for (const code of principles) {
       const { portuguese, english, editorial } = wellArchitectedPrinciples[code];
       assert.ok(portuguese && english && portuguese !== english && item.applications[code], code);
-      assert.equal(editorial, code === "REL5", code);
+      assert.equal(editorial, editorialCodes.has(code), code);
     }
-    assert.ok(contrast.includes(pillar) && tradeoff, id);
+    assert.ok(contrast && tradeoff && item.relatedRefs.length, id);
+    for (const pillar of pillars) assert.ok(contrast.includes(pillar), id);
     assert.ok(sources.length && sources.every(({ url }) => new URL(url).origin === "https://docs.aws.amazon.com"), id);
   }
 });
 
 test("#327 · todos os percursos têm texto equivalente e referências visuais reais, sem fallback silencioso", () => {
-  for (const [id, stages] of Object.entries(diagrams)) {
-    assert.notDeepEqual(stages.before, stages.after, id);
-    for (const segments of [stages.before, stages.after]) {
+  for (const { id, beforeArchitecture, afterArchitecture } of cases) {
+    assert.notDeepEqual(beforeArchitecture, afterArchitecture, id);
+    for (const segments of [beforeArchitecture, afterArchitecture]) {
       for (const { caption, nodes, steps: flow } of [segments, ...(segments.continuations ?? [])]) {
         assert.ok(caption && nodes.length > 1, id);
         for (const { visual: value } of nodes) {
@@ -80,15 +110,16 @@ test("#327 · o laboratório só aparece na ficha correta e a primeira renderiza
     for (const item of cases) {
       const { id, options, principles } = item;
       assert.equal(lab.split('name="wa-' + id + '"').length - 1, 3);
-      assert.ok(lab.includes(item.requirement), id);
-      for (const { label } of options) assert.ok(lab.includes(label), id);
+      assert.ok(lab.includes(e(item.requirement)), id);
+      for (const { label } of options) assert.ok(lab.includes(e(label)), id);
       const hidden = [...item.primaryPillars.map((key) => wellArchitectedPillars[key].portuguese), item.secondaryEffects, item.tradeoff,
         ...principles.flatMap((key) => {
           const { english, portuguese } = wellArchitectedPrinciples[key];
           return [portuguese, english, item.applications[key]];
         }),
-        ...options.map(({ feedback }) => feedback), item.afterArchitecture.caption];
-      for (const text of hidden) assert.ok(!lab.includes(text), id + " antecipou " + text);
+        ...options.map(({ feedback }) => feedback), item.afterArchitecture.caption, item.afterArchitecture.verification,
+        ...item.sources.map(({ url }) => url)];
+      for (const text of hidden) assert.ok(!lab.includes(e(text)), id + " antecipou " + text);
     }
   }
 });
@@ -112,6 +143,48 @@ test("#327 · A05 mantém toda a carga de pico em cada zona antes da falha", () 
   assert.match(option.feedback, /pico exige dez instâncias EC2, mantenha dez prontas em cada zona/);
   assert.match(item.afterArchitecture.steps[0], /Cada AZ já tem dez instâncias EC2 prontas para um pico que exige dez/);
   assert.match(item.afterArchitecture.verification, /carga de pico.*uma zona por vez.*cinco minutos/);
+});
+
+test("#327 · B03 mantém o EBS na conta e B05/B06 delimitam o indicador ambiental", () => {
+  const { options } = cases.find(({ id }) => id === "B03");
+  assert.match(options[1].feedback, /52.*EBS.*30.*198.*82/);
+  assert.match(options[2].feedback, /155/);
+  for (const item of cases.filter(({ id }) => ["B05", "B06"].includes(id))) {
+    assert.match(item.secondaryEffects, /emiss[õã]/iu, item.id);
+    assert.match(item.tradeoff, item.id === "B05" ? /403/ : /versões/iu, item.id);
+  }
+});
+
+test("#327 · C05, C07, C09 e C11 mudam a prioridade mantendo a arquitetura do acervo", () => {
+  const archive = cases.filter(({ id }) => ["C05", "C07", "C09", "C11"].includes(id));
+  assert.equal(new Set(archive.map(({ requirement }) => requirement)).size, 4);
+  assert.equal(new Set(archive.flatMap(({ primaryPillars }) => primaryPillars)).size, 4);
+  for (const item of archive) assert.deepEqual(item.beforeArchitecture, archive[0].beforeArchitecture, item.id);
+});
+
+test("#327 · o piloto rejeita tabelas vazias ou com métricas incompletas", () => {
+  const item = cases.find(({ id }) => id === "C08");
+  const { columns, rows } = item.pilot;
+  for (const pilot of [
+    null, {}, { columns: ["Tempo"], rows: [["600 ms"]] }, { columns, rows: [] },
+    { columns, rows: [rows[0].slice(1)] }, { columns, rows: [rows[0].map(() => "")] },
+    { columns: columns.map(() => ""), rows },
+  ]) assert.throws(() => validate([{ ...item, pilot }]), /inválido/);
+});
+
+test("#327 · C08 e C12 aceitam toda opção que satisfaz os dois limites do piloto", () => {
+  const number = (measure) => Number.parseFloat(measure.replaceAll(".", "").replace(",", "."));
+  for (const [id, limit, costLimit] of [["C08", 600, 100], ["C12", 0.30, 80]]) {
+    const { options, accepted, pilot } = cases.find((item) => item.id === id);
+    // Em C12 a primeira linha é a situação atual, antes de aplicar A, B ou C.
+    const rows = id === "C12" ? pilot.rows.slice(1) : pilot.rows;
+    assert.equal(rows.length, options.length, id);
+    const passing = options.filter((_, i) => {
+      const [, measure, cost] = rows[i];
+      return number(measure) <= limit && number(cost) <= costLimit;
+    });
+    assert.deepEqual(passing.map((option) => option.id), accepted, id);
+  }
 });
 
 test("#327 · histórico ausente difere de tentativa ilegível, inclusive nas fontes locais com sync", async (t) => {
