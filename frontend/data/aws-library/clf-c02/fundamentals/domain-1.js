@@ -50,7 +50,7 @@ export const domain1Topics = [
     id: "elasticidade-e-resiliencia",
     title: "Escalabilidade, elasticidade e resiliência",
     english: "Scalability, elasticity and resiliency",
-    summary: "Separe ajuste de capacidade, continuidade do serviço e recuperação após falhas.",
+    summary: "Como o ajuste de capacidade, a alta disponibilidade e a recuperação após falhas ajudam na continuidade do serviço?",
     tasks: ["1.1", "1.2", "3.2", "3.3"],
     explanation: [
       "Escalabilidade é a capacidade de atender a uma carga maior com a adição de recursos. O scale up aumenta a capacidade de uma unidade, como trocar uma instância por outra com mais memória. O scale out acrescenta unidades que podem dividir o trabalho. Scale down e scale in fazem os movimentos inversos.",
