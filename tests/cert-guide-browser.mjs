@@ -162,6 +162,44 @@ test("G6: o link direto e a recarga revelam a seção do Guia sem acrescentar en
   assert.equal(await tab.locator(".cert-guide-stage[open]").count(), 1);
 });
 
+test("G7: Voltar da Biblioteca ou Jornada mantém o caminho pelos atalhos do Guia", async (t) => {
+  for (const destination of ["library", "journey"]) {
+    const { page, prefix } = await open(t, { width: 390, height: 844 });
+    // Exercita também o retorno em navegadores sem a Navigation API.
+    if (destination === "journey") await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+    await page.goto(prefix + new URLSearchParams({ simulados: guideRoute }));
+    const voucher = '[data-guide-answer="scheduling/voucher"]';
+    const result = '[data-guide-answer="policies/resultado-nao-aprovado"]';
+    const section = "#guia-policies-resultado-nao-aprovado";
+    if (destination === "journey") await page.locator(voucher).press("Enter");
+    await page.locator(result).press("Enter");
+    await page.locator(`${section} [data-guide-destination="${destination}"]`).click();
+    await page.locator(".cert-guide").waitFor({ state: "detached" });
+    const entries = await page.evaluate(() => history.length);
+    await page.goBack();
+    await page.locator(`${section} > details > summary:focus`).waitFor();
+    if (destination === "journey") {
+      await page.reload();
+      await page.locator(`${section} > details > summary:focus`).waitFor();
+    }
+    await page.goBack();
+    await page.locator(result + ":focus").waitFor();
+    assert.ok(await page.locator(result).evaluate((link) => {
+      const box = link.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight && link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }), "o atalho de origem está visível e descoberto no segundo Voltar");
+    if (destination === "journey") {
+      await page.goBack();
+      await page.locator(voucher + ":focus").waitFor();
+      await page.goForward();
+      await page.locator("#guia-scheduling-voucher > details > summary:focus").waitFor();
+    }
+    await page.goForward();
+    await page.locator(`${section} > details > summary:focus`).waitFor();
+    assert.equal(await page.evaluate(() => history.length), entries);
+  }
+});
+
 test("G2: destinos abrem as áreas do portal sem recarregar, e a âncora do voucher recebe foco visível", async (t) => {
   for (const [width, height, text] of [[1440, 900, 1], [390, 844, 1], [320, 700, 2]]) {
     const id = `${width}×${height} texto ${text * 100}%`;

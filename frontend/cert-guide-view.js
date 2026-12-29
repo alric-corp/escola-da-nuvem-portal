@@ -308,8 +308,10 @@ function revealGuideOrigin({ container, href }) {
 }
 
 // Uma entrada intermediária pode ter um destino no endereço e um atalho de retorno.
-// A posição na sequência do Guia distingue Voltar de Avançar, inclusive depois de recarregar.
-let guideStep = 0;
+// O portal substitui history.state ao sair para outras áreas. O índice do navegador
+// sobrevive à troca. Sem Navigation API, usamos a posição das entradas criadas pelo Guia.
+const guidePosition = (view) => view?.navigation?.currentEntry?.index ?? view?.history.state?.guideStep;
+let previousPosition;
 
 function followGuideLink(event, link) {
   const target = document.getElementById(link.hash.slice(1));
@@ -318,9 +320,10 @@ function followGuideLink(event, link) {
   // Dúvidas e etapas do topo não têm contêiner com id: a origem é procurada no guia inteiro.
   const container = link.parentElement?.closest(".cert-guide-section[id], .cert-guide-stage[id]");
   const { guideTarget, guideReturn, ...rest } = history.state ?? {};
+  rest.guideStep ??= history.length;
   history.replaceState({ ...rest, guideReturn: { container: container?.id ?? null, href: link.getAttribute("href") } }, "", location.href);
-  guideStep = (rest.guideStep ?? 0) + 1;
-  history.pushState({ ...rest, guideStep, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  history.pushState({ ...rest, guideStep: rest.guideStep + 1, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  previousPosition = guidePosition(window);
   revealGuideTarget(target);
   return true;
 }
@@ -369,10 +372,12 @@ export function mountCertGuide(root = globalThis.document) {
   doc.certGuideMounted = true;
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
-  guideStep = doc.defaultView?.history.state?.guideStep ?? 0;
+  previousPosition = guidePosition(doc.defaultView);
   doc.defaultView?.addEventListener("popstate", ({ state }) => {
-    const step = state?.guideStep ?? 0;
-    restoreGuidePosition(doc, step < guideStep ? state?.guideReturn : null);
-    guideStep = step;
+    const position = guidePosition(doc.defaultView);
+    // Se a saída apagou a posição, preserve o retorno ao atalho de origem.
+    const forward = previousPosition != null && position != null && position > previousPosition;
+    restoreGuidePosition(doc, forward ? null : state?.guideReturn);
+    previousPosition = position;
   });
 }
