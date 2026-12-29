@@ -199,6 +199,42 @@ for (const width of [320, 390]) for (const difficulty of [false, true]) {
   });
 }
 
+for (const difficulty of [false, true]) {
+  test(`#356: Voltar do Guia restaura o atalho visível a 320 px e 200% (${difficulty ? "erro" : "início"})`, async (t) => {
+    const page = await open(t, { width: 320, height: 640, zoom: 2, records: difficulty ? seed() : {} });
+    await queue(page, "ready").waitFor();
+    await page.waitForLoadState("networkidle");
+    const guide = page.getByRole("link", { name: /^Guia da certificação: prova/ });
+    if (difficulty) await pending(page).locator("summary").press("Enter");
+    await guide.press("Enter");
+    await page.getByRole("heading", { level: 1, name: "Guia da certificação" }).waitFor();
+    await page.goBack();
+    await guide.waitFor();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-guide", tag: "A", visible: true, focusVisible: true, inWindow: true });
+    assert.equal(await pending(page).evaluate((node) => node.open), difficulty);
+    await otherSessionWrites(page, seed({ activeExam: true }));
+    await queue(page, "exam").waitFor();
+    assert.equal(await guide.count(), 0);
+    assert.deepEqual(await focusReport(page),
+      { id: "study-journey-next-action", tag: "A", visible: true, focusVisible: true, inWindow: true });
+  });
+}
+
+test("#356: Voltar do Guia após o início de um exame não restaura o atalho nem as alternativas", async (t) => {
+  const page = await open(t);
+  await queue(page, "ready").waitFor();
+  await pending(page).locator("summary").press("Enter");
+  await page.getByRole("link", { name: /^Guia da certificação: prova/ }).press("Enter");
+  await page.getByRole("heading", { level: 1, name: "Guia da certificação" }).waitFor();
+  await otherSessionWrites(page, seed({ activeExam: true }));
+  await page.goBack();
+  await queue(page, "exam").waitFor();
+  assert.deepEqual(await page.locator(".study-journey a").allInnerTexts(), ["Retomar simulado"]);
+  assert.equal(await pending(page).count(), 0);
+});
+
 test("N5: com um simulado em modo exame, a Jornada mostra só a retomada", async (t) => {
   const page = await open(t, { records: seed({ activeExam: true }) });
   await queue(page, "exam").waitFor();

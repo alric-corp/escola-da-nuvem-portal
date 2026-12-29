@@ -855,7 +855,9 @@ function guideShortcut(certification, { attemptHistoryReady, attemptHistoryUnava
   if (examActive) return "";
   if (!attemptHistoryReady) return attemptHistoryUnavailable
     ? '<p class="study-journey-guide-link" data-study-guide-wait>O guia da certificação fica disponível quando o histórico de simulados for confirmado.</p>' : "";
-  return `<p class="study-journey-guide-link"><a class="text-link" href="${e(practiceHref(practiceGuidePath(certification.id)))}" data-practice-route="${e(practiceGuidePath(certification.id))}">Guia da certificação: prova, agendamento e o dia do exame</a></p>`;
+  const path = practiceGuidePath(certification.id);
+  return `<p class="study-journey-guide-link"><a id="study-journey-guide" class="text-link" href="${e(practiceHref(path))}"
+    data-study-journey-origin data-practice-route="${e(path)}">Guia da certificação: prova, agendamento e o dia do exame</a></p>`;
 }
 
 export function studyJourneyPage(model, { filters = model.filters, status = "", storageWarning = false, goalsRevision, syncing = false,

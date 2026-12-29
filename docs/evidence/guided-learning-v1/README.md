@@ -56,6 +56,12 @@ Quatro regressões em `tests/journey-next-action-browser.mjs` cobrem o primeiro 
 
 Na conferência por toque em tema claro, a borda superior do elemento focado ficou em −333 px antes e 282 px depois em 320 × 640. Em 390 × 844, passou de −210 px para 302 px. Essas posições são relativas à janela já rolada. O ajuste só vale para a ação principal da fila pronta, na mesma conta, com os mesmos filtros e sem exame ativo. Os demais destinos mantêm a validação da origem.
 
+## Volta do Guia pelo navegador
+
+Com o atalho do Guia abaixo da recomendação, a volta pelo histórico podia deixar o foco no título fora da tela. Em 320 × 640 com texto a 200%, os testes de primeiro acesso e de dificuldade reproduziram o problema em `88bbb352`. Agora o próprio atalho recebe o foco, mantendo abertas as alternativas que o estudante consultava.
+
+O retorno contextual depende da identificação da entrada pelo navegador (Navigation API), da mesma conta, dos mesmos filtros e da rota do atalho. Com um exame iniciado em outra aba, o atalho sai da Jornada. As três regressões em `tests/journey-next-action-browser.mjs` cobrem tanto o início do exame depois de voltar quanto o início com o Guia ainda aberto.
+
 ## Como reproduzir
 
 Use os builds locais da base e do candidato, com as dependências de teste do repositório, Chromium do Playwright e o ambiente Python dos testes de sincronização. Gere cada build com `npm run build` na respectiva árvore antes das verificações. Execute os comandos a seguir na raiz do candidato com `BASE_DIST` apontando para o diretório de saída da base.
