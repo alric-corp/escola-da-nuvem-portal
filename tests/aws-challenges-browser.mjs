@@ -1003,7 +1003,8 @@ test("a Biblioteca oculta recomendações se um exame inicia em outra aba", asyn
 
 // #309 (opção B da OWNER_DECISION de 21/12/2026): nas práticas guiadas dos Fundamentos, o exame ativo oculta pistas,
 // caso resolvido, verificação e retorno já mostrado, na abertura, pela navegação interna e quando começa em outra aba.
-const guidedTopics = ["integracao-e-eventos", "criptografia"];
+// Terceira fatia: classes do S3 (cenários em acordeão, só o primeiro aberto) e 7 Rs.
+const guidedTopics = ["integracao-e-eventos", "criptografia", "classes-do-s3", "estrategias-de-migracao"];
 const guidedExam = () => {
   const [exam] = practiceExamsFor("clf-c02", "easy");
   const model = freshPractice(exam.id);
@@ -1021,7 +1022,7 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
   const assertBlocked = async (topicId, how) => {
     const practice = decisionScenarios[topicId];
     const where = `${topicId} (${how})`;
-    await page.locator(`[data-decision="${practice.items.at(-1).id}"]`).waitFor();
+    await page.locator(`[data-decision="${practice.items.at(-1).id}"]`).waitFor({ state: "attached" });
     const guidedPractice = page.locator('section[aria-labelledby="aws-library-foundation-practice"]');
     assert.equal(await guidedPractice.locator("[data-challenge-hints]").count(), 1 + 3 * practice.items.length, where);
     const quick = page.locator(quickPractice);
@@ -1031,9 +1032,11 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
     assert.equal(await page.getByRole("button", { name: "Verificar resposta" }).count(), 0, where);
     assert.equal(await page.getByText("Ver um caso resolvido", { exact: true }).isVisible(), false, where);
     assert.doesNotMatch(await practiceText(page), /Pista 1 de 2|Ver um caso resolvido|A resposta é/, where);
-    // Situações e opções continuam à vista.
-    const options = practice.items.reduce((sum, item) => sum + item.options.length, 0);
-    assert.equal(await page.locator(".aws-decisions").getByRole("radio").count(), options, where);
+    // Situações e opções continuam à vista. No S3 elas ficam em acordeão, com o primeiro cenário aberto.
+    const inView = topicId === "classes-do-s3" ? practice.items.slice(0, 1) : practice.items;
+    const options = (items) => items.reduce((sum, item) => sum + item.options.length, 0);
+    assert.equal(await page.locator(".aws-decisions").getByRole("radio").count(), options(inView), where);
+    assert.equal(await page.locator(".aws-decisions input[type=radio]").count(), options(practice.items), where);
   };
   for (const topicId of guidedTopics) {
     await page.goto(prefix + `biblioteca=clf-c02/fundamentos/${topicId}`);
@@ -1047,8 +1050,8 @@ test("#309: com exame ativo, as práticas guiadas abrem sem pistas, caso resolvi
     await page.goBack();
     await page.locator(`a[data-aws-library-path="clf-c02/fundamentos/${topicId}"]`).first().waitFor();
   }
-  // As outras práticas não mudam com o exame: o botão continua.
-  await page.locator('a[data-aws-library-path="clf-c02/fundamentos/classes-do-s3"]').first().click();
+  // As práticas sem caso resolvido nem pistas não mudam com o exame: o botão continua.
+  await page.locator('a[data-aws-library-path="clf-c02/fundamentos/well-architected"]').first().click();
   await page.getByRole("button", { name: "Verificar resposta" }).first().waitFor();
 
   const withoutExam = await open(t, { me: learner });
@@ -1139,7 +1142,8 @@ for (const topicId of guidedTopics) {
       assert.equal(await example.evaluate((summary) => summary.parentElement.open), expanded);
       const checkAnswer = expanded && topicId === "criptografia";
       const scenarios = page.locator(".aws-decision");
-      const scenario = checkAnswer ? scenarios.first() : scenarios.last();
+      // No S3 os demais cenários ficam fechados; o primeiro é o que o teclado alcança sem abrir outro.
+      const scenario = checkAnswer || topicId === "classes-do-s3" ? scenarios.first() : scenarios.last();
       const radio = scenario.getByRole("radio").first();
       await tabTo(page, radio);
       await page.keyboard.press("Space");
