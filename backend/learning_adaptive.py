@@ -4,13 +4,13 @@ import hashlib
 import json
 
 from learning_attempts import (
-    CATALOG, DISPLAY_FIELDS, PROGRESS_FIELDS, _deadline, _option_map, _percent,
-    _set_progress, _validate_progress,
+    DOMAINS, DISPLAY_FIELDS, EXAM_MINUTES, PROGRESS_FIELDS, CatalogUnavailable, _deadline, _option_map,
+    _percent, _set_progress, _validate_progress, load_catalog,
 )
 from learning_validation import LearningError, MAX_TIME, integer, require, token
 
 
-REGISTRY = CATALOG.get("adaptive", {})
+UNAVAILABLE = "adaptive_grading_unavailable"
 MANIFEST_VERSION = 1
 GRADING_VERSION = 1
 POLICY_VERSION = "clf-adaptive-selection/1"
@@ -84,7 +84,7 @@ def _validate_create(data):
     mode, minutes = data["mode"], data["timeLimitMinutes"]
     _require(
         mode == "study" and minutes is None
-        or mode == "exam" and type(minutes) is int and minutes in (90, 135, 180)
+        or mode == "exam" and type(minutes) is int and minutes in EXAM_MINUTES
     )
     refs = data["questionRefs"]
     _require(isinstance(refs, list) and len(refs) == count)
@@ -156,11 +156,11 @@ def _valid_profile(profile):
     order, correct = profile.get("optionOrder"), profile.get("correct")
     primary = profile.get("primaryRefs")
     return (
-        token(profile.get("bankId"))
+        type(profile.get("available")) is bool and token(profile.get("bankId"))
         and ("bankLineage" not in profile or token(profile["bankLineage"]))
         and ("lineage" not in profile or token(profile["lineage"]))
         and integer(profile.get("gradingVersion"), GRADING_VERSION, GRADING_VERSION)
-        and profile.get("domain") in CATALOG["domains"]
+        and profile.get("domain") in DOMAINS
         and isinstance(primary, list) and all(_valid_reference(ref) for ref in primary)
         and isinstance(asset, dict) and asset.keys() == {"releaseId", "sha256"}
         and token(asset["releaseId"], RELEASE_PATTERN) and token(asset["sha256"], HASH_PATTERN)
@@ -169,31 +169,61 @@ def _valid_profile(profile):
 
 
 def _revisions():
-    revisions = REGISTRY.get("revisions") if isinstance(REGISTRY, dict) else None
-    return revisions if isinstance(revisions, dict) else {}
+    catalog = load_catalog(UNAVAILABLE)
+    if "adaptive" not in catalog:
+        # Traditional-only packages legitimately have no editorial revisions.
+        if not isinstance(catalog.get("exams"), dict) or not catalog["exams"]:
+            raise CatalogUnavailable(UNAVAILABLE)
+        return {}
+    registry = catalog["adaptive"]
+    if not isinstance(registry, dict) or not isinstance(registry.get("revisions"), dict):
+        raise CatalogUnavailable(UNAVAILABLE)
+    return registry["revisions"]
 
 
-def _catalog(catalog_revision):
-    """Resolve exact published revisions, including rows retired from new starts."""
-    revision = _revisions().get(catalog_revision, {})
-    revision = revision if isinstance(revision, dict) else {}
-    questions = revision.get("questions", [])
+def _profiles(revision, required=None):
+    if not (isinstance(revision, dict) and type(revision.get("available")) is bool
+            and isinstance(revision.get("questions"), list)):
+        raise CatalogUnavailable(UNAVAILABLE)
     profiles = {}
-    for profile in questions if isinstance(questions, list) else ():
-        if isinstance(profile, dict) and _valid_identity(profile):
-            key = _profile_key(profile)
-            # Ambiguous keys and malformed rows are unavailable.
-            profiles[key] = profile if key not in profiles and _valid_profile(profile) else None
-    return revision.get("available") is True, profiles
+    for profile in revision["questions"]:
+        if not isinstance(profile, dict) or not _valid_identity(profile):
+            if required is not None:
+                continue
+            raise CatalogUnavailable(UNAVAILABLE)
+        key = _profile_key(profile)
+        if required is not None and key not in required:
+            continue
+        if key in profiles or not _valid_profile(profile):
+            raise CatalogUnavailable(UNAVAILABLE)
+        profiles[key] = profile
+    return profiles
+
+
+def _catalog(catalog_revision, required=None):
+    """Resolve only the pinned revision, including rows retired from new starts."""
+    revisions = _revisions()
+    if catalog_revision not in revisions:
+        return False, {}
+    revision = revisions[catalog_revision]
+    profiles = _profiles(revision, required)
+    return revision["available"], profiles
 
 
 def has_published_questions():
     """An open start control is usable only with a published editorial revision."""
-    for key, revision in _revisions().items():
-        if not isinstance(revision, dict) or revision.get("available") is not True:
+    try:
+        revisions = _revisions()
+    except CatalogUnavailable:
+        return False
+    for key, revision in revisions.items():
+        if not token(key) or not isinstance(revision, dict) or revision.get("available") is not True:
             continue
-        _, profiles = _catalog(key)
-        if any(profile is not None and profile.get("available") is True for profile in profiles.values()):
+        try:
+            profiles = _profiles(revision)
+        except CatalogUnavailable:
+            continue
+        if any(profile["available"] for profile in profiles.values()):
             return True
     return False
 
@@ -253,7 +283,9 @@ def _create(data, now):
 
 
 def _grading_questions(attempt):
-    _, profiles = _catalog(attempt["selection"]["catalogRevision"])
+    # Retained attempts depend only on the exact keys pinned by their manifest.
+    required = {_profile_key(slot) for slot in attempt["questionRefs"]}
+    _, profiles = _catalog(attempt["selection"]["catalogRevision"], required)
     questions = {}
     for slot in attempt["questionRefs"]:
         profile = profiles.get(_profile_key(slot))
@@ -262,10 +294,10 @@ def _grading_questions(attempt):
             or profile["editorialAsset"] != slot["editorialAsset"]
             or set(profile["optionOrder"]) != set(slot["optionOrder"])
         ):
-            raise LearningError(503, "adaptive_grading_unavailable")
+            raise CatalogUnavailable(UNAVAILABLE)
         questions[str(slot["slot"])] = _grading_question(profile)
     if _grading_fingerprint(questions.values()) != attempt.get("_gradingFingerprint"):
-        raise LearningError(503, "adaptive_grading_unavailable")
+        raise CatalogUnavailable(UNAVAILABLE)
     return questions
 
 
@@ -282,7 +314,7 @@ def _patch(current, data, questions):
 
 
 def _result(attempt, questions):
-    domains = {key: {"id": key, "total": 0, "correct": 0} for key in CATALOG["domains"]}
+    domains = {key: {"id": key, "total": 0, "correct": 0} for key in DOMAINS}
     counts = dict(correct=0, incorrect=0, partial=0, omitted=0)
     outcomes = []
     for item in attempt["questionRefs"]:

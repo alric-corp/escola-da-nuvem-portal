@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { createLearningIndex } from "../frontend/aws-learning.js";
 import { practiceCertificationForExam, practiceExams } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, ownedPracticePrefix, practiceKey, practiceResult, startPractice } from "../frontend/practice.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
@@ -60,6 +61,7 @@ function boundaryModel(groups) {
   return model;
 }
 
+const reportTitles = certification.domains.map(({ title }) => title);
 const domainStates = (root) => root.locator("[data-domain-state]").evaluateAll((nodes) => nodes.map((node) => node.dataset.domainState));
 
 async function open(model, { width = 1440, height = 900, text = 1, colorScheme = "light" } = {}) {
@@ -100,7 +102,7 @@ async function evidence(page, name) {
 // Palavras partidas na seção (a quebra depois de hífen é permitida) e rolagem horizontal da página.
 async function checkLayout(page, label) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: rolagem horizontal`);
-  const split = await page.locator(".practice-domain-report").evaluateAll((roots) => roots.flatMap((section) => {
+  const split = await page.locator(".practice-result-header, .practice-domain-report").evaluateAll((roots) => roots.flatMap((section) => {
     const words = [], walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.parentElement.checkVisibility()) continue;
@@ -122,27 +124,57 @@ async function checkLayout(page, label) {
 const views = [
   { width: 320, height: 640 }, { width: 390, height: 844 }, { width: 1440, height: 900 },
   { width: 320, height: 640, text: 2 }, { width: 390, height: 844, text: 2 }, { width: 1440, height: 900, text: 2 },
+  { width: 768, height: 1024 }, { width: 768, height: 1024, text: 2 },
   { width: 390, height: 844, colorScheme: "dark" }, { width: 1440, height: 900, colorScheme: "dark", text: 2 },
 ];
 const viewLabel = ({ width, text = 1, colorScheme = "light" }) => `${width}px ${text * 100}% ${colorScheme}`;
 
+// O percentual principal inclui as incompletas. Erros no resumo são apenas as respostas completas incorretas (#358).
+async function checkSummary(page, { correct, total, answered, unanswered, percent }, label) {
+  const summary = page.locator(".practice-result"), overview = summary.locator(".practice-result-overview");
+  const errors = answered - correct;
+  assert.ok(await overview.isVisible(), label);
+  const text = await overview.innerText();
+  for (const [count, word] of [[answered, "respondida"], [errors, "erro"], [unanswered, "incompleta"]])
+    assert.match(text, new RegExp(`\\b${count}\\s+${word}s?\\b`, "i"), label);
+  assert.deepEqual(await summary.locator(".practice-result-counts dd").allTextContents(),
+    [total, answered, correct, errors, unanswered].map(String), label);
+  const bar = summary.getByRole("progressbar", { name: /acertos/i });
+  assert.equal(await bar.count(), 1, label);
+  assert.deepEqual(await bar.evaluate(({ value, max }) => [value, max]), [correct, total], label);
+  assert.equal(await bar.getAttribute("aria-valuetext"), `${correct} de ${total}`, label);
+  const rates = summary.locator(".practice-result-rates dd");
+  assert.deepEqual(await rates.allTextContents(), [`${percent}%`, answered
+    ? `${Math.round(correct / answered * 100)}%` : "Sem respostas completas para calcular."], label);
+  if (answered) {
+    assert.match(await summary.locator(".practice-result-rates dt").nth(1).innerText(), new RegExp(`\\b${correct} de ${answered}\\b`), label);
+    const [primary, secondary] = await rates.evaluateAll((nodes) => nodes.map((node) => parseFloat(getComputedStyle(node).fontSize)));
+    assert.ok(primary > secondary, `${label}: o percentual sobre o total deve ter destaque`);
+  }
+}
+
 test("tentativa completa mostra peso oficial, distribuição, acertos, erros, aproveitamento e classificação por domínio", async () => {
   const model = completedModel(idsOf(null));
-  const result = practiceResult(model.history[0]);
+  const attempt = model.history[0];
+  const partial = exam.questions.find(({ id, correct }) => !attempt.answers[id] && correct.length > 1);
+  attempt.answers[partial.id] = partial.correct.slice(0, 1);
+  const result = practiceResult(attempt);
+  assert.deepEqual([result.total, result.correct, result.answered, result.unanswered], [65, 44, 55, 10]);
   for (const view of views) {
     const c = await open(model, view), { page } = c, label = viewLabel(view);
     try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), view.colorScheme ?? "light", label);
+      await checkSummary(page, result, label);
       const items = page.locator(".practice-breakdown li");
       assert.equal(await items.count(), 4, label);
-      assert.deepEqual(await items.evaluateAll((nodes) => nodes.map((node) => node.querySelector("h3").textContent)), certification.domains.map(({ title }) => title));
+      assert.deepEqual(await items.evaluateAll((nodes) => nodes.map((node) => node.querySelector("h3").textContent)), reportTitles);
       const text = await page.locator(".practice-domain-report").innerText();
       for (const domain of certification.domains) {
         const row = result.domains.find(({ id }) => id === domain.id), item = items.nth(certification.domains.indexOf(domain));
         const itemText = await item.innerText();
         assert.match(itemText, new RegExp(`Peso oficial no exame\\s+${domain.weight}%`), label);
         assert.match(itemText, new RegExp(`Questões nesta tentativa\\s+${row.total} \\(\\d+% da tentativa\\)`), label);
-        assert.match(itemText, new RegExp(`Acertos\\s+${row.correct}`), label);
+        assert.match(itemText, new RegExp(`Acertos\\s+${row.correct} de ${row.total}\\b`), label);
         assert.match(itemText, new RegExp(`Aproveitamento no domínio\\s+${row.percent}%`), label);
         assert.equal(await item.locator("progress").getAttribute("value"), String(row.correct), label);
       }
@@ -153,6 +185,12 @@ test("tentativa completa mostra peso oficial, distribuição, acertos, erros, ap
       assert.deepEqual(await domainStates(page), ["needs_improvement", "meets", "needs_improvement", "meets"], label);
       await checkLayout(page, label);
       await evidence(page, `desempenho-dominio-${label.replaceAll(" ", "-")}`);
+      if (view.width === 320 && view.text === 2) {
+        await page.locator(".practice-review [data-learning-recovery-action]").first().waitFor({ state: "attached" });
+        await page.locator(".practice-page details").evaluateAll((nodes) => nodes.forEach((item) => { item.open = true; }));
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          "o texto dos apoios e links de recuperação cabe mesmo com a revisão expandida");
+      }
       assert.deepEqual(c.errors, [], label);
       assert.deepEqual(c.external, [], label);
     } finally { await c.close(); }
@@ -166,6 +204,11 @@ test("6/8, 5/8, 5/7 e zero têm estados distintos na revisão e após recarregar
     assert.equal(await page.locator("html").evaluate((html) => getComputedStyle(html).fontSize), "32px");
     assert.deepEqual(await domainStates(page), expected);
     assert.match(await page.locator(".practice-domain-report-overall").innerText(), /70%.*16 acertos/);
+    const highlights = page.locator(".practice-domain-highlights");
+    assert.deepEqual(await highlights.locator("strong").allInnerTexts(), ["Pontos fortes", "Para reforçar"]);
+    assert.deepEqual(await highlights.locator("a").allInnerTexts(), reportTitles.slice(0, 2));
+    await highlights.getByRole("link", { name: reportTitles[1] }).press("Enter");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "practice-domain-2");
     await checkLayout(page, "fronteira dos quatro estados");
     await evidence(page, "classificacao-fronteiras-320px-texto-200");
     await page.reload();
@@ -173,6 +216,64 @@ test("6/8, 5/8, 5/7 e zero têm estados distintos na revisão e após recarregar
     assert.deepEqual(await domainStates(page), expected);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
+});
+
+async function checkDivergence(page) {
+  assert.match(await page.locator("[data-learning-recovery-notice]").innerText(), /respostas disponíveis não coincidem com o resultado/i);
+  assert.equal(await page.locator("[data-learning-plan], [data-learning-domain], [data-learning-question], .learning-plan, .flashcard-learning-link").count(), 0);
+}
+
+test("apoios de 24 questões com gravação pausada, API indisponível, offline e reconexão", async (t) => {
+  const fixture = await learningFixture(t);
+  const route = "/?" + new URLSearchParams({ simulados: practiceExamPath(exam) });
+  const attempt = completedModel(["1", "2", "3"].flatMap((domain) => idsOf(domain, 8))).history[0];
+  const { total, correct, answered, unanswered } = practiceResult(attempt);
+  assert.deepEqual([total, correct, answered, unanswered], [24, 16, 20, 4]);
+  await fixture.control({ writesEnabled: false });
+
+  for (const unavailable of [false, true]) {
+    const subject = unavailable ? "study-unavailable" : "study-paused";
+    const key = ownedPracticePrefix(subject, exam.id) + attempt.id;
+    const context = await fixture.context(subject, { [key]: attempt }, { hasTouch: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const api = (url) => url.pathname === "/learning/clf-c02/progress";
+    if (unavailable) await page.route(api, (request) => request.fulfill({ status: 503, json: { error: "history_unavailable" } }));
+    await page.goto(fixture.origin + route);
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).tap();
+    await page.getByRole("button", { name: "Todas (24)", exact: true }).press("Enter");
+    const checkStudy = async (historyReady) => {
+      await page.locator(".practice-plan-lead a").waitFor();
+      // O plano pode chegar antes da lista de tentativas, inclusive com as gravações pausadas.
+      if (historyReady) await page.locator("[data-learning-recovery-panel]").first().waitFor({ state: "attached" });
+      assert.equal(await page.locator(".practice-review > details").count(), 24);
+      assert.equal(await page.locator(".practice-review .learning-question").count(), historyReady ? 24 : 20);
+      assert.equal(await page.locator("[data-learning-recovery-panel]").count(), historyReady ? 4 : 0);
+      assert.equal(await page.locator(".practice-domain-report-study").count(), 3);
+      assert.equal(await page.locator(".practice-page a.flashcard-learning-link").count(), historyReady ? 28 : 24);
+    };
+    await checkStudy(!unavailable);
+    assert.equal((await fixture.api(subject, { kind: "attempt", id: attempt.id })).status, 404);
+    assert.deepEqual(await domainStates(page), Array(4).fill("measured"));
+    assert.match(await page.locator(".practice-domain-report").innerText(), /classificação aguarda a confirmação/i);
+    if (!unavailable) continue;
+
+    await context.setOffline(true);
+    await page.unroute(api);
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await page.getByRole("button", { name: /Erros e incompletas/ }).tap();
+    await page.getByRole("button", { name: "Todas (24)", exact: true }).press("Enter");
+    await checkStudy(false);
+    assert.deepEqual(await domainStates(page), Array(4).fill("measured"));
+
+    await fixture.control({ writesEnabled: true });
+    await context.setOffline(false);
+    await page.locator('[data-action="refresh-learning-sync"]').click();
+    await page.locator('[data-domain-state="meets"]').first().waitFor();
+    await checkStudy(true);
+    assert.deepEqual(await domainStates(page), ["meets", "meets", "needs_improvement", "not_evaluated"]);
+    const record = (await fixture.api(subject, { kind: "attempt", id: attempt.id })).body.record;
+    assert.deepEqual(record.data.result.wrongIds, practiceResult(attempt).wrongIds);
+  }
 });
 
 test("o resultado sincronizado classifica só depois da confirmação e um vínculo inconsistente preserva os totais", async (t) => {
@@ -192,10 +293,15 @@ test("o resultado sincronizado classifica só depois da confirmação e um vínc
   assert.equal((await read()).status, 404);
   assert.deepEqual(await domainStates(pending), Array(4).fill("measured"));
   assert.match(await pending.innerText(), /classificação aguarda a confirmação/i);
+  await page.locator(".practice-plan-lead a").waitFor();
+  await page.locator("[data-learning-recovery-panel]").first().waitFor({ state: "attached" });
+  assert.equal(await pending.locator(".practice-domain-report-study").count(), 2);
+  assert.equal(await page.locator("[data-learning-recovery-panel]").count(), 5);
 
   await fixture.control({ writesEnabled: true });
-  await fixture.api(subject, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(),
-    action: "import", data: importPracticeData(attempt) });
+  const saved = await fixture.api(subject, null, { kind: "attempt", id: attempt.id, operationId: randomUUID(),
+    action: "import", expectedVersion: 0, data: importPracticeData(attempt) });
+  assert.equal(saved.status, 200);
   const stored = await waitFor(async () => (await read()).body.record);
   await page.reload();
   await page.locator("#learning-sync-status").getByRole("status").filter({ hasText: /^Sincronizado$/ }).waitFor();
@@ -217,7 +323,9 @@ test("o resultado sincronizado classifica só depois da confirmação e um vínc
   const inconsistent = await openResult(moved);
   assert.deepEqual(await domainStates(inconsistent), Array(4).fill("measured"));
   assert.match(await inconsistent.innerText(), /Classificação indisponível.*associação das questões/);
+  assert.equal(await inconsistent.locator("[data-learning-domain], .practice-domain-report-study").count(), 0);
   assert.match(await inconsistent.locator(".practice-domain-report-overall").innerText(), /69%.*11 acertos/);
+  await checkDivergence(moved);
   assert.equal((await read("different-practice-domain-fixture")).status, 404);
   assert.deepEqual((await read()).body.record.data.result, stored.data.result);
 });
@@ -314,12 +422,30 @@ test("resultado confirmado pelo servidor com respostas locais divergentes nunca 
     const text = await page.locator(".practice-domain-report").innerText();
     assert.doesNotMatch(text, /[-−]\s?\d/);
     assert.match(text, new RegExp(`Aproveitamento geral: 100%`));
+    await checkSummary(page, attempt.remoteResult, "resultado remoto com respostas locais divergentes");
+    await checkDivergence(page);
     for (let index = 0; index < 4; index++) {
       const itemText = await items.nth(index).innerText();
       assert.match(itemText, /Erros e sem resposta completa\s+0\b/);
       assert.doesNotMatch(itemText, /^Sem resposta completa$/m);
       assert.match(itemText, /Aproveitamento no domínio\s+100%/);
     }
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
+test("erros diferentes no mesmo domínio preservam os totais do servidor sem recomendar o tema da cópia local", async () => {
+  const model = boundaryModel([["1", 8, 7]]), attempt = model.history[0];
+  const local = practiceResult(attempt), [first] = attempt.questionIds;
+  assert.ok(!local.wrongIds.includes(first));
+  attempt.remoteResult = { ...local, wrongIds: [first] };
+  const c = await open(model), { page } = c;
+  try {
+    await checkSummary(page, attempt.remoteResult, "mesmas contagens e outro erro");
+    await checkDivergence(page);
+    assert.equal(await page.locator(".practice-review > details").getAttribute("data-practice-item"), String(first));
+    await page.getByRole("button", { name: "Todas (8)" }).click();
+    await checkDivergence(page);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -340,7 +466,7 @@ test("erros e sem resposta completa batem com as respostas locais, e rótulos, d
       assert.deepEqual(await item.locator("dl.practice-domain-report-facts > div").evaluateAll((nodes) => nodes.map((node) =>
         [node.querySelectorAll(":scope > dt").length, node.querySelectorAll(":scope > dd").length])), expectedLabels.map(() => [1, 1]));
       assert.deepEqual(await item.locator("dl dt").allInnerTexts(), expectedLabels);
-      assert.equal(await item.locator("progress").getAttribute("aria-label"), `Acertos em ${domain.title}`);
+      assert.equal(await item.locator("progress").getAttribute("aria-label"), `Acertos em ${reportTitles[index]}`);
       assert.equal(await item.locator("progress").getAttribute("max"), String(row.total));
       assert.equal(await item.evaluate((node) => getComputedStyle(node).overflowWrap), "anywhere");
     }
@@ -473,6 +599,74 @@ async function finishFromInterface(page) {
   return page.locator(".practice-domain-report");
 }
 
+test("#358: o exame em outra aba só desloca o foco da revisão removida e permite voltar pelo teclado", async () => {
+  const student = "review-focus@example.test", reviewed = practiceExams.find(({ id }) => id === "clf-c02-02-v1");
+  const model = freshPractice(reviewed.id);
+  assert.ok(startPractice(model, { mode: "study", shuffle: false, questionIds: [5] }));
+  model.current.answers[5] = ["D"];
+  assert.ok(finishPractice(model));
+  const c = await openAccount(student, [[practiceKey(student, reviewed.id), model]], { width: 390, height: 844 });
+  const { page } = c;
+  try {
+    await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceExamPath(reviewed) }));
+    await page.locator(".practice-history").getByRole("button", { name: "Ver resultado" }).click();
+    const peer = await page.context().newPage();
+    await peer.goto(origin + "/config.json");
+    const examKey = practiceKey(student, exam.id);
+    const other = freshPractice(exam.id);
+    const update = () => peer.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [examKey, other]);
+    const summary = page.locator("#practice-review-item-5");
+    const support = page.locator("#practice-recovery-action-5");
+    const outside = page.getByRole("button", { name: "Voltar ao simulado" });
+    const notice = page.locator("[data-learning-recovery-notice]");
+    const checkFocus = async (target) => {
+      assert.ok(await target.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return document.activeElement === node && rect.top >= 0 && rect.bottom <= innerHeight &&
+          node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+      }), `Foco visível em ${target}`);
+    };
+    const counts = page.locator(".practice-result-details > summary");
+    for (const from of [summary, support, outside, counts]) {
+      const removed = from === summary || from === support;
+      if (removed) await summary.press("Enter");
+      if (from === counts) await counts.press("Enter");
+      await from.focus();
+      await from.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const top = (await from.boundingBox()).y;
+      assert.ok(startPractice(other, { mode: "exam" }));
+      await update();
+      await notice.filter({ hasText: /término do exame/ }).waitFor();
+      assert.equal(await page.locator(".practice-review, .practice-option-feedback, [data-learning-plan], [data-learning-domain]").count(), 0);
+      await checkFocus(removed ? notice : from);
+      if (!removed) assert.ok(Math.abs((await from.boundingBox()).y - top) < 2);
+      if (from === counts) assert.equal(await page.locator(".practice-result-details[open]").count(), 1);
+      assert.ok(finishPractice(other));
+      await update();
+      await summary.waitFor();
+      await checkFocus(removed ? summary : from);
+      if (!removed) assert.ok(Math.abs((await from.boundingBox()).y - top) < 2);
+      assert.equal(await page.locator(".practice-review details[open]").count(), 0);
+    }
+    // Ao sair do aviso com Tab, o estudante deixa de pedir retorno à questão.
+    await summary.press("Enter");
+    await support.waitFor();
+    assert.ok(startPractice(other, { mode: "exam" }));
+    await update();
+    await notice.waitFor();
+    await page.keyboard.press("Tab");
+    const appearance = page.locator("#appearance");
+    await checkFocus(appearance);
+    const position = (await appearance.boundingBox()).y;
+    assert.ok(finishPractice(other));
+    await update();
+    await summary.waitFor();
+    await checkFocus(appearance);
+    assert.ok(Math.abs((await appearance.boundingBox()).y - position) < 2);
+    assert.deepEqual(c.errors, []);
+  } finally { await c.close(); }
+});
+
 test("isolamento local A → B → A: no mesmo navegador, a tentativa de uma conta não entra no relatório da outra", async () => {
   const first = "aluno-a@example.test", second = "aluno-b@example.test";
   const c = await openAccount(first, [[practiceKey(first, exam.id), boundaryModel([["1", 8, 6], ["2", 8, 5]])]]), { page } = c;
@@ -534,17 +728,37 @@ test("isolamento sincronizado A → B → A: a API e o relatório de cada conta 
   assert.equal(back.text, initial.text);
 });
 
-test("simulados aprovado e reprovado têm o relatório completo, sem alegação de aprovação ou probabilidade", async () => {
+test("simulados completos com 100%, zero, alto e baixo desempenho preservam o resultado e orientam a revisão", async () => {
   const cases = [
+    ["perfeito", { 1: 1, 2: 1, 3: 1, 4: 1 }, Array(4).fill("meets")],
+    ["zero", { 1: 0, 2: 0, 3: 0, 4: 0 }, Array(4).fill("needs_improvement")],
     ["alto", { 1: 0.9, 2: 0.9, 3: 0.85, 4: 0.9 }, ["meets", "meets", "meets", "meets"]],
     ["baixo", { 1: 0.3, 2: 0.2, 3: 0.4, 4: 0.1 }, ["needs_improvement", "needs_improvement", "needs_improvement", "needs_improvement"]],
   ];
+  const learning = createLearningIndex(JSON.parse(await readFile(path.join(root, "data/aws-learning/learning-index.json"), "utf8")));
   for (const [label, share, expected] of cases) {
     const model = scoredModel(share), result = practiceResult(model.history[0]), email = `aluno-${label}@example.test`;
     const c = await openAccount(email, [[practiceKey(email, exam.id), model]]), { page } = c;
     try {
       const report = await openHistoryResult(page);
       await page.getByRole("heading", { name: "Resultado do simulado completo", exact: true }).waitFor();
+      assert.equal(result.total, 65);
+      assert.equal(result.answered, 65);
+      await checkSummary(page, result, label);
+      const plan = page.getByRole("region", { name: "Seu plano de revisão" });
+      await plan.waitFor();
+      if (result.correct === result.total) {
+        assert.match(await plan.innerText(), /acertou todas/i);
+        assert.equal(await page.locator(".practice-domain-report-study, .learning-plan a").count(), 0);
+      } else {
+        assert.doesNotMatch(await plan.innerText(), /acertou todas/i);
+        const [lead] = learning.reviewPlan(model.history[0]).items;
+        const link = plan.locator(".learning-list a:visible");
+        assert.equal(await link.count(), 1, label);
+        assert.ok((await plan.innerText()).includes(lead.title), label);
+        assert.equal(new URL(await link.getAttribute("href"), page.url()).searchParams.get("biblioteca"), lead.path, label);
+        assert.match(await plan.innerText(), new RegExp(`\\b${lead.count} erros? relacionados?\\b`), label);
+      }
       const text = await report.innerText();
       assert.equal(await report.locator(".practice-domain-report-item").count(), 4, label);
       assert.deepEqual(await domainStates(report), expected, label);
@@ -572,15 +786,15 @@ function drawScript(ids, first) {
   }
   return values;
 }
-test("treino rápido pela interface: dez questões de um domínio são classificadas; misturadas, só domínio com 8 ou mais é classificado", async () => {
+test("treino rápido pela interface com 10 e 20 questões só classifica domínios com pelo menos 8 questões", async () => {
   const email = "aluno-treino@example.test", c = await openAccount(email), { page } = c;
   const domainOf = new Map(exam.questions.map(({ id, domain }) => [id, domain]));
-  const quick = async (domain, first = null) => {
+  const quick = async (domain, first = null, limit = 10) => {
     await page.goto(origin + prefix + "?" + new URLSearchParams({ simulados: practiceModePath(certification.id, "quick") }));
     await page.getByRole("heading", { name: "Treino rápido", exact: true }).waitFor();
     await page.locator("#practice-shortcut-difficulty").selectOption(exam.difficultyId);
     await page.locator("#practice-shortcut-domain").selectOption(domain);
-    await page.locator("#practice-shortcut-limit").selectOption("10");
+    await page.locator("#practice-shortcut-limit").selectOption(String(limit));
     await page.getByText("Escolher banco", { exact: true }).click();
     await page.locator("#practice-shortcut-bank").selectOption(exam.id);
     // Sem `first`, o sorteio é o do produto. Com `first`, Math.random segue o roteiro até o fim do embaralhamento.
@@ -589,11 +803,18 @@ test("treino rápido pela interface: dez questões de um domínio são classific
       Math.random = () => values.length ? values.shift() : random();
     }, drawScript(idsOf(), first));
     await page.getByRole("button", { name: "Iniciar treino" }).click();
-    await page.getByRole("heading", { name: "Questão 1 de 10", exact: true }).waitFor();
+    await page.getByRole("heading", { name: `Questão 1 de ${limit}`, exact: true }).waitFor();
     const report = await finishFromInterface(page);
     assert.doesNotMatch(await report.innerText(), noApprovalClaim);
     // A referência é a tentativa gravada pela interface: as questões sorteadas, contadas pelo domínio no banco.
-    const drawn = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).history[0].questionIds, practiceKey(email, exam.id));
+    const attempt = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).history[0], practiceKey(email, exam.id));
+    const drawn = attempt.questionIds, result = practiceResult(attempt);
+    assert.equal(result.answered, 0);
+    await checkSummary(page, result, `treino de ${limit} em branco`);
+    const plan = page.getByRole("region", { name: "Seu plano de revisão" });
+    await plan.waitFor();
+    assert.doesNotMatch(await plan.innerText(), /acertou todas/i);
+    assert.equal(await page.locator(".practice-domain-report-study, .learning-plan a[href*='biblioteca']").count(), 0);
     return { drawn, fromAttempt: certification.domains.map(({ id }) => drawn.filter((question) => domainOf.get(question) === id).length),
       states: await domainStates(report), counts: await domainCounts(report) };
   };
@@ -615,6 +836,14 @@ test("treino rápido pela interface: dez questões de um domínio são classific
     assert.deepEqual(mixed.fromAttempt, [2, 0, 8, 0]);
     assert.deepEqual(mixed.counts, [2, 0, 8, 0]);
     assert.deepEqual(mixed.states, ["insufficient_evidence", "not_evaluated", "needs_improvement", "not_evaluated"]);
+    const balanced = certification.domains.flatMap(({ id }) => idsOf(id, 5));
+    const twenty = await quick("all", balanced, 20);
+    assert.deepEqual(twenty.drawn, balanced);
+    assert.deepEqual(twenty.counts, [5, 5, 5, 5]);
+    assert.deepEqual(twenty.states, Array(4).fill("insufficient_evidence"));
+    assert.equal(await page.locator(".practice-domain-highlights a").count(), 0);
+    await page.locator(".learning-plan").getByRole("link", { name: "Revisar questão 1", exact: true }).press("Enter");
+    assert.equal(await page.locator(".practice-review > details[open] > summary:focus").getAttribute("id"), `practice-review-item-${balanced[0]}`);
     assert.deepEqual(c.errors, []);
   } finally { await c.close(); }
 });
@@ -1027,12 +1256,19 @@ test("#241 R08-2 descarta a origem se a tentativa sumiu ou um exame começou em 
       await r08Report(page, attempt);
       assert.equal(await r08Back(page).count(), 1);
 
-      if (activeExam) assert.ok(startPractice(model, { mode: "exam" }));
-      else model.history = [remaining];
+      if (activeExam) {
+        await page.locator(".practice-review > details > summary").first().click();
+        assert.ok(await page.locator(".practice-review .practice-option-feedback").first().isVisible());
+        assert.ok(startPractice(model, { mode: "exam" }));
+      } else model.history = [remaining];
       const otherTab = await page.context().newPage();
       await otherTab.goto(origin + "/config.json");
       await otherTab.evaluate(([storageKey, value]) => localStorage.setItem(storageKey, JSON.stringify(value)), [key, model]);
       await otherTab.close();
+      if (activeExam) {
+        await page.locator("[data-learning-recovery-notice]").filter({ hasText: /término do exame/ }).waitFor();
+        assert.equal(await page.locator(".practice-option-feedback, .practice-review, .learning-plan, [data-learning-domain]").count(), 0);
+      }
 
       await page.goBack();
       await r08Unrestored(page, link);

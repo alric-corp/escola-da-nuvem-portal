@@ -1,9 +1,9 @@
-/* #168 · Guia da certificação CLF-C02. Tokens do Hybrid (styles.css). Mobile primeiro: uma coluna, cartões
+/* #168 · Guia da certificação CLF-C02. Tokens do Hybrid (styles.css). Mobile primeiro: uma coluna, etapas
    recolhíveis e indicadores em duas colunas; a partir de 48rem, indicadores em três e comparações em tabela. */
 .cert-guide { display: grid; gap: var(--space-5); min-inline-size: 0; max-inline-size: 60rem; overflow-wrap: break-word; }
 .cert-guide p { margin: 0; }
 /* Trilhas de uma coluna limitadas à largura disponível: uma trilha "auto" cresceria até o conteúdo mínimo e passaria da tela. */
-.cert-guide, .cert-guide-modules, .cert-guide-module-body, .cert-guide-section, .cert-guide-section-body { grid-template-columns: minmax(0, 1fr); }
+.cert-guide, .cert-guide-stages, .cert-guide-stage-body, .cert-guide-section, .cert-guide-section-body, .cert-guide-list, .cert-guide-steps { grid-template-columns: minmax(0, 1fr); }
 .cert-guide-icon { display: inline-flex; flex: none; color: var(--color-action); }
 .cert-guide-icon svg { display: block; }
 
@@ -24,22 +24,32 @@
 .cert-guide-trail a::before { content: counter(step); display: inline-grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: var(--color-action); color: var(--color-on-action); font-size: var(--type-compact); }
 .cert-guide-trail a:hover { background: var(--color-surface-hover); }
 
-.cert-guide-modules { display: grid; gap: var(--space-3); }
-.cert-guide-module { border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
-.cert-guide-module > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; min-block-size: 44px; padding: var(--space-4); cursor: pointer; list-style: none; }
-.cert-guide-module > summary::-webkit-details-marker { display: none; }
-.cert-guide-module > summary::after { content: ""; grid-column: 2; justify-self: end; margin-block-start: calc(-1 * var(--space-5)); inline-size: .6rem; block-size: .6rem; border: solid var(--color-text-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--motion-fast) var(--ease-standard); }
-.cert-guide-module[open] > summary::after { transform: rotate(-135deg); }
-.cert-guide-module-icon { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--info-bg); }
-.cert-guide-module-text { display: grid; gap: var(--space-1); min-inline-size: 0; padding-inline-end: var(--space-5); color: var(--color-text-muted); }
-.cert-guide-module h3 { margin: 0; color: var(--color-text); font-size: var(--type-h3); }
-.cert-guide-module-body { display: grid; gap: var(--space-5); padding: 0 var(--space-4) var(--space-4); }
+.cert-guide-answers { display: grid; gap: var(--space-2); }
+.cert-guide-answers h3 { margin: 0; font-size: var(--type-body); }
+.cert-guide-answers ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cert-guide-answers a { display: flex; align-items: center; box-sizing: border-box; block-size: 100%; min-block-size: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--type-body-small); font-weight: 600; line-height: var(--leading-tight); text-decoration: none; }
+.cert-guide-answers a:hover { background: var(--color-surface-hover); }
+
+.cert-guide-stages { display: grid; gap: var(--space-3); }
+.cert-guide-stage { border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
+.cert-guide-stage > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; min-block-size: 44px; padding: var(--space-4); cursor: pointer; list-style: none; }
+.cert-guide-stage > summary::-webkit-details-marker { display: none; }
+.cert-guide-stage > summary::after { content: ""; align-self: center; margin-inline-end: var(--space-1); inline-size: .6rem; block-size: .6rem; border: solid var(--color-text-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--motion-fast) var(--ease-standard); }
+.cert-guide-stage[open] > summary::after { transform: rotate(-135deg); }
+.cert-guide-stage-number { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: var(--info-bg); color: var(--color-info); font-size: var(--type-h3); font-weight: 700; }
+.cert-guide-stage-text { display: grid; gap: var(--space-1); min-inline-size: 0; color: var(--color-text-muted); font-size: var(--type-body-small); font-weight: 400; }
+.cert-guide-stage-when { font-size: var(--type-compact); font-weight: 650; }
+.cert-guide-stage h3 { margin: 0; color: var(--color-text); font-size: var(--type-h3); }
+.cert-guide-stage-body { display: grid; gap: var(--space-5); padding: 0 var(--space-4) var(--space-4); }
 .cert-guide-reviewed { color: var(--color-text-muted); font-size: var(--type-compact); }
 
 .cert-guide-section { display: grid; gap: var(--space-3); min-inline-size: 0; padding-block-start: var(--space-4); border-block-start: 1px solid var(--color-line-soft, var(--color-line)); }
 .cert-guide-section h4 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--type-body); }
-.cert-guide-section details > summary { min-block-size: 44px; display: flex; align-items: center; cursor: pointer; }
-.cert-guide-section details > summary h4 { display: inline-flex; }
+.cert-guide-section details > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 44px; cursor: pointer; list-style: none; }
+.cert-guide-section details > summary::-webkit-details-marker { display: none; }
+.cert-guide-section details > summary::after { content: ""; flex: none; inline-size: .55rem; block-size: .55rem; margin-inline-end: var(--space-1); border: solid var(--color-text-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--motion-fast) var(--ease-standard); }
+.cert-guide-section details[open] > summary::after { transform: rotate(-135deg); }
+.cert-guide-section details > summary h4 { display: inline-flex; min-inline-size: 0; }
 .cert-guide-section-body { display: grid; gap: var(--space-3); min-inline-size: 0; line-height: var(--leading-reading); }
 .cert-guide-list, .cert-guide-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: 1.25em; }
 .cert-guide-steps { padding: 0; list-style: none; counter-reset: guide-step; }
@@ -50,6 +60,8 @@
 .cert-guide-callout-title { display: block; margin-block-end: var(--space-1); }
 .cert-guide-callout[data-tone="note"] { border-color: var(--color-line); background: var(--color-surface-raised, var(--surface-2)); }
 .cert-guide-link a, .cert-guide-link button { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 44px; font-weight: 600; }
+.cert-guide-link[data-primary] > a, .cert-guide-link[data-primary] > button { box-sizing: border-box; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-action); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-action); text-align: start; text-decoration: none; }
+.cert-guide-link[data-primary] > a:hover, .cert-guide-link[data-primary] > button:hover { background: var(--color-surface-selected); }
 
 .cert-guide-domains { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .cert-guide-domains li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); }
@@ -101,11 +113,13 @@
   .cert-guide-badge { inline-size: 64px; }
   .cert-guide-indicators { grid-template-columns: minmax(0, 1fr); }
   .cert-guide-indicators div { padding: var(--space-2) var(--space-3); }
-  .cert-guide-module > summary { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3) var(--space-2); }
-  .cert-guide-module-icon { grid-row: 1; grid-column: 1; inline-size: 2.25rem; block-size: 2.25rem; }
-  .cert-guide-module-text { grid-column: 1 / -1; padding-inline-end: 0; }
-  .cert-guide-module > summary::after { grid-column: 2; grid-row: 1; align-self: center; margin-block-start: 0; }
-  .cert-guide-module-body { padding: 0 0 var(--space-3); }
+  .cert-guide-stage > summary { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3) var(--space-2); }
+  .cert-guide-stage-number { grid-row: 1; grid-column: 1; inline-size: 2.25rem; block-size: 2.25rem; }
+  .cert-guide-stage-text { grid-column: 1 / -1; }
+  .cert-guide-stage > summary::after { grid-column: 2; grid-row: 1; }
+  .cert-guide-stage-body { padding: 0 0 var(--space-3); }
+  .cert-guide-answers a { padding-inline: var(--space-2); }
+  .cert-guide-link[data-primary] > a, .cert-guide-link[data-primary] > button { padding-inline: var(--space-2); }
   .cert-guide-list { padding-inline-start: .8em; }
   .cert-guide-steps li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   /* A faixa colorida da chamada passa da lateral para o topo: a largura volta para o texto. */
@@ -134,7 +148,7 @@
   .cert-guide-compare-row [role="cell"]::before { content: none; }
 }
 @media (min-width: 75rem) { .cert-guide-indicators { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion: reduce) { .cert-guide-module > summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cert-guide-stage > summary::after, .cert-guide-section details > summary::after { transition: none; } }
 
 /* Entrada do guia na página da certificação dos Simulados. */
 .practice-guide-entry { display: grid; gap: var(--space-2); justify-items: start; margin-block: var(--space-5); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }

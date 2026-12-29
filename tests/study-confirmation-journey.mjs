@@ -153,7 +153,9 @@ test("apresentação: a confirmação elegível entra no plano e leva as questõ
   const action = recommendations[2];
   assert.equal(action.kind, "study-confirmation");
   assert.equal(action.title, "Confirmar o estudo de Responsabilidade compartilhada");
-  assert.match(action.reason, /^4 questões deste tema, sem evidência de exposição no histórico disponível\. Estudo em \d{2}\/\d{2}/);
+  assert.match(action.reason, /^Estudo registrado em \d{2}\/\d{2}, após o erro de \d{2}\/\d{2}\. Já se passaram pelo menos 24 horas\./);
+  assert.match(action.reason, /Encontramos 4 questões que não aparecem no seu histórico disponível/);
+  assert.doesNotMatch(action.reason, /inédit|exposição|domínio/i);
   assert.equal(cycle, "", "o tema oferecido como ação não se repete na lista");
   const full = [...plan, { key: "s:x", kind: "difficulty", area: "library", path: "y", title: "t", reason: "r" }];
   const swapped = studyConfirmationPlan(full, { studyConfirmation: { status: "ready", topics: [eligible] }, examActive: false,
@@ -166,19 +168,43 @@ test("apresentação: a confirmação elegível entra no plano e leva as questõ
 });
 
 test("apresentação: ciclo compacto com intervalo, resultado, reestudo e erro; no máximo três linhas", () => {
+  const beforeStudy = present([only(derive({ contents: {} }))]).cycle;
+  assert.match(beforeStudy, /<h3>Do erro à confirmação<\/h3>/);
+  assert.match(beforeStudy, /data-study-confirmation-state="erro"/);
+  assert.doesNotMatch(text(beforeStudy), /você estudou|Leitura concluída|Compreensão confirmada/);
   const spacing = only(derive());
   const html = present([spacing]).cycle;
-  assert.match(text(html), /Responsabilidade compartilhada : estudado em \d{2}\/\d{2}\. A confirmação fica disponível a partir de /);
+  assert.match(text(html), /Responsabilidade compartilhada Erro em \d{2}\/\d{2} · Estudo registrado em \d{2}\/\d{2} A confirmação exige pelo menos 24 horas após o estudo/);
+  assert.match(text(html), /vamos verificar se há questões/);
+  assert.match(text(html), /02\/12\/2026, 11:00/);
+  assert.match(text(present([{ ...spacing, eligibleAt: spacing.eligibleAt + 1 }]).cycle), /02\/12\/2026, 11:01/,
+    "o minuto indicado para voltar não pode antecipar o prazo");
   const confirmation = (picks) => attempt("c", 27, 28, Object.fromEntries([17, 34, 41, 61].map((id, i) => [id, picks[i]])));
   const failed = only(derive({ now: 29, attempts: [confirmation([correct, correct, wrong, wrong])] }));
   const reestudo = present([failed]).cycle;
-  assert.match(text(reestudo), /2 de 4 questões com acerto na confirmação de \d{2}\/\d{2}\/\d{4}\. Reestude o tema/);
+  assert.match(text(reestudo), /Em \d{2}\/\d{2}\/\d{4}, você acertou 2 de 4 questões\. Vale revisar o tema/);
+  assert.doesNotMatch(reestudo, /Compreensão confirmada/);
   assert.match(reestudo, /data-aws-library-path="clf-c02\/fundamentos\/responsabilidade-compartilhada"/);
   const passed = only(derive({ now: 29, attempts: [confirmation([correct, correct, correct, correct])] }));
-  assert.match(text(present([passed]).cycle), /confirmado em \d{2}\/\d{2}\/\d{4}, 4 de 4 questões com acerto/);
+  assert.match(text(present([passed]).cycle), /Compreensão confirmada nessas questões\. Em \d{2}\/\d{2}\/\d{4}, você acertou 4 de 4 questões/);
   const many = Array.from({ length: 5 }, () => spacing);
   assert.equal((present(many).cycle.match(/<li /g) ?? []).length, 3);
   for (const output of [html, reestudo]) assert.doesNotMatch(text(output), /inédit|domínio|fraco/i);
+});
+
+test("#356 · o instante validado distingue leitura, prática e origem desconhecida sem antecipar a confirmação", () => {
+  const reading = only(derive());
+  const practice = only(derive({ contents: {}, attempts: [attempt("pratica", 1, 2, { 17: correct })] }));
+  assert.equal(practice.studiedAt, reading.studiedAt);
+  const rendered = (topic, recoveryContents) => text(present([topic], { recoveryContents }).cycle);
+  assert.match(rendered(reading, studied()), /Leitura concluída/);
+  assert.match(rendered(practice, {}), /Prática registrada/);
+  assert.match(rendered(practice, studied(3)), /Prática registrada/);
+  assert.match(rendered(practice), /Estudo registrado/);
+  for (const line of [rendered(reading, studied()), rendered(practice, {})]) {
+    assert.match(line, /A confirmação exige pelo menos 24 horas após o estudo/);
+    assert.doesNotMatch(line, /Compreensão confirmada|acertou|inédit/);
+  }
 });
 
 test("apresentação: exame ativo, prescrição em resolução ou tema prescrito suprimem a O4", () => {
@@ -198,20 +224,23 @@ test("apresentação: exame ativo, prescrição em resolução ou tema prescrito
 test("apresentação: exposição não verificável não é dita como falta de questões; estoque verificado, sim", () => {
   const pending = only(derive({ now: 30, history: { pending: 1 } }));
   const unverified = present([pending]);
-  assert.match(text(unverified.cycle), /estudado em \d{2}\/\d{2}\. Seu histórico de tentativas tem alterações ainda não confirmadas ou sem horário de início, e o portal não conseguiu verificar quais questões você já viu\. A confirmação aguarda essa verificação\. A prática comum continua disponível\./);
+  assert.match(text(unverified.cycle), /Estudo registrado em \d{2}\/\d{2} Ainda não conseguimos verificar quais questões aparecem no seu histórico\. Você pode usar o Treino rápido para praticar, sem confirmar o tema\./);
   assert.match(unverified.cycle, /data-study-confirmation-state="nao-verificado"/);
   for (const output of [unverified.cycle, ...unverified.recommendations.map(({ reason }) => reason)]) {
     assert.doesNotMatch(text(output), /suficientes/);
   }
   const noStart = only(derive({ now: 30, attempts: [attempt("sem-inicio-tema", 27, 28, { 17: correct }, { startedAt: null })] }));
   assert.match(present([noStart]).cycle, /data-study-confirmation-state="nao-verificado"/);
+  assert.match(present([noStart]).cycle, /Falta a hora de início/);
   // Plano com vaga livre: a prática comum entra com o motivo correto.
   const short = studyConfirmationPlan([plan[0]], { studyConfirmation: { status: "ready", topics: [pending] }, examActive: false, contentEntry: entry });
   assert.equal(short.recommendations[1].kind, "study-confirmation-practice");
-  assert.match(short.recommendations[1].reason, /^Seu histórico de tentativas ainda não permite verificar quais questões de Responsabilidade compartilhada você já viu/);
+  assert.match(short.recommendations[1].reason, /^Ainda não conseguimos verificar quais questões aparecem no seu histórico/);
 
   const stock = only(derive({ now: 26, attempts: [attempt("vista", 5, 6, { 17: () => [], 34: wrong, 1: wrong })] }));
-  assert.match(text(present([stock]).cycle), /Ainda não há questões suficientes deste tema sem evidência de exposição no histórico disponível\./);
+  assert.match(text(present([stock]).cycle), /Ainda não há questões suficientes sobre este tema que não apareçam no seu histórico disponível\./);
+  assert.match(text(present([stock]).cycle), /Treino rápido para praticar, sem confirmar o tema/);
+  assert.doesNotMatch(present([{ ...stock, action: null }]).cycle, /Treino rápido|Compreensão confirmada/);
   assert.match(present([stock]).cycle, /data-study-confirmation-state="pratica-comum"/);
 });
 
@@ -220,7 +249,8 @@ test("apresentação: histórico indisponível mostra a leitura confirmada e a p
   const { recommendations, cycle } = studyConfirmationPlan(plan, { studyConfirmation: unavailable, examActive: false, contentEntry: entry });
   assert.deepEqual(recommendations, plan, "o Treino rápido do plano já é a prática comum; nada é duplicado");
   assert.match(cycle, /data-study-confirmation-state="historico-indisponivel"/);
-  assert.match(text(cycle), /Não foi possível consultar suas tentativas agora, então a confirmação do que você estudou não pode ser calculada\. Estudo registrado: Responsabilidade compartilhada em \d{2}\/\d{2}\. A prática comum continua disponível, mas não conta como confirmação\./);
+  assert.match(text(cycle), /Você concluiu a leitura de Responsabilidade compartilhada em \d{2}\/\d{2}\s*\. Para confirmar o que aprendeu, precisamos consultar suas tentativas\./);
+  assert.doesNotMatch(text(cycle), /prática comum|Treino rápido/);
   assert.doesNotMatch(cycle, /data-practice-plan|com acerto|suficientes/);
   const short = studyConfirmationPlan([plan[0]], { studyConfirmation: unavailable, examActive: false, contentEntry: entry });
   assert.deepEqual(short.recommendations.map(({ kind }) => kind), ["review", "study-confirmation-practice"]);
@@ -258,7 +288,7 @@ test("adaptador: leituras otimistas recentes, em qualquer quantidade, não escon
       pendingReading: (ref) => sync.pending("reading", ref).length > 0 });
     assert.deepEqual(output.topics.map(({ topicRef: ref }) => ref), [confirmedRef], `${count} pendentes`);
     const { cycle } = studyConfirmationPlan(plan, { studyConfirmation: output, examActive: false, contentEntry: entry });
-    assert.match(text(cycle), /Estudo registrado: Responsabilidade compartilhada em \d{2}\/\d{2}\./, `${count} pendentes`);
+    assert.match(text(cycle), /Você concluiu a leitura de Responsabilidade compartilhada em \d{2}\/\d{2}\./, `${count} pendentes`);
     assert.equal(studyConfirmationPlan(plan, { studyConfirmation: output, examActive: true, contentEntry: entry }).cycle, "");
   }
 });

@@ -251,7 +251,7 @@ function workspace(definition, hintsVisible) {
     <div class="aws-challenge-controls">
       <div class="aws-challenge-progress">
         <div id="aws-challenge-count" class="aws-challenge-count">
-          <span data-challenge-count></span>
+          <span data-challenge-count><span data-challenge-filled></span> <span class="aws-challenge-unit">preenchidas</span></span>
           <span data-challenge-remaining></span>
         </div>
         <progress aria-label="Posições preenchidas" max="${slots.length}" value="0"></progress>

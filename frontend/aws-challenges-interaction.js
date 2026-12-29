@@ -16,7 +16,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     card: find(`[data-challenge-drop="${id}"]`),
   }]));
   const progress = find("progress");
-  const count = find("[data-challenge-count]");
+  const count = find("[data-challenge-filled]");
   const remaining = find("[data-challenge-remaining]");
   const controls = find(".aws-challenge-controls");
   // Com texto ampliado, até a mudança de 9 para 10 pode aumentar a altura da barra.
@@ -82,7 +82,7 @@ export function mountChallenge(root, definition, { optionVisual, resultContent, 
     }
     progress.value = placements.size;
     const pending = slots.size - placements.size;
-    count.textContent = `${placements.size}/${slots.size} preenchidas`;
+    count.textContent = `${placements.size}/${slots.size}`;
     remaining.textContent = pending === 1 ? "Falta 1" : `Faltam ${pending}`;
     select(null);
   }
