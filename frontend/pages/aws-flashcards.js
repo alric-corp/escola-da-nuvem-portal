@@ -35,19 +35,19 @@ const localTimeNote = "(horário deste dispositivo)";
 const flashcardQuestion = "[data-flashcard-question]";
 const flashcardResponse = "#flashcard-response";
 const flashcardSummary = "#flashcard-session-summary";
-const ratingReplayWindowMs = 400;
-const ratingReplayDistancePx = 16;
-const ratingPointers = new WeakMap();
+const replayWindowMs = 400;
+const replayDistancePx = 16;
+const studyPointers = new WeakMap();
 const freeLabel = `${flashcardModes.free[0]} · ${flashcardPaces.free.name}`;
 const modeTitle = (mode) => mode === "free" ? freeLabel : flashcardModes[mode][0];
 const paceOptions = Object.entries(flashcardPaces).map(([id, { name }]) => ({ id, name }));
 
 // O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
-// da ativação real, antes que a avaliação possa substituir o cartão.
+// da ativação real, antes que revelar ou avaliar possa substituir os controles.
 document.addEventListener("click", (event) => {
-  const button = event.target.closest?.("button[data-flashcard-rating]");
+  const button = event.target.closest?.("#flashcard-reveal, button[data-flashcard-rating]");
   if (button && event.isTrusted && event.detail > 0) {
-    ratingPointers.set(button, { x: event.clientX, y: event.clientY });
+    studyPointers.set(button, { x: event.clientX, y: event.clientY });
   }
 }, { capture: true });
 const practiceRatingMessage = "Prática registrada nesta sessão. A agenda permanece igual.";
@@ -505,11 +505,10 @@ function study(certification, ui, recommendations, links) {
       <p class="flashcard-topic">${e([domain?.name, flashcardTypes[card.type]].filter(Boolean).join(" · "))}</p>
       <h2 id="flashcard-question" data-flashcard-question tabindex="-1">${e(card.question)}</h2>
       ${ui.revealed ? `<div data-flashcard-answer class="flashcard-answer">
-        <p class="flashcard-answer-label">Resposta</p>
-        <div class="flashcard-answer-heading">
-          ${serviceId ? awsIconTile("services", serviceId, { size: 32, eager: true }) : ""}
-          <h3 id="flashcard-response" tabindex="-1">${answerTitle(card)}</h3>
-        </div>
+        <p class="flashcard-answer-label flashcard-answer-heading">
+          ${serviceId ? awsIconTile("services", serviceId, { size: 32, eager: true }) : ""}Resposta
+        </p>
+        <h3 id="flashcard-response" tabindex="-1">${answerTitle(card)}</h3>
         <p>${e(card.explanation)}</p>
         <details class="flashcard-references"><summary>Conteúdos relacionados e fontes</summary>
           <ul class="aws-library-related-links">${card.refs.map((ref) => flashcardReferences[ref]).map(({ name, path }) =>
@@ -517,9 +516,8 @@ function study(certification, ui, recommendations, links) {
           <ul class="aws-library-source-links">${card.sources.map((source) => `<li>${officialLink(source)}</li>`).join("")}</ul>
         </details>
       </div>
-      <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>Como foi lembrar?</legend>
-        <p>${practice ? "Pense no que você lembrou antes de revelar. Em prática, sua escolha fica só nesta sessão e não altera a agenda."
-          : "Pense no que você lembrou antes de revelar. Sua autoavaliação orienta a próxima revisão."}</p>
+      <fieldset class="flashcard-ratings" ${ui.busy ? "disabled" : ""}><legend>O que você lembrou antes de revelar?</legend>
+        ${practice ? "<p>Sua escolha vale só para esta sessão e não altera a agenda.</p>" : ""}
         <div>${Object.entries(recallLabels).map(([id, label], index) => {
           const delay = flashReviewDelay(flashReviewStage(ui.expected, id), id);
           return `<button type="button" id="flashcard-rate-${id}" class="button secondary flashcard-rate" data-flashcard-action="rate" data-flashcard-rating="${id}"
@@ -912,6 +910,9 @@ function trackReviewAnnouncement(ui, text, selector) {
 
 function renderStudyTransition(ui, render, selector, announceReview = false) {
   render(selector);
+  if (selector === flashcardQuestion || (selector === flashcardResponse && ui.message !== invalidRatingMessage)) {
+    alignMobileCard();
+  }
   announceAfterRender(ui, surface => {
     const heading = document.activeElement;
     if (!heading?.matches(selector) || !surface.contains(heading)) return "";
@@ -927,20 +928,26 @@ function completeVisit(ui, visit, rating, pointer, render) {
   if (current !== ui) return;
   const selector = ui.screen === "study" ? flashcardQuestion : flashcardSummary;
   renderStudyTransition(ui, render, selector, true);
+  guardRepeatedPointer(ui, pointer, selector);
+}
 
+function guardRepeatedPointer(ui, pointer, selector) {
   if (!pointer) return;
   // A próxima tela pode ter outro botão sob o mesmo ponto. A raiz do listener
   // precisa sobreviver às renderizações da confirmação da sincronização.
-  const session = ui.session;
-  const options = { capture: true, signal: AbortSignal.timeout(ratingReplayWindowMs) };
+  const { session, revealed } = ui;
+  const initialScroll = window.scrollY;
+  const options = { capture: true, signal: AbortSignal.timeout(replayWindowMs) };
   let repeatedMouseDown = false;
   const ignoreRepeatedPointer = (event) => {
     if (!event.isTrusted || (event.type === "click" && event.detail === 0)) return;
     const touch = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
     if (!touch && event.detail < 2 && !(event.type === "click" && repeatedMouseDown)) return;
-    if (current !== ui || current.session !== session || !event.target.closest?.(".aws-library-page")?.querySelector(selector)) return;
-    if (ui.screen === "study" && ui.revealed) return;
-    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > ratingReplayDistancePx) return;
+    if (current !== ui || ui.session !== session || ui.revealed !== revealed || !document.querySelector(selector)) return;
+    // Com texto ampliado, o aluno pode rolar até a avaliação e tocar no mesmo
+    // ponto físico de Revelar. Esse toque pertence ao conteúdo que ele procurou.
+    if (Math.abs(window.scrollY - initialScroll) > replayDistancePx) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > replayDistancePx) return;
     repeatedMouseDown = !touch && event.type === "mousedown";
     event.preventDefault();
     event.stopPropagation();
@@ -948,6 +955,24 @@ function completeVisit(ui, visit, rating, pointer, render) {
   document.addEventListener("pointerdown", ignoreRepeatedPointer, options);
   document.addEventListener("mousedown", ignoreRepeatedPointer, options);
   document.addEventListener("click", ignoreRepeatedPointer, options);
+}
+
+// Respeita a barra inferior fora do modo foco. Preserva na tela tanto contexto
+// quanto couber, sem saltar o início de uma pergunta ou resposta longa.
+function alignMobileCard() {
+  if (!matchMedia("(max-width: 600px)").matches) return;
+  const surface = document.activeElement.closest(".flashcard-surface");
+  if (!surface) return;
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement);
+  const bottom = surface.querySelector("#flashcard-reveal, .flashcard-ratings").getBoundingClientRect().bottom;
+  const overflow = bottom + parseFloat(scrollPaddingBottom) - innerHeight;
+  if (overflow <= 0) return;
+  const offset = node => node.getBoundingClientRect().top - parseFloat(scrollPaddingTop);
+  const anchors = [surface.closest(".flash-session"), surface, surface.querySelector(flashcardQuestion)];
+  const top = anchors.map(offset).find(distance => distance >= overflow);
+  const answer = surface.querySelector("[data-flashcard-answer]");
+  if (top !== undefined) window.scrollBy({ top, behavior: "instant" });
+  else if (answer) answer.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 export async function flashcardAction(target, getMissedQuestions, render) {
@@ -1003,6 +1028,8 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   const { next } = flashSessionPlan(ui.session);
   if (!next) return;
   const card = byKey.get(next.key);
+  const pointer = studyPointers.get(target);
+  studyPointers.delete(target);
   if (action === "reveal" && !ui.revealed) {
     if (!next.attempt) {
       if (presentation(ui, card) === "practice") {
@@ -1012,12 +1039,11 @@ export async function flashcardAction(target, getMissedQuestions, render) {
       ui.expected = ui.store.review(card);
     }
     ui.revealed = true;
-    return renderStudyTransition(ui, render, flashcardResponse);
+    renderStudyTransition(ui, render, flashcardResponse);
+    return guardRepeatedPointer(ui, pointer, flashcardResponse);
   }
   const rating = target.dataset.flashcardRating;
   if (action !== "rate" || !ui.revealed || !Object.hasOwn(recallLabels, rating)) return;
-  const pointer = ratingPointers.get(target);
-  ratingPointers.delete(target);
   // Uma reapresentação é local à sessão, mesmo que a revisão tenha vencido desde a primeira passagem.
   if (next.attempt) {
     ui.message = practiceRatingMessage;

@@ -183,11 +183,17 @@
 .flash-session-progress strong { color: var(--color-text); }
 .flash-session-header progress {
   display: block;
+  appearance: none;
   inline-size: 100%;
-  block-size: .35rem;
+  block-size: .375rem;
   border: 0;
-  accent-color: var(--color-action);
+  background: var(--color-line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
 }
+.flash-session-header progress::-webkit-progress-bar { background: var(--color-line); }
+.flash-session-header progress::-webkit-progress-value { background: var(--color-action); }
+.flash-session-header progress::-moz-progress-bar { background: var(--color-action); }
 .flashcard-surface {
   padding: clamp(var(--space-4), 3vw, var(--space-7));
   gap: clamp(var(--space-3), 3vw, var(--space-5));
@@ -288,7 +294,25 @@
   .flashcard-answer { padding-inline-end: 0; }
 }
 @container flash-session (max-width: 36rem) {
+  .flashcard-surface { gap: var(--space-2); padding-block: var(--space-3); }
+  .flashcard-reveal { margin-block-start: var(--space-2); }
+  .flashcard-reveal .button { min-block-size: 56px; }
+  .flashcard-answer { gap: var(--space-2); padding-block: var(--space-2); }
+  .flashcard-answer-label { color: var(--color-action); }
+  .flashcard-ratings { margin-block-start: var(--space-1); }
   .flashcard-ratings > div { grid-template-columns: minmax(0, 1fr); }
+  /* O prazo acompanha o rótulo quando há espaço. Ambos podem ocupar linhas
+     inteiras com texto ampliado, sem cortar a explicação da escolha. */
+  .flashcard-rate.button {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    min-block-size: 56px;
+    padding: var(--space-2) var(--space-3);
+  }
+  .flashcard-rate > span:first-child { color: var(--color-action); font-size: var(--type-body); }
+  .flashcard-rate .flashcard-rating-guidance { order: 1; flex-basis: 100%; }
 }
 @container flash-session (max-width: 20rem) {
   /* #119: a regra de três colunas (:is(.flashcard-ratings > div, .flashcards-summary), especificidade 0,1,1) vencia esta,
