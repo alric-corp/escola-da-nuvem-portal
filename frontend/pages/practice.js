@@ -204,9 +204,18 @@ export function alternativeCard(question, option, selected, { graded = false, in
   return `<article class="practice-option${chosen ? " is-selected" : ""}${stateClass}" data-option-key="${e(option.key || option.id)}" data-practice-option-id="${e(option.id)}"${graded && interactive ? ` id="practice-option-reason-${e(option.id)}" aria-label="Explicação da alternativa ${e(option.id)}"` : ""}>${interactive ? `<label class="practice-option-label" for="practice-option-${e(option.id)}"><input id="practice-option-${e(option.id)}" type="${question.correct.length > 1 ? "checkbox" : "radio"}" name="practice-answer" value="${e(option.id)}" data-practice-option="${e(option.id)}"${chosen ? " checked" : ""}${disabled ? " disabled" : ""}>${text}</label>` : `<div class="practice-option-label">${text}</div>`}
     ${graded ? `<div class="practice-option-feedback"><p class="practice-option-status">${status}</p><p data-practice-option-explanation lang="${content.lang}">${e(words.explanation)}</p>${optionReferences(option, content.lang)}</div>` : ""}</article>`;
 }
-function explanations(attempt, question, content) {
+function explanations(attempt, question, content, nextError) {
   const selected = attempt.answers[question.id] || [];
-  return `${answerSummary(attempt, question)}${practiceOptions(attempt, question).map((option) => alternativeCard(question, option, selected, { graded: true, content })).join("")}${questionNote(content)}${sourceLink(question)}`;
+  return `<dl class="practice-answer-summary">
+    <div><dt>Sua resposta</dt><dd>${e(selectedLabel(attempt, question))}</dd></div>
+    <div><dt>Resposta correta</dt><dd>${e(question.correct.join(" + "))}</dd></div>
+  </dl>
+  <div class="practice-review-heading">
+    <h3>Explicação das alternativas</h3>
+    ${nextError === undefined ? "" : resultLink(`practice-review-item-${nextError}`, "Próxima incorreta")}
+  </div>
+  ${practiceOptions(attempt, question).map((option) => alternativeCard(question, option, selected, { graded: true, content })).join("")}
+  ${questionNote(content)}${sourceLink(question)}`;
 }
 
 function setLocalizedText(node, text, lang) {
@@ -347,46 +356,68 @@ function questionLearning(attempt, id, learning) {
   return `<div data-learning-question="${id}">${learning?.renderQuestionLearning(attempt, id) || ""}</div>`;
 }
 
-function resultSummary(attempt, result) {
-  const answeredPercent = result.answered ? Math.round(result.correct / result.answered * 100) : null;
+function resultSummary(attempt, result, certification) {
+  const { correct, total, answered, unanswered } = result;
+  // O total de incorretas inclui as incompletas. Só separe os grupos quando os totais permitirem.
+  const errors = answered - correct;
+  const answeredPercent = answered && errors >= 0 ? Math.round(correct / answered * 100) : null;
   const counts = [
-    ["Total de questões", result.total], ["Respostas completas", result.answered],
-    ["Respostas corretas", result.correct], ["Respostas completas incorretas", result.answered - result.correct],
-    ["Questões sem resposta completa", result.unanswered],
+    ["Total de questões", total], ["Respostas completas", answered],
+    ["Respostas corretas", correct], ["Respostas completas incorretas", errors >= 0 ? errors : "Indisponível"],
+    ["Questões sem resposta completa", unanswered],
   ];
   return `<section class="practice-result" aria-labelledby="practice-result-title">
-    <h2 id="practice-result-title" tabindex="-1">${result.correct} de ${result.total} questões corretas</h2>
+    <h2 id="practice-result-title" tabindex="-1">${correct} de ${total} questões corretas</h2>
     ${attempt.timedOut ? "<p>O tempo do simulado terminou e a tentativa foi concluída automaticamente.</p>" : ""}
+    <dl class="practice-result-rates practice-result-total">
+      <dt>Resultado sobre o total</dt><dd class="practice-score">${result.percent}%</dd>
+    </dl>
+    <progress class="practice-progress" max="${total}" value="${correct}" aria-label="Acertos sobre o total" aria-valuetext="${correct} de ${total}"></progress>
+    <p class="practice-result-overview">
+      <span><strong>${answered}</strong> ${answered === 1 ? "respondida" : "respondidas"}</span>
+      <span><strong>${errors >= 0 ? errors : "—"}</strong> ${errors === 1 ? "erro" : "erros"}</span>
+      <span><strong>${unanswered}</strong> ${unanswered === 1 ? "incompleta" : "incompletas"}</span>
+    </p>
     <dl class="practice-result-rates">
-      <div><dt>Resultado sobre o total</dt><dd class="practice-score">${result.percent}%</dd></div>
-      <div><dt>Aproveitamento entre as respondidas</dt><dd${answeredPercent === null ? "" : ' class="practice-score"'}>${answeredPercent === null ?
-        "Sem respostas completas para calcular." : `${answeredPercent}%`}</dd></div>
+      <dt>Entre as respondidas${answeredPercent === null ? "" : ` (${correct} de ${answered})`}</dt>
+      <dd>${errors < 0 ? "Dados inconsistentes." : answeredPercent === null ? "Sem respostas completas para calcular." : `${answeredPercent}%`}</dd>
     </dl>
     <details class="practice-result-details"><summary>Contagem de respostas</summary>
       <dl class="practice-result-counts">${counts.map(([label, count]) => `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>
+      <p class="practice-score-note">Questões incompletas não pontuam. O aproveitamento entre as respondidas considera só respostas completas.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
     </details>
   </section>`;
 }
+
+const resultLink = (id, label, style = "text-link") =>
+  `<a class="${style}" href="#${id}" data-practice-review-section>${label}</a>`;
 
 function reviewQuestion(attempt, result, id, neighboring, learning, review) {
   const question = questionById(id, attempt.examId), content = questionContent(question, attempt.contentLanguage);
   const correct = !result.wrongIds.includes(id);
   const complete = (attempt.answers[id] || []).length === question.correct.length;
-  const extraOpen = review?.openSupports.has(id);
-  const study = correct || !complete ? questionLearning(attempt, id, learning) : review?.guidance === "ready"
-    ? `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`
-    : "";
-  const nextLink = (target, label) => target === undefined ? "" : `<a class="button secondary" href="#practice-review-item-${target}" data-practice-review-section>${label}</a>`;
+  const position = attempt.questionIds.indexOf(id);
+  const nextError = attempt.questionIds.slice(position + 1).find((other) => result.wrongIds.includes(other) &&
+    attempt.answers[other]?.length === questionById(other, attempt.examId).correct.length);
+  const mismatch = attempt.remoteResult && correct !== sameAnswers(question, attempt.answers[id]);
+  const extraOpen = review?.openSupports?.has(id);
+  const study = review?.guidance !== "ready" ? "" : correct || !complete ? questionLearning(attempt, id, learning)
+    : `<div data-learning-question="${id}" data-learning-recovery="${extraOpen ? "open" : "closed"}">${learning?.renderQuestionRecovery(attempt, id, extraOpen) || ""}</div>`;
+  const nextLink = (target, label) => target === undefined ? "" : resultLink(`practice-review-item-${target}`, label, "button secondary");
   const [previous, next] = neighboring;
-  return `<details data-practice-item="${id}"${review?.openQuestions.has(id) ? " open" : ""}>
+  return `<details data-practice-item="${id}"${review?.openQuestions?.has(id) ? " open" : ""}>
     <summary id="practice-review-item-${id}">
-      <span><span class="practice-review-caption">Questão ${attempt.questionIds.indexOf(id) + 1} · ${correct ? "Correta" : complete ? "Incorreta" : "Sem resposta completa"}</span>
+      <span><span class="practice-review-caption">Questão ${position + 1} · ${correct ? "Correta" : complete ? "Incorreta" : "Sem resposta completa"}</span>
         <span class="practice-review-prompt" data-practice-prompt lang="${content.lang}">${e(content.prompt)}</span></span>
     </summary>
     <div class="practice-review-body">
-      ${unavailableTranslation(question)}${explanations(attempt, question, content)}${study}
-      ${previous === undefined && next === undefined ? "" : `<nav class="practice-review-neighbors" aria-label="Navegação da revisão">
-        ${nextLink(previous, "Revisar questão anterior")}${nextLink(next, "Revisar próxima questão")}</nav>`}
+      ${mismatch ? '<p class="practice-content-note">O resultado salvo desta questão difere da resposta neste navegador. A explicação abaixo usa a seleção local.</p>' : ""}
+      ${unavailableTranslation(question)}${explanations(attempt, question, content, nextError)}${study}
+      <nav class="practice-review-neighbors" aria-label="Navegação da revisão">
+        ${nextLink(previous, "Revisar questão anterior")}
+        ${resultLink("practice-review-title", "Voltar aos filtros")}
+        ${nextLink(next, "Revisar próxima questão")}
+      </nav>
     </div>
   </details>`;
 }
@@ -398,7 +429,7 @@ const domainStates = {
   needs_improvement: "Precisa melhorar.",
 };
 // Seção «Desempenho por domínio»: peso oficial, distribuição real das questões e aproveitamento ficam em campos separados.
-export function domainReportSection(report, attempt, learning) {
+export function domainReportSection(report, attempt, learning, showStudy = true) {
   const { overall } = report;
   const classificationNotice = {
     unconfirmed: "A classificação aguarda a confirmação do resultado.",
@@ -408,6 +439,12 @@ export function domainReportSection(report, attempt, learning) {
   // Sem fechar, o domínio mostra só o total de erros e sem resposta completa, nunca um número negativo.
   const known = report.domains.reduce((sum, { unanswered }) => sum + (unanswered ?? 0), 0);
   const closes = report.domains.some(({ unanswered }) => unanswered === null) ? known <= overall.unanswered : known === overall.unanswered;
+  const titleOf = ({ title }) => title === "Conceitos de nuvem" ? "Conceitos da nuvem" : title;
+  const highlights = (state, label) => {
+    const domains = report.domains.filter((domain) => domain.state === state);
+    return domains.length ? `<div><strong>${label}</strong>
+      ${domains.map((domain) => resultLink(`practice-domain-${e(domain.id)}`, e(titleOf(domain)))).join("")}</div>` : "";
+  };
   const rows = report.domains.map((domain) => {
     const evaluated = domain.total > 0;
     const split = closes && domain.unanswered !== null && domain.unanswered <= domain.incorrect;
@@ -415,22 +452,26 @@ export function domainReportSection(report, attempt, learning) {
     const facts = [
       ["Peso oficial no exame", `${domain.weight}%`],
       ["Questões nesta tentativa", evaluated ? `${domain.total}${domain.share === null ? "" : ` (${domain.share}% da tentativa)`}` : "0"],
-      ...(evaluated ? [["Acertos", domain.correct], [split ? "Erros" : "Erros e sem resposta completa", wrong],
+      ...(evaluated ? [["Acertos", `${domain.correct} de ${domain.total}`], [split ? "Erros" : "Erros e sem resposta completa", wrong],
         ...(!split ? [] : [["Sem resposta completa", domain.unanswered]]), ["Aproveitamento no domínio", `${domain.percent}%`]] : []),
     ];
     const status = domainStates[domain.state];
     return `<li class="practice-domain-report-item" data-domain-id="${e(domain.id)}" data-domain-state="${e(domain.state)}">
-      <h3>${e(domain.title)}</h3>
+      <h3 id="practice-domain-${e(domain.id)}">${e(titleOf(domain))}</h3>
       ${status ? `<p class="practice-domain-report-state">${status}</p>` : ""}
+      ${evaluated ? `<progress class="practice-progress" max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(titleOf(domain))}" aria-valuetext="${domain.correct} de ${domain.total}"></progress>` : ""}
       <dl class="practice-domain-report-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      ${evaluated ? `<progress max="${domain.total}" value="${domain.correct}" aria-label="Acertos em ${e(domain.title)}">${domain.correct} de ${domain.total}</progress>` : ""}
-      <div class="practice-domain-report-study-mount" data-learning-domain="${e(domain.id)}">${evaluated ? learning?.renderDomainRecommendations(attempt, domain.id) || "" : ""}</div>
+      ${showStudy && report.classification === "ready" && wrong > 0 && split ?
+        `<div class="practice-domain-report-study-mount" data-learning-domain="${e(domain.id)}">${learning?.renderDomainRecommendations(attempt, domain.id) || ""}</div>` : ""}
     </li>`;
   }).join("");
   return `<section class="practice-section practice-domain-report" aria-labelledby="practice-breakdown-title">
     <h2 id="practice-breakdown-title">Desempenho por domínio</h2>
     <p class="practice-domain-report-overall">Aproveitamento geral: <strong>${overall.percent}%</strong> · ${e(plural(overall.correct, "acerto", "acertos"))} · ${e(plural(overall.incorrect, "erro ou questão sem resposta completa", "erros ou questões sem resposta completa"))}.</p>
-    <p class="practice-domain-report-note">O peso oficial mostra a participação de cada domínio no exame da AWS. As questões e o aproveitamento vêm somente desta tentativa. Este relatório é um apoio de estudo do portal, não é um relatório oficial da AWS e não indica aprovação.${classificationNotice ? ` ${classificationNotice}` : report.criteria.classified ? ` O critério do portal exige ${report.criteria.meetsPercent}% de aproveitamento e pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio. A decisão usa a proporção exata de acertos.` : ""}</p>
+    <div class="practice-domain-highlights">${highlights("meets", "Pontos fortes")}${highlights("needs_improvement", "Para reforçar")}</div>
+    <p class="practice-domain-report-note">${classificationNotice || (report.criteria.classified ?
+      `O critério do portal exige ${report.criteria.meetsPercent}% de aproveitamento e pelo menos ${report.criteria.minEvaluated} questões avaliadas no domínio. Vale a proporção exata de acertos.` : "")}
+      O peso oficial não altera seu resultado. Este resumo não é um relatório oficial da AWS e não indica aprovação.</p>
     <ul class="practice-breakdown practice-domain-report-list">${rows}</ul>
   </section>`;
 }
@@ -445,28 +486,38 @@ function resultPage(ui, supplied, learning, review, returnToJourney = false) {
     confirmedRecord.data.completedAt === attempt.completedAt && ["completed", "expired"].includes(confirmedRecord.data.status));
   const { complete, type } = practiceAttemptKind(attempt, exam);
   const headingTitle = complete ? "Resultado do simulado completo" : type === "training" ? "Resultado do treino" : "Resultado da tentativa";
-  const blockedReason = {
-    exam: "Os apoios desta revisão ficam disponíveis após o término do exame em andamento.",
-    history: "Os apoios desta revisão ficam disponíveis quando o histórico de simulados for confirmado.",
-  }[review?.guidance];
-  const recoveryNotice = blockedReason && result.wrongIds.some((id) =>
-    (attempt.answers[id] || []).length === questionById(id, attempt.examId).correct.length)
-    ? `<p class="practice-content-note" role="status" data-learning-recovery-notice>${blockedReason}</p>` : "";
+  const activeExam = review?.guidance === "exam";
+  const showStudy = review?.guidance === "ready" && confirmed;
+  const notice = activeExam ? "A revisão e os apoios ficam disponíveis após o término do exame em andamento." :
+    "Os apoios desta revisão ficam disponíveis quando o histórico de simulados for confirmado.";
+  const report = domainReport(result, certification, attempt, { confirmed: confirmed && review?.guidance !== "history" });
   return `${heading(examContext(exam, certification), headingTitle, `${attemptLabel(attempt, exam)} · ${date(attempt.completedAt)} (Brasília)`)}
-    ${resultSummary(attempt, result)}
-    <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
-      <h2 id="practice-result-next-title">O que fazer agora</h2>
-      <div class="practice-actions"><a class="button primary" href="#practice-review-title" data-practice-review-section>Abrir revisão comentada</a>${returnToJourney
-        ? button("return-to-study-journey", "Voltar à Jornada") : backToExam()}</div>
-      ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
-      <p class="practice-score-note">Todas as questões da tentativa entram no percentual sobre o total.${certification.scoreNote ? ` ${e(certification.scoreNote)}` : ""}</p>
-      <div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>
-    </section>
-    ${domainReportSection(domainReport(result, certification, attempt, { confirmed }), attempt, learning)}
-    <section class="practice-section" aria-labelledby="practice-review-title"><h2 id="practice-review-title">Revisão comentada</h2><div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
+    <div class="practice-result-header">
+      ${resultSummary(attempt, result, certification)}
+      <section class="practice-section practice-result-next" aria-labelledby="practice-result-next-title">
+        <h2 id="practice-result-next-title">O que fazer agora</h2>
+        <div class="practice-actions">
+          ${activeExam ? "" : resultLink("practice-review-title", "Abrir revisão comentada", "button primary")}
+          ${returnToJourney ? button("return-to-study-journey", "Voltar à Jornada") : backToExam()}
+        </div>
+        ${showStudy ? `<div data-learning-plan>${learning?.renderReviewPlan(attempt) || ""}</div>` :
+          `<p class="practice-content-note" role="status" data-learning-recovery-notice>${notice}</p>`}
+        ${type === "training" ? `<p>Treino com ${attempt.questionIds.length} das ${exam.questions.length} questões deste simulado.</p>` : ""}
+      </section>
+    </div>
+    ${domainReportSection(report, attempt, learning, showStudy)}
+    ${activeExam ? "" : reviewSection(ui, attempt, result, ids, learning, showStudy ? review : { ...review, guidance: "history" })}`;
+}
+
+function reviewSection(ui, attempt, result, ids, learning, review) {
+  return `
+    <section class="practice-section" aria-labelledby="practice-review-title"><div class="practice-review-heading">
+      <h2 id="practice-review-title">Revisão comentada</h2>
+      ${resultLink("practice-result-title", "Voltar ao resultado")}
+    </div>
+    <div class="practice-actions practice-review-actions">${button("filter", `Erros e incompletas (${result.incorrect})`, "secondary", "wrong", `aria-pressed="${ui.filter !== "all"}"`)}${button("filter", `Todas (${result.total})`, "secondary", "all", `aria-pressed="${ui.filter === "all"}"`)}${result.wrongIds.length ? button("retry-wrong", "Repetir estas questões", "secondary", "", ui.model.current && !ui.model.current.completedAt ? "disabled" : "") : ""}
       ${ids.length ? languageButton(attempt, ids.some((id) => questionById(id, attempt.examId).locales?.en)) : ""}
     </div>
-    ${recoveryNotice}
     ${ids.length ? `<div class="practice-review">${ids.map((id, index) => reviewQuestion(attempt, result, id, [ids[index - 1], ids[index + 1]], learning, review)).join("")}</div>` :
       `<p>Você acertou todas as questões desta tentativa. Use “Todas” para consultar as explicações.</p>`}</section>`;
 }

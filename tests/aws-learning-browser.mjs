@@ -318,6 +318,13 @@ test("O exame mantém o feedback oculto até a entrega e distingue erros de inco
   assert.match(resultado, /1 questão sem resposta completa/);
   assert.match(resultado, /2 erros relacionados/);
   assert.equal(await plan(page).locator(".learning-list a").count(), 2);
+  const lead = plan(page).locator(".practice-plan-lead");
+  assert.match(await lead.innerText(), /Comece por .+\./);
+  assert.equal(await lead.getByRole("link", { name: /Revisar conceito|Comparar serviços/ }).count(), 1);
+  const extras = plan(page).locator("details");
+  assert.equal(await extras.locator("a").isVisible(), false);
+  await extras.locator("summary").press("Enter");
+  assert.ok(await extras.locator("a").isVisible());
   assert.equal(await plan(page).getByRole("link", { name: /Benefícios da computação em nuvem/ }).count(), 0);
   await capture("05-plano-revisao", plan(page));
 
@@ -412,6 +419,7 @@ test("N3 mantém a direção do mapa e omite contraste sem concordância da resp
   await recovery(disagreementRow).waitFor();
   assert.match(await disagreementRow.locator(":scope > summary").innerText(), /Incorreta/);
   assert.equal(await recovery(disagreementRow).locator("[data-learning-contrast]").count(), 0);
+  assert.match(await disagreementRow.innerText(), /resultado salvo desta questão difere/);
 });
 
 test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega a revisão para outra conta", async (t) => {
@@ -433,6 +441,7 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
   assert.equal(await recovery(row).count(), 0);
   const notice = page.locator("[data-learning-recovery-notice]");
   assert.match(await notice.innerText(), /quando o histórico de simulados for confirmado/);
+  assert.equal(await page.locator("[data-learning-plan], [data-learning-domain], [data-learning-question]").count(), 0);
   assert.ok(await row.locator(".practice-option-feedback").count());
   allowHistory = true;
   await page.locator('[data-action="refresh-learning-sync"]').click();
@@ -451,8 +460,9 @@ test("N3 espera pelo histórico, oculta os apoios em outro exame e não carrega 
   await page.locator('[data-action="refresh-learning-sync"]').click();
   await recovery(row).waitFor({ state: "detached" });
   assert.match(await notice.innerText(), /após o término do exame/);
-  assert.equal(await row.evaluate((details) => details.open), true);
-  assert.ok(await row.locator(".practice-option-feedback").count());
+  // Nem as respostas históricas nem os pontos de montagem assíncrona ficam na página durante o exame.
+  assert.equal(await page.locator(".practice-review, .practice-option-feedback, .practice-answer-summary, [data-learning-plan], [data-learning-question], [data-learning-domain]").count(), 0);
+  assert.equal(await other.page.locator(".practice-option-feedback, .practice-answer-summary, [data-learning-plan]").count(), 0);
 
   await page.evaluate((accessToken) => localStorage.setItem("avanca.session",
     JSON.stringify({ accessToken, expires: Date.now() + 60_000 })), token("fixture-n3-other"));
