@@ -38,6 +38,8 @@ const flashcardSummary = "#flashcard-session-summary";
 const ratingReplayWindowMs = 400;
 const ratingReplayDistancePx = 16;
 const ratingPointers = new WeakMap();
+const freeLabel = `${flashcardModes.free[0]} · ${flashcardPaces.free.name}`;
+const modeTitle = (mode) => mode === "free" ? freeLabel : flashcardModes[mode][0];
 const paceOptions = Object.entries(flashcardPaces).map(([id, { name }]) => ({ id, name }));
 
 // O evento delegado do portal chama flashcardAction com o botão. Capture aqui a posição
@@ -198,7 +200,7 @@ const stateLine = ({ newCards, due, overdue, scheduled }) => [
   count(scheduled, "agendado", "agendados"),
 ].join(" · ");
 
-// Progresso geral, recolhido: os números continuam disponíveis sem competir com a ação principal.
+// O cabeçalho e o detalhamento por domínio partem da mesma leitura.
 // #119 · Estados da agenda de revisão por domínio do exame (o campo do próprio cartão, nunca inferido do assunto). Com
 // sincronização, só a agenda confirmada; pendências e conflitos entram depois de confirmados. Novos, disponíveis e
 // agendados somam os cartões do baralho; práticas e reapresentações não mudam a agenda e não aparecem aqui.
@@ -212,25 +214,28 @@ function metrics(ui, available, progress, schedule, agenda, agendaReady) {
     ...(unread ? [] : [[agenda ? "Sem avaliação confirmada" : "Nunca avaliados", total.newCards], ["Revisões disponíveis", total.due],
       ["Revisões futuras", total.scheduled]])];
   const late = unread ? "" : overdueText(total.due, total.overdue);
-  return `<section class="flashcards-overview" aria-labelledby="flashcards-overview-title">
-    <h2 id="flashcards-overview-title">Seu catálogo</h2>
+  const overview = `<section class="flashcards-overview" aria-labelledby="flashcards-overview-title">
+    <h2 id="flashcards-overview-title" class="sr-only">Seu catálogo</h2>
     <dl>${items.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join("")}</dl>
     ${unread ? `<p role="status" data-flashcard-states-unread>${agenda ? e(agendaUnread(ui)) :
       `${localAgendaUnread} A sessão usa o progresso desta aba.`}</p>` :
       total.overdue ? `<p>${e(plural(total.overdue, "revisão atrasada", "revisões atrasadas"))} entre as disponíveis.</p>` : ""}
     ${agenda && !unread && (agenda.pending || agenda.conflicts) ? "<p>Os totais usam a agenda confirmada.</p>" : ""}
-  </section>
-  <details class="flashcards-metrics" ${disclosure("metrics")}>
+  </section>`;
+  const breakdown = `<details class="flashcards-metrics" ${disclosure("metrics")}>
     <summary id="flashcard-metrics-toggle">Progresso no baralho</summary>
     <p data-flashcard-states-note>Estados da agenda de revisão de cada cartão: não medem o quanto você sabe do conteúdo. ${
       agenda ? "Fonte: agenda confirmada." : "Fonte: agenda neste navegador."}</p>
     ${unread ? "" : `<dl><div><dt>Revisados hoje</dt><dd>${schedule.today}</dd></div></dl>`}
-    ${unread ? "" : `<p data-flashcard-states-due>Revisões pendentes são os cartões disponíveis para revisar agora.${late ? ` ${e(late)}` : ""}</p>
+    ${unread ? "" : `<p data-flashcard-states-due>O prazo das revisões disponíveis já chegou.${late ? ` ${e(late)}` : ""}</p>
     ${agenda && (agenda.pending || agenda.conflicts) ? "<p data-flashcard-states-pending>Avaliações pendentes ou em conflito entram nestes números depois de confirmadas.</p>" : ""}
     <h3 id="flashcard-domains-title">Por domínio</h3>
     <ul class="flashcards-metrics-domains" role="list" aria-labelledby="flashcard-domains-title">${byDomain.map((domain) =>
-      `<li data-flashcard-domain="${e(domain.id)}"><span>${e(domain.name)}</span> <span>${e(stateLine(domain))}</span></li>`).join("")}</ul>`}
+      `<li data-flashcard-domain="${e(domain.id)}"><span>${e(domain.name)}</span>
+        <small>${e(plural(domain.newCards + domain.due + domain.scheduled, "cartão", "cartões"))}</small>
+        <span>${e(stateLine(domain))}</span></li>`).join("")}</ul>`}
   </details>`;
+  return { overview, breakdown };
 }
 
 function selectField(id, label, values, selected, option, description) {
@@ -257,22 +262,37 @@ export function flashSessionPreview(ui, selected) {
 }
 
 // Assinatura da oferta exibida: cartões, ordem e composição. "Começar revisão" só inicia a fila que o aluno viu (QA-115-01).
-const offerSignature = (ui, selected) => {
-  const { newCards, due, practice } = flashSessionPreview(ui, selected);
+const offerSignature = (ui, selected, preview = flashSessionPreview(ui, selected)) => {
+  const { newCards, due, practice } = preview;
   return `${selected.map(flashCardKey).join("|")}#${newCards}/${due}/${practice}`;
 };
 
-function setup(ui, pool, selected) {
+// Com agenda desconhecida, os cartões podem ser prática. O limite só explica a
+// diferença se há, de fato, novos elegíveis fora da fila inicial da revisão diária.
+function paceNote(ui, pool, selected, preview, agendaReady) {
+  if (ui.mode === "free") return "No ritmo Livre, busque no catálogo e combine filtros. Só o tamanho da sessão limita a fila.";
+  if (!agendaReady) return "A contagem de novos e revisões depende da leitura da agenda.";
+  const { name, newLimit } = flashcardPaces[ui.pace];
+  const fresh = { ...ui, session: null };
+  const limited = preview.newCards === newLimit && preview.total < ui.size &&
+    pool.some((card) => !selected.includes(card) && !ui.store.review(card) && presentation(fresh, card, ui.clock) === "review");
+  return limited
+    ? `Até ${ui.size} cartões. No ritmo ${name}, entram as revisões disponíveis e até ${newLimit} novos. Para mais, use Livre.`
+    : `Revisões disponíveis primeiro. Até ${newLimit} novos por sessão.`;
+}
+
+function setup(ui, pool, selected, agendaReady) {
   const paused = ui.session && !ui.session.finished;
   const preview = flashSessionPreview(ui, selected);
-  ui.offer = offerSignature(ui, selected);
+  ui.offer = offerSignature(ui, selected, preview);
   const changed = ui.offerChanged;
   ui.offerChanged = false;
   // Uma fila só de prática não altera a agenda: a ação diz o que será iniciado (QA-115-04).
   const startLabel = preview.total && preview.practice === preview.total ? "Começar prática" : "Começar revisão";
   let status = plural(preview.total, "cartão nesta sessão", "cartões nesta sessão") + ".";
   if (!selected.length) status = {
-    daily: "Você está em dia com as revisões programadas. Sem cartões novos para esta sessão.",
+    daily: agendaReady ? "Você está em dia com as revisões programadas. Sem cartões novos para esta sessão."
+      : "A agenda ainda não está disponível.",
     category: ui.category ? "Nenhum cartão nesta categoria." : "Escolha uma categoria para ver seus cartões.",
     domain: ui.domain ? "Nenhum cartão neste domínio." : "Escolha um domínio para ver seus cartões.",
     mistakes: "Nenhuma dificuldade com cartões relacionados nas suas tentativas concluídas.",
@@ -285,32 +305,18 @@ function setup(ui, pool, selected) {
     preview.practice && plural(preview.practice, "em prática", "em prática"),
   ].filter(Boolean);
   const kinds = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}` : parts[0];
-  const referenceLinks = ui.mode === "related" ? ui.refs.map((ref) => flashcardReferences[ref]).filter(Boolean) : [];
-  const reference = referenceLinks.length === 1 ? referenceLinks[0] : null;
-  let returnPath = reference?.path;
-  const original = history.state?.flashOrigin;
-  if (reference && original?.owner === ui.owner &&
-      typeof original.path === "string" && original.path.startsWith(`${reference.path}/`)) {
-    const { comparison, participants } = resolveAwsLibraryRoute(original.path);
-    const group = getComparison(comparison);
-    if (group && reference.path === comparisonPath(group) && participants) {
-      const selected = selectedParticipants(group, participants);
-      if (selected.length === participants.length && selected.every(({ id }) => participants.includes(id))) {
-        returnPath = original.path;
-      }
-    }
-  }
   const offer = `
     <p id="flashcard-available" class="flashcards-count">${changed ? "A sessão mudou desde a última atualização. " : ""}${e(status)}</p>
     ${selected.length ? `<p id="flashcard-kinds" data-flashcard-scheduled="${preview.due + preview.newCards}" data-flashcard-practice="${preview.practice}"
-      data-flashcard-new="${preview.newCards}" data-flashcard-due="${preview.due}">${e(kinds)}${preview.practice ? ". Cartões em prática não alteram a agenda" : ""}.</p>` : ""}`;
+      data-flashcard-new="${preview.newCards}" data-flashcard-due="${preview.due}">${e(kinds)}${preview.practice ? ". Cartões em prática não alteram a agenda" : ""}.</p>` : ""}
+    ${hasPacePicker(ui.mode) ? `<p id="flashcard-pace-note" class="flashcards-note">${e(paceNote(ui, pool, selected, preview, agendaReady))}</p>` : ""}`;
   const actions = `
     ${ui.mode === "mistakes" ? `<p>${e(plural(pool.length, "cartão associado", "cartões associados"))} aos erros de tentativas concluídas.</p>` : ""}
     ${ui.mode === "free" && pool.length ? `<details class="flashcards-explore" ${disclosure("questions")}><summary>Ver perguntas (${pool.length})</summary>
       <ul>${pool.map((card) => `<li>${e(card.question)}</li>`).join("")}</ul></details>` : ""}
-    ${reference ? `<a class="text-link" ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>` : ""}
     ${paused ? '<p>Retome ou encerre a sessão pausada para começar outra.</p>' :
-      button("start", startLabel, "primary", selected.length ? "" : "disabled")}`;
+      button("start", startLabel, "primary", selected.length ? "" : "disabled")}
+    ${ui.mode === "free" ? "" : modeButton("free", freeLabel)}`;
   return { offer, actions };
 }
 
@@ -333,9 +339,6 @@ function dailyGoal(ui, stats, agendaReady) {
 }
 
 const hasPacePicker = (mode) => mode === "daily" || mode === "free";
-const paceNote = (ui) => ui.mode === "free"
-  ? "Estude qualquer cartão dos filtros, até o tamanho escolhido."
-  : `Revisões disponíveis primeiro. Até ${flashcardPaces[ui.pace].newLimit} novos por sessão.`;
 const sizeLabel = (size) => `Tamanho da sessão · ${size} cartões`;
 
 function studyModeFields(ui) {
@@ -349,51 +352,98 @@ function studyModeFields(ui) {
     ${fields.trim() ? `<div class="flashcards-fields">${fields}</div>` : ""}`;
 }
 
-function otherStudyModes(ui) {
-  return Object.entries(flashcardModes).filter(([mode]) => mode !== ui.mode && (mode !== "related" || ui.refs.length))
-    .map(([mode, [name]]) => `<li><button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(name)}</button></li>`).join("");
+function modeButton(mode, label) {
+  return `<button type="button" class="flashcards-mode" data-flashcard-action="mode" data-value="${e(mode)}" aria-controls="flashcard-setup">${e(label)}</button>`;
 }
 
-function home(certification, ui, getMissedQuestions) {
+function otherStudyModes(ui) {
+  return ["domain", "category", "mistakes", ...(ui.refs.length ? ["related"] : [])]
+    .filter((mode) => mode !== ui.mode).map((mode) => `<li>${modeButton(mode, modeTitle(mode))}</li>`).join("");
+}
+
+const dailyReturn = (ui) => ui.mode === "daily" ? "" : modeButton("daily", "Voltar à revisão diária");
+
+function libraryReturn(ui, source) {
+  if (source?.root) return `<a class="text-link" data-flashcard-return data-challenge-hints data-study-guidance ${routeAttrs(source.path)}>Voltar ao desafio</a>`;
+  const reference = ui.refs.length === 1 && flashcardReferences[ui.refs[0]];
+  if (!reference) return "";
+  let returnPath = source?.path ?? reference.path;
+  const original = history.state?.flashOrigin;
+  if (original?.owner === ui.owner &&
+      typeof original.path === "string" && original.path.startsWith(`${reference.path}/`)) {
+    const { comparison, participants } = resolveAwsLibraryRoute(original.path);
+    const group = getComparison(comparison);
+    if (group && reference.path === comparisonPath(group) && participants) {
+      const selected = selectedParticipants(group, participants);
+      if (selected.length === participants.length && selected.every(({ id }) => participants.includes(id))) {
+        returnPath = original.path;
+      }
+    }
+  }
+  const marker = source?.path ? "data-flashcard-return" : returnPath !== reference.path ? "data-flashcard-participants" : "";
+  return `<a class="text-link" ${marker} ${routeAttrs(returnPath)}>Voltar a ${e(reference.name)}</a>`;
+}
+
+function returnLinks(ui, source, journeyLabel) {
+  const library = libraryReturn(ui, source);
+  const journey = journeyLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyLabel)}</span></button>` : "";
+  return library || journey ? `<div class="flashcards-actions flashcards-return">${library}${journey}</div>` : "";
+}
+
+function home(certification, ui, getMissedQuestions, links) {
   const { available, pool, selected, progress, stats, agenda, schedule, agendaReady } = modeSettings(ui, getMissedQuestions);
-  const { offer, actions } = setup(ui, pool, selected);
-  return `${flashBreadcrumbs(certification)}
-    <header class="aws-library-hero flashcards-hero"><div class="aws-library-hero-copy">
-      <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
-      <p>Tente responder de memória, revele a resposta e avalie o quanto você lembrou.</p>
-      ${ui.tutorial ? "" : button("tutorial-open", "Como estudar com Flashcards")}
-    </div></header>
-    ${ui.tutorial ? tutorialPanel(ui) : ""}
-    ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
-    ${ui.session && !ui.session.finished ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
-      <h2 id="flashcard-resume-heading" tabindex="-1">Sessão pausada</h2>
-      <p>${e(plural(flashSessionPlan(ui.session).remaining, "cartão restante", "cartões restantes"))}.</p>
-      <div class="flashcards-actions">${button("resume", "Retomar sessão", "primary")}${button("end", "Encerrar sessão")}</div></section>` : ""}
-    <section class="flashcards-panel flashcards-study" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
-      <h2 id="flashcard-setup-heading" tabindex="-1">${e(flashcardModes[ui.mode][0])}</h2>
-      ${hasPacePicker(ui.mode) ? `<div class="flashcards-pace">
-        <div class="flashcards-fields">${selectField("pace", "Ritmo de estudo", paceOptions, ui.mode === "free" ? "free" : ui.pace, "", "flashcard-pace-note")}</div>
-        <p id="flashcard-pace-note" class="flashcards-note">${e(paceNote(ui))}</p>
-      </div>` : ""}
+  const { overview, breakdown } = metrics(ui, available, progress, schedule, agenda, agendaReady);
+  const { offer, actions } = setup(ui, pool, selected, agendaReady);
+  const paused = ui.session && !ui.session.finished;
+  const invite = tutorialInvite(ui);
+  const settings = `<section class="flashcards-panel flashcards-study" id="flashcard-setup" aria-labelledby="flashcard-setup-heading">
+      <div class="flashcards-mode-heading">
+        <h2 id="flashcard-setup-heading" tabindex="-1">${e(modeTitle(ui.mode))}</h2>
+        <div id="flashcard-daily-return">${dailyReturn(ui)}</div>
+      </div>
+      <div class="flashcards-config">
+        ${hasPacePicker(ui.mode) ? `<div class="flashcards-fields">${selectField("pace", "Ritmo de estudo", paceOptions, ui.mode === "free" ? "free" : ui.pace, "", "flashcard-pace-note")}</div>` : ""}
+        <details class="flashcards-size" ${disclosure("size")}>
+          <summary id="flashcard-size-toggle">${e(sizeLabel(ui.size))}</summary>
+          <div class="flashcards-fields">${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size, "", "flashcard-offer")}</div>
+          <p class="flashcards-note">Um cartão novo é um cartão sem avaliação anterior. Se você esquecer um cartão, ele pode voltar até duas vezes para reaprendizagem. Essas voltas são prática e ficam fora da meta diária.</p>
+        </details>
+      </div>
       <div id="flashcard-mode-fields" class="flashcards-mode-fields">${studyModeFields(ui)}</div>
       <div id="flashcard-selection" class="flashcards-selection">
-        <div id="flashcard-offer" role="status">${offer}</div>
+        <div id="flashcard-offer" role="status" aria-atomic="true">${offer}</div>
         <div id="flashcard-next-actions">${actions}</div>
       </div>
-      ${dailyGoal(ui, stats, agendaReady)}
-      <details class="flashcards-size" ${disclosure("size")}>
-        <summary id="flashcard-size-toggle">${e(sizeLabel(ui.size))}</summary>
-        <div class="flashcards-fields">${selectField("size", "Tamanho da sessão", sessionSizes.map((id) => ({ id, name: `${id} cartões` })), ui.size)}</div>
-        <p class="flashcards-note">Um cartão esquecido volta até duas vezes na mesma sessão, como reaprendizagem. Essas reapresentações não contam como cartões novos nem entram na meta diária.</p>
+      <details class="flashcards-modes" ${disclosure("modes")}>
+        <summary id="flashcard-modes-toggle">Domínio, categoria e dificuldades${ui.refs.length ? " ou cartões relacionados" : ""}</summary>
+        <ul id="flashcard-study-modes" role="list">${otherStudyModes(ui)}</ul>
       </details>
+      ${dailyGoal(ui, stats, agendaReady)}
+    </section>`;
+  return `${flashBreadcrumbs(certification)}
+    <header class="aws-library-hero flashcards-hero">
+      <div class="aws-library-hero-copy">
+        <span class="aws-library-exam-code">${e(certification.code)}</span><h1 tabindex="-1">Flashcards AWS</h1>
+      </div>
+      ${overview}
+      ${ui.tutorial || invite ? "" : button("tutorial-open", "Como estudar com Flashcards")}
+    </header>
+    ${links}
+    ${ui.tutorial ? tutorialPanel(ui) : ""}
+    ${ui.invalid ? '<p role="status">O filtro do endereço não está disponível. A revisão diária foi selecionada.</p>' : ""}
+    ${paused ? `<section class="flashcards-panel flashcards-resume" aria-labelledby="flashcard-resume-heading">
+      <h2 id="flashcard-resume-heading" tabindex="-1">Sessão pausada</h2>
+      <p>Fila inicial de ${e(plural(ui.session.queue.length, "cartão", "cartões"))} · <span>${e(plural(flashSessionPlan(ui.session).remaining, "cartão restante", "cartões restantes"))}.</span></p>
+      <div class="flashcards-actions">${button("resume", "Retomar sessão", "primary")}${button("end", "Encerrar sessão")}</div>
+      <p>Você vai retomar a mesma fila. Mudar o ritmo ou o tamanho só afeta a próxima sessão.</p>
     </section>
-    ${metrics(ui, available, progress, schedule, agenda, agendaReady)}
-    ${tutorialInvite(ui)}
+    <details class="flashcards-next-setup" ${disclosure("next")}>
+      <summary id="flashcard-next-toggle">Configurar a próxima sessão</summary>${settings}
+    </details>` : settings}
     ${upcoming(ui, agenda, schedule, agendaReady)}
-    <details class="flashcards-modes" ${disclosure("modes")}>
-      <summary id="flashcard-modes-toggle">Outras formas de estudar</summary>
-      <ul id="flashcard-study-modes" role="list">${otherStudyModes(ui)}</ul>
-    </details>
+    ${breakdown}
+    ${invite}
+    <p class="flashcards-note">Ao recarregar a página, a próxima sessão volta a ${e(flashcardPaces[defaultFlashcardPace].name)} e ${defaultSessionSize} cartões.</p>
     ${storageNotice(ui)}`;
 }
 
@@ -424,10 +474,10 @@ function duration(ms) {
   return plural(days, "dia", "dias") + (hours ? ` e ${plural(hours, "hora", "horas")}` : "");
 }
 
-function study(certification, ui, recommendations) {
+function study(certification, ui, recommendations, links) {
   const { session } = ui;
   const { next } = flashSessionPlan(session);
-  if (!next) return summary(certification, ui, recommendations);
+  if (!next) return summary(certification, ui, recommendations, links);
   const card = byKey.get(next.key);
   const total = session.queue.length;
   const practiceKeys = new Set(session.practice);
@@ -621,7 +671,7 @@ function summaryRecommendations(ui, sessionSummary, analytics, now) {
   </section>`;
 }
 
-function summary(certification, ui, recommendations, journeyReturnLabel) {
+function summary(certification, ui, recommendations, links) {
   const { session } = ui;
   const result = flashSessionSummary(session);
   const { reviewed, practiced, remaining, exhausted, ratings, reentries, otherTab } = result;
@@ -632,19 +682,20 @@ function summary(certification, ui, recommendations, journeyReturnLabel) {
       <h1 id="flashcard-session-summary" tabindex="-1">${remaining ? "Sessão encerrada" : "Sessão concluída"}</h1>
       <p>${e(plural(reviewed + practiced, "cartão com primeira avaliação", "cartões com primeira avaliação"))} · ${e(plural(reviewed, "revisão programada", "revisões programadas"))} · ${e(plural(remaining, "restante", "restantes"))}.</p>
       ${practiced ? `<p data-flashcard-practice-summary>${e(plural(practiced, "cartão em prática", "cartões em prática"))}. A prática não altera a agenda, o progresso confirmado nem os horários de revisão.</p>` : ""}
-      ${reentries ? `<p data-flashcard-relearning-summary>${e(plural(reentries, "reapresentação em prática", "reapresentações em prática"))}. Esses retornos ficam registrados só nesta sessão.</p>` : ""}
+      ${reentries ? `<p data-flashcard-relearning-summary>${e(plural(reentries, "reapresentação em prática", "reapresentações em prática"))}. Na reaprendizagem, o mesmo cartão volta sem contar como novo nem alterar a agenda.</p>` : ""}
       ${exhausted ? `<p>${e(plural(exhausted, "cartão chegou ao limite de retornos", "cartões chegaram ao limite de retornos"))}. Você pode voltar em outra sessão.</p>` : ""}
-      ${reviewed ? "<p>As autoavaliações registram como você lembrou nesta sessão. Para verificar sua compreensão, aplique o conceito em um cenário novo.</p>" : ""}
+      ${reviewed ? `<h2 class="flashcards-rating-title">Lembrança nas revisões programadas</h2>
       <dl class="flashcards-summary">${Object.entries(recallLabels).map(([id, label]) =>
-        `<div><dt>${e(label)}</dt><dd>${ratings[id]}</dd></div>`).join("")}</dl>
+        `<div><dt>${e(label)}</dt><dd>${ratings[id]}</dd></div>`).join("")}</dl>` : ""}
       ${otherTab ? '<p>Cartões avaliados em outra aba ficaram com o registro mais recente.</p>' : ""}
       ${schedule}
       ${recommendations && reviewed + practiced ? `<div data-flashcard-summary-recommendations>${recommendations(
         (analytics, now) => summaryRecommendations(ui, result, analytics, now))}</div>` : ""}
       <div class="flashcards-actions">
         ${button("home", remaining ? "Voltar aos Flashcards" : "Continuar estudando", "primary", 'id="flashcard-summary-home"')}
-        ${journeyReturnLabel ? `<button type="button" class="button secondary" id="flashcard-journey-return" data-study-journey-return><span data-study-journey-return-label>${e(journeyReturnLabel)}</span></button>` : ""}
       </div>
+      ${links}
+      <p class="flashcards-note">Você pode ajustar a próxima sessão antes de começar.</p>
       ${forecast(ui, Boolean(schedule))}
     </section>`;
 }
@@ -719,7 +770,7 @@ function tutorialInvite(ui) {
   if (ui.tutorial || tutorialSeen(ui) || (ui.session && !ui.session.finished)) return "";
   return `<section class="flashcards-panel flashcards-tutorial-invite" aria-labelledby="flashcard-tutorial-invite-heading">
     <h2 id="flashcard-tutorial-invite-heading" tabindex="-1">Primeira vez nos Flashcards?</h2>
-    <p>Veja em três passos, com um cartão de exemplo, como estudar. Nada é salvo e nenhuma sessão começa sozinha.</p>
+    <p>Tente responder de memória, revele a resposta e avalie o que lembrou. Pratique com um exemplo sem salvar avaliações.</p>
     <div class="flashcards-actions">${button("tutorial-start", "Começar tutorial")}${button("tutorial-skip", "Pular")}</div></section>`;
 }
 
@@ -736,17 +787,19 @@ function tutorialAction(ui, action, target, render) {
   } else if (["tutorial-skip", "tutorial-exit", "tutorial-done"].includes(action)) {
     ui.tutorial = null;
     markTutorialSeen(ui);
-    return render("#flashcard-setup-heading");
+    return render(ui.session ? "#flashcard-resume-heading" : "#flashcard-setup-heading");
   } else return;
   return render("#flashcard-tutorial-heading");
 }
 
-export function renderFlashcards(certification, segments, me, getMissedQuestions, getRecommendations, journeyReturnLabel = "") {
+export function renderFlashcards(certification, segments, me, getMissedQuestions, getRecommendations, { source, fromJourney, journeyLabel } = {}) {
   const ui = viewFor(me, certification.id, segments);
   const recommendations = getRecommendations && ((markup) => getRecommendations(me, certification.id, markup));
-  if (ui.screen === "study") return study(certification, ui, recommendations);
-  if (ui.screen === "summary") return summary(certification, ui, recommendations, journeyReturnLabel);
-  return home(certification, ui, getMissedQuestions);
+  const showJourney = fromJourney || source?.journey || (ui.screen === "summary" && ui.refs.length);
+  const links = returnLinks(ui, source, showJourney ? journeyLabel?.() : "");
+  if (ui.screen === "study") return study(certification, ui, recommendations, links);
+  if (ui.screen === "summary") return summary(certification, ui, recommendations, links);
+  return home(certification, ui, getMissedQuestions, links);
 }
 
 export function flashcardSettings(target, getMissedQuestions) {
@@ -756,12 +809,13 @@ export function flashcardSettings(target, getMissedQuestions) {
     const previousMode = current.mode;
     current.mode = target.value === "free" ? "free" : "daily";
     if (current.mode === "daily") current.pace = target.value;
+    else Object.assign(current, { category: "", domain: "", query: "" });
     if (current.mode !== previousMode) {
-      document.getElementById("flashcard-setup-heading").textContent = flashcardModes[current.mode][0];
+      document.getElementById("flashcard-setup-heading").textContent = modeTitle(current.mode);
+      document.getElementById("flashcard-daily-return").innerHTML = dailyReturn(current);
       document.getElementById("flashcard-mode-fields").innerHTML = studyModeFields(current);
       document.getElementById("flashcard-study-modes").innerHTML = otherStudyModes(current);
     }
-    document.getElementById("flashcard-pace-note").textContent = paceNote(current);
   }
   if (setting === "size" && sessionSizes.includes(Number(target.value))) {
     current.size = Number(target.value);
@@ -770,8 +824,8 @@ export function flashcardSettings(target, getMissedQuestions) {
   if (setting === "category" && (!target.value || categories.some(({ id }) => id === target.value))) current.category = target.value;
   if (setting === "domain" && (!target.value || domains.some(({ id }) => id === target.value))) current.domain = target.value;
   if (setting === "query") current.query = target.value;
-  const { pool, selected } = modeSettings(current, getMissedQuestions);
-  const { offer, actions } = setup(current, pool, selected);
+  const { pool, selected, agendaReady } = modeSettings(current, getMissedQuestions);
+  const { offer, actions } = setup(current, pool, selected, agendaReady);
   document.getElementById("flashcard-offer").innerHTML = offer;
   document.getElementById("flashcard-next-actions").innerHTML = actions;
 }
@@ -903,6 +957,7 @@ export async function flashcardAction(target, getMissedQuestions, render) {
   if (ui.screen === "home" && action.startsWith("tutorial-")) return tutorialAction(ui, action, target, render);
   if (ui.screen === "home" && action === "mode" && Object.hasOwn(flashcardModes, target.dataset.value)) {
     ui.mode = target.dataset.value;
+    if (ui.mode === "free") Object.assign(ui, { category: "", domain: "", query: "" });
     ui.clock = flashClock(ui.sync);
     return render("#flashcard-setup-heading");
   }
