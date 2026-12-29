@@ -2,7 +2,7 @@
 
 - **Status:** Aceito — Implementado na Onda 1 (`#328` / PR `#335`) e expandido na Onda 2 (`#361`, Refs `#190`)
 - **Data:** 2026-12-26 (atualizado em 2026-12-29 na `#361`)
-- **Contexto operacional:** Rodada 12 / Rodada 13 (`#65` · Carbon OP 1) e Continuidade Pedagógica V2 (`#65` · Argon OP 1)
+- **Contexto operacional:** Rodada 12 / Rodada 13 (`#65` · Carbon OP 1) e Continuidade Pedagógica V2 (`#65` · Gemini Carbon / Argon OP 1 e Codex OP 9)
 - **Documento arquitetural completo:** [arquitetura-aprendizagem-integrada-clf-c02.md](arquitetura-aprendizagem-integrada-clf-c02.md)
 - **Evidências e matriz antes/depois da Onda 2:** [evidence/integrated-learning-v2-361/README.md](evidence/integrated-learning-v2-361/README.md)
 
@@ -10,7 +10,7 @@
 
 ## 1. Contexto e Problema
 
-O Portal Escola da Nuvem já conta com recursos maduros para a certificação **AWS Certified Cloud Practitioner (CLF-C02)**: Biblioteca de serviços (`s:`), Fundamentos (`f:`), Comparador com prática de decisão O1 (`c:`), Animações interativas com modo de previsão O2, Flashcards (`274` cartões), Desafios conceituais (`22` cenários), Simulados (`24` bancos / `1.560` questões), Revisão com contraste de confusões O3, Confirmação espaçada O4, Relatório por domínio, Learning Analytics, Trilhas de recuperação e Minha Jornada de Estudos.
+O Portal Escola da Nuvem já conta com recursos maduros para a certificação **AWS Certified Cloud Practitioner (CLF-C02)**: Biblioteca de serviços (`s:`), Fundamentos (`f:`), Comparador com prática de decisão O1 (`c:`), Animações interativas com modo de previsão O2, Flashcards (`339` cartões), Desafios conceituais (`30` cenários), Simulados (`24` bancos / `1.560` questões), Revisão com contraste de confusões O3, Confirmação espaçada O4, Relatório por domínio, Learning Analytics, Trilhas de recuperação e Minha Jornada de Estudos.
 
 Apesar da riqueza individual de cada módulo, a auditoria empírica do fluxo do estudante revelou rupturas concretas de continuidade — sobretudo em **Redes e Segurança**:
 
