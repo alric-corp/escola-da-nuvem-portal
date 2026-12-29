@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { awsIconCatalog } from "../frontend/assets/aws-icons/catalog.js";
 import { challengePath } from "../frontend/aws-challenges-navigation.js";
 import { evaluateChallengeChoice, placeChallengeOption, validateChallenge } from "../frontend/aws-challenges.js";
-import { comparisonReference } from "../frontend/aws-comparisons/index.js";
+import { comparisonReference, getComparison } from "../frontend/aws-comparisons/index.js";
 import { challengeSummary } from "../frontend/data/aws-challenges/catalog.js";
 import {
   challengeMatrix, challengeSolutions, validateChallengeDefinition, validateChallengeSummary,
@@ -34,7 +34,7 @@ test("a ficha segue o contrato V2 e os vínculos canônicos da tarefa 3.7", () =
     today: "2026-12-14",
     resolveRelated(ref) {
       const [kind, slug] = ref.split(":");
-      return kind === "s" && Boolean(comparisonReference(["service", slug]));
+      return kind === "c" ? Boolean(getComparison(slug)) : Boolean(comparisonReference([kind === "s" ? "service" : "fundamental", slug]));
     },
   };
   assert.deepEqual(validateChallengeSummary(dataAnalyticsAiSummary, context), []);
@@ -43,8 +43,12 @@ test("a ficha segue o contrato V2 e os vínculos canônicos da tarefa 3.7", () =
   assert.equal(dataAnalyticsAi.task, "3.7");
   assert.equal(dataAnalyticsAi.layout.kind, "cards");
   assert.equal(challengePath(dataAnalyticsAi.id), "clf-c02/desafios/clf-dados-analytics-ia");
-  assert.deepEqual(new Set(dataAnalyticsAi.related), new Set(solutions.map(([, service]) => "s:" + service)));
-  assert.equal(dataAnalyticsAi.related.length, solutions.length);
+  const expectedRelated = [
+    ...solutions.map(([, service]) => "s:" + service),
+    "f:analytics-e-ia", "f:machine-learning-e-ia", "c:analytics-aws",
+  ];
+  assert.deepEqual(new Set(dataAnalyticsAi.related), new Set(expectedRelated));
+  assert.equal(dataAnalyticsAi.related.length, expectedRelated.length);
   const registered = challengeSummary(dataAnalyticsAi.id);
   if (registered) assert.deepEqual(registered, dataAnalyticsAiSummary);
 });

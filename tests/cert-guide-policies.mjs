@@ -9,7 +9,7 @@ const text = (id) => JSON.stringify(section(id).blocks);
 
 test("a fatia é um módulo declarativo CLF-C02 com seções e fontes estáveis", () => {
   assert.equal(policies.certification, "clf-c02");
-  assert.equal(policies.version, "0.1.0");
+  assert.equal(policies.version, "0.2.0");
   assert.deepEqual(validateGuideModule(policies), []);
   assert.deepEqual(JSON.parse(JSON.stringify(policies)), policies);
   assert.deepEqual(policies.sections.map(({ id }) => id), [
@@ -41,13 +41,16 @@ test("ausência, mudança de horário e nova tentativa têm orientações distin
   assert.match(timing, /24 horas de antecedência/);
   assert.match(timing, /duas vezes/);
   assert.match(timing, /24 horas depois do horário perdido/);
-  assert.match(timing, /exceção médica/);
+  assert.match(timing, /exceção médica[^.]*à Pearson VUE/);
+  assert.match(timing, /Manage Pearson Exams/);
+  assert.match(timing, /a validade não é prorrogada/);
   assert.match(text("resultado-nao-aprovado"), /14 dias corridos/);
 });
 
 test("o resultado oficial e os caminhos dos dois resultados ficam disponíveis", () => {
   assert.match(text("resultado"), /cinco dias úteis/);
   assert.match(text("resultado"), /Exam History/);
+  assert.match(text("resultado"), /Em geral, a tela não mostra aprovado ou reprovado/);
   assert.match(text("resultado"), /pontuação geral/);
   assert.match(text("resultado"), /Exemplo fictício/);
   assert.match(resolveFacts(text("resultado")), /escala de 100 a 1\.000, com nota mínima 700/);

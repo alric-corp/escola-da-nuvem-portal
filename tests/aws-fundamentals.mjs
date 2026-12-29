@@ -216,7 +216,10 @@ const messagingId = "integracao-e-eventos";
 const messaging = decisionScenarios[messagingId];
 const cryptoId = "criptografia";
 const crypto = decisionScenarios[cryptoId];
-const hintedIds = [messagingId, cryptoId];
+const migrationId = "estrategias-de-migracao";
+const migration = decisionScenarios[migrationId];
+const storage = decisionScenarios[storageId];
+const hintedIds = [messagingId, cryptoId, storageId, migrationId];
 const noFilters = { query: "", domain: "" };
 const practiceHtml = (page) => page.slice(page.indexOf('aria-labelledby="aws-library-foundation-practice"'),
   page.indexOf('aria-labelledby="aws-library-foundation-how"'));
@@ -445,7 +448,7 @@ test("#237: verificar mostra o retorno com a fonte oficial, e trocar a opção o
 // A guarda do laboratório #327 tem testes próprios. Todo o restante da ficha, inclusive a V1, deve continuar idêntico.
 const outsideLab = (html) => !html.includes("data-wa-case") ? html : html.replace(/<section [^>]*aria-labelledby="aws-library-foundation-explore"[^>]*>[\s\S]*?<\/section>/, "");
 
-test("#237/#309: fora do laboratório, só as práticas guiadas de mensagens e de criptografia dependem do valor da guarda", () => {
+test("#237/#309: fora do laboratório, só as práticas guiadas da O8 (mensagens, criptografia, S3 e 7 Rs) dependem do valor da guarda", () => {
   for (const { id } of fundamentals) {
     const page = fundamentalsPage(certification, id, noFilters);
     const library = (value) => awsLibraryPage({ certification, foundation: id, study: fundamentalsModule, challengeHintsVisible: value });
@@ -488,6 +491,15 @@ test("#237/#309: fora do laboratório, só as práticas guiadas de mensagens e d
   for (const item of crypto.items) assert.ok(scenarioHtml(cryptoHidden, item.id).includes(guardedCheck(cryptoId, item, true)), item.id);
   assert.equal((cryptoVisible.match(/data-challenge-hints hidden/g) ?? []).length, 0);
   assert.equal(cryptoHidden.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), cryptoVisible);
+  // Classes do S3 e 7 Rs (terceira fatia): a mesma cobertura, com o restante da página igual.
+  for (const [topicId, practice] of [[storageId, storage], [migrationId, migration]]) {
+    const shown = fundamentalsPage(certification, topicId, noFilters);
+    const guarded = fundamentalsPage(certification, topicId, noFilters, undefined, undefined, false);
+    assert.equal((guarded.match(/data-challenge-hints hidden>/g) ?? []).length, guardCount(practice), topicId);
+    for (const item of practice.items) assert.ok(guarded.includes(guardedCheck(topicId, item, true)), item.id);
+    assert.equal((shown.match(/data-challenge-hints hidden/g) ?? []).length, 0, topicId);
+    assert.equal(guarded.replaceAll("data-challenge-hints hidden>", "data-challenge-hints>"), shown, topicId);
+  }
 });
 
 test("#237 (O8, fatia 2): criptografia tem caso resolvido fora das opções e duas pistas por cenário, sem nomear opção nem serviço", async () => {
@@ -553,7 +565,7 @@ test("#237 (O8, fatia 2): a página de criptografia abre o caso resolvido só po
 
 test("#309: com a verificação oculta pela guarda, o botão não responde; as práticas sem caso resolvido nem pistas não mudam", () => {
   // A guarda oculta o bloco do botão; uma ativação programática não grava retorno nem registra a troca de opção.
-  for (const [topicId, chosen] of [[messagingId, "queue"], [cryptoId, "sse-s3"]]) {
+  for (const [topicId, chosen] of [[messagingId, "queue"], [cryptoId, "sse-s3"], [storageId, "standard"], [migrationId, "retire"]]) {
     const ref = `${topicId}/${decisionScenarios[topicId].items[0].id}`;
     const blocked = decisionStub(chosen);
     checkDecision({ dataset: { awsDecisionCheck: ref }, parentElement: { hidden: true }, closest: () => blocked.container });
@@ -562,11 +574,85 @@ test("#309: com a verificação oculta pela guarda, o botão não responde; as p
     checkDecision({ dataset: { awsDecisionCheck: ref }, parentElement: { hidden: false }, closest: () => open.container });
     assert.ok(open.feedback.dataset.result, topicId);
   }
-  // S3, 7 Rs e Well-Architected: botão e retorno direto no cenário, sem bloco da guarda, como antes.
-  for (const topicId of [storageId, "estrategias-de-migracao", "well-architected"]) {
+  // Identidades e Well-Architected: botão e retorno direto no cenário, sem bloco da guarda, como antes.
+  for (const topicId of ["identidades-e-permissoes", "well-architected"]) {
     const page = fundamentalsPage(certification, topicId, noFilters, undefined, undefined, false);
     assert.doesNotMatch(outsideLab(page), /<div data-challenge-hints/, topicId);
     assert.match(page, /<\/fieldset>\n {6}<button type="button" class="button secondary" data-aws-decision-check=/, topicId);
+  }
+});
+
+// #237 (O8), terceira fatia: classes do S3 e estratégias de migração. O SHA-256 fixa situações, opções (e a ordem),
+// respostas e retornos iguais aos da main 2c4e1b61: só as pistas são novas nos cenários.
+const thirdSlice = [
+  { topicId: storageId, practice: storage, items: "e00cc3fbadc765721126d1e869105a911cee12aed1cac51cd998d466e71fdc39",
+    names: /S3|Glacier|Standard|Intelligent|Express|One Zone|Deep Archive|Instant|Flexible|Lifecycle|Expedited|Bulk|EC2/i },
+  { topicId: migrationId, practice: migration, items: "1be476be0ec91192bda046c9542082b39835ef3e5e856df76820a3f9a5fe115b",
+    names: /Retire|Retain|Rehost|Relocate|Repurchase|Replatform|Refactor|re-architect|SaaS|lift|EC2|RDS|MGN|DMS|AWS/i },
+];
+
+test("#237 (O8, fatia 3): S3 e 7 Rs ganham duas pistas por cenário, sem nomear opção nem serviço, e nada mais muda nos cenários", async () => {
+  const { createHash } = await import("node:crypto");
+  for (const { topicId, practice, items, names } of thirdSlice) {
+    assert.equal(createHash("sha256").update(JSON.stringify(practice.items.map(({ hints, ...rest }) => rest))).digest("hex"), items, topicId);
+    for (const { id, hints } of practice.items) {
+      assert.equal(hints.length, 2, id);
+      for (const hint of hints) {
+        assert.ok(hint.trim().length > 20, `${id}: ${hint}`);
+        assert.doesNotMatch(hint, names, `${id}: ${hint}`);
+        for (const label of Object.values(practice.labels)) assert.ok(!hint.includes(label), `${id}: ${hint}`);
+      }
+      // A pista 1 é pergunta sobre a condição; a 2 enuncia o critério.
+      assert.match(hints[0], /\?$/, id);
+      assert.doesNotMatch(hints[1], /\?$/, id);
+    }
+  }
+});
+
+test("#237 (O8, fatia 3): o caso resolvido tem contexto, etapas com limites e fonte oficial, e não antecipa nenhum cenário", () => {
+  for (const { topicId, practice } of thirdSlice) {
+    const { summary, situation, steps, reference } = practice.example;
+    assert.equal(summary, "Ver um caso resolvido", topicId);
+    assert.match(situation, /fictícia/, topicId);
+    assert.deepEqual(steps.map(([title]) => title), ["Leia a necessidade e as restrições", "Elimine a opção plausível",
+      "Compare o que sobra", "Decida", "Pese limites e consequências"], topicId);
+    assert.equal(new URL(reference.url).hostname, "docs.aws.amazon.com", topicId);
+    // Contexto próprio: nenhuma situação de cenário é repetida no caso.
+    const text = [situation, ...steps.map(([, step]) => step)].join(" ");
+    for (const item of practice.items) assert.ok(!text.includes(item.situation) && !text.includes(item.explanation), item.id);
+  }
+  // S3: o caso decide pelo tempo de vida do objeto (expiração). Nenhum cenário pede apagar, então a decisão não se copia.
+  const [, , , decide] = storage.example.steps;
+  assert.match(decide[1], /regra de S3 Lifecycle que expira/);
+  for (const item of storage.items) assert.doesNotMatch(item.situation, /apag|expir|exclu/i, item.id);
+  // Fatos que o caso usa: mínimos de 128 KB e 30 dias no acesso infrequente; 90 e 180 dias no arquivo.
+  assert.match(storage.example.steps[1][1], /mínimo 128 KB por objeto e 30 dias/);
+  assert.match(storage.example.steps[2][1], /90 ou 180 dias.*menos de 128 KB não são monitorados/);
+  // 7 Rs: a decisão é o passo anterior à escolha. Ela não termina em nenhuma estratégia, que seria gabarito de um cenário.
+  for (const label of Object.values(migration.labels)) assert.ok(!migration.example.steps.some(([, step]) => step.includes(label)), label);
+  assert.match(migration.example.steps[3][1], /^Fazer primeiro o inventário e o mapa de dependências/);
+  // O serviço de descoberta citado no guia está fechado a novos clientes: o texto não o recomenda sem avisar.
+  assert.match(migration.example.steps[4][1], /Application Discovery Service não aceita novos clientes/);
+});
+
+test("#237 (O8, fatia 3): as páginas trazem o caso fechado, as pistas aninhadas e nenhuma resposta antes da verificação", () => {
+  for (const { topicId, practice } of thirdSlice) {
+    const page = fundamentalsPage(certification, topicId, noFilters);
+    const html = practiceHtml(page);
+    const example = html.indexOf(exampleMarkup());
+    assert.ok(example > 0 && example < html.indexOf('<ol class="aws-decisions">'), topicId);
+    assert.ok(html.includes(e(practice.example.reference.url)), topicId);
+    // Nem o caso nem as pistas abrem sozinhos. No S3, só o primeiro cenário da lista começa aberto, como antes.
+    assert.doesNotMatch(html, /<details[^>]*(aws-library-deepen|data-challenge-hints)[^>]*\sopen/, topicId);
+    assert.equal((html.match(/<details[^>]*\sopen/g) ?? []).length, topicId === storageId ? 1 : 0, topicId);
+    assert.equal((page.match(/data-challenge-hints/g) ?? []).length, guardCount(practice), topicId);
+    for (const item of practice.items) {
+      const hints = page.indexOf(hintsMarkup(item.hints));
+      assert.ok(hints > page.indexOf(`value="${item.options.at(-1)}"`, page.indexOf(`name="aws-decision-${topicId}-${item.id}"`))
+        && hints < page.indexOf(`data-aws-decision-check="${topicId}/${item.id}"`), item.id);
+      for (const text of [item.explanation, ...Object.values(item.others)]) assert.ok(!page.includes(e(text)), `${item.id}: ${text}`);
+    }
+    assert.doesNotMatch(page, /A resposta é|Correto\.|Ainda não\./, topicId);
   }
 });
 

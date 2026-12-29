@@ -470,6 +470,7 @@ export default [
   {
     id: "guardduty-inspector-macie-security-hub",
     category: "seguranca",
+    relatedRefs: [["fundamental", "protecao-e-deteccao"]],
     title: "GuardDuty × Inspector × Macie × Security Hub",
     description: "Distinga atividade suspeita, vulnerabilidades, dados sensíveis e priorização de achados.",
     objective: "Identificar qual evidência cada serviço produz e como os achados se complementam.",
@@ -587,6 +588,7 @@ export default [
   {
     id: "shield-waf",
     category: "seguranca",
+    relatedRefs: [["fundamental", "protecao-e-deteccao"], ["fundamental", "seguranca-de-redes"]],
     title: "Shield × WAF",
     description: "Proteja a disponibilidade contra DDoS e controle as requisições web por regras.",
     objective: "Distinguir mitigação de ataques de negação de serviço e inspeção de requisições HTTP, incluindo o uso combinado.",
@@ -657,6 +659,7 @@ export default [
   {
     id: "iam-cognito-identity-center",
     category: "seguranca",
+    relatedRefs: [["fundamental", "identidades-e-permissoes"], ["fundamental", "credenciais-e-federacao"]],
     title: "IAM × Cognito × IAM Identity Center",
     description: "Separe permissões sobre recursos AWS, usuários de aplicações e acesso da equipe às contas.",
     objective: "Escolher o serviço a partir de quem acessa qual recurso e do tipo de credencial necessário.",
@@ -745,6 +748,7 @@ export default [
   {
     id: "kms-cloudhsm-secrets-manager",
     category: "seguranca",
+    relatedRefs: [["fundamental", "criptografia"]],
     title: "KMS × CloudHSM × Secrets Manager",
     description: "Diferencie chaves criptográficas, hardware criptográfico dedicado e segredos de aplicações.",
     objective: "Escolher pelo tipo de material protegido e pelo controle operacional exigido.",
@@ -833,6 +837,7 @@ export default [
   {
     id: "cloudwatch-cloudtrail-config-x-ray",
     category: "seguranca",
+    relatedRefs: [["fundamental", "auditoria-e-observabilidade"], ["fundamental", "governanca-e-conformidade"]],
     title: "CloudWatch × CloudTrail × Config × X-Ray",
     description: "Investigue operação, atividade de API, estado de recursos e caminho de requisições.",
     objective: "Começar uma investigação pela evidência que responde à pergunta e reunir fontes complementares quando necessário.",

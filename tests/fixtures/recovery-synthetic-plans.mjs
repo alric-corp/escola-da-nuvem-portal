@@ -17,7 +17,7 @@ const themes = {
     reason: "Cada serviço de detecção olha um tipo de risco diferente; o foco é associar o risco ao serviço." },
   criptografia: { title: "Criptografia e segredos", minutes: 30, read: "f:criptografia", compare: "c:kms-cloudhsm-secrets-manager", flash: "f:criptografia", challenge: "clf-criptografia-chaves-segredos",
     reason: "Chaves, módulos dedicados e segredos têm papéis distintos que costumam ser trocados nas alternativas." },
-  "bancos-gerenciados": { title: "Bancos de dados gerenciados", minutes: 45, read: "f:bancos-e-cache", compare: "c:bancos-gerenciados", flash: "c:bancos-gerenciados", challenge: null,
+  "bancos-gerenciados": { title: "Bancos de dados gerenciados", minutes: 45, read: "f:bancos-e-cache", compare: "c:bancos-gerenciados", flash: "c:bancos-gerenciados", challenge: "clf-escolha-bancos-de-dados",
     reason: "Escolher entre modelo relacional, chave-valor, documento e grafo depende do padrão de acesso descrito no cenário." },
   "multi-az-replicas": { title: "Multi-AZ e réplicas de leitura", minutes: 30, read: "s:rds", compare: "c:disponibilidade-e-replicas-rds", flash: "c:disponibilidade-e-replicas-rds", challenge: null,
     reason: "Alta disponibilidade e escala de leitura resolvem problemas diferentes e aparecem juntas nas questões." },

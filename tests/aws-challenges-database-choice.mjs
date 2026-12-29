@@ -19,7 +19,7 @@ const summary = {
   id: "clf-escolha-bancos-de-dados", version: 1, title: "Escolha de bancos de dados", task: "3.4", secondaryTasks: [],
   domainId: "tecnologia-servicos", domain: "Tecnologia e serviços da nuvem",
   description: "Escolha o banco, o apoio ou a ferramenta de migração para cada necessidade de uma loja virtual.",
-  icon: ["services", "dynamodb"], related: ["s:rds", "s:aurora", "s:dynamodb", "s:elasticache", "s:dms"],
+  icon: ["services", "dynamodb"], related: ["s:rds", "s:aurora", "s:dynamodb", "s:elasticache", "s:dms", "f:bancos-e-cache", "c:bancos-gerenciados"],
 };
 const definition = { ...summary, ...databaseChoice };
 

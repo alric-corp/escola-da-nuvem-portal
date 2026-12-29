@@ -108,7 +108,7 @@ export const challengeCatalog = [
     domain: "Tecnologia e serviços da nuvem",
     description: "Escolha onde cada carga da loja roda e como o site acompanha a variação de tráfego.",
     icon: ["services","ec2"],
-    related: ["s:ec2","s:lambda","s:ecs","s:eks","s:fargate","s:auto-scaling","f:computacao-na-aws","f:containers-e-serverless","c:computacao-elastica"],
+    related: ["s:ec2","s:lambda","s:ecs","s:eks","s:fargate","s:auto-scaling","f:computacao-na-aws","f:containers-e-serverless","f:elasticidade-e-resiliencia","c:computacao-elastica","c:containers-na-aws"],
   },
   {
     id: "clf-escolha-bancos-de-dados",
@@ -120,7 +120,7 @@ export const challengeCatalog = [
     domain: "Tecnologia e serviços da nuvem",
     description: "Escolha o banco, o apoio ou a ferramenta de migração para cada necessidade de uma loja virtual.",
     icon: ["services","dynamodb"],
-    related: ["s:rds","s:aurora","s:dynamodb","s:elasticache","s:dms"],
+    related: ["s:rds","s:aurora","s:dynamodb","s:elasticache","s:dms","f:bancos-e-cache","c:bancos-gerenciados"],
   },
   {
     id: "clf-redes-conectividade",
@@ -168,7 +168,7 @@ export const challengeCatalog = [
     domain: "Conceitos da nuvem",
     description: "Escolha como uma loja virtual atende a demanda normal e os picos, ligue cada necessidade ao benefício da nuvem e descubra quando ela não sai mais barata.",
     icon: ["services", "auto-scaling"],
-    related: ["s:ec2", "s:auto-scaling", "s:compute-optimizer", "s:license-manager", "s:migration-evaluator", "f:infraestrutura-global", "f:cobranca-e-custos", "c:computacao-elastica"],
+    related: ["s:ec2", "s:auto-scaling", "s:compute-optimizer", "s:license-manager", "s:migration-evaluator", "f:beneficios-da-nuvem", "f:elasticidade-e-resiliencia", "f:infraestrutura-global", "f:cobranca-e-custos", "c:computacao-elastica", "c:escala-elasticidade-e-agilidade"],
   },
   {
     id: "clf-auditoria-governanca-conformidade",
@@ -272,6 +272,7 @@ export const challengeCatalog = [
     related: [
       "s:athena", "s:kinesis", "s:glue", "s:redshift", "s:quick",
       "s:sagemaker-ai", "s:rekognition", "s:comprehend", "s:lex", "s:polly",
+      "f:analytics-e-ia", "f:machine-learning-e-ia", "c:analytics-aws",
     ],
   },
   {

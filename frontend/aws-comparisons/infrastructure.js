@@ -198,6 +198,7 @@ export default [
     objective: "Escolher armazenamento a partir da interface que a aplicação espera, de quem precisa acessar o dado e de quanto tempo ele precisa sobreviver.",
     recommended: true,
     initial: ["s3", "ebs", "efs"],
+    relatedRefs: [["service", "fsx"], ["service", "storage-gateway"]],
     dimensions: ["Tipo", "Persistência", "Interface de acesso", "Compartilhamento", "Escopo de disponibilidade", "Perfil de latência", "Modelo de cobrança"],
     participants: [
       {
@@ -649,6 +650,7 @@ export default [
     title: "Budgets × Cost Explorer × Pricing Calculator × CUR",
     description: "Diferencie estimar uma solução, investigar a conta, acompanhar limites e exportar dados detalhados.",
     objective: "Partir da decisão financeira e escolher a ferramenta que entrega estimativa, análise, alerta ou dados para processamento.",
+    relatedRefs: [["fundamental", "cobranca-e-custos"], ["service", "organizations"], ["service", "compute-optimizer"]],
     dimensions: ["Finalidade", "Estimativa futura", "Análise de consumo", "Alertas", "Granularidade", "Recomendações e ações"],
     participants: [
       {
@@ -743,7 +745,7 @@ export default [
     objective: "Reconhecer o que muda na fatura, quando existe capacidade reservada e quais cargas toleram interrupção.",
     recommended: true,
     initial: ["on-demand", "reserved-instances", "spot", "savings-plans"],
-    relatedRefs: [["service", "ec2"]],
+    relatedRefs: [["service", "ec2"], ["service", "fargate"], ["service", "lambda"], ["fundamental", "cobranca-e-custos"]],
     dimensions: ["O que é contratado", "Compromisso", "Risco de interrupção do modelo", "Reserva de capacidade", "Quando a economia aparece"],
     participants: [
       {

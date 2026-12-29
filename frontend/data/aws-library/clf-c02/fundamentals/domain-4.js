@@ -197,7 +197,7 @@ export const domain4Topics = [
       "Business Support+ e Business Support são planos distintos. Materiais antigos podem usar os nomes anteriores.",
       "Um evento no AWS Health é diferente de uma métrica de aplicação. Use CloudWatch para observar métricas e logs da sua carga.",
     ],
-    services: ["aws-support", "health-dashboard", "trusted-advisor", "cloudwatch"],
+    services: ["aws-support", "health-dashboard", "trusted-advisor", "service-quotas", "cloudwatch"],
     related: ["orientacao-e-parceiros", "ferramentas-de-custos", "cobranca-e-custos", "well-architected"],
     references: [
       { label: "Planos de AWS Support", url: "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html" },

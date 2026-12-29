@@ -189,7 +189,7 @@ export const platformServices = {
         "Reserved Instances e Savings Plans oferecem descontos com compromisso de um ou três anos. Uma RI zonal reserva capacidade na zona escolhida. RI regional e Savings Plans dão desconto sem reservar capacidade.",
         "Savings Plans exigem um compromisso de valor por hora. O Compute Savings Plans também pode cobrir uso elegível de Fargate e Lambda."
       ],
-      relatedServices: ["vpc", "ebs", "lambda", "fargate", "elastic-beanstalk", "batch"],
+      relatedServices: ["vpc", "ebs", "auto-scaling", "lambda", "fargate", "elastic-beanstalk", "batch"],
       officialLinks: [
         { label: "Guia do Amazon EC2", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html" },
         { label: "Reserved Instances e reserva de capacidade", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html" },
@@ -301,7 +301,7 @@ export const platformServices = {
         "Funções duráveis podem retomar fluxos após pausas, preservando o progresso entre invocações. Para um processo que precisa permanecer ativo continuamente, avalie Fargate ou EC2.",
         "A função usa um papel IAM para acessar recursos. Dados guardados apenas na memória da execução podem desaparecer entre invocações."
       ],
-      relatedServices: ["s3", "ec2", "fargate", "iam"],
+      relatedServices: ["s3", "api-gateway", "ec2", "fargate", "iam"],
       officialLinks: [
         { label: "Guia do AWS Lambda", url: "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html" },
         { label: "Limites de duração por invocação", url: "https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html" },
