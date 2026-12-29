@@ -147,6 +147,12 @@ test("G6: o link direto e a recarga revelam a seção do Guia sem acrescentar en
   await expectSection(page, "guia-scheduling-voucher");
   await page.goBack();
   await page.locator('[data-guide-answer="scheduling/voucher"]:focus').waitFor();
+  // A entrada intermediária é destino ao avançar e origem ao voltar.
+  await page.goForward();
+  await expectSection(page, "guia-scheduling-voucher");
+  await page.goForward();
+  await expectSection(page, "guia-scheduling-documentacao-e-idiomas");
+  assert.equal(await page.evaluate(() => history.length), entries + 1);
 
   const tab = await page.context().newPage();
   await tab.goto(guide + "#guia-exam-formatos");

@@ -307,6 +307,10 @@ function revealGuideOrigin({ container, href }) {
   return true;
 }
 
+// Uma entrada intermediária pode ter um destino no endereço e um atalho de retorno.
+// A posição na sequência do Guia distingue Voltar de Avançar, inclusive depois de recarregar.
+let guideStep = 0;
+
 function followGuideLink(event, link) {
   const target = document.getElementById(link.hash.slice(1));
   if (!target || !target.closest(".cert-guide")) return false;
@@ -315,7 +319,8 @@ function followGuideLink(event, link) {
   const container = link.parentElement?.closest(".cert-guide-section[id], .cert-guide-stage[id]");
   const { guideTarget, guideReturn, ...rest } = history.state ?? {};
   history.replaceState({ ...rest, guideReturn: { container: container?.id ?? null, href: link.getAttribute("href") } }, "", location.href);
-  history.pushState({ ...rest, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
+  guideStep = (rest.guideStep ?? 0) + 1;
+  history.pushState({ ...rest, guideStep, guideTarget: target.id }, "", `${location.pathname}${location.search}#${target.id}`);
   revealGuideTarget(target);
   return true;
 }
@@ -358,11 +363,16 @@ function onChange(event) {
 export function mountCertGuide(root = globalThis.document) {
   const doc = root?.ownerDocument ?? root;
   if (!doc?.addEventListener) return;
-  // O navegador preserva history.state ao recarregar. Só Voltar/Avançar usa o atalho de origem.
+  // O navegador preserva history.state ao recarregar. Só Voltar usa o atalho de origem.
   if (doc.defaultView && !doc.querySelector(".cert-guide")) restoreGuidePosition(doc);
   if (doc.certGuideMounted) return;
   doc.certGuideMounted = true;
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
-  doc.defaultView?.addEventListener("popstate", ({ state }) => restoreGuidePosition(doc, state?.guideReturn));
+  guideStep = doc.defaultView?.history.state?.guideStep ?? 0;
+  doc.defaultView?.addEventListener("popstate", ({ state }) => {
+    const step = state?.guideStep ?? 0;
+    restoreGuidePosition(doc, step < guideStep ? state?.guideReturn : null);
+    guideStep = step;
+  });
 }
