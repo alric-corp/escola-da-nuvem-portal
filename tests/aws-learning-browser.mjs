@@ -571,3 +571,151 @@ test("Recomendações são legíveis no mobile, na ampliação de texto e nos te
     await capture("09-mobile", recommendations(mobile.page), true);
   }
 });
+
+const trainingLinks = (scope) => scope.locator('a[href*="treino-rapido"]');
+const practiceProgress = (page) => page.evaluate(() =>
+  Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith("avanca.practice"))));
+
+test("#370: a mesma questão 1 em quatro bancos abre apenas a configuração do domínio correspondente", async (t) => {
+  const cases = [
+    ["clf-c02-easy-04-v1", "1", "Conceitos de nuvem"],
+    ["clf-c02-06-v1", "2", "Segurança e conformidade"],
+    ["clf-c02-02-v1", "3", "Tecnologia e serviços da nuvem"],
+    ["clf-c02-03-v1", "4", "Cobrança, preços e suporte"],
+  ];
+  for (const [examId, domain, title] of cases) {
+    const bank = practiceExamById(examId);
+    const entry = recoveryFixture(bank, [1, 2, 3], { 1: ["A"], 2: questionById(2, examId).correct });
+    assert.equal(questionById(1, examId).domain, domain);
+    const { page, context } = await open(t, { entry, width: 320, height: 760, zoom: 2 });
+    await page.goto(practiceUrl(bank) + "&origem=teste#revisao");
+    await openRecoveryResult(page);
+    const filter = page.getByRole("button", { name: "Todas (3)" });
+    await filter.click();
+    const row = reviewRow(page, 1);
+    await row.locator(":scope > summary").press("Enter");
+    const link = recovery(row).getByRole("link", { name: "Treinar " + title + " (abre em nova aba)", exact: true });
+    await link.waitFor();
+    assert.equal(await trainingLinks(page).count(), 1);
+    assert.equal(await recovery(row).locator("a:visible").count(), 2);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    const progress = await practiceProgress(page);
+    const score = await page.locator(".practice-score").allTextContents();
+    const explanation = await row.locator(".practice-option-feedback").allTextContents();
+    assert.ok(explanation.length);
+    const [tab] = await Promise.all([context.waitForEvent("page"), link.press("Enter")]);
+    await tab.getByRole("heading", { name: "Configure o treino" }).waitFor();
+    const url = new URL(tab.url());
+    assert.equal(url.pathname, release);
+    assert.deepEqual([...url.searchParams], [["simulados", "clf-c02/treino-rapido/dominio/" + domain]]);
+    assert.equal(url.hash, "");
+    assert.equal(await tab.evaluate(() => window.opener), null);
+    assert.equal(await tab.locator("#practice-shortcut-domain").inputValue(), domain);
+    assert.equal(await tab.locator(".practice-domain-value").innerText(), title);
+    assert.ok((await tab.locator("#practice-quick-summary").innerText()).includes(title));
+
+    // Verifica as questões que o botão usaria, sem iniciar uma tentativa.
+    const launch = tab.getByRole("button", { name: "Iniciar treino" });
+    assert.ok(await launch.isEnabled());
+    const [bankId, mode, limit, unseen, older] = JSON.parse(await launch.getAttribute("data-practice-value"));
+    const expected = practiceExamById(bankId).questions.filter((item) => item.domain === domain).map(({ id }) => id);
+    assert.ok(expected.length);
+    assert.deepEqual([mode, limit], ["study", 10]);
+    assert.deepEqual(new Set([...unseen, ...older]), new Set(expected));
+    assert.equal(await tab.locator("#practice-question-title").count(), 0);
+    assert.deepEqual(await practiceProgress(tab), progress);
+    await tab.close();
+    await page.bringToFront();
+    assert.equal(await filter.getAttribute("aria-pressed"), "true");
+    assert.ok(await row.evaluate((item) => item.open));
+    assert.ok(await link.evaluate((node) => node === document.activeElement));
+    assert.deepEqual(await row.locator(".practice-option-feedback").allTextContents(), explanation);
+    assert.deepEqual(await page.locator(".practice-score").allTextContents(), score);
+    assert.deepEqual(await practiceProgress(page), progress);
+  }
+});
+
+test("#370: a revisão de responsabilidade compartilhada separa erro, acerto e seleção parcial", async (t) => {
+  const entry = recoveryFixture(exam, [35, 1, 43], { 35: ["A", "B"], 1: ["A"], 43: correct(43) });
+  const { page } = await open(t, { entry, width: 390, height: 844 });
+  await page.goto(practiceUrl());
+  await openRecoveryResult(page);
+  await page.getByRole("button", { name: "Todas (3)" }).click();
+  const row = reviewRow(page, 35);
+  await row.locator(":scope > summary").click();
+  await row.getByRole("link", { name: /^Treinar Segurança e conformidade/ }).waitFor();
+  assert.equal(await trainingLinks(page).count(), 1);
+  assert.equal(await trainingLinks(plan(page)).count(), 0);
+  await capture("treino-responsabilidade-compartilhada", recovery(row));
+});
+
+test("#370: o treino aguarda confirmação e sai da revisão com exame em outra aba e troca de conta", async (t) => {
+  const fixture = await learningFixture(t);
+  const account = "treino-por-dominio";
+  const attempt = recoveryFixture(exam, [35], { 35: ["A", "B"] }).history[0];
+  await fixture.control({ writesEnabled: false });
+  const { page, context } = await fixture.open(account, practiceRoute(exam),
+    { [ownedPracticePrefix(account, exam.id) + attempt.id]: attempt });
+  await openRecoveryResult(page);
+  const row = reviewRow(page, 35);
+  await row.locator(":scope > summary").click();
+  await recoveryAction(row).waitFor();
+  assert.equal(await trainingLinks(page).count(), 0);
+  await fixture.control({ writesEnabled: true });
+  await page.locator('[data-action="refresh-learning-sync"]').click();
+  await trainingLinks(row).waitFor();
+  const [tab] = await Promise.all([context.waitForEvent("page"), trainingLinks(row).click()]);
+  await tab.locator("#practice-shortcut-domain").waitFor();
+  assert.equal(await tab.locator("#practice-shortcut-domain").inputValue(), "2");
+  const saved = (await fixture.api(account, { kind: "attempt" })).body.items;
+  assert.deepEqual(saved.map(({ id }) => id), [attempt.id]);
+  assert.equal(saved[0].data.status, "completed");
+
+  await tab.goto(fixture.origin + "/" + practiceRoute(practiceExamById("clf-c02-02-v1")));
+  await tab.locator('[data-practice-action="setup"]').click();
+  await tab.locator("#practice-mode-exam").check();
+  await tab.locator('[data-practice-action="start"]').click();
+  await tab.locator("#practice-question-title").waitFor();
+  await trainingLinks(page).waitFor({ state: "detached" });
+  assert.equal(await tab.locator(".practice-option-feedback, [data-learning-question]").count(), 0);
+  assert.equal(await trainingLinks(tab).count(), 0);
+  await tab.locator('[data-practice-action="request-finish"]').click();
+  await tab.locator('[data-practice-action="finish"]').click();
+  await trainingLinks(page).waitFor({ state: "attached" });
+  await tab.evaluate((accessToken) => localStorage.setItem("avanca.session",
+    JSON.stringify({ accessToken, expires: Date.now() + 60_000 })), token("outra-conta-treino"));
+  await page.getByRole("heading", { name: exam.title, exact: true }).waitFor();
+  assert.equal(await page.locator('[data-practice-action="open-result"], .practice-review').count(), 0);
+  assert.equal(await trainingLinks(page).count(), 0);
+});
+
+test("#370: iniciar o treino no mesmo banco preserva o foco no atalho ao sincronizar a revisão", async (t) => {
+  const f = await learningFixture(t);
+  const account = "treino-retorno";
+  const attempt = recoveryFixture(exam, [35], { 35: ["A", "B"] }).history[0];
+  const saved = await f.api(account, null, { kind: "attempt", id: attempt.id, action: "import",
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(attempt) });
+  assert.equal(saved.status, 200);
+  const { page, context } = await f.open(account, practiceRoute(exam));
+  await openRecoveryResult(page);
+  const row = reviewRow(page, 35);
+  await row.locator(":scope > summary").press("Enter");
+  const link = trainingLinks(row);
+  const [tab] = await Promise.all([context.waitForEvent("page"), link.press("Enter")]);
+  await tab.getByText("Escolher banco", { exact: true }).click();
+  await tab.locator("#practice-shortcut-bank").selectOption(exam.id);
+  await tab.getByRole("button", { name: "Iniciar treino" }).press("Enter");
+  await tab.locator("#practice-question-title").waitFor();
+  // O botão desabilitado indica que a aba original já redesenhou o resultado com a nova tentativa.
+  await page.locator('[data-practice-action="retry-wrong"]:disabled').waitFor();
+  await tab.close();
+  await page.bringToFront();
+  assert.ok(await link.evaluate((node) => document.activeElement === node));
+  await page.keyboard.press("Tab");
+  assert.ok(await row.locator("[data-learning-recovery-supports] > summary:focus").count());
+  const records = (await f.api(account, { kind: "attempt" })).body.items;
+  assert.equal(records.length, 2);
+  const { data } = records.find(({ data }) => data.status === "active");
+  assert.equal(data.examId, exam.id);
+  assert.ok(data.questionIds.length && data.questionIds.every((id) => questionById(id, data.examId).domain === "2"));
+});

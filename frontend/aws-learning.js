@@ -1,5 +1,7 @@
 import { defaultPracticeExamId, practiceCertificationById, practiceExamById, practiceExams, practiceLevels } from "./practice-content.js";
-import { questionById, sameAnswers } from "./practice.js";
+import { practiceResult, questionById, restorePracticeAttempt, sameAnswers } from "./practice.js";
+import { domainReport } from "./practice-domain-report.js";
+import { practiceModePath, resolvePracticeRoute } from "./practice-navigation.js";
 
 const types = {
   s: { label: "Serviço AWS", icon: "grid" },
@@ -9,6 +11,33 @@ const types = {
 const levelById = new Map(practiceLevels.map((level) => [level.id, level]));
 const existingVersion = (examId) => practiceExamById(examId ?? defaultPracticeExamId)?.bankId;
 const stableOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+// A revisão já verifica a conta, o histórico e a ausência de exame. Uma lista
+// carregada ainda pode conter uma tentativa local aguardando sincronização.
+export function questionTraining(attempt, id) {
+  const exam = practiceExamById(attempt?.examId);
+  if (!exam?.available || (attempt.bankVersion ?? exam.id) !== exam.bankId ||
+      attempt.localOnly || attempt.legacy || attempt.transitionPending ||
+      (attempt.status !== undefined && !["completed", "expired"].includes(attempt.status)) ||
+      (attempt.syncVersion !== undefined && !attempt.remoteResult) ||
+      !restorePracticeAttempt(attempt, exam.id, true) || !attempt.questionIds.includes(id)) return null;
+
+  const question = questionById(id, exam.id), answers = attempt.answers[id];
+  if (!question?.domain || answers?.length !== question.correct.length || sameAnswers(question, answers)) return null;
+  const certification = practiceCertificationById(exam.certificationId);
+  const matches = certification?.domains?.filter(({ id }) => id === question.domain);
+  if (matches?.length !== 1 || !matches[0].title?.trim()) return null;
+  if (attempt.remoteResult != null) {
+    // Confronta o registro bruto com as escolhas locais, inclusive as identidades dos erros.
+    const local = practiceResult({ ...attempt, remoteResult: null });
+    if (domainReport(local, certification, attempt).classification !== "ready" ||
+        local.domains.some(({ id, percent }) => attempt.remoteResult.domains.find((row) => row.id === id)?.percent !== percent)) return null;
+  }
+  const path = practiceModePath(certification.id, "quick", question.domain);
+  const route = resolvePracticeRoute(path);
+  return route.screen === "quick" && route.quickDomainId === question.domain
+    ? { path, title: matches[0].title } : null;
+}
 
 export function createLearningIndex({ content, questions }, exams = practiceExams) {
   const entries = new Map(Object.entries(content).map(([key, [title, summary, path]]) => [

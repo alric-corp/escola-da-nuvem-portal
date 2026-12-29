@@ -1,4 +1,4 @@
-import { createLearningIndex } from "../aws-learning.js";
+import { createLearningIndex, questionTraining } from "../aws-learning.js";
 import { awsLibraryHref } from "../aws-library-navigation.js";
 import { comparisonPath, comparisonReference, getComparison } from "../aws-comparisons/index.js";
 import { challengeForReference, challengePath } from "../aws-challenges-navigation.js";
@@ -14,10 +14,14 @@ const response = await fetch(new URL("../data/aws-learning/learning-index.json",
 if (!response.ok) throw new Error("Índice de estudo indisponível.");
 const learning = createLearningIndex(await response.json());
 
-function studyHref(path, fragment = "") {
+function studyAddress() {
   const address = new URL(location.pathname, location.origin);
   if (new URLSearchParams(location.search).get("demo") === "1") address.searchParams.set("demo", "1");
-  return awsLibraryHref(path, address.href) + (fragment ? `#${fragment}` : "");
+  return address.href;
+}
+
+function studyHref(path, fragment = "") {
+  return awsLibraryHref(path, studyAddress()) + (fragment ? `#${fragment}` : "");
 }
 
 function studyLink(item, actionId, action) {
@@ -107,10 +111,15 @@ export function renderQuestionRecovery(attempt, id, moreOpen = false) {
   const refs = sameVersion ? learning.questionReferences(exam.id, id) : [];
   const challenge = [...(contrast?.refs ?? []), ...refs].map(challengeForReference).find(Boolean);
   const hasSupport = other.length || refs.length || challenge;
+  const training = questionTraining(attempt, id);
   return `<section class="learning-panel learning-question" data-learning-recovery-panel aria-labelledby="learning-question-${id}">
     <h3 id="learning-question-${id}">Reforce seu conhecimento</h3>
     ${contrast ? `<p data-learning-contrast>Nesta questão, você escolheu ${e(contrast.chosen.title)}. O requisito pedia ${e(contrast.correct.title)}.</p>` : ""}
     ${action ? `<p>${studyLink(action, `practice-recovery-action-${id}`)}</p>` : "<p>As recomendações desta versão da questão estão indisponíveis.</p>"}
+    ${training ? `<a class="text-link learning-title" id="practice-recovery-training-${id}"
+      href="${e(practiceHref(training.path, studyAddress()))}" target="_blank" rel="noopener noreferrer">
+      Treinar ${e(training.title)} ${icon("external", 14)}<span class="sr-only"> (abre em nova aba)</span>
+    </a>` : ""}
     ${hasSupport ? `<details data-learning-recovery-supports${moreOpen ? " open" : ""}>
       <summary id="practice-recovery-supports-${id}">Outros apoios</summary>
       ${other.length ? `<ul class="learning-list">${other.map((item) => `<li>${studyLink(item)}<p>${e(item.summary)}</p></li>`).join("")}</ul>` : ""}
