@@ -45,7 +45,7 @@ def configure_adaptive(path):
             or type(enabled) is not bool or not integer(generation, 1)
             or clock is not None and not integer(clock, 1, MAX_TIME)):
         raise ValueError("Invalid adaptive test fixture")
-    learning_adaptive.REGISTRY = registry
+    learning_adaptive.load_catalog = lambda error: {"adaptive": registry}
     write_control.update(adaptiveStartEnabled=enabled, adaptiveStartGeneration=generation)
     return clock
 
