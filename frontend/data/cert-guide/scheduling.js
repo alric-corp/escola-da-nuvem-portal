@@ -155,7 +155,7 @@ export const scheduling = {
       ],
     },
     {
-      id: "preparo-onvue", title: "Checklist para a prova online", icon: "ui:check", disclosure: "open",
+      id: "preparo-onvue", title: "Checklist para o OnVUE", icon: "ui:check", disclosure: "open",
       blocks: [
         {
           type: "text", text: "Marque o que já conferiu. Quem fará a prova no centro de testes pode ir direto aos documentos.",
@@ -166,7 +166,7 @@ export const scheduling = {
       ],
     },
     {
-      id: "documentos", title: "Documentos", icon: "pictogram:account", disclosure: "collapsed",
+      id: "documentacao-e-idiomas", title: "Documentos, idiomas e acomodações", icon: "pictogram:account", disclosure: "collapsed",
       blocks: [
         {
           type: "list",
@@ -175,8 +175,9 @@ export const scheduling = {
             "Documento principal: original, vigente, emitido por órgão oficial, com foto recente, data de nascimento e assinatura, como um passaporte. Documento digital, copiado ou vencido não é aceito.",
             "Presencial: leve dois documentos principais aceitos ou um principal e um secundário aceito. Online: separe um documento principal aceito.",
             "De 13 a 17 anos, a prova exige o consentimento de um responsável, que participa do check-in com o próprio documento.",
+            "O idioma da prova e as acomodações são definidos antes de agendar. Confira se o que você pediu consta na confirmação.",
           ],
-          sourceIds: ["aws-identificacao", "onvue-aws"],
+          sourceIds: ["aws-identificacao", "onvue-aws", "before-testing"],
         },
         {
           type: "callout", tone: "warning", title: "Documento em papel no Brasil",
@@ -189,6 +190,7 @@ export const scheduling = {
           sourceIds: ["aws-identificacao"],
         },
         { type: "link", label: "Conferir as regras de identificação", source: "aws-identificacao" },
+        { type: "link", label: "Rever idioma e acomodações", section: "scheduling/idioma-e-acomodacoes" },
       ],
     },
     {

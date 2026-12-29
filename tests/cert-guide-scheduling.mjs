@@ -72,7 +72,7 @@ test("documentação brasileira remete à confirmação e ESL +30 tem as duas co
   const blocks = section("idioma-e-acomodacoes").blocks;
   const languages = blocks.find(({ type }) => type === "list").items.join(" ");
   assert.match(languages, /idioma da prova.*supervisão online tem idiomas e disponibilidade próprios.*Português não aparecia/i);
-  const documents = section("documentos").blocks;
+  const documents = section("documentacao-e-idiomas").blocks;
   const rules = documents.find(({ type }) => type === "list").items.join(" ");
   assert.match(rules, /data de nascimento precisam ser iguais.*digital, copiado ou vencido não é aceito/);
   const paperId = documents.find(({ title }) => title === "Documento em papel no Brasil");

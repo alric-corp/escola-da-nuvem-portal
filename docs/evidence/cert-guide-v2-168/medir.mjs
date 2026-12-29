@@ -16,7 +16,7 @@ const doubts = [
   ["Voucher", "scheduling-agendamento", "scheduling-voucher"],
   ["Como agendar", "scheduling-agendamento", "scheduling-agendamento"],
   ["Data e horário", "scheduling-agendamento", "scheduling-data-e-horario"],
-  ["Documentos", "scheduling-documentacao-e-idiomas", "scheduling-documentos"],
+  ["Documentos", "scheduling-documentacao-e-idiomas", "scheduling-documentacao-e-idiomas"],
   ["Requisitos da prova online", "scheduling-preparo-onvue", "scheduling-preparo-onvue"],
   ["Check-in", "scheduling-check-in-onvue", "scheduling-check-in-onvue"],
   ["Remarcar ou cancelar", "policies-cancelamento-e-reagendamento", "policies-cancelamento-e-reagendamento"],
@@ -189,7 +189,7 @@ for (const [name, options, fullPage] of [
 
 // Recortes com o conteúdo aberto para revisão visual.
 for (const [name, options, ids] of [
-  ["390-claro", { width: 390, height: 844 }, label === "antes" ? ["guia-scheduling-agendamento", "guia-scheduling-preparo-onvue"] : ["guia-scheduling-data-e-horario", "guia-scheduling-documentos"]],
+  ["390-claro", { width: 390, height: 844 }, label === "antes" ? ["guia-scheduling-agendamento", "guia-scheduling-preparo-onvue"] : ["guia-scheduling-data-e-horario", "guia-scheduling-documentacao-e-idiomas"]],
   ["1440-escuro", { width: 1440, height: 900, scheme: "dark" }, label === "antes" ? ["guia-scheduling-modalidades", "guia-exam-pontuacao"] : ["guia-scheduling-modalidades", "guia-exam-pontuacao"]],
   ["1440-claro", { width: 1440, height: 900 }, label === "antes" ? ["guia-scheduling-agendamento"] : ["guia-scheduling-agendamento", "guia-scheduling-check-in-onvue"]],
 ]) {

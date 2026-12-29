@@ -153,3 +153,17 @@ test("módulos publicados: cinco etapas, dúvidas com destino na página e no m�
   const domains = sections.find((section) => section.includes('id="guia-exam-dominios"'));
   assert.match(domains, /data-primary><a [^>]*data-guide-destination="tasks"/, "a ação principal leva à Biblioteca");
 });
+
+// A Jornada orienta o estudante citando títulos do guia entre «»: renomear uma seção sem acompanhar quebra a orientação.
+test("a Jornada só cita títulos de seção que existem no guia publicado", async () => {
+  const { examLogistics } = await import("../frontend/study-journey.js");
+  const { guideModules } = await import("../frontend/data/cert-guide/index.js");
+  const titles = new Set(guideModules.flatMap((module) => module.sections.map((section) => section.title)));
+  const reasons = [30, 14, 7].map((cut) => examLogistics({ cut }, { id: "clf-c02" }).reason);
+  const cited = reasons.flatMap((reason) => [...reason.matchAll(/«([^»]+)»/g)].map(([, title]) => title));
+  assert.ok(cited.length >= 3, "a orientação cita seções pelo título");
+  for (const title of cited) assert.ok(titles.has(title), title);
+  // Sem aspas, a orientação da semana também chama a lista pelo nome.
+  assert.match(reasons.at(-1), /checklist do OnVUE/);
+  assert.ok(titles.has("Checklist para o OnVUE"));
+});
