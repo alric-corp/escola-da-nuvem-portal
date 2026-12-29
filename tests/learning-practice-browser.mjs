@@ -262,6 +262,110 @@ test("B9: histórico indisponível permite treino e não afirma que faltam erros
   await page.getByText(/Nenhum erro pendente/).waitFor();
 });
 
+test("#358: com histórico indisponível, a revisão acompanha um exame de outro banco em outra aba", { timeout: 40_000 }, async (t) => {
+  const f = await learningFixture(t);
+  const sub = "practice-result-pending-history";
+  const reviewed = practiceExamById("clf-c02-02-v1");
+  const model = freshPractice(reviewed.id);
+  const start = Date.now() - 60_000;
+  // As duas amostras permitem classificação assim que o histórico for confirmado.
+  const sample = (domain) => reviewed.questions.filter((question) => question.domain === domain).slice(0, 8);
+  const one = sample("1"), two = sample("2");
+  const questionIds = [...one, ...two].map(({ id }) => id);
+  assert.ok(startPractice(model, { mode: "study", shuffle: false, questionIds }, start));
+  const incomplete = one.at(-1);
+  for (const [questions, hits] of [[one, 6], [two, 5]]) {
+    questions.forEach(({ id, correct, options }, index) => {
+      if (id === incomplete.id) return;
+      model.current.answers[id] = index < hits ? correct :
+        [options.find((option) => !correct.includes(option.id)).id, ...correct.slice(1)];
+    });
+  }
+  assert.ok(finishPractice(model, start + 1000));
+  const saved = await f.api(sub, null, { kind: "attempt", action: "import", id: model.current.id,
+    operationId: randomUUID(), expectedVersion: 0, data: importPracticeData(model.current) });
+  assert.equal(saved.status, 200);
+
+  // As duas abas compartilham o resultado em cache. Só a aba da revisão não consegue consultar a lista.
+  const { page: exam, context } = await f.open(sub, route);
+  await synced(exam);
+  const reader = await context.newPage();
+  await reader.route(attemptList, (request) => request.fulfill({ status: 503, json: { error: "history_unavailable" } }));
+  await reader.goto(f.origin + "/?" + new URLSearchParams({ simulados: practiceExamPath(reviewed) }));
+  await syncStatus(reader).filter({ hasText: "Sincronização indisponível" }).waitFor();
+  await action(reader, "open-result", model.current.id).click();
+  const openedAt = await reader.evaluate(() => performance.timeOrigin);
+  const review = reader.locator(".practice-review");
+  const states = () => reader.locator("[data-domain-state]").evaluateAll((nodes) => nodes.map((node) => node.dataset.domainState));
+  const highlights = reader.locator(".practice-domain-highlights");
+  const checkPending = async () => {
+    assert.deepEqual(await reader.locator("[data-domain-state] progress").evaluateAll((bars) =>
+      bars.map((bar) => [bar.value, bar.max])), [[6, 8], [5, 8]]);
+    assert.deepEqual(await states(), Array(4).fill("measured"));
+    assert.equal((await highlights.textContent()).trim(), "");
+  };
+  const checkSupport = async () => {
+    await review.waitFor();
+    await reader.locator("[data-learning-plan] a").first().waitFor();
+    await reader.locator("[data-learning-domain] a").first().waitFor();
+    const item = review.locator(`[data-practice-item="${incomplete.id}"]`);
+    if (!await item.evaluate((details) => details.open)) await item.locator(":scope > summary").click();
+    await item.locator(".practice-answer-summary").waitFor();
+    await item.locator("[data-learning-question] a").first().waitFor();
+    await checkPending();
+  };
+  const counts = reader.locator(".practice-result-details > summary");
+  const checkCounts = async () => {
+    assert.ok(await counts.evaluate((node) => document.activeElement === node && node.parentElement.open &&
+      node.getBoundingClientRect().top >= 0 && node.getBoundingClientRect().bottom <= innerHeight));
+  };
+  const checkSuspended = async () => {
+    await review.waitFor({ state: "detached" });
+    await reader.locator("[data-learning-recovery-notice]").filter({ hasText: /exame/ }).waitFor();
+    for (const page of [reader, exam])
+      assert.equal(await page.locator(".practice-review, .practice-answer-summary, .practice-option-feedback, [data-learning-plan], [data-learning-domain], [data-learning-question]").count(), 0);
+    await checkPending();
+    await checkCounts();
+  };
+  await checkSupport();
+  await counts.press("Enter");
+  await checkCounts();
+
+  await action(exam, "setup").click();
+  await exam.locator("#practice-mode-exam").check();
+  // A criação pendente já suspende a revisão, sem servir como confirmação da lista.
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const creation = exam.waitForRequest((request) => request.method() === "POST" && request.postDataJSON()?.action === "create");
+  await exam.route(f.origin + "/learning/clf-c02/progress", async (request) => {
+    await held;
+    await request.continue();
+  }, { times: 1 });
+  try {
+    await action(exam, "start").click();
+    await creation;
+    await exam.locator("[data-practice-sync-wait]").waitFor();
+    await checkSuspended();
+  } finally { release(); }
+  await exam.locator("#practice-question-title").waitFor();
+  await checkSuspended();
+
+  await action(exam, "request-finish").click();
+  await action(exam, "finish").click();
+  await cachedResult(exam).waitFor();
+  await review.waitFor();
+  await checkCounts();
+  await checkSupport();
+
+  await reader.unroute(attemptList);
+  const restored = reader.waitForResponse((response) => response.ok() && attemptList(new URL(response.url())));
+  await reader.locator('[data-action="refresh-learning-sync"]').click();
+  await restored;
+  await synced(reader);
+  assert.deepEqual(await states(), ["meets", "needs_improvement", "not_evaluated", "not_evaluated"]);
+  assert.deepEqual(await highlights.locator("strong").allInnerTexts(), ["Pontos fortes", "Para reforçar"]);
+  assert.equal(await reader.evaluate(() => performance.timeOrigin), openedAt);
+});
+
 test("dois contextos retomam respostas, idioma, ordem e prazo de servidor, inclusive após perda da resposta de criação", async (t) => {
   const f = await learningFixture(t);
   const sub = "practice-resume";
