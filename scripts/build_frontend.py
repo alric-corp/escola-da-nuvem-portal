@@ -20,7 +20,7 @@ FILES = ["index.html", "styles.css", "app.js", "api.js", "learning-sync.js", "le
           "cert-guide-view.js", "cert-guide.css", "data/cert-guide/contract.js", "data/cert-guide/facts.js",
           "data/cert-guide/sources.js", "data/cert-guide/index.js", "data/cert-guide/exam.js", "data/cert-guide/scheduling.js", "data/cert-guide/policies.js",
           "aws-learning.js", "pages/aws-learning.js", "aws-learning.css", "data/aws-learning/learning-index.json",
-          "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-flashcards.css",
+          "aws-flashcards.js", "aws-flashcards-storage.js", "aws-flashcards-navigation.js", "aws-library-return.js", "aws-flashcards.css",
           "pages/aws-flashcards.js", "pages/flashcard-links.js", "data/aws-flashcards/schedule.json",
           "study-journey.js", "study-journey-navigation.js", "study-journey-resources.js",
           "study-journey-storage.js", "study-journey.css", "recovery-contract.js", "recovery-content.js", "recovery-track.js", "recovery-track.css", "recovery-source.js", "pages/study-journey.js", "handlers/study-journey.js", "learning-analytics.js", "study-domain-trends.js", "pages/study-domain-trends.js", "study-confirmation.js", "study-confirmation-journey.js",

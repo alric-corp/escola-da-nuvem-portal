@@ -417,13 +417,14 @@ test("#328: a volta dos Flashcards ao Comparador mantém a seleção não padrã
   await back.waitFor();
   assert.equal(await page.getByRole("button", { name: "Voltar à Jornada", exact: true }).count(), 0);
   await page.goBack();
-  const checkReturn = async () => {
+  const checkReturn = async (target = comparison) => {
     await comparison.waitFor();
     assert.equal(page.url(), original);
     assert.deepEqual(await selected(), ["guardduty", "inspector"]);
-    assert.ok(await comparison.evaluate((node) => node === document.activeElement));
+    assert.ok(await target.evaluate((node) => node === document.activeElement));
   };
-  await checkReturn();
+  // #164: o Voltar do navegador devolve o foco ao link usado; o link da página abre o Comparador pelo título.
+  await checkReturn(page.getByRole("link", { name: "Ver cartões relacionados", exact: true }));
   await page.goForward();
   await back.press("Enter");
   await checkReturn();
