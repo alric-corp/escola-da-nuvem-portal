@@ -15,7 +15,7 @@ import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const dist = path.resolve("frontend/dist");
 const prefix = "/releases/well-architected-v2/";
 const route = "clf-c02/fundamentos/well-architected";
@@ -36,7 +36,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-let browser, origin;
+let browser, navigationWebKit, origin;
 before(async () => {
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -44,17 +44,19 @@ before(async () => {
   });
   origin = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch();
+  if (process.env.WA_NAV_WEBKIT === "1") navigationWebKit = await webkit.launch();
 });
 after(async () => {
+  await navigationWebKit?.close();
   await browser?.close();
   if (server.listening) await new Promise((resolve) => server.close(resolve));
 });
 
 async function open(t, {
-  viewport = { width: 1440, height: 900 }, colorScheme = "light", hasTouch = false,
+  engine = browser, viewport = { width: 1440, height: 900 }, colorScheme = "light", hasTouch = false,
   reducedMotion = "no-preference", deviceScaleFactor = 1, textScale = 1, blockFont = false, exam, unreadable, firstBank,
 } = {}) {
-  const context = await browser.newContext({
+  const context = await engine.newContext({
     viewport, colorScheme, hasTouch, reducedMotion, deviceScaleFactor, locale: "pt-BR", serviceWorkers: "block",
   });
   const errors = [];
@@ -99,7 +101,7 @@ async function open(t, {
   }, { exam, origin, unreadable });
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
-  if (textScale !== 1) {
+  if (textScale !== 1 && engine === browser) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Page.enable");
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 * textScale, fixed: 13 * textScale } });
@@ -120,6 +122,9 @@ async function open(t, {
   }
   const lab = page.locator('[aria-labelledby="aws-library-foundation-explore"]');
   await lab.waitFor();
+  // WebKit não oferece o Page.setFontSizes do Chromium.
+  if (textScale !== 1 && engine === navigationWebKit)
+    await page.addStyleTag({ content: `html { font-size: ${textScale * 100}% !important; }` });
   return { page, context, lab, blockedFonts };
 }
 
@@ -313,6 +318,66 @@ test("#327 · summary, opções e verificação são operáveis pelo teclado", a
   assert.equal(await card.locator('[role="status"], [role="alert"], [aria-live]').count(), 1);
   assert.ok(await check.evaluate((node) => node === document.activeElement && node.matches(":focus-visible")));
 });
+
+// Posicionar só antes da ativação. Um click/tap de Locator ou o foco no próximo
+// controle rolariam a página por conta própria e poderiam esconder o salto.
+async function openAtVisibleTitle(t, page, lab, id, input, clipped = false) {
+  const title = summary(cardFor(lab, id));
+  const keyboard = input === "Enter" || input === "Space";
+  const before = await title.evaluate(async (node, { keyboard, clipped }) => {
+    if (keyboard) node.focus({ preventScroll: true });
+    const target = clipped ? -8 : Math.floor(innerHeight / 3);
+    scrollBy({ top: node.getBoundingClientRect().top - target, behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+    const { left, top, width, height } = node.getBoundingClientRect();
+    return { top, x: left + width / 2, y: top + height / 2 };
+  }, { keyboard, clipped });
+  assert.equal(before.top < 0, clipped);
+  if (input === "touch") await page.touchscreen.tap(before.x, before.y);
+  else if (input === "mouse") await page.mouse.click(before.x, before.y);
+  else await page.keyboard.press(input);
+  const after = await title.evaluate(async (node) => {
+    await new Promise(requestAnimationFrame);
+    const first = node.getBoundingClientRect().top;
+    await new Promise(requestAnimationFrame);
+    const { top, bottom } = node.getBoundingClientRect();
+    const limit = innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom);
+    return { first, top, bottom, limit, open: node.parentElement.open,
+      focused: node === document.activeElement, visibleFocus: node.matches(":focus-visible") };
+  });
+  const result = `${id} (${input}) y=${before.top} → ${after.first} → ${after.top}`;
+  t.diagnostic(result);
+  assert.ok(after.open && after.top >= 0 && after.bottom <= after.limit, result);
+  if (!clipped) assert.ok(Math.abs(after.first - before.top) <= 1 && Math.abs(after.top - before.top) <= 1, result);
+  assert.ok(after.focused, result);
+  if (keyboard) assert.ok(after.visibleFocus, result);
+  assert.equal(await lab.locator("details[data-wa-case][open]").count(), 1);
+}
+
+for (const [width, height, mode] of [[320, 800, "light"], [390, 844, "dark"], [768, 1024, "system"], [1440, 900, "light"]]) {
+  for (const textScale of [1, 2]) {
+    test(`#327 · título estável a ${width} px, texto ${textScale * 100}%, ${mode}`, async (t) => {
+      const { page, lab } = await open(t, {
+        engine: navigationWebKit ?? browser, viewport: { width, height }, textScale, hasTouch: true,
+        reducedMotion: textScale === 2 ? "reduce" : "no-preference",
+      });
+      if (mode !== "system") await page.getByRole("combobox", { name: "Aparência", exact: true }).selectOption(mode);
+      await page.evaluate(async () => { await document.fonts.ready; });
+      assert.equal(await page.locator("html").evaluate((node) => parseFloat(getComputedStyle(node).fontSize)), 16 * textScale);
+      const first = cardFor(lab, "A01");
+      await radio(first, 1).check();
+      await button(first, "A01").click();
+      await revised(first).waitFor();
+      await openAtVisibleTitle(t, page, lab, "A02", width < 768 ? "touch" : "mouse");
+      await openAtVisibleTitle(t, page, lab, "B01", "Enter");
+      await openAtVisibleTitle(t, page, lab, "C12", "Space");
+      await openAtVisibleTitle(t, page, lab, "A01", "touch", true);
+      assert.ok(await radio(first, 1).isChecked());
+      assert.ok(await revised(first).isVisible());
+      await openAtVisibleTitle(t, page, lab, "A02", "Enter");
+    });
+  }
+}
 
 test("#327 · atalhos e avanço por teclado focam o caso de destino sem perder a seleção ao mudar o tema", async (t) => {
   const { page, lab } = await open(t);

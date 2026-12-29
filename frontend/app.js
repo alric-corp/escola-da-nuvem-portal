@@ -2458,6 +2458,18 @@ document.addEventListener("click", (event) => {
       journeyOrigin, journeyStep: quick ? "quick" : undefined,
     });
   }
+  const caseTitle = event.target.closest("details[data-wa-case]:not([open]) > summary");
+  if (caseTitle && !event.defaultPrevented) {
+    // A abertura nativa recolhe o caso anterior, inclusive a resposta. Preserve a posição do título acionado.
+    const top = caseTitle.getBoundingClientRect().top;
+    caseTitle.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      if (document.activeElement !== caseTitle || !caseTitle.parentElement.open) return;
+      window.scrollBy({ top: caseTitle.getBoundingClientRect().top - top, behavior: "instant" });
+      caseTitle.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return;
+  }
   const button = event.target.closest("button");
   if (!button) return;
   if (button.hasAttribute("data-study-journey-return")) return returnToStudyJourney(studyJourneyReturnOrigin());
