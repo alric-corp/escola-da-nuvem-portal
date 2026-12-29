@@ -6,7 +6,7 @@ import { awsLibrarySearchTerms, awsServiceNames } from "../data/aws-library/inde
 import { fundamentalDomains, fundamentals } from "../data/aws-library/clf-c02/fundamentals/index.js";
 import { studyStartOverview, studyStartPath, studyStartRoute } from "../data/aws-library/clf-c02/start-path.js";
 import { e, icon, plural } from "../ui.js";
-import { libraryRouteLink, routeAttrs, serviceTitle, studyStartProgressMessage } from "./aws-library.js";
+import { fundamentalsLink, libraryRouteLink, routeAttrs, serviceTitle, studyStartProgressMessage } from "./aws-library.js";
 
 export const libraryPageSize = 24;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -208,6 +208,7 @@ function controls(certification, options) {
       <input type="search" id="aws-library-search" value="${e(options.query)}" placeholder="Nome, sigla ou assunto" autocomplete="off" aria-controls="aws-library-results">
     </div>
     <nav class="aws-discovery-switch" aria-label="Explorar Biblioteca">
+      ${fundamentalsLink(certification)}
       ${alternatives.filter(([id]) => id !== options.view || options.category).map(([id, label]) =>
         libraryRouteLink(awsLibraryCatalogPath(certification.id, id), label)).join("")}
       ${options.showStart && !options.startPathOverview ?

@@ -22,6 +22,10 @@ export function serviceTitle(service) {
 
 export const libraryRouteLink = (path, label, className = "text-link") =>
   `<a class="${e(className)}" ${routeAttrs(path)}>${e(label)}</a>`;
+export const fundamentalsLink = (certification, className = "text-link") => certification.areas.includes("fundamentals")
+  ? `<a class="${e(className)}" id="aws-fundamentals-${e(certification.id)}" ${routeAttrs(`${certification.id}/fundamentos`)}>Fundamentos</a>`
+  : "";
+const discoveryGuide = "Em <strong>Serviços</strong>, veja quando usar cada recurso. Em <strong>Fundamentos</strong>, estude conceitos da nuvem.";
 const accent = (category) => ` data-accent="${e(category.accent)}"`;
 
 export function officialLink({ label, url }) {
@@ -47,6 +51,9 @@ function certificationStats(certification) {
 function certificationCard(certification, level) {
   const active = certification.status !== "preparing";
   const action = active ? "Abrir biblioteca" : "Ver detalhes";
+  const entry = `<a class="button ${active ? "primary" : "secondary"}" ${routeAttrs(certification.id)}
+    aria-label="${action} para ${e(certification.code)}">${action}</a>`;
+  const fundamentals = fundamentalsLink(certification, "button secondary");
   const status = { available: "Disponível", partial: "Cobertura parcial", preparing: "Em preparação" }[certification.status];
   const stats = active ? `<dl class="aws-library-cert-stats">${certificationStats(certification).map(([count, label]) =>
     `<div><dt>${label}</dt><dd>${count}</dd></div>`).join("")}</dl>` : '<p class="aws-library-cert-empty-count">0 conteúdos revisados</p>';
@@ -57,10 +64,9 @@ function certificationCard(certification, level) {
     </div>
     <div class="aws-library-cert-meta"><span class="aws-library-exam-code">${e(certification.code)}</span><span>${e(level.title)}</span></div>
     <h3>${e(certification.title)}</h3>
-    ${paragraph(certification.description)}
+    ${fundamentals ? `<p>${discoveryGuide}</p>` : paragraph(certification.description)}
     ${stats}
-    <a class="button ${active ? "primary" : "secondary"}" ${routeAttrs(certification.id)}
-      aria-label="${action} para ${e(certification.code)}">${action}</a>
+    ${fundamentals ? `<div class="aws-discovery-switch">${entry}${fundamentals}</div>` : entry}
   </article></li>`;
 }
 
@@ -95,11 +101,10 @@ function certificationHeading(certification) {
 }
 
 function discoveryHeading(certification, category) {
-  const { fundamentals, comparisons } = librarySectionCounts[certification.id];
   return `<header class="aws-discovery-heading">
     <p class="aws-library-cert-meta"><span class="aws-library-exam-code">${e(certification.code)}</span></p>
     <h1 tabindex="-1">${e(category?.name || certification.title)}</h1>
-    <p>${category ? e(category.description) : `${certification.services.length} fichas · ${fundamentals} fundamentos · ${comparisons} comparações`}</p>
+    <p>${category ? e(category.description) : discoveryGuide}</p>
   </header>`;
 }
 

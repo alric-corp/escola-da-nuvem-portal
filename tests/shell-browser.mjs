@@ -420,6 +420,46 @@ test("S11 (#164): no celular, a barra inferior abre a gaveta da Biblioteca por t
   }
 });
 
+test("S11b (#371): em 390 px, Fundamentos abre sem gaveta na capa e logo após a busca do CLF-C02", async (t) => {
+  const { context, page, errors } = await openLibrary({ width: 390, height: 844, touch: true });
+  t.after(() => context.close());
+  const library = page.locator(".aws-library-page");
+  const link = library.getByRole("link", { name: "Fundamentos", exact: true });
+  const path = "clf-c02/fundamentos";
+  const topic = `${path}/elasticidade-e-resiliencia`;
+  // Três toques desde o menu do aluno, sem abrir a gaveta nem digitar uma busca.
+  await page.locator(".sidebar nav").getByRole("button", { name: "Biblioteca AWS", exact: true }).tap();
+  await waitLibrary(page, "certificacoes");
+  assert.equal(await link.getAttribute("href"), `/?biblioteca=${encodeURIComponent(path)}`);
+  await link.tap();
+  await waitLibrary(page, path);
+  const card = library.locator(`#aws-foundations-results a[data-aws-library-path="${topic}"]`);
+  await card.getByText(/alta disponibilidade/i).tap();
+  await waitLibrary(page, topic);
+  await library.getByRole("region", { name: "Serviços relacionados" }).getByRole("link", { name: /Amazon EC2/ }).tap();
+  await waitLibrary(page, "clf-c02/ec2");
+  await page.goBack();
+  await waitLibrary(page, topic);
+  assert.deepEqual(await sidebarCurrent(page), ["Fundamentos"]);
+
+  await page.goto(`${origin}/?biblioteca=clf-c02`);
+  const search = library.locator("#aws-library-search");
+  await search.fill("alta disponibilidade");
+  await library.locator(`#aws-library-results a[data-aws-library-path="${topic}"]`).waitFor();
+  await search.press("Tab");
+  assert.ok(await link.evaluate((node) => node.matches(":focus-visible")));
+  const spot = await focusSpot(page);
+  assert.ok(spot.whole && spot.outline);
+  await page.keyboard.press("Enter");
+  await waitLibrary(page, path);
+  const filter = library.locator("#aws-foundations-search");
+  await filter.fill("CIDR");
+  await card.waitFor({ state: "detached" });
+  await filter.fill("alta disponibilidade");
+  await card.waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test("S12 (#164): a gaveta aberta fecha ao passar para o desktop e as áreas voltam à barra lateral", async () => {
   const { context, page, errors } = await openLibrary({ role: "student", width: 390, height: 800 });
   await page.locator(".sidebar nav").getByRole("button", { name: "Biblioteca AWS", exact: true }).click();
