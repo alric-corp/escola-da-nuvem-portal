@@ -2320,7 +2320,7 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   if (startsFromJourney) startJourneyOrigin(journeyOrigin);
   else if (push && !follow) journeyReturnOrigin = null;
   if (push && previous !== path) {
-    if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+    if (previous === null && !history.state?.guideReturn?.destination) history.replaceState({ portalView: state.view }, "", location.href);
     const source = resolveAwsLibraryRoute(previous);
     const { certification, flashcards } = resolveAwsLibraryRoute(path);
     const owner = flashOwner();
@@ -2382,7 +2382,7 @@ function visitStudyJourney(push = false, returnOrigin) {
   if (push) journeyReturnOrigin = null;
   const previous = studyJourneyPath(location.search);
   if (previous !== studyJourneyCertification) {
-    if (push && previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+    if (push && previous === null && !history.state?.guideReturn?.destination) history.replaceState({ portalView: state.view }, "", location.href);
     const href = studyJourneyHref(studyJourneyCertification);
     if (push) history.pushState({}, "", href);
     else history.replaceState({}, "", href);

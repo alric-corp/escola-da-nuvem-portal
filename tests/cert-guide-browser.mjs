@@ -200,6 +200,42 @@ test("G7: Voltar da Biblioteca ou Jornada mantém o caminho pelos atalhos do Gui
   }
 });
 
+test("G8: Voltar para uma seção aberta à mão recupera o controle que levou a outra área", async (t) => {
+  const { page, prefix } = await open(t, { width: 390, height: 844, touch: true });
+  const guide = prefix + new URLSearchParams({ simulados: guideRoute });
+  for (const [section, destination, fragment = ""] of [
+    ["exam-dominios", "tasks"], ["exam-estrategia", "practice"], ["scheduling-voucher", "course-guide"],
+    ["policies-resultado-nao-aprovado", "library"], ["policies-resultado-nao-aprovado", "practice"],
+    ["policies-resultado-nao-aprovado", "journey"],
+    ["exam-dominios", "tasks", "#guia-exam-formatos"],
+  ]) {
+    await page.goto(guide + fragment);
+    await guideHeading(page).waitFor();
+    if (fragment) await page.locator(fragment + " > details > summary:focus").waitFor();
+    const details = page.locator(`#guia-${section} > details`);
+    const stage = page.locator(".cert-guide-stage").filter({ has: details });
+    if (!await stage.evaluate((item) => item.open)) await stage.locator(":scope > summary").tap();
+    await details.locator(":scope > summary").tap();
+    const selector = `#guia-${section} [data-guide-destination="${destination}"]`;
+    await page.locator(selector).tap();
+    await page.locator(".cert-guide").waitFor({ state: "detached" });
+    const target = page.url();
+    const entries = await page.evaluate(() => history.length);
+    await page.goBack();
+    await guideHeading(page).waitFor();
+    await page.locator(selector + ":focus").waitFor();
+    assert.ok(await page.locator(selector).evaluate((control) => {
+      const box = control.getBoundingClientRect();
+      return control.checkVisibility() && control.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }), selector);
+    assert.equal(page.url(), guide + fragment);
+    await page.goForward();
+    await page.locator(".cert-guide").waitFor({ state: "detached" });
+    assert.equal(page.url(), target);
+    assert.equal(await page.evaluate(() => history.length), entries);
+  }
+});
+
 test("G2: destinos abrem as áreas do portal sem recarregar, e a âncora do voucher recebe foco visível", async (t) => {
   for (const [width, height, text] of [[1440, 900, 1], [390, 844, 1], [320, 700, 2]]) {
     const id = `${width}×${height} texto ${text * 100}%`;

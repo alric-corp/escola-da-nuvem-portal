@@ -297,9 +297,12 @@ function revealGuideTarget(target) {
   target.scrollIntoView({ block: "start" });
 }
 
-function revealGuideOrigin({ container, href }) {
+function revealGuideOrigin({ container, href, destination }) {
   const origin = container ? document.getElementById(container) : document.querySelector(".cert-guide");
-  const trigger = origin && [...origin.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === href);
+  if (!origin?.closest(".cert-guide")) return false;
+  const trigger = destination
+    ? [...origin.querySelectorAll("[data-guide-destination]")].find((control) => control.dataset.guideDestination === destination)
+    : [...origin.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === href);
   if (!trigger) return false;
   openAncestors(trigger);
   trigger.focus({ preventScroll: true });
@@ -312,6 +315,18 @@ function revealGuideOrigin({ container, href }) {
 // sobrevive à troca. Sem Navigation API, usamos a posição das entradas criadas pelo Guia.
 const guidePosition = (view) => view?.navigation?.currentEntry?.index ?? view?.history.state?.guideStep;
 let previousPosition;
+
+// O portal muda de área no clique. Antes disso, guarde na entrada atual apenas a
+// seção e o controle de saída. Se o fragmento já aponta para a seção, vale seu resumo.
+function rememberGuideExit(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const control = event.target.closest?.(".cert-guide [data-guide-destination]");
+  const section = control?.closest(".cert-guide-section");
+  if (!section) return;
+  const guideReturn = location.hash === "#" + section.id ? null
+    : { container: section.id, destination: control.dataset.guideDestination };
+  history.replaceState({ ...history.state, guideReturn }, "", location.href);
+}
 
 function followGuideLink(event, link) {
   const target = document.getElementById(link.hash.slice(1));
@@ -370,6 +385,7 @@ export function mountCertGuide(root = globalThis.document) {
   if (doc.defaultView && !doc.querySelector(".cert-guide")) restoreGuidePosition(doc);
   if (doc.certGuideMounted) return;
   doc.certGuideMounted = true;
+  doc.addEventListener("click", rememberGuideExit, true);
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
   previousPosition = guidePosition(doc.defaultView);
