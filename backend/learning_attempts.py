@@ -97,18 +97,13 @@ def _valid_question(row):
     )
 
 
-def _require_reference(condition, persisted):
-    # An unknown client selection is invalid. Losing a previously accepted reference is retryable.
-    if persisted and not condition:
-        raise CatalogUnavailable()
-    _require(condition)
-
-
-def _catalog(data, *, persisted=False):
+def _catalog(data):
     exams = load_catalog().get("exams")
     if not isinstance(exams, dict) or not exams:
         raise CatalogUnavailable()
-    _require_reference(data["examId"] in exams, persisted)
+    # Unknown references are permanent conflicts even after a rollback. Only broken
+    # material is retryable, otherwise an old attempt can stall the shared sync queue.
+    _require(data["examId"] in exams)
     profile = exams[data["examId"]]
     if not (
         isinstance(profile, dict) and token(profile.get("bankVersion"))
@@ -118,10 +113,10 @@ def _catalog(data, *, persisted=False):
     ):
         raise CatalogUnavailable()
     questions = profile["questions"]
-    _require_reference(data["bankVersion"] == profile["bankVersion"], persisted)
+    _require(data["bankVersion"] == profile["bankVersion"])
     for item in data["questionIds"]:
         key = str(item)
-        _require_reference(key in questions, persisted)
+        _require(key in questions)
         if not _valid_question(questions[key]):
             raise CatalogUnavailable()
     return profile
@@ -290,10 +285,10 @@ def transition(action, data, current, now):
     if action == "patch":
         if due:
             raise LearningError(409, "attempt_expired")
-        return _set_progress(current, data, _catalog(current, persisted=True)["questions"])
+        return _set_progress(current, data, _catalog(current)["questions"])
     if action == "expire" and not due:
         raise LearningError(409, "attempt_not_expired")
     if action == "discard" and not due:
         return dict(current, status="discarded", answers={}, checked=[], flagged=[], index=0)
-    questions = _catalog(current, persisted=True)["questions"]
+    questions = _catalog(current)["questions"]
     return _close(current, max(now, current["startedAt"]), questions)

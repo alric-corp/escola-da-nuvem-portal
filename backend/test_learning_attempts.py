@@ -56,7 +56,7 @@ class LearningAttemptTests(unittest.TestCase):
             self.assertEqual(apply("finalize", {}, current)["status"], "completed")
             self.assertEqual(apply("import", legacy(completedAt=START))["result"]["correct"], 1)
 
-    def test_only_requested_profiles_are_required_and_persisted_references_are_retryable(self):
+    def test_missing_references_are_invalid_but_broken_profiles_are_retryable(self):
         current = apply("create", creation())
         profile = {"bankVersion": EXAM, "available": True, "minutes": 90, "questions": {
             "1": ["1", "ABCD", "A"], "2": ["2", "ABCD", "B"], "4": ["4", "ABCD", "X"],
@@ -66,7 +66,7 @@ class LearningAttemptTests(unittest.TestCase):
             self.assert_error(503, "storage_unavailable", "finalize", {}, current)
             del profile["questions"]["4"]
             self.assert_error(400, "invalid_attempt", "create", creation())
-            self.assert_error(503, "storage_unavailable", "finalize", {}, current)
+            self.assert_error(400, "invalid_attempt", "finalize", {}, current)
             profile["questions"]["4"] = ["4", "ABCD", "D"]
             profile["questions"]["5"] = None
             self.assertEqual(apply("finalize", {}, current)["status"], "completed")

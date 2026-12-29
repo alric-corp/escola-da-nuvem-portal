@@ -1,6 +1,7 @@
 """Run once per extracted learning ZIP, with a fresh interpreter and Moto."""
 
 import json
+import subprocess
 import sys
 import unittest
 import zipfile
@@ -111,6 +112,69 @@ class CatalogProbe(unittest.TestCase):
             self.assertEqual((result["total"], result["correct"]), (65, 1))
         if CASE == "adaptive":
             self.traditional_history(create(http.BANK))
+        if CASE == "traditional":
+            self.traditional_rollback(create(http.BANK))
+
+    def traditional_rollback(self, start):
+        start["id"] = "rollback"
+        original = CATALOG.read_bytes()
+        ack = self.post(start)
+        active = self.get("attempt", start["id"])["record"]
+        deadline = active["data"]["deadline"]
+        for missing in ("bank", "version", "question"):
+            with self.subTest(missing=missing):
+                catalog = json.loads(original)
+                bank = catalog["exams"][http.BANK]
+                if missing == "bank":
+                    del catalog["exams"][http.BANK]
+                elif missing == "version":
+                    bank["bankVersion"] = "older-version"
+                else:
+                    del bank["questions"]["65"]
+                CATALOG.write_text(json.dumps(catalog), encoding="utf-8")
+                self.assertEqual(self.post(start), ack)
+                self.assertEqual(self.post(http.command("attempt", "new", "create", start["data"]), 400),
+                                 {"error": "invalid_attempt"})
+                for action in ("patch", "finalize", "expire", "discard"):
+                    self.clock.return_value = deadline if action in ("expire", "discard") else http.NOW
+                    data = {"answers": {"65": ["B"]}} if action == "patch" else {}
+                    with self.subTest(action=action):
+                        command = http.command("attempt", start["id"], action, data, 1)
+                        self.assertEqual(self.post(command, 400), {"error": "invalid_attempt"})
+                self.clock.return_value = http.NOW
+                self.assertEqual(self.get("attempt", start["id"])["record"], active)
+                if missing == "question":
+                    self.sync_after_rollback(start["id"])
+        # Losing the file itself is transient. Retry the same expiry after restoring the archive.
+        CATALOG.unlink()
+        self.assertEqual(self.post(start), ack)
+        self.clock.return_value = deadline
+        expire = http.command("attempt", start["id"], "expire", {}, 1)
+        self.assertEqual(self.post(expire, 503), {"error": "storage_unavailable"})
+        self.assertEqual(self.get("attempt", start["id"])["record"], active)
+        CATALOG.write_bytes(original)
+        self.clock.return_value = deadline + 1000
+        closed = self.post(expire)
+        self.assertEqual(self.post(expire), closed)
+        self.assertEqual(self.get("attempt", start["id"])["record"]["data"]["completedAt"], deadline)
+        self.clock.return_value = http.NOW
+
+    def sync_after_rollback(self, attempt_id):
+        for kind, field, version in (("favorite", "active", 2), ("reading", "studied", 3)):
+            for expected in range(version):
+                self.post(http.command(kind, "s:queue", "set", {field: False}, expected))
+        # Relay the client's requests directly to the packaged handler, without network access.
+        script = Path(__file__).with_name("learning_sync_rollback.mjs")
+        with subprocess.Popen(["node", str(script), attempt_id], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True) as client:
+            for line in client.stdout:
+                response = learning.handler(http.call(**json.loads(line)), None)
+                print(json.dumps(response), file=client.stdin, flush=True)
+            self.assertEqual(client.wait(timeout=5), 0)
+        for kind, field, version in (("favorite", "active", 3), ("reading", "studied", 4)):
+            record = self.get(kind, "s:queue")["record"]
+            self.assertEqual(record["version"], version)
+            self.assertTrue(record["data"][field])
 
     def traditional_history(self, start):
         start["id"] = "pending"
