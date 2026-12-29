@@ -11,14 +11,17 @@ globalThis.location ??= new URL("https://portal.escoladanuvem.org/");
 const { animationsForReference } = await import("../frontend/aws-animations-catalog.js");
 const { action, modeModel, navigate, practiceGuidance, setting, studyPracticeModels } = await import("../frontend/handlers/practice.js");
 import {
-  challengeForReference, challengePath, challengesForReference,
+  challengeForReference, challengePath, challengesForReference, challengesForTask,
 } from "../frontend/aws-challenges-navigation.js";
 import {
-  comparisonPath, comparisonsForReference, getComparison,
+  comparisonPath, comparisons, comparisonsForReference, getComparison,
 } from "../frontend/aws-comparisons/index.js";
 import { resolveAwsLibraryRoute } from "../frontend/aws-library-navigation.js";
-import { challengeCatalog, challengeDomain } from "../frontend/data/aws-challenges/catalog.js";
-import { awsLibraryService } from "../frontend/data/aws-library/index.js";
+import { challengeCatalog, challengeDomain, challengeTasks } from "../frontend/data/aws-challenges/catalog.js";
+import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
+import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
+import { fundamentals, fundamentalsForService, getFundamental } from "../frontend/data/aws-library/clf-c02/fundamentals/index.js";
+import { awsLibraryCertifications, awsLibraryService } from "../frontend/data/aws-library/index.js";
 import { practiceCertificationById, practiceExams } from "../frontend/practice-content.js";
 import { practiceExamPath, practiceHref, practiceModePath, resolvePracticeRoute } from "../frontend/practice-navigation.js";
 import { firstDestinationsOnMain } from "./fixtures/aws-challenges/first-destinations-main.mjs";
@@ -587,4 +590,243 @@ test("#328: uma prova iniciada no navegador usa o relógio local com sincroniza�
   localNow = model.current.deadline;
   assert.equal(practiceGuidance("clf-c02"), "ready", "o relógio local libera o treino ao chegar ao prazo");
   assert.equal(modeModel().quickGuard, undefined);
+});
+
+test("#361: segunda onda conecta 34/34 fundamentos, 24/30 comparações e 111/111 serviços preservando invariantes e primeiros destinos", () => {
+  const clf = awsLibraryCertifications.find(({ code }) => code === "CLF-C02");
+  assert.equal(clf.services.length, 111);
+  assert.equal(fundamentals.length, 34);
+  assert.equal(comparisons.length, 30);
+  assert.equal(Object.keys(flashcardRefs).length, 175);
+  assert.equal(buildFlashcards().cards.length, 339);
+  assert.equal(challengeCatalog.length, 30);
+  assert.equal(practiceExams.filter(({ certificationId, available }) => certificationId === "clf-c02" && available).length, 24);
+  assert.equal(
+    practiceExams.filter(({ certificationId, available }) => certificationId === "clf-c02" && available)
+      .reduce((sum, { questions }) => sum + questions.length, 0),
+    1560,
+  );
+
+  // 63 montagens válidas e política de peças (13 uso único / 17 reutilizáveis) preservadas.
+  let totalValidAssemblies = 0;
+  let singleUseCount = 0;
+  let reusableCount = 0;
+  for (const entry of challengeCatalog) {
+    const def = challengeDefinitions.get(entry.id);
+    assert.ok(def, entry.id);
+    assert.deepEqual(def.related, entry.related, `paridade de related entre catálogo e módulo em ${entry.id}`);
+    const pieceUse = def.layout?.pieceUse ?? "reusable";
+    if (pieceUse === "single") singleUseCount += 1;
+    else reusableCount += 1;
+    const perSlot = Object.values(challengeSolutions(def));
+    totalValidAssemblies += perSlot.reduce((product, options) => product * options.length, 1);
+  }
+  assert.equal(totalValidAssemblies, 63);
+  assert.equal(singleUseCount, 13);
+  assert.equal(reusableCount, 17);
+
+  // Todas as 19 declarações de tarefa CLF-C02 possuem ao menos um desafio conceitual.
+  assert.equal(challengeTasks.length, 19);
+  for (const task of challengeTasks) {
+    assert.ok(challengesForTask(task).length >= 1, `tarefa ${task} sem desafio`);
+  }
+
+  // Novos primeiros destinos semanticamente validados na Onda 2 (#361).
+  const wave2NewFirstDestinations = {
+    "f:beneficios-da-nuvem": "clf-economia-da-nuvem",
+    "f:elasticidade-e-resiliencia": "clf-escolha-computacao",
+    "f:bancos-e-cache": "clf-escolha-bancos-de-dados",
+    "f:analytics-e-ia": "clf-dados-analytics-ia",
+    "f:machine-learning-e-ia": "clf-dados-analytics-ia",
+    "c:containers-na-aws": "clf-escolha-computacao",
+    "c:bancos-gerenciados": "clf-escolha-bancos-de-dados",
+    "c:analytics-aws": "clf-dados-analytics-ia",
+    "c:escala-elasticidade-e-agilidade": "clf-economia-da-nuvem",
+  };
+  for (const [ref, expectedId] of Object.entries(wave2NewFirstDestinations)) {
+    assert.equal(challengeForReference(ref)?.id, expectedId, `novo vínculo Onda 2: ${ref}`);
+  }
+  assert.deepEqual(
+    challengesForReference("f:elasticidade-e-resiliencia").map(({ id }) => id),
+    ["clf-economia-da-nuvem", "clf-escolha-computacao"],
+  );
+
+  // Preservação dos destinos introduzidos pela V3 (#338 / PR #347) e pelas ondas anteriores.
+  const preservedV3Destinations = {
+    "f:economia-da-nuvem": "clf-responsavel-pelo-orcamento",
+    "f:governanca-e-conformidade": "clf-quem-pode-acessar",
+    "c:capacidade-propria-sob-demanda": "clf-responsavel-pelo-orcamento",
+    "c:ferramentas-de-transferencia": "clf-grande-migracao-aws",
+    "c:modelos-de-compra": "clf-investigando-fatura-inesperada",
+    "c:ferramentas-de-custos": "clf-investigando-fatura-inesperada",
+    "s:schema-conversion-tool": "clf-grande-migracao-aws",
+    "s:directory-service": "clf-protegendo-organizacao-aws",
+  };
+  for (const [ref, expectedId] of Object.entries(preservedV3Destinations)) {
+    assert.equal(challengeForReference(ref)?.id, expectedId, `destino V3 preservado: ${ref}`);
+  }
+
+  // 34/34 fundamentos possuem desafio relacionado; 29/34 fundamentos possuem comparação relacionada.
+  for (const topic of fundamentals) {
+    assert.ok(challengeForReference(`f:${topic.id}`), `fundamento sem desafio: f:${topic.id}`);
+    assert.equal(new Set(topic.services).size, topic.services.length, `duplicata em f:${topic.id}.services`);
+    for (const slug of topic.services) assert.ok(awsLibraryService(slug), `serviço inválido ${slug} em f:${topic.id}`);
+  }
+  const domain2Fundamentals = fundamentals.filter(({ domain }) => domain === "2");
+  assert.equal(domain2Fundamentals.length, 6);
+  for (const topic of domain2Fundamentals) {
+    assert.ok(comparisonsForReference("fundamental", topic.id).length >= 1, `Domínio 2 sem comparação em f:${topic.id}`);
+  }
+
+  // As 6 comparações sem desafio permanecem sem vínculo artificial (todas têm prática de decisão O1 e Flashcards).
+  const comparisonsWithoutChallenge = comparisons
+    .filter((group) => !challengeForReference(`c:${group.id}`))
+    .map(({ id }) => `c:${id}`)
+    .sort();
+  assert.deepEqual(comparisonsWithoutChallenge, [
+    "c:backup-e-recuperacao",
+    "c:escala-vertical-e-horizontal",
+    "c:gateway-interface-endpoint",
+    "c:modelos-de-servico",
+    "c:privatelink-transit-gateway-peering",
+    "c:texto-fala-e-traducao",
+  ]);
+  for (const group of comparisons) {
+    const rels = (group.relatedRefs ?? []).map(([kind, id]) => `${kind}:${id}`);
+    assert.equal(new Set(rels).size, rels.length, `duplicata em c:${group.id}.relatedRefs`);
+    for (const [kind, id] of group.relatedRefs ?? []) {
+      assert.ok(kind === "service" ? awsLibraryService(id) : getFundamental(id), `relatedRef inválido ${kind}:${id} em c:${group.id}`);
+    }
+  }
+
+  // 111/111 serviços possuem ao menos um fundamento relacionado (zero serviços órfãos) e sem duplicatas em relatedServices.
+  for (const service of clf.services) {
+    const relatedFunds = fundamentalsForService(service.slug);
+    assert.ok(relatedFunds.length >= 1, `serviço sem fundamento: s:${service.slug}`);
+    assert.equal(new Set(service.relatedServices).size, service.relatedServices.length, `duplicata em s:${service.slug}.relatedServices`);
+    for (const target of service.relatedServices) assert.ok(awsLibraryService(target), `relatedService inválido ${target} em s:${service.slug}`);
+  }
+  assert.deepEqual(fundamentalsForService("api-gateway").map(({ id }) => id), ["containers-e-serverless", "integracao-e-eventos"]);
+  assert.deepEqual(fundamentalsForService("directory-service").map(({ id }) => id), ["credenciais-e-federacao"]);
+  assert.deepEqual(fundamentalsForService("ram").map(({ id }) => id), ["governanca-e-conformidade"]);
+  assert.deepEqual(fundamentalsForService("service-catalog").map(({ id }) => id), ["governanca-e-conformidade", "operacao-da-aws"]);
+  assert.deepEqual(fundamentalsForService("service-quotas").map(({ id }) => id), ["operacao-da-aws", "suporte-aws"]);
+
+  const linkedServices = clf.services.filter((service) => Boolean(challengeForReference(`s:${service.slug}`))).length;
+  const linkedFundamentals = fundamentals.filter((topic) => Boolean(challengeForReference(`f:${topic.id}`))).length;
+  const linkedComparisons = comparisons.filter((group) => Boolean(challengeForReference(`c:${group.id}`))).length;
+  assert.equal(linkedServices, 82);
+  assert.equal(linkedFundamentals, 34);
+  assert.equal(linkedComparisons, 24);
+  assert.equal(linkedServices + linkedFundamentals + linkedComparisons, 140);
+});
+
+test("#361: percursos A (Computação), B (Bancos), C (Armazenamento), D (Migração) e E (Custos) fecham o ciclo completo", () => {
+  const assertJourney = ({
+    name, fundamentalId, serviceSlugs, comparisonIds, challengeId, domainId,
+  }) => {
+    const topic = getFundamental(fundamentalId);
+    assert.ok(topic, `${name}: fundamento ${fundamentalId}`);
+    assert.equal(resolveAwsLibraryRoute(`clf-c02/fundamentos/${fundamentalId}`).foundation, fundamentalId, name);
+    assert.ok(flashcardRefs[`f:${fundamentalId}`]?.count > 0, `${name}: flashcards do fundamento`);
+
+    const topicComparisons = comparisonsForReference("fundamental", fundamentalId).map(({ group }) => group.id);
+    for (const compId of comparisonIds) {
+      assert.ok(topicComparisons.includes(compId), `${name}: f:${fundamentalId} deve alcançar c:${compId}`);
+      const group = getComparison(compId);
+      assert.ok(group, `${name}: comparação ${compId}`);
+      assert.equal(resolveAwsLibraryRoute(comparisonPath(group)).comparison, compId, name);
+      assert.ok(flashcardRefs[`c:${compId}`]?.count > 0, `${name}: flashcards de c:${compId}`);
+      assert.ok(challengesForReference(`c:${compId}`).some(({ id }) => id === challengeId),
+        `${name}: c:${compId} deve estar associado a ${challengeId}`);
+    }
+
+    for (const slug of serviceSlugs) {
+      assert.ok(topic.services.includes(slug), `${name}: f:${fundamentalId} deve listar s:${slug}`);
+      const service = awsLibraryService(slug);
+      assert.ok(service, `${name}: serviço ${slug}`);
+      assert.equal(resolveAwsLibraryRoute(`clf-c02/${slug}`).service?.slug, slug, name);
+      assert.ok(fundamentalsForService(slug).some(({ id }) => id === fundamentalId), `${name}: s:${slug} volta a f:${fundamentalId}`);
+      const svcComps = comparisonsForReference("service", slug).map(({ group }) => group.id);
+      assert.ok(comparisonIds.some((compId) => svcComps.includes(compId)), `${name}: s:${slug} alcança comparador pertinente`);
+      assert.ok(flashcardRefs[`s:${slug}`]?.count > 0, `${name}: flashcards de s:${slug}`);
+    }
+
+    const challenge = challengeDefinitions.get(challengeId);
+    assert.ok(challenge, `${name}: desafio ${challengeId}`);
+    assert.equal(resolveAwsLibraryRoute(challengePath(challengeId)).challenge, challengeId, name);
+    assert.equal(String(challengeDomain(challenge.domainId)?.number), domainId, `${name}: domínio do desafio`);
+    for (const rel of challenge.related) assert.ok(flashcardRefs[rel]?.count > 0, `${name}: flashcards pós-desafio ${rel}`);
+
+    const quickPath = practiceModePath("clf-c02", "quick", domainId);
+    const quickRoute = resolvePracticeRoute(quickPath);
+    assert.equal(quickRoute.screen, "quick", name);
+    assert.equal(quickRoute.quickDomainId, domainId, name);
+    assert.equal(learning.relatedDomains(`f:${fundamentalId}`)[0]?.id, domainId, `${name}: domínio principal no treino rápido`);
+  };
+
+  // Percurso A — Computação
+  assertJourney({
+    name: "Percurso A (Computação)",
+    fundamentalId: "containers-e-serverless",
+    serviceSlugs: ["ec2", "lambda", "fargate", "ecs", "eks"],
+    comparisonIds: ["computacao-elastica", "containers-na-aws"],
+    challengeId: "clf-escolha-computacao",
+    domainId: "3",
+  });
+  assert.ok(awsLibraryService("ec2").relatedServices.includes("auto-scaling"));
+  assert.ok(awsLibraryService("lambda").relatedServices.includes("api-gateway"));
+
+  // Percurso B — Bancos de dados
+  assertJourney({
+    name: "Percurso B (Bancos de dados)",
+    fundamentalId: "bancos-e-cache",
+    serviceSlugs: ["rds", "aurora", "dynamodb"],
+    comparisonIds: ["bancos-gerenciados"],
+    challengeId: "clf-escolha-bancos-de-dados",
+    domainId: "3",
+  });
+  assert.ok(awsLibraryService("dynamodb").relatedServices.includes("aurora"));
+  assert.ok(awsLibraryService("dynamodb").relatedServices.includes("elasticache"));
+
+  // Percurso C — Armazenamento
+  assertJourney({
+    name: "Percurso C (Armazenamento)",
+    fundamentalId: "tipos-de-armazenamento",
+    serviceSlugs: ["s3", "ebs", "efs", "fsx", "storage-gateway"],
+    comparisonIds: ["armazenamento-aws"],
+    challengeId: "clf-armazenamento-objetos-blocos-arquivos",
+    domainId: "3",
+  });
+
+  // Percurso D — Migração (7 Rs + Ferramentas de transferência)
+  assertJourney({
+    name: "Percurso D (Migração · 7 Rs)",
+    fundamentalId: "estrategias-de-migracao",
+    serviceSlugs: ["transform-mgn", "dms", "schema-conversion-tool", "migration-evaluator", "application-discovery-service", "migration-hub"],
+    comparisonIds: ["estrategias-de-migracao"],
+    challengeId: "clf-adocao-migracao",
+    domainId: "1",
+  });
+  assertJourney({
+    name: "Percurso D (Migração · Transferência)",
+    fundamentalId: "estrategias-de-migracao",
+    serviceSlugs: ["transform-mgn", "dms", "schema-conversion-tool"],
+    comparisonIds: ["ferramentas-de-transferencia"],
+    challengeId: "clf-grande-migracao-aws",
+    domainId: "1",
+  });
+  assert.ok(awsLibraryService("schema-conversion-tool").relatedServices.includes("transform-mgn"));
+
+  // Percurso E — Custos
+  assertJourney({
+    name: "Percurso E (Custos)",
+    fundamentalId: "cobranca-e-custos",
+    serviceSlugs: ["ec2", "cost-explorer", "organizations"],
+    comparisonIds: ["modelos-de-compra", "ferramentas-de-custos"],
+    challengeId: "clf-investigando-fatura-inesperada",
+    domainId: "4",
+  });
+  assert.ok(awsLibraryService("organizations").relatedServices.includes("cost-explorer"));
+  assert.ok(awsLibraryService("organizations").relatedServices.includes("ram"));
 });

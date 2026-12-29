@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { challengeProgressKey } from "../frontend/aws-challenges-storage.js";
 import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
+import { challengeSolutions } from "../frontend/data/aws-challenges/contract.js";
 import { challengeDefinitions } from "../frontend/data/aws-challenges/registry.js";
 import { practiceExams, practiceExamsFor } from "../frontend/practice-content.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
@@ -209,6 +210,18 @@ async function captureEvidence(page, name, visibleControl) {
   await mkdir(directory, { recursive: true });
   await visibleControl?.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.resolve(directory, name + ".png"), animations: "disabled" });
+}
+
+async function solveChallengeById(page, challengeId) {
+  const definition = challengeDefinitions.get(challengeId);
+  const solutions = challengeSolutions(definition);
+  const listDisclosure = page.locator("details.aws-challenge-list");
+  if (!await listDisclosure.evaluate((details) => details.open)) await listDisclosure.locator(":scope > summary").click();
+  for (const [slotId, [optionId]] of Object.entries(solutions)) {
+    await page.locator(`#aws-challenge-list-${slotId}`).selectOption(optionId);
+  }
+  await page.locator("#aws-challenge-validate").click();
+  await page.locator("#aws-challenge-result-title").waitFor({ state: "visible" });
 }
 
 async function solveNetworkChallenge(page) {
@@ -890,4 +903,180 @@ test("#328: Claro/Escuro, toque, movimento reduzido e 1440/390/320 px com texto 
     await page.getByRole("heading", { level: 1, name: "Treino rápido" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `treino-rapido overflow ${label}`);
   }
+});
+
+test("#361: Percurso A (Computação) navega por teclado de Fundamento → Serviço → Comparador → Desafio → Flashcards → Treino rápido", async (t) => {
+  const { page } = await openContext(t, { sub: "aluna-percurso-a-computacao", width: 1440, height: 900 });
+
+  // Ficha s:api-gateway (antes órfã de fundamentos) agora expõe seus dois fundamentos relacionados.
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/api-gateway`);
+  await heading(page, /Amazon API Gateway/).waitFor();
+  await page.locator("details[data-disclosure='related'] > summary").click();
+  const apiRelated = page.locator("details[data-disclosure='related']");
+  await apiRelated.locator('a[data-aws-library-path="clf-c02/fundamentos/containers-e-serverless"]').press("Enter");
+
+  // 1. Fundamento f:containers-e-serverless → 2. Serviço s:fargate
+  await heading(page, "Contêineres, orquestração e serverless").waitFor();
+  await page.locator("[data-aws-challenge-suggestion]").getByRole("link", { name: "Escolha de computação", exact: true }).waitFor();
+  await page.locator('#aws-library-foundation-services ~ ul a[data-aws-library-path="clf-c02/fargate"], a[data-aws-library-path="clf-c02/fargate"]').first().click();
+
+  // 2. Serviço s:fargate → 3. Comparador c:containers-na-aws
+  await heading(page, /AWS Fargate/).waitFor();
+  await page.locator("details[data-disclosure='related-comparisons'] > summary").click();
+  await page.locator("details[data-disclosure='related-comparisons']")
+    .getByRole("link", { name: /ECS × EKS × Fargate × ECR/ }).press("Enter");
+
+  // 3. Comparador c:containers-na-aws (novo vínculo Onda 2) → 4. Desafio clf-escolha-computacao
+  await heading(page, "ECS × EKS × Fargate × ECR").waitFor();
+  const computeChallengeLink = page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Escolha de computação", exact: true });
+  await computeChallengeLink.waitFor();
+  await computeChallengeLink.press("Enter");
+
+  // 4. Desafio clf-escolha-computacao → 5. Flashcards → 6. Treino rápido Domínio 3
+  await heading(page, "Escolha de computação").waitFor();
+  await solveChallengeById(page, "clf-escolha-computacao");
+  const relatedConcepts = page.getByRole("region", { name: "Conceitos relacionados" });
+  await relatedConcepts.locator('a[data-aws-library-path="clf-c02/comparador/containers-na-aws"]').waitFor();
+  await relatedConcepts.locator('a[data-aws-library-path="clf-c02/fundamentos/elasticidade-e-resiliencia"]').waitFor();
+
+  const nextSteps = page.getByRole("region", { name: "Próximos passos" });
+  const quickHref = await nextSteps.getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem", exact: true }).getAttribute("href");
+  assert.equal(quickHref, "/?simulados=clf-c02%2Ftreino-rapido%2Fdominio%2F3");
+  await nextSteps.getByRole("link", { name: "Estudar com Flashcards", exact: true }).press("Enter");
+  await completeRelatedCards(page);
+
+  await page.goto(`${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`);
+  await heading(page, "Treino rápido").waitFor();
+  assert.equal(await page.locator("#practice-shortcut-domain").inputValue(), "3");
+});
+
+test("#361: Percurso B (Bancos de dados) navega por toque em 390 px com texto a 200% sem rolagem horizontal", async (t) => {
+  const { page } = await openContext(t, {
+    sub: "aluna-percurso-b-bancos", width: 390, height: 844, text: 2, hasTouch: true, reducedMotion: "reduce",
+  });
+
+  // 1. Fundamento f:bancos-e-cache (novo vínculo Onda 2 → Escolha de bancos de dados)
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/bancos-e-cache`);
+  await heading(page, "Bancos de dados, cache e réplicas").waitFor();
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Escolha de bancos de dados", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  // 2. Serviço s:dynamodb
+  await page.locator('a[data-aws-library-path="clf-c02/dynamodb"]').first().tap();
+  await heading(page, /Amazon DynamoDB/).waitFor();
+  await page.locator("details[data-disclosure='related'] > summary").tap();
+  await page.locator("details[data-disclosure='related']").locator('a[data-aws-library-path="clf-c02/aurora"]').waitFor();
+  await page.locator("details[data-disclosure='related']").locator('a[data-aws-library-path="clf-c02/elasticache"]').waitFor();
+
+  // 3. Comparação pertinente c:bancos-gerenciados (novo vínculo Onda 2 → Escolha de bancos de dados)
+  await page.locator("details[data-disclosure='related-comparisons'] > summary").tap();
+  await page.locator("details[data-disclosure='related-comparisons']")
+    .getByRole("link", { name: /RDS × Aurora × DynamoDB/ }).tap();
+  await heading(page, "RDS × Aurora × DynamoDB").waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  // 4. Desafio clf-escolha-bancos-de-dados → 5. Flashcards → 6. Treino rápido Domínio 3
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Escolha de bancos de dados", exact: true }).tap();
+  await heading(page, "Escolha de bancos de dados").waitFor();
+  await solveChallengeById(page, "clf-escolha-bancos-de-dados");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  const relatedConcepts = page.getByRole("region", { name: "Conceitos relacionados" });
+  await relatedConcepts.locator('a[data-aws-library-path="clf-c02/fundamentos/bancos-e-cache"]').waitFor();
+  await relatedConcepts.locator('a[data-aws-library-path="clf-c02/comparador/bancos-gerenciados"]').waitFor();
+
+  await page.getByRole("region", { name: "Próximos passos" })
+    .getByRole("link", { name: "Estudar com Flashcards", exact: true }).tap();
+  await completeRelatedCards(page);
+
+  await page.goto(`${origin}${prefix}?simulados=clf-c02/treino-rapido/dominio/3`);
+  await heading(page, "Treino rápido").waitFor();
+  assert.equal(await page.locator("#practice-shortcut-domain").inputValue(), "3");
+});
+
+test("#361: Percursos C (Armazenamento), D (Migração), E (Custos) e Analytics/Economia respeitam 320 px e guarda de exame", async (t) => {
+  const sub = "aluna-percursos-cde";
+  const { page, newPage } = await openContext(t, { sub, width: 320, height: 800, text: 2, reducedMotion: "reduce" });
+
+  // Percurso C — Armazenamento: f:tipos-de-armazenamento → s:fsx → c:armazenamento-aws → clf-armazenamento-objetos-blocos-arquivos
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/tipos-de-armazenamento`);
+  await heading(page, "Blocos, arquivos e objetos").waitFor();
+  await page.locator('a[data-aws-library-path="clf-c02/fsx"]').first().click();
+  await heading(page, /Amazon FSx/).waitFor();
+  await page.locator("details[data-disclosure='related-comparisons'] > summary").click();
+  await page.locator("details[data-disclosure='related-comparisons']")
+    .getByRole("link", { name: /S3 × EBS × EFS × Instance Store/ }).click();
+  await heading(page, "S3 × EBS × EFS × Instance Store").waitFor();
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Onde guardar os dados da loja?", exact: true }).click();
+  await heading(page, "Onde guardar os dados da loja?").waitFor();
+  await solveChallengeById(page, "clf-armazenamento-objetos-blocos-arquivos");
+  await page.getByRole("region", { name: "Próximos passos" })
+    .getByRole("link", { name: "Treino rápido · Tecnologia e serviços da nuvem", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  // Percurso D — Migração: f:estrategias-de-migracao → s:schema-conversion-tool → c:estrategias-de-migracao → clf-adocao-migracao → Revisão (Domínio 1)
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/estrategias-de-migracao`);
+  await heading(page, "Estratégias de migração e os 7 Rs").waitFor();
+  await page.locator('a[data-aws-library-path="clf-c02/schema-conversion-tool"]').first().click();
+  await heading(page, /AWS SCT/).waitFor();
+  await page.locator("details[data-disclosure='related-comparisons'] > summary").click();
+  const sctComparisons = page.locator("details[data-disclosure='related-comparisons']");
+  await sctComparisons.getByRole("link", { name: /Ferramentas de migração e transferência/ }).waitFor();
+  await sctComparisons.getByRole("link", { name: /Os 7 Rs de migração/ }).click();
+  await heading(page, "Os 7 Rs de migração").waitFor();
+  await page.locator('a[data-aws-library-path="clf-c02/fundamentos/aws-caf"]').waitFor();
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Como preparar a adoção da nuvem?", exact: true }).click();
+  await heading(page, "Como preparar a adoção da nuvem?").waitFor();
+  await solveChallengeById(page, "clf-adocao-migracao");
+  await page.getByRole("region", { name: "Próximos passos" })
+    .getByRole("link", { name: "Treino rápido · Conceitos da nuvem", exact: true }).click();
+  await heading(page, "Treino rápido").waitFor();
+  assert.equal(await page.locator("#practice-shortcut-domain").inputValue(), "1");
+
+  // Percurso E — Custos: f:cobranca-e-custos → s:organizations → c:ferramentas-de-custos / c:modelos-de-compra → clf-investigando-fatura-inesperada → Domínio 4
+  await page.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/cobranca-e-custos`);
+  await heading(page, "Cobrança, transferência e alocação de custos").waitFor();
+  await page.getByRole("link", { name: /Budgets × Cost Explorer × Pricing Calculator × CUR/ }).waitFor();
+  await page.getByRole("link", { name: /On-Demand × Reserved Instances × Spot × Savings Plans/ }).waitFor();
+  await page.locator('a[data-aws-library-path="clf-c02/organizations"]').first().click();
+  await heading(page, /AWS Organizations/).waitFor();
+  await page.locator("details[data-disclosure='related-comparisons'] > summary").click();
+  await page.locator("details[data-disclosure='related-comparisons']")
+    .getByRole("link", { name: /Budgets × Cost Explorer × Pricing Calculator × CUR/ }).click();
+  await heading(page, "Budgets × Cost Explorer × Pricing Calculator × CUR").waitFor();
+  await page.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Investigando uma fatura inesperada", exact: true }).click();
+  await heading(page, "Investigando uma fatura inesperada").waitFor();
+  await solveChallengeById(page, "clf-investigando-fatura-inesperada");
+  const costSteps = page.getByRole("region", { name: "Próximos passos" });
+  await costSteps.getByRole("link", { name: "Estudar com Flashcards", exact: true }).waitFor();
+  await costSteps.getByRole("link", { name: "Treino rápido · Cobrança, preços e suporte", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  // Novos vínculos de Domínio 1 (Benefícios) e Domínio 3 (Analytics/IA) + guarda de exame ativo em aba paralela
+  const otherTab = await newPage();
+  await otherTab.goto(`${origin}${prefix}?biblioteca=clf-c02/comparador/analytics-aws`);
+  await heading(otherTab, "Athena × Redshift × Glue × EMR").waitFor();
+  await otherTab.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Dados, Analytics e inteligência artificial", exact: true }).waitFor();
+  assert.equal(await otherTab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
+  const activeExamModel = freshPractice(exam.id);
+  assert.ok(startPractice(activeExamModel, { mode: "exam", timeLimitMinutes: exam.minutes }, Date.now()));
+  const bankKey = practiceKey(`${sub}@example.test`, exam.id);
+  await otherTab.evaluate(({ key, model }) => localStorage.setItem(key, JSON.stringify(model)), { key: bankKey, model: activeExamModel });
+
+  await costSteps.waitFor({ state: "hidden" });
+  await otherTab.goto(`${origin}${prefix}?biblioteca=clf-c02/fundamentos/beneficios-da-nuvem`);
+  await heading(otherTab, "O que é computação em nuvem").waitFor();
+  await otherTab.locator("[data-aws-challenge-suggestion]")
+    .getByRole("link", { name: "Benefícios e economia da nuvem", exact: true }).waitFor();
+  const quickLink = otherTab.locator('[data-study-guidance][data-practice-route]');
+  await quickLink.waitFor({ state: "attached" });
+  assert.equal(await quickLink.isVisible(), false, "convite de treino rápido oculto durante exame ativo");
 });

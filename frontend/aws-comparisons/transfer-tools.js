@@ -164,7 +164,8 @@ export default {
   })),
   context: "Para migrar bancos de dados, avalie o AWS Database Migration Service (AWS DMS). Para replicar e migrar servidores, veja o AWS Application Migration Service, apresentado como AWS Transform MGN na Biblioteca. AWS Direct Connect e AWS Site-to-Site Virtual Private Network (VPN) fornecem conectividade. A cópia ou a replicação continua a cargo da ferramenta escolhida.",
   relatedRefs: [
-    ["service", "dms"], ["service", "transform-mgn"], ["service", "direct-connect"], ["service", "site-to-site-vpn"], migration,
+    ["service", "dms"], ["service", "schema-conversion-tool"], ["service", "transform-mgn"],
+    ["service", "direct-connect"], ["service", "site-to-site-vpn"], migration,
   ],
   analogy: {
     comparison: "Um gateway mantém uma porta de acesso ao arquivo. Uma tarefa programada copia caixas entre depósitos. Um balcão recebe entregas de fornecedores. O Snowball Edge é a caixa da AWS enviada de volta para importação. No terminal, você leva o próprio equipamento e faz a transferência no local.",

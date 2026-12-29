@@ -71,7 +71,7 @@ export const connectedServices = {
       concreteExample: "Ao entrar no portal, a API usa o identificador do aluno para carregar seu progresso no curso.",
       architectureExample: { title: "Exemplo da ficha — Consulta de progresso em um portal", scenario: "Ler progresso a cada visita ao portal.", components: ["Amazon API Gateway", "AWS Lambda", "Tabela DynamoDB"], flow: ["A requisição chega à função.", "A função usa o ID do aluno como chave da consulta."], result: "A aplicação encontra o item sem examinar a tabela inteira." },
       commonPitfalls: ["DynamoDB funciona bem quando as consultas foram previstas na modelagem. RDS oferece joins e integridade relacional.", "O modo sob demanda simplifica capacidade. O modo provisionado permite planejar capacidade com base na carga."],
-      relatedServices: ["rds", "documentdb", "lambda", "api-gateway"],
+      relatedServices: ["rds", "aurora", "elasticache", "documentdb", "lambda", "api-gateway"],
       officialLinks: [{ label: "Introdução ao Amazon DynamoDB", url: "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html" }],
     },
     {

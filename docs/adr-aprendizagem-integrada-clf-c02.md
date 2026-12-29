@@ -1,9 +1,10 @@
 # ADR: Integração Incremental do Ciclo de Aprendizagem CLF-C02 sobre o Grafo Canônico `s:`/`f:`/`c:`
 
-- **Status:** Aceito — Implementado na fatia inicial `#328` (Refs `#190`)
-- **Data:** 2026-12-26
-- **Contexto operacional:** Rodada 12 / Rodada 13 (`#65` · Carbon OP 1, ratificado na `OWNER_DECISION — RODADA 13` D4)
+- **Status:** Aceito — Implementado na Onda 1 (`#328` / PR `#335`) e expandido na Onda 2 (`#361`, Refs `#190`)
+- **Data:** 2026-12-26 (atualizado em 2026-12-29 na `#361`)
+- **Contexto operacional:** Rodada 12 / Rodada 13 (`#65` · Carbon OP 1) e Continuidade Pedagógica V2 (`#65` · Argon OP 1)
 - **Documento arquitetural completo:** [arquitetura-aprendizagem-integrada-clf-c02.md](arquitetura-aprendizagem-integrada-clf-c02.md)
+- **Evidências e matriz antes/depois da Onda 2:** [evidence/integrated-learning-v2-361/README.md](evidence/integrated-learning-v2-361/README.md)
 
 ---
 
@@ -27,7 +28,7 @@ Adotamos uma **arquitetura incremental de integração por contratos e rotas can
 
 1. **Vocabulário único de referências canônicas (`s:<slug>`, `f:<id>`, `c:<id>`) e domínios oficiais CLF-C02 (`"1"` a `"4"`):**
    - Nenhuma tabela paralela de equivalência entre módulos é criada.
-   - As conexões faltantes em Redes, Segurança e Auditoria são resolvidas enriquecendo `related` em [../frontend/data/aws-challenges/catalog.js](../frontend/data/aws-challenges/catalog.js) (e [../frontend/data/aws-challenges/modules/security-center.js](../frontend/data/aws-challenges/modules/security-center.js)), `relatedServices` em `platform.js` e `relatedRefs` em [../frontend/aws-comparisons/network-security.js](../frontend/aws-comparisons/network-security.js), preservando `firstDestinationsOnMain` e a coerência com `recovery-content.js` (`#165`).
+   - As conexões faltantes em Redes, Segurança e Auditoria (Onda 1 `#328`) e nos demais domínios de Conceitos da Nuvem, Governança, Computação/Contêineres, Bancos de Dados, Armazenamento, Migração, Analytics/IA e Custos (Onda 2 `#361`) são resolvidas enriquecendo `related` em [../frontend/data/aws-challenges/catalog.js](../frontend/data/aws-challenges/catalog.js) e nos resumos espelhados dos módulos, `relatedServices` nas fichas da Biblioteca, `services` nos fundamentos e `relatedRefs` no Comparador, preservando `firstDestinationsOnMain`, `firstDestinationsOnMainWave2`, os destinos V3 (`#338`) e a coerência com `recovery-content.js` (`#165`).
 2. **Derivação determinística de domínio CLF-C02 no índice de aprendizagem (`relatedDomains(ref)`):**
    - [../frontend/aws-learning.js](../frontend/aws-learning.js) passa a expor `relatedDomains(key)`, calculado diretamente a partir das questões ativas já vinculadas a `key` em `learning-index.json` e dos domínios oficiais de `practice-content.js`, ordenado por contagem de questões decrescente e ID de domínio crescente.
 3. **Rota canônica compartilhável para `Treino rápido` por domínio (`clf-c02/treino-rapido/dominio/<domainId>`):**
@@ -82,4 +83,4 @@ Adotamos uma **arquitetura incremental de integração por contratos e rotas can
 
 A decisão é validada continuamente por:
 1. **Invariantes contratuais unitários** (`tests/aws-challenges-contract.mjs`, `tests/recovery-content.mjs`, `tests/aws-learning.mjs` e `tests/integrated-learning-flow.mjs`): validam 100% das referências `s:`/`f:`/`c:`, preservação de `firstDestinationsOnMain`, resolução *fail-closed* de `clf-c02/treino-rapido/dominio/<id>`, cálculo de `relatedDomains` e fallbacks para conteúdos sem vínculo.
-2. **Testes ponta a ponta em navegador real** (`tests/integrated-learning-flow-browser.mjs`): verificam o percurso de Redes e Segurança, temas Claro e Escuro, larguras `1440 px`, `390 px` e `320 px` com texto a `200%`, navegação por teclado e toque, movimento reduzido, isolamento entre duas contas sintéticas e proteção durante simulado em modo exame ativo.
+2. **Testes ponta a ponta em navegador real** (`tests/integrated-learning-flow-browser.mjs`): verificam o percurso de Redes e Segurança (`#328`) e os cinco percursos representativos da Onda 2 (`#361` — Computação, Bancos de dados, Armazenamento, Migração e Custos), temas Claro e Escuro, larguras `1440 px`, `390 px` e `320 px` com texto a `200%`, navegação por teclado e toque, movimento reduzido, isolamento entre duas contas sintéticas e proteção durante simulado em modo exame ativo.
