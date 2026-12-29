@@ -6,18 +6,21 @@ Uma sessão oferece até **10, 20, 30 ou 50 cartões**, com 20 como padrão. A t
 
 ## Painel inicial
 
-O painel tem uma ação principal: **Começar revisão**. Quando a fila tem só cartões em prática, a ação passa a ser **Começar prática**, porque a sessão não altera a agenda.
+Ao lado do título **Flashcards AWS**, confira o tamanho do catálogo e a distribuição dos cartões na agenda. Abaixo, a oferta mostra quantos cartões você receberá ao clicar em **Começar revisão**. Quando a fila tem só cartões em prática, a ação passa a ser **Começar prática**, porque a sessão não altera a agenda.
 
 - **Catálogo e agenda:** o painel mostra o total do catálogo, quantos cartões nunca foram avaliados, quantos têm revisão disponível e quantos têm uma revisão futura. Com sincronização, a contagem de cartões sem avaliação usa os dados confirmados. Quando a agenda ainda não é conhecida, só aparece o total do catálogo.
 - **Próxima sessão:** acima do botão, o painel separa revisões disponíveis, novos e cartões em prática na fila inicial. A previsão e o botão usam a mesma seleção (`selectFlashcards`). A fila pode ter menos cartões que o tamanho escolhido.
 - **Oferta atualizada:** se a disponibilidade mudar entre a exibição e o clique (por exemplo, um cartão vence), o painel mostra a nova composição e não inicia uma fila diferente da que o aluno viu.
 - **Reaprendizagem:** um cartão esquecido volta até duas vezes na mesma sessão. Essas reapresentações não entram na contagem prévia, não contam como novos e não entram na meta diária.
 - **Meta diária:** a meta de **Minha jornada** aparece em uma linha, só para leitura. Enquanto as metas sincronizadas carregam, o painel diz que está carregando. A linha se atualiza quando a meta chega do servidor ou muda em outra aba. Ela conta os cartões distintos avaliados hoje; prática e reapresentações não somam. Sem meta definida, o painel oferece o caminho para Minha jornada.
-- **Controles:** selecione o ritmo no painel. O controle de tamanho mostra o limite escolhido e abre as opções de 10, 20, 30 e 50. As outras formas de estudar e o progresso por domínio ficam recolhidos. O painel conserva as opções abertas e o foco do teclado quando é atualizado.
+- **Tamanho e ritmo.** O tamanho é o máximo da fila inicial. A prévia explica quando o limite de novos deixa vagas. Para uma sessão de até 50 cartões com cinco revisões disponíveis e novos suficientes, Regular oferece 15 e Intensivo oferece 35. **Explorar todos os cartões · Livre** permite chegar a 50 também com cartões em prática.
+- **Escolha do conteúdo.** Ao lado da ação de início, **Explorar todos os cartões · Livre** abre a busca sem filtros anteriores. Use **Domínio, categoria e dificuldades** para escolher uma dessas formas de estudo. **Voltar à revisão diária** retoma o ritmo anterior e mantém o tamanho escolhido nesta visita. Em **Progresso no baralho**, consulte o total e os estados de cada domínio CLF-C02.
+- **Primeiro acesso.** O convite ao tutorial pode ser concluído ou pulado. Depois, use **Como estudar com Flashcards** no cabeçalho para revê-lo. Uma sessão pausada também dá acesso ao atalho.
+- **Pausa.** A tela mostra o tamanho da fila original e quantos cartões restam, incluindo retornos de reaprendizagem já previstos. **Retomar sessão** usa a fila salva. **Configurar a próxima sessão** abre ajustes independentes. Recarregar a aba devolve a próxima configuração a Regular e 20 cartões.
 - **Continuidade:** depois de concluir, use **Continuar estudando** para conferir a próxima oferta. A sessão só começa quando você escolher a ação de início. A previsão de 14 dias considera apenas cartões com revisão programada. Cartões novos ficam disponíveis no catálogo e entram na fila conforme o ritmo.
 - **Próximas revisões:** aparecem em uma linha. O aviso de conexão aparece e some na transição de rede, sem precisar navegar. Os estados da agenda são distintos: sem conexão, avaliação em conflito, avaliação pendente, avaliação salva só neste navegador e carregando.
 - **Limitação conhecida:** a 320 px com texto a 200%, o título "Flashcards AWS" do cabeçalho compartilhado da Biblioteca não cabe em uma linha sem reduzir a fonte. Ele já se partia antes da #115.
-- **Evidências:** [Flashcards Experience V3](evidence/flashcards-experience-v3/README.md) e [painel da #115](evidence/flashcards-home-115/README.md).
+- **Evidências.** [Flashcards Experience V3.1](evidence/flashcards-experience-v31/README.md), [Flashcards Experience V3](evidence/flashcards-experience-v3/README.md) e [painel da #115](evidence/flashcards-home-115/README.md).
 
 ## Ritmos e modos de estudo
 
@@ -36,11 +39,19 @@ Os limites de novidades valem a cada sessão. Com uma revisão vencida, tamanho 
 | Estudar por categoria | Usa a categoria escolhida na Biblioteca. |
 | Estudar por domínio | Usa o domínio da tarefa editorial do cartão no guia CLF-C02. |
 | Revisar minhas dificuldades | Prioriza cartões associados a mais questões respondidas incorretamente nas tentativas concluídas do usuário. |
-| Explorar todos os cartões | Abre o ritmo Livre, com busca, categoria e domínio. |
+| Explorar todos os cartões · Livre | Permite buscar e combinar categoria e domínio, sem limite adicional de novos. |
 
 Em filas com variedade suficiente, a seleção pode alternar domínio ou categoria com uma opção entre os próximos cinco cartões. A separação entre vencidos e novos na revisão diária é preservada. Nas dificuldades, a alternância ocorre dentro de uma mesma prioridade. Cada sessão começa com uma fila finita.
 
 **Estude com Flashcards** aparece nas fichas de serviços, fundamentos e comparações. O link abre a seleção de cartões relacionados e a sessão começa após a escolha do aluno. Na prática, os vínculos aparecem após confirmar a resposta. Após concluir uma tentativa, **Revisar com Flashcards** abre cartões ligados às respostas incorretas presentes no plano de revisão. Cada questão diferente acrescenta no máximo um sinal de dificuldade por cartão, ainda que haja vários vínculos. Esse sinal afeta a ordem sugerida de estudo. A avaliação de lembrança acontece na sessão do cartão.
+
+### Voltar ao estudo de origem
+
+O painel e o resumo oferecem o retorno à atividade que levou aos Flashcards. O retorno à Jornada usa a entrada de navegação original para recuperar o filtro, as seções abertas e o foco quando o atalho ainda existe. Se o navegador não oferece a Navigation API, o botão abre a Jornada pelo endereço padrão. As fichas de Serviços e Fundamentos recuperam o convite de origem quando disponível. O Comparador preserva os participantes válidos e coloca o foco no título.
+
+O botão **Voltar ao desafio** depende de uma validação feita nesta visita. Ele recupera a montagem e o resultado sem nova avaliação. Dois desafios podem apontar para os mesmos cartões, por isso a URL dos cartões sozinha não identifica o desafio. O portal guarda em memória uma origem por vez, confere a conta e a navegação e bloqueia a volta ao resultado em exame ativo ou com histórico indisponível. Recarregar descarta esse contexto temporário. O contrato de retomada da fila continua valendo.
+
+### Controles da sessão
 
 A sessão começa no modo foco. Use a navegação nativa dos botões por teclado ou toque. As teclas **1**, **2** e **3** correspondem às três avaliações na ordem mostrada, quando a resposta já estiver revelada e o foco estiver na área de estudo. No modo foco, as ações da sessão continuam acessíveis à navegação por teclado.
 

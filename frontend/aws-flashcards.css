@@ -1,7 +1,10 @@
 [data-flashcard-ref]:empty { display: none; }
 
 .flashcards-hero {
-  padding-block: clamp(var(--space-4), 3vw, var(--space-5));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-3);
   background: linear-gradient(120deg, var(--color-surface), color-mix(in srgb, var(--color-action) 9%, var(--color-surface)));
 }
 
@@ -38,13 +41,23 @@
   font-size: var(--type-h2);
   font-weight: 700;
 }
+.flashcards-hero .aws-library-hero-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap-reverse;
+  gap: var(--space-1) var(--space-3);
+}
+.flashcards-hero h1 { order: -1; }
 .flashcards-overview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-  padding-block: var(--space-3);
+  padding-block-start: var(--space-2);
   border-block-start: 1px solid var(--color-line);
 }
-.flashcards-overview h2 { font-size: var(--type-h3); }
+.flashcards-overview dd { flex: none; white-space: nowrap; }
+.flashcards-overview dl > div:first-child :is(dt, dd) { font-weight: 700; color: var(--color-action); }
+.flashcards-overview dl > div { grid-template-rows: 1fr auto; }
 .flashcards-overview :is(h2, dl, p) { margin: 0; }
 .flashcards-overview p { color: var(--color-text-muted); }
 .flashcards-next {
@@ -97,13 +110,31 @@
 }
 .flashcards-mode:hover { text-decoration-thickness: .14em; }
 .flashcards-fields :is(input, select) { inline-size: 100%; min-inline-size: 0; }
-.flashcards-selection, #flashcard-offer, #flashcard-next-actions {
+.aws-library-page .flashcards-count { color: var(--color-text); }
+.flashcards-study { gap: var(--space-2); }
+.flashcards-mode-heading, .flashcards-config, #flashcard-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+.flashcards-mode-heading { justify-content: space-between; }
+.flashcards-mode-heading h2 { font-size: var(--type-h2); }
+.flashcards-config { align-items: end; }
+.flashcards-config > .flashcards-fields { flex: 1 1 12rem; }
+.flashcards-config .flashcards-size[open] { flex: 1 1 100%; }
+.flashcards-config .flashcards-size[open] .flashcards-note { max-inline-size: 64ch; margin-block-start: var(--space-2); }
+.flashcards-study .flashcards-modes { border-block-start: 1px solid var(--color-line); }
+.flashcards-selection {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
 }
-.flashcards-pace, .flashcards-mode-fields { display: grid; gap: var(--space-2); }
-.flashcards-pace > p, .flashcards-mode-fields > p { margin: 0; }
+#flashcard-offer { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; }
+#flashcard-pace-note { flex-basis: 100%; }
+.flashcards-rating-title { font-size: var(--type-h3); }
+.flashcards-mode-fields { display: grid; gap: var(--space-2); }
+.flashcards-mode-fields > p { margin: 0; }
 .flashcards-mode-fields:empty { display: none; }
 .flashcards-explore summary, .flashcard-references summary {
   min-block-size: 44px;
@@ -290,6 +321,9 @@
   .flashcards-forecast-days { padding-inline-start: var(--space-2); }
 }
 .flashcards-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.flashcards-return { align-items: center; column-gap: var(--space-4); }
+.flashcards-return .text-link { min-block-size: 44px; display: inline-flex; align-items: center; }
+.flashcards-return [hidden] { display: none; }
 .flashcards-actions [aria-pressed="true"] { border-color: var(--color-action); }
 /* Modo foco (#116): progresso compacto e a pergunta mais perto do alto da tela, também a 320 px com texto a 200%.
    Mesmo recorte da barra superior da tentativa de Simulado. O título continua para tecnologias assistivas;
@@ -333,8 +367,8 @@
 .flashcards-goal .text-link { min-block-size: 44px; padding: 0; font: inherit; }
 .flashcards-states { display: grid; gap: var(--space-1); }
 .flashcards-states p { margin: 0; padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--color-warning); }
-:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) { min-inline-size: 0; }
-:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) > summary {
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics, .flashcards-next-setup) { min-inline-size: 0; }
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics, .flashcards-next-setup) > summary {
   min-block-size: 44px;
   display: flex;
   align-items: center;
@@ -343,7 +377,7 @@
   font-weight: 650;
   color: var(--color-action);
 }
-:is(.flashcards-size, .flashcards-modes, .flashcards-metrics) > summary::before {
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics, .flashcards-next-setup) > summary::before {
   content: "";
   flex: none;
   inline-size: .4em;
@@ -352,15 +386,16 @@
   border-width: 0 .1em .1em 0;
   transform: rotate(-45deg);
 }
-:is(.flashcards-size, .flashcards-modes, .flashcards-metrics)[open] > summary::before { transform: rotate(45deg); }
+:is(.flashcards-size, .flashcards-modes, .flashcards-metrics, .flashcards-next-setup)[open] > summary::before { transform: rotate(45deg); }
 .flashcards-size[open], .flashcards-modes[open], .flashcards-metrics[open] { display: grid; gap: var(--space-2); }
 .flashcards-metrics dl { margin: 0; }
 /* #119: estados por domínio. Nome e números em linhas próprias: a 320 px com texto a 200%, a contagem quebra entre os
    itens separados por "·", nunca no meio de uma palavra; o texto auxiliar usa a cor de apoio. */
 .flashcards-metrics > p { margin: 0; color: var(--color-text-muted); }
 .flashcards-metrics h3 { margin: 0; font-size: var(--type-body); }
-.flashcards-metrics-domains { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.flashcards-metrics-domains li { display: grid; gap: var(--space-1); min-inline-size: 0; overflow-wrap: normal; }
+.flashcards-metrics-domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.flashcards-metrics-domains small { font-size: var(--type-body-small); color: var(--color-action); font-weight: 700; }
+.flashcards-metrics-domains li { border-block-start: 1px solid var(--color-line); padding-block-start: var(--space-2); display: grid; gap: var(--space-1); min-inline-size: 0; overflow-wrap: normal; }
 .flashcards-metrics-domains li > span:first-child { font-weight: 700; }
 /* O conteúdo do <details> não herda a `gap` da grade (ela só separa o resumo do conteúdo): os grupos ganham espaço
    próprio, e "Por domínio" fica menor e na cor de apoio, distinto dos nomes de domínio em negrito. */
@@ -371,7 +406,7 @@
 @media (max-width: 40rem) {
   :is(.flashcards-overview, .flashcards-metrics) dl { gap: var(--space-1); }
   .flashcards-overview dl { grid-template-columns: minmax(0, 1fr); }
-  .flashcards-overview dl > div { grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: var(--space-2); }
+  .flashcards-overview dl > div { grid-template-rows: auto; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: var(--space-2); }
   .flashcards-metrics dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--space-2); }
   :is(.flashcards-overview, .flashcards-metrics) dd { font-size: var(--type-h3); }
 }
@@ -380,7 +415,21 @@
    222 px úteis e palavras como "reaprendizagem" quebravam no meio. Em largura mínima, o painel cede preenchimento lateral
    ao texto; o limite acompanha a ampliação (como no #160), sem reduzir a fonte nem mudar a fila. */
 @media (max-width: max(320px, 20rem)) {
-  .flashcards-panel { padding-inline: var(--space-1); }
+  .flashcards-panel, .flashcards-hero { padding-inline: var(--space-1); }
+  .flashcards-hero .aws-library-exam-code { display: none; }
+  .flashcards-hero h1 { font-size: min(var(--type-h1), calc(.9rem + 4vw)); }
+  .flashcards-overview dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-1); }
+  .flashcards-overview dl > div:first-child { flex-wrap: nowrap; align-items: start; }
+}
+
+/* Com texto ampliado no celular, cada número fica ao lado da primeira linha do rótulo.
+   Compacte os intervalos do painel sem diminuir as fontes ou as áreas de toque. */
+@media (max-width: 13rem) {
+  .flashcards-hero, .flashcards-study { padding-block: var(--space-1); gap: var(--space-1); }
+  .flashcards-overview { padding-block-start: var(--space-1); }
+  .flashcards-overview dl { gap: calc(var(--space-1) / 2); }
+  .flashcards-overview dl > div { flex-wrap: nowrap; align-items: start; }
+  .flashcards-overview :is(dt, dd), #flashcard-size-toggle { line-height: 1.3; }
 }
 
 /* #117 · Tutorial interativo: o cartão de exemplo e as escolhas cedem a largura, sem reduzir a fonte. */
@@ -420,7 +469,7 @@
 .flashcards-tutorial-result { margin: 0; padding: var(--space-2); border-inline-start: 4px solid var(--color-action); }
 .flashcards-tutorial :is(.flashcards-actions .button), .flashcards-tutorial-invite .flashcards-actions .button { min-block-size: 44px; }
 :is(.flashcards-tutorial, .flashcards-tutorial-invite) .flashcards-actions .button { white-space: normal; }
-.flashcards-hero .button { margin-block-start: var(--space-2); min-block-size: 44px; white-space: normal; }
+.flashcards-hero .button { justify-self: start; min-block-size: 44px; white-space: normal; }
 @media (max-width: max(320px, 20rem)) {
   /* Em largura mínima com texto a 200%, o cartão de exemplo cede o preenchimento lateral: "Armazenamento" e "reaprendizagem" cabem inteiras. */
   .flashcards-tutorial-card { padding-inline: var(--space-1); }
