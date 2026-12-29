@@ -147,7 +147,7 @@ test("O3: até três pares observados, com amostra, data, cobertura e destino de
   assert.match(await items.nth(1).locator("p").nth(1).innerText(), /^2 escolhas em 1 questão\./);
   // O inverso (SQS→SNS) é outro par e, com uma escolha só, não aparece; GuardDuty→Inspector fica fora do limite.
   assert.equal(await group(page).locator('[data-study-confusion="s:sqs>s:sns"], [data-study-confusion="s:guardduty>s:inspector"]').count(), 0);
-  await group(page).getByText("9 de 10 erros em questões de resposta única têm as duas alternativas no mapa de conceitos.").waitFor();
+  await group(page).getByText("Podemos comparar as duas alternativas em 9 de 10 erros em questões de resposta única.").waitFor();
   // Período visível no seletor da seção; nada de rótulo de fraqueza ou de "domínio".
   assert.equal(await page.locator("#study-journey-filter-attention-days").inputValue(), "30");
   assert.doesNotMatch(await group(page).innerText(), /domínio|fraco|fraqueza|0%/i);
@@ -193,17 +193,17 @@ test("O3: carregando, indisponível, mapa ausente, sem par mapeado e amostra sem
     await page.route("**/data/clf-confusion-choices.js", async (route) => { await held; await route.continue(); });
     await page.goto(journey());
     await confusionState(page, "loading");
-    await group(page).getByRole("status").getByText("Carregando o mapa de alternativas…").waitFor();
+    await group(page).getByRole("status").getByText("Comparando suas respostas com as alternativas corretas…").waitFor();
     release();
     await confusionState(page, "insufficient-sample");
   }
   const cases = [
     [single, (page) => page.route("**/data/clf-confusion-choices.js", (route) => route.abort()), "unavailable",
-      /^A comparação entre alternativas está indisponível agora\. Isso não indica desempenho nem ausência de confusões\.$/],
+      /^Não conseguimos comparar as alternativas agora\. Seus resultados continuam no histórico\.$/],
     [single, (page) => mapRoute(page, (body) => body.replace('certificationId: "clf-c02"', 'certificationId: "outra-certificacao"')), "no-map",
-      /^Esta certificação ainda não tem mapa de alternativas\./],
-    [unmapped, null, "no-mapping", /^Os erros de resposta única deste período estão em questões ainda fora do mapa de alternativas\. Isso não indica ausência de confusão\.$/],
-    [single, null, "insufficient-sample", /^Nenhuma troca entre os mesmos dois conceitos se repetiu em 2 tentativas diferentes neste período\. Isso não indica ausência de confusão\.$/],
+      /^A comparação entre a opção escolhida e a resposta correta ainda não está disponível para esta certificação\.$/],
+    [unmapped, null, "no-mapping", /^Ainda não conseguimos identificar os conceitos das duas alternativas nas questões que você errou neste período\.$/],
+    [single, null, "insufficient-sample", /^Mostramos os conceitos que você trocou em pelo menos 2 tentativas diferentes\. Ainda não vimos essa repetição neste período\.$/],
   ];
   for (const [plan, setup, status, message] of cases) {
     const { page } = await open(t, { seed: records(plan) });

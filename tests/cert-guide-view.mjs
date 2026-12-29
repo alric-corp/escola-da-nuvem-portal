@@ -9,7 +9,7 @@ const { validateGuideModule } = await import("../frontend/data/cert-guide/contra
 const options = (ids) => ids.map((id) => ({ id, text: `Opção ${id}`, feedback: `Explicação ${id}` }));
 const exam = () => ({
   id: "exam", version: "0.1.0", certification: "clf-c02", title: "Como funciona o exame", summary: "Formato e pontuação.",
-  lastReviewed: "2026-12-12", sources: ["exam-guide"],
+  lastReviewed: "2026-12-29", sources: ["exam-guide"],
   sections: [
     { id: "formato", title: "Formato", icon: "ui:clock", disclosure: "open", blocks: [
       { type: "text", text: "A prova tem {fact:questions} em {fact:duration}." },
@@ -32,7 +32,7 @@ const exam = () => ({
 });
 const scheduling = () => ({
   id: "scheduling", version: "0.1.0", certification: "clf-c02", title: "Agende", summary: "Modalidades e checklist.",
-  lastReviewed: "2026-12-12", sources: ["before-testing"],
+  lastReviewed: "2026-12-29", sources: ["before-testing"],
   sections: [{ id: "agenda", title: "Onde fazer", icon: "ui:globe", disclosure: "open", blocks: [
     { type: "comparison", columns: [{ id: "local", title: "Presencial" }, { id: "online", title: "Online" }], rows: [{ label: "Local", values: { local: "Centro", online: "Casa" } }] },
     { type: "interaction", id: "dia" },
@@ -46,7 +46,7 @@ test("os módulos sintéticos cumprem o contrato", () => {
   assert.deepEqual(validateGuideModule(scheduling()), []);
 });
 
-test("a página tem identidade, seis indicadores e os módulos na ordem do registro", () => {
+test("a página tem identidade, seis indicadores e as seções na etapa padrão de cada módulo", () => {
   const html = certGuidePage([scheduling(), exam()]);
   assert.match(html, /<h2 id="cert-guide-title">AWS Certified Cloud Practitioner<\/h2>/);
   // Sem autorização do selo oficial, ícone genérico de certificado (decorativo, sem imitar credencial).
@@ -56,10 +56,14 @@ test("a página tem identidade, seis indicadores e os módulos na ordem do regis
   const indicators = [...html.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(([, term, value]) => `${term}: ${value}`);
   assert.deepEqual(indicators, ["Nível: Foundational", "Duração: 90 min", "Questões: 65", "Preço de referência: USD 100", "Aprovação: 700 de 1.000", "Validade: 3 anos"]);
   assert.doesNotMatch(html, /70\s*%/);
-  assert.ok(html.indexOf('id="guia-exam"') < html.indexOf('id="guia-scheduling"'));
-  // Só o primeiro cartão começa aberto; uma única etapa não mostra trilha.
-  assert.equal([...html.matchAll(/<details class="cert-guide-module"[^>]* open>/g)].length, 1);
-  assert.doesNotMatch(html, /cert-guide-trail/);
+  // Seções fora do roteiro entram na etapa padrão do módulo: nada some. Só a primeira etapa começa aberta.
+  assert.ok(html.indexOf('id="guia-entender"') < html.indexOf('id="guia-exam-formato"'));
+  assert.ok(html.indexOf('id="guia-agendar"') < html.indexOf('id="guia-scheduling-agenda"'));
+  assert.equal([...html.matchAll(/<details class="cert-guide-stage"[^>]* open>/g)].length, 1);
+  assert.deepEqual([...html.matchAll(/<li><a href="#guia-(entender|agendar)">([^<]+)<\/a><\/li>/g)].map(([, , label]) => label), ["Entender", "Agendar"]);
+  assert.doesNotMatch(certGuidePage([exam()]), /cert-guide-trail/, "uma única etapa não mostra trilha");
+  // Sem as seções que respondem, não há atalho de dúvida (nenhum link vazio).
+  assert.doesNotMatch(html, /cert-guide-answers/);
   // Ids únicos.
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
   assert.equal(new Set(ids).size, ids.length, ids.join(" "));
@@ -130,4 +134,36 @@ test("módulo inválido ou fora do registro não aparece; sem módulos válidos,
   const html = certGuidePage([broken, scheduling()]);
   assert.doesNotMatch(html, /guia-exam/);
   assert.match(html, /guia-scheduling/);
+});
+
+test("módulos publicados: cinco etapas, dúvidas com destino na página e no máximo uma ação principal por seção", async () => {
+  const { guideModules } = await import("../frontend/data/cert-guide/index.js");
+  const html = certGuidePage(guideModules);
+  assert.deepEqual([...html.matchAll(/class="cert-guide-stage-when">([^<]+)</g)].map(([, label]) => label),
+    ["Etapa 1 · Antes da prova", "Etapa 2 · Antes da prova", "Etapa 3 · Antes da prova", "Etapa 4 · No dia", "Etapa 5 · Depois da prova"]);
+  const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id));
+  const answers = [...html.matchAll(/<a href="#([^"]+)" data-guide-answer=/g)].map(([, id]) => id);
+  assert.equal(answers.length, 10);
+  for (const id of answers) assert.ok(ids.has(id), id);
+  // Voucher e data ficam na etapa de agendamento, mesmo vindo de módulos diferentes do cancelamento.
+  const agendar = html.slice(html.indexOf('id="guia-agendar"'), html.indexOf('id="guia-preparar"'));
+  for (const id of ["scheduling-voucher", "scheduling-data-e-horario", "policies-cancelamento-e-reagendamento"]) assert.ok(agendar.includes(`id="guia-${id}"`), id);
+  const sections = html.split('<section class="cert-guide-section"').slice(1);
+  for (const section of sections) assert.ok([...section.matchAll(/data-primary/g)].length <= 1, section.slice(0, 80));
+  const domains = sections.find((section) => section.includes('id="guia-exam-dominios"'));
+  assert.match(domains, /data-primary><a [^>]*data-guide-destination="tasks"/, "a ação principal leva à Biblioteca");
+});
+
+// A Jornada orienta o estudante citando títulos do guia entre «»: renomear uma seção sem acompanhar quebra a orientação.
+test("a Jornada só cita títulos de seção que existem no guia publicado", async () => {
+  const { examLogistics } = await import("../frontend/study-journey.js");
+  const { guideModules } = await import("../frontend/data/cert-guide/index.js");
+  const titles = new Set(guideModules.flatMap((module) => module.sections.map((section) => section.title)));
+  const reasons = [30, 14, 7].map((cut) => examLogistics({ cut }, { id: "clf-c02" }).reason);
+  const cited = reasons.flatMap((reason) => [...reason.matchAll(/«([^»]+)»/g)].map(([, title]) => title));
+  assert.ok(cited.length >= 3, "a orientação cita seções pelo título");
+  for (const title of cited) assert.ok(titles.has(title), title);
+  // Sem aspas, a orientação da semana também chama a lista pelo nome.
+  assert.match(reasons.at(-1), /checklist do OnVUE/);
+  assert.ok(titles.has("Checklist para o OnVUE"));
 });

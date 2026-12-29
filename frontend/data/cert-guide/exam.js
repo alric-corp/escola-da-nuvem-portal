@@ -1,6 +1,6 @@
 import { guideDomains, guideFactById } from "./facts.js";
 
-const lastReviewed = "2026-12-12";
+const lastReviewed = "2026-12-29";
 const durationMinutes = guideFactById("duration").value;
 const totalQuestions = guideFactById("questions").value;
 const secondsPerQuestion = Math.round(durationMinutes * 60 / totalQuestions);
@@ -74,13 +74,19 @@ const interactions = [
 
 export default {
   id: "exam",
-  version: "0.2.0",
+  version: "0.3.0",
   certification: "clf-c02",
   title: "Como funciona o exame",
   summary: "Conheça os domínios, experimente os dois formatos de questão e organize seu tempo na prova CLF-C02.",
   lastReviewed,
   sources: [
     "exam-guide", "certification-page", "before-testing", "after-testing",
+    {
+      id: "during-testing",
+      label: "AWS Certification — Durante o teste",
+      url: "https://aws.amazon.com/certification/policies/during-testing/",
+      reviewedAt: lastReviewed,
+    },
     {
       id: "shared-responsibility",
       label: "AWS — Modelo de responsabilidade compartilhada",
@@ -126,7 +132,7 @@ export default {
       id: "dominios",
       title: "Domínios e pesos",
       icon: "pictogram:report",
-      disclosure: "open",
+      disclosure: "collapsed",
       blocks: [
         { type: "text", text: "Os pesos indicam a participação de cada domínio no conteúdo pontuado." },
         { type: "list", items: guideDomains.map(({ id }) => `{domain:${id}}`) },
@@ -138,7 +144,7 @@ export default {
       id: "formatos",
       title: "Formatos e exemplos comentados",
       icon: "pictogram:rule",
-      disclosure: "open",
+      disclosure: "collapsed",
       blocks: [
         { type: "text", text: "{fact:question-types}. Leia quantas respostas o enunciado pede." },
         { type: "text", text: "Os exemplos são exercícios originais do portal. Confira a explicação depois de confirmar sua resposta." },
@@ -150,7 +156,7 @@ export default {
       id: "estrategia",
       title: "Como administrar o tempo",
       icon: "ui:flag",
-      disclosure: "open",
+      disclosure: "collapsed",
       blocks: [
         {
           type: "callout",
@@ -162,20 +168,20 @@ export default {
           items: [
             { title: "Separe tempo para revisar", text: "Reserve alguns minutos no fim para voltar às dúvidas." },
             { title: "Leia o requisito", text: "Identifique o objetivo antes de comparar as opções. Elimine as que deixam de atender a um requisito." },
-            { title: "Marque as dúvidas", text: "Se uma questão tomar tempo demais, marque-a para revisão e avance." },
+            { title: "Marque as dúvidas", text: "Se uma questão tomar tempo demais, marque-a para revisão (Flag for Review) e avance." },
             { title: "Responda todas", text: "Confira quantas opções as questões de múltipla resposta pedem. {fact:unanswered}." },
           ],
         },
-        { type: "text", text: "As questões que não pontuam aparecem junto com as demais. Dê a todas a mesma atenção." },
+        { type: "text", text: "O cronômetro fica na tela e um aviso aparece quando faltam 5 minutos. As questões que não pontuam aparecem junto com as demais: dê a todas a mesma atenção." },
         { type: "link", label: "Experimentar os dois formatos", section: "exam/formatos" },
         { type: "link", label: "Praticar com os simulados CLF-C02", destination: "practice" },
       ],
     },
     {
       id: "pontuacao",
-      title: "Como ler a nota",
+      title: "Nota e diferença para os simulados",
       icon: "pictogram:metric",
-      disclosure: "open",
+      disclosure: "collapsed",
       blocks: [
         { type: "text", text: "O resultado usa {fact:scale}, com {fact:passing} no exame como um todo. {fact:compensatory}." },
         {
@@ -187,6 +193,27 @@ export default {
               values: {
                 aws: "A escala permite comparar versões da prova com dificuldades diferentes. O corte é expresso em pontos. A quantidade de acertos necessária pode variar entre versões.",
                 portal: "O percentual é a proporção de acertos sobre o total de questões da tentativa.",
+              },
+            },
+            {
+              label: "Questões",
+              values: {
+                aws: "Elaboradas pela AWS. São {fact:questions}, e as que não pontuam não são identificadas.",
+                portal: "Elaboradas para o portal, sem calibração oficial da AWS. Todas entram no percentual.",
+              },
+            },
+            {
+              label: "Tempo",
+              values: {
+                aws: "{fact:duration} para a prova inteira.",
+                portal: "O modo de exame começa com {fact:duration} e permite ampliar ou retirar o limite.",
+              },
+            },
+            {
+              label: "Quando sai o resultado",
+              values: {
+                aws: "Em até cinco dias úteis, na sua conta AWS Certification.",
+                portal: "Ao finalizar a tentativa, com as explicações.",
               },
             },
             {

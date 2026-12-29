@@ -11,6 +11,7 @@ import { freshPractice, startPractice } from "../frontend/practice.js";
 import { importPracticeData } from "../frontend/practice-sync.js";
 
 const guideRoute = practiceGuidePath("clf-c02");
+const voucherLink = "?" + new URLSearchParams({ simulados: guideRoute }) + "#guia-scheduling-voucher";
 const attemptList = (url) => url.pathname === "/learning/clf-c02/progress" &&
   url.searchParams.get("kind") === "attempt" && !url.searchParams.has("id");
 const guideHeading = (page) => page.getByRole("heading", { name: "Guia da certificação", level: 1, exact: true });
@@ -48,7 +49,7 @@ test("QA-168-01: prova ativa com histórico retido — guia e atalho só depois 
   t.after(() => assert.deepEqual(errors, []));
   const { exam, attempt } = await seedExam(fixture, subject);
 
-  const direct = await heldPage(fixture, subject, "?" + new URLSearchParams({ simulados: guideRoute }), errors);
+  const direct = await heldPage(fixture, subject, voucherLink, errors);
   const journey = await heldPage(fixture, subject, "?jornada=clf-c02", errors);
   try {
     await guideHeading(direct.page).waitFor();
@@ -78,7 +79,7 @@ test("QA-168-01: conta sem prova com histórico retido — o guia abre e o atalh
   const subject = "guide-held-free", errors = [];
   t.after(() => assert.deepEqual(errors, []));
 
-  const direct = await heldPage(fixture, subject, "?" + new URLSearchParams({ simulados: guideRoute }), errors);
+  const direct = await heldPage(fixture, subject, voucherLink, errors);
   const journey = await heldPage(fixture, subject, "?jornada=clf-c02", errors);
   try {
     await direct.page.locator('[data-practice-guide-wait="loading"]').waitFor();
@@ -88,6 +89,8 @@ test("QA-168-01: conta sem prova com histórico retido — o guia abre e o atalh
   } finally { direct.release(); journey.release(); }
 
   await direct.page.locator(".cert-guide").waitFor();
+  await direct.page.locator("#guia-scheduling-voucher > details > summary:focus").waitFor();
+  assert.ok(await direct.page.locator("#guia-scheduling-voucher .cert-guide-section-body").isVisible());
   assert.equal(await direct.page.locator("[data-guide-quiz]").count(), 2, "exemplos montados depois da leitura");
   assert.equal(await direct.page.locator("[data-practice-guide-wait]").count(), 0);
   await guideShortcut(journey.page).click();
@@ -106,7 +109,7 @@ test("QA-168-01: histórico de tentativas indisponível — guia e Jornada infor
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(fixture.origin + "/?" + new URLSearchParams({ simulados: guideRoute }));
+  await page.goto(fixture.origin + "/" + voucherLink);
   const notice = page.locator('[data-practice-guide-wait="unavailable"]');
   await notice.waitFor();
   assert.equal(await notice.getAttribute("role"), "status");
