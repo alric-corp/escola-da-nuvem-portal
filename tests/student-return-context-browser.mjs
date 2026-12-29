@@ -186,28 +186,64 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     await back(page, await leave(page, page.locator('main a[data-aws-library-path^="clf-c02/"]').locator("visible=true").last(), true));
   });
 
-  test("voltar enquanto a página de origem ainda carrega mantém o foco no link quando o conteúdo chega", async (t) => {
-    const page = await open(t, challenge);
-    await validate(page);
-    let release;
-    const held = new Promise((resolve) => { release = resolve; });
-    t.after(() => release());
-    await page.route("**/pages/aws-fundamentals.js", async (route) => { await held; await route.continue(); });
-    const scenario = await heading(page);
-    await concept(page).click();
-    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText !== text, scenario);
-    const before = await leave(page, page.locator('main a[data-aws-library-path^="clf-c02/desafios/"]').locator("visible=true").first());
-    await page.goBack();
-    await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, before.title);
-    await page.waitForTimeout(100);
-    const size = await page.locator("main *").count();
-    release();
-    await page.waitForFunction((count) => document.querySelectorAll("main *").length > count + 50, size);
-    await settled(page);
-    const now = await place(page);
-    assert.equal(now.target, before.target);
-    assert.ok(now.visible, JSON.stringify(now));
-  });
+  // O conteúdo da ficha chega depois da volta e redesenha a página. O foco fica no link de origem ou, se o estudante já
+  // andou com o teclado, no controle que ele escolheu: Enter não pode abrir outra página.
+  // Quem rolou a página ou clicou fora dos controles também não é puxado de volta.
+  for (const [name, { reload = false, moves = 0, act, width = 1440 }] of [["sem intervenção, no link de origem", {}],
+    ["um Tab depois, no controle escolhido", { moves: 1 }], ["dois Tabs depois, no controle escolhido", { moves: 2 }],
+    ["um Tab depois, no celular, no controle escolhido", { moves: 1, width: 390 }],
+    ["um Tab depois, após recarregar, no controle escolhido", { reload: true, moves: 1 }],
+    ["depois de rolar, a rolagem fica", { act: "scroll", width: 390 }], ["depois de clicar fora, sem foco em link", { act: "blur" }]])
+    test(`voltar enquanto a página ainda carrega mantém o foco quando o conteúdo chega: ${name}`, async (t) => {
+      const page = await open(t, challenge, { width, height: width === 390 ? 700 : 900 });
+      await validate(page);
+      let release;
+      const hold = async () => {
+        const held = new Promise((resolve) => { release = resolve; });
+        await page.route("**/pages/aws-fundamentals.js", async (route) => { await held; await route.continue().catch(() => {}); });
+      };
+      t.after(() => release());
+      await hold();
+      const scenario = await heading(page);
+      await concept(page).click();
+      await page.waitForFunction((text) => document.querySelector("main h1")?.innerText !== text, scenario);
+      const before = await leave(page, page.locator('main a[data-aws-library-path^="clf-c02/desafios/"]').locator("visible=true").first());
+      if (reload) {
+        release();
+        await page.unroute("**/pages/aws-fundamentals.js");
+        await hold();
+        await page.reload({ waitUntil: "commit" });
+        await page.waitForFunction((text) => ![undefined, text].includes(document.querySelector("main h1")?.innerText), before.title);
+        await settled(page);
+      }
+      await page.goBack();
+      await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, before.title);
+      await page.waitForTimeout(100);
+      // No macOS, o WebKit só para nos links com Alt.
+      for (let move = 0; move < moves; move += 1) await page.keyboard.press(engine === "webkit" ? "Alt+Tab" : "Tab");
+      const focused = () => page.evaluate(() => {
+        const node = document.activeElement;
+        return { text: node.innerText.trim(), href: node.href };
+      });
+      if (act === "blur") await page.locator("main h1").click();
+      if (act === "scroll") await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      const chosen = await focused(), { top } = await place(page), scroll = await page.evaluate(() => scrollY);
+      if (act === "scroll") assert.ok(top < 0, `a origem saiu da tela: ${top}`);
+      if (act !== "blur") assert.ok(chosen.href, "o foco está num link");
+      const size = await page.locator("main *").count();
+      release();
+      await page.waitForFunction((count) => document.querySelectorAll("main *").length > count + 50, size);
+      await settled(page);
+      const now = await place(page);
+      if (act === "blur") return assert.equal((await focused()).href, undefined);
+      assert.deepEqual(await focused(), chosen);
+      if (act === "scroll") return assert.ok(Math.abs(await page.evaluate(() => scrollY) - scroll) <= 2, "a página rolou sozinha");
+      assert.ok(now.visible, JSON.stringify(now));
+      if (moves) assert.ok(Math.abs(now.top - top) <= 2, `altura ${top} → ${now.top}`);
+      else assert.equal(now.target, before.target);
+      await page.keyboard.press("Enter");
+      await page.waitForFunction((href) => location.href === href, chosen.href);
+    });
 
   test("sair pelo menu e voltar mantém a leitura no lugar, com o foco à vista", async (t) => {
     const page = await open(t, library("clf-c02/fundamentos"));

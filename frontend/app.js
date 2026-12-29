@@ -6,7 +6,7 @@ import {
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
-import { currentReturnPoint, dropReturnPoints, keepFocusInView, keepReturnPoint, restoreReturnPoint, returnContentArrived } from "./aws-library-return.js";
+import { currentReturnPoint, dropReturnPoints, focusedControl, holdFocusedControl, keepFocusInView, keepReturnPoint, restoreReturnPoint, returnContentArrived } from "./aws-library-return.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -100,7 +100,8 @@ const libraryLoading = () => [libraryVisuals, libraryStudy, libraryComparator, l
   flashcardModule, flashcardLinks].some(({ loading }) => loading);
 const adaptiveLearningEnabled = () => config.adaptiveLearning === true && config.learningSync === true;
 studyJourney.configure({
-  render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress,
+  render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney,
+  refreshLibrary: () => { refreshLibraryProgress(); holdFocusedControl(); },
   adaptiveEnabled: adaptiveLearningEnabled,
 });
 
@@ -2027,9 +2028,10 @@ async function loadLibraryModule(entry) {
     entry.error = true;
   } finally {
     entry.loading = false;
+    const control = focusedControl();
     refreshLibraryModule(entry);
     holdLibraryFragment();
-    returnContentArrived();
+    returnContentArrived(control);
   }
 }
 

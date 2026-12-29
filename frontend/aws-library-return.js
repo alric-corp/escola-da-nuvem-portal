@@ -34,9 +34,6 @@ function inView(node) {
     bottom <= innerHeight - (parseFloat(scrollPaddingBottom) || 0);
 }
 
-// Quando o redesenho troca o elemento com foco, o navegador o devolve ao corpo da página, e o portal, às vezes, ao <main>.
-const focusLost = () => !document.activeElement || document.activeElement.matches("body, main");
-
 // Depois do popstate, o navegador ainda repõe a rolagem antiga: o ajuste vale no quadro seguinte, se a página ainda for a
 // mesma. Com fragmento no endereço, o navegador e o Guia levam o foco ao alvo nesse mesmo quadro, e o ajuste se repete
 // no próximo. Conteúdo que chega mais tarde pode refazê-lo.
@@ -51,9 +48,50 @@ function afterBrowserRestore(action, whenContentArrives = () => {}) {
   });
 }
 
-/** Um módulo de conteúdo terminou de carregar e pode ter redesenhado a página. */
-export function returnContentArrived() {
+// O controle que recebeu o foco por aqui e a altura dele. Vale até o estudante rolar a página ou mudar o foco.
+let held = null;
+function hold(node, top) {
+  const done = focusLinkAt(node, top);
+  held = done ? { node, top, y: scrollY } : null;
+  return done;
+}
+const stillHeld = () => held?.node === document.activeElement && Math.abs(held.y - scrollY) < 1;
+
+const label = (node) => node.textContent.replace(/\s+/g, " ").trim();
+// Um controle é o mesmo se leva ao mesmo destino ou tem o mesmo id; sem eles, se tem o mesmo texto.
+const controlKey = (node) => node.dataset.awsLibraryPath ?? node.dataset.practiceRoute ?? node.getAttribute("href") ??
+  (node.id || (node.name ? choiceKey(node) : label(node)));
+const sameControls = ({ tag, key }) => [...document.querySelectorAll(`main ${tag}`)].filter((node) => controlKey(node) === key);
+
+/** O controle do conteúdo que tem o foco, para reencontrá-lo se a página for redesenhada. O título não conta. */
+export function focusedControl() {
+  const node = document.activeElement;
+  if (!node?.closest("main") || node.matches("main, main h1")) return null;
+  const { top, bottom } = node.getBoundingClientRect();
+  const control = { node, tag: node.localName, key: controlKey(node), text: label(node),
+    visible: bottom > 0 && top < innerHeight, top: stillHeld() ? held.top : top };
+  return { ...control, index: sameControls(control).filter((twin) => label(twin) === control.text).indexOf(node) };
+}
+
+/**
+ * Um módulo de conteúdo terminou de carregar e pode ter redesenhado a página. O controle que tinha o foco continua com
+ * ele, na mesma altura: é a escolha mais recente do estudante, e Enter não pode abrir outra página.
+ */
+export function returnContentArrived(control) {
   onContent();
+  if (!control) return;
+  const now = document.activeElement, kept = control.node.isConnected;
+  // Quem já levou o foco a outro lugar da página (o fragmento do endereço) tem prioridade.
+  if (kept ? now !== control.node || location.hash : location.hash && !now?.matches("body, main")) return;
+  const all = kept ? [control.node] : sameControls(control), same = all.filter((node) => label(node) === control.text);
+  const node = same[Math.min(control.index, same.length - 1)] ?? all[0];
+  if (control.visible) hold(node, control.top);
+  else if (node !== now) node?.focus({ preventScroll: true });
+}
+
+/** Um bloco entrou na página sem redesenhá-la, como o de leitura concluída: o controle não sai do lugar. */
+export function holdFocusedControl() {
+  if (stillHeld() && !location.hash) hold(held.node, held.top);
 }
 
 // Sair da página atual descarta as entradas que estavam à frente e refaz o registro desta: só valem os das anteriores.
@@ -106,13 +144,9 @@ export function currentReturnPoint({ owner, generation }) {
 export function restoreReturnPoint({ source, open, views }) {
   for (const [key, details] of disclosures()) if (open.has(key)) details.open = open.get(key);
   for (const choice of viewChoices()) if (views.has(choiceKey(choice))) choice.checked = true;
-  let link;
-  const focus = () => {
-    link = source && document.querySelectorAll(`main ${source.selector}`)[source.index];
-    return Boolean(link) && focusLinkAt(link, source.top);
-  };
+  const focus = () => Boolean(source) && hold(document.querySelectorAll(`main ${source.selector}`)[source.index], source.top);
   const restored = focus();
-  if (restored) afterBrowserRestore(focus, () => { if (!link?.isConnected && focusLost()) focus(); });
+  if (restored) afterBrowserRestore(focus);
   // A página mudou (um exame em andamento esvazia o desafio): ela recomeça pelo título, à vista.
   else if (source) afterBrowserRestore(() => document.activeElement?.closest("main h1")?.scrollIntoView({ block: "nearest", behavior: "instant" }));
   return restored;
@@ -120,17 +154,17 @@ export function restoreReturnPoint({ source, open, views }) {
 
 /**
  * Sem origem para onde voltar, a leitura fica no lugar, e o foco do título escondido passa ao primeiro item à vista.
- * Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado.
+ * Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado. Só o título cede o foco.
  */
 export function keepFocusInView(loading) {
   if (location.hash || guideReturns()) return;
   const settle = () => {
     const title = document.activeElement?.closest("main h1");
-    if (loading() || !(title ? !inView(title) : focusLost())) return;
+    if (loading() || !title || inView(title)) return;
     const target = [...document.querySelectorAll("main :is(h2, h3, a[href], button)")].find(inView);
-    if (!target) return title?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    if (!target) return title.scrollIntoView({ block: "nearest", behavior: "instant" });
     if (target.matches("h2, h3")) target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: true });
+    hold(target, target.getBoundingClientRect().top);
   };
   afterBrowserRestore(settle, settle);
 }
