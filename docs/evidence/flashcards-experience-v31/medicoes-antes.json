@@ -1,0 +1,589 @@
+{
+  "chromium": "153.0.8010.12",
+  "sha256": {
+    "data/aws-flashcards/deck.json": "90f06a65ec66da021e79bd0b169886e66f65e565e927991c66d1de36a2555ac6",
+    "pages/aws-flashcards.js": "e0be71eeafe3a3e8bdd35de6d3f3e8e6c4bd61ffb001f5e7811dacec56a77833",
+    "aws-flashcards.css": "514a5c75f7b31a8e9fd05c2374555013db9a8c116ebdcc1cd9672d5a36e66e55",
+    "app.js": "1499122b9c79c3d2169601c1e97eac8ff75740839ea4059e4cbe62d379881fbe",
+    "aws-flashcards-navigation.js": "81c7fe87051b99683eb0aac5b149130c526a0ca6b37be3cd2459b1386cf9e1d5"
+  },
+  "total": 339,
+  "profiles": [
+    {
+      "profile": "320-100-claro",
+      "height": 844,
+      "catalog": {
+        "top": 968,
+        "bottom": 996,
+        "visible": false
+      },
+      "start": {
+        "top": 707,
+        "bottom": 756,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "320-100-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 968,
+        "bottom": 996,
+        "visible": false
+      },
+      "start": {
+        "top": 707,
+        "bottom": 756,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "320-100-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 968,
+        "bottom": 996,
+        "visible": false
+      },
+      "start": {
+        "top": 707,
+        "bottom": 756,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "320-200-claro",
+      "height": 844,
+      "catalog": {
+        "top": 2413,
+        "bottom": 2468,
+        "visible": false
+      },
+      "start": {
+        "top": 1788,
+        "bottom": 1859,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "320-200-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 2413,
+        "bottom": 2468,
+        "visible": false
+      },
+      "start": {
+        "top": 1788,
+        "bottom": 1859,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "320-200-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 2413,
+        "bottom": 2468,
+        "visible": false
+      },
+      "start": {
+        "top": 1788,
+        "bottom": 1859,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-100-claro",
+      "height": 844,
+      "catalog": {
+        "top": 944,
+        "bottom": 971,
+        "visible": false
+      },
+      "start": {
+        "top": 682,
+        "bottom": 732,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-100-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 944,
+        "bottom": 971,
+        "visible": false
+      },
+      "start": {
+        "top": 682,
+        "bottom": 732,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-100-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 944,
+        "bottom": 971,
+        "visible": false
+      },
+      "start": {
+        "top": 682,
+        "bottom": 732,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-200-claro",
+      "height": 844,
+      "catalog": {
+        "top": 2135,
+        "bottom": 2190,
+        "visible": false
+      },
+      "start": {
+        "top": 1558,
+        "bottom": 1628,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-200-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 2135,
+        "bottom": 2190,
+        "visible": false
+      },
+      "start": {
+        "top": 1558,
+        "bottom": 1628,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "390-200-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 2135,
+        "bottom": 2190,
+        "visible": false
+      },
+      "start": {
+        "top": 1558,
+        "bottom": 1628,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-100-claro",
+      "height": 844,
+      "catalog": {
+        "top": 884,
+        "bottom": 916,
+        "visible": false
+      },
+      "start": {
+        "top": 621,
+        "bottom": 670,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-100-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 884,
+        "bottom": 916,
+        "visible": false
+      },
+      "start": {
+        "top": 621,
+        "bottom": 670,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-100-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 884,
+        "bottom": 916,
+        "visible": false
+      },
+      "start": {
+        "top": 621,
+        "bottom": 670,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-200-claro",
+      "height": 844,
+      "catalog": {
+        "top": 2047,
+        "bottom": 2102,
+        "visible": false
+      },
+      "start": {
+        "top": 1519,
+        "bottom": 1590,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-200-escuro",
+      "height": 844,
+      "catalog": {
+        "top": 2047,
+        "bottom": 2102,
+        "visible": false
+      },
+      "start": {
+        "top": 1519,
+        "bottom": 1590,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "768-200-sistema",
+      "height": 844,
+      "catalog": {
+        "top": 2047,
+        "bottom": 2102,
+        "visible": false
+      },
+      "start": {
+        "top": 1519,
+        "bottom": 1590,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-100-claro",
+      "height": 900,
+      "catalog": {
+        "top": 872,
+        "bottom": 904,
+        "visible": false
+      },
+      "start": {
+        "top": 614,
+        "bottom": 658,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-100-escuro",
+      "height": 900,
+      "catalog": {
+        "top": 872,
+        "bottom": 904,
+        "visible": false
+      },
+      "start": {
+        "top": 614,
+        "bottom": 658,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-100-sistema",
+      "height": 900,
+      "catalog": {
+        "top": 872,
+        "bottom": 904,
+        "visible": false
+      },
+      "start": {
+        "top": 614,
+        "bottom": 658,
+        "visible": true
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-200-claro",
+      "height": 900,
+      "catalog": {
+        "top": 1816,
+        "bottom": 1879,
+        "visible": false
+      },
+      "start": {
+        "top": 1277,
+        "bottom": 1358,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-200-escuro",
+      "height": 900,
+      "catalog": {
+        "top": 1816,
+        "bottom": 1879,
+        "visible": false
+      },
+      "start": {
+        "top": 1277,
+        "bottom": 1358,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    },
+    {
+      "profile": "1440-200-sistema",
+      "height": 900,
+      "catalog": {
+        "top": 1816,
+        "bottom": 1879,
+        "visible": false
+      },
+      "start": {
+        "top": 1277,
+        "bottom": 1358,
+        "visible": false
+      },
+      "invites": 2,
+      "overflow": {
+        "inicio": 0,
+        "regular50": 0,
+        "livre50": 0,
+        "pausa": 0,
+        "resumo": 0,
+        "progresso": 0,
+        "dominio": 0
+      }
+    }
+  ]
+}

@@ -5,7 +5,14 @@ import { getFundamental } from "../clf-c02/fundamentals/index.js";
 import { awsLibraryService } from "../index.js";
 import { conceptVisuals } from "./concepts.js";
 
-export { wellArchitectedWaveAScenarios } from "./well-architected.js";
+import { wellArchitectedWaveAScenarios } from "./well-architected.js";
+import { wellArchitectedWaveBScenarios } from "./well-architected-wave-b.js";
+import { wellArchitectedWaveCScenarios } from "./well-architected-wave-c.js";
+
+export { wellArchitectedWaveAScenarios, wellArchitectedWaveBScenarios, wellArchitectedWaveCScenarios };
+export const wellArchitectedScenarios = [
+  ...wellArchitectedWaveAScenarios, ...wellArchitectedWaveBScenarios, ...wellArchitectedWaveCScenarios,
+];
 
 const frameworkUrl = "https://docs.aws.amazon.com/wellarchitected/latest/framework/";
 
@@ -147,6 +154,13 @@ export function validateWellArchitectedScenario(scenario, {
   valid(scenario.wave === scenario.id[0], "wave");
   for (const field of ["title", "requirement", "secondaryEffects"]) valid(isText(scenario[field]), field);
   valid(Array.isArray(scenario.premises) && [...scenario.premises].every(isText), "premises");
+  if (scenario.pilot !== undefined) {
+    valid(isRecord(scenario.pilot), "pilot");
+    const { columns, rows } = scenario.pilot;
+    valid(Array.isArray(columns) && columns.length >= 2 && [...columns].every(isText), "pilot.columns");
+    valid(Array.isArray(rows) && rows.length > 0 && [...rows].every((row) =>
+      Array.isArray(row) && row.length === columns.length && [...row].every(isText)), "pilot.rows");
+  }
 
   const { options, accepted, primaryPillars, principles, applications, tradeoff } = scenario;
   valid(Array.isArray(options) && options.length >= 2 && [...options].every((option) =>

@@ -582,7 +582,9 @@ test("#96: seis pilares em blocos que levam aos cartões pelo teclado, com pergu
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.activeElement?.closest(".aws-wa-card")?.querySelector("h4 > span:last-child")?.firstChild.textContent.trim() === "Segurança");
     // A tabela didática continua como alternativa textual, com os seis pilares.
-    assert.equal(await page.locator(".aws-library-detail-section table tbody tr").count(), 6);
+    const rowsV1 = page.locator('[aria-labelledby="aws-library-foundation-visual"] table tbody tr');
+    assert.equal(await rowsV1.count(), 6);
+    assert.deepEqual(await rowsV1.locator("th[scope=row] > span:last-child").allTextContents(), waPillars);
   }
 });
 

@@ -309,7 +309,8 @@ for (const [name, profile] of Object.entries(profiles).filter(([name]) => name !
     const page = await open(t, profile);
     await page.goto(libraryUrl());
     await invite(page).waitFor();
-    for (const selector of [".flashcards-tutorial-invite", ".flashcards-hero .button"]) {
+    assert.equal(await shortcut(page).count(), 0, "só há um convite na primeira visita");
+    for (const selector of [".flashcards-tutorial-invite", ".flashcards-hero .aws-library-hero-copy"]) {
       const result = await page.evaluate(measure, selector);
       assert.deepEqual(result, { overflow: 0, broken: [], outside: [] }, selector);
     }
