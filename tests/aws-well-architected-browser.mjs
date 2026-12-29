@@ -1,4 +1,4 @@
-// #327, Onda A: verifica a ficha publicada em uma origem local, com conta e exame sintéticos.
+// #327, Laboratório de arquitetura: verifica a ficha publicada em uma origem local, com conta e exame sintéticos.
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -6,8 +6,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import {
-  wellArchitectedPillars, wellArchitectedPrinciples, wellArchitectedWaveAScenarios as wellArchitectedCases,
+  wellArchitectedPillars, wellArchitectedPrinciples, wellArchitectedScenarios as wellArchitectedCases,
 } from "../frontend/data/aws-library/visual/well-architected-v2.js";
+import { flashcardRoute } from "../frontend/aws-flashcards-navigation.js";
 import { practiceExamPath } from "../frontend/practice-navigation.js";
 import { practiceExamsFor } from "../frontend/practice-content.js";
 import { finishPractice, freshPractice, practiceKey, startPractice } from "../frontend/practice.js";
@@ -133,7 +134,8 @@ const revised = (card) => card.locator("[data-wa-after]");
 const cardFor = (lab, id) => lab.locator(`details[data-wa-case="${id}"]`);
 
 async function assertUnrevealed(card, { id, options, principles }) {
-  assert.equal(await revised(card).isVisible(), false, id);
+  assert.equal(await revised(card).count(), 0, id);
+  assert.equal(await card.locator("[data-wa-accepted], a.aws-library-official").count(), 0, id);
   const text = normalize(await card.textContent());
   for (const { feedback } of options) assert.ok(!text.includes(normalize(feedback)), id);
   for (const { portuguese: pt, english: en } of principles.map((code) => wellArchitectedPrinciples[code])) {
@@ -152,6 +154,8 @@ async function assertFlows(region, architecture, where) {
     const steps = diagram.getByRole("list", { name: "Etapas do fluxo", exact: true });
     assert.deepEqual(await route.locator("li > span:first-child").allTextContents(), nodes.map(({ label }) => label), where);
     assert.deepEqual(await steps.getByRole("listitem").allTextContents(), flow, where);
+    assert.equal(await route.locator(".aws-library-flow-arrow").count(), nodes.length - 1, where);
+    assert.equal(await route.locator(".aws-flow-figure").count(), nodes.length, where);
   }
 }
 
@@ -169,12 +173,12 @@ async function assertFits(lab, where) {
   assert.ok(problem.pageOverflow <= 1 && !problem.element, `${where}: ${JSON.stringify(problem)}`);
 }
 
-test("#327 · a Onda A só revela o resultado após verificar e explica cada alternativa", async (t) => {
+test("#327 · a V2 só revela o resultado após verificar e explica cada alternativa a 1440 px", async (t) => {
   const { page, lab } = await open(t);
   const cards = lab.locator("details[data-wa-case]");
   const ids = await cards.evaluateAll((nodes) => nodes.map((node) => node.dataset.waCase));
   assert.deepEqual(ids, wellArchitectedCases.map(({ id }) => id));
-  for (const id of ["A02", "A04", "A06"]) assert.ok(ids.includes(id), id);
+  for (const id of ["A02", "A04", "A06", "B01", "B06"]) assert.ok(ids.includes(id), id);
   assert.deepEqual(await lab.locator("details[data-wa-case][open]").evaluateAll((nodes) =>
     nodes.map((node) => node.dataset.waCase)), ids.slice(0, 1));
   const legacy = page.locator("#aws-library-foundation-practice").locator("..");
@@ -183,12 +187,14 @@ test("#327 · a Onda A só revela o resultado após verificar e explica cada alt
 
   for (const item of wellArchitectedCases) {
     const { id, title, options, principles, sources: references } = item;
-    const pillar = wellArchitectedPillars[item.primaryPillars[0]].portuguese;
+    const pillars = item.primaryPillars.map((key) => wellArchitectedPillars[key]);
     const card = cardFor(lab, id);
     assert.ok(normalize(await summary(card).innerText()).includes(normalize(title)), id);
     if (!(await card.evaluate((node) => node.open))) await summary(card).click();
     const initial = card.locator("[data-wa-before]");
     await initial.waitFor();
+    assert.equal(await lab.locator("details[data-wa-case][open]").count(), 1, id);
+    await assertFits(lab, id + " antes");
     await assertFlows(initial, item.beforeArchitecture, id);
     assert.equal(await card.locator("input[type='radio']:checked").count(), 0, id);
     assert.equal(await card.getByRole("radio").count(), options.length, id);
@@ -204,13 +210,34 @@ test("#327 · a Onda A só revela o resultado após verificar e explica cada alt
       const input = radio(card, index);
       assert.equal(await card.getByRole("radio", { name: choice.label, exact: true }).and(input).count(), 1, id);
       await input.check();
+      assert.equal(await card.getByRole("radio", { checked: true }).count(), 1, id);
+      assert.equal(normalize(await feedback(card).innerText()), "", id);
       await assertUnrevealed(card, item);
       await button(card, id).click();
       expectVerdict(await feedback(card).innerText(), item.accepted.includes(choice.id), `${id}/${index}`);
       await revised(card).waitFor();
+      await assertFits(lab, id + " depois");
       const result = normalize(await revised(card).innerText());
+      for (const text of [item.secondaryEffects, item.tradeoff, item.afterArchitecture.verification, ...Object.values(item.applications)]) {
+        assert.ok(result.includes(normalize(text)), id + " " + text);
+      }
+      const effects = revised(card).locator(".wa-effects > li");
+      const labels = await effects.evaluateAll((nodes) => nodes.map((node) => [
+        node.hasAttribute("data-wa-accepted"), node.querySelector("strong").textContent.includes("Sua escolha"),
+      ]));
+      assert.deepEqual(labels, options.map((option) => [item.accepted.includes(option.id), option === choice]), id);
+      const paths = await revised(card).locator("[data-aws-library-path]").evaluateAll((links) =>
+        links.map((link) => link.dataset.awsLibraryPath));
+      assert.ok(paths.includes("clf-c02/desafios/clf-pilares-well-architected"), id);
+      assert.ok(paths.includes(flashcardRoute("clf-c02", item.relatedRefs)), id);
       for (const option of options) assert.ok(result.includes(normalize(option.feedback)), `${id}/${index}: ${option.label}`);
-      assert.ok(await revised(card).getByRole("heading", { name: pillar, exact: true }).isVisible(), id);
+      assert.ok(await revised(card).getByRole("heading", {
+        name: pillars.map((pillar) => pillar.portuguese).join(" e "), exact: true,
+      }).isVisible(), id);
+      assert.ok(result.includes(pillars.map((pillar) => pillar.english).join(" and ")), id);
+      for (const segment of [item.beforeArchitecture, ...(item.beforeArchitecture.continuations ?? [])]) {
+        assert.ok(result.includes(normalize(segment.summary)), id + " antes da mudança");
+      }
       await assertFlows(revised(card), item.afterArchitecture, `${id}/${index}`);
       assert.deepEqual(await revised(card).locator("a.aws-library-official").evaluateAll((links) =>
         links.map((link) => link.href)), references.map(({ url }) => url), id);
@@ -267,20 +294,60 @@ test("#327 · summary, opções e verificação são operáveis pelo teclado", a
   assert.ok(await check.evaluate((node) => node === document.activeElement && node.matches(":focus-visible")));
 });
 
-test("#327 · exame ativo protege a verificação e mantém a opção focada, inclusive na troca de aba", async (t) => {
+test("#327 · atalhos e avanço por teclado focam o caso de destino sem perder a seleção ao mudar o tema", async (t) => {
+  const { page, lab } = await open(t);
+  const follow = async (container, id) => {
+    const link = container.locator(`a[data-aws-library-section="wa-${id}"]`).first();
+    await link.focus();
+    await page.keyboard.press("Enter");
+    const card = cardFor(lab, id);
+    await card.locator("[data-wa-before]").waitFor();
+    assert.equal(await lab.locator("details[data-wa-case][open]").count(), 1, id);
+    assert.ok(await summary(card).evaluate((node) => node.matches(":focus-visible") &&
+      parseFloat(getComputedStyle(node).outlineWidth) >= 2), id);
+    return card;
+  };
+  const appearance = page.getByRole("combobox", { name: "Aparência", exact: true });
+  assert.equal(await appearance.inputValue(), "system");
+  const first = await follow(lab, "B01");
+  await tabTo(page, radio(first, 0));
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await tabTo(page, button(first, "B01"));
+  await page.keyboard.press("Enter");
+  expectVerdict(await feedback(first).innerText(), true, "B01");
+  for (const mode of ["dark", "light", "system"]) {
+    await appearance.selectOption(mode);
+    if (mode === "system") await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator(`html[data-theme="${mode === "light" ? "light" : "dark"}"]`).waitFor();
+    assert.ok(await radio(first, 1).isChecked());
+    assert.ok(await revised(first).isVisible());
+  }
+  await follow(first, "B02");
+});
+
+for (const scenario of ["A01", "B03"]) {
+  test(`#327 · ${scenario} protege a verificação e mantém o foco quando outra aba inicia exame`, async (t) => {
+    await checkExamGuard(t, scenario);
+  });
+}
+
+async function checkExamGuard(t, scenario) {
   const [exam] = practiceExamsFor("clf-c02", "easy");
   const key = practiceKey(learner.email, exam.id);
   const model = freshPractice(exam.id);
   assert.ok(startPractice(model, { mode: "exam" }, Date.now() - 1000));
   const { page, context, lab } = await open(t, { exam: { key, model } });
-  const item = wellArchitectedCases[0];
+  const item = wellArchitectedCases.find(({ id }) => id === scenario);
   const { id, options, principles } = item;
   const card = cardFor(lab, id);
+  if (!await card.evaluate((node) => node.open)) await summary(card).click();
   const check = button(card, id);
   const status = feedback(card);
   const wrong = options.findIndex((option) => !item.accepted.includes(option.id));
   const correct = options.findIndex((option) => item.accepted.includes(option.id));
   const assertBlocked = async () => {
+    assert.equal(await lab.locator("[data-wa-case] [data-challenge-hints]:not([hidden])").count(), 0, id);
     for (const locator of [check, status, revised(card)]) assert.equal(await locator.isVisible(), false, id);
     const visible = normalize(await card.innerText());
     for (const { feedback } of options) assert.ok(!visible.includes(normalize(feedback)), id);
@@ -329,7 +396,7 @@ test("#327 · exame ativo protege a verificação e mantém a opção focada, in
   expectVerdict(await status.innerText(), false, id);
   assert.ok(normalize(await revised(card).innerText()).includes(normalize(options[wrong].feedback)));
   await other.close();
-});
+}
 
 test("#327 · falha de vínculo durante o evento de outra aba recolhe a revisão já aberta", async (t) => {
   const { page, context, lab } = await open(t);
@@ -467,6 +534,7 @@ for (const source of ["vínculo", "tentativa", "tentativa após visitar Simulado
 }
 
 const layouts = [
+  { name: "768 em tema do sistema", viewport: { width: 768, height: 1024 } },
   { name: "390 escuro com toque e movimento reduzido", viewport: { width: 390, height: 844 },
     colorScheme: "dark", hasTouch: true, reducedMotion: "reduce" },
   { name: "320 claro com texto a 200%", viewport: { width: 320, height: 844 }, textScale: 2 },
@@ -549,11 +617,26 @@ if (process.env.WA_EVIDENCE_DIR) {
     await radio(api, 1).check();
     await button(api, "A02").click();
     await capture(revised(api), "revisao");
+    await page.setViewportSize({ width: 1440, height: 1800 });
+    const manuals = cardFor(lab, "B01");
+    await summary(manuals).click();
+    await capture(manuals, "b01-decisao");
+    await radio(manuals, 1).check();
+    await button(manuals, "B01").click();
+    await capture(revised(manuals), "b01-revisao");
+    await page.setViewportSize({ width: 768, height: 1600 });
+    const files = cardFor(lab, "B06");
+    await summary(files).click();
+    await capture(files, "b06-tablet");
     const mobile = await open(t, { viewport: { width: 390, height: 1360 }, colorScheme: "dark", hasTouch: true });
     await mobile.page.evaluate(() => document.fonts.ready);
     const batch = cardFor(mobile.lab, "A06");
     await summary(batch).tap();
     await capture(batch, "mobile");
+    await mobile.page.setViewportSize({ width: 390, height: 1800 });
+    const idle = cardFor(mobile.lab, "B03");
+    await summary(idle).tap();
+    await capture(idle, "b03-celular");
     const small = await open(t, { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4, reducedMotion: "reduce" });
     await small.page.evaluate(() => document.fonts.ready);
     const az = cardFor(small.lab, "A05");
@@ -568,12 +651,13 @@ if (process.env.WA_EVIDENCE_DIR) {
 
 const remoteProgressPath = "/learning/clf-c02/progress";
 const remoteLabPath = "/?" + new URLSearchParams({ biblioteca: route });
-const remoteCase = (page) => cardFor(page.locator('[aria-labelledby="aws-library-foundation-explore"]'), "A01");
+const remoteCase = (page, id = "A01") => cardFor(page.locator('[aria-labelledby="aws-library-foundation-explore"]'), id);
 const remoteSynced = (page) => page.locator("#learning-sync-status").getByText("Sincronizado", { exact: true }).waitFor();
 
-async function assertRemoteLabBlocked(page, where) {
-  const card = remoteCase(page);
-  const check = button(card, "A01");
+async function assertRemoteLabBlocked(page, where, id = "A01") {
+  const card = remoteCase(page, id);
+  if (!await card.evaluate((node) => node.open)) await summary(card).click();
+  const check = button(card, id);
   const status = feedback(card);
   await radio(card, 0).check();
   await check.evaluate((node) => node.click());
@@ -586,9 +670,10 @@ async function assertRemoteLabBlocked(page, where) {
   }, { verificationVisible: false, statusVisible: false, status: "", reviews: 0, accepted: 0 }, where);
 }
 
-async function assertRemoteLabAvailable(page) {
-  const card = remoteCase(page);
-  const item = wellArchitectedCases.find(({ id }) => id === "A01");
+async function assertRemoteLabAvailable(page, scenario = "A01") {
+  const card = remoteCase(page, scenario);
+  if (!await card.evaluate((node) => node.open)) await summary(card).click();
+  const item = wellArchitectedCases.find(({ id }) => id === scenario);
   const index = item.options.findIndex(({ id }) => item.accepted.includes(id));
   await radio(card, index).check();
   await button(card, item.id).click();
@@ -613,12 +698,14 @@ test("#327 · histórico remoto pendente bloqueia o laboratório até o primeiro
   try {
     await page.goto(fixture.origin + remoteLabPath);
     assert.equal(await requested.promise, "GET");
-    await assertRemoteLabBlocked(page, "A leitura do histórico da conta ainda está pendente.");
+    for (const id of ["A01", "B05"]) {
+      await assertRemoteLabBlocked(page, "A leitura do histórico da conta ainda está pendente.", id);
+    }
   } finally {
     release.resolve();
   }
   await remoteSynced(page);
-  await assertRemoteLabAvailable(page);
+  for (const id of ["A01", "B05"]) await assertRemoteLabAvailable(page, id);
 });
 
 test("#327 · criação remota de exame bloqueia o laboratório antes e depois do ACK", { timeout: 40_000 }, async (t) => {

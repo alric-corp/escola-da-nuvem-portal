@@ -5,7 +5,11 @@ import { getFundamental } from "../clf-c02/fundamentals/index.js";
 import { awsLibraryService } from "../index.js";
 import { conceptVisuals } from "./concepts.js";
 
-export { wellArchitectedWaveAScenarios } from "./well-architected.js";
+import { wellArchitectedWaveAScenarios } from "./well-architected.js";
+import { wellArchitectedWaveBScenarios } from "./well-architected-wave-b.js";
+
+export { wellArchitectedWaveAScenarios, wellArchitectedWaveBScenarios };
+export const wellArchitectedScenarios = [...wellArchitectedWaveAScenarios, ...wellArchitectedWaveBScenarios];
 
 const frameworkUrl = "https://docs.aws.amazon.com/wellarchitected/latest/framework/";
 
