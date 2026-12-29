@@ -54,8 +54,8 @@ before(async () => {
 after(async () => { await browser?.close(); await new Promise((resolve) => server.close(resolve)); });
 async function open({ width = 1440, height = 900, text = 1, colorScheme = "light", role = "student", cohorts = true, blockedStorage = false,
   corruptStorage = false, catalog = false, requestedPath = null, libraryPath = null, recommendedIntermediate = false,
-  legacyQuestion = false, clockAt = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme });
+  legacyQuestion = false, clockAt = null, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: "pt-BR", colorScheme, hasTouch });
   const page = await context.newPage(), errors = [], calls = [], external = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (clockAt) {
@@ -1338,6 +1338,69 @@ test("estudo corrige seleção dupla, mantém respostas, revisa erros e inicia n
     assert.deepEqual(c.errors, []); assert.deepEqual(c.external, []);
   } finally { await c.close(); }
 });
+
+for (const { width, height, hasTouch } of [{ width: 320, height: 800, hasTouch: false }, { width: 390, height: 844, hasTouch: true }]) {
+  test(`início do enunciado a 200% com ${hasTouch ? "toque" : "teclado"} em ${width} px, rotação e retomada`, async () => {
+    const exam = thirdIntermediateExam;
+    const c = await open({ width, height, text: 2, hasTouch, requestedPath: practiceExamPath(exam),
+      clockAt: new Date("2026-12-03T12:00:00Z") }), { page } = c;
+    const navigate = async (name) => {
+      const button = page.getByRole("button", { name, exact: true });
+      if (hasTouch) await button.tap();
+      else { await button.focus(); await page.keyboard.press("Enter"); }
+    };
+    const checkStart = async (index) => {
+      const title = page.locator("#practice-question-title");
+      assert.equal(await title.innerText(), exam.questions[index].prompt);
+      const start = await title.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const first = range.getClientRects()[0];
+        return { focused: document.activeElement === node, top: first.top, height: node.getBoundingClientRect().height,
+          visible: node.contains(document.elementFromPoint(first.left + 1, first.top + first.height / 2)) };
+      });
+      assert.ok(start.focused && start.top >= 0 && start.visible, `Questão ${index + 1}: ${JSON.stringify(start)}`);
+      return start.height;
+    };
+    try {
+      await startStudy(page);
+      const before = (await saved(page, exam.id)).current;
+      let tallest = await checkStart(0);
+      const offset = await page.evaluate(() => { window.scrollBy(0, 150); return window.scrollY; });
+      await page.clock.fastForward(3000);
+      assert.equal(await page.locator("#practice-clock").innerText(), "89:57");
+      assert.equal(await page.evaluate(() => window.scrollY), offset, "o relógio respeita a rolagem do aluno");
+      for (let index = 1; index < 8; index++) {
+        await navigate("Próxima questão");
+        tallest = Math.max(tallest, await checkStart(index));
+        if (index === 2) await evidence(page, `enunciado-${width}-200`, { fullPage: false });
+      }
+      assert.ok(tallest > height, "o percurso inclui enunciado maior que a tela");
+      await page.setViewportSize({ width: height, height: width });
+      await navigate("Questão anterior");
+      await checkStart(6);
+      await page.locator("#practice-option-A").check();
+      await page.setViewportSize({ width, height });
+      await navigate("Próxima questão");
+      await checkStart(7);
+      await navigate("Questão anterior");
+      const promptHeight = await checkStart(6);
+      // O texto cabe por pouco, mas a margem de rolagem ainda pode cortar a primeira linha.
+      await page.setViewportSize({ width, height: Math.ceil(promptHeight) + 1 });
+      await navigate("Próxima questão");
+      await navigate("Questão anterior");
+      await checkStart(6);
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await navigate("Continuar simulado");
+      await checkStart(6);
+      assert.equal(await page.locator("#practice-option-A").isChecked(), true);
+      const restored = (await saved(page, exam.id)).current;
+      for (const key of ["id", "deadline", "startedAt"]) assert.equal(restored[key], before[key]);
+      assert.deepEqual(c.errors, []);
+    } finally { await c.close(); }
+  });
+}
 
 test("a sequência de Tab alcança seleção, confirmação, avanço e explicação sem encobrir o foco no celular", async () => {
   const c = await open({ width: 390, height: 844 }), { page } = c;
