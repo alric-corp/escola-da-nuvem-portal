@@ -322,10 +322,9 @@ function followGuideLink(event, link) {
 
 // A mesma montagem atende a URL direta, recarga e popstate, após as guardas de histórico e prova.
 // O portal ainda vai inserir o HTML e focar o título. Só então o destino pode receber o foco.
-function restoreGuidePosition(doc) {
+function restoreGuidePosition(doc, guideReturn) {
   const view = doc.defaultView;
   const hash = view.location.hash;
-  const { guideReturn } = view.history.state ?? {};
   if (!guideReturn && !hash.startsWith("#guia-")) return;
   view.requestAnimationFrame(() => {
     if (view.location.hash !== hash || !doc.querySelector(".cert-guide")) return;
@@ -359,9 +358,11 @@ function onChange(event) {
 export function mountCertGuide(root = globalThis.document) {
   const doc = root?.ownerDocument ?? root;
   if (!doc?.addEventListener) return;
-  if (doc.defaultView) restoreGuidePosition(doc);
+  // O navegador preserva history.state ao recarregar. Só Voltar/Avançar usa o atalho de origem.
+  if (doc.defaultView && !doc.querySelector(".cert-guide")) restoreGuidePosition(doc);
   if (doc.certGuideMounted) return;
   doc.certGuideMounted = true;
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
+  doc.defaultView?.addEventListener("popstate", ({ state }) => restoreGuidePosition(doc, state?.guideReturn));
 }

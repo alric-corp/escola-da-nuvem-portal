@@ -136,6 +136,15 @@ test("G6: o link direto e a recarga revelam a seção do Guia sem acrescentar en
   await page.reload();
   await expectSection(page, "guia-scheduling-voucher");
   assert.equal(await page.evaluate(() => history.length), entries);
+  // Ao voltar, o foco retorna ao atalho usado. Ao recarregar, vale o fragmento da URL.
+  const documents = page.locator('[data-guide-answer="scheduling/documentacao-e-idiomas"]');
+  await documents.tap();
+  await expectSection(page, "guia-scheduling-documentacao-e-idiomas");
+  await page.goBack();
+  await page.locator('[data-guide-answer="scheduling/documentacao-e-idiomas"]:focus').waitFor();
+  assert.equal(new URL(page.url()).hash, "#guia-scheduling-voucher");
+  await page.reload();
+  await expectSection(page, "guia-scheduling-voucher");
   await page.goBack();
   await page.locator('[data-guide-answer="scheduling/voucher"]:focus').waitFor();
 
