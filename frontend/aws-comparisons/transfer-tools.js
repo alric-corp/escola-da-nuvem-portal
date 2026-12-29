@@ -162,7 +162,7 @@ export default {
     correctId: id,
     options: optionsByParticipant[id].map(([optionId, feedback = scenario.reason]) => ({ id: optionId, feedback })),
   })),
-  context: "Para migrar bancos de dados, avalie o AWS Database Migration Service (AWS DMS). Para replicar e migrar servidores, veja o AWS Application Migration Service, apresentado como AWS Transform MGN na Biblioteca. AWS Direct Connect e AWS Site-to-Site Virtual Private Network (VPN) fornecem conectividade. A cópia ou a replicação continua a cargo da ferramenta escolhida.",
+  context: "Ao trocar o mecanismo do banco, o AWS Schema Conversion Tool (AWS SCT) ajuda a converter o esquema. Para transferir os dados, avalie o AWS Database Migration Service (AWS DMS). Para replicar e migrar servidores, veja o AWS Application Migration Service, apresentado como AWS Transform MGN na Biblioteca. AWS Direct Connect e AWS Site-to-Site Virtual Private Network (VPN) fornecem conectividade. A cópia ou a replicação continua a cargo da ferramenta escolhida.",
   relatedRefs: [
     ["service", "dms"], ["service", "schema-conversion-tool"], ["service", "transform-mgn"],
     ["service", "direct-connect"], ["service", "site-to-site-vpn"], migration,
@@ -172,6 +172,8 @@ export default {
     limit: "A analogia representa a forma de trabalho. Disponibilidade, destinos e protocolos dependem do serviço e da configuração.",
   },
   sources: [
+    ["Conversão de esquema com o AWS SCT", "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html"],
+    ["Migração de dados com o AWS DMS", "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"],
     ["AWS Storage Gateway e tipos de gateway", "https://docs.aws.amazon.com/storagegateway/"],
     ["AWS DataSync e pares de armazenamento", "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"],
     ["AWS Transfer Family e protocolos", "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html"],

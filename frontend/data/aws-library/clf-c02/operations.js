@@ -370,7 +370,7 @@ export const operationsServices = {
         result: "O servidor passa a executar no EC2 com o menor retrabalho possível no aplicativo.",
       },
       commonPitfalls: ["MGN faz rehost de servidores. DMS migra dados entre bancos e Elastic Disaster Recovery prepara a recuperação de servidores após falhas.", "O MGN é o motor de replicação do AWS Transform. Seu console permite controlar replicação e virada diretamente. O fluxo mais amplo do AWS Transform também abrange etapas como descoberta e planejamento por ondas."],
-      relatedServices: ["ec2", "dms", "application-discovery-service", "migration-hub", "elastic-disaster-recovery"],
+      relatedServices: ["ec2", "dms", "schema-conversion-tool", "application-discovery-service", "migration-hub", "elastic-disaster-recovery"],
       officialLinks: [
         { label: "Guia do AWS Transform MGN", url: "https://docs.aws.amazon.com/mgn/latest/ug/" },
         { label: "Evolução do AWS Application Migration Service", url: "https://docs.aws.amazon.com/transform/latest/userguide/change-log.html" }
