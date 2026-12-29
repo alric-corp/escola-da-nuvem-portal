@@ -93,6 +93,12 @@ export function holdFocusedControl() {
   if (held?.node === document.activeElement && Math.abs(held.y - scrollY) < 1 && !location.hash) hold(held.node, held.top);
 }
 
+// Só se sabe que foi Voltar comparando as posições no histórico; este aviso chega antes do popstate.
+let wentBack = false;
+globalThis.navigation?.addEventListener?.("currententrychange", ({ navigationType, from }) => {
+  wentBack = navigationType === "traverse" && from.index > globalThis.navigation.currentEntry.index;
+});
+
 // Sair da página atual descarta as entradas que estavam à frente e refaz o registro desta: só valem os das anteriores.
 function keepEarlierEntries() {
   const { navigation } = window;
@@ -111,7 +117,9 @@ export function keepReturnPoint(link, { owner, generation }) {
   if (!owner) return;
   // Sem link, a saída foi por um botão da página, que ainda tem o foco.
   const source = (link ?? document.activeElement)?.closest("main a, main button");
-  const selector = source && sourceSelector(source);
+  // Quem chegou a uma seção do Guia pelo endereço e sai por ela volta ao resumo da seção, que o Guia abre e foca.
+  const ownSection = location.hash && source?.closest(".cert-guide-section[id], .cert-guide-stage[id]")?.id === location.hash.slice(1);
+  const selector = source && !ownSection && sourceSelector(source);
   // A mesma entrada reaproveita o número, para as idas e vindas não gastarem o limite. O Guia copia o estado para a
   // entrada de cada seção; o fragmento separa as duas.
   const { returnPoint, ...state } = history.state ?? {};
@@ -138,7 +146,9 @@ const guideReturns = () => Boolean(history.state?.guideReturn && !history.state.
 /** Origem da entrada atual, se for da mesma conta, da mesma sessão e do mesmo endereço. */
 export function currentReturnPoint({ owner, generation }) {
   const point = guideReturns() ? null : points.get(history.state?.returnPoint);
-  return point && owner && point.owner === owner && point.generation === generation && point.href === location.href ? point : null;
+  if (!point || !owner || point.owner !== owner || point.generation !== generation || point.href !== location.href) return null;
+  // Avançar até um endereço com fragmento leva ao destino dele, como em qualquer página.
+  return location.hash && !wentBack ? { ...point, source: null } : point;
 }
 
 /** Recompõe a página e devolve o foco à origem. Falso quando ela não está mais ali: quem chama leva o foco ao título. */

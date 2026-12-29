@@ -331,6 +331,57 @@ describe("voltar pelo navegador", { concurrency: 3 }, () => {
     assert.ok(now.visible, JSON.stringify(now));
   });
 
+  // O Guia reserva o resumo da seção para quem chegou a ela pelo endereço, e Avançar leva sempre à seção.
+  for (const destination of ["library", "practice"])
+    test(`no Guia, quem sai da seção do próprio endereço volta ao resumo dela, e Avançar também: ${destination}`, async (t) => {
+      const page = await open(t, "?simulados=clf-c02/guia-da-certificacao", { width: 390, height: 844 });
+      const title = await heading(page), start = page.url(), shortcut = page.locator('[data-guide-answer="policies/resultado-nao-aprovado"]').first();
+      const onSummary = async () => {
+        await page.waitForTimeout(300); // de uma entrada do Guia a outra a página não muda de tamanho
+        assert.ok((await place(page)).visible);
+        assert.ok(await page.evaluate(() => document.activeElement.matches("summary") &&
+          document.activeElement.closest(".cert-guide-section").id === location.hash.slice(1)), "o foco está no resumo da seção");
+      };
+      await shortcut.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => location.hash === "#guia-policies-resultado-nao-aprovado");
+      const section = page.url();
+      await leave(page, page.locator(`#guia-policies-resultado-nao-aprovado [data-guide-destination="${destination}"]`).first());
+      await page.goBack();
+      await page.waitForFunction((text) => document.querySelector("main h1")?.innerText === text, title);
+      await onSummary();
+      await page.goBack();
+      await page.waitForFunction((address) => location.href === address, start);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.guideAnswer), "policies/resultado-nao-aprovado");
+      await page.goForward();
+      await page.waitForFunction((address) => location.href === address, section);
+      await onSummary();
+      const expanded = await page.evaluate(() => document.activeElement.parentElement.open);
+      await page.keyboard.press("Enter");
+      await page.waitForFunction((was) => document.activeElement.parentElement.open !== was, expanded);
+      assert.equal(page.url(), section);
+    });
+
+  test("no Guia, a saída por outra seção volta ao link, mas Avançar leva à seção do endereço", async (t) => {
+    const page = await open(t, "?simulados=clf-c02/guia-da-certificacao", { width: 390, height: 844 }), start = page.url();
+    await page.locator('.cert-guide a[href^="#guia-"]').locator("visible=true").first().click();
+    await page.waitForFunction(() => location.hash);
+    const section = page.url();
+    await page.evaluate(() => document.querySelectorAll(".cert-guide details").forEach((details) => { details.open = true; }));
+    const outside = page.locator('.cert-guide-section [data-guide-destination="library"]').locator("visible=true").last();
+    assert.ok(await outside.evaluate((node) => node.closest(".cert-guide-section").id !== location.hash.slice(1)));
+    await back(page, await leave(page, outside));
+    await page.goBack();
+    await page.waitForFunction((address) => location.href === address, start);
+    await page.waitForTimeout(300);
+    await page.goForward();
+    await page.waitForFunction((address) => location.href === address, section);
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => document.getElementById(location.hash.slice(1)).contains(document.activeElement)), "o foco está na seção do endereço");
+    assert.ok((await place(page)).visible);
+  });
+
   test("Jornada → Guia → link interno → voltar duas vezes devolve o foco ao link da Jornada", async (t) => {
     const page = await open(t, "?jornada=clf-c02", { width: 390, height: 844, touch: true });
     const link = page.locator('main a[data-practice-route="clf-c02/guia-da-certificacao"]').locator("visible=true").last();
