@@ -180,10 +180,12 @@ async function captureJourneyOrigin(page, { navigationAvailable = true } = {}) {
   await page.evaluate(() => document.fonts.ready);
   const id = await link.getAttribute("id");
   assert.ok(id, "o ponto de retorno identifica o link real da Jornada");
-  const top = await link.evaluate((element) => {
+  // A chegada da análise pode redesenhar a Jornada. Localize e meça o link na mesma tarefa.
+  const top = await page.evaluate((id) => {
+    const element = document.getElementById(id);
     window.scrollBy({ top: element.getBoundingClientRect().top - Math.round(innerHeight * 0.44), behavior: "instant" });
     return element.getBoundingClientRect().top;
-  });
+  }, id);
   const entryKey = await page.evaluate(() => window.navigation?.currentEntry?.key);
   assert.equal(Boolean(entryKey), navigationAvailable, "a volta contextual de várias etapas usa a entrada nativa");
   return { link, id, top, url: page.url(), entryKey };
@@ -194,6 +196,8 @@ async function assertJourneyRestored(page, { id, top, url, entryKey }) {
   assert.equal(page.url(), url);
   assert.equal(await page.evaluate(() => window.navigation.currentEntry.key), entryKey);
   assert.equal(await page.getByLabel("Período da análise", { exact: true }).inputValue(), "7");
+  // A Jornada ajusta a rolagem no próximo quadro, depois da restauração nativa do navegador.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.waitForFunction(({ id, top }) => {
     const target = document.getElementById(id);
     if (!target || document.activeElement !== target) return false;

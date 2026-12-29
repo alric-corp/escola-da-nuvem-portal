@@ -1787,6 +1787,9 @@ function focusPractice(destination) {
   target?.setAttribute("tabindex", "-1");
   target?.focus({ preventScroll: true });
   target?.scrollIntoView({ block: "nearest" });
+  // Em enunciados longos, "nearest" pode alinhar o fim e ocultar as primeiras linhas.
+  if (target?.id === "practice-question-title" && target.getBoundingClientRect().top < 0)
+    target.scrollIntoView({ block: "start" });
 }
 function updatePracticeClock() {
   const tick = practiceHandlers.tick();

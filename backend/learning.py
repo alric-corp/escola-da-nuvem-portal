@@ -18,7 +18,7 @@ from learning_prescriptions import (
 )
 from learning_records import ACTIONS, valid_id, validate
 from learning_store import LearningStore
-from learning_validation import LearningError, fields, integer, require, token
+from learning_validation import LearningError, fields, integer, require, strict_json, token
 
 
 MAX_PAYLOAD = 32 * 1024
@@ -59,17 +59,6 @@ def account(event):
     return subject
 
 
-def unique_fields(pairs):
-    value = dict(pairs)
-    if len(value) != len(pairs):
-        raise ValueError("duplicate JSON fields")
-    return value
-
-
-def reject_constant(_):
-    raise ValueError("invalid JSON constant")
-
-
 def payload_from(event):
     raw = event.get("body")
     require(isinstance(raw, str), "invalid_json")
@@ -80,7 +69,7 @@ def payload_from(event):
         payload = base64.b64decode(raw, validate=True) if event.get("isBase64Encoded") else raw.encode("utf-8")
         if len(payload) > MAX_PAYLOAD:
             raise LearningError(413, "payload_too_large")
-        return json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
+        return strict_json(payload.decode("utf-8"))
     except (ValueError, UnicodeError, binascii.Error, RecursionError):
         raise LearningError(400, "invalid_json") from None
 
