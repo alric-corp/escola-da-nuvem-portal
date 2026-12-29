@@ -6,6 +6,7 @@ import {
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
+import { currentReturnPoint, dropReturnPoints, focusedControl, holdFocusedControl, keepFocusInView, keepReturnPoint, restoreReturnPoint, returnContentArrived } from "./aws-library-return.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -95,6 +96,8 @@ const challengeModule = { load: () => import("./pages/aws-challenges.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
+const libraryLoading = () => [libraryVisuals, libraryStudy, libraryComparator, libraryDiscovery, challengeModule, learningModule,
+  flashcardModule, flashcardLinks].some(({ loading }) => loading);
 const adaptiveLearningEnabled = () => config.adaptiveLearning === true && config.learningSync === true;
 studyJourney.configure({
   render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress,
@@ -606,6 +609,7 @@ function render(options) {
   currentJourneyOrigin();
   if (flashSource && (state.view !== "aws-library" || flashSource.owner !== flashOwner() ||
       flashSource.generation !== sessionGeneration)) flashSource = null;
+  dropReturnPoints(returnIdentity());
   if (!state.me) return publicPage();
   if (state.classReport) return renderClassReport();
   const practice = state.view === "practice" ? practiceHandlers.view() : null;
@@ -664,7 +668,7 @@ function render(options) {
   ${studentViewBanner()}${learningSession(state.me.userId) && learningViews.includes(state.view) ? learningSyncStatusMarkup() : ""}${content(name, options?.returnOrigin)}<footer class="main-footer"><span>Escola da Nuvem · AWS re/Start</span>${!studentOnly() && !state.studentView && state.view !== "feedback" ? '<button type="button" class="text-link footer-feedback" data-view="feedback">Enviar feedback</button>' : ""}${appearanceControl()}<span>Seu aprendizado, uma semana de cada vez.</span></footer></main></div>`;
   if (state.view === "study-journey") markJourneyFlashcards($("main"));
   studyJourney.syncDom();
-  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), options?.flashReturn?.root || previousChallenge, state.me,
+  challengeModule.module?.mountChallengePage($("[data-challenge-root]"), options?.flashReturn?.root || options?.challenge || previousChallenge, state.me,
     studyJourneyReturnLabel, studyGuidanceVisible);
   if (state.view === "aws-library") refreshChallengeLinks();
   else refreshStudyJourneyReturnLabels();
@@ -1888,7 +1892,7 @@ function returnToStudyJourney(origin) {
   });
 }
 
-function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigin, journeyStep } = {}) {
+function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigin, journeyStep, link } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = practicePath(location.search);
   const follow = push && journeyStep && studyJourneyReturnOrigin();
@@ -1898,6 +1902,7 @@ function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigi
     else if (!follow) journeyReturnOrigin = null;
     if (path !== previous) {
       if (previous === null) history.replaceState({ portalView: state.view }, "", location.href);
+      keepReturnPoint(link, returnIdentity());
       history.pushState({}, "", practiceHref(path));
       if (follow) step = rememberStudyJourneyStep(journeyStep);
     }
@@ -1907,7 +1912,10 @@ function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigi
   const destination = plan ? practiceHandlers.startModePlan(plan) : entry && practiceHandlers.action(entry, resultId);
   rememberJourneyTrainingAttempt(step, ui);
   if (!destination) render();
+  const point = !push && currentReturnPoint(returnIdentity());
+  if (point && restoreReturnPoint(point)) return;
   focusPractice(destination || "heading");
+  if (!push && !point?.source) keepFocusInView(libraryLoading);
 }
 
 // #192 (O4): treino de confirmação aberto pela Jornada com as questões escolhidas pela máquina.
@@ -2022,8 +2030,10 @@ async function loadLibraryModule(entry) {
     entry.error = true;
   } finally {
     entry.loading = false;
+    const control = focusedControl();
     refreshLibraryModule(entry);
     holdLibraryFragment();
+    returnContentArrived(control);
   }
 }
 
@@ -2231,8 +2241,10 @@ function refreshLibraryProgress() {
   if (state.view !== "aws-library") return;
   const route = resolveAwsLibraryRoute(awsLibraryPath(location.search));
   refreshChallengeLinks(route);
-  if (!libraryDiscovery.module || !libraryDiscoveryRoute(route)) return;
-  libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, libraryCatalogOptions(route));
+  if (libraryDiscovery.module && libraryDiscoveryRoute(route))
+    libraryDiscovery.module.updateDiscoveryProgress($(".aws-library-page"), route.certification, libraryCatalogOptions(route));
+  // O bloco de leitura concluída acabou de entrar na ficha.
+  holdFocusedControl();
 }
 
 function loadAwsLibraryStudy() {
@@ -2310,6 +2322,10 @@ function currentFlashSource(back = false) {
   return key === flashSource.entry && flashSource.destination === awsLibraryPath(location.search) ? flashSource : null;
 }
 
+const returnIdentity = () => ({ owner: flashOwner(), generation: sessionGeneration });
+// Mesma regra da volta pelos Flashcards: com exame em andamento ou histórico não confirmado, o desafio abre vazio.
+const returnedChallenge = ({ challenge }) => studyGuidanceVisible() ? challenge : null;
+
 function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = false, link } = {}) {
   if (!state.me || state.studentView || state.classReport) return;
   const previous = awsLibraryPath(location.search);
@@ -2324,6 +2340,7 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   else if (push && !follow) journeyReturnOrigin = null;
   if (push && previous !== path) {
     if (previous === null && !history.state?.guideReturn?.destination) history.replaceState({ portalView: state.view }, "", location.href);
+    keepReturnPoint(link, returnIdentity());
     const source = resolveAwsLibraryRoute(previous);
     const { certification, flashcards } = resolveAwsLibraryRoute(path);
     const owner = flashOwner();
@@ -2345,7 +2362,9 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
   // A nova página só aplica o fragmento do próprio endereço; um fragmento antigo não fica pendente.
   pendingLibraryFragment = location.hash;
   loadAwsLibraryStudy();
-  render(returning ? { flashReturn: returning } : undefined);
+  const point = !push && currentReturnPoint(returnIdentity());
+  render(returning ? { flashReturn: returning } : point ? { challenge: returnedChallenge(point) } : undefined);
+  if (point && restoreReturnPoint(point)) return;
   if (returning && focusFlashcardSource(returning)) return;
   const library = $(".aws-library-page");
   const title = library?.querySelector("h1");
@@ -2358,6 +2377,7 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     pendingLibraryFragment = fragment;
     revealLibraryFragment();
   }
+  if (!push && !point?.source) keepFocusInView(libraryLoading);
 }
 
 function updateLibraryFilters(change) {
@@ -2387,7 +2407,10 @@ function visitStudyJourney(push = false, returnOrigin) {
   if (previous !== studyJourneyCertification) {
     if (push && previous === null && !history.state?.guideReturn?.destination) history.replaceState({ portalView: state.view }, "", location.href);
     const href = studyJourneyHref(studyJourneyCertification);
-    if (push) history.pushState({}, "", href);
+    if (push) {
+      keepReturnPoint(null, returnIdentity());
+      history.pushState({}, "", href);
+    }
     else history.replaceState({}, "", href);
   }
   state.view = "study-journey";
@@ -2397,6 +2420,9 @@ function visitStudyJourney(push = false, returnOrigin) {
     if (studyJourney.focusReturnOrigin(returnOrigin)) return;
     if (journeyReturnOrigin === returnOrigin) journeyReturnOrigin = null;
   }
+  // Sem a origem da Jornada (o Guia abre entradas próprias para cada seção), vale a da entrada do histórico.
+  const point = !push && !returnOrigin && currentReturnPoint(returnIdentity());
+  if (point && restoreReturnPoint(point)) return;
   $("main h1")?.scrollIntoView({ block: "start" });
 }
 
@@ -2407,6 +2433,7 @@ function selectPortalView(view, button) {
   if (view === "flashcards" && studentOnly()) return visitAwsLibrary(`${awsLibraryLegacyHome}/flashcards`, { push: true });
   if (view === "study-journey") return visitStudyJourney(true);
   journeyReturnOrigin = null;
+  if (previousView === "practice" || previousView === "aws-library") keepReturnPoint(null, returnIdentity());
   if (previousView === "practice" && practicePath(location.search) !== null)
     history.pushState({ portalView: view }, "", practiceHref(null));
   if (previousView === "aws-library" && awsLibraryPath(location.search) !== null)
@@ -2500,7 +2527,7 @@ document.addEventListener("click", (event) => {
     if (quick && !studyGuidanceVisible()) return refreshChallengeLinks();
     const journeyOrigin = studyJourney.captureResultOrigin(practiceLink);
     return visitPractice(practiceRoute, { push: true, entry: practiceEntry, resultId: practiceResult,
-      journeyOrigin, journeyStep: quick ? "quick" : undefined,
+      journeyOrigin, journeyStep: quick ? "quick" : undefined, link: practiceLink,
     });
   }
   const caseTitle = event.target.closest("details[data-wa-case]:not([open]) > summary");
@@ -2517,7 +2544,10 @@ document.addEventListener("click", (event) => {
   }
   const button = event.target.closest("button");
   if (!button) return;
-  if (button.hasAttribute("data-study-journey-return")) return returnToStudyJourney(studyJourneyReturnOrigin());
+  if (button.hasAttribute("data-study-journey-return")) {
+    button.focus({ preventScroll: true }); // o Safari não dá foco ao botão clicado, e a volta procura por ele
+    return returnToStudyJourney(studyJourneyReturnOrigin());
+  }
   if (button.dataset.studyReading) return studyJourney.markReading(button);
   if (button.hasAttribute("data-study-retry") && state.view === "study-journey") return studyJourney.loadPanel();
   if (button.hasAttribute("data-practice-menu-open")) return openPracticeNavigation();

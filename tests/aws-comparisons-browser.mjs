@@ -717,15 +717,14 @@ test("#315 · clique e Enter voltam ao Comparador com a seleção, o endereço e
   assert.equal(await historyLength(page), start + 1);
   const related = page.url();
 
-  const checkReturn = async () => {
-    const heading = comparisonHeading(page, transferGroup);
-    await heading.waitFor();
+  const checkReturn = async (target = comparisonHeading(page, transferGroup)) => {
+    await comparisonHeading(page, transferGroup).waitFor();
     assert.equal(page.url(), original);
     assert.deepEqual(await selected(page), transferSelection);
-    assert.ok(await focused(heading));
+    assert.ok(await focused(target));
   };
   await page.goBack();
-  await checkReturn();
+  await checkReturn(linkedFlashcards(page)); // #164: o Voltar do navegador devolve o foco ao link usado
   await page.goForward();
   await returnToTransfer(page).waitFor();
   assert.equal(page.url(), related);
