@@ -192,6 +192,12 @@ test("N5: com um simulado em modo exame, a Jornada mostra só a retomada", async
   assert.match(await plan(page).innerText(), /Durante um simulado em modo exame, a Jornada mostra só a retomada\./);
   assert.doesNotMatch(await plan(page).innerText(), /Ler conteúdo|Revisar cartões|Configurar treino/);
   await capture(page, "depois-exame-ativo");
+  await page.locator("#study-journey-evidence > summary").click();
+  const history = page.locator("#study-journey-attempt-history");
+  await history.locator("summary").click();
+  assert.equal(await history.locator("li[data-practice-result]:visible").count(), 1);
+  assert.equal(await history.locator("a, button, [data-practice-route]").count(), 0);
+  assert.match(await history.innerText(), /abrir os resultados quando terminar o exame/);
   await plan(page).getByRole("link", { name: "Retomar simulado" }).click();
   await page.getByRole("heading", { name: "Questão 1 de 1", exact: true }).waitFor();
   assert.ok(new URL(page.url()).searchParams.get("simulados")?.endsWith(exam.id));

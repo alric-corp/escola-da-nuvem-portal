@@ -406,13 +406,14 @@ function scoreBar(percent) {
   return `<span class="study-journey-score-bar" aria-hidden="true"><span style="inline-size:${width}%"></span></span>`;
 }
 
-function attemptRow(attempt) {
+function attemptRow(attempt, examActive) {
   const date = formatOperationalDate(new Date(attempt.completedAt), "dateTime", "");
   const score = `${attemptScore(attempt)} · ${plural(attempt.wrong, "erro", "erros")} · ${plural(attempt.incomplete, "incompleta", "incompletas")}`;
-  return `<li><div><strong>${e(attempt.title)}</strong>
+  // #241 mantém a identidade da tentativa no histórico. Durante o exame, a linha é só para consulta.
+  return `<li${examActive ? ` data-practice-result="${e(attempt.id)}"` : ""}><div><strong>${e(attempt.title)}</strong>
     <span>${e(attempt.difficultyTitle)} · ${e(attempt.profile)}${date ? ` · ${e(date)}` : ""}</span></div>
     <p>${e(score)}</p>
-    ${actionLink(resultAction(attempt), "Ver resultado", "text-link", `Ver resultado de ${attempt.title}, ${date || attemptScore(attempt)}`,
+    ${examActive ? "" : actionLink(resultAction(attempt), "Ver resultado", "text-link", `Ver resultado de ${attempt.title}, ${date || attemptScore(attempt)}`,
       `study-journey-result-${attempt.examId}-${attempt.id}`)}
   </li>`;
 }
@@ -535,10 +536,11 @@ function performancePanel(certification, levels, exams, history, filters, { evid
       ${studyDomainTrends(trends)}
       ${history.count ? `
         ${modes.map(([mode]) => modeHistory(history.byMode[mode], mode)).join("")}
-        ${examActive ? "" : `<details id="study-journey-attempt-history" class="study-journey-disclosure"${historyExpanded ? " open" : ""}><summary>${e(plural(history.count, "tentativa no recorte", "tentativas no recorte"))}</summary>
+        <details id="study-journey-attempt-history" class="study-journey-disclosure"${historyExpanded ? " open" : ""}><summary>${e(plural(history.count, "tentativa no recorte", "tentativas no recorte"))}</summary>
           <p>Datas e horários de Brasília.</p>
-          <ol class="study-journey-list study-journey-history-list">${history.rows.map(attemptRow).join("")}</ol>
-        </details>`}` : `<p class="study-journey-empty">${exams.completed ?
+          ${examActive ? "<p>Você poderá abrir os resultados quando terminar o exame.</p>" : ""}
+          <ol class="study-journey-list study-journey-history-list">${history.rows.map((attempt) => attemptRow(attempt, examActive)).join("")}</ol>
+        </details>` : `<p class="study-journey-empty">${exams.completed ?
         "Nenhuma tentativa concluída nos filtros atuais." :
         "Suas tentativas concluídas aparecem aqui com acertos, erros e questões sem resposta completa."}</p>`}
       ${!examActive && history.mistakes.length ? `<div class="study-journey-mistakes"><h3>Assuntos associados aos erros</h3>
