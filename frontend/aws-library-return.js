@@ -34,11 +34,34 @@ function inView(node) {
     bottom <= innerHeight - (parseFloat(scrollPaddingBottom) || 0);
 }
 
-// Depois do popstate, o navegador ainda repõe a rolagem antiga e leva o foco ao alvo do fragmento: o ajuste vale no
-// quadro seguinte, se a página ainda for a mesma.
-function afterBrowserRestore(action) {
+// Quando o redesenho troca o elemento com foco, o navegador o devolve ao corpo da página, e o portal, às vezes, ao <main>.
+const focusLost = () => !document.activeElement || document.activeElement.matches("body, main");
+
+// Depois do popstate, o navegador ainda repõe a rolagem antiga: o ajuste vale no quadro seguinte, se a página ainda for a
+// mesma. Com fragmento no endereço, o navegador e o Guia levam o foco ao alvo nesse mesmo quadro, e o ajuste se repete
+// no próximo. Conteúdo que chega mais tarde pode refazê-lo.
+let onContent = () => {};
+function afterBrowserRestore(action, whenContentArrives = () => {}) {
   const { href } = location;
-  requestAnimationFrame(() => { if (location.href === href) action(); });
+  const here = (run) => () => { if (location.href === href) run(); };
+  onContent = here(whenContentArrives);
+  requestAnimationFrame(() => {
+    here(action)();
+    if (location.hash) requestAnimationFrame(here(action));
+  });
+}
+
+/** Um módulo de conteúdo terminou de carregar e pode ter redesenhado a página. */
+export function returnContentArrived() {
+  onContent();
+}
+
+// Sair da página atual descarta as entradas que estavam à frente e refaz o registro desta: só valem os das anteriores.
+function keepEarlierEntries() {
+  const { navigation } = window;
+  if (!navigation?.currentEntry) return;
+  const earlier = new Set(navigation.entries().slice(0, navigation.currentEntry.index).map(({ key }) => key));
+  for (const [id, { entry }] of points) if (!earlier.has(entry)) points.delete(id);
 }
 
 /** Outra conta ou outra sessão não herda nada: descarta o que não é da identidade atual. */
@@ -54,24 +77,28 @@ export function keepReturnPoint(link, { owner, generation }) {
   const selector = source && sourceSelector(source);
   // A mesma entrada reaproveita o número, para as idas e vindas não gastarem o limite. O Guia copia o estado para a
   // entrada de cada seção; o fragmento separa as duas.
-  const { returnPoint } = history.state ?? {};
+  const { returnPoint, guideReturn, ...state } = history.state ?? {};
   const same = points.has(returnPoint) && new URL(points.get(returnPoint).href).hash === location.hash;
   const id = same ? returnPoint : `${performance.timeOrigin}-${++last}`;
   points.delete(id);
+  keepEarlierEntries();
   points.set(id, {
-    owner, generation, href: location.href,
+    owner, generation, href: location.href, entry: window.navigation?.currentEntry?.key,
     source: selector ? { selector, index: [...document.querySelectorAll(`main ${selector}`)].indexOf(source), top: source.getBoundingClientRect().top } : null,
     open: new Map(disclosures().map(([key, { open }]) => [key, open])),
     views: new Set([...viewChoices()].filter(({ checked }) => checked).map(choiceKey)),
     challenge: document.querySelector("[data-challenge-root]"),
   });
   if (points.size > kept) points.delete(points.keys().next().value);
-  history.replaceState({ ...history.state, returnPoint: id }, "", location.href);
+  history.replaceState({ ...state, returnPoint: id }, "", location.href);
 }
+
+// Um link interno do Guia grava a própria volta (guideReturn). Sair por aqui a apaga; se ela existe, é a mais recente.
+const guideReturns = () => Boolean(history.state?.guideReturn);
 
 /** Origem da entrada atual, se for da mesma conta, da mesma sessão e do mesmo endereço. */
 export function currentReturnPoint({ owner, generation }) {
-  const point = points.get(history.state?.returnPoint);
+  const point = guideReturns() ? null : points.get(history.state?.returnPoint);
   return point && owner && point.owner === owner && point.generation === generation && point.href === location.href ? point : null;
 }
 
@@ -79,23 +106,31 @@ export function currentReturnPoint({ owner, generation }) {
 export function restoreReturnPoint({ source, open, views }) {
   for (const [key, details] of disclosures()) if (open.has(key)) details.open = open.get(key);
   for (const choice of viewChoices()) if (views.has(choiceKey(choice))) choice.checked = true;
-  const focus = () => Boolean(source) && focusLinkAt(document.querySelectorAll(`main ${source.selector}`)[source.index], source.top);
+  let link;
+  const focus = () => {
+    link = source && document.querySelectorAll(`main ${source.selector}`)[source.index];
+    return Boolean(link) && focusLinkAt(link, source.top);
+  };
   const restored = focus();
-  if (restored) afterBrowserRestore(focus);
+  if (restored) afterBrowserRestore(focus, () => { if (!link?.isConnected && focusLost()) focus(); });
   // A página mudou (um exame em andamento esvazia o desafio): ela recomeça pelo título, à vista.
   else if (source) afterBrowserRestore(() => document.activeElement?.closest("main h1")?.scrollIntoView({ block: "nearest", behavior: "instant" }));
   return restored;
 }
 
-/** Sem origem para onde voltar, a leitura fica no lugar, e o foco do título escondido passa ao primeiro item à vista. */
-export function keepFocusInView() {
-  if (location.hash) return;
-  afterBrowserRestore(() => {
-    const title = document.activeElement;
-    if (!title?.matches("main h1") || inView(title)) return;
+/**
+ * Sem origem para onde voltar, a leitura fica no lugar, e o foco do título escondido passa ao primeiro item à vista.
+ * Enquanto a página carrega, o foco espera no título: o conteúdo provisório ainda vai ser trocado.
+ */
+export function keepFocusInView(loading) {
+  if (location.hash || guideReturns()) return;
+  const settle = () => {
+    const title = document.activeElement?.closest("main h1");
+    if (loading() || !(title ? !inView(title) : focusLost())) return;
     const target = [...document.querySelectorAll("main :is(h2, h3, a[href], button)")].find(inView);
-    if (!target) return title.scrollIntoView({ block: "nearest", behavior: "instant" });
+    if (!target) return title?.scrollIntoView({ block: "nearest", behavior: "instant" });
     if (target.matches("h2, h3")) target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
-  });
+  };
+  afterBrowserRestore(settle, settle);
 }

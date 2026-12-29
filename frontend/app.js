@@ -6,7 +6,7 @@ import {
 } from "./learning-sync-view.js";
 import { flashReviewImports, mirrorConfirmedFlashReviews } from "./aws-flashcards-storage.js";
 import { captureFlashcardSource, focusFlashcardSource, markJourneyFlashcards, resolveFlashcardFilter } from "./aws-flashcards-navigation.js";
-import { currentReturnPoint, dropReturnPoints, keepFocusInView, keepReturnPoint, restoreReturnPoint } from "./aws-library-return.js";
+import { currentReturnPoint, dropReturnPoints, keepFocusInView, keepReturnPoint, restoreReturnPoint, returnContentArrived } from "./aws-library-return.js";
 import * as accessHandlers from "./handlers/access.js";
 import * as importHandlers from "./handlers/import.js";
 import * as adminFeedbackHandlers from "./handlers/admin-feedback.js";
@@ -96,6 +96,8 @@ const challengeModule = { load: () => import("./pages/aws-challenges.js") };
 const learningModule = { load: () => import("./pages/aws-learning.js") };
 const flashcardModule = { load: () => import("./pages/aws-flashcards.js") };
 const flashcardLinks = { load: () => import("./pages/flashcard-links.js") };
+const libraryLoading = () => [libraryVisuals, libraryStudy, libraryComparator, libraryDiscovery, challengeModule, learningModule,
+  flashcardModule, flashcardLinks].some(({ loading }) => loading);
 const adaptiveLearningEnabled = () => config.adaptiveLearning === true && config.learningSync === true;
 studyJourney.configure({
   render, cachedFlashcards: cachedJourneyFlashcards, learningForJourney, refreshLibrary: refreshLibraryProgress,
@@ -1910,7 +1912,7 @@ function visitPractice(path, { push = false, entry, resultId, plan, journeyOrigi
   const point = !push && currentReturnPoint(returnIdentity());
   if (point && restoreReturnPoint(point)) return;
   focusPractice(destination || "heading");
-  if (!push && !point?.source) keepFocusInView();
+  if (!push && !point?.source) keepFocusInView(libraryLoading);
 }
 
 // #192 (O4): treino de confirmação aberto pela Jornada com as questões escolhidas pela máquina.
@@ -2027,6 +2029,7 @@ async function loadLibraryModule(entry) {
     entry.loading = false;
     refreshLibraryModule(entry);
     holdLibraryFragment();
+    returnContentArrived();
   }
 }
 
@@ -2355,7 +2358,7 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     pendingLibraryFragment = fragment;
     revealLibraryFragment();
   }
-  if (!push && !point?.source) keepFocusInView();
+  if (!push && !point?.source) keepFocusInView(libraryLoading);
 }
 
 function updateLibraryFilters(change) {
