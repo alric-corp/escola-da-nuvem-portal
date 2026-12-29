@@ -1,5 +1,4 @@
 import { awsLibraryHref, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
-import { challengeSummary } from "./data/aws-challenges/catalog.js";
 
 const flashRef = /^[sfc]:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -44,7 +43,7 @@ export function markJourneyFlashcards(root) {
 
 // Só a navegação iniciada no convite real pode guardar a montagem validada.
 // Nada da resposta, do histórico ou da posição é serializado em URL ou storage.
-export function captureFlashcardSource(link, path, owner, generation) {
+export function captureFlashcardSource(link, path, { owner, generation, challengeRefs }) {
   if (!link || !owner) return null;
   const destination = link.dataset.awsLibraryPath;
   const origin = { owner, generation, destination, sourceEntry: window.navigation?.currentEntry?.key };
@@ -53,10 +52,9 @@ export function captureFlashcardSource(link, path, owner, generation) {
   const { certification, service, foundation, challenge } = resolveAwsLibraryRoute(path);
   const root = link.closest("[data-challenge-root]");
   if (root) {
-    const summary = challengeSummary(challenge);
-    if (!summary || root.dataset.challengeRoot !== challenge ||
+    if (!challengeRefs?.length || root.dataset.challengeRoot !== challenge ||
         !link.closest("[data-challenge-result]:not([hidden]) [data-study-guidance]:not([hidden])") ||
-        flashcardRoute(certification.id, summary.related) !== destination) return null;
+        flashcardRoute(certification.id, challengeRefs) !== destination) return null;
   } else {
     const ref = service ? `s:${service.slug}` : foundation ? `f:${foundation}` : null;
     if (!ref || link.closest("[data-flashcard-ref]")?.dataset.flashcardRef !== ref ||

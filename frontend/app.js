@@ -19,7 +19,7 @@ import { practiceExamPath, practiceHref, practicePath, resolvePracticeRoute } fr
 import { studyJourneyCertification, studyJourneyHref, studyJourneyPath } from "./study-journey-navigation.js";
 import { awsLibraryHome, awsLibraryLegacyHome, awsLibraryHref, awsLibraryPath, resolveAwsLibraryRoute } from "./aws-library-navigation.js";
 import { challengeCatalogPath, challengeForReference, hasActiveChallengeExam } from "./aws-challenges-navigation.js";
-import { challengeCertification } from "./data/aws-challenges/catalog.js";
+import { challengeCertification, challengeSummary } from "./data/aws-challenges/catalog.js";
 import { $, admin, appearanceControl, demo, e, errorPanel, heading, icon, nav, notice, pageLabel, plural, positionNotice, roleLabel, sessionContext, studentViewBanner, teacher, watchTableRegions } from "./ui.js";
 import { state } from "./state.js";
 import { isWithdrawn } from "./participation.js";
@@ -2313,7 +2313,9 @@ function visitAwsLibrary(path, { push = false, journeyOrigin, followJourney = fa
     const owner = flashOwner();
     // Uma única origem em memória. A entrada dos cartões permanece identificável
     // ao abrir uma ficha durante o estudo e voltar pelo histórico.
-    if (step === "flashcards") flashSource = captureFlashcardSource(link, previous, owner, sessionGeneration);
+    if (step === "flashcards") flashSource = captureFlashcardSource(link, previous, {
+      owner, generation: sessionGeneration, challengeRefs: source.challenge && challengeSummary(source.challenge)?.related,
+    });
     else if (!journeyEntryKey()) flashSource = null;
     const flashOrigin = source.comparison && source.participants && owner &&
       certification?.id === source.certification?.id &&

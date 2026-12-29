@@ -4,8 +4,8 @@
     "data/aws-flashcards/deck.json": "90f06a65ec66da021e79bd0b169886e66f65e565e927991c66d1de36a2555ac6",
     "pages/aws-flashcards.js": "ba0b51b1fa13c9103bce357c0d8f401db569404e94803b9906d5bccbf8930da4",
     "aws-flashcards.css": "99c8370e944c3e6496f7b0644715f98ac7ae82c8c03a607b59b2b4cc2d646acd",
-    "app.js": "ef678828d39233501e83583f89875548ad3145d5c90e6ae7774f0393aa52a782",
-    "aws-flashcards-navigation.js": "a827a01d25ba0f687c3d70fb5ae6c03650c721c8999ac64425a4cb6a23a8a4d4"
+    "app.js": "ccbe4fcd5a553c3f74a62adcf0a1dfe42b6bec9e7cd001d27f7d47946981639a",
+    "aws-flashcards-navigation.js": "f21a4b674f3b6b757c8228517de00f0a16fa5c08132dea4c1aa9b4a63ca98db2"
   },
   "total": 339,
   "profiles": [
